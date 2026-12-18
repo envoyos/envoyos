@@ -9,11 +9,12 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@envoyos/ui/dialog"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { keyOf, title } from "../../../lib/records.ts"
+import { humanize, keyOf, title } from "../../../lib/records.ts"
 import { RowActions } from "../../intelligence/components/RowActions.tsx"
 
 const states = {
@@ -40,40 +41,60 @@ function DeliveryCheck() {
     : undefined
   const submit = () => ({ key: crypto.randomUUID(), value: "", row: {} })
   return (
-    <section className="mx-5 mb-4 grid gap-3 rounded-lg border border-hairline p-4 text-xs">
+    <section className="mx-3 @min-[720px]:mx-[22px] mb-4 grid gap-3 rounded-lg border border-hairline p-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <h3 className="font-medium">Telegram</h3>
-          <p className="mt-1 text-fg-muted" role="status">
-            {check.result.waiting ? "Checking bot and callback…" : check.result._tag === "Failure" ?
-              states.unavailable :
-              state
-              ? states[state]
-              : "Check the bot, callback and linked chat without sending a message."}
-            {response && !check.result.waiting && <> Checked at {new Date(response.checkedAt).toLocaleTimeString()}.</>}
-          </p>
+          <Skeleton loading={check.result.waiting} label="Checking bot and callback">
+            <p className="mt-1 min-h-8 text-fg-muted" role="status">
+              {check.result._tag === "Failure" ?
+                states.unavailable :
+                state
+                ? states[state]
+                : "Check the bot, callback and linked chat without sending a message."}
+              {response && !check.result.waiting && (
+                <> Checked at {new Date(response.checkedAt).toLocaleTimeString()}.</>
+              )}
+            </p>
+          </Skeleton>
           <a className="underline" href={href("services")}>Bot settings</a>
         </div>
-        <Button variant="secondary" size="sm" disabled={check.result.waiting} onClick={() => check.submit(submit())}>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="min-w-28"
+          loading={check.result.waiting}
+          disabled={check.result.waiting}
+          onClick={() => check.submit(submit())}
+        >
           {check.result._tag === "Failure" || state && state !== "ready" ? "Retry check" : "Check Telegram"}
         </Button>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <h3 className="font-medium">Test delivery</h3>
-          <p className="mt-1 text-fg-muted" role="status">
-            {test.result.waiting ? "Creating notification…" : item ?
-              (
-                <>
-                  Added to your inbox. <a className="underline" href={href("inbox", item)}>Check delivery status</a>
-                </>
-              ) :
-              test.result._tag === "Failure" ?
-              "Couldn’t create the test. Refresh your session and retry." :
-              "Sends a sample alert through your current delivery rules. Muted channels stay silent."}
-          </p>
+          <Skeleton loading={test.result.waiting} label="Creating notification">
+            <p className="mt-1 min-h-8 text-fg-muted" role="status">
+              {item ?
+                (
+                  <>
+                    Added to your inbox. <a className="underline" href={href("inbox", item)}>Check delivery status</a>
+                  </>
+                ) :
+                test.result._tag === "Failure" ?
+                "Couldn’t create the test. Refresh your session and retry." :
+                "Sends a sample alert through your current delivery rules. Muted channels stay silent."}
+            </p>
+          </Skeleton>
         </div>
-        <Button variant="secondary" size="sm" disabled={test.result.waiting} onClick={() => test.submit(submit())}>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="min-w-40"
+          loading={test.result.waiting}
+          disabled={test.result.waiting}
+          onClick={() => test.submit(submit())}
+        >
           {test.result._tag === "Failure" ? "Retry test" : "Send test notification"}
         </Button>
       </div>
@@ -96,10 +117,15 @@ export function NotificationsScreen() {
       : undefined
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap justify-between items-center gap-3 px-5 py-4">
+      <div className="flex flex-wrap justify-between items-center gap-3 px-3 py-4 @min-[720px]:px-[22px]">
         <div className="grid gap-1">
           <h2 className="font-medium">Delivery channels</h2>
-          <a className="text-xs text-fg-muted hover:text-ink" href={href("settings")}>Manage delivery rules →</a>
+          <a
+            className="text-xs text-fg-muted hover:text-ink hover:underline"
+            href={href("settings") + "&area=delivery"}
+          >
+            Manage delivery rules
+          </a>
         </div>
         <Dialog
           onOpenChange={(open) => {
@@ -129,10 +155,11 @@ export function NotificationsScreen() {
                 (
                   <>
                     <Button
+                      loading={result.waiting}
                       disabled={result.waiting}
                       onClick={() => submit({ key: crypto.randomUUID(), value: "", row: {} })}
                     >
-                      {result.waiting ? "Creating link…" : "Create private link"}
+                      Create private link
                     </Button>
                     {result._tag === "Success" && !result.waiting && (
                       <p role="alert">No pairing link returned. Try again.</p>
@@ -147,12 +174,12 @@ export function NotificationsScreen() {
         </Dialog>
       </div>
       <DeliveryCheck />
-      <div className="mx-5 rounded-lg border border-hairline divide-y divide-hairline">
+      <div className="mx-3 @min-[720px]:mx-[22px] rounded-lg border border-hairline divide-y divide-hairline">
         {rows.map((row) => (
-          <article key={keyOf(row)} className="flex items-center gap-3 p-4">
-            <div className="min-w-0 flex-1">
-              <h3 className="truncate font-medium">{title(row)}</h3>
-              <p className="mt-1 capitalize text-xs text-fg-muted">{String(row.kind ?? "")}</p>
+          <article key={keyOf(row)} className="flex flex-wrap items-center gap-3 p-4">
+            <div className="min-w-0 flex-[1_1_14rem]">
+              <h3 className="font-medium wrap-anywhere">{title(row)}</h3>
+              <p className="mt-1 text-xs text-fg-muted">{humanize(String(row.kind ?? ""))}</p>
             </div>
             <Status
               row={{

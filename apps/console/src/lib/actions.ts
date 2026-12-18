@@ -103,6 +103,41 @@ export interface Change {
   key: string
 }
 
+/** Describe the server acknowledgement without promising completion of background work. */
+export const receipts: Partial<Record<Change["action"], string>> = {
+  retry: "Retry queued",
+  retryStep: "Step retry requested",
+  confirmStep: "Step marked as delivered",
+  cancelWorkflow: "Workflow stop requested",
+  cancel: "Cancellation requested",
+  pause: "Schedule paused",
+  resume: "Schedule resumed",
+  trigger: "Run requested",
+  drain: "Machine is draining",
+  enable: "Machine resumed",
+  approve: "Request approved",
+  reject: "Request rejected",
+  read: "Marked as read",
+  readAll: "All messages marked as read",
+  test: "Connection check complete",
+  disconnect: "Account disconnected",
+  unbind: "Access removed",
+  revoke: "Device revoked",
+  unpublish: "Share revoked",
+  confirm: "Invitation approved",
+  disableGuest: "Guest disabled",
+  narrow: "Permissions reduced",
+  remove: "Invitation revoked",
+  acknowledge: "Incident acknowledged",
+  resolve: "Incident resolved",
+  silence: "Alerts silenced for one hour",
+  close: "Session closed",
+  revokeClient: "Client revoked",
+  stop: "Cancellation requested",
+  replay: "Replay requested",
+  redeliver: "Delivery retry requested"
+}
+
 /**
  * Restrict controls to actions with a known target and supported state.
  * @stability unstable

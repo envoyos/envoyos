@@ -8,7 +8,6 @@ import { Schema } from "effect"
 
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { ModelSetup } from "../components/ModelSetup.tsx"
 
 /**
  * Inspect the current revision without disclosing vault references.
@@ -29,17 +28,5 @@ export function ModelsScreen() {
     return { ...item, rates }
   })
 
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
-        <h2 className="font-semibold">Model profiles</h2>
-        <ModelSetup />
-      </div>
-      <p className="px-5 pt-2 text-xs text-fg-muted">
-        <a className="underline" href={screen.href("ai-access")}>Model access</a>{" "}
-        guides you through connections, profiles, budgets and testing each app’s roles.
-      </p>
-      <Collection {...screen} rows={rows} />
-    </>
-  )
+  return <Collection {...screen} rows={rows} />
 }

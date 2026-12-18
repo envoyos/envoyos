@@ -24,7 +24,7 @@ export function BindingScreen() {
 
   return (
     <>
-      <div className="mb-3 flex items-center gap-3">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
         <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
           {row.active ? "Edit access" : "Restore access"}
         </Button>
@@ -32,7 +32,7 @@ export function BindingScreen() {
       </div>
       {row.active === true && <OperationPreview key={String(row.revision)} binding={row} />}
       {typeof row.connection === "string" && (
-        <a className="inline-block mb-4 text-fg-muted hover:text-ink" href={screen.href("accounts", row.connection)}>
+        <a className="mb-3 inline-block text-accent-700 hover:underline" href={screen.href("accounts", row.connection)}>
           View connected account
         </a>
       )}

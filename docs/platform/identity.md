@@ -9,7 +9,7 @@ Use [envoyos](../operations/installation.md#first-install) for a signed installa
 Use the private link from the [Linux installer](../operations/quick-install.md) or request a protected setup secret. For manual deployments on a public host, choose protected setup before starting the server.
 
 1. Open Home or Console. Both use Home’s `/auth?setup`. Use a browser that trusts the certificate.
-2. Choose the public workspace name and optional logo, then enter a username and password. Usernames are case-insensitive and contain 3–32 ASCII letters, digits, dots, underscores or hyphens. Start with a letter or digit. Passwords require at least 15 characters and fit in 128 UTF-16 code units. The server stores a salted Argon2id hash.
+2. Choose the public workspace name and optional logo, then enter a username and password. Usernames are case-insensitive and contain 3–32 ASCII letters, digits, dots, underscores or hyphens. Start with a letter or digit. Passwords require at least 12 characters and fit in 128 UTF-16 code units. The server stores a salted Argon2id hash.
 3. Save the eight recovery codes offline and select **Continue**. On a permanent domain, open **More options → Manage owner access** in Home at `/auth`, verify with your password, then select **Add passkey**. The private installer address disables passkeys.
 
 In browser mode the first visitor can claim an empty workspace during the first 10 minutes after API startup. A restart preserves the original deadline. Only an administrator can reopen setup with `envoyos setup --reopen`, `pnpm dev setup` for a local app stack or `pnpm dev setup --fixtures` for fixtures. Issuing a new window or secret invalidates earlier challenges. Enrollment closes setup permanently. A quarantined restore always requires private enrollment.
@@ -89,7 +89,7 @@ The identity API accepts `invite` with a slug in `app`, a `label`, `role`, `work
 
 ### Invite a demo tester
 
-Call `invite` with `{"label":"Tester","app":"alpha","role":"tester","days":7,"redeemHours":24}`. Send the invitation privately. The label does not prove identity. The recipient uses **Accept invitation** or signs in and selects **Use an existing guest account**. Verify the claimed guest ID over a separate trusted channel before calling `confirm`.
+Call `invite` with `{"label":"Tester","app":"alpha","role":"tester","days":7,"redeemHours":24}`. Send the invitation privately. The label does not prove identity. An invitation link opens the guest flow. To enter a code manually, open **More options → Join a workspace** at `/auth`. Choose **Accept invitation** or **Use an existing guest account**. Verify the claimed guest ID over a separate trusted channel before calling `confirm`.
 
 Only Alpha and Beta support demos. Guests use the app login and `GET /demo`. Testers can post a `message` of up to 256 characters with the app CSRF proof. Each grant holds ten notes. Readers cannot write. The fixture uses synthetic content and has no external operations. Do not register apps with real accounts for testing until an isolated database and worker without production credentials exist.
 
@@ -113,7 +113,7 @@ Use **Console → Shares** to inspect the audience, scope, expiry and uses, or t
 
 ## Recover and rotate keys
 
-On a clean browser enter an offline code. Choose new credentials and select **Reset with recovery code**, or use **Recover with a new passkey** on a permanent domain. Save the replacement codes offline. Recovery removes the old password and owner keys, clears session families, revokes devices and shares, disables guests and suspends stored credentials. Review the audit history. Pair devices again and issue new invitations and shares individually.
+In a clean browser, open **More options → Recover access** at `/auth` and enter a recovery code. Choose new credentials and select **Reset with recovery code**, or use **Recover with a new passkey** on a permanent domain. Save the replacement codes offline. Recovery removes the old password and owner keys, clears session families, revokes devices and shares, disables guests and suspends stored credentials. Review the audit history. Pair devices again and issue new invitations and shares individually.
 
 The owner’s credential inventory shows the service, purpose, key version, suspension state, creation and rotation times, last audited use and dependent models, app slots, webhooks and channels. Check these references before changing a key. Rotating the vault encryption key re-encrypts each stored value. It does not change a provider’s API key. To replace a provider key, reconnect that account and grant access again.
 

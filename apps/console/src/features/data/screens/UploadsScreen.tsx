@@ -9,7 +9,7 @@ import { StatGrid } from "../../../components/StatGrid.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
-import { display, type Entry, keyOf, title } from "../../../lib/records.ts"
+import { display, type Entry, humanize, keyOf, title } from "../../../lib/records.ts"
 
 function Activity({ jobs, items }: { jobs: boolean; items: ReadonlyArray<Entry> }) {
   const { href } = useScreen()
@@ -24,7 +24,10 @@ function Activity({ jobs, items }: { jobs: boolean; items: ReadonlyArray<Entry> 
             </p>
           ) :
           (
-            <table className="text-left whitespace-nowrap w-full text-xs text-fg-muted tabular-nums [&_th]:font-medium [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-3">
+            <table
+              data-stack=""
+              className="text-left whitespace-nowrap w-full text-xs text-fg-muted tabular-nums [&_th]:font-medium [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-3"
+            >
               <thead className="bg-panel">
                 <tr>
                   <th>{jobs ? "Operation" : "File"}</th>
@@ -41,31 +44,33 @@ function Activity({ jobs, items }: { jobs: boolean; items: ReadonlyArray<Entry> 
                     <td className="text-fg font-medium text-[13px]">
                       <a
                         href={href("uploads", keyOf(row))}
-                        className="block max-w-64 truncate after:absolute after:inset-0"
+                        className="focus-ring block max-w-64 truncate after:absolute after:inset-0"
                       >
                         {jobs
                           ? (row.kind === "ocr"
                             ? "OCR"
                             : row.kind === "pdf"
                             ? "PDF rendering"
-                            : title(row).replace(/^./, (c) => c.toUpperCase()))
+                            : humanize(title(row)))
                           : title(row)}
                       </a>
                       {jobs && (
                         <span className="text-xs font-normal text-fg-muted">
-                          {String(row.implementation)} · v{String(row.version)}
+                          {String(row.implementation)} v{String(row.version)}
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Application">
                       <AppLabel app={String(row.app)} />
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <Status row={row} />
                     </td>
-                    <td>{bytes(Number(row.bytes))}</td>
-                    {jobs && <td>{String(row.attempts)}</td>}
-                    <td>{jobs ? display("updated", row.created) : display("expires", row.expires)}</td>
+                    <td data-label={jobs ? "Input" : "Reserved"}>{bytes(Number(row.bytes))}</td>
+                    {jobs && <td data-label="Attempts">{String(row.attempts)}</td>}
+                    <td data-label={jobs ? "Updated" : "Expires"}>
+                      {jobs ? display("updated", row.updated ?? row.created) : display("expires", row.expires)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

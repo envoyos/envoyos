@@ -15,16 +15,21 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { Empty } from "@envoyos/ui/empty"
+import { CalendarIcon, HardDriveIcon, PauseIcon, PlayIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Switch } from "@envoyos/ui/switch"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useState } from "react"
 
+import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
-import { display, type Entry, keyOf, title } from "../../../lib/records.ts"
+import { display, type Entry, humanize, keyOf, title } from "../../../lib/records.ts"
 
 import { WorkloadHistory } from "./WorkloadHistory.tsx"
 
@@ -41,7 +46,7 @@ function AccessControls({ app, row }: { app: string; row: Entry }) {
   const blocked = Array.isArray(row.blocked) ? row.blocked : []
   const supported = Array.isArray(row.capabilities) ? row.capabilities : []
   const items = Object.entries(permissions).filter(([key]) => supported.includes(key))
-  if (!items.length) return null
+  if (!items.length) return <p className="text-fg-muted">This app has no access settings.</p>
   return (
     <section className="grid gap-3 rounded-lg border border-hairline p-4">
       <h3 className="font-medium">Application access</h3>
@@ -62,7 +67,7 @@ function AccessControls({ app, row }: { app: string; row: Entry }) {
         ))}
       </div>
       {result._tag === "Failure" && (
-        <p role="alert" className="text-danger text-xs">Could not update {pending}. Verify your session and retry.</p>
+        <p role="alert" className="text-danger text-xs">Couldn’t update {pending}. Sign in again and retry.</p>
       )}
     </section>
   )
@@ -165,7 +170,7 @@ function QuotaDialog({ app, usage, close }: { app: Entry; usage: typeof storage.
             <DialogClose render={<Button type="button" disabled={result.waiting} variant="ghost" />}>
               Cancel
             </DialogClose>
-            <Button type="submit" disabled={result.waiting}>{result.waiting ? "Saving…" : "Save limit"}</Button>
+            <Button type="submit" loading={result.waiting} disabled={result.waiting}>Save limit</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -176,39 +181,33 @@ function QuotaDialog({ app, usage, close }: { app: Entry; usage: typeof storage.
 function StorageUsage({ app, usage }: { app: Entry; usage: typeof storage.Type }) {
   const [editing, setEditing] = useState(false)
   const { limit, reserved, stored } = usage
-  const available = Math.max(0, limit - stored - reserved)
-  const parts = [
-    ["Stored", stored, "bg-accent-solid"],
-    ["Reserved", reserved, "bg-teal-500"],
-    ["Available", available, "bg-selected"]
-  ] as const
+  const used = stored + reserved
+  const available = Math.max(0, limit - used)
 
   return (
-    <section className="min-w-0 rounded-lg border border-hairline p-4">
-      <header className="flex items-center justify-between gap-2">
-        <h3 className="font-medium">Shared storage</h3>
-        <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>Edit limit</Button>
-      </header>
-      <div className="mt-3 flex flex-wrap items-baseline gap-1.5 tabular-nums">
-        <strong className="text-xl font-medium tracking-tight">{bytes(stored + reserved)}</strong>
-        <span className="text-xs text-fg-muted">of {bytes(limit)}</span>
+    <ApplicationPanel
+      title="Shared storage"
+      icon={HardDriveIcon}
+      action={<Button size="sm" variant="secondary" onClick={() => setEditing(true)}>Edit limit</Button>}
+    >
+      <div className="grid min-h-[122px] content-between gap-3 p-4 tabular-nums">
+        <div className="flex flex-wrap items-baseline gap-1.5">
+          <strong className="text-xl font-medium tracking-tight text-ink">{bytes(used)}</strong>
+          <span className="text-xs text-fg-muted">of {bytes(limit)}</span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-selected" aria-hidden>
+          <div
+            className={"h-full rounded-full " + (available ? "bg-accent-solid" : "bg-danger")}
+            style={{ width: (limit ? Math.min(100, used * 100 / limit) : 0) + "%" }}
+          />
+        </div>
+        <div className="flex flex-wrap justify-between gap-2 text-xs text-fg-muted">
+          <span>{available ? bytes(available) + " free" : limit ? "Storage full" : "Uploads disabled"}</span>
+          {reserved > 0 && <span>{bytes(reserved)} reserved</span>}
+        </div>
       </div>
-      <div className="mt-3 mb-4 flex h-2 overflow-hidden rounded-full bg-selected" aria-hidden>
-        {parts.map(([label, value, color]) => <span key={label} className={color} style={{ flexGrow: value }} />)}
-      </div>
-      <dl className="flex flex-wrap justify-between gap-3 text-xs">
-        {parts.map(([label, value, color]) => (
-          <div key={label}>
-            <dt className="flex items-center gap-1.5 text-fg-muted">
-              <span className={"size-2 rounded-sm " + color} />
-              {label}
-            </dt>
-            <dd className="mt-1 tabular-nums">{bytes(value)}</dd>
-          </div>
-        ))}
-      </dl>
       {editing && <QuotaDialog app={app} usage={usage} close={() => setEditing(false)} />}
-    </section>
+    </ApplicationPanel>
   )
 }
 
@@ -218,7 +217,11 @@ function StorageUsage({ app, usage }: { app: Entry; usage: typeof storage.Type }
  * @category components
  * @since 0.0.1
  */
-export function ApplicationWorkloads({ app, trace }: { app: Entry; trace: (id: string) => string }) {
+export function ApplicationWorkloads({ app, trace, settings = false }: {
+  app: Entry
+  trace: (id: string) => string
+  settings?: boolean
+}) {
   const { operator, view } = useScreen()
   const change = useMutation(operator.command("setSchedule"))
   const [saving, setSaving] = useState("")
@@ -231,90 +234,108 @@ export function ApplicationWorkloads({ app, trace }: { app: Entry; trace: (id: s
     }
   )
   const { result, refresh } = useQuery(operator.detail(view))
-  const row = result._tag === "Success" ? result.value.find((item) => item.app === keyOf(app)) : undefined
-  const capabilities = row?.capabilities ?? app.capabilities
+  const loading = result._tag === "Initial"
+  const row: Entry | undefined = loading
+    ? {
+      capabilities: Object.keys(permissions),
+      storage: { stored: 2500000000, reserved: 125000000, limit: 10000000000 },
+      schedules: ["Scheduled export", "Daily backup"].map((name) => ({
+        name,
+        enabled: true,
+        paused: false,
+        nextRun: Date.now()
+      }))
+    }
+    : result._tag === "Success"
+    ? result.value.find((item) => item.app === keyOf(app))
+    : undefined
+  if (settings) {
+    if (result._tag === "Failure") return <Button variant="ghost" onClick={refresh}>Retry access settings</Button>
+    if (!row) return <p>No access controls available for this app.</p>
+    return (
+      <Skeleton loading={loading} label="Loading access settings">
+        <AccessControls app={keyOf(app)} row={row} />
+      </Skeleton>
+    )
+  }
+
+  if (result._tag === "Failure") {
+    return (
+      <p role="alert" className="flex items-center gap-2 text-fg-muted">
+        Couldn’t load resources. <Button size="sm" variant="secondary" onClick={refresh}>Retry</Button>
+      </p>
+    )
+  }
   const jobs = Schema.is(schedules)(row?.schedules)
-    ? row.schedules.toSorted((a, b) => (a.nextRun ?? Infinity) - (b.nextRun ?? Infinity))
+    ? row.schedules.filter((job) => job.enabled).sort((a, b) => (a.nextRun ?? Infinity) - (b.nextRun ?? Infinity))
     : []
+  const usage = Schema.is(storage)(row?.storage) ? row.storage : undefined
+  const history = Array.isArray(row?.runs) && row.runs.length > 0
+  if (!usage && !jobs.length && !history) {
+    return (
+      <Empty
+        icon={<HardDriveIcon />}
+        title="No resources to show"
+        description="This app has no shared storage or scheduled jobs."
+      />
+    )
+  }
 
   return (
-    <>
-      {Array.isArray(capabilities) && capabilities.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {capabilities.map((item) => (
-            <span key={item} className="rounded-md bg-field px-2 py-0.5 text-xs text-fg-muted capitalize wrap-anywhere">
-              {item}
-            </span>
-          ))}
-        </div>
-      )}
-      {result._tag === "Initial" && <p role="status" className="text-fg-muted">Loading storage and schedules…</p>}
-      {result._tag === "Failure" && (
-        <p role="alert" className="flex items-center gap-2 text-fg-muted">
-          Storage and schedules unavailable.<Button size="sm" variant="secondary" onClick={refresh}>Retry</Button>
-        </p>
-      )}
-      {row && (
-        <div className={"grid min-w-0 gap-4 " + (jobs.length ? "@min-[720px]:grid-cols-2" : "")}>
-          {Schema.is(storage)(row?.storage) && <StorageUsage app={app} usage={row.storage} />}
-          {jobs.length > 0 && (
-            <section className="min-w-0 rounded-lg border border-hairline">
-              <header className="flex items-center justify-between gap-2 p-4">
-                <h3 className="font-medium">
-                  Background jobs <span className="text-fg-muted">({jobs.length})</span>
-                </h3>
-                <span className="text-xs text-fg-muted">
-                  {jobs.filter((job) => job.enabled && !job.paused).length} active
-                </span>
-              </header>
-              <ul className="max-h-60 divide-y divide-hairline overflow-auto px-4 pb-2">
-                {jobs.map((job) => (
-                  <li
-                    key={job.name}
-                    className="flex items-center justify-between gap-2 py-2 text-xs"
-                  >
-                    <div className="grid gap-0.5">
-                      <span className="font-mono wrap-anywhere">{job.name}</span>
-                      <span className="text-fg-muted tabular-nums">
-                        {!job.enabled
-                          ? "Disabled by environment"
-                          : job.paused
-                          ? "Paused"
-                          : "Next run · " + display("nextAt", job.nextRun)}
+    <Skeleton loading={loading} label="Loading storage and schedules">
+      <div className="grid min-w-0 items-start gap-4 @min-[720px]:grid-cols-2">
+        {usage && <StorageUsage app={app} usage={usage} />}
+        {(jobs.length > 0 || history) && (
+          <ApplicationPanel
+            title="Background jobs"
+            icon={CalendarIcon}
+            action={loading
+              ? <Button size="sm" variant="secondary">History</Button>
+              : <WorkloadHistory runs={row?.runs} trace={trace} />}
+          >
+            {!jobs.length && <p className="p-4 text-xs text-fg-muted">No scheduled jobs</p>}
+            <ul className="divide-y divide-hairline">
+              {jobs.map((job) => (
+                <li key={job.name} className="flex min-h-[61px] items-center justify-between gap-3 px-4 py-3">
+                  <div className="grid min-w-0 gap-0.5">
+                    <span className="truncate" title={job.name}>{humanize(job.name)}</span>
+                    {job.paused ? <StatusValue name="Paused" /> : (
+                      <span className="text-xs text-fg-muted tabular-nums">
+                        {job.nextRun === null
+                          ? "Scheduled"
+                          : "Next run " + display("nextAt", job.nextRun).replace(/^Today /, "today ")}
                       </span>
-                    </div>
-                    {job.enabled && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={(job.paused ? "Resume " : "Pause ") + job.name}
-                        disabled={change.result.waiting}
-                        onClick={() => {
-                          setSaving(job.name)
-                          change.submit({
-                            row: { app: keyOf(app), name: job.name, paused: !job.paused },
-                            key: crypto.randomUUID(),
-                            value: ""
-                          })
-                        }}
-                      >
-                        {saving === job.name && change.result.waiting ? "Saving…" : job.paused ? "Resume" : "Pause"}
-                      </Button>
                     )}
-                  </li>
-                ))}
-              </ul>
-              {change.result._tag === "Failure" && (
-                <p role="alert" className="px-4 pb-3 text-xs text-danger">
-                  Could not update {saving}. Refresh and try again.
-                </p>
-              )}
-            </section>
-          )}
-        </div>
-      )}
-      {row && <AccessControls app={keyOf(app)} row={row} />}
-      <WorkloadHistory runs={row?.runs} trace={trace} />
-    </>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={job.paused ? "secondary" : "ghost"}
+                    aria-label={(job.paused ? "Resume " : "Pause ") + humanize(job.name)}
+                    loading={saving === job.name && change.result.waiting}
+                    disabled={change.result.waiting}
+                    onClick={() => {
+                      setSaving(job.name)
+                      change.submit({
+                        row: { app: keyOf(app), name: job.name, paused: !job.paused },
+                        key: crypto.randomUUID(),
+                        value: ""
+                      })
+                    }}
+                  >
+                    {job.paused ? <PlayIcon /> : <PauseIcon />}
+                    {job.paused ? "Resume" : "Pause"}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {change.result._tag === "Failure" && (
+              <p role="alert" className="px-4 pb-3 text-xs text-danger">
+                Couldn’t update {humanize(saving)}. Refresh and try again.
+              </p>
+            )}
+          </ApplicationPanel>
+        )}
+      </div>
+    </Skeleton>
   )
 }

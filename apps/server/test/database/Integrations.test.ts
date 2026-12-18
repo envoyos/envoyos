@@ -331,7 +331,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual((yield* preview).dailyRemaining, 0)
         const db = yield* Database
         const inventory = yield* db.select(credentialFields).from(vault)
-        assert.isTrue(inventory.some((row) => row.dependents.includes("App · alpha / private")))
+        assert.isTrue(inventory.some((row) => row.dependents.includes("App alpha (private)")))
         assert.notInclude(JSON.stringify(inventory), key)
 
         yield* TestClock.adjust("1 day")

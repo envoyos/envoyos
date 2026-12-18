@@ -19,6 +19,7 @@ export interface Screen {
   act: (action: Change["action"], row: Entry) => void
   close: () => void
   operator: ReturnType<typeof bind>
+  pending: boolean
   rows: ReadonlyArray<Entry>
   selected: Entry | undefined
   view: View

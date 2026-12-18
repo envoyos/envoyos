@@ -30,7 +30,13 @@ import {
   MenubarTrigger
 } from "@envoyos/ui/menubar"
 
+import { Popover, PopoverContent, PopoverTrigger } from "@envoyos/ui/popover"
+
+import { Calendar } from "./Widgets.tsx"
+
 interface DesktopBarProps {
+  calendar: boolean
+  setCalendar: (open: boolean) => void
   brand: string
   image?: string | null | undefined
   show: (id: string) => void
@@ -61,7 +67,7 @@ function Clock() {
 
 /** @internal */
 export function DesktopBar(
-  { brand, image, show, search, windows, unread, hide, toggleIcons, toggleWidgets, icons, widgets }: DesktopBarProps
+  { calendar, setCalendar, brand, image, show, search, windows, unread, hide, toggleIcons, toggleWidgets, icons, widgets }: DesktopBarProps
 ) {
   const local = useHomeScope() === "local"
   const desktopItems = (
@@ -88,7 +94,7 @@ export function DesktopBar(
     <header className="panel-surface absolute inset-x-0 top-0 z-40 flex h-9 items-center justify-between gap-1 border-b border-hairline bg-panel px-1 text-fg select-none sm:px-2">
       <Menubar
         aria-label="Desktop menu"
-        className="min-h-0 min-w-0 flex-nowrap rounded-none bg-transparent p-0 shadow-none"
+        className="min-h-0 min-w-0 flex-nowrap rounded-none border-0! bg-transparent! p-0 shadow-none!"
       >
         <MenubarMenu onAction={command}>
           <MenubarTrigger className="min-w-0 gap-2 font-semibold text-ink pointer-coarse:h-8">
@@ -163,14 +169,23 @@ export function DesktopBar(
         <IconButton aria-label="Personalization" className="size-8 text-fg" onClick={() => show("settings")}>
           <SlidersHorizontalIcon size={17} />
         </IconButton>
-        <button
-          type="button"
-          aria-label="Calendar"
-          className="focus-ring h-8 cursor-pointer rounded-md px-2 hover:bg-hover active:bg-pressed"
-          onClick={() => show("calendar")}
-        >
-          <Clock />
-        </button>
+        <Popover open={calendar} onOpenChange={setCalendar} presentation="popover" modal={false}>
+          <PopoverTrigger
+            bare
+            aria-label="Calendar"
+            className="h-8 cursor-pointer rounded-md px-2 hover:bg-hover aria-expanded:bg-pressed active:bg-pressed"
+          >
+            <Clock />
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            sideOffset={9}
+            aria-label="Calendar"
+            className="z-50 w-80 rounded-2xl bg-popover/95 p-0 backdrop-blur-xl"
+          >
+            <Calendar />
+          </PopoverContent>
+        </Popover>
       </div>
     </header>
   )

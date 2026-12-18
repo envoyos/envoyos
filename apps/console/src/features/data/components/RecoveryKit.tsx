@@ -8,8 +8,10 @@ import { origins } from "@envoyos/react/Branding"
 import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { Checkbox } from "@envoyos/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Effect, Option, Redacted } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
@@ -58,6 +60,23 @@ function LiveKit() {
     return () => clearTimeout(timer)
   }, [waiting])
 
+  if (result._tag === "Initial") {
+    return (
+      <Skeleton loading label="Loading recovery kit">
+        <section className="grid gap-3 rounded-lg border border-hairline p-4 text-sm">
+          <h3 className="font-medium">Recovery kit</h3>
+          <p>
+            Keep the kit away from this host and store its passphrase separately. Keep previous kits with their matching
+            backups.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled variant="secondary">Create kit</Button>
+            <Button disabled variant="secondary">Verify saved kit</Button>
+          </div>
+        </section>
+      </Skeleton>
+    )
+  }
   if (!host?.kit) return null
   const disabled = busy || result._tag === "Failure" || Date.now() - host.at > 90000
 
@@ -109,7 +128,7 @@ function LiveKit() {
   }
 
   return (
-    <section className="grid gap-3 rounded-xl border p-4 text-sm">
+    <section className="grid gap-3 rounded-lg border border-hairline p-4 text-sm">
       <h3 className="font-medium">Recovery kit</h3>
       <p className="text-fg-muted">
         {host.kit.required ? "Save a new kit for this configuration." : "Kit saved for this configuration."}{" "}
@@ -186,7 +205,7 @@ function LiveKit() {
                   (
                     <label className="grid gap-1">
                       Saved recovery kit
-                      <input required name="file" type="file" accept=".envoyos" />
+                      <Input required name="file" type="file" accept=".envoyos" />
                     </label>
                   )}
                 <label className="grid gap-1">
@@ -201,7 +220,7 @@ function LiveKit() {
                 )}
                 {mode === "verify" && (
                   <label className="flex items-start gap-2">
-                    <input type="checkbox" required />
+                    <Checkbox required />
                     I saved this kit outside the server and stored its passphrase separately.
                   </label>
                 )}
@@ -226,7 +245,9 @@ function LiveKit() {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={disabled}>{mode === "create" ? "Create kit" : "Verify kit"}</Button>
+              <Button type="submit" loading={working} disabled={disabled}>
+                {mode === "create" ? "Create kit" : "Verify kit"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

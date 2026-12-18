@@ -18,6 +18,7 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Redacted } from "effect"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
@@ -44,7 +45,7 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
       : "saveToken"
   )
   const { result, submit } = useMutation(command)
-  const { result: catalog } = useQuery(operator.list({ ...view, page: "integrations", id: "", before: "" }))
+  const { result: catalog, refresh } = useQuery(operator.list({ ...view, page: "integrations", id: "", before: "" }))
   const operations = catalog._tag === "Success" ? catalog.value.filter((item) => item.provider === "google") : []
   const [error, setError] = useState("")
 
@@ -76,8 +77,8 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
           <DialogTitle>{current ? "Rotate API key" : "Connect account"}</DialogTitle>
           <DialogDescription>
             {current
-              ? "Replaces the credential used by this account. Review dependent grants after rotation."
-              : "Connect a service, then grant individual operations in App access."}
+              ? "This key replaces the current one. Check app access after saving."
+              : "Connect a service, then choose what each app can do in App access."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -138,7 +139,7 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
             )}
             {provider === "google" ?
               (
-                <fieldset className="grid max-h-56 gap-2 overflow-auto">
+                <fieldset className="grid min-w-0 max-h-56 gap-2 overflow-auto overscroll-contain">
                   <legend className="mb-2">Requested operations</legend>
                   {operations.map((item) => (
                     <label key={String(item.name)} className="flex items-start gap-2 text-xs">
@@ -146,7 +147,27 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
                       {String(item.description ?? item.name)}
                     </label>
                   ))}
-                  {!operations.length && <p className="text-fg-muted">Google operations unavailable</p>}
+                  {catalog._tag === "Initial" ?
+                    (
+                      <div role="status" className="grid gap-2">
+                        <span className="sr-only">Loading Google permissions</span>
+                        {[60, 75, 52, 66, 70, 55, 82, 67].map((width) => (
+                          <div key={width} className="flex items-center gap-2">
+                            <SkeletonBox height={16} width={16} radius={4} />
+                            <SkeletonBox height={12} width={width + "%"} />
+                          </div>
+                        ))}
+                      </div>
+                    ) :
+                    !operations.length && (
+                      <div
+                        className="flex min-h-8 flex-wrap items-center gap-2 text-xs text-fg-muted"
+                        role={catalog._tag === "Failure" ? "alert" : "status"}
+                      >
+                        No Google permissions available.
+                        {catalog._tag === "Failure" && <Button type="button" size="sm" onClick={refresh}>Retry</Button>}
+                      </div>
+                    )}
                 </fieldset>
               ) :
               provider !== "workspace" && (
@@ -164,13 +185,17 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
             {error && <p role="alert" className="text-danger">{error}</p>}
             {result._tag === "Failure" && (
               <p role="alert" className="text-danger">
-                {accessFailure(result) ?? "Could not connect. Check account access and your owner session."}
+                {accessFailure(result) ?? "Couldn’t connect this account. Check your credentials and try again."}
               </p>
             )}
           </DialogBody>
           <DialogFooter>
             <DialogClose disabled={result.waiting}>Cancel</DialogClose>
-            <Button type="submit" disabled={result.waiting}>
+            <Button
+              type="submit"
+              loading={result.waiting}
+              disabled={result.waiting || provider === "google" && !operations.length}
+            >
               {provider === "google" ? "Continue to Google" : current ? "Rotate key" : "Connect"}
             </Button>
           </DialogFooter>

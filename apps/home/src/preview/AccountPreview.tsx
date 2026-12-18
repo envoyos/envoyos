@@ -7,6 +7,7 @@ import { PreviewPanel } from "@envoyos/react-host/Preview"
 import { useLayoutEffect, useRef } from "react"
 
 import { renderPairingReview } from "../features/account/components/PairingReview.ts"
+import { renderRecoveryCodes } from "../features/account/components/RecoveryCodes.tsx"
 import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
 
 /**
@@ -18,7 +19,9 @@ import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
 export const scenarios = {
   auth: "Sign in",
   setup: "Set up workspace",
+  invite: "Join a workspace",
   invitation: "Email verification",
+  recover: "Recover access",
   passkeys: "Manage access",
   pairing: "Pair device",
   codes: "Recovery codes",
@@ -41,7 +44,7 @@ export function Preview({ scenario }: { scenario: string }) {
   return (
     <>
       <div ref={content}>
-        <AccountScreen preview setup={scenario === "setup" ? "browser" : undefined} />
+        <AccountScreen setup={scenario === "setup" ? "browser" : undefined} />
       </div>
       <PreviewPanel app="Account" scenarios={scenarios} state={scenario} />
     </>
@@ -60,7 +63,7 @@ function bindExample(root: HTMLElement, state: string) {
     if (field.type !== "file" && field.id !== "owner-name" && field.id !== "workspace-name") field.readOnly = true
   }
 
-  if (state === "setup" || state === "passkeys" || state === "pairing") {
+  if (state === "recover" || state === "invite" || state === "passkeys" || state === "pairing") {
     target(state + "-options").setAttribute("open", "")
   }
 
@@ -80,11 +83,12 @@ function bindExample(root: HTMLElement, state: string) {
   if (state === "invitation") visible("invitation-proof")
   if (state === "codes") {
     visible("backup")
-    target("codes").textContent = "example-01\nexample-02\nexample-03"
+    const examples = Array.from({ length: 8 }, (_, i) => `preview-0${i + 1}-abcdefghijklmnopqrstuvwxyz-ABCDEF`)
+    renderRecoveryCodes(target("codes"), examples)
   }
   if (state === "revoke") {
     visible("review")
-    target("target").textContent = "Studio laptop · read-only access"
+    target("target").textContent = "Read-only access for Studio laptop"
   }
   if (state === "denied") {
     status.dataset.error = "true"
@@ -102,15 +106,15 @@ function bindExample(root: HTMLElement, state: string) {
     logout: "auth",
     recover: "codes",
     bootstrap: "codes",
-    guest: "invitation",
-    claim: "invitation",
+    guest: "signed",
+    claim: "signed",
     codes: "codes",
     continue: "signed",
     "verify-pairing": "pairing",
     inspect: "pairing",
     approve: "signed",
     "cancel-review": "auth",
-    "check-proof": "signed",
+    "check-proof": "invite",
     revoke: "auth",
     "cancel-revoke": "auth",
     add: "signed"

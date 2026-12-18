@@ -136,7 +136,7 @@ const claim = Effect.fnUntraced(function*(id: string) {
         })))
       }
 
-      if (content.addressedLink && app) answer = app.slug + " · " + content.summary
+      if (content.addressedLink && app) answer = "From " + app.slug + "\n" + content.summary
       selected.push(delivery.id)
 
       if (!rule.digest || interactive || answer) break

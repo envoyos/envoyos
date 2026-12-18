@@ -18,13 +18,14 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Schema } from "effect"
 import { useState } from "react"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { accessFailure } from "../../../lib/accessFailure.ts"
-import type { Entry } from "../../../lib/records.ts"
+import { type Entry, humanize } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
 import { Choice } from "./Choice.tsx"
 
@@ -83,6 +84,7 @@ function Target(
             type="button"
             variant="secondary"
             className="h-8"
+            loading={result.waiting}
             disabled={!account || !kind || result.waiting}
             onClick={() => {
               setStarted(true)
@@ -113,9 +115,9 @@ const lists = [
 export function BindingDialog({ current, close }: { current?: Entry; close: () => void }) {
   const { operator, view } = useScreen()
   const list = { ...view, id: "", before: "" }
-  const { result: apps } = useQuery(operator.list({ ...list, page: "applications" }))
-  const { result: accounts } = useQuery(operator.list({ ...list, page: "accounts" }))
-  const { result: catalog } = useQuery(operator.list({ ...list, page: "integrations" }))
+  const { result: apps, refresh: refreshApps } = useQuery(operator.list({ ...list, page: "applications" }))
+  const { result: accounts, refresh: refreshAccounts } = useQuery(operator.list({ ...list, page: "accounts" }))
+  const { result: catalog, refresh: refreshCatalog } = useQuery(operator.list({ ...list, page: "integrations" }))
   const { submit, result } = useMutation(operator.command("assignBinding"))
   const [app, setApp] = useState(String(current?.app ?? ""))
   const [stage, setStage] = useState(String(current?.environment ?? "production"))
@@ -147,7 +149,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
   const blocked = unavailable ?
     "Couldn’t load apps, accounts or operations. Try again."
     : pending ?
-    "Checking available grants…"
+    undefined
     : !choices.length ?
     "Activate an app with permission to use connected accounts."
     : !active.length ?
@@ -178,14 +180,14 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
         <DialogHeader>
           <DialogTitle>{current ? "Edit app access" : "Grant app access"}</DialogTitle>
           <DialogDescription>
-            Choose the account and target this app can use through EnvoyOS. Direct network access is managed separately.
+            Choose what the app can do with this account. Direct network access is separate.
           </DialogDescription>
         </DialogHeader>
         <form
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            if (result.waiting || blocked) return
+            if (result.waiting || pending || blocked) return
 
             const form = new FormData(event.currentTarget)
             const expiry = String(form.get("expiry") ?? "")
@@ -218,14 +220,37 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
             submit({ row, key: crypto.randomUUID(), value: "" })
           }}
         >
-          <DialogBody className="grid grid-cols-1 gap-4">
+          <DialogBody className="grid grid-cols-1 gap-3">
             {blocked && (
-              <p role={unavailable ? "alert" : "status"} className="rounded-md bg-field p-3 text-xs">
+              <div
+                role={unavailable ? "alert" : "status"}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-field p-3 text-xs"
+              >
                 {blocked}
-              </p>
+                {unavailable && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      if (apps._tag === "Failure") refreshApps()
+                      if (accounts._tag === "Failure") refreshAccounts()
+                      if (catalog._tag === "Failure") refreshCatalog()
+                    }}
+                  >
+                    Retry
+                  </Button>
+                )}
+              </div>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Choice label="Application" options={choices} value={app} change={setApp} disabled={!!current} />
+              <Choice
+                label="Application"
+                loading={apps._tag === "Initial"}
+                options={choices}
+                value={app}
+                change={setApp}
+                disabled={!!current}
+              />
               <Choice
                 label="Environment"
                 options={environment.literals}
@@ -244,6 +269,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
               </label>
               <Choice
                 label="Account"
+                loading={accounts._tag === "Initial"}
                 options={active.map((item) => ({ id: String(item.id), name: String(item.label) }))}
                 value={account}
                 change={(id) => {
@@ -256,6 +282,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
               />
               <Choice
                 label="Target type"
+                loading={catalog._tag === "Initial" || accounts._tag === "Initial"}
                 options={kinds}
                 value={kind}
                 change={(value) => {
@@ -289,6 +316,12 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                         : "Google account permissions limit the operations available for this target."}
                     </p>
                   )}
+                {pending && !grantable.length && (
+                  <div role="status" className="grid gap-2">
+                    <span className="sr-only">Loading operations</span>
+                    {operations.map((operation) => <SkeletonBox key={operation} width="75%" height={16} />)}
+                  </div>
+                )}
                 {grantable.map((item) => {
                   const name = String(item.name)
                   return (
@@ -299,7 +332,9 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                           setOperations(checked ? [...operations, name] : operations.filter((value) => value !== name))}
                       />
                       <span className="flex-1 wrap-anywhere">{String(item.description ?? name)}</span>
-                      <span className="text-fg-muted">{item.approval ? "Approval required" : String(item.risk)}</span>
+                      <span className="text-fg-muted">
+                        {item.approval ? "Approval required" : humanize(String(item.risk))}
+                      </span>
                     </label>
                   )
                 })}
@@ -307,7 +342,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1.5">
-                Daily calls · UTC<Input
+                Daily call limit (UTC)<Input
                   type="number"
                   min={1}
                   name="daily"
@@ -316,7 +351,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                 />
               </label>
               <label className="grid gap-1.5">
-                Expires · local time<Input
+                Expires (local time)<Input
                   name="expiry"
                   type="datetime-local"
                   defaultValue={expires
@@ -328,7 +363,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
             <details open={!!policy?.inputFields || !!policy?.outputFields || destinations}>
               <summary className="cursor-pointer font-medium">Field and recipient restrictions</summary>
               <p className="my-2 text-xs text-fg-muted">
-                Separate values with commas. Blank allows all. Enter a dash to deny all fields.
+                Separate values with commas. Leave a field blank to allow all values or enter a dash to block them all.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {lists.map(([key, label]) =>
@@ -338,7 +373,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                         {label}
                         <Input
                           name={key}
-                          placeholder="All"
+                          placeholder="Allow all"
                           defaultValue={policy?.[key]?.length === 0 ? "-" : policy?.[key]?.join(", ") ?? ""}
                         />
                       </label>
@@ -359,9 +394,10 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
             <DialogClose disabled={result.waiting}>Cancel</DialogClose>
             <Button
               type="submit"
-              disabled={result.waiting || !!blocked || !app || !target || !operations.length || !provider}
+              loading={result.waiting}
+              disabled={result.waiting || pending || !!blocked || !app || !target || !operations.length || !provider}
             >
-              {result.waiting ? "Saving…" : "Save access"}
+              Save access
             </Button>
           </DialogFooter>
         </form>

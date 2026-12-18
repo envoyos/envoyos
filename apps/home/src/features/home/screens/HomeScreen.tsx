@@ -27,7 +27,7 @@ import { DesktopWindow } from "../components/DesktopWindow.tsx"
 import { EditShortcut, Library } from "../components/Library.tsx"
 import { Personalization, usePersonalization } from "../components/Personalization.tsx"
 import { Shortcuts } from "../components/Shortcuts.tsx"
-import { Calendar, Widgets } from "../components/Widgets.tsx"
+import { Widgets } from "../components/Widgets.tsx"
 import { usePanels } from "../hooks/usePanels.ts"
 import { useDesktop } from "../model/desktop.ts"
 import { installationWidgets } from "../model/widgets.ts"
@@ -123,12 +123,24 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   )
   const folders = new Set(desktop.apps.filter((app) => app.folder).map((app) => app.id))
   const panels = usePanels(scenario, folders)
-  const { show, visible, close, editing } = panels
+  const { visible, close, editing } = panels
+  const [calendar, setCalendar] = useState(false)
+
+  function show(id: string) {
+    if (id === "calendar") {
+      if (window.matchMedia("(max-width: 639px)").matches) panels.hide()
+      setCalendar(true)
+      return
+    }
+
+    panels.show(id)
+  }
 
   const unread = summary?.inbox.filter((n) => n.status.toLowerCase() === "unread").length ?? 0
   const links = [...identities.values()].flatMap((app) =>
     [...app.desktop?.shortcuts ?? [], ...app.desktop?.commands ?? []].map((link) => ({
-      name: app.name + " · " + link.name,
+      section: app.name,
+      name: link.name,
       href: new URL(link.path, app.origin ?? "https://" + app.host).href
     }))
   )
@@ -156,6 +168,8 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
         <Wallpaper prefs={personal} />
         <div className={front ? "max-sm:hidden" : ""}>
           <DesktopBar
+            calendar={calendar}
+            setCalendar={setCalendar}
             brand={brand}
             image={owner?.image}
             show={show}
@@ -206,7 +220,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-panel px-4 py-2 shadow-menu"
             onClick={() => show("activity")}
           >
-            {summary ? "Activity out of date · Review" : "Activity unavailable · Review"}
+            {summary ? "View previous activity" : "Activity unavailable. View details"}
           </button>
         )}
         {windows.filter((w) => visible.some((v) => v.id === w.id)).map(({ id, title }) => (
@@ -221,7 +235,6 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             onClose={() => close(id)}
             onMinimize={() => panels.minimize(id)}
           >
-            {id === "calendar" && <Calendar />}
             {id === "settings" && <Personalization prefs={personal} items={items} preview={preview} />}
             {(id === "launcher" || id === "folder") && (
               <Library

@@ -6,12 +6,14 @@
 import type { Agent } from "@envoyos/protocol/Agent"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useRef, useState } from "react"
 
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import type { Entry } from "../../../lib/records.ts"
+import { type Entry, humanize } from "../../../lib/records.ts"
 import { hostQuery } from "../../platform/atoms/installations.ts"
 import type { Page } from "../../shell/model/pages.ts"
 import { HostSettings } from "../components/HostSettings.tsx"
@@ -38,15 +40,38 @@ const sources: Record<string, string> = {
   Backups: "backup"
 }
 
+const providerNames = new Map([
+  ["postgres", "PostgreSQL"],
+  ["r2", "Cloudflare R2"],
+  ["s3", "S3"],
+  ["minio", "MinIO"],
+  ["clamav", "ClamAV"],
+  ["ffmpeg", "FFmpeg"],
+  ["nats", "NATS"],
+  ["ses", "Amazon SES"],
+  ["sns", "Amazon SNS"],
+  ["smtp", "SMTP"],
+  ["kms", "KMS"],
+  ["in-process", "In process"]
+])
+
+function description(detail: string) {
+  if (detail === "Configuration only") return "Settings saved. Connection untested."
+  if (detail === "Read check failed") return "Couldn’t read from this service."
+  if (detail === "Broker reachable") return "Connection verified"
+  if (detail === "Missing ERROR_DSN") return "Add a Sentry DSN to send error reports."
+  return detail
+}
+
 function state(row: Entry, validating: boolean) {
   if (validating || row.status === "Pending") return "Validating"
-  if (row.status === "Off") return "Off"
+  if (row.status === "Off" || row.status === "Configured") return row.status
   if (row.status === "Unavailable") return "Degraded"
   return providerNeedsAttention(row) ? "Blocked" : "Ready"
 }
 
-function Inventory({ host }: { host?: typeof Agent.Type }) {
-  const { rows, href, operator, view } = useScreen()
+function Inventory({ host, loading = false }: { host?: typeof Agent.Type; loading?: boolean }) {
+  const { rows, href, operator, view, pending } = useScreen()
   const [issues, setIssues] = useState(false)
   const failed = rows.filter(providerNeedsAttention)
   const revision = host?.providers?.revision
@@ -54,15 +79,17 @@ function Inventory({ host }: { host?: typeof Agent.Type }) {
   useEffect(() => {
     const changed = previous.current !== undefined && previous.current !== revision
     previous.current = revision
-    if (changed) operator.list(view).invalidate()
-  }, [revision, operator, view])
+    if (changed && !pending) operator.list(view).invalidate()
+  }, [revision, operator, view, pending])
 
   return (
     <>
       <header className="flex items-center gap-2 flex-wrap">
         <div className="mr-auto">
           <h2 className="font-medium">Shared services</h2>
-          <p className="mt-1 text-xs text-fg-muted">Checks use saved settings. No model calls or messages are sent.</p>
+          <p className="mt-1 text-xs text-fg-muted">
+            Checks use your saved settings without calling AI models or sending messages.
+          </p>
         </div>
         <Button
           variant={issues ? "secondary" : "ghost"}
@@ -81,7 +108,7 @@ function Inventory({ host }: { host?: typeof Agent.Type }) {
           const receipt = source && host?.history.find((item) => item.action.split(" ")[1] === source)
           const label = state(row, !!receipt && receipt.phase === "running")
           const link = links[name]
-          const apps = Array.isArray(row.apps) ? row.apps.join(", ") : ""
+          const apps = Array.isArray(row.apps) ? row.apps.map((app) => humanize(String(app))).join(", ") : ""
           return (
             <li
               key={name}
@@ -89,44 +116,47 @@ function Inventory({ host }: { host?: typeof Agent.Type }) {
             >
               <div>
                 <div className="font-medium">{name}</div>
-                <span className="font-mono text-xs text-fg-muted">{String(row.provider)}</span>
+                {typeof row.provider === "string" && row.provider !== "off" && (
+                  <span className="text-xs text-fg-muted">
+                    {providerNames.get(row.provider) ?? humanize(row.provider)}
+                  </span>
+                )}
               </div>
               <div className="grid content-start gap-1 text-xs text-fg-muted">
-                <span>{String(row.detail)}</span>
+                {typeof row.detail === "string" && <span title={row.detail}>{description(row.detail)}</span>}
                 {typeof row.lastSuccess === "number" && (
-                  <span>Last successful check · {new Date(row.lastSuccess).toLocaleString()}</span>
+                  <span>Last passed on {new Date(row.lastSuccess).toLocaleString()}</span>
                 )}
-                {apps && <a className="hover:underline" href={href("applications")}>Apps · {apps}</a>}
+                {apps && <a className="hover:underline" href={href("applications")}>Apps with access include {apps}</a>}
                 {link && (
                   <div className="flex flex-wrap gap-x-3">
                     <a className="text-fg underline" href={href(link[0])}>{link[1]}</a>
                     {name === "Models" && <a className="text-fg underline" href={href("usage")}>Review charges</a>}
+                    {source && loading && (
+                      <Skeleton loading label="Loading service settings">
+                        <span>Configure</span>
+                      </Skeleton>
+                    )}
                     {source && host?.providers && (
                       <a className="text-fg underline" href="#service-settings">Configure</a>
                     )}
                   </div>
                 )}
               </div>
-              <span className="flex items-center self-start gap-1.5 text-xs @min-[680px]:justify-self-end">
-                <span
-                  className={"size-1.5 rounded-full " + (label === "Ready" ?
-                    "bg-teal-500" :
-                    label === "Off"
-                    ? "bg-icon-muted"
-                    : label === "Validating"
-                    ? "bg-sky-500"
-                    : "bg-warning")}
-                />
-                {label}
-              </span>
+              <div className="self-start @min-[680px]:justify-self-end">
+                <StatusValue name={label} />
+              </div>
             </li>
           )
         })}
-        {issues && !failed.length && <li className="p-4 text-fg-muted">No issues detected by these checks.</li>}
+        {!rows.length && <li className="p-4 text-fg-muted">No service checks yet.</li>}
+        {issues && rows.length > 0 && !failed.length && (
+          <li className="p-4 text-fg-muted">No services need attention.</li>
+        )}
       </ul>
       <p className="text-xs text-fg-muted">
-        Read checks show their last success since startup. Other rows reflect configuration only. Apps are listed by
-        their current grants.
+        Check times reset when the server restarts. Services without a check show their saved settings. App lists
+        reflect current permissions.
       </p>
     </>
   )
@@ -135,14 +165,14 @@ function Inventory({ host }: { host?: typeof Agent.Type }) {
 function LiveInventory() {
   const result = useAtomValue(hostQuery)
   const host = Option.getOrUndefined(AsyncResult.value(result))
-  return <Inventory {...host ? { host } : {}} />
+  return <Inventory loading={result._tag === "Initial"} {...host ? { host } : {}} />
 }
 
 /** @internal */
 export function ProviderChecks() {
   const { operator } = useScreen()
   return (
-    <section className="mx-auto grid max-w-5xl gap-3 p-3 @min-[720px]:p-6">
+    <section className="mx-auto grid max-w-5xl gap-3 p-3 @min-[720px]:px-[22px] @min-[720px]:py-5">
       {operator.preview ? <Inventory /> : <LiveInventory />}
       <div id="service-settings" className="grid gap-3 scroll-mt-4">
         <HostSettings />

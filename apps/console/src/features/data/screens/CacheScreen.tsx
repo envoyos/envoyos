@@ -11,7 +11,9 @@ export function CacheScreen() {
   const { rows } = useScreen()
   const counters = Object.fromEntries(rows.map((row) => [String(row.name), Number(row.value)]))
   const { hits = 0, misses = 0, remoteHits = 0 } = counters
-  const rate = (hits + remoteHits) / Math.max(1, hits + misses)
+  const originReads = Math.max(0, misses - remoteHits)
+  const requests = hits + remoteHits + originReads
+  const rate = requests ? (hits + remoteHits) / requests : 0
 
   const labels: Record<string, string> = {
     hits: "Local hits",
@@ -27,7 +29,7 @@ export function CacheScreen() {
     ...row,
     name: labels[String(row.name)] ?? row.name,
     value: row.name === "misses"
-      ? Math.max(0, misses - remoteHits)
+      ? originReads
       : String(row.name).endsWith("TtlMs")
       ? Number(row.value) / 1000 + " s"
       : row.value
@@ -35,8 +37,10 @@ export function CacheScreen() {
   return (
     <>
       <Breakdown
-        label={rate.toLocaleString(undefined, { style: "percent", maximumFractionDigits: 1 }) + " cache hit rate"}
-        groups={[["Local hits", hits], ["Remote hits", remoteHits], ["Misses", misses - remoteHits]]}
+        label={requests
+          ? rate.toLocaleString(undefined, { style: "percent", maximumFractionDigits: 1 }) + " cache hit rate"
+          : "No cache requests yet"}
+        groups={[["Local hits", hits], ["Remote hits", remoteHits], ["Origin reads", originReads]]}
       />
       <StatGrid items={items} />
     </>

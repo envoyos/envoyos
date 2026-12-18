@@ -5,6 +5,7 @@
  */
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { ExecutionRows } from "../components/ExecutionRows.tsx"
 
 /**
  * @stability unstable
@@ -18,15 +19,17 @@ export function WorkflowScreen() {
   if (!row) return null
 
   return (
-    <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
+    <div className="grid min-w-0 gap-4">
       <RelatedActivity
         {...screen}
         page="runs"
+        renderRows={(rows) => <ExecutionRows page="runs" rows={rows} />}
         match={(run) => run.job === row.name && (!row.app || run.app === row.app)}
       />
       <RelatedActivity
         {...screen}
         page="schedules"
+        renderRows={(rows) => <ExecutionRows page="schedules" rows={rows} />}
         match={(schedule) => schedule.job === row.name && (!row.app || schedule.app === row.app)}
       />
     </div>

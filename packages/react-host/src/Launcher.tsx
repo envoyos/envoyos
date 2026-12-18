@@ -17,17 +17,33 @@ import { Button } from "@envoyos/ui/button"
  * @since 0.0.1
  */
 export function Launcher(
-  { dialog, entries, onClose, actions = [] }: {
+  { dialog, entries, onClose, actions = [], placeholder }: {
+    placeholder?: string
     actions?: ReadonlyArray<{ name: string; run: () => void }>
     onClose?: () => void
     dialog: RefObject<HTMLDialogElement | null>
-    entries: ReadonlyArray<{ name: string; href: string; icon?: SystemIcon | undefined; app?: string | undefined }>
+    entries: ReadonlyArray<{ name: string; href: string; section?: string; keywords?: string; icon?: SystemIcon | undefined; app?: string | undefined }>
   }
 ) {
   const [query, setQuery] = useState("")
   const [term] = useDebouncedValue(query, { wait: 90 })
   const commands = actions.filter((action) => action.name.toLowerCase().includes(term.trim().toLowerCase()))
-  const matches = entries.filter((entry) => entry.name.toLowerCase().includes(term.trim().toLowerCase()))
+  function results(value: string) {
+    const needle = value.trim().toLowerCase()
+    const direct = entries.filter((entry) => entry.name.toLowerCase().includes(needle))
+    const words = needle.split(/\s+/)
+    const related = entries.filter((entry) => {
+      const terms = [entry.section, entry.name, entry.keywords].join(" ").toLowerCase()
+      return words.every((word) => terms.includes(word))
+    })
+    const unique = new Map<string, typeof entries[number]>()
+    for (const entry of [...direct, ...related]) {
+      if (!unique.has(entry.href)) unique.set(entry.href, entry)
+    }
+    return [...unique.values()]
+  }
+
+  const matches = results(term)
 
   return (
     <dialog
@@ -54,15 +70,20 @@ export function Launcher(
         <input
           autoFocus
           className="min-w-0 flex-1 text-[13px] pointer-coarse:text-base outline-none placeholder:text-fg-subtle"
-          aria-label="Find an app"
-          placeholder={actions.length ? "Search apps, activity and actions…" : "Find an app…"}
+          aria-label={placeholder ?? "Find an app"}
+          placeholder={placeholder ?? (actions.length ? "Search apps, activity and actions…" : "Find an app…")}
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              const match = entries.find((entry) => entry.name.toLowerCase().includes(query.trim().toLowerCase()))
+              const match = results(query)[0]
 
-              if (match) location.assign(match.href)
+              if (match) {
+                const anchor = Array.from(dialog.current?.querySelectorAll("a") ?? [])
+                  .find((item) => item.getAttribute("href") === match.href)
+                if (anchor) anchor.click()
+                else location.assign(match.href)
+              }
               else actions.find((action) => action.name.toLowerCase().includes(query.trim().toLowerCase()))?.run()
             }
           }}
@@ -83,7 +104,8 @@ export function Launcher(
             >
               {entry.app ? <AppMark app={entry.app} /> : Icon && <Icon size={17} className="text-fg-muted" />}
               <span className="truncate">{entry.name}</span>
-              <ArrowUpRight size={15} className="ml-auto shrink-0 text-fg-subtle" />
+              <span className="ml-auto truncate text-xs text-fg-muted">{entry.section}</span>
+              <ArrowUpRight size={15} className="shrink-0 text-fg-subtle" />
             </a>
           )
         })}
@@ -100,7 +122,7 @@ export function Launcher(
           </button>
         ))}
         {!commands.length && !matches.length && (
-          <p className="p-6 text-center text-fg-muted" role="status">No matching apps</p>
+          <p className="p-6 text-center text-fg-muted" role="status">{placeholder ? "No results" : "No matching apps"}</p>
         )}
       </div>
     </dialog>

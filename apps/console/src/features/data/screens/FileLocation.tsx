@@ -7,6 +7,7 @@ import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
@@ -14,6 +15,7 @@ import { useEffect, useState } from "react"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { failureTag } from "../../../lib/accessFailure.ts"
 import { bytes } from "../../../lib/collection.ts"
+import { humanize } from "../../../lib/records.ts"
 import { moveFiles, placement } from "../atoms/placement.ts"
 
 type Destination = "primary" | "local" | "release"
@@ -32,6 +34,22 @@ export function FileLocation() {
     const timer = setInterval(refresh, 3000)
     return () => clearInterval(timer)
   }, [moving, refresh])
+  if (result._tag === "Initial") {
+    return (
+      <Skeleton loading label="Loading file location">
+        <section className="mx-3 my-4 grid gap-3 rounded-lg border border-hairline p-4 @min-[720px]:mx-[22px]">
+          <h2 className="font-medium">File location</h2>
+          <p>New uploads use local disk. Connect R2 or S3</p>
+          <div className="flex gap-3 text-xs">
+            <span>Local disk</span>
+            <span>100 files</span>
+            <span>1 GB</span>
+          </div>
+          <div className="flex gap-2" />
+        </section>
+      </Skeleton>
+    )
+  }
   if (!report) {
     return result._tag === "Failure" ? <Button variant="secondary" onClick={refresh}>Retry file location</Button> : null
   }
@@ -48,28 +66,31 @@ export function FileLocation() {
   const release = review?.destination === "release"
   const disabled = response.waiting || result._tag === "Failure"
   return (
-    <section className="grid gap-2 mx-3 @min-[720px]:mx-[22px] my-4">
+    <section className="mx-3 my-4 grid gap-3 rounded-lg border border-hairline p-4 @min-[720px]:mx-[22px]">
       <h2 className="font-medium">File location</h2>
       <p>
         New uploads use {local ? "local disk" : "the connected bucket"}.{" "}
         <a className="underline" href={href("services")}>{report.attached ? "Manage bucket" : "Connect R2 or S3"}</a>
       </p>
       {report.files.map((row) => (
-        <p className="text-fg-muted" key={row.location}>
-          {location(row.location)} · {row.files} {row.files === 1 ? "file" : "files"} · {bytes(row.bytes)}
+        <p className="flex flex-wrap items-center gap-3 text-xs tabular-nums text-fg-muted" key={row.location}>
+          <span className="font-medium text-fg">{location(row.location)}</span>
+          <span>{row.files} {row.files === 1 ? "file" : "files"}</span>
+          <span>{bytes(row.bytes)}</span>
         </p>
       ))}
       {moving && (
         <p role="status">
-          Moving files to {location(report.destination).toLowerCase()}. {pending} remaining.{" "}
-          {report.pending > 0 && "Waiting for " + report.pending + " uploads to finish or expire."}{" "}
+          Moving files to {location(report.destination).toLowerCase()}. {pending} remaining. {report.pending > 0 &&
+            "Waiting for " + report.pending + (report.pending === 1 ? " upload" : " uploads") + " to finish or expire."}
+          {" "}
           You can close this page.
         </p>
       )}
       {failed && (
         <p role="alert">
-          Move paused ({report.reason}). Check disk space, bucket permissions and connectivity. Retry to resume from the
-          last verified file.
+          File transfer paused. {report.reason && <span title={report.reason}>{humanize(report.reason)}. </span>}
+          Check disk space, bucket permissions and your connection. Retry to resume from the last verified file.
         </p>
       )}
       {report.until !== null && (

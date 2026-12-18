@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 import { ApplicationsScreen } from "../../../features/platform/screens/ApplicationsScreen.tsx"
-import { preloadView } from "../../../lib/view.ts"
+import { linksFor } from "../../../features/shell/model/links.ts"
+import { parseRoute, preloadView } from "../../../lib/view.ts"
 
 /**
  * @stability unstable
@@ -9,6 +10,12 @@ import { preloadView } from "../../../lib/view.ts"
  */
 export const Route = createFileRoute("/_app/applications/$appId")({
   staticData: { page: "applications" },
+  beforeLoad: ({ context, location }) => {
+    const { view, params } = parseRoute(location.href, "applications")
+    if (params.get("tab") === "logs") {
+      throw redirect({ href: linksFor(view, params, context.scenario)("logs"), replace: true })
+    }
+  },
   loader: preloadView("applications"),
   component: ApplicationsScreen
 })

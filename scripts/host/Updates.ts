@@ -127,7 +127,7 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
         maximum: release.platform?.maximum ?? ""
       })
     }).pipe(Effect.result)
-    if (result._tag === "Failure") errors.push(slug + " · Could not verify the release feed")
+    if (result._tag === "Failure") errors.push("Couldn’t verify the release feed for " + slug)
   }
   const at = yield* Clock.currentTimeMillis
   const approval = sha256Hex(JSON.stringify({ items, at, policy, platformVersion }))
@@ -213,7 +213,7 @@ const applyBatch = Effect.fnUntraced(
           scheduled: false,
           items: work.items,
           paused: [...new Set([...updates.paused, item.digest])],
-          errors: [item.slug + " · Update paused. Check health and review before retrying."]
+          errors: ["Update paused for " + item.slug + ". Check app health before trying again."]
         })
         yield* fs.remove(journal)
         return yield* Effect.fail("Update stopped at " + item.slug + ". Check health before retrying.")

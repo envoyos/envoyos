@@ -41,11 +41,12 @@ function Review({ row }: { row: Entry }) {
       <p>
         {unknown
           ? "Verify the provider result before allowing a retry."
-          : "Review the exact input before approving. An approval allows the app to retry this request."}
+          : "Check the input before approving. Approval lets the app retry this request."}
       </p>
       {!unknown && !inspection && (
         <Button
           className="justify-self-start"
+          loading={result.waiting}
           disabled={result.waiting}
           onClick={() => submit({ row, key: crypto.randomUUID(), value: "" })}
         >
@@ -53,7 +54,7 @@ function Review({ row }: { row: Entry }) {
         </Button>
       )}
       {inspection && (
-        <pre className="max-h-64 overflow-auto rounded-md bg-field p-3 text-xs whitespace-pre-wrap wrap-anywhere">{JSON.stringify(inspection.request.input,null,2)}</pre>
+        <pre className="max-h-64 overflow-auto rounded-md bg-field p-3 text-xs whitespace-pre-wrap wrap-anywhere">{JSON.stringify(inspection.request.input, null, 2)}</pre>
       )}
       {(unknown || inspection) && (
         <div className="flex flex-wrap gap-2">
@@ -77,7 +78,9 @@ function Review({ row }: { row: Entry }) {
         </div>
       )}
       {(result._tag === "Failure" || decision.result._tag === "Failure") && (
-        <p role="alert" className="text-danger">Check that the request and your owner session are still current.</p>
+        <p role="alert" className="text-danger">
+          Couldn’t update this request. Refresh to check whether it still needs a decision.
+        </p>
       )}
     </section>
   )

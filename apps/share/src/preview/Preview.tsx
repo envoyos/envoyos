@@ -75,7 +75,7 @@ function bindExample(root: HTMLElement, state: string) {
   if (state === "document") {
     target("shared-title").textContent = "Trip itinerary"
     visible("version")
-    target("version").textContent = "Published copy"
+    target("version").textContent = "Fixed version"
     target("preview").textContent = "Meet at the station at 10. We’ll take the train to the coast."
     visible("comment")
   }
@@ -89,13 +89,13 @@ function bindExample(root: HTMLElement, state: string) {
     visible("pause")
     visible("transfer")
     target("transfer").setAttribute("value", "0.64")
-    status.textContent = "Uploading · 64%"
+    status.textContent = "Uploading 64%"
   }
   if (state === "upload") visible("upload")
   if (state === "empty") status.textContent = "This collection is empty."
   if (state === "expired") {
     target("controls").hidden = true
-    status.textContent = "Access failed. Check your link, sign-in and passphrase."
+    status.textContent = "Access ended. Ask the owner for a new link."
   }
 
   const events = new AbortController()

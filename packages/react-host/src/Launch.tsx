@@ -6,11 +6,14 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { SystemBootstrap } from "@envoyos/client/Client"
 import { origins } from "@envoyos/react/Branding"
+import { useNow } from "@envoyos/react/Browser"
 import { bootstrap, launchMark } from "@envoyos/react/Runtime"
+import { Button } from "@envoyos/ui/button"
 import { Cause, Effect, Option, Predicate } from "effect"
 import { HttpClient, HttpClientError } from "effect/http"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useState } from "react"
+import { IdentityMark } from "./IdentityMark.tsx"
 
 type Surface = "home" | "console"
 type Verified = { session: SystemBootstrap; refresh: () => void; refreshing: boolean; offline: boolean }
@@ -71,9 +74,20 @@ function launch(surface: Surface) {
   return Atom.make(read).pipe(Atom.refreshOnWindowFocus, retainOnOutage, Atom.setIdleTTL(0))
 }
 
+function RetryAfter({ until, retry }: { until: number; retry: () => void }) {
+  const seconds = Math.ceil((until - useNow(1000).getTime()) / 1000)
+
+  return (
+    <Button variant="secondary" disabled={seconds > 0} onClick={retry} className="min-w-28 tabular-nums">
+      {seconds > 0 ? "Retry in " + seconds + "s" : "Retry"}
+    </Button>
+  )
+}
+
 /** @internal */
-export function Launch({ surface, signedOut, unavailable, children }: {
+export function Launch({ surface, opening, signedOut, unavailable, children }: {
   surface: Surface
+  opening?: ReactNode
   signedOut: ReactNode
   unavailable?: (fallback: ReactNode) => ReactNode
   children: (session: SystemBootstrap) => ReactNode
@@ -107,13 +121,12 @@ export function Launch({ surface, signedOut, unavailable, children }: {
   }, [refresh, surface])
 
   if (result._tag === "Initial") {
-    return document.querySelector("[data-launch], [data-home-opening]") ?
-      null :
-      (
-        <main role="status" className="grid min-h-dvh place-items-center">
-          Opening {surface === "home" ? "Home" : "Console"}…
-        </main>
-      )
+    if (document.querySelector("[data-launch], [data-home-opening]")) return null
+    return opening ?? (
+      <main role="status" className="grid min-h-dvh place-items-center">
+        Opening {surface === "home" ? "Home" : "Console"}…
+      </main>
+    )
   }
 
   const error = result._tag === "Failure" ? Option.getOrUndefined(Cause.findErrorOption(result.cause)) : undefined
@@ -123,16 +136,37 @@ export function Launch({ surface, signedOut, unavailable, children }: {
   const stale = Predicate.isTagged(error, "StaleRelease")
   const verified = Option.getOrUndefined(AsyncResult.value(result))
   if (!verified || denied || stale) {
+    const limited = Predicate.isTagged(error, "RateLimited") ||
+      (HttpClientError.isHttpClientError(error) && error.response?.status === 429)
+    const retryAt = Predicate.isTagged(error, "RateLimited") ? error.retryAt : undefined
     const fallback = (
-      <main className="grid min-h-dvh place-content-center gap-3 text-center">
-        <p role="alert">
-          {denied ? "Owner access required" : stale ? "This app needs to reload." : "Couldn’t reach the workspace."}
+      <main className="grid min-h-dvh content-center justify-items-center gap-4 p-6 text-center">
+        <IdentityMark app={surface} size={48} />
+        <h1 role="alert" className="text-lg font-semibold tracking-tight">
+          {denied
+            ? "Owner access required"
+            : stale
+            ? "This app needs to reload."
+            : limited
+            ? "Too many requests"
+            : "Couldn’t reach the workspace."}
+        </h1>
+        <p className="max-w-xs text-pretty text-[13px] text-fg-muted">
+          {denied ?
+            "Sign in with the workspace owner’s account to continue."
+            : stale ?
+            "Reload to get the latest version."
+            : limited ?
+            "Wait a moment before trying again."
+            : "Check your connection and try again."}
         </p>
-        {!denied && (
-          <button className="underline" onClick={stale ? () => location.reload() : refresh}>
-            {stale ? "Reload" : "Retry"}
-          </button>
-        )}
+        {retryAt !== undefined ?
+          <RetryAfter until={retryAt} retry={refresh} /> :
+          !denied && (
+            <Button variant="secondary" onClick={stale ? () => location.reload() : refresh}>
+              {stale ? "Reload" : "Retry"}
+            </Button>
+          )}
       </main>
     )
     return unavailable && Predicate.isTagged(error, "Unavailable") ? unavailable(fallback) : fallback

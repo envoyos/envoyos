@@ -28,7 +28,7 @@ export function StorageAppScreen() {
       <RelatedActivity
         {...screen}
         page="events"
-        label="Object events"
+        label="File activity"
         match={(event) => event.app === row.app && String(event.name).startsWith("object.")}
       />
     </div>

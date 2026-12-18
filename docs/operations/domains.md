@@ -1,6 +1,6 @@
 # Connect a workspace domain
 
-Use **Console → Settings → Workspace domain** after [initial setup](setup.md). Sign in again as the owner. Check that your username and password work and keep your recovery codes offline. Finish pending app deployments and restores first. The agent pauses other host changes during a move.
+Use **Console → Settings → Domains** after [initial setup](setup.md). Sign in again as the owner. Check that your username and password work and keep your recovery codes offline. Finish pending app deployments and restores first. The agent pauses other host changes during a move.
 
 Leave the installer's original domain settings in place. Console stores the active address separately. Use the server, agent, web image and Compose recipe from the same release.
 

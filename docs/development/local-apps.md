@@ -11,6 +11,8 @@ pnpm install --frozen-lockfile
 pnpm dev --app ../tide --full --seed
 ```
 
+Keep this terminal open. Node watches the EnvoyOS API on your machine. Docker runs Caddy, PostgreSQL, object storage, Vite and installed apps. Start a second terminal for setup commands.
+
 Only pass checkouts you trust. Docker builds and runs their code. The CLI registers each local declaration directly with its required grants. Use the signed installation workflow to test publisher approval, updates and recovery.
 
 - The `--full` flag adds Valkey and local monitoring. Omit it for a lighter stack. Grafana uses http://127.0.0.1:33000, user `admin` and `GRAFANA_PASSWORD` in `.env.dev.apps.local`.
@@ -30,7 +32,9 @@ For extension testing, load the printed unpacked directory in a separate Chromiu
 
 ## Edit and restart
 
-Change a component or stylesheet under `apps/home/src`, `apps/console/src`, `apps/share/src`, `packages/ui/src`, `packages/ui/styles`, or Tide's `web/src` and `ui/src`. Vite runs inside Docker behind the same HTTPS hosts. Keep the stack running while editing. Rerun the start command for server, migration, dependency, manifest, extension or build configuration changes.
+- Save a file imported by `apps/server/src/main.ts`, including Core or a shared package. Node restarts the API directly from source. Watch this terminal for errors. The database and Tide stay up. Retry any request interrupted by a restart.
+- Vite watches Home, Console and Share together with the source of the UI, React, React Host, SDK and client packages. It also watches Tide’s `web/src` and `ui/src`. Save a change to update the page at the same HTTPS address.
+- Press Ctrl+C and rerun the start command after migration, dependency, manifest, extension, configuration or installed app backend changes. Ctrl+C stops only the EnvoyOS API. To stop the entire stack and start it again, run the following commands.
 
 ```sh
 pnpm dev:stop --apps
@@ -53,7 +57,7 @@ Use the enrolled owner and a dedicated development key. Start with the sample ac
 
 1. Open **Console → Applications → Tide → Permissions**. Turn on `intelligence.use`, choose **Review changes** and confirm. Sign in again if Console asks.
 2. Under **Intelligence → Providers**, add a connection, enter the key and choose **Test connection**. This checks the provider's model list. A successful test alone does not exercise a generation.
-3. In **Models**, create and enable a priced profile. Under **Allowed input classes**, select **Confidential**. Both Tide roles require structured output. Drafting also requires text, vision, tools and streaming. Pick a model that supports them. You can assign the same profile to both roles.
+3. In **Profiles**, create and enable a priced profile. Under **Allowed input classes**, select **Confidential**. Both Tide roles require structured output. Drafting also requires text, vision, tools and streaming. Pick a model that supports them. You can assign the same profile to both roles.
 4. In **Budgets**, add a small daily limit for Tide before assigning a model. Leave **Notify me instead of blocking overages** off. In **Model access**, select Tide, assign **Drafting** and **Classification** and save each role. For remote models, review and allow external processing for each role.
 5. Open **Tide → Settings → AI**. Check both model names, turn on **Enable AI** and enable **Ask tide**. Leave other jobs off if you want to limit background calls.
 6. Open **Ask tide → New ask**. Try “Give me two short post ideas about a weekend walk.” Check for an answer and reload to confirm the conversation persists. Check **Console → Intelligence → Usage** for the model, role and charge. Compare it with Tide's **Spend by day**. Edit the Tide budget, select **Pause all matching requests** and try a different prompt. Check that the request is blocked without another provider charge. Resume the budget when ready.
@@ -87,12 +91,19 @@ Use a fresh, disposable EnvoyOS checkout with no existing fixture owner or provi
   set -eu
   pnpm install --frozen-lockfile
   pnpm --filter @envoyos/e2e exec playwright install chromium --only-shell
-  trap 'pnpm dev:stop' EXIT
-  AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey
-  project=$(node -p '"workspace-" + require("node:crypto").createHash("sha256").update(process.cwd()).digest("hex").slice(0, 12)')
-  server="$project-server-1"
-  docker exec -d "$server" node --input-type=module -e "$(cat apps/e2e/fixtures/ModelReceiver.mjs)"
-  secret=$(docker exec "$server" node apps/server/dist/Bootstrap.js)
+  node apps/e2e/fixtures/ModelReceiver.mjs &
+  model=$!
+  trap 'kill "$model" || true; pnpm dev:stop' EXIT
+  export HTTPS_PORT=22443
+  AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey &
+  dev=$!
+  for attempt in {1..180}; do
+    kill -0 "$dev"
+    if curl -kfs --max-time 2 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null; then break; fi
+    sleep 1
+  done
+  curl -kfsS --max-time 3 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null
+  secret=$(node --conditions=workspace-source scripts/bin.ts dev bootstrap --fixtures)
   test -n "$secret"
   TEST_BOOTSTRAP="$secret" TEST_AI_FIXTURES=true pnpm test:browser
 )

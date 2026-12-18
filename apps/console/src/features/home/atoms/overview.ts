@@ -8,7 +8,7 @@ import { Effect } from "effect"
 import type { Projection } from "../../../atoms/context.ts"
 
 /**
- * The bootstrap owns the overview. Only an expanded diagnostics panel needs telemetry.
+ * The live screen subscribes to each panel independently. Only preview supplies a combined list.
  * @stability unstable
  * @category queries
  * @since 0.0.1

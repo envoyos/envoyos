@@ -67,16 +67,33 @@ export function createWorld(scenario: string) {
   const fixtures: Record<Page, Array<Entry>> = {
     automations: [automationWorld(now)],
     overview: samples,
-    inbox: ["Account sync failed", "Review Drive access", "Weekly backup verified", "Index rebuilt"].map((
-      title,
-      i
-    ) => ({
+    inbox: [
+      {
+        title: "Account sync failed",
+        summary: "Your Google connection expired. Reconnect your account in Tide to resume syncing.",
+        app: "tide",
+        resource: { type: "run", id: runs[0]?.id }
+      },
+      {
+        title: "Review Drive access",
+        summary: "Drive needs permission to read files in your shared folder. Review the folder permissions in Drive.",
+        app: "drive"
+      },
+      {
+        title: "Weekly backup verified",
+        summary: "The latest backup passed the restore check.",
+        app: "photos"
+      },
+      {
+        title: "Index rebuilt",
+        summary: "Search is up to date. New files are ready to find.",
+        app: "system"
+      }
+    ].map((message, i) => ({
+      ...message,
       id: "notice-" + i,
-      title,
-      app: apps[i],
       updated: now - (i + 1) * minute * 13,
-      status: i < 2 ? "Unread" : "Read",
-      resource: { type: "run", id: runs[i]?.id }
+      status: i < 2 ? "Unread" : "Read"
     })),
     activity: [],
     applications: ["Tide", "Drive", "Photos", "Analytics"].map((name) => ({
@@ -178,7 +195,7 @@ export function createWorld(scenario: string) {
       name,
       id: "event-" + i,
       app: apps[i],
-      occurred: now - (2 + i * 4) * minute,
+      occurred: now - (2 + i * i * 180) * minute,
       trace,
       resource: name.split(".")[0],
       resourceId: name.split(".")[0] + "-" + i,

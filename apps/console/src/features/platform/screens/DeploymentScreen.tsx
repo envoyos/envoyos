@@ -1,5 +1,12 @@
+import { buttonVariants } from "@envoyos/ui/button"
+import { ArrowUpRight, RocketIcon } from "@envoyos/ui/icons"
+import { Identifier } from "@envoyos/ui/identifier"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display } from "../../../lib/records.ts"
+import { display, humanize } from "../../../lib/records.ts"
+import { pageInfo } from "../../shell/model/sidebar.ts"
+
+const links = [pageInfo("applications"), pageInfo("machines"), pageInfo("logs"), pageInfo("traces")]
 
 /**
  * Inspect the release reported by the running server.
@@ -11,28 +18,55 @@ export function DeploymentScreen() {
   const { selected, href } = useScreen()
   if (!selected) return null
   const capabilities = Array.isArray(selected.capabilities) ? selected.capabilities : []
+  const version = typeof selected.version === "string" && selected.version.replace(/^v/, "")
   return (
-    <section className="rounded-lg border border-hairline bg-panel/50 p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xl font-medium">Release {display("version", selected.version)}</h3>
-        <code className="break-all text-xs text-fg-muted">{display("revision", selected.revision)}</code>
-      </div>
-      {typeof selected.ready === "boolean" && (
-        <p className="my-3">{selected.ready ? "Server ready" : "Server not ready"}</p>
-      )}
-      {!!capabilities.length && (
-        <>
-          <h4 className="mt-5 text-xs text-fg-muted">Reported capabilities</h4>
-          <ul className="my-3 flex flex-wrap gap-2">
-            {capabilities.map((item) => (
-              <li key={String(item)} className="rounded bg-field px-2 py-1 text-xs">{String(item)}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      <nav className="mt-4 flex flex-wrap gap-4 border-t border-hairline pt-4 text-xs">
-        {(["applications", "machines", "logs", "traces"] as const).map((page) => (
-          <a className="capitalize hover:underline" key={page} href={href(page)}>{page}</a>
+    <section className="@container overflow-hidden rounded-xl border border-hairline">
+      <header className="flex flex-wrap items-center justify-between gap-3 bg-panel/50 p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-field text-fg-muted">
+            <RocketIcon size={20} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+              {version ? "v" + version : "Version unavailable"}
+              {typeof selected.ready === "boolean" && <StatusValue name={selected.ready ? "Ready" : "Unavailable"} />}
+            </h3>
+            {typeof selected.updated === "number" && (
+              <p className="mt-1 text-xs text-fg-muted">
+                Updated {display("updated", selected.updated).replace(/^Today/, "today")}
+              </p>
+            )}
+          </div>
+        </div>
+        <a href={href("updates")} className={buttonVariants({ variant: "secondary" })}>
+          Review updates <ArrowUpRight />
+        </a>
+      </header>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3 border-t border-hairline p-4 text-xs empty:hidden [&_dt]:text-fg-muted">
+        {typeof selected.revision === "string" && (
+          <>
+            <dt>Revision</dt>
+            <dd>
+              <Identifier value={selected.revision} />
+            </dd>
+          </>
+        )}
+        {!!capabilities.length && (
+          <>
+            <dt>Capabilities</dt>
+            <dd title={capabilities.join(", ")}>{capabilities.map((item) => humanize(String(item))).join(", ")}</dd>
+          </>
+        )}
+      </dl>
+      <nav
+        aria-label="Related pages"
+        className="grid grid-cols-2 justify-items-start gap-1 border-t border-hairline p-2 @min-[440px]:flex"
+      >
+        {links.map(([page, label, Icon]) => (
+          <a key={page} className={buttonVariants({ variant: "ghost" })} href={href(page)}>
+            <Icon className="text-icon-muted" />
+            {label}
+          </a>
         ))}
       </nav>
     </section>

@@ -228,7 +228,7 @@ const initial = Effect.gen(function*() {
       if (request.action === "snapshot" || request.action === "restore" || request.action === "repairRestore") {
         return yield* runPoint(instrumented, request, id, (current) => {
           state = { ...state, restores: [current, ...(state.restores ?? []).filter((item) => item.id !== current.id)] }
-          return progress("Application recovery · " + current.stage)
+          return progress("Recovering apps. " + current.stage)
         })
       }
       if (request.action === "apply") yield* progress("Verifying the release, resources and HTTPS route")

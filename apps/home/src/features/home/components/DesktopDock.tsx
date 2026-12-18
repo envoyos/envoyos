@@ -135,7 +135,6 @@ export function DesktopDock({ apps, show, search, active, autoHide, position, re
             )
           })}
           {separator}
-          {control("calendar", "Calendar", "max-sm:hidden")}
           {control("activity", "Activity")}
           {control("settings", "Settings")}
         </div>

@@ -6,14 +6,13 @@ import { Equal, Schema } from "effect"
 import type { Column } from "../lib/collection.ts"
 
 export const displaySettings = Schema.Struct({
-  layout: Schema.Literals(["Default", "Table", "Board", "Timeline"]),
+  layout: Schema.Literals(["Table", "Board", "Timeline"]),
   order: Schema.String,
   descending: Schema.Boolean,
   group: Schema.String,
   rowGroup: Schema.optionalKey(Schema.String),
   emptyColumns: Schema.optionalKey(Schema.Boolean),
   reverseColumns: Schema.optionalKey(Schema.Boolean),
-  activityFields: Schema.optionalKey(Schema.Boolean),
   hidden: Schema.Array(Schema.String)
 })
 export type Settings = typeof displaySettings.Type
@@ -39,7 +38,8 @@ export function DisplayOptions(
   const options = layout === "Timeline" ? dates : groups
   return (
     <DisplayMenu
-      changed={layout !== "Table" || !!order || !!group || !Equal.equals(hidden, defaults.hidden)}
+      changed={layout !== defaults.layout || !!order || group !== defaults.group ||
+        !Equal.equals(hidden, defaults.hidden)}
       reset={() => change(defaults)}
     >
       <div className="space-y-5 px-4 pt-4 pb-3">

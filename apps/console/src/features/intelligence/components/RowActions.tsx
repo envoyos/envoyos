@@ -5,7 +5,7 @@ import { useState } from "react"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { actions, labels } from "../../../lib/actions.ts"
-import { type Entry, title } from "../../../lib/records.ts"
+import { type Entry, humanize, title } from "../../../lib/records.ts"
 import { AgentPolicy } from "./AgentPolicy.tsx"
 import { BudgetDialog } from "./BudgetDialog.tsx"
 import { ModelSetup } from "./ModelSetup.tsx"
@@ -70,7 +70,7 @@ export function RowActions({ row }: { row: Entry }) {
         <Dialog open onOpenChange={setOpen}>
           <DialogContent className="sm:w-[480px]">
             <DialogHeader>
-              <DialogTitle className="wrap-anywhere">{title(row)}</DialogTitle>
+              <DialogTitle className="wrap-anywhere" title={title(row)}>{humanize(title(row))}</DialogTitle>
             </DialogHeader>
             <DialogBody>
               {policy

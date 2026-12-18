@@ -10,6 +10,7 @@ import { Clock, Config, Effect, Metric, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { attributes } from "../Attributes.ts"
+import { developmentHost, hostSampler } from "../DevelopmentHost.ts"
 import { dataset, domain } from "../operations/Axiom.ts"
 import { snapshot } from "./Metrics.ts"
 
@@ -162,7 +163,9 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
   const logs = channel("logs")
   const spans = channel("traces")
   const reserveMetric = allowance("metrics")
+  const sampleHost = (yield* developmentHost) ? hostSampler() : Effect.void
   const metrics = Effect.gen(function*() {
+    yield* sampleHost
     yield* Metric.update(
       Metric.gauge("platform_heartbeat_timestamp_seconds"),
       (yield* Clock.currentTimeMillis) / 1000

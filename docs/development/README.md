@@ -1,19 +1,21 @@
 # Run a local workspace
 
-Use the Node and pnpm versions in [package.json](../../package.json) and a local Docker engine with Compose 2.23.1 or newer. From the repository root, run the following commands.
+Use the Node and pnpm versions in [package.json](../../package.json) and a local Docker engine with Compose 2.24.4 or newer. From the repository root, run the following commands.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
+Leave the terminal open. Node runs the migrator once, then watches the API and its imported TypeScript modules. Saving a server or Core file restarts the API. Requests can fail briefly during a restart. Ctrl+C stops the watcher and leaves the Docker services running. Run `pnpm dev:stop` to stop the entire fixture stack.
+
 Open the printed Home URL and [enroll the owner](../platform/identity.md#enroll-the-owner). For UI work without a database, skip Docker and [open a preview](#screen-previews). See [checks](ci.md) before submitting changes.
 
-| Command             | Result                                                                        |
-| ------------------- | ----------------------------------------------------------------------------- |
-| `pnpm dev`          | Start HTTPS, the API, PostgreSQL and SeaweedFS. Wait for healthy services.    |
-| `pnpm dev --valkey` | Enable the [shared cache](../platform/workspace.md) with Valkey.              |
-| `pnpm dev:stop`     | Remove this checkout's containers and network. Keep its database and objects. |
+| Command             | Result                                                           |
+| ------------------- | ---------------------------------------------------------------- |
+| `pnpm dev`          | Start Docker services and watch the API on the host.             |
+| `pnpm dev --valkey` | Enable the [shared cache](../platform/workspace.md) with Valkey. |
+| `pnpm dev:stop`     | Stop the API and Docker services. Keep the database and objects. |
 
 The first start generates credentials and stable loopback ports in `.env.dev.local`. Keep this file private and retain it with the volumes. PostgreSQL reads its initial password only when creating the database. Changing a password in this file does not rotate it in an existing volume.
 
@@ -47,7 +49,9 @@ VALKEY_PASSWORD=<redacted>
 
 ## Resolve a port conflict
 
-Read the conflicting address in the Docker error. Run `pnpm dev:stop` in the affected checkout. Change only the conflicting port in `.env.dev.local` to a free high port. Start again. Leave the other process running.
+The API uses the PostgreSQL port plus four. Set `DEV_API_PORT` in the shell to override it. On macOS, Caddy reaches the loopback listener through `host.docker.internal`. On native Linux, Node listens on the Docker bridge address. Use a local Docker context with a Unix socket and leave `DOCKER_HOST` unset.
+
+Read the conflicting address in the startup error. Run `pnpm dev:stop` in the affected checkout. Change only the conflicting port in `.env.dev.local` to a free high port. Start again. Leave the other process running.
 
 To switch off an already running Valkey container, stop the checkout and start it without the flag. The CLI never deletes named volumes.
 
@@ -65,7 +69,7 @@ Start again with `pnpm dev` to initialize fresh volumes with the same local cred
 
 ## Open the local sites
 
-Run `pnpm dev` after changes. It builds the sites and the server, then prints the HTTPS URLs. Caddy listens on the PostgreSQL port plus three. Set `HTTPS_PORT` in the shell to override it. If local DNS needs help, map `ui.os.localhost`, `mcp.os.localhost`, `alpha.os.localhost`, `beta.os.localhost`, `api.os.localhost`, `os.localhost`, `console.os.localhost`, `share.os.localhost` and `storage.os.localhost` to `127.0.0.1`.
+The fixture stack builds static sites at startup. Restart the command after frontend, migration, dependency or configuration changes. For live UI updates, use the [app stack](local-apps.md). Caddy listens on the PostgreSQL port plus three. Set `HTTPS_PORT` in the shell to override it. If local DNS needs help, map `ui.os.localhost`, `mcp.os.localhost`, `alpha.os.localhost`, `beta.os.localhost`, `api.os.localhost`, `os.localhost`, `console.os.localhost`, `share.os.localhost` and `storage.os.localhost` to `127.0.0.1`.
 
 Caddy issues local certificates. The CLI leaves system trust unchanged. To inspect a site with curl, copy the public development CA from your checkout's edge container. Use the project name printed by the CLI.
 
@@ -82,7 +86,7 @@ Scalar runs at `/docs` on the API host. Follow [identity setup](../platform/iden
 
 For the standalone API, set `DATABASE_URL` for the runtime role on a migrated database. Run `pnpm build` then `pnpm start`. Defaults are `BIND=127.0.0.1`, `PORT=8080`, `DOMAIN=os.localhost`, `HTTPS_PORT=443`, `ROLE=all`, `REVISION=development` and `FIXTURES=false`. Set the HTTP Host to the configured API host. SIGTERM stops admission and allows five seconds for active requests.
 
-Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server suite. Run `pnpm test` for the Docker-free suites. Run `pnpm test:database` for disposable PostgreSQL tests. To run Chromium, install it once with `pnpm --filter @envoyos/e2e exec playwright install chromium --only-shell`, then run `pnpm dev` and `pnpm test:browser`. The tests accept the local certificate and expect both fixture apps. The full enrollment test requires a disposable installation and the private `TEST_BOOTSTRAP` value. Use the [CI setup](../../.github/workflows/ci.yml) to include it. Failure traces stay under `research/scratchpad/playwright`.
+Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server suite. Run `pnpm test` for the Docker-free suites. Run `pnpm test:database` for disposable PostgreSQL tests. To run Chromium, install it once with `pnpm --filter @envoyos/e2e exec playwright install chromium --only-shell`, then run `pnpm dev` in one terminal and `pnpm test:browser` in another. The tests accept the local certificate and expect both fixture apps. The full enrollment test requires a disposable installation and the private `TEST_BOOTSTRAP` value. Use the [CI setup](../../.github/workflows/ci.yml) to include it. Failure traces stay under `research/scratchpad/playwright`.
 
 ## Local connected accounts
 
@@ -90,9 +94,11 @@ Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server s
 
 ## Inspect local telemetry
 
+With `--telemetry` or `--full`, Core samples CPU usage, free memory and free space on the root disk from the computer running the dev server. Console and Grafana get the readings through the local collector and Prometheus. Allow about 30 seconds for the first reading. Docker Desktop's Linux VM and the API process have separate resource usage.
+
 Run `pnpm dev --telemetry` for the private monitoring stack. Use `pnpm dev --full` to include Valkey too. Open Grafana at http://127.0.0.1:33000 as admin using the generated `GRAFANA_PASSWORD` in `.env.dev.local`. Keep that file private. Stop the stack with `pnpm dev:stop` before switching back to `pnpm dev`.
 
-Set [request and logging](../operations/request-settings.md) and [execution](../operations/execution-settings.md) overrides in `.env.dev.local`, then rerun `pnpm dev`. Compose forwards [listed server settings](../../infrastructure/providers.yaml) to the API. Shell variables take precedence over the file. The telemetry stack sets its own Grafana endpoints. Development uses Telegram polling even when a webhook secret is present. Leave external destinations unset for local work. See [monitoring](../operations/monitoring.md), [error reporting](../operations/errors.md) and [trace inspection](../operations/tracing.md).
+Set [request and logging](../operations/request-settings.md) and [execution](../operations/execution-settings.md) overrides in `.env.dev.local`, then rerun `pnpm dev`. Compose forwards [listed server settings](../../infrastructure/providers.yaml) to the API. Shell variables take precedence over the file. The telemetry stack assigns loopback ports for the host API to reach the collector, Prometheus, Loki and Tempo. Development uses Telegram polling even when a webhook secret is present. Leave external destinations unset for local work. See [monitoring](../operations/monitoring.md), [error reporting](../operations/errors.md) and [trace inspection](../operations/tracing.md).
 
 ## Application development
 

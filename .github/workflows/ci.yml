@@ -86,18 +86,22 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
       - run: echo '127.0.0.1 os.localhost ui.os.localhost alpha.os.localhost beta.os.localhost api.os.localhost console.os.localhost share.os.localhost storage.os.localhost' | sudo tee -a /etc/hosts
-      - name: Start the disposable stack with a loopback model
+      - name: Exercise identity, storage and workspace services with a loopback model
+        env:
+          HTTPS_PORT: "22443"
         run: |
-          AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey
-          server="$(docker ps -q --filter label=com.docker.compose.service=server)"
-          docker exec -d "$server" node --input-type=module -e "$(cat apps/e2e/fixtures/ModelReceiver.mjs)"
-      - name: Exercise identity, storage and workspace services on the disposable CI installation
-        run: |
-          TEST_BOOTSTRAP="$(
-            . ./.env.dev.local
-            export DATABASE_URL="postgresql://runtime:${RUNTIME_PASSWORD}@127.0.0.1:${PG_PORT}/workspace"
-            node --conditions=workspace-source scripts/bin.ts bootstrap
-          )"
+          node apps/e2e/fixtures/ModelReceiver.mjs &
+          model=$!
+          AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey &
+          dev=$!
+          trap 'kill "$model" || true; pnpm dev:stop' EXIT
+          for attempt in {1..180}; do
+            kill -0 "$dev"
+            if curl -kfs --max-time 2 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -kfsS --max-time 3 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null
+          TEST_BOOTSTRAP="$(node --conditions=workspace-source scripts/bin.ts dev bootstrap --fixtures)"
           test -n "$TEST_BOOTSTRAP"
           echo "::add-mask::$TEST_BOOTSTRAP"
           export TEST_BOOTSTRAP

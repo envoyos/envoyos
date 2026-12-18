@@ -6,6 +6,7 @@
 import type { Agent } from "@envoyos/protocol/Agent"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -33,8 +34,8 @@ export function FirstRun(props: Backup) {
 
   if (!open) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline px-4 py-3">
-        <span className="text-sm">Finish setting up this installation</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+        <h2 className="font-medium">Finish setting up your workspace</h2>
         <Button type="button" variant="ghost" onClick={() => setOpen(true)}>Open setup guide</Button>
       </div>
     )
@@ -47,7 +48,13 @@ export function FirstRun(props: Backup) {
 function HostGuide(props: GuideProps) {
   const report = useAtomValue(hostQuery)
 
-  if (report._tag === "Initial") return <p role="status" className="p-4">Checking the installation…</p>
+  if (report._tag === "Initial") {
+    return (
+      <Skeleton loading label="Checking the installation">
+        <Guide {...props} />
+      </Skeleton>
+    )
+  }
 
   return <Guide {...props} host={report._tag === "Success" ? report.value : null} />
 }
@@ -59,20 +66,21 @@ function Guide({ destination, verified, close, host }: GuideProps & { host?: typ
   const dokploy = host?.setup ? host.setup.method === "dokploy" : manual
 
   return (
-    <section className="grid gap-3 border-t border-hairline p-4" aria-label="Installation guide">
+    <section className="grid gap-3 p-4" aria-label="Installation guide">
       <div aria-live="polite">
         <p className="text-xs text-fg-muted">Step {step + 1} of {steps.length}</p>
         <h3 className="mt-1 font-medium">{steps[step]}</h3>
       </div>
-      <div className="grid max-w-prose gap-2 text-sm">
+      <div className="grid min-h-44 max-w-prose content-start gap-2 text-sm">
         {step === 0 && (
           <>
             {host?.setup ?
               (
                 <p className="break-words">
-                  {dokploy ? "Dokploy" : "Portable CLI"} · {host.setup.routing === "wildcard"
-                    ? "Check the wildcard and route the bare domain separately if listed."
-                    : "Route each name separately."} {host.setup.hosts.join(", ")}
+                  {host.setup.routing === "wildcard"
+                    ? "Check the wildcard record. Add a separate record for the root domain if listed."
+                    : "Add a DNS record for each domain."}
+                  <span className="mt-1 block font-mono text-xs wrap-anywhere">{host.setup.hosts.join(", ")}</span>
                 </p>
               ) :
               (
@@ -112,7 +120,7 @@ function Guide({ destination, verified, close, host }: GuideProps & { host?: typ
           <>
             <p>
               {destination === "local"
-                ? "Only local protection is confirmed. Configure a separate bucket in Services and verify the off-site copy."
+                ? "Backups stay on this host. Add a bucket in Services to keep a copy off site."
                 : destination === "remote"
                 ? "Backups include S3-compatible storage. Check the last verified copy."
                 : "Check the backup destination on your host."}
@@ -129,21 +137,25 @@ function Guide({ destination, verified, close, host }: GuideProps & { host?: typ
           <p>
             Cache, search, AI, Telegram and monitoring are optional. Set up storage before installing apps that need it.
             {" "}
-            <a className="underline" href={href("services")}>Review infrastructure</a> when you need them.
+            <a className="underline" href={href("services")}>Review services</a> when you need them.
           </p>
         )}
         {step === 4 && (
           <p>
             Open <a className="underline" href={href("applications")}>Applications</a>{" "}
-            and review a signed release. Check its publisher, address and permissions before approving. You can skip the
-            Tide extension and add it later. After installation, refresh your kit and backup.
+            and review a signed release. Check the publisher, address and permissions before installing. After
+            installation, save a new recovery kit and run a backup.
           </p>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="ghost" onClick={close}>Close</Button>
+        <Button type="button" className="mr-auto" variant="ghost" onClick={close}>Close</Button>
         {step > 0 && <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>Back</Button>}
-        <Button type="button" onClick={() => step === steps.length - 1 ? close() : setStep(step + 1)}>
+        <Button
+          type="button"
+          className="min-w-16"
+          onClick={() => step === steps.length - 1 ? close() : setStep(step + 1)}
+        >
           {step === steps.length - 1 ? "Finish" : "Next"}
         </Button>
       </div>

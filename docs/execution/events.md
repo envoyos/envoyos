@@ -96,7 +96,7 @@ Inspect metrics prefixed with `platform_events_` and `platform_live_` for backlo
 
 ## Automate an installed application
 
-Open **Execution → Automations**. The owner can select an installed event, filter one field by exact value and map strings into later steps. **Dry run** checks the current grants, schemas and field references. It sends nothing to apps or providers. Saving pins the participating releases. Review and save again after a grant or release changes.
+Open **Automations**. The owner can select an installed event, filter one field by exact value and map strings into later steps. **Dry run** checks the current grants, schemas and field references. It sends nothing to apps or providers. Saving pins the participating releases. Review and save again after a grant or release changes.
 
 For example, to record scanned receipts in a journal app that declares an entry creation job, follow these steps.
 

@@ -14,22 +14,24 @@ import * as Icons from "@envoyos/ui/icons"
 export const groups = [
   ["Console", [
     ["overview", "Overview", Icons.HouseIcon],
-    ["inbox", "Inbox", Icons.InboxIcon],
     ["activity", "Activity", Icons.ActivityIcon]
   ]],
-  ["Platform", [
+  ["Applications", [
     ["applications", "Applications", Icons.LayoutGridIcon],
     ["deployments", "Deployments", Icons.RocketIcon],
     ["machines", "Machines", Icons.MonitorIcon],
     ["infrastructure", "Resources", Icons.GaugeIcon]
   ]],
-  ["Execution", [
+  ["Automations", [
     ["automations", "Automations", Icons.ZapIcon],
     ["workflows", "Workflows", Icons.Workflow],
     ["runs", "Runs", Icons.PlayIcon],
     ["schedules", "Schedules", Icons.CalendarIcon],
     ["queues", "Queues", Icons.LayersIcon],
-    ["events", "Events", Icons.ZapIcon],
+    ["events", "Events", Icons.ZapIcon]
+  ]],
+  ["Inbox", [
+    ["inbox", "Inbox", Icons.InboxIcon],
     ["approvals", "Approvals", Icons.CircleCheckIcon]
   ]],
   ["Data", [
@@ -41,14 +43,14 @@ export const groups = [
     ["backups", "Backups", Icons.ArchiveIcon]
   ]],
   ["Intelligence", [
+    ["usage", "Usage", Icons.ChartLineIcon],
+    ["models", "Profiles", Icons.Boxes],
     ["providers", "Providers", Icons.PlugIcon],
-    ["models", "Models", Icons.Boxes],
     ["ai-access", "Model access", Icons.LinkIcon],
     ["agents", "Agents", Icons.OrbitIcon],
     ["agent-runs", "Agent runs", Icons.HistoryIcon],
-    ["mcp", "MCP", Icons.PlugIcon],
-    ["usage", "Usage", Icons.ChartLineIcon],
-    ["budgets", "Budgets", Icons.WalletIcon]
+    ["budgets", "Budgets", Icons.WalletIcon],
+    ["mcp", "MCP", Icons.PlugIcon]
   ]],
   ["Connections", [
     ["accounts", "Accounts", Icons.UserRound],
@@ -66,16 +68,18 @@ export const groups = [
     ["alerts", "Alerts", Icons.BellIcon]
   ]],
   ["Access", [
-    ["guests", "Guests", Icons.UsersIcon],
-    ["shares", "Shares", Icons.Share2Icon],
+    ["guests", "Members", Icons.UsersIcon],
+    ["shares", "Sharing", Icons.Share2Icon],
     ["sessions", "Sessions", Icons.Fingerprint],
     ["devices", "Devices", Icons.Laptop],
-    ["credentials", "Credentials", Icons.KeyRound],
-    ["audit", "Audit log", Icons.ShieldCheck]
+    ["credentials", "Credentials", Icons.KeyRound]
   ]],
-  ["Settings", [
-    ["notifications", "Notifications", Icons.BellIcon],
-    ["settings", "Settings", Icons.SettingsIcon],
+  ["Workspace", [
+    ["settings", "General", Icons.SettingsIcon],
+    ["notifications", "Notifications", Icons.BellIcon]
+  ]],
+  ["System", [
+    ["audit", "Audit log", Icons.ShieldCheck],
     ["services", "Services", Icons.HardDriveIcon],
     ["updates", "Updates", Icons.DownloadIcon]
   ]]

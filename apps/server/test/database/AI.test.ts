@@ -383,7 +383,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         // The concurrent loser hit the day limit. Both later denials share one weekly alert.
         const blocked = (yield* Inbox.list(actor.owner)).map((item) => item.content.summary)
           .filter((summary) => summary.includes("blocked by the spending limit"))
-          .map((summary) => summary.split(" · ")[0])
+          .map((summary) => summary.split(". Requests are blocked")[0])
 
         assert.sameMembers(blocked, ["All applications", "alpha"])
       }).pipe(Effect.provide([runtime, services]))

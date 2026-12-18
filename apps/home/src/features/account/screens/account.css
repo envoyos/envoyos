@@ -34,7 +34,7 @@
     mask-image: radial-gradient(ellipse, #0006, transparent 68%);
   }
 
-  & .account-emblem :is(svg,img) {
+  & .account-emblem[aria-hidden="true"] :is(svg,img) {
     @apply shadow-raised;
   }
 
@@ -42,11 +42,11 @@
     @apply justify-items-center;
   }
 
-  & .access-panel button:not(.access-options, .remove-photo) {
+  & .access-panel button:not(.access-options, .remove-photo, .edit-workspace) {
     @apply w-full min-h-9 rounded-lg text-[13px] font-medium gap-2 pointer-coarse:min-h-11;
   }
 
-  & .access-panel button:not(.access-options, .remove-photo) svg {
+  & .access-panel button:not(.access-options, .remove-photo, .edit-workspace) svg {
     @apply size-4;
   }
 
@@ -94,6 +94,11 @@
     @apply size-11 m-0 p-0 rounded-xl shadow-none;
   }
 
+  & #account:not([hidden]) ~ #invite-options,
+  & .access-panel:has(:is(#recover-options, #pairing-options)[open]) #logout {
+    @apply hidden;
+  }
+
   & summary {
     @apply -mx-2 min-h-15 gap-3 p-2 text-[13px] text-ink;
   }
@@ -115,26 +120,30 @@
   }
 
   & details[open] summary {
-    @apply mx-0 mb-4 px-0 pt-0 pb-4 border-b border-hairline rounded-none text-base font-semibold tracking-tight hover:bg-transparent;
+    @apply relative mx-0 mb-4 flex-col gap-3 px-0 pt-0 pb-1 text-lg font-semibold tracking-tight hover:bg-transparent;
   }
 
   & details[open] summary > svg:first-child {
-    @apply size-10 p-2.5 rounded-xl;
+    @apply size-12 p-3 rounded-xl;
   }
 
   & details[open] summary > svg:last-child {
-    @apply rotate-90 size-4;
+    @apply absolute start-0 top-1 size-9 rotate-180 rounded-lg p-2 rtl:rotate-0;
+  }
+
+  & details[open] summary:hover > svg:last-child {
+    @apply bg-hover text-ink;
   }
 
   & details[open] summary small {
-    @apply tracking-normal;
+    @apply hidden;
   }
 
-  & #passkeys-options > p {
+  & details[open] > p {
     @apply text-pretty;
   }
 
-  & .access-panel input:not([type=file]) {
+  & .access-panel input.field-surface {
     @apply h-9 rounded-lg pointer-coarse:h-11;
   }
 
@@ -197,8 +206,17 @@
     @apply bg-danger-tint text-danger-fg;
   }
 
-  & #codes:not(:empty) {
-    @apply my-1 bg-field tracking-wide;
+  & .access-panel:has(#backup:not([hidden])) {
+    @apply w-[min(32rem,calc(100%_-_2rem))];
+  }
+
+  & #codes {
+    @apply my-2 min-w-0 rounded-xl border border-hairline bg-field px-3 sm:px-4;
+    @apply divide-y divide-hairline font-mono text-xs leading-5 tracking-normal sm:text-[13px];
+  }
+
+  & #codes li {
+    @apply py-2 break-all text-balance;
   }
 }
 

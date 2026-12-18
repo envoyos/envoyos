@@ -112,13 +112,15 @@ export function SidebarPreferences({ open, setOpen, sidebar }: {
                                 {!query && grip}
                                 <Icon size={15} className="text-icon" />
                                 <span className="ml-1 flex-1 truncate text-[13px]">{label}</span>
-                                <IconButton
-                                  aria-label={(pinned ? "Unpin " : "Pin ") + label}
-                                  aria-pressed={pinned}
-                                  onClick={() => pin(key)}
-                                >
-                                  <StarIcon size={14} fill={pinned ? "currentColor" : "none"} />
-                                </IconButton>
+                                {pinned && (
+                                  <IconButton
+                                    aria-label={"Unpin " + label}
+                                    aria-pressed={pinned}
+                                    onClick={() => pin(key, label)}
+                                  >
+                                    <StarIcon size={14} fill="currentColor" />
+                                  </IconButton>
+                                )}
                                 {!pinned && (
                                   <IconButton
                                     aria-label={(shown ? "Hide " : "Show ") + label}

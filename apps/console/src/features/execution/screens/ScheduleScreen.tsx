@@ -3,9 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { raw } from "../../../lib/collection.ts"
-import { display } from "../../../lib/records.ts"
+import { display, humanize } from "../../../lib/records.ts"
 
 /**
  * @stability unstable
@@ -18,6 +19,7 @@ export function ScheduleScreen() {
 
   if (!row) return null
 
+  const next = row.paused || row.deleted ? null : row.nextAt
   const missed = row.misfire === "skip" ?
     "Skip missed runs"
     : row.misfire === "catch_up_all" ?
@@ -25,25 +27,40 @@ export function ScheduleScreen() {
     : "Run the latest missed occurrence"
 
   return (
-    <section className="space-y-2 rounded-lg border border-hairline p-4 text-sm">
-      <h3 className="font-medium">
-        {row.paused
-          ? "Schedule paused"
-          : typeof row.nextAt === "number"
-          ? "Next run " + display("nextAt", row.nextAt)
-          : "No future runs"}
-      </h3>
-      <p>{String(raw(row, "schedule"))} · {missed}</p>
-      {typeof row.expiresAfterMs === "number" && (
-        <p>Expires {display("durationMs", row.expiresAfterMs)} after the scheduled time.</p>
-      )}
+    <section className="@container overflow-hidden rounded-xl border border-hairline">
+      <dl className="grid gap-4 bg-panel/40 p-4 @min-[480px]:grid-cols-2">
+        {typeof next === "number" && (
+          <div className="grid gap-1.5">
+            <dt className="text-xs text-fg-muted">Next run</dt>
+            <dd className="font-medium tabular-nums">{display("nextAt", next)}</dd>
+          </div>
+        )}
+        <div className="grid gap-1.5">
+          <dt className="text-xs text-fg-muted">Frequency</dt>
+          <dd className="font-medium">{String(raw(row, "schedule") ?? "—")}</dd>
+        </div>
+      </dl>
       {typeof row.skipReason === "string" && (
-        <p className="text-warning-fg">
-          {typeof row.lastSkippedAt === "number" ? "Skipped " + display("at", row.lastSkippedAt) + " · " : ""}
-          {row.skipReason}
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline px-4 py-3 text-xs">
+          <span className="text-warning-fg">Skipped</span>
+          {humanize(row.skipReason)}
+          {typeof row.lastSkippedAt === "number" && (
+            <time className="ml-auto tabular-nums text-fg-muted">{display("at", row.lastSkippedAt)}</time>
+          )}
         </p>
       )}
-      {row.retrySafe === false && <p className="text-fg-muted">Manual runs are disabled for this job.</p>}
+      <details className="group border-t border-hairline text-xs">
+        <summary className="focus-ring flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-fg-muted hover:text-fg">
+          <ChevronRightIcon size={14} className="group-open:rotate-90" />Run policy
+        </summary>
+        <div className="grid gap-2 px-4 pb-4">
+          <p>{missed}</p>
+          {typeof row.expiresAfterMs === "number" && (
+            <p>Expires {display("durationMs", row.expiresAfterMs)} after the scheduled time.</p>
+          )}
+          {row.retrySafe === false && <p>Manual runs are disabled for this job.</p>}
+        </div>
+      </details>
     </section>
   )
 }

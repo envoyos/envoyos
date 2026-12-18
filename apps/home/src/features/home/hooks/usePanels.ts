@@ -3,7 +3,6 @@ import { useEffect, useState } from "react"
 
 const titles = new Map([
   ["launcher", "Applications"],
-  ["calendar", "Calendar"],
   ["settings", "Personalization"],
   ["about", "About this workspace"],
   ["activity", "Activity"],

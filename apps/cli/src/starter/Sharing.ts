@@ -132,7 +132,7 @@ export function SharingPanel({client,id,setBusy}:Props) {
       <h2>Active shares</h2>
       {!review.shares.length && <p>No active shares.</p>}
       {review.shares.map(share=><div key={share.id}>
-        <p>{share.live ? "Includes edits" : "Fixed version"} · {share.actions.join(", ")} · Used {share.uses} times</p>
+        <p>{share.live ? "Includes edits" : "Fixed version"}. Allowed actions include {share.actions.join(", ")}. Used {share.uses} {share.uses === 1 ? "time" : "times"}.</p>
         <p>Expires {new Date(share.expiresAt).toLocaleString()}</p>
         <p>Share ID {share.id}</p>
         {share.comments.length>0 && <details><summary>Comments ({share.comments.length})</summary>

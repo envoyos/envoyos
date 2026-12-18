@@ -8,6 +8,7 @@ import { reject } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Config, Effect, Option, Schema } from "effect"
 
+import { developmentHost } from "../DevelopmentHost.ts"
 import { httpLogMode, logPolicy } from "../LogPolicy.ts"
 import { provider } from "../Provider.ts"
 import * as Axiom from "./Axiom.ts"
@@ -40,7 +41,7 @@ const vector = Schema.Struct({
   })
 })
 
-const queryFor = (panel: Panel, period: typeof Telemetry.window.Type) => {
+const queryFor = (panel: Panel, period: typeof Telemetry.window.Type, native: boolean) => {
   const counts = (metric: string) => "sum(increase(" + metric + "[" + period + "]))"
 
   switch (panel) {
@@ -59,6 +60,15 @@ const queryFor = (panel: Panel, period: typeof Telemetry.window.Type) => {
         errors: "sum by (app) (increase(platform_http_requests_total{status=\"5xx\"}[" + period + "]))"
       }
     case "infrastructure":
+      if (native) {
+        return {
+          cpu_percent: "avg(avg_over_time(platform_dev_host_cpu_percent[" + period +
+            "]) and platform_dev_host_cpu_percent)",
+          memory_free_bytes: "min(platform_dev_host_memory_free_bytes)",
+          root_free_bytes: "min(platform_dev_host_root_free_bytes)"
+        }
+      }
+
       return {
         memory_available_bytes: "min(node_memory_MemAvailable_bytes)",
         root_free_bytes: "min(node_filesystem_avail_bytes{mountpoint=\"/\"})",
@@ -89,7 +99,8 @@ const queryFor = (panel: Panel, period: typeof Telemetry.window.Type) => {
 
 const metrics = Effect.fnUntraced(
   function*(panel: Panel, period: typeof Telemetry.window.Type, apps: ReadonlyArray<string>) {
-    const expressions = Object.entries(queryFor(panel, period))
+    const native = panel === "infrastructure" && (yield* developmentHost)
+    const expressions = Object.entries(queryFor(panel, period, native))
     const measurements = [...expressions, ["timestamp", "max(platform_heartbeat_timestamp_seconds)"]]
     const query = measurements.map(([label, expression]) =>
       "label_replace((" + expression + "), \"measurement\", \"" + label + "\", \"__name__\", \".*\")"
@@ -114,7 +125,7 @@ const metrics = Effect.fnUntraced(
 
       values[metric.app ? metric.app + "." + name : name] = value
 
-      if (panel === "infrastructure") collectedAt = Math.trunc(time * 1000)
+      if (panel === "infrastructure" && !native) collectedAt = Math.trunc(time * 1000)
     }
 
     if (!Object.keys(values).length) return yield* reject("Unavailable")

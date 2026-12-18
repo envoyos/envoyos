@@ -8,6 +8,12 @@ import { Effect } from "effect"
 import { gzipSync } from "node:zlib"
 import { build } from "vite"
 
+/** @internal The live checkout serves Home, Console and Share through Vite. */
+export const buildKit = Effect.tryPromise(() => build({
+  root: "apps/uikit",
+  configFile: "apps/uikit/vite.config.ts"
+})).pipe(Effect.asVoid)
+
 /**
  * Check compressed asset size before staging local sites.
  * @stability unstable

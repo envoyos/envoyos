@@ -16,6 +16,7 @@ import { ChevronRightIcon, WalletIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Switch } from "@envoyos/ui/switch"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
@@ -24,7 +25,7 @@ import { providerName } from "../model/providerName.ts"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type Entry, keyOf } from "../../../lib/records.ts"
+import { type Entry, humanize, keyOf } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
 import { dimensions, microdollars, money, samePolicy } from "../model/spend.ts"
 
@@ -42,6 +43,8 @@ function scopeValue(name: string, value: string, labels: Map<string, string>) {
           ? providerName(value)
           : name === "app" && value
           ? (labels.get(value) ?? appName(value))
+          : name === "role" && value
+          ? humanize(value)
           : (labels.get(value) ?? value) || "All"}
       </span>
     </span>
@@ -67,6 +70,14 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
   const { result: apps } = useQuery(operator.list({ ...list, page: "applications" }))
   const { result: agents } = useQuery(operator.list({ ...list, page: "agents" }))
   const { result: models } = useQuery(operator.list({ ...list, page: "models" }))
+  const pending = {
+    app: apps._tag === "Initial",
+    agent: agents._tag === "Initial",
+    model: models._tag === "Initial",
+    role: models._tag === "Initial",
+    period: false,
+    provider: false
+  }
   const applications = apps._tag === "Success" ? apps.value.map(serviceApp) : []
   const labels = new Map(applications.map(({ id, name }) => [id, name]))
   if (agents._tag === "Success") { for (const item of agents.value) labels.set(keyOf(item), String(item.name)) }
@@ -144,7 +155,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
           <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
             {[apps, agents, models].some((result) => result._tag === "Failure") && (
               <p role="alert" className="text-xs text-danger">
-                Some scope options could not be loaded. Check the scope before saving.
+                Some options couldn’t load. Check which requests this budget covers before saving.
               </p>
             )}
             <div className="grid grid-cols-2 gap-3">
@@ -165,14 +176,20 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                     <div className="grid min-w-0 gap-1.5">
                       {label}
                       <Select<string>
-                        disabled={!!initial}
+                        disabled={!!initial || pending[name]}
                         value={field.state.value}
                         onValueChange={(v) => {
                           if (v !== null) field.handleChange(v)
                         }}
                       >
-                        <SelectTrigger className="h-8 w-full data-disabled:opacity-75" aria-label={label}>
-                          {scopeValue(name, field.state.value, labels)}
+                        <SelectTrigger
+                          className="h-8 w-full data-disabled:opacity-75"
+                          aria-label={label}
+                          aria-busy={pending[name]}
+                        >
+                          {pending[name]
+                            ? <SkeletonBox height={12} width="55%" />
+                            : scopeValue(name, field.state.value, labels)}
                         </SelectTrigger>
                         <SelectContent>
                           {name !== "period" && <SelectItem value="">All</SelectItem>}
@@ -287,7 +304,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
           </DialogBody>
           <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4 max-sm:[&_button]:h-9">
             <DialogClose size="md" disabled={result.waiting}>Cancel</DialogClose>
-            <Button type="submit" disabled={result.waiting}>Save budget</Button>
+            <Button type="submit" loading={result.waiting} disabled={result.waiting}>Save budget</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -5,7 +5,6 @@
  */
 import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
-import { useOwner } from "@envoyos/react-host/Owner"
 import { Button } from "@envoyos/ui/button"
 import {
   ChevronRight,
@@ -20,23 +19,70 @@ import {
   Ticket
 } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { Fragment, type ReactNode, useState } from "react"
+import { useState } from "react"
 
-import { OwnerProfile } from "../components/OwnerProfile.tsx"
+import { OwnerProfile, WorkspaceHeader } from "../components/OwnerProfile.tsx"
 import { PasswordFields, PasswordForm } from "../components/PasswordFields.tsx"
+import { RecoveryCodes } from "../components/RecoveryCodes.tsx"
 
-function SetupForm({ children }: { children: ReactNode }) {
-  return <form method="post">{children}</form>
+type Setup = "browser" | "protected" | "recovery"
+
+function SetupForm({ setup }: { setup: Setup }) {
+  const restore = setup === "recovery"
+
+  return (
+    <AccessPanel showHeader={false}>
+      <div id="passkeys" className="panel-surface">
+        <form id="setup-options" method="post">
+          {restore ?
+            (
+              <div className="grid justify-items-center gap-2.5 pb-3">
+                <div className="account-emblem" aria-hidden="true">
+                  <IdentityMark app="auth" size={56} />
+                </div>
+                <h1>Recover workspace</h1>
+              </div>
+            ) :
+            <WorkspaceHeader />}
+          {setup === "browser" ? <input id="secret" type="hidden" /> : (
+            <label>
+              Enrollment secret
+              <Input
+                id="secret"
+                placeholder="Paste your enrollment secret"
+                type="password"
+                autoComplete="off"
+                maxLength={512}
+                spellCheck={false}
+              />
+            </label>
+          )}
+          {restore ?
+            (
+              <>
+                <PasswordFields create />
+                <Button type="submit" variant="primary" data-mode="bootstrap">
+                  <KeyRound />Recover workspace
+                </Button>
+              </>
+            ) :
+            <OwnerProfile />}
+        </form>
+      </div>
+      <RecoveryCodes signInAgain={restore} />
+      <p id="status" role="status"></p>
+    </AccessPanel>
+  )
 }
 
-function MoreOptions() {
-  const [options, setOptions] = useState(() => new URLSearchParams(location.search).has("passkeys"))
+function MoreOptions({ expanded }: { expanded: boolean }) {
+  const [options, setOptions] = useState(expanded)
 
   return (
     <button
       type="button"
       className="access-options"
-      aria-controls="setup-options passkeys-options pairing-options"
+      aria-controls="recover-options invite-options passkeys-options pairing-options"
       aria-expanded={options}
       onClick={() => setOptions(!options)}
     >
@@ -51,12 +97,14 @@ function MoreOptions() {
  * @category components
  * @since 0.0.1
  */
-export function AccountScreen({ preview = false, setup }: {
-  preview?: boolean
-  setup?: "browser" | "protected" | "recovery" | undefined
+export function AccountScreen({ owner, setup }: {
+  owner?: { readonly name: string | null; readonly image: string | null } | undefined
+  setup?: Setup | undefined
 }) {
-  const SetupFields = setup ? SetupForm : Fragment
-  const owner = useOwner(preview || !!setup, "auth")
+  if (setup) return <SetupForm setup={setup} />
+
+  const parameters = new URLSearchParams(location.search)
+  const page = ["recover", "invite", "passkeys", "pairing"].find((name) => parameters.has(name))
   const brand = identity?.apps.auth
   const workspace = owner?.name ?? (identity?.customName ? identity.name : undefined)
 
@@ -87,21 +135,18 @@ export function AccountScreen({ preview = false, setup }: {
           <Button id="revoke" variant="danger">Revoke access</Button>
         </div>
       </section>
-      <div id="passkeys">
+      <div id="passkeys" className="panel-surface">
         <div id="welcome">
           <div className="account-emblem" aria-hidden="true">
             <IdentityMark app="auth" size={56} fallback={owner?.image} />
           </div>
           <h1>{brand?.title ?? (workspace ? "Sign in to " + workspace : "Sign in")}</h1>
           {brand?.description && <p>{brand.description}</p>}
-          {!setup && <PasswordForm action="login" />}
+          <PasswordForm action="login" />
           <Button block shape="rounded" variant="secondary" id="login" data-mode="login">
             <Fingerprint />Sign in with passkey
           </Button>
-          {!preview && !setup && !location.search && owner && owner.setup !== "complete" && (
-            <a className="py-1" href="/auth?setup">Set up workspace</a>
-          )}
-          <MoreOptions />
+          <MoreOptions expanded={!!page} />
         </div>
         <div id="account" hidden>
           <IdentityMark app="auth" size={44} fallback={owner?.image} />
@@ -110,76 +155,50 @@ export function AccountScreen({ preview = false, setup }: {
             <p>Security and access</p>
           </div>
         </div>
-        <details name="access" id="setup-options" open={setup ? true : undefined}>
-          <summary hidden={!!setup}>
+        <details name="access" id="recover-options" open={page === "recover" || undefined}>
+          <summary>
             <KeyRound size={17} />
-            <span>
-              Set up or recover access<small>Invitations and recovery codes</small>
-            </span>
+            <span>Recover access<small>Use a recovery code</small></span>
             <ChevronRight size={15} />
           </summary>
-          {setup && (
-            <div className="grid justify-items-center gap-2.5 pb-3">
-              <div className="account-emblem" aria-hidden="true">
-                <IdentityMark app="auth" size={56} />
-              </div>
-              <h1>{setup === "recovery" ? "Recover workspace" : "Set up workspace"}</h1>
-            </div>
-          )}
-          <SetupFields>
-            {setup === "browser" ? <input id="secret" type="hidden" /> : (
-              <label>
-                {setup ? "Enrollment secret" : "Invitation or recovery code"}
-                <Input
-                  id="secret"
-                  placeholder={setup ? "Paste your enrollment secret" : "Enter your secret or code"}
-                  type="password"
-                  autoComplete="off"
-                  maxLength={512}
-                  spellCheck={false}
-                />
-              </label>
-            )}
-            {setup === "recovery" ?
-              (
-                <>
-                  <PasswordFields create />
-                  <Button type="submit" variant="primary" data-mode="bootstrap">
-                    <KeyRound />Recover workspace
-                  </Button>
-                </>
-              ) :
-              setup && <OwnerProfile />}
-          </SetupFields>
-          <div hidden={!!setup} className="grid gap-2 pt-1">
-            <Button variant="secondary" data-mode="guest">
-              <Ticket />Accept invitation
-            </Button>
-            <Button variant="ghost" id="claim">Use an existing guest account</Button>
-            {!setup && (
-              <div className="grid gap-2 border-t border-hairline mt-2 pt-3">
-                <p>
-                  To recover your account, enter a recovery code above and choose new sign-in details. This removes all
-                  owner passkeys and signs out other devices.
-                </p>
-                <PasswordForm action="recover" />
-              </div>
-            )}
-            <Button variant="secondary" data-mode="recover">
-              <KeyRound />Recover with a new passkey
-            </Button>
-          </div>
-          {setup && (
-            <p className="pt-2 text-center!">
-              Already set up? <a href="/auth">Sign in</a>
-            </p>
-          )}
+          <p>Recovery removes your old password and passkeys and signs out other devices.</p>
+          <label>
+            Recovery code
+            <Input
+              id="recovery-code"
+              placeholder="Paste a recovery code"
+              type="password"
+              autoComplete="off"
+              maxLength={512}
+              spellCheck={false}
+            />
+          </label>
+          <PasswordForm action="recover" />
+          <Button variant="secondary" data-mode="recover">
+            <KeyRound />Recover with a new passkey
+          </Button>
         </details>
-        <details
-          name="access"
-          id="passkeys-options"
-          open={new URLSearchParams(location.search).has("passkeys") || undefined}
-        >
+        <details name="access" id="invite-options" open={page === "invite" || undefined}>
+          <summary>
+            <Ticket size={17} />
+            <span>Join a workspace<small>Use a guest invitation</small></span>
+            <ChevronRight size={15} />
+          </summary>
+          <label>
+            Invitation code
+            <Input
+              id="secret"
+              placeholder="Paste your invitation code"
+              type="password"
+              autoComplete="off"
+              maxLength={512}
+              spellCheck={false}
+            />
+          </label>
+          <Button variant="primary" data-mode="guest">Accept invitation</Button>
+          <Button variant="secondary" id="claim">Use an existing guest account</Button>
+        </details>
+        <details name="access" id="passkeys-options" open={page === "passkeys" || undefined}>
           <summary>
             <ShieldCheck size={17} />
             <span>
@@ -203,37 +222,29 @@ export function AccountScreen({ preview = false, setup }: {
             <KeyRound />Replace recovery codes
           </Button>
         </details>
+        <details name="access" id="pairing-options" open={page === "pairing" || undefined}>
+          <summary>
+            <Laptop size={17} />
+            <span>
+              Pair a device<small>Review device permissions</small>
+            </span>
+            <ChevronRight size={15} />
+          </summary>
+          <label>
+            Pairing code
+            <Input id="pairing" autoComplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" />
+          </label>
+          <PasswordForm action="verify-pairing" />
+          <Button variant="secondary" id="verify-pairing">
+            <Fingerprint />Verify with passkey
+          </Button>
+          <Button variant="primary" id="inspect">Review request</Button>
+          <dl id="request"></dl>
+          <Button variant="primary" id="approve" hidden>Approve device</Button>
+          <Button id="cancel-review" variant="ghost">Cancel</Button>
+        </details>
       </div>
-      <section id="backup" hidden>
-        <KeyRound />
-        <h1>Save your recovery codes</h1>
-        <p>Save these codes offline. You’ll only see them once. Using one invalidates the rest.</p>
-        <pre id="codes"></pre>
-        {setup === "recovery" ?
-          <a id="continue" href="/auth">Sign in again</a> :
-          <Button variant="primary" id="continue">Continue</Button>}
-      </section>
-      <details name="access" id="pairing-options">
-        <summary>
-          <Laptop size={17} />
-          <span>
-            Pair a device<small>Review device permissions</small>
-          </span>
-          <ChevronRight size={15} />
-        </summary>
-        <label>
-          Pairing code
-          <Input id="pairing" autoComplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" />
-        </label>
-        <PasswordForm action="verify-pairing" />
-        <Button variant="secondary" id="verify-pairing">
-          <Fingerprint />Verify with passkey
-        </Button>
-        <Button variant="primary" id="inspect">Review request</Button>
-        <dl id="request"></dl>
-        <Button variant="primary" id="approve" hidden>Approve device</Button>
-        <Button id="cancel-review" variant="ghost">Cancel</Button>
-      </details>
+      <RecoveryCodes signInAgain={false} />
       <Button variant="ghost" id="logout">
         <LogOut />Sign out
       </Button>

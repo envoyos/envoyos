@@ -29,7 +29,7 @@ export const credentialFields = {
   version: vault.version,
   suspended: vault.suspended,
   dependents: sql<ReadonlyArray<string>>`to_jsonb(array(
-    select 'Model · ' || ${profiles.name}
+    select 'Model ' || ${profiles.name}
     from ${profiles}
     where ${profiles.owner}=${vault.owner} and ${profiles.current}
       and (${profiles.config}->>'connection'=${vault.id}::text or exists(
@@ -37,17 +37,17 @@ export const credentialFields = {
         and ${connections.credential}=${vault.id} and ${profiles.config}->>'integration'=${connections.id}::text
       ))
     union
-    select 'App · ' || ${bindings.app} || ' / ' || ${bindings.slot}
+    select 'App ' || ${bindings.app} || ' (' || ${bindings.slot} || ')'
     from ${connections} join ${bindings} on ${connections.id}=${bindings.connection}
     where ${connections.owner}=${vault.owner} and ${connections.credential}=${vault.id}
       and ${bindings.owner}=${vault.owner} and ${bindings.active}
       and ${bindings.connectionRevision}=${connections.revision}
       and exists(select 1 from ${grants} where ${grants.binding}=${bindings.id} and ${grants.active})
     union
-    select 'Webhook · ' || ${endpoints.label}
+    select 'Webhook ' || ${endpoints.label}
     from ${endpoints} where ${endpoints.owner}=${vault.owner} and ${endpoints.credential}=${vault.id}
     union
-    select 'Channel · ' || ${channels.label}
+    select 'Channel ' || ${channels.label}
     from ${channels} where ${channels.owner}=${vault.owner} and ${channels.destination}=${vault.id}
     order by 1
   ))`

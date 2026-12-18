@@ -4,17 +4,24 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { invitation, post } from "@envoyos/protocol/Consent"
+import { post } from "@envoyos/protocol/Consent"
 import { origins } from "@envoyos/react/Branding"
 import { Effect, Fiber, Schema } from "effect"
 
 import { renewOnReturn } from "../../lib/homeGrant.ts"
 import { renderPairingReview } from "./components/PairingReview.ts"
+import { renderRecoveryCodes } from "./components/RecoveryCodes.tsx"
+import { bindInvitation, type InvitationLink } from "./invitation.ts"
 import { authenticate } from "./passkeys.ts"
 import { submitPassword } from "./password.ts"
 
 /** @internal */
-export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: string) {
+export function bindAccount(
+  root: HTMLElement,
+  remaining?: number,
+  setupProof?: string,
+  link?: InvitationLink
+) {
   const events = new AbortController()
   let pending: Fiber.Fiber<void, never> | undefined
   function click(control: HTMLElement, action: () => void) {
@@ -37,6 +44,7 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
   const status = root.querySelector<HTMLElement>("#status")!
   const codes = root.querySelector<HTMLElement>("#codes")!
   const backup = root.querySelector<HTMLElement>("#backup")!
+  const recoveryCode = root.querySelector<HTMLInputElement>("#recovery-code")!
   const proof = root.querySelector<HTMLInputElement>("#proof")!
   const pairing = root.querySelector<HTMLInputElement>("#pairing")!
   const details = root.querySelector<HTMLElement>("#request")!
@@ -63,7 +71,6 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
   }
 
   const guestHome = root.querySelector<HTMLButtonElement>("#guest-home")!
-  click(guestHome, () => location.replace(origins("home").api + "/system/login?destination=home"))
   let openHome = false
   const enrollment = Schema.Struct({
     kind: Schema.optionalKey(Schema.String),
@@ -82,12 +89,15 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
   let pendingPairing: string | undefined
 
   function clear() {
-    guestHome.hidden = true
     field.value = ""
     for (const input of root.querySelectorAll<HTMLInputElement>("input[name=\"password\"]")) input.value = ""
-    proof.value = ""
     codes.textContent = ""
     backup.hidden = true
+    if (submit) return
+
+    guestHome.hidden = true
+    recoveryCode.value = ""
+    proof.value = ""
     pairing.value = ""
     details.textContent = ""
     approve.hidden = true
@@ -111,7 +121,9 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
   const access = Effect.fnUntraced(function*(mode: string, source: string, form?: HTMLFormElement) {
     const secret = mode === "bootstrap" && setupProof ?
       setupProof :
-      ["bootstrap", "restore", "recover", "guest"].includes(mode)
+      mode === "recover" ?
+      recoveryCode.value.trim() :
+      ["bootstrap", "restore", "guest"].includes(mode)
       ? field.value.trim()
       : ""
 
@@ -136,14 +148,14 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
 
     status.textContent = mode === "guest" ?
       "Waiting for owner approval. Confirm your guest ID with the owner: " + result.id :
-      mode === "codes"
-      ? "Recovery codes replaced."
+      result.codes
+      ? ""
       : mode === "change"
       ? "Sign-in updated. Other owner sessions ended."
       : "Signed in."
 
     if (mode === "guest") guestHome.hidden = false
-    else if (result.kind !== "guest") showAccount(true)
+    else if (!submit && result.kind !== "guest") showAccount(true)
 
     if (source === "verify-owner") {
       renewOnReturn(true)
@@ -156,7 +168,7 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
     openHome = !!result.kind && (source === "login" || mode === "bootstrap" || mode === "recover")
     if (result.kind) renewOnReturn(!openHome || !!state)
     if (result.codes) {
-      codes.textContent = result.codes.join("\n")
+      renderRecoveryCodes(codes, result.codes)
       backup.hidden = false
     } else if (mode !== "guest" && source !== "verify-review") {
       resume()
@@ -165,7 +177,7 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
 
   function run(
     task: Effect.Effect<void, unknown>,
-    failure = "Unable to verify access. Check your credentials and try again."
+    failure = "Couldn’t verify your identity. Check your sign-in details and try again."
   ) {
     if (pending) return
     delete status.dataset.error
@@ -190,6 +202,83 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
       }))
     ))
   }
+
+  function leave() {
+    if (pending) Effect.runFork(Fiber.interrupt(pending))
+    clear()
+  }
+
+  window.addEventListener("pagehide", leave, { signal: events.signal })
+  const proceed = root.querySelector<HTMLElement>("#continue")!
+  if (proceed instanceof HTMLButtonElement) click(proceed, resume)
+
+  function dispose() {
+    events.abort()
+    leave()
+  }
+
+  function enroll() {
+    if (!submit || submit.disabled || expired) return
+    const workspace = root.querySelector<HTMLInputElement>("#workspace-name")
+    if (workspace && !workspace.value.trim()) {
+      status.textContent = "Enter a workspace name."
+      workspace.focus()
+      return
+    }
+    if (!setupProof && field.type !== "hidden" && !field.value.trim()) {
+      status.textContent = "Enter your enrollment secret."
+      field.focus()
+      return
+    }
+    if (root.querySelector<HTMLInputElement>("#owner-photo")?.disabled) {
+      status.textContent = "Wait for your logo to finish processing."
+      return
+    }
+    if (submit.form) {
+      run(
+        access(workspace ? "bootstrap" : "restore", "", submit.form),
+        !workspace
+          ? "Couldn’t recover the workspace. Check your enrollment secret and try again."
+          : setupProof
+          ? "Couldn’t set up the workspace. Open the latest setup link and try again."
+          : field.type === "hidden"
+          ? "Couldn’t set up the workspace. Check your account details and try again."
+          : "Couldn’t set up the workspace. Check your enrollment secret and try again."
+      )
+    }
+  }
+
+  root.addEventListener("submit", (event) => {
+    if (!(event.target instanceof HTMLFormElement)) return
+    event.preventDefault()
+    const form = event.target
+    const source = form.dataset.password
+    const password = form.querySelector<HTMLInputElement>("input[name=\"password\"]")
+    if (password && [...password.value].length < password.minLength) {
+      status.textContent = `Use at least ${password.minLength} characters for your password.`
+      password.focus()
+      return
+    }
+    if (!source) return enroll()
+    if (source === "recover" && !recoveryCode.value.trim()) {
+      status.textContent = "Enter a recovery code."
+      recoveryCode.focus()
+      return
+    }
+    const mode = source === "recover" || source === "change" ? source : "login"
+    run(
+      access(mode, source, form),
+      mode === "change"
+        ? "Verify your identity again before saving new sign-in details."
+        : mode === "recover"
+        ? "Check your recovery code and try again."
+        : "Check your username and password and try again."
+    )
+  }, { signal: events.signal })
+
+  if (submit) return dispose
+
+  click(guestHome, () => location.replace(origins("home").api + "/system/login?destination=home"))
 
   const inspect = Effect.gen(function*() {
     const code = pairing.value.trim().toUpperCase()
@@ -235,14 +324,6 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
     status.textContent = "Signed out."
   })
 
-  function leave() {
-    if (pending) Effect.runFork(Fiber.interrupt(pending))
-    clear()
-  }
-
-  window.addEventListener("pagehide", leave, { signal: events.signal })
-  const proceed = root.querySelector<HTMLElement>("#continue")!
-  if (proceed instanceof HTMLButtonElement) click(proceed, resume)
   click(root.querySelector<HTMLButtonElement>("#cancel-review")!, () => {
     clear()
     status.textContent = ""
@@ -259,61 +340,16 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
   )
   click(root.querySelector<HTMLButtonElement>("#logout")!, () => run(logout))
 
-  function enroll() {
-    if (!submit || submit.disabled || expired) return
-    const workspace = root.querySelector<HTMLInputElement>("#workspace-name")
-    if (workspace && !workspace.value.trim()) {
-      status.textContent = "Enter a workspace name."
-      workspace.focus()
-      return
-    }
-    if (!setupProof && field.type !== "hidden" && !field.value.trim()) {
-      status.textContent = "Enter your enrollment secret."
-      field.focus()
-      return
-    }
-    if (root.querySelector<HTMLInputElement>("#owner-photo")?.disabled) {
-      status.textContent = "Wait for your logo to finish processing."
-      return
-    }
-    if (submit.form) {
-      run(
-        access(workspace ? "bootstrap" : "restore", "", submit.form),
-        "Couldn’t set up the workspace. Check your details and setup link, then try again."
-      )
-    }
-  }
-
-  root.addEventListener("submit", (event) => {
-    if (!(event.target instanceof HTMLFormElement)) return
-    event.preventDefault()
-    const form = event.target
-    const source = form.dataset.password
-    const password = form.querySelector<HTMLInputElement>("input[name=\"password\"]")
-    if (password && [...password.value].length < 15) {
-      status.textContent = "Use at least 15 characters for your password."
-      password.focus()
-      return
-    }
-    if (!source) return enroll()
-    if (source === "recover" && !field.value.trim()) {
-      status.textContent = "Enter a recovery code."
-      field.focus()
-      return
-    }
-    const mode = source === "recover" || source === "change" ? source : "login"
-    run(
-      access(mode, source, form),
-      mode === "change"
-        ? "Verify your identity again before saving new sign-in details."
-        : mode === "recover"
-        ? "Check your recovery code and try again."
-        : "Check your username and password and try again."
-    )
-  }, { signal: events.signal })
-
   root.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return
+    if (event.target.closest("summary, .access-options")) {
+      if (!pending && guestHome.hidden) {
+        delete status.dataset.error
+        status.textContent = ""
+      }
+      return
+    }
+
     const button = event.target.closest<HTMLButtonElement>(":is(#review, #passkeys) button[data-mode]")
     if (!button || button.form || button.disabled) return
     const mode = button.dataset.mode
@@ -330,42 +366,9 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
     () => run(access("login", "verify-pairing"), "Verify with an owner passkey to pair this device.")
   )
 
-  const fragment = new URLSearchParams(location.hash.slice(1))
-  const invitationLink = fragment.get("invite")
-  const direct = fragment.get("claim")
-  if (direct && !invitationLink) {
-    history.replaceState(history.state, "", location.pathname + location.search)
-    field.value = direct
-    root.querySelector<HTMLDetailsElement>("#setup-options")!.open = true
-    status.textContent = "Accept with a new passkey or verify your existing guest passkey."
-  }
-  if (invitationLink) {
-    history.replaceState(history.state, "", location.pathname + location.search)
-
-    const challengeForm = root.querySelector<HTMLElement>("#invitation-proof")!
-    challengeForm.hidden = false
-
-    click(root.querySelector<HTMLButtonElement>("#send-proof")!, () =>
-      run(Effect.gen(function*() {
-        const result = yield* invitation(invitationLink).request
-        proof.value = ""
-
-        status.textContent = result.delivery === "accepted"
-          ? "Check your email for a new code. Earlier codes have expired."
-          : "Could not confirm delivery. Wait a minute before requesting another code."
-      })))
-
-    click(root.querySelector<HTMLButtonElement>("#check-proof")!, () =>
-      run(Effect.gen(function*() {
-        const result = yield* invitation(invitationLink).verify(proof.value)
-
-        proof.value = ""
-        challengeForm.hidden = true
-        field.value = result.invitation
-        root.querySelector<HTMLDetailsElement>("#passkeys details")!.open = true
-        status.textContent =
-          "Address verified. Accept the invitation with a passkey or use your existing guest account."
-      })))
+  if (link) {
+    bindInvitation(root, link, events.signal, run)
+    return dispose
   }
 
   const review = new URLSearchParams(location.search)
@@ -374,13 +377,13 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
   const revision = Number(review.get("revision"))
 
   if (
-    !direct && !invitationLink && target && Schema.is(Schema.String.check(Schema.isUUID()))(target) && operation &&
+    target && Schema.is(Schema.String.check(Schema.isUUID()))(target) && operation &&
     ["revoke", "cancel", "share-revoke", "binding-revoke"].includes(operation)
   ) {
     const section = root.querySelector<HTMLElement>("#review")!
 
     section.hidden = false
-    root.querySelector<HTMLElement>("#target")!.textContent = operation + " · " + target
+    root.querySelector<HTMLElement>("#target")!.textContent = operation + " (" + target + ")"
     click(root.querySelector<HTMLButtonElement>("#cancel-revoke")!, () => location.replace("/auth"))
     click(root.querySelector<HTMLButtonElement>("#revoke")!, () =>
       run(
@@ -394,8 +397,5 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
       ))
   }
 
-  return () => {
-    events.abort()
-    leave()
-  }
+  return dispose
 }

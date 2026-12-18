@@ -4,7 +4,6 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -12,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "./dropdown-menu.tsx"
-import { CheckIcon, ChevronDownIcon, PlusIcon, X } from "./icons.tsx"
+import { ChevronDownIcon, PlusIcon, X } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"
 import { ViewIcon } from "./view-icon.tsx"
 
@@ -69,7 +68,9 @@ export function ViewMenu(props: Options) {
           ? "surface-control inline-flex items-center justify-self-end justify-between gap-0.5 rounded-md min-w-[100px] max-w-[145px] w-fit h-6 pl-2 pr-1 font-[450] text-fg [&_span]:truncate [&_svg]:shrink-0 [&_svg]:text-fg-muted"
           : trigger}
       >
-        <span>{props.value}</span>
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          {props.renderValue?.(props.label, props.value) ?? props.value}
+        </span>
         <ChevronDownIcon size={12} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -191,15 +192,16 @@ export function FilterChip(
           {excluded ? negative : positive}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-40">
-          {[false, true].map((exclude) => (
-            <DropdownMenuItem
-              key={String(exclude)}
-              onSelect={() => onExclude(exclude)}
-            >
-              {exclude ? negative : positive}
-              {excluded === exclude && <CheckIcon className="ml-auto" size={14} />}
-            </DropdownMenuItem>
-          ))}
+          <DropdownMenuRadioGroup
+            aria-label={label}
+            value={excluded ? "exclude" : "include"}
+            onValueChange={(next) => {
+              if (next !== null) onExclude(next === "exclude")
+            }}
+          >
+            <DropdownMenuRadioItem closeOnSelect value="include">{positive}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem closeOnSelect value="exclude">{negative}</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
       <DropdownMenu>

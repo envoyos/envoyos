@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Sparkline } from "@envoyos/ui/sparkline"
 import { useState } from "react"
 
@@ -12,7 +13,9 @@ import type { Entry } from "../lib/records.ts"
 /** @stability unstable */
 export function MetricTrend({ row, since }: { row: Entry; since?: string }) {
   const [name, value] = Object.entries(row.values ?? {})[0] ?? [String(row.name), row.value]
-  if (row.freshness === "unavailable" || typeof value !== "number") return null
+  if (row.freshness === "unavailable" || typeof value !== "number") {
+    return <span className="block mt-3 h-10" aria-hidden="true" />
+  }
 
   const source = row.scope === "process" ? row.from : since
   return (
@@ -21,12 +24,11 @@ export function MetricTrend({ row, since }: { row: Entry; since?: string }) {
       row={row}
       name={name}
       value={value}
-      detailed={since !== undefined}
     />
   )
 }
 
-function Trend({ row, name, value, detailed }: { row: Entry; name: string; value: number; detailed: boolean }) {
+function Trend({ row, name, value }: { row: Entry; name: string; value: number }) {
   const [history, setHistory] = useState<ReadonlyArray<{ at: number; value: number }>>([])
   const [hover, setHover] = useState<number>()
   const preview = Array.isArray(row.readings)
@@ -38,11 +40,20 @@ function Trend({ row, name, value, detailed }: { row: Entry; name: string; value
   }
 
   const points = preview ?? history.map((point) => point.value)
-  if (points.length < 2) return null
+  if (points.length < 2) {
+    if (preview || typeof row.collectedAt !== "number") {
+      return <span aria-hidden="true" className="block mt-3 h-10" />
+    }
+    return (
+      <span role="status" aria-label="Waiting for the next reading" className="mt-3 grid">
+        <SkeletonBox width="100%" height={40} />
+      </span>
+    )
+  }
 
   const time = (index: number) =>
     history[index] ? new Date(history[index].at).toLocaleTimeString() : "Sample " + (index + 1)
-  const range = time(0) + " – " + time(points.length - 1)
+  const range = preview ? points.length + " readings" : time(0) + " – " + time(points.length - 1)
   const label = measurementName(name)
 
   return (
@@ -55,7 +66,7 @@ function Trend({ row, name, value, detailed }: { row: Entry; name: string; value
       onPointerLeave={() => setHover(undefined)}
     >
       <span className="sr-only">
-        {label} · {range} · {measurementValue(name, Math.min(...points))} to{" "}
+        {label} over {range}, ranging from {measurementValue(name, Math.min(...points))} to{" "}
         {measurementValue(name, Math.max(...points))}
       </span>
       <span aria-hidden="true">
@@ -65,13 +76,7 @@ function Trend({ row, name, value, detailed }: { row: Entry; name: string; value
             (row.id === "errors" ? "text-ember" : row.id === "storage" ? "text-sky" : "text-accent")}
         />
       </span>
-      {detailed && (
-        <span className="flex justify-between gap-2 text-[10px] text-fg-muted tabular-nums">
-          <span>{label}</span>
-          <span>{range}</span>
-        </span>
-      )}
-      {hover !== undefined && (
+      {hover !== undefined && hover < points.length && (
         <span
           className="absolute top-0 h-10 border-l border-icon-muted pointer-events-none"
           style={{ left: hover / (points.length - 1) * 100 + "%" }}
@@ -80,7 +85,7 @@ function Trend({ row, name, value, detailed }: { row: Entry; name: string; value
             className={"absolute bottom-full z-10 rounded-md border border-hairline bg-panel shadow-lg px-2 py-1 text-xs text-fg whitespace-nowrap " +
               (hover < points.length / 2 ? "left-0" : "right-0")}
           >
-            {time(hover)} · {measurementValue(name, points[hover])}
+            {measurementValue(name, points[hover])} at {time(hover)}
           </span>
         </span>
       )}

@@ -28,7 +28,7 @@ docker compose exec -T agent node /opt/agent.mjs bootstrap
 docker compose run --rm --no-deps keys kit
 ```
 
-Open Console → Overview → Review setup → Setup checklist → Open setup guide. Check the address and the restore result. The kit holds database, vault and backup keys plus application agent state. Save a fresh kit after [managing apps in Console](applications.md#install-from-console). Keep the matching Compose release, environment, app directories, provider settings and external files separately. A missing key stops startup. Never delete volumes to fix a failed start.
+Open Console → Overview → Setup checklist → Open setup guide. Check the address and the restore result. The kit holds database, vault and backup keys plus application agent state. Save a fresh kit after [managing apps in Console](applications.md#install-from-console). Keep the matching Compose release, environment, app directories, provider settings and external files separately. A missing key stops startup. Never delete volumes to fix a failed start.
 
 ## Backups and optional providers
 

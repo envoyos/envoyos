@@ -7,8 +7,10 @@ import type { Agent, Request } from "@envoyos/protocol/Agent"
 import { UpdatePolicy } from "@envoyos/protocol/Updates"
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
+import { NativeSelect } from "@envoyos/ui/native-select"
 import { Schema } from "effect"
 import { useState } from "react"
+import { humanize } from "../../../lib/records.ts"
 
 import { restoring } from "../model/installation.ts"
 
@@ -16,14 +18,14 @@ type Props = { host: typeof Agent.Type; send: (request: typeof Request.Type) => 
 
 function Mode({ name, value }: { name: string; value: string }) {
   return (
-    <select className="rounded-md border bg-transparent p-1" name={name} defaultValue={value}>
+    <NativeSelect name={name} defaultValue={value}>
       {name !== "default" && <option value="">Use default</option>}
       <option value="manual">Ask first</option>
       <option value="pinned">Keep current version</option>
       <option value="patch">Automatic patches</option>
       <option value="stable">Automatic stable releases</option>
       <option value="beta">Include beta releases automatically</option>
-    </select>
+    </NativeSelect>
   )
 }
 
@@ -39,16 +41,16 @@ export function AppUpdates({ host, send, disabled }: Props) {
   return (
     <>
       <p>
-        EnvoyOS {updates.platform} ·{" "}
+        <span className="block font-medium">EnvoyOS {updates.platform}</span>
         {updates.at ? "Last checked " + new Date(updates.at).toLocaleString() : "Waiting for a check"}{" "}
-        · Maintenance starts at {String(policy.hour).padStart(2, "0")}:00 {policy.zone} and lasts one hour.
+        <br />Maintenance starts at {String(policy.hour).padStart(2, "0")}:00 {policy.zone} and lasts one hour.
       </p>
       {host.managed.map((app) => {
         const prior = app.rollback
         if (!prior || app.status !== "active") return null
         return (
           <div key={app.id} className="grid gap-2 rounded-lg border border-hairline p-3">
-            <strong>{app.slug} · {app.version}</strong>
+            <strong>{humanize(app.slug)} {app.version}</strong>
             <p>
               Rolling back keeps current data. If the previous version can’t read it, EnvoyOS restores this release.
             </p>
@@ -110,13 +112,12 @@ export function AppUpdates({ host, send, disabled }: Props) {
               />
             </label>
             <label className="grid gap-1">
-              Check every<select
-                className="rounded-md border bg-transparent p-1"
+              Check every<NativeSelect
                 name="frequency"
                 defaultValue={policy.frequency}
               >
                 {[1, 6, 12, 24].map((n) => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
-              </select>
+              </NativeSelect>
             </label>
           </div>
           {host.managed.map(({ slug }) => {
@@ -124,7 +125,7 @@ export function AppUpdates({ host, send, disabled }: Props) {
             return (
               <div className="flex flex-wrap items-end gap-3" key={slug}>
                 <label className="grid gap-1">
-                  {slug}
+                  {humanize(slug)}
                   <Mode name={"mode." + slug} value={override?.mode ?? ""} />
                 </label>
                 <label>
@@ -150,9 +151,10 @@ export function AppUpdates({ host, send, disabled }: Props) {
         const app = host.managed.find((row) => row.id === item.id)
         return (
           <div className="grid gap-1 border-t pt-3" key={item.id}>
-            <strong>{item.slug} · {item.current} → {item.version}</strong>
+            <strong>{humanize(item.slug)} {item.current} → {item.version}</strong>
             <span>
-              {item.source} · {item.reason || (updates.paused.includes(item.digest)
+              <span className="block text-xs text-fg-muted wrap-anywhere">{item.source}</span>
+              {item.reason || (updates.paused.includes(item.digest)
                 ? "Paused after failure"
                 : item.automatic
                 ? "Automatic"
@@ -161,8 +163,16 @@ export function AppUpdates({ host, send, disabled }: Props) {
             {item.minimum && (
               <p>Requires EnvoyOS {item.minimum}{item.maximum ? " through " + item.maximum : " or later"}</p>
             )}
-            {!!item.required.length && <p>New permissions · {item.required.join(", ")}</p>}
-            {!!item.removed.length && <p>Removed permissions · {item.removed.join(", ")}</p>}
+            {!!item.required.length && (
+              <p>
+                <span className="font-medium">New permissions</span> {item.required.join(", ")}
+              </p>
+            )}
+            {!!item.removed.length && (
+              <p>
+                <span className="font-medium">Removed permissions</span> {item.removed.join(", ")}
+              </p>
+            )}
             {item.notes && <p className="whitespace-pre-wrap break-words">{item.notes}</p>}
             {app && (
               <Button

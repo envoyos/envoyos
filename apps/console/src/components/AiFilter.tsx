@@ -13,6 +13,7 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
 import { useScreen } from "../hooks/useScreen.ts"
@@ -127,15 +128,25 @@ export function AiFilter(
                 operator.runtime.registry.set(suggest, Atom.Reset)
               }}
             />
-            {!operator.preview && result._tag === "Failure" && (
+            {result.waiting && (
+              <Skeleton loading label="Generating filters">
+                <div className="grid gap-2 rounded-lg bg-field p-3 text-xs">
+                  <span>Replace current filters and match all</span>
+                  <span>Matching filter</span>
+                </div>
+              </Skeleton>
+            )}
+            {!operator.preview && !result.waiting && result._tag === "Failure" && (
               <p role="alert">
                 {error === "Malformed"
                   ? "The model returned unusable filters. Try a different description."
-                  : "Couldn’t generate filters. Check the Console filter model and its budget in Models."}
+                  : "Couldn’t generate filters. Check the Console filter role in Profiles and its limit in Budgets."}
               </p>
             )}
-            {source && !next && <p role="alert">No matching filter values. Try a different description.</p>}
-            {next && (
+            {!result.waiting && source && !next && (
+              <p role="alert">No matching filter values. Try a different description.</p>
+            )}
+            {!result.waiting && next && (
               <div className="grid gap-2 rounded-lg bg-field p-3 text-xs">
                 <span className="text-fg-muted">Replace current filters and match {next.any ? "any" : "all"}</span>
                 {next.rules.map((rule) => (
@@ -149,8 +160,8 @@ export function AiFilter(
           </DialogBody>
           <DialogFooter>
             <DialogClose size="md">Cancel</DialogClose>
-            <Button type="submit" disabled={!question.trim() || result.waiting}>
-              {result.waiting ? "Generating…" : next ? "Apply filters" : "Generate filters"}
+            <Button type="submit" loading={result.waiting} disabled={!question.trim() || result.waiting}>
+              {next ? "Apply filters" : "Generate filters"}
             </Button>
           </DialogFooter>
         </form>

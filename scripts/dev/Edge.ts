@@ -28,7 +28,7 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
     const route = proxy ?
       `handle_path /api/* {
     rewrite * /${id}{uri}
-    reverse_proxy server:8080
+    reverse_proxy {$API_UPSTREAM}
   }` :
       ""
     return `${host} {
@@ -58,7 +58,7 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
       `console.os.localhost {
   @profile path /public/owner.png /public/owner.json
   handle @profile {
-    reverse_proxy server:8080
+    reverse_proxy {$API_UPSTREAM}
   }
   import console-assets
   import static console
@@ -75,7 +75,7 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
   }
   @account path /auth/authorize /identity/* /public/owner.png /public/owner.json
   handle @account {
-    reverse_proxy server:8080
+    reverse_proxy {$API_UPSTREAM}
   }
   import home-assets
   import static home

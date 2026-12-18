@@ -87,7 +87,7 @@ export const serviceUsage = Effect.fnUntraced(function*(bot: boolean) {
         "Verify a private chat" :
         delivery
         ? "Last delivery " + delivery.state
-        : "Chat linked · test delivery in Notifications"
+        : "Chat linked. Send a test message in Notifications."
     },
     {
       name: "Models",
@@ -99,8 +99,8 @@ export const serviceUsage = Effect.fnUntraced(function*(bot: boolean) {
           missing || active.length + " active profiles",
           usage.attempts + " attempts in 24h",
           "$" + (Number(usage.cost) / 1_000_000).toFixed(4) + " settled",
-          last?.state === "failed" ? "Last attempt failed · " + (last.reason ?? "Check usage") : ""
-        ].filter(Boolean).join(" · ")
+          last?.state === "failed" ? "Last attempt failed. " + (last.reason ?? "Check usage") : ""
+        ].filter(Boolean).join(". ")
     }
   ]
   const dependents = (name: string) =>

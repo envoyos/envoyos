@@ -207,6 +207,7 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   await expect(operator.locator("meta[property=\"og:site_name\"]")).toHaveAttribute("content", "Studio")
   await expect(operator.locator("link[rel=\"icon\"]")).toHaveAttribute("href", auth + "/public/owner.png")
   await operator.getByRole("link", { name: "Settings", exact: true }).click()
+  await operator.getByRole("link", { name: "Delivery rules", exact: true }).click()
   await operator.getByRole("button", { name: "Quiet hours" }).click()
 
   const form = operator.getByRole("dialog")
@@ -395,8 +396,8 @@ test("owner storage and recovery invalidate previous sessions, grants and links"
   await authenticator(replacement)
   await replacement.goto(auth + "/auth")
   await replacement.getByRole("button", { name: "More options" }).click()
-  await replacement.getByText("Set up or recover access").click()
-  await replacement.locator("#secret").fill(recovery)
+  await replacement.getByText("Recover access").click()
+  await replacement.getByLabel("Recovery code", { exact: true }).fill(recovery)
   await replacement.getByText("Recover with a new passkey", { exact: true }).click()
   await expect(replacement.locator("#codes")).not.toBeEmpty()
   expect((await request.post(api + "/items", write)).status()).toBe(401)

@@ -49,7 +49,7 @@ export function installationWidgets(summary: Dashboard | null, unread: number): 
       widgets.push({
         source: "app",
         id: app.id + ":" + widget.id,
-        name: app.name + " · " + widget.name,
+        name: app.name + " " + widget.name,
         origin: app.origin ?? "https://" + app.host,
         widget
       })

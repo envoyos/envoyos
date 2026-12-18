@@ -20,12 +20,19 @@ const zone = { timeZone: installation?.timeZone }
 
 /** @internal */
 export function Calendar() {
-  const today = useNow(30000).toLocaleDateString("sv-SE", zone)
+  const now = useNow(15000)
+  const today = now.toLocaleDateString("sv-SE", zone)
   const [value, select] = useState(today)
   const [month, browse] = useState(today.slice(0, 7))
 
   return (
-    <div className="mx-auto flex min-h-full w-fit max-w-full flex-col items-center justify-center gap-4 p-3">
+    <div className="mx-auto flex w-full flex-col items-center gap-3 p-4">
+      <time dateTime={now.toISOString()} className="flex w-full flex-col gap-1 px-1 text-[13px] text-fg-muted">
+        {now.toLocaleDateString(installation?.locale, { ...zone, weekday: "long", month: "long", day: "numeric" })}
+        <span className="text-2xl font-medium tracking-tight text-ink tabular-nums">
+          {now.toLocaleTimeString(installation?.locale, { ...zone, hour: "numeric", minute: "2-digit" })}
+        </span>
+      </time>
       <Month
         bare
         fixedWeeks
@@ -246,7 +253,7 @@ function AppContent({ widget, small }: { widget: Exclude<Contribution, { kind: "
       return (
         <span className="mt-2 grid w-full gap-1.5 text-xs">
           {widget.rows.slice(0, small ? 2 : undefined).map(({ label, value }, index) => (
-            <span key={index} className="flex min-w-0 justify-between gap-2" title={label + " · " + value}>
+            <span key={index} className="flex min-w-0 justify-between gap-2" title={label + " " + value}>
               <span className="truncate text-fg-muted">{label}</span>
               <span className="truncate font-medium tabular-nums">{value}</span>
             </span>

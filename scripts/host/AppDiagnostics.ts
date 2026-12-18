@@ -88,7 +88,7 @@ export const inspectApp = Effect.fnUntraced(function*(
             : " stopped unexpectedly. Automatic restart pending.")
       )
     } else if (reason) {
-      issues.set("app." + app.slug, app.slug + " · " + reason)
+      issues.set("app." + app.slug, app.slug + " (" + reason + ")")
     } else if (!app.healthy) {
       issues.set(
         "app." + app.slug,

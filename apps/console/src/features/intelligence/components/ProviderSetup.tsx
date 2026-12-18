@@ -109,7 +109,7 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
           <DialogDescription>
             {action === "add"
               ? "Choose a provider and name this connection."
-              : title(row) + " · " + providerName(String(row.provider))}
+              : title(row) + " (" + providerName(String(row.provider)) + ")"}
           </DialogDescription>
         </DialogHeader>
         {success && action === "test" && Array.isArray(result.value) ?
@@ -117,10 +117,10 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
             <>
               <DialogBody>
                 <p role="status">
-                  {operator.preview ? "Preview inventory" : "Connection verified"} · {result.value.length}{" "}
-                  models returned
+                  {operator.preview ? "Preview" : "Connection verified"}. Found {result.value.length}{" "}
+                  {result.value.length === 1 ? "model" : "models"}.
                 </p>
-                <ul className="mt-3 max-h-60 overflow-auto overscroll-contain divide-y divide-hairline rounded-lg border border-hairline break-all font-mono text-xs text-fg-muted [&_li]:px-3 [&_li]:py-2">
+                <ul className="mt-3 max-h-60 empty:hidden overflow-auto overscroll-contain divide-y divide-hairline rounded-lg border border-hairline break-all font-mono text-xs text-fg-muted [&_li]:px-3 [&_li]:py-2">
                   {result.value.map((model) => <li key={model}>{model}</li>)}
                 </ul>
               </DialogBody>
@@ -206,7 +206,7 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
               </DialogBody>
               <DialogFooter>
                 <DialogClose size="md">Cancel</DialogClose>
-                <Button type="submit" disabled={result.waiting}>{result.waiting ? "Working…" : actions[action]}</Button>
+                <Button type="submit" loading={result.waiting} disabled={result.waiting}>{actions[action]}</Button>
               </DialogFooter>
             </form>
           )}

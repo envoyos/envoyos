@@ -10,7 +10,10 @@ import { Input } from "@envoyos/ui/input"
 import { Schema } from "effect"
 import { useState } from "react"
 
+import { StatusValue } from "../../../components/Status.tsx"
+import { humanize } from "../../../lib/records.ts"
 import { restoring } from "../model/installation.ts"
+import { Readings } from "./Readings.tsx"
 
 type Actions = { send: (request: typeof Request.Type) => void; disabled: boolean }
 type Limits = typeof ResourceLimits.Type
@@ -43,9 +46,12 @@ function Resources(
   const allowed = next.connections >= minimum && Schema.is(ResourceLimits)(next) &&
     fields.some(({ key }) => expected[key] !== next[key])
   return (
-    <details className="rounded-lg border p-3">
+    <details className="rounded-lg border border-hairline p-3">
       <summary className="cursor-pointer">
-        {app.slug} · {expected.cpu} CPU · {size(expected.memoryMiB)} · {expected.connections} connections
+        <span className="font-medium">Limits for {humanize(app.slug)}</span>
+        <span className="ml-2 text-xs text-fg-muted">
+          {expected.cpu} CPU, {size(expected.memoryMiB)} RAM and {expected.connections} connections
+        </span>
       </summary>
       <form
         className="mt-3 grid gap-3"
@@ -58,10 +64,12 @@ function Resources(
       >
         <div className="flex flex-wrap gap-2">
           {Object.entries(presets).map(([name, preset]) => (
-            <Button key={name} type="button" variant="outline" onClick={() => setValues(draft(preset))}>{name}</Button>
+            <Button key={name} type="button" variant="outline" onClick={() => setValues(draft(preset))}>
+              {humanize(name)}
+            </Button>
           ))}
         </div>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 @min-[580px]:grid-cols-3">
           {fields.map(({ key, label, ...bounds }) => (
             <label key={key} className="grid gap-1">
               {label}
@@ -76,12 +84,10 @@ function Resources(
             </label>
           ))}
         </div>
-        {next.connections < minimum && (
-          <p role="alert">Plan rejected. This release needs at least {minimum} connections.</p>
-        )}
+        {next.connections < minimum && <p role="alert">This version requires at least {minimum} connections.</p>}
         {next.connections > expected.connections && shortfall > 0 && Number.isInteger(shortfall) && (
           <p role="alert">
-            This plan exceeds the last reported budget by {shortfall}{" "}
+            This limit exceeds the available capacity by {shortfall}{" "}
             {shortfall === 1 ? "connection" : "connections"}. Lower another app’s limit or request fewer connections.
           </p>
         )}
@@ -106,34 +112,52 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
   const { capacity, connections, containers, databases, incidents, apps } = snapshot
   return (
     <section className="grid min-w-0 gap-3 text-sm" aria-label="Host health">
-      <h3 className="font-medium">Host health</h3>
-      <p>
-        Sampled {new Date(snapshot.sampledAt).toLocaleString()} · {capacity.cores} cores · one-minute load{" "}
-        {capacity.load} · {size(capacity.availableMiB)} of {size(capacity.memoryMiB)} RAM available ·{" "}
-        {size(capacity.freeDiskMiB)} of {size(capacity.diskMiB)} database storage free
-      </p>
-      {Date.now() - snapshot.sampledAt > (host.providers?.runtime?.refreshSeconds ?? 60) * 3000 && (
-        <p role="status">Host diagnostics stale. Check the host service before changing limits.</p>
-      )}
       <div>
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-medium">Host health</h3>
+          <span className="text-xs text-fg-muted">Checked {new Date(snapshot.sampledAt).toLocaleString()}</span>
+        </header>
+        <Readings
+          items={[
+            ["CPU cores", capacity.cores],
+            ["Load over 1 minute", capacity.load],
+            ["Available memory", size(capacity.availableMiB) + " of " + size(capacity.memoryMiB)],
+            ["Free database space", size(capacity.freeDiskMiB) + " of " + size(capacity.diskMiB)]
+          ]}
+        />
+        {Date.now() - snapshot.sampledAt > (host.providers?.runtime?.refreshSeconds ?? 60) * 3000 && (
+          <p role="status" className="text-warning-fg">
+            These readings are out of date. Check the host before changing limits.
+          </p>
+        )}
+      </div>
+      <div className="border-t border-hairline pt-3">
         <h4 className="font-medium">PostgreSQL connections</h4>
-        <p>
-          {connections.sessions} of {connections.maximum} open · {connections.active} active · {connections.idle} idle ·
-          {" "}
-          {connections.blocked} waiting on locks · {connections.migrating} migration sessions
-        </p>
-        <p>
-          {Math.max(0, connections.maximum - connections.reserved - connections.sessions)} ordinary slots free now ·
-          {" "}
-          {connections.reserved} reserved for administration
-        </p>
-        <p>
-          Budget · {connections.platform} platform · {connections.applications} app limits · {connections.migrations}
-          {" "}
-          for migrations · {connections.available < 0
-            ? `${-connections.available} over budget`
-            : `${connections.available} available for apps`}
-        </p>
+        <Readings
+          items={[
+            ["Open", connections.sessions + " of " + connections.maximum],
+            ["Active", connections.active],
+            ["Idle", connections.idle],
+            ["Waiting on locks", connections.blocked],
+            ["Migrating", connections.migrating],
+            ["Free", Math.max(0, connections.maximum - connections.reserved - connections.sessions)],
+            ["Reserved for admins", connections.reserved]
+          ]}
+        />
+        <h4 className="mt-2 font-medium">Connection limits</h4>
+        <Readings
+          items={[
+            ["Platform", connections.platform],
+            ["Apps", connections.applications],
+            ["Migrations", connections.migrations],
+            [
+              "Available for apps",
+              connections.available < 0
+                ? <span className="text-warning-fg">{-connections.available} over limit</span>
+                : connections.available
+            ]
+          ]}
+        />
       </div>
       {apps.map(({ id, sample, profile, logs }) => {
         const app = host.managed.find((row) => row.id === id)
@@ -145,56 +169,67 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
         const errors = logs?.filter((entry) => entry.level === "Error").length
 
         return (
-          <article key={id}>
-            <h4 className="font-medium">
-              {app.slug} · {app.paused ? "Paused" : app.running ? "Process running" : "Process stopped"}
-            </h4>
-            <p>
-              {app.cpu && <>{app.cpu} CPU · {app.memory} RAM · </>}
-              {db
-                ? (
-                  <>
-                    {size(db.bytes / 1048576)} database · {db.runtimeSessions}
-                    {db.limit !== null && "/" + db.limit} runtime connections
-                  </>
-                )
-                : "Database metrics unavailable"}
-            </p>
+          <article key={id} className="grid gap-1 border-t border-hairline pt-3">
+            <header className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="font-medium">{humanize(app.slug)}</h4>
+              <StatusValue name={app.paused ? "Paused" : app.running ? "Running" : "Stopped"} />
+            </header>
+            <Readings
+              items={[
+                ["CPU", app.cpu || undefined],
+                ["Memory", app.cpu ? app.memory : undefined],
+                ["Database size", db ? size(db.bytes / 1048576) : app.static ? undefined : "Unavailable"],
+                [
+                  "App connections",
+                  db && (db.limit === null ? db.runtimeSessions : db.runtimeSessions + " of " + db.limit)
+                ]
+              ]}
+            />
             {app.running && (
               <>
-                <p>{reason ?? (app.healthy ? "Ready for requests" : "Public route failed. Check DNS and TLS.")}</p>
+                <p>
+                  {reason ?? (app.healthy ? "Ready for requests" : "Public address unavailable. Check DNS and TLS.")}
+                </p>
                 {sample && (
                   <>
-                    <p>
-                      Pool {sample.used}/{sample.max} busy
-                      {sample.poolPending !== undefined && <> · {sample.poolPending} waiting for a connection</>}
-                      {sample.poolCheckoutMs !== undefined && (
-                        <>
-                          {" "}
-                          · Probe checkout{" "}
-                          {sample.poolCheckoutMs === null ? "unavailable" : `${sample.poolCheckoutMs} ms`}
-                        </>
-                      )}
-                    </p>
+                    <Readings
+                      items={[
+                        ["Connections in use", sample.used + " of " + sample.max],
+                        ["Waiting for a connection", sample.poolPending],
+                        [
+                          "Time to connect",
+                          sample.poolCheckoutMs === null ?
+                            "Unavailable"
+                            : sample.poolCheckoutMs !== undefined
+                            ? sample.poolCheckoutMs + " ms"
+                            : undefined
+                        ]
+                      ]}
+                    />
                     {sample.poolPending !== undefined && sample.poolPending > 0 && (
                       <p>
                         Reduce concurrent imports or shorten transactions.
                         {connections.available > 0
                           ? " If waits persist, consider raising the app limit."
-                          : " Free up budget before raising the app limit."}
+                          : " Lower another app’s connection limit first."}
                       </p>
                     )}
-                    <p>
-                      Database {sample.database} · Issuer {sample.issuer}
-                      {sample.transport && <> · {sample.transport} route</>}
-                      {sample.issuerMs !== undefined && <> · {sample.issuerMs} ms</>} · Worker {sample.worker}
-                    </p>
-                    <p>
-                      Sample age at host check{" "}
-                      {Math.max(0, Math.round((snapshot.sampledAt - sample.sampledAt) / 1000))}s · Last ready{" "}
-                      {sample.lastSuccess ? new Date(sample.lastSuccess).toLocaleString() : "never"}
-                    </p>
-                    {sample.ai && <p>Last observed AI {sample.ai} · Storage {sample.storage}</p>}
+                    <Readings
+                      items={[
+                        ["Database", <StatusValue name={sample.database} />],
+                        ["Identity provider", <StatusValue name={sample.issuer} />],
+                        ["Route", sample.transport ? <StatusValue name={sample.transport} /> : undefined],
+                        ["Identity response time", sample.issuerMs != null ? sample.issuerMs + " ms" : undefined],
+                        ["Worker", <StatusValue name={sample.worker} />],
+                        [
+                          "Sample age at check",
+                          Math.max(0, Math.round((snapshot.sampledAt - sample.sampledAt) / 1000)) + " s"
+                        ],
+                        ["Last ready", sample.lastSuccess ? new Date(sample.lastSuccess).toLocaleString() : "Never"],
+                        ["AI", sample.ai ? <StatusValue name={sample.ai} /> : undefined],
+                        ["Storage", sample.storage ? <StatusValue name={sample.storage} /> : undefined]
+                      ]}
+                    />
                     {(sample.ai === "unavailable" || sample.storage === "unavailable") && (
                       <p>Check provider configuration and app grants.</p>
                     )}
@@ -206,16 +241,19 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
               ? (
                 <details>
                   <summary className="cursor-pointer">
-                    Redacted logs · {errors} {errors === 1 ? "error" : "errors"} in {logs.length} recent{" "}
-                    {logs.length === 1 ? "line" : "lines"}
+                    Redacted logs ({errors} {errors === 1 ? "error" : "errors"} in {logs.length}{" "}
+                    {logs.length === 1 ? "line" : "lines"})
                   </summary>
                   <p>
-                    Last hour, up to 20 lines. The host estimates severity and topic. Message text stays on the host.
+                    Up to 20 entries from the past hour. The host estimates severity and topic. Message text stays on
+                    the host.
                   </p>
                   <ul className="max-h-48 overflow-auto">
                     {logs.map((entry, index) => (
-                      <li key={entry.at + ":" + index}>
-                        {new Date(entry.at).toLocaleString()} · {entry.level} · {entry.topic}
+                      <li key={entry.at + ":" + index} className="flex flex-wrap items-center gap-3 py-1.5 text-xs">
+                        <time className="tabular-nums text-fg-muted">{new Date(entry.at).toLocaleString()}</time>
+                        <StatusValue name={entry.level} />
+                        <span>{humanize(entry.topic)}</span>
                       </li>
                     ))}
                   </ul>
@@ -223,10 +261,14 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
               )
               : <p>Container logs unavailable.</p>)}
             {profile && (
-              <p>
-                Minimum {profile.minimum} · Recommended {profile.recommended} · Reserved for listeners{" "}
-                {profile.listeners} and workflows {profile.workflows}
-              </p>
+              <Readings
+                items={[
+                  ["Minimum connections", profile.minimum],
+                  ["Recommended", profile.recommended],
+                  ["Reserved for listeners", profile.listeners],
+                  ["Reserved for workflows", profile.workflows]
+                ]}
+              />
             )}
           </article>
         )
@@ -236,15 +278,18 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
         (
           <details open={incidents.some((item) => item.resolved === null)}>
             <summary className="cursor-pointer">
-              {incidents.filter((item) => item.resolved === null).length} open incidents · Recent history
+              Recent incidents ({incidents.filter((item) => item.resolved === null).length} open)
             </summary>
             <ul className="grid gap-2 py-2">
               {incidents.map((item) => (
                 <li key={item.key + item.started}>
-                  <strong>{item.resolved === null ? "Open" : "Resolved"}</strong> · {item.summary} {item.count}{" "}
-                  observations from {new Date(item.started).toLocaleString()} to{" "}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusValue name={item.resolved === null ? "Open" : "Resolved"} />
+                    <span>{item.summary}</span>
+                  </div>
+                  {item.count} observations from {new Date(item.started).toLocaleString()} to{" "}
                   {new Date(item.resolved ?? item.latest).toLocaleString()}
-                  {!item.notified ? " · Inbox delivery pending" : ""}
+                  {!item.notified && <p>Inbox delivery pending</p>}
                 </li>
               ))}
             </ul>
@@ -255,12 +300,25 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
         <p className="mt-2">100% CPU is one full core.</p>
         <ul>
           {containers.map(({ service, status, cpu, memory }) => (
-            <li key={service}>{service} · {status} · {cpu} CPU · {memory}</li>
+            <li className="flex flex-wrap items-center gap-3 py-2 text-xs" key={service}>
+              <span className="mr-auto font-medium">{humanize(service)}</span>
+              <StatusValue name={status} />
+              <span>{cpu} CPU</span>
+              <span>{memory}</span>
+            </li>
           ))}
           {host.managed.map((app) => (
-            <li key={app.id}>
-              {app.slug} · {app.running ? (app.cpu + " CPU · " + app.memory) : "Stopped"} ·{" "}
-              {apps.find((row) => row.id === app.id)?.attempts ?? 0} automatic restarts
+            <li className="flex flex-wrap items-center gap-3 py-2 text-xs" key={app.id}>
+              <span className="mr-auto font-medium">{humanize(app.slug)}</span>
+              {app.running
+                ? (
+                  <>
+                    <span>{app.cpu} CPU</span>
+                    <span>{app.memory}</span>
+                  </>
+                )
+                : <StatusValue name="Stopped" />}
+              <span>{apps.find((row) => row.id === app.id)?.attempts ?? 0} automatic restarts</span>
             </li>
           ))}
         </ul>
@@ -270,17 +328,27 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
         <ul className="grid gap-2 py-2">
           {databases.map((row) => (
             <li key={row.workload + row.name}>
-              <strong>{row.workload === "app" && "App · "}{row.name}</strong> · {size(row.bytes / 1048576)} total ·{" "}
-              {size(row.indexes / 1048576)} indexes · {row.deadRows} estimated dead rows
-              <p>
-                {row.sessions} open · {row.active} active · {row.idle} idle · {row.runtimeSessions}
-                {row.limit !== null && `/${row.limit}`} runtime ({row.runtimeActive} active) · {row.migrating}{" "}
-                migration sessions
-              </p>
-              <p>
-                {row.longQueries} over 30s · {row.idleTransactions} idle in transaction · {row.blocked}{" "}
-                waiting on locks · {row.deadlocks} deadlocks since statistics reset
-              </p>
+              <h4 className="font-medium">{row.name} {row.workload === "app" && "(app)"}</h4>
+              <Readings
+                items={[
+                  ["Database size", size(row.bytes / 1048576)],
+                  ["Indexes", size(row.indexes / 1048576)],
+                  ["Estimated dead rows", row.deadRows],
+                  ["Open connections", row.sessions],
+                  ["Active connections", row.active],
+                  ["Idle connections", row.idle],
+                  [
+                    "Runtime connections",
+                    row.limit === null ? row.runtimeSessions : row.runtimeSessions + " of " + row.limit
+                  ],
+                  ["Active runtime connections", row.runtimeActive],
+                  ["Migration sessions", row.migrating],
+                  ["Queries over 30 seconds", row.longQueries],
+                  ["Idle transactions", row.idleTransactions],
+                  ["Waiting on locks", row.blocked],
+                  ["Deadlocks since reset", row.deadlocks]
+                ]}
+              />
             </li>
           ))}
         </ul>

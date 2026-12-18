@@ -15,7 +15,9 @@ import {
 import { origins } from "@envoyos/react/Branding"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
+import { Checkbox } from "@envoyos/ui/checkbox"
 import { Input } from "@envoyos/ui/input"
+import { NativeSelect } from "@envoyos/ui/native-select"
 import { useEffect, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -71,7 +73,10 @@ function Records({ address, labels }: { address: Address; labels: ReadonlyArray<
             and preserve the Host header. Check automatic certificate renewal at your provider.
           </p>
         )}
-      <p className="break-all">Google OAuth callback · https://api.{address.domain}/integrations/google/callback</p>
+      <div className="grid gap-1">
+        <span className="font-medium">Google OAuth callback</span>
+        <code className="select-all wrap-anywhere">https://api.{address.domain}/integrations/google/callback</code>
+      </div>
       <p>Add the callback before switching. Update webhook URLs, MCP clients and app bookmarks after confirmation.</p>
     </div>
   )
@@ -143,14 +148,13 @@ function Draft({ host, busy, submit }: { host: Host; busy: boolean; submit: (req
                 onChange={(e) => setDomain(e.target.value)}
               />
             </label>
-            <label>
-              <input type="checkbox" checked={subdomain} onChange={(e) => setSubdomain(e.target.checked)} />{" "}
-              Use home.{domain || "example.com"} instead of the root
+            <label className="flex items-center gap-2">
+              <Checkbox checked={subdomain} onCheckedChange={setSubdomain} /> Use home.{domain || "example.com"}{" "}
+              instead of the root
             </label>
             <label className="grid gap-1">
               Connection
-              <select
-                className="rounded-lg border border-hairline bg-transparent p-2"
+              <NativeSelect
                 value={transport}
                 onChange={(event) => {
                   const value = event.target.value as Address["transport"]
@@ -163,7 +167,7 @@ function Draft({ host, busy, submit }: { host: Host; busy: boolean; submit: (req
                 {host.setup?.method === "portable" && <option value="managed">Managed HTTPS</option>}
                 <option value="proxy">Existing HTTPS proxy</option>
                 <option value="tunnel">Cloudflare Tunnel</option>
-              </select>
+              </NativeSelect>
             </label>
             <label className="grid gap-1">
               {transport === "tunnel" ? "Tunnel DNS target" : "DNS target"}
@@ -181,15 +185,13 @@ function Draft({ host, busy, submit }: { host: Host; busy: boolean; submit: (req
               </label>
             )}
             {transport !== "managed" && (
-              <label>
-                <input type="checkbox" checked={wildcard} onChange={(e) => setWildcard(e.target.checked)} />{" "}
-                Use a wildcard record and certificate
+              <label className="flex items-center gap-2">
+                <Checkbox checked={wildcard} onCheckedChange={setWildcard} /> Use a wildcard record and certificate
               </label>
             )}
             {address.domain !== before.domain && (
-              <label>
-                <input type="checkbox" checked={automatic} onChange={(e) => setAutomatic(e.target.checked)} />{" "}
-                Manage DNS with Cloudflare
+              <label className="flex items-center gap-2">
+                <Checkbox checked={automatic} onCheckedChange={setAutomatic} /> Manage DNS with Cloudflare
               </label>
             )}
             {domain && target && issue && <p role="alert" className="text-warning-fg">{issue}</p>}
@@ -302,7 +304,7 @@ export function DomainSettings({ host, refresh, offline }: { host: Host; refresh
   }
   const approval = pending?.automatic && !pending.approved && pending.changes.length > 0
   return (
-    <section className="grid min-w-0 gap-3 rounded-xl border border-hairline p-4 text-sm">
+    <section className="grid min-w-0 gap-3 rounded-lg border border-hairline p-4 text-sm wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-medium text-ink">Workspace domain</h2>
@@ -321,13 +323,14 @@ export function DomainSettings({ host, refresh, offline }: { host: Host; refresh
             <Records address={pending.address} labels={pending.labels} />
             <p role="status">{pending.message}</p>
             <p className="text-xs text-fg-muted">
-              Expires {new Date(pending.expires).toLocaleString()} · Previous Home · {hostsFor(pending.before)[0]}
+              <span className="block">Expires {new Date(pending.expires).toLocaleString()}</span>
+              Previous address <code className="select-all">{hostsFor(pending.before)[0]}</code>
             </p>
             {approval && <ul>{pending.changes.map((item) => <li key={item} className="break-all">{item}</li>)}</ul>}
             {(pending.stage === "ready" || pending.stage === "verify") && (
               <p>
-                Confirmation retires old passkeys, sessions, device access and guest invitations. Reconnect devices and
-                invite guests again. Keep your recovery codes.
+                Confirming signs everyone out and revokes old passkeys, device access and guest invitations. Keep your
+                recovery codes. Reconnect devices and invite guests again after the change.
               </p>
             )}
             <div className="flex flex-wrap gap-2">

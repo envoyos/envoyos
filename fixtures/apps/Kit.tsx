@@ -72,7 +72,7 @@ export const kit = Effect.fnUntraced(function*(app: string, base: URL) {
                 <option value="">Choose</option>
                 {accounts.map((entry) => (
                   <option key={entry.id} disabled={entry.id === revoked} value={entry.id}>
-                    {entry.label} · {entry.target}
+                    {entry.label} ({entry.target})
                   </option>
                 ))}
               </select>
@@ -80,8 +80,9 @@ export const kit = Effect.fnUntraced(function*(app: string, base: URL) {
             {selected && (
               <section>
                 <p>
-                  {selected.app} · {selected.target} · {selected.environment} · {selected.scopes.join(", ")} ·{" "}
-                  {new Date(selected.expires).toLocaleTimeString()}
+                  {selected.app} for {selected.target} ({selected.environment}). Grants {selected.scopes.join(", ")}
+                  {" "}
+                  until {new Date(selected.expires).toLocaleTimeString()}
                 </p>
                 <button onClick={() => setRevoked(selected.id)}>Revoke selection</button>
               </section>

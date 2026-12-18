@@ -132,7 +132,11 @@ export function DeliveryRule({ initial, quiet, apps, close, verified }: {
       <DialogContent className="sm:w-[490px]" showClose={!result.waiting}>
         <DialogHeader>
           <DialogTitle>{quiet ? "Quiet hours" : initial ? "Edit delivery rule" : "New delivery rule"}</DialogTitle>
-          <DialogDescription>Inbox always receives alerts. Choose which channels get a copy.</DialogDescription>
+          <DialogDescription>
+            {quiet
+              ? "Quiet hours mute scheduled deliveries. Alerts still arrive in Inbox."
+              : "Alerts always go to Inbox. Choose which channels get a copy."}
+          </DialogDescription>
         </DialogHeader>
         <form
           className="flex min-h-0 flex-col"
@@ -286,8 +290,8 @@ export function DeliveryRule({ initial, quiet, apps, close, verified }: {
           </DialogBody>
           <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4">
             <DialogClose size="md" disabled={result.waiting}>Cancel</DialogClose>
-            <Button type="submit" disabled={result.waiting}>
-              {result.waiting ? "Saving…" : quiet ? "Set quiet hours" : "Save rule"}
+            <Button type="submit" loading={result.waiting} disabled={result.waiting}>
+              {quiet ? "Set quiet hours" : "Save rule"}
             </Button>
           </DialogFooter>
         </form>

@@ -3,11 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { Identifier } from "@envoyos/ui/identifier"
 import { SearchField } from "@envoyos/ui/input"
 import { useState } from "react"
 
-import { display, type Entry, fields, state, title } from "../../../lib/records.ts"
+import { Status } from "../../../components/Status.tsx"
+import { display, type Entry, fields, humanize, title } from "../../../lib/records.ts"
 import { spanTiming } from "../model/spanTiming.ts"
 import { TraceLogs } from "./TraceLogs.tsx"
 
@@ -57,9 +59,13 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
       <div className="grid gap-3 p-4">
         <div>
           <h3 className="font-mono text-[13px] font-medium wrap-anywhere">{title(current)}</h3>
-          <p className="mt-1 text-fg-muted wrap-anywhere">
-            {[current.service, current.app, state(current)].filter(Boolean).join(" · ")}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted wrap-anywhere">
+            <Status row={current} />
+            {typeof current.app === "string" && <AppLabel app={current.app} />}
+            {typeof current.service === "string" && current.service !== "all" && (
+              <span title={current.service}>{humanize(current.service)}</span>
+            )}
+          </div>
           {typeof current.reason === "string" && <p className="mt-2 text-warning-fg wrap-anywhere">{current.reason}</p>}
         </div>
         <dl className="grid grid-cols-2 gap-2">
@@ -94,11 +100,11 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
           </div>
         )}
       </div>
-      <div className="flex gap-4 px-4 border-b border-hairline">
+      <div className="flex gap-4 overflow-x-auto whitespace-nowrap px-4 border-b border-hairline">
         {["Fields", "Logs", "Related spans"].map((tab) => (
           <button
             key={tab}
-            className="py-2 border-b border-transparent text-fg-muted hover:text-fg aria-pressed:border-fg aria-pressed:text-fg"
+            className="py-2 focus-ring motion-safe:transition-colors border-b border-transparent text-fg-muted hover:text-fg aria-pressed:border-fg aria-pressed:text-fg"
             aria-pressed={panel === tab}
             onClick={() => setPanel(tab)}
           >
@@ -117,11 +123,12 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
                   className="grid gap-1 text-left rounded-md p-2 enabled:hover:bg-hover disabled:text-fg-muted wrap-anywhere"
                   onClick={() => navigate(item)}
                 >
-                  <span className="text-fg-muted">
-                    {item === parent ? "Parent" : "Child"} · {display("durationMs", item.durationMs)}
+                  <span className="flex justify-between gap-2 text-fg-muted">
+                    <span>{item === parent ? "Parent" : "Child"}</span>
+                    <span className="tabular-nums">{display("durationMs", item.durationMs)}</span>
                   </span>
                   {title(item)}
-                  {!visible.includes(item) && " · Hidden by filter"}
+                  {!visible.includes(item) && <span className="text-fg-muted">Hidden by filter</span>}
                 </button>
               ))}
               {!!current.parent && !parent && <p className="text-warning-fg">Parent missing from this trace.</p>}
@@ -143,7 +150,7 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
                   <dl className="mt-3 grid grid-cols-2 gap-3">
                     {database.map(([key, value]) => (
                       <div key={key}>
-                        <dt className="text-fg-muted">{databaseLabels[key] ?? key}</dt>
+                        <dt className="text-fg-muted">{databaseLabels[key] ?? humanize(key)}</dt>
                         <dd className="mt-1 text-sm">{display(key, value)}</dd>
                       </div>
                     ))}
@@ -152,12 +159,12 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
               )}
               {!!attributes.length && (
                 <details open className="mt-4">
-                  <summary className="font-medium">Fields · {attributes.length}</summary>
+                  <summary className="font-medium">Fields ({attributes.length})</summary>
                   <dl className="mt-3 grid gap-3">
                     {attributes.map(([key, value]) => (
                       <div key={key} className="grid min-w-0 gap-1">
-                        <dt className="text-fg-muted capitalize">
-                          {key === "durationMs" ? "Duration" : key.replace(/Id$/, " ID")}
+                        <dt className="text-fg-muted" title={key}>
+                          {key === "durationMs" ? "Duration" : humanize(key)}
                         </dt>
                         <dd className="font-mono wrap-anywhere min-w-0">
                           {key === "at" ?

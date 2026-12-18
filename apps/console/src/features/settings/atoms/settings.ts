@@ -30,7 +30,9 @@ const notificationsPreferencesAtom = EnvoyosApiClient.query("notifications", "pr
 export const settingsQueries = {
   "services": (_view, get) => get.result(infrastructure),
   "notifications": (_view, get) => get.result(notificationsChannelsAtom),
-  "settings": Effect.fnUntraced(function*(_view, get) {
+  "settings": Effect.fnUntraced(function*(view, get) {
+    if (view.area !== "delivery") return []
+
     return (yield* get.result(notificationsPreferencesAtom)).map((item) => ({
       name: (item.category === "*" ? "All categories" : item.category) + " for " +
         (item.app === "*" ? "all applications" : item.app),

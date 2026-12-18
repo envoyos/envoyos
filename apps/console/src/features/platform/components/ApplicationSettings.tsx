@@ -4,7 +4,9 @@
  * @since 0.0.1
  */
 import type { Managed } from "@envoyos/protocol/Agent"
+import { Checkbox } from "@envoyos/ui/checkbox"
 import { Input } from "@envoyos/ui/input"
+import { NativeSelect } from "@envoyos/ui/native-select"
 
 type Fields = typeof Managed.Type["fields"]
 
@@ -16,7 +18,8 @@ export function Settings({ fields, configured }: { fields: Fields; configured: R
     if (field.generated) {
       return (
         <p key={field.key}>
-          {field.label} · {set ? "Keep the existing secret" : "Generated at installation"}
+          <span className="block font-medium">{field.label}</span>
+          {set ? "Keep the existing secret" : "Generated at installation"}
         </p>
       )
     }
@@ -25,7 +28,8 @@ export function Settings({ fields, configured }: { fields: Fields; configured: R
       return (
         <div key={field.key} className="grid gap-1">
           <p>
-            {field.label} · <code className="break-all">chrome-extension://{field.extensionId}</code>
+            <span className="block font-medium">{field.label}</span>
+            <code className="break-all">chrome-extension://{field.extensionId}</code>
           </p>
           {field.key === "TIDE_EXTENSION_ORIGIN" && (
             <p className="text-xs text-fg-muted">
@@ -48,10 +52,10 @@ export function Settings({ fields, configured }: { fields: Fields; configured: R
           {field.required ? " (required)" : ""}
           {options ?
             (
-              <select className="rounded border p-2" name={field.key} required={field.required && !set}>
+              <NativeSelect name={field.key} required={field.required && !set}>
                 <option value="">{placeholder}</option>
                 {options.map((choice) => <option key={choice}>{choice}</option>)}
-              </select>
+              </NativeSelect>
             ) :
             (
               <Input
@@ -65,8 +69,8 @@ export function Settings({ fields, configured }: { fields: Fields; configured: R
             )}
         </label>
         {set && !field.required && (
-          <label>
-            <input type="checkbox" name={"clear." + field.key} /> Clear saved value
+          <label className="flex items-center gap-2">
+            <Checkbox name={"clear." + field.key} /> Clear saved value
           </label>
         )}
       </div>

@@ -14,16 +14,15 @@ import { Equal, Option, Schema } from "effect"
 import RunVolume from "../features/execution/components/RunVolume.tsx"
 import { usd } from "../features/intelligence/model/spend.ts"
 import type { Page } from "../features/shell/model/pages.ts"
-import { useScreen } from "../hooks/useScreen.ts"
+import { useCollectionDisplay } from "../hooks/useCollectionDisplay.ts"
 import { activityFields, columns, type Conditions, empty, matchesRules, orderRows, ruleSet } from "../lib/collection.ts"
-import { type Entry, keyOf, pageSizes, title, type View } from "../lib/records.ts"
+import { type Entry, humanize, keyOf, pageSizes, recordName, title, type View } from "../lib/records.ts"
 import { AiFilter } from "./AiFilter.tsx"
 import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
-import { DisplayOptions, displaySettings, tableDefaults } from "./DisplayOptions.tsx"
+import { DisplayOptions, tableDefaults } from "./DisplayOptions.tsx"
 import { RecordLayouts } from "./RecordLayouts.tsx"
 
 const decodeFilters = Schema.decodeOption(Schema.fromJsonString(ruleSet))
-const decodeSettings = Schema.decodeOption(Schema.fromJsonString(displaySettings))
 
 const artwork: Record<Page, IllustrationName> = {
   overview: "Monitoring",
@@ -77,6 +76,20 @@ const artwork: Record<Page, IllustrationName> = {
   settings: "Setup"
 }
 
+const emptyTitles: Partial<Record<Page, string>> = {
+  approvals: "Nothing needs approval",
+  audit: "No audit entries yet",
+  bindings: "No apps have access",
+  errors: "No errors in this time range",
+  events: "No events recorded",
+  incidents: "No incidents reported",
+  logs: "No logs in this time range",
+  mcp: "No MCP clients yet",
+  queues: "The queue is empty",
+  shares: "Nothing shared yet",
+  traces: "No traces in this time range"
+}
+
 const emptyGuidance: Partial<Record<Page, string>> = {
   applications: "Choose an app from the catalog or import a signed release. Review its permissions before installing.",
   deployments: "Check that the server has reported its release and readiness.",
@@ -85,7 +98,14 @@ const emptyGuidance: Partial<Record<Page, string>> = {
   runs: "Start a workflow to see its attempts and results here.",
   queues: "No jobs are running or waiting for a worker.",
   schedules: "Recurring and one-time jobs appear when an app registers a schedule.",
-  approvals: "Requests that need your approval appear here.",
+  approvals: "When an app needs your permission, you can review the request here.",
+  audit: "Changes to workspace access and settings appear here.",
+  events: "Apps publish events when something changes.",
+  logs: "Try a longer time range or choose another app.",
+  traces: "Try a longer time range or choose another app.",
+  mcp: "Add a client to let an AI tool use selected app actions.",
+  webhooks: "Add a webhook to receive events from a connected service.",
+  credentials: "Saved API keys and other credentials appear here.",
   storage: "Files appear here after an application finishes an upload.",
   uploads: "Transfers appear when an app starts an upload.",
   models: "Connect a provider, then create a profile for the model you want to use.",
@@ -110,7 +130,9 @@ type Link = (page: Page, id?: string, before?: string) => string
  * @since 0.0.1
  */
 export function Collection(
-  { view, rows, href, name, children, range, clearRange }: {
+  { view, rows, href, name, children, range, clearRange, toolbar, search }: {
+    toolbar?: ReactNode
+    search?: { value: string; change: (term: string) => void }
     children?: ((records: ReadonlyArray<Entry>) => ReactNode) | undefined
     range?: readonly [number, number] | undefined
     clearRange?: () => void
@@ -121,13 +143,13 @@ export function Collection(
   }
 ) {
   const { page, id } = view
-  const overview = page === "overview"
-  const [term, setTerm] = useState("")
+  const [localTerm, setLocalTerm] = useState("")
+  const term = search?.value ?? localTerm
+  const setTerm = search?.change ?? setLocalTerm
   const [filter] = useDebouncedValue(term, { wait: 100 })
   const [limit, setLimit] = useState(50)
-  const prefix = (useScreen().operator.preview ? "console.demo." : "console.") + page
+  const { prefix, savedDisplay, setDisplayState } = useCollectionDisplay()
   const [saved, setSaved] = usePreference(prefix + ".filters", "", "json")
-  const [displayState, setDisplayState] = usePreference(prefix + ".display", "", "json")
   const [conditions, change] = useState<Conditions>(empty)
   const matches = page === "budgets" || page === "usage" ?
     rows.map((row) => {
@@ -138,32 +160,32 @@ export function Collection(
       return item
     }) :
     page === "activity" || page === "events" ?
-    rows.map((row) => {
-      const words = title(row).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._-]+/g, " ")
-      return { ...row, title: words.charAt(0).toUpperCase() + words.slice(1) }
-    }) :
+    rows.map((row) => ({ ...row, title: humanize(title(row)) })) :
     rows
   const filters = columns(matches, page === "activity" || page === "events", page === "usage").filter((c) =>
     page !== "applications" || c.field !== "host"
   )
   const available = filters.filter((column) => column.field !== "text")
   const dates = new Set(available.filter((c) => c.date).map((c) => c.field))
-  const extraHidden = page === "models" ?
+  const extraHidden = page === "usage" && matches.some((row) => typeof row.started === "number") ?
+    ["app", "provider", "role", "finished", "durationMs", "outstanding", "input", "output", "cached", "agent"] :
+    page === "queues" ?
+    ["version", "updated"] :
+    page === "models" ?
     ["revision", ...(matches.some((row) => Array.isArray(row.apps) && row.apps.length) ? [] : ["apps"])] :
     page === "activity" ?
     ["revision", ...activityFields.map(([field]) => field)] :
     page === "events"
     ? ["causation", "correlation"]
     : []
-  const defaults = extraHidden.length
-    ? { ...tableDefaults, activityFields: true, hidden: [...tableDefaults.hidden, ...extraHidden] }
+  const base = extraHidden.length
+    ? { ...tableDefaults, hidden: [...tableDefaults.hidden, ...extraHidden] }
     : tableDefaults
-  const stored = Option.getOrElse(decodeSettings(displayState), () => defaults)
-  const savedSettings = stored.layout === "Default" ? { ...stored, layout: "Table" as const } : stored
-  const settings = extraHidden.length && !savedSettings.activityFields
-    ? { ...savedSettings, hidden: [...new Set([...savedSettings.hidden, ...extraHidden])], activityFields: true }
-    : savedSettings
-  const active = overview || settings.group &&
+  const defaults = page === "activity" && available.some((column) => column.field === "occurred" && column.date)
+    ? { ...base, layout: "Timeline" as const, group: "occurred" }
+    : base
+  const settings = savedDisplay ?? defaults
+  const active = settings.group &&
       !available.some((c) => c.field === settings.group && (settings.layout === "Timeline" ? c.date : c.groupable))
     ? defaults
     : settings
@@ -183,6 +205,7 @@ export function Collection(
       matchesRules(row, conditions, dates, now) &&
       [
         title(row),
+        recordName(page, row),
         row.name,
         row.app,
         row.id,
@@ -191,6 +214,10 @@ export function Collection(
         row.section,
         row.kind,
         row.target,
+        row.resourceId,
+        row.operation,
+        row.action,
+        row.job,
         row.summary,
         row.category
       ].join(" ").toLowerCase().includes(filter.toLowerCase())
@@ -201,25 +228,6 @@ export function Collection(
   const spans = page === "traces" && id
   const customTable = active.layout === "Table" && !active.group && Equal.equals(active.hidden, defaults.hidden)
   const filtered = range || term || conditions.rules.length > 0
-  const compact = rows.length <= 6 && !filtered && !saved && !displayState && [
-    "backups",
-    "agents",
-    "budgets",
-    "usage",
-    "models",
-    "providers",
-    "accounts",
-    "bindings",
-    "integrations",
-    "webhooks",
-    "guests",
-    "shares",
-    "sessions",
-    "devices",
-    "credentials",
-    "notifications",
-    "alerts"
-  ].includes(page)
   const guidance = !filtered && !view.before ? emptyGuidance[page] : undefined
   const more = rows.length === pageSizes[page]
 
@@ -228,54 +236,43 @@ export function Collection(
       {rows.length > 0 && (page === "runs" || page === "queues") && (
         <RunVolume rows={rows} queue={page === "queues"} conditions={conditions} change={change} />
       )}
-      {compact && <div className="h-4" />}
-      {(overview || rows.length > 0 && !compact) && (
+      {(toolbar || rows.length > 0 || filtered || saved || savedDisplay) && (
         <div className="flex flex-wrap min-h-11 py-2 items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 text-xs text-fg-muted">
-          {overview ?
-            <h2 className="flex-1 text-sm font-[550] text-fg">Recent runs</h2> :
-            (
-              <SearchField
-                className="mr-auto min-w-32 flex-1 max-w-72"
-                value={term}
-                placeholder={"Search " + name.toLowerCase()}
-                aria-label={"Search " + name}
-                onValueChange={setTerm}
+          <SearchField
+            className="mr-auto min-w-32 flex-1 max-w-72"
+            value={term}
+            placeholder={page === "mcp" ? "Search MCP clients" : "Search " + name.toLowerCase()}
+            aria-label={"Search " + name}
+            onValueChange={setTerm}
+          />
+          {toolbar}
+          <div className="flex items-center gap-1.5">
+            <FilterButton {...props} />
+            {!spans && (
+              <DisplayOptions
+                defaults={defaults}
+                settings={active}
+                columns={available}
+                change={(value) => setDisplayState(JSON.stringify(value))}
               />
             )}
-          {overview && <a href={href("runs")}>View all</a>}
-          {!overview && (
-            <div className="flex items-center gap-1.5">
-              <FilterButton {...props} />
-              {!spans && (
-                <DisplayOptions
-                  defaults={defaults}
-                  settings={active}
-                  columns={available}
-                  change={(value) => setDisplayState(JSON.stringify(value))}
-                />
-              )}
-            </div>
-          )}
+          </div>
         </div>
       )}
       {ai && <AiFilter columns={filters} close={() => setAi(false)} change={change} />}
       <FilterBar {...props} />
       {records.length === 0 ?
         (
-          <section className="grid min-h-[45vh] justify-items-center content-center gap-3 p-5 text-center text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
+          <section className="grid min-h-[min(45dvh,24rem)] justify-items-center content-center gap-3 p-5 text-center text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
             <Illustration name={filtered ? "Search" : artwork[page]} />
             <h2>
               {filtered
                 ? "No matches"
                 : view.before
                 ? "No older records"
-                : overview
-                ? "No recent runs"
-                : page === "queues"
-                ? "Queue clear"
                 : page === "inbox"
-                ? "Inbox zero"
-                : "No " + name.toLowerCase() + " yet"}
+                ? view.inbox === "unread" ? "No unread messages" : "Your inbox is empty"
+                : emptyTitles[page] ?? "No " + name.toLowerCase() + " yet"}
             </h2>
             {guidance && <p className="max-w-sm text-xs leading-relaxed">{guidance}</p>}
             {!filtered && view.before && (

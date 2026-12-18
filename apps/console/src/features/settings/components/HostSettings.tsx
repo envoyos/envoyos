@@ -21,12 +21,14 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { failureTag } from "../../../lib/accessFailure.ts"
+import { humanize } from "../../../lib/records.ts"
 import { hostQuery } from "../../platform/atoms/installations.ts"
 import { ProviderSettings } from "../../platform/components/ProviderSettings.tsx"
 import { apply, review } from "../atoms/configuration.ts"
@@ -77,26 +79,68 @@ function LiveSettings() {
     return () => clearTimeout(timer)
   }, [waiting])
 
+  if (result._tag === "Initial") {
+    if (view.area === "domains") {
+      return (
+        <Skeleton loading label="Loading workspace domain">
+          <section className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline p-4 text-sm">
+            <div>
+              <h2 className="font-medium">Workspace domain</h2>
+              <p className="text-xs">Workspace address</p>
+            </div>
+            <Button disabled variant="secondary">Change domain</Button>
+          </section>
+        </Skeleton>
+      )
+    }
+    return (
+      <Skeleton loading label="Loading host settings">
+        <section className="grid min-w-0 gap-3 rounded-lg border border-hairline p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-medium">{view.page === "services" ? "Service settings" : "Host settings"}</h2>
+            <span className="text-xs">Applied revision</span>
+          </div>
+          <div className="grid gap-3 @min-[520px]:grid-cols-2">
+            {runtimeKeys.map((key) => (
+              <div key={key} className="grid gap-1 text-sm">
+                {runtimeLabels[key]}
+                <Input type="number" disabled />
+                <span className="min-h-4" />
+              </div>
+            ))}
+          </div>
+          <Button className="justify-self-start" disabled>Review changes</Button>
+          <span className="text-sm">Manage shared services and credentials</span>
+        </section>
+      </Skeleton>
+    )
+  }
   if (!host?.providers) {
     return result._tag === "Failure" ?
-      <Button variant="secondary" onClick={refresh}>Retry host settings</Button> :
       (
-        <p className="text-fg-muted">
-          {result._tag === "Initial"
-            ? "Loading host settings…"
-            : "Host settings require a connected installation agent."}
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          Couldn’t load host settings.
+          <Button variant="secondary" size="sm" onClick={refresh}>Retry</Button>
+        </div>
+      ) :
+      (
+        <p role="status" className="text-fg-muted">
+          Host settings require a connected installation agent.
         </p>
       )
   }
+  if (view.page === "settings" && view.area === "domains") {
+    return (
+      <DomainSettings
+        host={host}
+        refresh={refresh}
+        offline={result._tag === "Failure" || Date.now() - host.at > 90000}
+      />
+    )
+  }
+
   return (
     <>
-      {view.page !== "services" && (
-        <DomainSettings
-          host={host}
-          refresh={refresh}
-          offline={result._tag === "Failure" || Date.now() - host.at > 90000}
-        />
-      )}
       <Controls
         host={host}
         status={host.providers}
@@ -189,7 +233,7 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
   const changed = !!reviewing && reviewing.edit.revision !== revision
 
   return (
-    <section className="grid gap-4 rounded-xl border border-hairline p-4">
+    <section className="grid min-w-0 gap-3 rounded-lg border border-hairline p-4 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-medium text-ink">{services ? "Service settings" : "Host settings"}</h2>
         <span className="text-xs text-fg-muted">{host ? "Applied" : "Preview"} revision {revision}</span>
@@ -203,11 +247,16 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
       {pending && !receipt && (
         <p role="status">
           {missing
-            ? "No receipt yet. Refresh and check the applied revision before retrying."
+            ? "The host hasn’t confirmed this change. Refresh and check the revision before trying again."
             : "Waiting for the host…"}
         </p>
       )}
-      {receipt && <p role={receipt.phase === "failed" ? "alert" : "status"}>{receipt.action} · {receipt.message}</p>}
+      {receipt && (
+        <p role={receipt.phase === "failed" ? "alert" : "status"}>
+          <span className="block font-medium">{humanize(receipt.action)}</span>
+          {receipt.message}
+        </p>
+      )}
       {status.drift && (
         <p role="alert">
           The settings file changed outside Console. Restore the last verified settings before making changes.
@@ -255,9 +304,11 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
                           fields: { ...draft?.fields, [key]: event.target.value }
                         })}
                     />
-                    {draft?.fields[key] !== undefined && (
-                      <span className="text-xs text-fg-muted">Current value · {current[key]}</span>
-                    )}
+                    <span className="min-h-4 text-xs text-fg-muted">
+                      {draft?.fields[key] !== undefined && draft.fields[key] !== String(current[key]) && (
+                        <>Currently {current[key]}</>
+                      )}
+                    </span>
                   </label>
                 ))}
               </div>
@@ -308,7 +359,7 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
       )}
       {!!history.length && (
         <details className="border-t pt-3">
-          <summary>Revision history</summary>
+          <summary className="cursor-pointer">Revision history</summary>
           <Button
             className="my-2"
             size="sm"
@@ -319,9 +370,13 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
             Restore revision {revision - 1}
           </Button>
           {history.map((row) => (
-            <p className="py-1 text-xs" key={row.revision}>
-              Revision {row.revision} · {new Date(row.at).toLocaleString()} · {row.changes.join(", ")}
-            </p>
+            <div className="grid gap-1 border-t border-hairline py-2 text-xs" key={row.revision}>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-medium">Revision {row.revision}</span>
+                <time className="tabular-nums text-fg-muted">{new Date(row.at).toLocaleString()}</time>
+              </div>
+              <p>{row.changes.join(", ")}</p>
+            </div>
           ))}
         </details>
       )}
@@ -340,7 +395,8 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
               {proposal && (
                 <>
                   <p>
-                    Current revision {revision} · {reviewing.edit.action === "reconcile"
+                    <span className="block text-xs text-fg-muted">Current revision {revision}</span>
+                    {reviewing.edit.action === "reconcile"
                       ? "Restore verified copy"
                       : proposal.revision === reviewing.edit.revision
                       ? "Test only"
@@ -354,7 +410,18 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
                   </p>
                 </>
               )}
-              {busy && <p role="status">Contacting the host…</p>}
+              {busy && !proposal && (
+                <Skeleton loading label="Reviewing settings">
+                  <div className="grid gap-3">
+                    <p>
+                      <span className="block text-xs">Current revision</span>Proposed revision
+                    </p>
+                    <p>Review the proposed changes to your settings.</p>
+                    <p>Restart requirements</p>
+                  </div>
+                </Skeleton>
+              )}
+              {busy && proposal && <p role="status" className="sr-only">Applying settings…</p>}
               {verify && (
                 <p role="alert">
                   <a
@@ -376,6 +443,12 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
               <Button variant="ghost" disabled={busy} onClick={() => show(undefined)}>Cancel</Button>
               {changed && reviewing.edit.action === "runtime" ?
                 <Button onClick={() => show(undefined)}>Return to draft</Button> :
+                busy && !proposal ?
+                (
+                  <Skeleton loading label="Preparing review">
+                    <Button disabled>Apply changes</Button>
+                  </Skeleton>
+                ) :
                 (!proposal || changed) ?
                 (
                   <Button
@@ -386,7 +459,7 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
                   </Button>
                 ) :
                 (
-                  <Button disabled={disabled} onClick={() => confirm()}>
+                  <Button loading={busy} disabled={disabled} onClick={() => confirm()}>
                     {proposal.restart
                       ? "Approve restart and apply"
                       : proposal.revision === revision
@@ -404,11 +477,18 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
 
 /** @internal */
 export function HostSettings() {
-  const { operator } = useScreen()
+  const { operator, view } = useScreen()
   const simulation = operator.settingsPreview
   const [status, set] = useState(simulation?.current)
 
   if (!operator.preview) return <LiveSettings />
+  if (view.area === "domains") {
+    return (
+      <p className="text-fg-muted">
+        Domain changes require a connected installation agent. Preview uses example hosts.
+      </p>
+    )
+  }
   if (!simulation || !status) return null
 
   return (

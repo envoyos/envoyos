@@ -24,7 +24,13 @@ export function IncidentScreen() {
     ["Resolved", row.resolved]
   ] as const
 
-  const app = typeof row.app === "string" ? "&app=" + encodeURIComponent(row.app) : ""
+  const logs = new URL(screen.href("logs"), location.origin)
+  const traces = new URL(screen.href("traces"), location.origin)
+  traces.searchParams.set("mode", "failures")
+  if (typeof row.app === "string") {
+    logs.searchParams.set("app", row.app)
+    traces.searchParams.set("app", row.app)
+  }
   return (
     <>
       <ol className="grid gap-4 rounded-lg border border-hairline p-4 @min-[680px]:grid-cols-3">
@@ -39,8 +45,8 @@ export function IncidentScreen() {
       </ol>
       <nav className="flex flex-wrap gap-4 items-center text-xs mt-4" aria-label="Investigate incident">
         <span className="text-fg-muted">Last {screen.view.since}</span>
-        <a className="text-accent hover:underline" href={screen.href("logs") + app}>Inspect logs →</a>
-        <a className="text-accent hover:underline" href={screen.href("traces") + "&mode=failures" + app}>
+        <a className="text-accent hover:underline" href={logs.pathname + logs.search}>Inspect logs →</a>
+        <a className="text-accent hover:underline" href={traces.pathname + traces.search}>
           Failed traces →
         </a>
       </nav>

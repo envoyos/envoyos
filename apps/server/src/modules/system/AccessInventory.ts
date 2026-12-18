@@ -142,7 +142,7 @@ export const accessInventory = Effect.fn("Access.inventory")(function*(
 
       return grants.map(({ unavailable, slug, ...grant }) => {
         const app = slug ?? grant.app
-        const name = (grant.resourceName ?? grant.resource) + " · " + grant.resourceId.slice(0, 8)
+        const name = (grant.resourceName ?? grant.resource) + " (" + grant.resourceId.slice(0, 8) + ")"
         const row = { ...grant, app, name }
 
         if (grant.revoked !== null) return { ...row, status: "Revoked" }

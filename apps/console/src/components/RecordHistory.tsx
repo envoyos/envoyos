@@ -5,8 +5,12 @@
  */
 import { Button } from "@envoyos/ui/button"
 
-import { display, type Entry, fields, title } from "../lib/records.ts"
+import { HistoryIcon } from "@envoyos/ui/icons"
+import { ExecutionRows } from "../features/execution/components/ExecutionRows.tsx"
+import { TimelineStep } from "../features/execution/components/TimelineStep.tsx"
+import { display, type Entry, fields, humanize, state, title } from "../lib/records.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
+import { ApplicationPanel } from "./ApplicationPanel.tsx"
 import { Status } from "./Status.tsx"
 
 /**
@@ -23,10 +27,44 @@ export function RecordHistory(
 
   if (!history.length) return null
 
+  if (page === "schedules") {
+    return (
+      <ApplicationPanel title="Scheduled runs" icon={HistoryIcon}>
+        <ExecutionRows rows={history} page="runs" />
+      </ApplicationPanel>
+    )
+  }
+  if (page === "runs") {
+    return (
+      <ApplicationPanel title="Activity" icon={HistoryIcon}>
+        <ol className="p-4">
+          {history.map((item, index) => {
+            const outcome = humanize(state(item))
+            const name = item.detail ?? item.name ?? (item.machine ? "Attempt " + item.generation : outcome)
+            return (
+              <TimelineStep
+                key={index}
+                name={String(name)}
+                outcome={outcome}
+                at={item.at ?? item.started ?? item.created}
+              >
+                {typeof item.machine === "string" && /^[a-f0-9-]{36}$/i.test(item.machine) && (
+                  <a className="focus-ring text-fg-muted hover:underline" href={href("machines", item.machine)}>
+                    View machine
+                  </a>
+                )}
+              </TimelineStep>
+            )
+          })}
+        </ol>
+      </ApplicationPanel>
+    )
+  }
+
   return (
     <section className="my-5">
       <h3 className="mb-3 font-medium">
-        {notes ? "Notes" : page === "accounts" ? "App access" : page === "schedules" ? "Scheduled runs" : "Activity"}
+        {notes ? "Notes" : page === "accounts" ? "App access" : "Activity"}
       </h3>
       <ol className="ml-1 border-l border-hairline">
         {history.map((item, index) => {
@@ -54,14 +92,13 @@ export function RecordHistory(
                       .includes(key)
                   ).map(([key, value]) => (
                     <span key={key} className="mt-1">
-                      <span className="capitalize">{key.replace(/([A-Z])/g, " $1")}</span> {display(key, value)}
+                      <span>{humanize(key)}</span> {display(key, value)}
                     </span>
                   ))}
                 </div>
               )}
               <div className="flex flex-wrap gap-3 [&_a]:mt-1 [&_a:hover]:underline">
                 {machine && <a href={href("machines", machine)}>View machine</a>}
-                {page === "schedules" && typeof item.run === "string" && <a href={href("runs", item.run)}>View run</a>}
                 {page === "accounts" && typeof item.id === "string" && (
                   <a href={href("bindings", item.id)}>View app access</a>
                 )}

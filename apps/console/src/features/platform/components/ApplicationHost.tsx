@@ -8,13 +8,17 @@ import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { Checkbox } from "@envoyos/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
 
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { humanize } from "../../../lib/records.ts"
 import { hostQuery } from "../atoms/installations.ts"
 import { restoring } from "../model/installation.ts"
 import { Settings, settings } from "./ApplicationSettings.tsx"
@@ -63,11 +67,13 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
   return (
     <div className="grid gap-2 border-t pt-3">
       <div className="flex flex-wrap items-baseline gap-2">
-        <strong>{slug} · {app.version}</strong>
-        <span>{status === "active" ? (app.paused ? "Paused" : app.running ? "Running" : "Stopped") : status}</span>
+        <strong>{humanize(slug)} {app.version}</strong>
+        <StatusValue
+          name={status === "active" ? (app.paused ? "Paused" : app.running ? "Running" : "Stopped") : status}
+        />
         <span className="text-fg-muted">
           {app.static ? "Public static files" : (app.databaseBytes / 1048576).toFixed(1) + " MiB database"}
-          {app.cpu && " · " + app.cpu + " CPU · " + app.memory + " RAM"}
+          {app.cpu && <span className="ml-3">{app.cpu} CPU, {app.memory} RAM</span>}
         </span>
         {app.running && app.healthy && (
           <a className="underline" href={app.origin} target="_blank" rel="noreferrer">Open app</a>
@@ -111,7 +117,7 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
               }}
             >
               <DialogHeader>
-                <DialogTitle>{labels[action]} · {slug}</DialogTitle>
+                <DialogTitle>{labels[action]} ({humanize(slug)})</DialogTitle>
               </DialogHeader>
               <DialogBody>
                 <div className="grid gap-3 text-sm">
@@ -196,20 +202,24 @@ function Approval(
       }}
     >
       <strong>
-        {plan.name} · {plan.version} · {plan.official ? "Verified catalog publisher" : "Private publisher"}
+        {plan.name} {plan.version}{" "}
+        <span className="block text-xs font-normal text-fg-muted">
+          {plan.official ? "Verified catalog publisher" : "Private publisher"}
+        </span>
       </strong>
       <p>{plan.description}</p>
       <TrustReview plan={plan} />
-      <p>Required permissions · {plan.required.join(", ") || "None"}</p>
+      <p>
+        <span className="block font-medium">Required permissions</span>
+        {plan.required.join(", ") || "None"}
+      </p>
       {plan.optional.map((key) => (
-        <label key={key}>
-          <input
-            type="checkbox"
+        <label className="flex items-center gap-2" key={key}>
+          <Checkbox
             checked={grants.includes(key)}
-            onChange={(event) =>
-              setGrants(event.target.checked ? [...grants, key] : grants.filter((item) => item !== key))}
-          />{" "}
-          {key} (optional)
+            onCheckedChange={(checked) => setGrants(checked ? [...grants, key] : grants.filter((item) => item !== key))}
+          />
+          <span title={key}>{humanize(key)} (optional)</span>
         </label>
       ))}
       {!changed && (
@@ -249,7 +259,8 @@ function Approval(
 }
 
 function Host(
-  { host, refresh, updatesOnly, stale }: {
+  { host, refresh, updatesOnly, stale, installationId }: {
+    installationId?: string | undefined
     updatesOnly: boolean
     host: typeof Agent.Type
     refresh: () => void
@@ -259,6 +270,7 @@ function Host(
   const { operator, view, href } = useScreen()
   const { submitExit, result } = useMutation(operator.command("manageHost"))
   const [pending, setPending] = useState("")
+  const [commandId, setCommandId] = useState("")
   const [error, setError] = useState("")
   const [label, setLabel] = useState("")
   const latest = host.history[0]
@@ -281,19 +293,47 @@ function Host(
         setError("Couldn’t queue this request. Refresh, check the host and sign in again if needed.")
         return
       }
+      setCommandId(String(exit.value.id))
       setPending(String(exit.value.id))
       refresh()
     })
   }
   const plan = host.review
   const disabled = busy || offline || stale
+  if (installationId) {
+    const app = host.managed.find((item) => item.id === installationId)
+    if (!app) return null
+    const command = host.history.find((item) => item.id === commandId)
+
+    return (
+      <section className="grid min-w-0 gap-3 rounded-lg border border-hairline p-4">
+        <h3 className="font-medium">Runtime</h3>
+        {stale && <Button variant="ghost" onClick={refresh}>Refresh host status</Button>}
+        {offline && <p role="status">The host stopped responding.</p>}
+        <Controls
+          key={app.id + ":" + app.revision}
+          app={app}
+          send={send}
+          disabled={disabled || restoring(host, app.id)}
+        />
+        {error && <p role="alert">{error}</p>}
+        {command && (
+          <p role={command.phase === "failed" ? "alert" : "status"}>
+            <span className="block font-medium">{humanize(command.action)}</span>
+            {command.message}
+          </p>
+        )}
+      </section>
+    )
+  }
+
   return (
-    <section className="mx-4 my-4 grid min-w-0 gap-3 rounded-xl border p-4 text-sm">
+    <section className="mx-3 my-4 grid min-w-0 gap-3 rounded-lg border border-hairline p-4 text-sm wrap-anywhere @min-[720px]:mx-[22px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{updatesOnly ? "Application updates" : "Application host"}</h2>
         <span className="text-xs text-fg-muted">
           {host.diagnostics
-            ? host.capacity + " PostgreSQL slots available · Two migration slots reserved for all apps"
+            ? host.capacity + " PostgreSQL connections available. Two reserved for migrations."
             : "Waiting for the first host report"}
         </span>
       </div>
@@ -304,7 +344,7 @@ function Host(
           <Button variant="ghost" onClick={() => refresh()}>Retry</Button>
         </div>
       )}
-      {offline && <p role="alert">Host heartbeat overdue. Check the agent.</p>}
+      {offline && <p role="alert">The host stopped responding. Check the host agent.</p>}
       {updatesOnly ? <AppUpdates host={host} send={send} disabled={disabled} /> : (
         <>
           {host.kit && (
@@ -314,7 +354,17 @@ function Host(
                 : "Kit generated " + new Date(host.kit.savedAt).toLocaleString() + ". Keep a copy off this server."}
             </p>
           )}
-          {host.diagnostics && <HostHealth host={host} send={send} disabled={disabled} />}
+          {host.diagnostics && (
+            <details className="border-y border-hairline">
+              <summary className="cursor-pointer py-3 font-medium">
+                Host diagnostics and limits
+                {host.diagnostics.incidents.some((item) => item.resolved === null) && (
+                  <span className="ml-3 text-xs text-warning-fg">Open incidents</span>
+                )}
+              </summary>
+              <HostHealth host={host} send={send} disabled={disabled} />
+            </details>
+          )}
           <AppPoints host={host} send={send} disabled={disabled} />
           <a className="underline" href={href("settings")}>Manage host settings and provider credentials</a>
           {host.managed.map((app) => (
@@ -366,7 +416,12 @@ function Host(
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      {latest && <p role={latest.phase === "failed" ? "alert" : "status"}>{latest.action} · {latest.message}</p>}
+      {latest && (
+        <p role={latest.phase === "failed" ? "alert" : "status"}>
+          <span className="block font-medium">{humanize(latest.action)}</span>
+          {latest.message}
+        </p>
+      )}
       {plan && plan.expires > Date.now() && (
         <Approval
           key={plan.approval}
@@ -378,9 +433,16 @@ function Host(
       )}
       {!!host.history.length && (
         <details>
-          <summary>Operation history</summary>
+          <summary className="cursor-pointer">Operation history</summary>
           {host.history.map((row) => (
-            <p key={row.id}>{new Date(row.at).toLocaleString()} · {row.action} · {row.phase} · {row.message}</p>
+            <div key={row.id} className="mt-2 grid gap-1 border-t border-hairline pt-2 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-medium">{humanize(row.action)}</span>
+                <StatusValue name={row.phase} />
+                <time className="text-fg-muted tabular-nums">{new Date(row.at).toLocaleString()}</time>
+              </div>
+              <p>{row.message}</p>
+            </div>
           ))}
         </details>
       )}
@@ -389,13 +451,51 @@ function Host(
 }
 
 /** @internal */
-export function ApplicationHost({ updatesOnly = false }: { updatesOnly?: boolean } = {}) {
+export function ApplicationHost({ updatesOnly = false, installationId }: {
+  updatesOnly?: boolean
+  installationId?: string
+} = {}) {
   const result = useAtomValue(hostQuery)
   const refresh = useAtomRefresh(hostQuery)
   const host = Option.getOrUndefined(AsyncResult.value(result))
-  if (host) return <Host updatesOnly={updatesOnly} host={host} refresh={refresh} stale={result._tag === "Failure"} />
-  if (result._tag === "Failure") {
-    return <Button variant="ghost" onClick={() => refresh()}>Retry application host</Button>
+  if (host) {
+    return (
+      <Host
+        installationId={installationId}
+        updatesOnly={updatesOnly}
+        host={host}
+        refresh={refresh}
+        stale={result._tag === "Failure"}
+      />
+    )
   }
-  return null
+  if (result._tag === "Failure") {
+    return (
+      <div role="alert" className="mx-3 flex flex-wrap items-center gap-3 py-3 text-sm @min-[720px]:mx-[22px]">
+        Couldn’t load the application host.
+        <Button size="sm" variant="secondary" onClick={() => refresh()}>Retry</Button>
+      </div>
+    )
+  }
+  if (result._tag !== "Initial") return null
+  return (
+    <Skeleton loading label="Loading application host">
+      <section
+        className={"grid min-w-0 gap-3 rounded-lg border border-hairline p-4 " +
+          (installationId ? "" : "mx-3 my-4 text-sm @min-[720px]:mx-[22px]")}
+      >
+        <h3 className="font-medium">
+          {installationId ? "Runtime" : updatesOnly ? "Application updates" : "Application host"}
+        </h3>
+        <div className="grid gap-2 border-t pt-3">
+          <p>Application version and current status</p>
+          <div className="flex flex-wrap gap-2">
+            {["Restart", "Pause", "Repair", "Settings"].map((name) => (
+              <Button key={name} variant="secondary" size="sm" disabled>{name}</Button>
+            ))}
+          </div>
+        </div>
+      </section>
+    </Skeleton>
+  )
 }

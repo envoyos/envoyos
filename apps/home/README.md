@@ -18,6 +18,8 @@ Activity shows your inbox, approvals and recent runs. During temporary outages, 
 
 Open **Wallpaper** to select Alpine glow, Moss garden or Far orbit. Each scene remembers its speed, pause setting and enabled effects. You can also upload a photo for a still background. Motion stops when the tab is hidden or your device requests reduced motion. Daily rotates through the three scenes. Adaptive switches to Far orbit in dark mode.
 
+Select the clock in the desktop bar to open the calendar. Browse months, jump to today or press Escape to close it.
+
 Open **Widgets** to add sticky notes, world clocks, countdowns or groups of links. Add several instances of the same type. Click a personal widget’s title to edit it. Drag cards to reorder them or use the move buttons in settings. You can hide or compact individual cards.
 
 Installed apps can offer text, metrics, trends, lists and shortcut groups. Enable each card in Widgets. Home draws these cards from public, signed release metadata. Follow the card’s link for private or live data. Personal widgets use Home preferences. Preview changes last for the browser session.

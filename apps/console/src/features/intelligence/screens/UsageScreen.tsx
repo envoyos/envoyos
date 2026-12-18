@@ -1,19 +1,20 @@
 import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { useRouter, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
 
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
-import { ChargeReview } from "../components/ChargeReview.tsx"
+import { UsageBreakdown } from "../components/UsageBreakdown.tsx"
 import { UsageChart } from "../components/UsageChart.tsx"
-import { dimensions } from "../model/spend.ts"
+import { groups, UsageFilters } from "../components/UsageFilters.tsx"
+import { UsageSkeleton } from "../components/UsageSkeleton.tsx"
+import { dimensions, usageLabel } from "../model/spend.ts"
 
-const groups = { app: "Application", role: "Role", provider: "Provider", model: "Model", agent: "Agent" }
-
-function breakdown(rows: ReadonlyArray<Entry>, group: string) {
+function breakdown(rows: ReadonlyArray<Entry>, group: string, metric: string) {
   const key = dimensions.find((key) => groups[key] === group) ?? "app"
   const totals = new Map<string, Record<string, number>>()
   for (const row of rows) {
@@ -24,8 +25,9 @@ function breakdown(rows: ReadonlyArray<Entry>, group: string) {
     }
     totals.set(name, item)
   }
-  return [...totals].sort(([, a], [, b]) => Number(b.cost) - Number(a.cost)).map(([title, counts]) => ({
-    title,
+  return [...totals].sort(([, a], [, b]) => Number(b[metric]) - Number(a[metric])).map(([title, counts]) => ({
+    title: usageLabel(key, title),
+    id: title,
     ...(key === "app" ? { app: title } : {}),
     ...counts
   }))
@@ -39,13 +41,31 @@ function breakdown(rows: ReadonlyArray<Entry>, group: string) {
  */
 export function UsageScreen() {
   const screen = useScreen()
-  const { result } = useQuery(screen.operator.list({ ...screen.view, page: "applications", before: "", id: "" }))
+  const { result } = useQuery(
+    screen.operator.list({ page: "applications", before: "", id: "", since: screen.view.since, mode: "all" })
+  )
   const applications = result._tag === "Success" ? result.value.map(serviceApp) : []
   const names = new Map(applications.map(({ id, name }) => [id, name]))
   const slug = new Map(applications.map(({ id, slug }) => [id, slug]))
   const [group, setGroup] = useState("Application")
   const [recent, setRecent] = useState(false)
-  const [filters, setFilters] = useState<Record<string, string>>(screen.view.app ? { app: screen.view.app } : {})
+  const router = useRouter()
+  const current = useRouterState({ select: (state) => state.location.href })
+  const params = new URL(current, location.origin).searchParams
+  const filters = Object.fromEntries(dimensions.map((key) => [
+    key,
+    key === "app" ? screen.view.app : params.get(key)
+  ]))
+
+  if (result._tag === "Initial" && screen.rows.length) return <UsageSkeleton />
+
+  function changeFilter(key: string, value: string) {
+    const url = new URL(current, location.origin)
+    if (value) url.searchParams.set(key, value)
+    else url.searchParams.delete(key)
+    router.history.push(url.pathname + url.search)
+  }
+
   const rows = screen.rows.filter((row) => dimensions.every((key) => !filters[key] || row[key] === filters[key]))
   const decorate = (row: Entry) => {
     const app = String(row.app)
@@ -53,54 +73,63 @@ export function UsageScreen() {
     return { ...row, title: names.get(app), app: slug.get(app) }
   }
   return (
-    <div className="grid min-w-0 gap-3 pt-3">
-      <div className="mx-3 @min-[720px]:mx-[22px] flex flex-wrap gap-2 text-xs">
-        {dimensions.map((key) => {
-          const all = "All " + groups[key].toLowerCase() + "s"
-          const options = [...new Set(screen.rows.flatMap((row) => typeof row[key] === "string" ? [row[key]] : []))]
-          return (
-            <ViewMenu
-              key={key}
-              raised
-              label={groups[key]}
-              renderValue={(_, value) => key === "app" ? names.get(value) ?? value : value}
-              value={filters[key] || all}
-              options={[all, ...options]}
-              change={(v) => setFilters({ ...filters, [key]: v === all ? "" : v })}
-            />
-          )
-        })}
-      </div>
-      <div className="mx-3 @min-[720px]:mx-[22px] min-w-0">
-        <UsageChart rows={rows} names={names} dimension={dimensions.find((key) => groups[key] === group) ?? "app"}>
-          {(summary, requests) => (
-            <>
-              <ChargeReview requests={requests} />
-              <div className="mt-3 flex flex-wrap items-center gap-1 text-xs">
-                <Button size="sm" variant={recent ? "ghost" : "secondary"} onClick={() => setRecent(false)}>
-                  Totals
-                </Button>
-                <Button size="sm" variant={recent ? "secondary" : "ghost"} onClick={() => setRecent(true)}>
-                  Recent requests
-                </Button>
-                {!recent && (
-                  <div className="ml-auto flex items-center gap-2 text-fg-muted">
-                    Group by
-                    <ViewMenu raised label="Group by" value={group} options={Object.values(groups)} change={setGroup} />
-                  </div>
-                )}
-              </div>
-              <div className="-mx-3 @min-[720px]:-mx-[22px]">
-                <Collection
-                  key={recent ? "recent" : group}
-                  {...screen}
-                  rows={(recent ? requests : breakdown(summary, group)).map(decorate)}
+    <div className="grid w-full min-w-0 gap-5 p-3 pb-16 @min-[720px]:p-[22px]">
+      <UsageChart
+        rows={rows}
+        names={names}
+        dimension={dimensions.find((key) => groups[key] === group) ?? "app"}
+        filters={(screen.rows.length > 0 || Object.values(filters).some(Boolean)) && (
+          <UsageFilters filters={filters} rows={screen.rows} names={names} change={changeFilter} />
+        )}
+      >
+        {({ summary, requests, metric, label, details }) => (
+          <div className="grid min-w-0 gap-2">
+            <div className="flex flex-wrap items-center gap-1 text-xs">
+              <Button
+                size="sm"
+                aria-pressed={!recent}
+                variant={recent ? "ghost" : "secondary"}
+                onClick={() => setRecent(false)}
+              >
+                Breakdown
+              </Button>
+              <Button
+                size="sm"
+                aria-pressed={recent}
+                variant={recent ? "secondary" : "ghost"}
+                onClick={() => setRecent(true)}
+              >
+                Recent requests
+              </Button>
+              {!recent && (
+                <div className="ml-auto flex items-center gap-2 text-fg-muted">
+                  <span className="hidden @min-[520px]:inline">Group by</span>
+                  <ViewMenu raised label="Group by" value={group} options={Object.values(groups)} change={setGroup} />
+                </div>
+              )}
+            </div>
+            {recent || details ?
+              (
+                <div className="-mx-3 @min-[720px]:-mx-[22px]">
+                  <Collection
+                    key={recent ? "recent" : group}
+                    {...screen}
+                    rows={(recent ? requests : breakdown(summary, group, metric)).map(decorate)}
+                  />
+                </div>
+              ) :
+              (
+                <UsageBreakdown
+                  key={group}
+                  rows={breakdown(summary, group, metric)}
+                  metric={metric}
+                  label={label}
+                  group={group}
                 />
-              </div>
-            </>
-          )}
-        </UsageChart>
-      </div>
+              )}
+          </div>
+        )}
+      </UsageChart>
     </div>
   )
 }

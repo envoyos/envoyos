@@ -16,6 +16,7 @@ import { charge } from "./Sensitive.ts"
 const defaults = {
   worker: 1200,
   security: 30,
+  bootstrap: 120,
   read: 600,
   write: 120,
   docs: 60,
@@ -25,6 +26,11 @@ const defaults = {
 }
 
 function bucket(method: string, path: string) {
+  if (
+    (method === "GET" || method === "OPTIONS") &&
+    (path === "/system/bootstrap/home" || path === "/system/bootstrap/console")
+  ) return "bootstrap"
+
   if (path.startsWith("/webhooks/")) return "webhooks"
   if (path === "/mcp") return "mcp"
   if (path.startsWith("/installed/")) return "installed"
@@ -93,18 +99,19 @@ export function admission(limits = defaults) {
  * @category operations
  * @since 0.0.1
  */
-export const admissionLayer = Effect.gen(function*() {
+export const admissionLayer = Effect.fnUntraced(function*(localDevelopment: boolean) {
   const mode = yield* Config.Literals(["memory", "valkey", "postgres"], "RATE_LIMIT_PROVIDER").pipe(
     Config.withDefault("memory")
   )
   const remote = mode === "valkey" ? yield* connect : undefined
   const { environment } = yield* cacheConfig
-  const limits = { ...defaults }
+  // A full reload in dev reopens the live stream and refreshes every mounted query.
+  const limits = { ...defaults, read: localDevelopment ? 1800 : defaults.read }
   for (const key of Object.keys(defaults) as Array<keyof typeof defaults>) {
     limits[key] = yield* Config.schema(
       Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000000 })),
       "RATE_LIMIT_" + key.toUpperCase() + "_RPM"
-    ).pipe(Config.withDefault(defaults[key]))
+    ).pipe(Config.withDefault(limits[key]))
   }
   const local = admission(limits)
   const demo = admission(limits)

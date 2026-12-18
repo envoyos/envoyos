@@ -1,16 +1,26 @@
 # Use Console
 
-Sign in as the owner on the Console host. For development, use the HTTPS address printed by `pnpm dev`, including the port. Press Cmd+K or Ctrl+K to search pages and loaded records. Pin frequently used pages with the star.
+Sign in as the owner on the Console host. For development, use the HTTPS address printed by `pnpm dev`, including the port. Press Cmd+K or Ctrl+K to find pages, apps, favorites and loaded records. Use the star to save a page, app, workflow or filtered view to Favorites. A saved log search includes the search text.
 
-Open Settings at the bottom of the sidebar for Data, Connections, Access and Settings. Select Console to go back. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. Press Cmd+B or Ctrl+B to toggle the sidebar.
+The sidebar opens each section. Use the tabs above the content to switch pages. Each page keeps its own URL.
 
-Overview shows how many of the latest 12 inbox items are unread and when Console checked. Select **Show diagnostics** for individual readings. Slow providers leave the other panels and navigation usable.
+- **Inbox** shows all messages, unread messages, approvals and alerts. The sidebar badge counts all unread messages. **Activity** opens as a timeline.
+- **Applications** includes deployments, machines and resources. Select an app for its deployment history, logs, resources, AI usage and settings.
+- **Automations** includes workflows, runs, schedules, queues and events.
+- **Intelligence** opens Providers when the list is empty. Otherwise it opens Usage. Open Model access under Profiles and agent runs under Agents. MCP has its own tab.
+- **Data** opens PostgreSQL. Select a managed app to see its database size. Connection counts describe the shared server.
+- **Connections** includes accounts, app access, operations, requests and webhooks.
+- **Observability** opens Logs. Logs, Traces, Metrics and Errors share the application filter and time range. Filtered metrics omit workspace totals.
 
-Choose **Review setup** and expand **Setup checklist**. Check provider failures, the latest verified checkpoint, the archive and the most recent restore test. Open Applications to review a disabled or unhealthy installation. If no independent apps are installed, **Review setup** opens the expanded checklist. You can use the core without installing an app.
+Open **Settings** at the bottom of the sidebar for workspace preferences, domains, notifications, access, services, updates and the audit log. Select the back arrow to return to your previous page. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. Press Cmd+B or Ctrl+B to toggle the sidebar.
+
+Overview shows system health, resources, database, workflows, storage and errors. The cards below show registered apps, AI spend, the last verified backup and open incidents. Open **Activity** for recent changes or **Automations → Runs** for execution history.
+
+Expand **Setup checklist** on Overview to review services and backups or open the setup guide.
 
 Access lists and the audit log open with the newest 50 records. Select **Next page** to see older entries. The inventory API accepts the last record’s ID as `before` and uses it to resolve ties at the same millisecond.
 
-Collections open in Table unless you saved a different layout. In Display options, choose Board or Timeline where available, or reset to Table. On Runs and Queues, select a status in the chart legend to filter the table. Counts reflect all records loaded for the chart.
+Most collections open in Table unless you saved a different layout. In Display options, choose Board or Timeline where available, or restore the default layout. On Runs and Queues, select a status above the table to filter jobs. Counts include all loaded jobs.
 
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
 
@@ -119,13 +129,25 @@ Use **AI filter** to describe a filter. Review the proposed rules before replaci
 
 Select a time bar to narrow the returned records. Median and P95 describe the returned sample. The Logs page supports a minimum severity. Select a trace to compare span timings. A link to `/traces/<id>?span=<span>` opens the selected span. Zoom in and select an operation for its timing and database summary. Filtering keeps the original time scale. Overview trends use successive readings for the active time window while the view stays mounted. Preview history is simulated.
 
-Open an application at `/applications/<id>` to see its registration, recent runs, schedules and events. These panels filter the latest records available to the owner. Select a run or event to inspect it. The Queues page groups active work by execution stage. Use Cmd+K or Ctrl+K to search pages and loaded records.
+Open an application at `/applications/<id>` to see its registration, recent runs, schedules and events. These panels filter the latest records available to the owner. Select a run or event to inspect it. In Queues, select **Oldest pending** to open the job that has waited longest. Edit worker limits and hours under **Application workers**. Use Cmd+K or Ctrl+K to search pages and loaded records.
+
+In **Automations**, choose a trigger and add steps in order. Use **Add condition** to filter events and **Run limits** to change the daily cap. Choose **Dry run** before saving. Review pending approvals under **Recent runs**. Expand a run to see the step timeline and open its trace.
+
+Open a deployment to see the release, copy the revision or review updates.
 
 Machine inspection returns the latest 30 attempts scoped to the owner, application and worker. The server evaluates lease expiry. Job inputs and outputs stay out of this history.
 
-Open a worker at `/machines/<id>` to compare approved and reported slots. Eligible slots show the dispatch ceiling before active work and shared limits. Select an attempt to open `/runs/<id>`, including runs outside recent history. The workflow link shows other recent runs and schedules. Schedule history lists the runs submitted by that schedule.
+Open a worker at `/machines/<id>` to see how many of its approved slots can accept work before active jobs and shared limits apply. Expand **Machine details** for its ID, reported capacity and capabilities. Select an attempt to open `/runs/<id>`, including runs outside recent history. The workflow link shows other recent runs and schedules. Open a schedule for its next run and history. Expand **Run policy** to check how missed runs are handled.
 
-Resources shows metric cards with trends and update times. Use the row menu in Agents to see recent runs and in MCP to close sessions or revoke clients. Usage shows daily activity grouped by application, agent, role, model or provider. Set daily, weekly and monthly [budgets](../intelligence/ai.md) in USD with up to six decimal places.
+Resources shows the latest readings and their trends. Focus a reading’s info button for its source and update time. Use the row menu in Agents to see recent runs and in MCP to close sessions or revoke clients.
+
+In **Usage**, select Spend, Requests or Tokens to update the daily chart and ranked breakdown. Days start at midnight UTC. Use **Filters** to narrow the results or **Group by** to compare applications, agents, roles, models or providers. Open **Details** for exact costs, token types, forecasts and the full table. Select **Review** below the chart to check a pending charge before confirming the provider’s final cost.
+
+In **Budgets**, usage includes reservations. Expand a budget by name for exact amounts, alerts and the local reset time. Set daily, weekly and monthly [budgets](../intelligence/ai.md) in USD with up to six decimal places.
+
+In **Model access**, choose an application and a profile for each role. Expand a role to see its budget, choose a fallback and manage processing permissions. Choose **Unassigned** and then **Revoke** to remove access.
+
+In **MCP**, select **New MCP client**. Name the client, set an expiry and select the tools it can use. After you select **Create client**, save the endpoint and bearer token before closing the dialog. The token appears only once.
 
 Agent runs, app storage, accounts, app access, devices, incidents and webhooks have direct links. Keep the full URL when sharing a link to a paginated list. Preview links include the scenario. Status counts reflect the loaded records matching the current search and application or provider filters.
 

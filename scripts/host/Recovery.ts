@@ -251,7 +251,7 @@ export const recoverOwner = Effect.gen(function*() {
 
   const snapshot = yield* fs.readFileString("state/managed/recovered")
   const username = yield* Prompt.String({ message: "New owner username" })
-  const password = yield* Prompt.Hidden({ message: "New password, 15 to 128 characters" })
+  const password = yield* Prompt.Hidden({ message: "New password, 12 to 128 characters" })
   const confirm = yield* Prompt.Hidden({ message: "Repeat new password" })
   if (Redacted.value(confirm) !== Redacted.value(password)) return yield* Effect.fail("Passwords differ.")
   if (!(yield* Prompt.Confirm({ message: "Are the original host and all old workers offline?" }))) {

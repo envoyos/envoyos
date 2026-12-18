@@ -9,7 +9,9 @@ contactPoints:
         settings:
           bottoken: $TELEGRAM_TOKEN
           chatid: $TELEGRAM_CHAT
-          message: '{{ .Status }} · {{ .CommonLabels.alertname }} · {{ .CommonLabels.severity }}'
+          message: |-
+            {{ .CommonLabels.alertname }} ({{ .CommonLabels.severity }})
+            {{ if eq .Status "resolved" }}Resolved{{ else }}Active alert{{ end }}
 policies:
   - orgId: 1
     receiver: EnvoyOS

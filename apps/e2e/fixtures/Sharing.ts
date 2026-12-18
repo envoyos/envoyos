@@ -23,7 +23,7 @@ export async function recipientJourney(
   await guest.goto(share + "/#" + named)
   const open = guest.getByRole("button", { name: "Open shared item" })
   await open.click()
-  await expect(guest.getByRole("status")).toContainText("Access failed")
+  await expect(guest.getByRole("status")).toContainText("Couldn’t open this link")
   await expect(guest.locator("#preview")).toBeEmpty()
 
   const tab = guestContext.waitForEvent("page")
@@ -46,7 +46,7 @@ export async function recipientJourney(
   await expect.poll(() => Date.now()).toBeGreaterThan(expiresAt)
   await visitor.goto(share + "/#" + short)
   await visitor.getByText("Open shared item").click()
-  await expect(visitor.getByRole("status")).toContainText("Access failed")
+  await expect(visitor.getByRole("status")).toContainText("Couldn’t open this link")
   await expect(visitor.locator("#preview")).toBeEmpty()
   await visitor.goto("about:blank")
 

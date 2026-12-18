@@ -5,12 +5,13 @@
  */
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
+import { Textarea } from "@envoyos/ui/textarea"
 import { Option, Schema } from "effect"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { accessFailure } from "../../../lib/accessFailure.ts"
-import type { Entry } from "../../../lib/records.ts"
+import { type Entry, humanize } from "../../../lib/records.ts"
 import { Choice } from "./Choice.tsx"
 
 const preview = Schema.Struct({
@@ -36,26 +37,28 @@ export function OperationPreview({ binding }: { binding: Entry }) {
     : undefined
 
   return (
-    <details className="mb-4 rounded-lg border border-hairline p-4">
+    <details className="mb-3 min-w-0 rounded-lg border border-hairline p-4">
       <summary className="cursor-pointer font-medium">Preview request</summary>
       <div className="mt-3 grid gap-3">
         <p className="text-xs text-fg-muted">
-          Checks access and input fields on the server. No request is sent to the provider. Use example values only.
+          Use example values. This checks permissions and fields without contacting the provider.
         </p>
         <Choice
           label="Operation"
           value={operation}
-          options={operations}
+          options={operations.map((id) => ({ id, name: humanize(id) }))}
           change={(name) => {
             setOperation(name)
             setStarted(false)
           }}
         />
         <label className="grid gap-1.5">
-          Example input · JSON
-          <textarea
+          Example input (JSON)
+          <Textarea
+            autoResize={false}
+            aria-invalid={Option.isNone(input)}
             spellCheck={false}
-            className="focus-ring min-h-24 rounded-md border border-hairline bg-field p-2 font-mono text-xs"
+            className="min-h-24 font-mono text-xs"
             value={value}
             onChange={(event) => {
               setValue(event.target.value)
@@ -63,9 +66,12 @@ export function OperationPreview({ binding }: { binding: Entry }) {
             }}
           />
         </label>
-        {Option.isNone(input) && <p role="alert">Enter a valid JSON object.</p>}
+        <p role="status" className="-mt-2 min-h-4 text-xs text-danger">
+          {Option.isNone(input) && "Enter a valid JSON object."}
+        </p>
         <Button
           className="justify-self-start"
+          loading={result.waiting}
           disabled={!operation || result.waiting || Option.isNone(input)}
           onClick={() => {
             if (Option.isNone(input)) {
@@ -90,18 +96,22 @@ export function OperationPreview({ binding }: { binding: Entry }) {
           Check request
         </Button>
         {review && (
-          <div role="status" className="grid gap-1 rounded-md bg-panel p-3 text-xs">
-            <strong>{review.operation} · {review.target}</strong>
+          <div role="status" className="grid gap-2 rounded-md bg-field p-3 text-xs wrap-anywhere">
+            <strong title={review.operation}>{humanize(review.operation)}</strong>
+            <code>{review.target}</code>
+            <span>{review.approval ? "Owner approval required" : "No approval required"}</span>
             <span>
-              {review.approval ? "Owner approval required" : "No approval required"} ·{" "}
-              {review.dailyRemaining === null ? "No daily cap" : review.dailyRemaining + " calls remaining"}
+              {review.dailyRemaining === null ? "No daily limit" : review.dailyRemaining + " calls left today"}
             </span>
-            <span>Input fields · {review.inputFields.join(", ") || "None"}</span>
+            <span>
+              <span className="mr-2 text-fg-muted">Input fields</span>
+              {review.inputFields.join(", ") || "None"}
+            </span>
           </div>
         )}
         {started && result._tag === "Failure" && (
           <p role="alert" className="text-danger">
-            {accessFailure(result) ?? "Request rejected. Check access, destination and required fields."}
+            {accessFailure(result) ?? "Check app permissions, the destination and the required fields."}
           </p>
         )}
       </div>

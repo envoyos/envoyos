@@ -2,6 +2,7 @@ import { useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
 
 import { ResourceList } from "../../../components/ResourceList.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { AccountDialog } from "../components/AccountDialog.tsx"
@@ -39,7 +40,8 @@ export function AccountsScreen() {
           {google && (
             <p
               role={google.failed ? "alert" : "status"}
-              className={"px-5 py-2 text-xs " + (google.failed ? "text-danger" : "text-fg-muted")}
+              className={"px-3 py-2 text-xs @min-[720px]:px-[22px] " +
+                (google.failed ? "text-danger" : "text-fg-muted")}
             >
               {google.message} <a className="underline" href={href("accounts")}>Dismiss</a>
             </p>
@@ -55,12 +57,10 @@ export function AccountsScreen() {
             key={label ?? "all"}
             aria-pressed={active === label}
             onClick={() => select(label)}
-            className="flex items-center gap-2 rounded-lg border border-hairline px-3 py-2 text-xs text-fg-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:text-fg"
+            className="focus-ring flex items-center gap-2 rounded-lg motion-safe:transition-colors motion-safe:duration-150 border border-hairline px-3 py-2 text-xs text-fg-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:text-fg"
           >
-            {label && (
-              <span className={"size-1.5 rounded-full " + (label === "Healthy" ? "bg-teal-500" : "bg-warning")} />
-            )}
-            {label ?? "All accounts"} <span className="font-mono tabular-nums">{items.length}</span>
+            {label ? <StatusValue name={label} /> : "All accounts"}
+            <span className="tabular-nums">{items.length}</span>
           </button>
         ))}
       </div>

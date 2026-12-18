@@ -6,12 +6,23 @@ import { useLayoutEffect, useRef, useState } from "react"
 
 import { Preview, scenarios } from "../../../preview/AccountPreview.tsx"
 import { bindAccount } from "../account.ts"
+import { type InvitationLink, readInvitation } from "../invitation.ts"
 import { AccountScreen } from "./AccountScreen.tsx"
 
-function WorkspaceSetup() {
-  const profile = useOwner(false, "auth")
+function LiveAccount({ profile, setupLink }: {
+  profile: ReturnType<typeof useOwner>
+  setupLink: boolean
+}) {
+  const [link] = useState(readInvitation)
   const [proof, setProof] = useState("")
+
   useLayoutEffect(() => {
+    if (link) history.replaceState(history.state, "", location.pathname + location.search)
+  }, [link])
+
+  useLayoutEffect(() => {
+    if (!setupLink) return
+
     function takeProof() {
       if (!/^#setup=[a-zA-Z0-9_-]{43}$/.test(location.hash)) return
       setProof(location.hash.slice(7))
@@ -21,16 +32,23 @@ function WorkspaceSetup() {
     takeProof()
     window.addEventListener("hashchange", takeProof)
     return () => window.removeEventListener("hashchange", takeProof)
-  }, [])
+  }, [setupLink])
+
+  useLayoutEffect(() => {
+    if (!setupLink || profile?.setup !== "complete") return
+    const url = new URL(location.href)
+    url.searchParams.delete("setup")
+    history.replaceState(history.state, "", url.pathname + url.search)
+  }, [profile, setupLink])
 
   if (profile === undefined) {
     return (
       <AccessPanel showHeader={false}>
-        <p role="status">Opening setup…</p>
+        <p role="status">Opening workspace…</p>
       </AccessPanel>
     )
   }
-  if (profile === null) {
+  if (profile === null && setupLink) {
     return (
       <AccessPanel showHeader={false}>
         <section>
@@ -42,7 +60,7 @@ function WorkspaceSetup() {
       </AccessPanel>
     )
   }
-  if (profile.setup === "complete") return <Ceremony />
+  if (!profile || profile.setup === "complete") return <Ceremony owner={profile ?? undefined} link={link} />
   if (profile.setup === "expired") {
     const local = location.hostname.endsWith(".localhost")
     const command = local ? "pnpm dev setup" : "envoyos setup --reopen"
@@ -81,18 +99,20 @@ function WorkspaceSetup() {
   )
 }
 
-function Ceremony({ setup, remaining, proof }: {
+function Ceremony({ owner, setup, remaining, proof, link }: {
+  link?: InvitationLink | undefined
+  owner?: NonNullable<ReturnType<typeof useOwner>> | undefined
   proof?: string
   setup?: "browser" | "protected" | "recovery" | undefined
   remaining?: number | undefined
 }) {
   const root = useRef<HTMLDivElement>(null)
 
-  useLayoutEffect(() => bindAccount(root.current!, remaining, proof), [remaining, proof])
+  useLayoutEffect(() => bindAccount(root.current!, remaining, proof, link), [remaining, proof, link])
 
   return (
     <div ref={root}>
-      <AccountScreen setup={setup} />
+      <AccountScreen owner={owner} setup={setup} />
     </div>
   )
 }
@@ -100,10 +120,14 @@ function Ceremony({ setup, remaining, proof }: {
 /** @internal */
 export function SignIn() {
   const parameters = new URLSearchParams(location.search)
-  const setup = (!location.hash || /^#setup=[a-zA-Z0-9_-]{43}$/.test(location.hash)) && parameters.has("setup") &&
+  const setupLink = (!location.hash || /^#setup=[a-zA-Z0-9_-]{43}$/.test(location.hash)) && parameters.has("setup") &&
     [...parameters.keys()].every((key) => key === "setup" || key === "destination")
   const previewOnly = [...parameters.keys()].every((key) => key === "preview")
   const scenario = previewState("auth", scenarios, previewOnly)
+  const localPreview = import.meta.env.DEV && location.hostname === "localhost"
+  const profile = useOwner(!!scenario || localPreview, "auth")
+  const setup = profile ? profile.setup !== "complete" : setupLink || scenario === "setup"
+  const restoring = profile?.setup === "recovery"
 
   useLayoutEffect(() => {
     const brand = installation?.apps.auth
@@ -117,7 +141,7 @@ export function SignIn() {
       saved.push(() => previous === null ? element.removeAttribute(key) : element.setAttribute(key, previous))
     }
 
-    document.title = setup ? "Set up workspace" : brand?.seoTitle ?? "Sign in"
+    document.title = restoring ? "Recover workspace" : setup ? "Set up workspace" : brand?.seoTitle ?? "Sign in"
     const description = brand?.seoDescription ?? brand?.description ??
       "Sign in with your password or passkey, or recover account access."
     apply("link[rel=\"manifest\"]", "href", "/assets/auth.webmanifest")
@@ -143,10 +167,10 @@ export function SignIn() {
       document.title = title
       for (const restore of saved) restore()
     }
-  }, [setup])
+  }, [restoring, setup])
 
   if (scenario) return <Preview scenario={scenario} />
-  if (import.meta.env.DEV && location.hostname === "localhost") {
+  if (localPreview) {
     return (
       <main className="grid min-h-dvh place-items-center">
         <a href="?preview">Preview Account</a>
@@ -154,5 +178,5 @@ export function SignIn() {
     )
   }
 
-  return setup ? <WorkspaceSetup /> : <Ceremony />
+  return <LiveAccount profile={profile} setupLink={setupLink} />
 }

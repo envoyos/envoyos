@@ -252,10 +252,10 @@ export function configurationPlan(
       )
     }
     if (historySize !== before.historySize) {
-      changes.push("Local records per signal · " + before.historySize + " → " + historySize)
+      changes.push("Local records per signal from " + before.historySize + " to " + historySize)
     }
     if (exportPerMinute !== before.exportPerMinute) {
-      changes.push("Exports per minute · " + before.exportPerMinute + " → " + exportPerMinute)
+      changes.push("Exports per minute from " + before.exportPerMinute + " to " + exportPerMinute)
     }
     if (!changes.length) return
     return { revision, restart: true, edge: false, provider: null, changes }
@@ -269,7 +269,7 @@ export function configurationPlan(
       restart: changed.some((key) => key !== "refreshSeconds"),
       edge: false,
       provider: null,
-      changes: changed.map((key) => runtimeLabels[key] + " · " + before[key] + " → " + edit.settings[key])
+      changes: changed.map((key) => runtimeLabels[key] + " from " + before[key] + " to " + edit.settings[key])
     }
   }
   const { provider, mode, fields, keep = [] } = edit
@@ -300,9 +300,9 @@ export function configurationPlan(
     edge: provider === "r2" && mode !== "test",
     provider,
     changes: [
-      { r2: "File storage", backup: "Backup destination", axiom: "Axiom", telegram: "Telegram" }[provider] + " · " +
-      description,
-      ...replace ? secrets.map((key) => key + (keep.includes(key) ? " · keep" : " · replace")) : []
+      { r2: "File storage", backup: "Backup destination", axiom: "Axiom", telegram: "Telegram" }[provider] + " (" +
+      description + ")",
+      ...replace ? secrets.map((key) => (keep.includes(key) ? "Keep " : "Replace ") + key) : []
     ]
   }
 }

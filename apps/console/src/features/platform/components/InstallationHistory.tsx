@@ -3,14 +3,17 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { DownloadIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Schema } from "effect"
 import { useState } from "react"
+import { StatusValue } from "../../../components/Status.tsx"
+import { humanize } from "../../../lib/records.ts"
 import { installationHistory } from "../atoms/installations.ts"
 
 function HistoryList({ history, slug }: { history: typeof History.Type; slug: string }) {
   const [filter, setFilter] = useState("")
   const events = history.events.filter((event) =>
-    Object.values(event).join(" ").toLowerCase().includes(filter.trim().toLowerCase())
+    [...Object.values(event), humanize(event.action)].join(" ").toLowerCase().includes(filter.trim().toLowerCase())
   )
   function download() {
     const url = URL.createObjectURL(
@@ -29,14 +32,14 @@ function HistoryList({ history, slug }: { history: typeof History.Type; slug: st
           <h3 className="font-medium">Audit history</h3>
           <p className="text-xs text-fg-muted">
             {history.retentionDays === null ? "No retention period set" : history.retentionDays + " days of retention"}
-            {history.events.length >= 1000 && " · Latest 1,000 events"}
+            {history.events.length >= 1000 && " (latest 1,000 events)"}
           </p>
         </div>
         <Input
           className="w-52 max-w-full"
           type="search"
           aria-label="Filter audit history"
-          placeholder="Filter events or actors"
+          placeholder="Search events or people"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
@@ -44,7 +47,7 @@ function HistoryList({ history, slug }: { history: typeof History.Type; slug: st
           <DownloadIcon size={14} />Export JSON
         </Button>
       </header>
-      <div className="divide-y divide-hairline rounded-xl border border-hairline">
+      <div className="divide-y divide-hairline rounded-lg border border-hairline">
         {!events.length && (
           <p className="p-4 text-fg-muted">{filter ? "No matching events." : "No events recorded yet."}</p>
         )}
@@ -52,9 +55,9 @@ function HistoryList({ history, slug }: { history: typeof History.Type; slug: st
           <details className="text-xs" key={event.requestId + event.action + event.at}>
             <summary className="cursor-pointer rounded-lg p-3 hover:bg-hover">
               <span className="ml-1 inline-flex w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 align-middle">
-                <span className="font-medium capitalize">{event.action}</span>
+                <span className="font-medium" title={event.action}>{humanize(event.action)}</span>
                 <span className="mr-auto break-all text-fg-muted">{event.actor}</span>
-                <span className="rounded bg-field px-1.5 py-0.5">{event.outcome}</span>
+                <StatusValue name={event.outcome} />
                 <time className="tabular-nums text-fg-muted">{new Date(event.at).toLocaleString()}</time>
               </span>
             </summary>
@@ -90,7 +93,13 @@ function LiveHistory({ id, slug }: { id: string; slug: string }) {
       </div>
     )
   }
-  if (result._tag !== "Success") return <p role="status">Loading audit history…</p>
+  if (result._tag === "Initial") {
+    return (
+      <Skeleton loading label="Loading audit history">
+        <HistoryList history={{ retentionDays: 30, events: [] }} slug={slug} />
+      </Skeleton>
+    )
+  }
   return <HistoryList history={result.value} slug={slug} />
 }
 

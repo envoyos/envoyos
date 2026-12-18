@@ -84,7 +84,7 @@ export default function Workflow() {
               <dt className="text-fg-subtle">Started</dt>
               <dd>
                 <time dateTime="2026-12-12T09:18:22Z" className="text-sm text-fg-muted tabular-nums">
-                  12 Dec 2026 · 09:18:22 UTC
+                  12 Dec 2026 at 09:18:22 UTC
                 </time>
               </dd>
               <dt className="text-fg-subtle">Run ID</dt>

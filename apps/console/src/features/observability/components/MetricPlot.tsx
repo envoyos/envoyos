@@ -5,6 +5,7 @@
  */
 import { useState } from "react"
 
+import { humanize } from "../../../lib/records.ts"
 import type { MetricChart } from "../model/metrics.ts"
 
 const palette = ["#419af5", "#22bd94", "#ef9650", "#ad85ed", "#ec6888", "#46baca"]
@@ -32,7 +33,7 @@ export function MetricGrid({ charts }: { charts: ReadonlyArray<MetricChart> }) {
   const [cursor, setCursor] = useState<{ signal: string; index: number }>()
 
   return (
-    <div className="grid gap-3 @min-[780px]:grid-cols-2">
+    <div className="grid gap-3 empty:hidden @min-[780px]:grid-cols-2">
       {charts.map((chart) => {
         const signal = chart.unit === "logs" ? "logs" : "traces"
 
@@ -73,6 +74,13 @@ export function MetricPlot({ chart, aligned, inspect }: {
   const y = (n: number) => 100 - n * 25 / step
   const index = cursor === undefined ? undefined : Math.min(times.length - 1, cursor)
   const selected = index ?? times.length - 1
+  const valueLabel = (value: number | null | undefined) =>
+    value == null ? "—" : number.format(value) + (unit === "ms" ? " ms" : "")
+  const legendWidth = Math.max(1, ...series.flatMap((item) => item.values.map((value) => valueLabel(value).length)))
+  const label = (name: string) =>
+    chart.name.endsWith("severity") || chart.name.endsWith("outcome")
+      ? name.toLowerCase() === "warn" ? "Warning" : humanize(name)
+      : name
 
   if (!times.length) return null
 
@@ -83,7 +91,7 @@ export function MetricPlot({ chart, aligned, inspect }: {
         <span className="text-fg-muted">{chart.count} {chart.count === 1 ? "sample" : "samples"}</span>
       </header>
       <div
-        className="relative mt-6 mb-8 ml-12 mr-2 h-36 outline-offset-4 cursor-crosshair"
+        className="relative mt-6 mb-8 ml-14 mr-2 h-36 outline-offset-4 cursor-crosshair"
         role="slider"
         aria-label={chart.name}
         aria-valuemin={0}
@@ -184,7 +192,7 @@ export function MetricPlot({ chart, aligned, inspect }: {
         {series.map(({ name }, i) => (
           <button
             key={name}
-            className="flex min-h-6 max-w-full items-center gap-1.5 text-fg-muted hover:text-fg aria-[pressed=false]:line-through"
+            className="flex min-h-6 max-w-full items-center gap-1.5 text-fg-muted hover:text-fg focus-ring rounded-sm motion-safe:transition-colors aria-[pressed=false]:line-through"
             title={name}
             aria-label={name}
             aria-disabled={!hidden.includes(name) && visible.length === 1}
@@ -195,11 +203,9 @@ export function MetricPlot({ chart, aligned, inspect }: {
             }}
           >
             <span className="h-0.5 w-3" style={{ background: color(name, i) }} />
-            <span className="truncate max-w-40">{name}</span>
-            <span className="shrink-0 font-mono text-fg">
-              {series[i]!.values[selected] == null
-                ? "—"
-                : number.format(series[i]!.values[selected]) + (unit === "ms" ? " ms" : "")}
+            <span className="truncate max-w-40">{label(name)}</span>
+            <span className="shrink-0 text-left font-mono text-fg" style={{ minWidth: legendWidth + "ch" }}>
+              {valueLabel(series[i]!.values[selected])}
             </span>
           </button>
         ))}

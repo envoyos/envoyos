@@ -10,14 +10,15 @@ const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("\"", "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 const json = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c")
 
-function startup(app: Brand, theme: Branding["theme"]) {
+function startup(app: Brand, theme: Branding["theme"], id: string) {
   const src = (theme === "dark" ? app.logoDark : app.logo) ?? app.logo ?? app.icon ?? app.logoDark
   const mark = src?.startsWith("/public/branding/")
     ? `<img src="${escape(brandImageAt(src, 180))}" alt="" width="64" height="64" fetchpriority="high">`
     : ""
   const fallback =
     "<svg aria-hidden=\"true\" viewBox=\"0 0 64 64\" width=\"64\" height=\"64\"><rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#202129\"/><path fill=\"#f4f4f6\" d=\"M13 13h15v38H13zM33 34h18v17H33z\"/><path fill=\"#a7b1ff\" d=\"M33 13h18v17H33z\"/></svg>"
-  return `<div data-launch role="status">${fallback}${mark}<span>Opening ${escape(app.name)}…</span></div>`
+  const message = id === "console" ? "Loading your workspace…" : "Opening " + escape(app.name) + "…"
+  return `<div data-launch role="status">${fallback}${mark}<span>${message}</span></div>`
 }
 
 /**
@@ -101,7 +102,11 @@ export function documentFor(source: string, installation: Branding, id: string) 
   const frame = id === "home" ?
     "[data-launch]::after{inset:auto 0 14px;margin:auto;width:min(78vw,360px);height:64px;border-radius:22px}" :
     id === "console" ?
-    "@media(min-width:768px){[data-launch]::after{inset:0 auto 0 0;width:228px}}" :
+    `[data-launch]::after{display:none}
+    [data-launch] :is(img,svg){width:34px;height:34px;filter:grayscale(1) opacity(.65)}
+    @media(min-width:768px){body [data-launch]{inset:8px 8px 8px ${
+      installation.defaults?.sidebar === "closed" ? 8 : 244
+    }px;border-radius:12px;box-shadow:0 0 0 100vw light-dark(#f5f5f6,#0a0a0b);border:1px solid light-dark(#e8e8eb,#202022);gap:20px}}` :
     ""
   const paint = `<style>
     [data-launch]::after{content:"";position:absolute;pointer-events:none;background:currentColor;opacity:.06}
@@ -118,7 +123,8 @@ export function documentFor(source: string, installation: Branding, id: string) 
     .replace(
       "<div id=\"root\"></div>",
       (root) =>
-        root + startup(app, installation.theme) + (early ? "<script>performance.mark(\"envoyos.frame\")</script>" : "")
+        root + startup(app, installation.theme, id) +
+        (early ? "<script>performance.mark(\"envoyos.frame\")</script>" : "")
     )
     .replace(
       /<html lang="[^"]*"/,

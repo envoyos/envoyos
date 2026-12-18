@@ -1,6 +1,8 @@
+import { Button } from "@envoyos/ui/button"
 import { Schema } from "effect"
 import { Breakdown } from "../../../components/Breakdown.tsx"
 import { StatGrid } from "../../../components/StatGrid.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/records.ts"
 
@@ -45,23 +47,24 @@ export function SearchScreen() {
               className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 border-t border-hairline text-xs text-fg-muted"
             >
               <div className="min-w-32 grow">
-                <span className="font-medium text-fg">{job.model}</span>
+                <span className="font-medium text-fg wrap-anywhere">{job.model}</span>
                 <p className="mt-1">{display("updatedAt", job.updatedAt)}</p>
               </div>
               <span className="tabular-nums">
-                {job.processed.toLocaleString()} processed · {job.failed.toLocaleString()} failed
+                {job.processed.toLocaleString()} processed, {job.failed.toLocaleString()} failed
               </span>
-              <span className="capitalize">{job.phase}</span>
+              <StatusValue name={job.phase} />
               {job.model === activeModel
-                ? <span className="text-fg">Active</span>
+                ? <StatusValue name="Active" />
                 : job.phase === "complete" && job.failed === 0 && (
-                  <button
-                    type="button"
-                    className="focus-ring rounded-md bg-selected px-3 py-1.5 font-medium text-fg hover:bg-hover"
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={"Activate " + job.model}
                     onClick={() => act("activateIndex", { name: "Model", value: job.model })}
                   >
                     Activate
-                  </button>
+                  </Button>
                 )}
             </div>
           ))}

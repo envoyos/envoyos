@@ -109,11 +109,11 @@ export function ModelTest({ app, role, model, modes, capped }: {
     setConsent(false)
   }
   return (
-    <div className="col-span-full flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+    <div className="min-w-0 text-right text-xs text-fg-muted">
       {remote && !capped
         ? (
           <a className="underline" href={href("budgets") + "&app=" + encodeURIComponent(app)}>
-            Set an enforced budget to test this role
+            Set a test budget
           </a>
         )
         : (
@@ -177,8 +177,9 @@ export function ModelTest({ app, role, model, modes, capped }: {
                 </>
               )}
               {!result.waiting && outcome?.success && (
-                <p role="status">
-                  {operator.preview ? "Simulated test" : "Model responded"} · {usd(outcome.cost ?? 0)}
+                <p role="status" className="flex flex-wrap justify-between gap-2">
+                  <span>{operator.preview ? "Simulated test" : "Model responded"}</span>
+                  <span className="tabular-nums">{usd(outcome.cost ?? 0)}</span>
                 </p>
               )}
               {!result.waiting && result._tag !== "Initial" && !outcome?.success && (
@@ -186,8 +187,8 @@ export function ModelTest({ app, role, model, modes, capped }: {
               )}
             </DialogBody>
             <DialogFooter>
-              <Button disabled={!valid || result.waiting} onClick={send}>
-                {result.waiting ? "Testing…" : "Run test"}
+              <Button loading={result.waiting} disabled={!valid || result.waiting} onClick={send}>
+                Run test
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -19,8 +19,8 @@ export function ApplicationsScreen() {
   if (screen.selected) return <ApplicationScreen {...screen} app={screen.selected} />
   return (
     <>
-      {!screen.operator.preview && <ApplicationHost />}
       <Collection {...screen} />
+      {!screen.operator.preview && <ApplicationHost />}
     </>
   )
 }

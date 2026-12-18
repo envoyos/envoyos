@@ -54,7 +54,7 @@ const fields = {
 export const passwordAccess = Effect.fnUntraced(function*(call: Call, input: unknown) {
   const request = yield* Schema.decodeUnknownEffect(Request)(input).pipe(Effect.catch(() => denied))
   const { mode, password } = request
-  if (/[\uD800-\uDFFF]/u.test(password) || [...password].length < 15) return yield* denied
+  if (/[\uD800-\uDFFF]/u.test(password) || [...password].length < 12) return yield* denied
   const username = request.username.toLowerCase()
   const restore = mode === "restore"
   const bootstrap = mode === "setup" || restore

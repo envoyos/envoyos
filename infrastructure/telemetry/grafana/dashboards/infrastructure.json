@@ -1,6 +1,6 @@
 {
   "uid": "workspace-infrastructure",
-  "title": "EnvoyOS · Hosts and containers",
+  "title": "Hosts and containers",
   "schemaVersion": 39,
   "tags": [
     "workspace"
@@ -40,7 +40,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))"
+          "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))) or avg by (instance) (avg_over_time(platform_dev_host_cpu_percent[5m]) and platform_dev_host_cpu_percent)"
         }
       ],
       "fieldConfig": {
@@ -68,7 +68,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)"
+          "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) or 100 * (1 - platform_dev_host_memory_free_bytes / platform_dev_host_memory_total_bytes)"
         }
       ],
       "fieldConfig": {
@@ -96,7 +96,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * (1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes)"
+          "expr": "100 * (1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes) or 100 * (1 - platform_dev_host_root_free_bytes / platform_dev_host_root_size_bytes)"
         }
       ],
       "fieldConfig": {

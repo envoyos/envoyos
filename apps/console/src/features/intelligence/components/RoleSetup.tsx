@@ -1,54 +1,71 @@
-/**
- * Link the current application to provider, model and budget configuration.
- * @stability unstable
- * @since 0.0.1
- */
 import type { profile } from "@envoyos/protocol/AI"
-import { useQuery } from "@envoyos/react/Requests"
+import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { ProviderMark } from "@envoyos/ui/provider-mark"
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
+import type { serviceApp } from "../../../lib/serviceApp.ts"
 
 /** @internal */
-export function RoleSetup(
-  { app, name, profiles }: { app: string; name: string; profiles: ReadonlyArray<typeof profile.Type> }
+export function Choice(
+  { label, value, options, change, profiles, apps, disabled = false }: {
+    disabled?: boolean
+    apps?: ReadonlyArray<ReturnType<typeof serviceApp>>
+    profiles?: ReadonlyArray<typeof profile.Type>
+    label: string
+    value: string
+    options: ReadonlyArray<string>
+    change: (name: string) => void
+  }
 ) {
-  const { operator, view, href } = useScreen()
-  const list = { ...view, id: "", before: "" }
-  const { result: providers } = useQuery(operator.list({ ...list, page: "providers" }))
-  const { result: budgets } = useQuery(operator.list({ ...list, page: "budgets" }))
-  const budget = budgets._tag === "Success" &&
-    budgets.value.some((policy) => policy.app === app && !policy.notifyOnly && !policy.paused)
-  const anyEnabled = profiles.some((profile) => profile.enabled)
+  function identity(id: string) {
+    if (label === "Application") {
+      const app = apps?.find((item) => item.id === id)
+      return app?.installation ? app.name : <AppLabel app={id} />
+    }
+    const item = profiles?.find((profile) => profile.name === id)
+    if (!item) return id || "Unassigned"
+    return (
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="shrink-0 [&>*]:size-3.5">
+          <ProviderMark provider={item.provider} />
+        </span>
+        <span className="truncate">{id}</span>
+        <span className="hidden min-w-0 truncate text-xs text-fg-muted @min-[850px]:block">{item.model}</span>
+      </span>
+    )
+  }
+  return (
+    <Select<string>
+      disabled={disabled}
+      value={value}
+      onValueChange={(option) => {
+        if (option !== null) change(option)
+      }}
+    >
+      <SelectTrigger aria-label={label} className="h-8 w-full">
+        <span className="flex-1 truncate text-left">{identity(value)}</span>
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => <SelectItem key={option} value={option}>{identity(option)}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  )
+}
 
-  const steps = [
-    [
-      providers._tag === "Success" && providers.value.length ? "Review providers" : "Connect a provider",
-      href("providers")
-    ],
-    [anyEnabled ? "Review model profiles" : "Create a model profile", href("models")],
-    [budget ? "Review limits" : "Set a budget", href("budgets") + "&app=" + encodeURIComponent(app)]
-  ] as const
+/** @internal */
+export function RoleSetup({ app, profiles }: { app: string; profiles: ReadonlyArray<typeof profile.Type> }) {
+  const { href } = useScreen()
 
   return (
-    <section className="rounded-lg border border-hairline bg-panel p-4 wrap-anywhere">
-      <h3 className="font-medium">Set up Intelligence for {name}</h3>
-      <p className="mt-1 text-xs text-fg-muted">
-        Choose a compatible model for each task below. Leave a role unassigned to keep it off.
-      </p>
-      <div className="mt-3 grid gap-2 @xl:grid-cols-3">
-        {steps.map(([label, link], index) => (
-          <a
-            key={link}
-            href={link}
-            className="flex items-center gap-2 rounded-md border border-hairline px-3 py-2 text-xs font-medium hover:bg-hover focus-ring"
-          >
-            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-field tabular-nums text-fg-muted">
-              {index + 1}
-            </span>
-            {label}
-          </a>
-        ))}
-      </div>
-    </section>
+    <div className="flex flex-wrap gap-4 text-xs font-medium text-fg-muted [&_a]:rounded [&_a:hover]:text-fg">
+      {!profiles.some((item) => item.enabled) && (
+        <>
+          <a className="focus-ring" href={href("providers")}>Providers</a>
+          <a className="focus-ring" href={href("models")}>Set up a profile</a>
+        </>
+      )}
+      <a className="focus-ring" href={href("budgets") + "&app=" + encodeURIComponent(app)}>View budgets</a>
+    </div>
   )
 }

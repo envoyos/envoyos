@@ -17,11 +17,15 @@ function ShareReview({ row }: { row: Entry }) {
 
   return (
     <section className="grid gap-3 text-sm">
-      <p>{recipient} · {scope}</p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 wrap-anywhere">
+        <dt className="text-fg-muted">Shared with</dt>
+        <dd>{recipient}</dd>
+        <dt className="text-fg-muted">Scope</dt>
+        <dd>{scope}</dd>
+      </dl>
       {status === "Unavailable" && (
         <p className="text-warning-fg">
-          Check guest access and the installed app. If the app changed, revoke this grant and review a new share in the
-          source app.
+          Check the guest’s access and the app. If the app changed, revoke the share and create a new one in the app.
         </p>
       )}
       {status === "Limit reached" && (
@@ -54,7 +58,7 @@ export function SharesScreen() {
       ...row,
       scope,
       access,
-      summary: [recipient, row.resourceId].join(" · "),
+      summary: recipient,
       limit: String(row.uses) + " / " + (row.limit ?? "∞")
     }
   })
@@ -62,11 +66,11 @@ export function SharesScreen() {
   return (
     <ResourceList rows={grants} inspector={selected && <ShareReview row={selected} />}>
       <Breakdown
-        label="Listed grants"
+        label="Shares on this page"
         groups={groups.map((name) => [name, statuses.filter((status) => status === name).length])}
       />
-      <p className="px-5 py-2 text-xs text-fg-muted">
-        Only successful openings count toward the limit. Each request checks access again.
+      <p className="px-3 py-2 text-xs text-fg-muted @min-[720px]:px-[22px]">
+        Only successful visits count toward the limit. Access is checked on every visit.
       </p>
     </ResourceList>
   )

@@ -7,7 +7,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   ActivityIcon,
-  CalendarDaysIcon,
   CopyIcon,
   EllipsisIcon,
   FolderIcon,
@@ -49,7 +48,6 @@ const marks: Record<string, typeof SettingsIcon> = {
   settings: SettingsIcon,
   launcher: LayoutGridIcon,
   activity: ActivityIcon,
-  calendar: CalendarDaysIcon,
   folder: FolderIcon
 }
 

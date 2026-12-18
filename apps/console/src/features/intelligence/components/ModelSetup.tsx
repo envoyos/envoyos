@@ -71,6 +71,8 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
     ? "ollama"
     : selected === current?.integration
     ? "anthropic"
+    : connections._tag === "Initial" && current?.connection === selected
+    ? current.provider
     : choices.find((item) => item.id === selected)?.provider
   const local = provider === "ollama"
   const custom = provider === "compatible"
@@ -91,10 +93,10 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
   const entry = provider ? catalogModel(entries, provider, model.trim()) : undefined
   const available = local || !!entry || !!(same && current?.pricing)
   const source = local ? installed : catalog
+  const loadingProvider = connections._tag === "Initial"
+  const loadingModel = loadingProvider || !!provider && !custom && source._tag === "Initial"
   const placeholder = !provider
     ? "Choose a connection first"
-    : source.waiting
-    ? "Loading models…"
     : source._tag === "Failure"
     ? "Models unavailable"
     : "No models found"
@@ -129,6 +131,7 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
+            if (loadingModel) return
             const form = new FormData(event.currentTarget)
             if (!available && form.has("enabled")) {
               return setError("This model has no verified rate. Save it disabled or choose a catalog model.")
@@ -185,6 +188,7 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
               </label>
               <ProviderPicker
                 label="Provider connection"
+                loading={loadingProvider}
                 value={selected}
                 change={(id) => {
                   if (id !== selected) {
@@ -202,7 +206,7 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
                       enabled: true
                     }]
                     : []),
-                  { id: "ollama", provider: "ollama", name: "Ollama · Local", enabled: true }
+                  { id: "ollama", provider: "ollama", name: "Ollama (local)", enabled: true }
                 ]}
               />
             </div>
@@ -221,16 +225,24 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
                   />
                 </label>
               )
-              : <ModelPicker value={model} options={options} change={setModel} placeholder={placeholder} />}
+              : (
+                <ModelPicker
+                  loading={loadingModel}
+                  value={model}
+                  options={options}
+                  change={setModel}
+                  placeholder={placeholder}
+                />
+              )}
             {provider && !custom && source._tag === "Failure" && (
               <p role="alert" className="text-xs text-danger">
-                Couldn’t load the model inventory. Check the connection and try again.
+                Couldn’t load models. Check the connection and try again.
               </p>
             )}
             {custom && chosen && !available && !source.waiting && (
-              <p className="text-xs text-fg-muted">Unknown model. It can only be saved disabled.</p>
+              <p className="text-xs text-fg-muted">Save this model as disabled until the provider recognizes it.</p>
             )}
-            <div key={custom ? selected : selected + model} className="grid grid-cols-3 gap-2">
+            <div key={custom ? selected : selected + model} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
                 Context<Input
                   type="number"
@@ -326,8 +338,12 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
           </DialogBody>
           <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4 max-sm:[&_button]:h-9">
             <DialogClose size="md">Cancel</DialogClose>
-            <Button type="submit" disabled={result.waiting || !provider || !model.trim()}>
-              {result.waiting ? "Saving…" : "Save profile"}
+            <Button
+              type="submit"
+              loading={result.waiting}
+              disabled={result.waiting || loadingModel || !provider || !model.trim()}
+            >
+              Save profile
             </Button>
           </DialogFooter>
         </form>

@@ -32,7 +32,7 @@
   root * /srv/current/{args[0]}
   header X-Content-Type-Options nosniff
   handle /public/branding/* {
-    reverse_proxy server:8080
+    reverse_proxy {$API_UPSTREAM}
   }
   @manifest path /assets/app.webmanifest /assets/auth.webmanifest /assets/share.webmanifest
   handle @manifest {
@@ -64,15 +64,23 @@
   }
 }
 
+# Grafana uses the same webhook URL as the installed stack.
+http://server:8080 {
+  reverse_proxy /system/telemetry/webhook {$API_UPSTREAM} {
+    header_up Host server:{$DEV_API_PORT}
+  }
+  respond 404
+}
+
 api.os.localhost {
   tls internal
   import compression
-  reverse_proxy server:8080
+  reverse_proxy {$API_UPSTREAM}
 }
 
 mcp.os.localhost {
   tls internal
-  reverse_proxy /mcp server:8080
+  reverse_proxy /mcp {$API_UPSTREAM}
 }
 
 storage.os.localhost {
@@ -122,7 +130,7 @@ storage.os.localhost {
 (share-site) {
   @services path /identity/* /login /callback /storage/* /search
   handle @services {
-    reverse_proxy server:8080
+    reverse_proxy {$API_UPSTREAM}
   }
   header Referrer-Policy no-referrer
   header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self' https://storage.os.localhost:{$HTTPS_PORT}; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"

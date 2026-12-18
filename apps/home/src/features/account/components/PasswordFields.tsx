@@ -6,6 +6,8 @@
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
 
+const minimumPasswordLength = 12
+
 /** @internal */
 export function PasswordFields({ create = false }: { create?: boolean }) {
   return (
@@ -31,9 +33,9 @@ export function PasswordFields({ create = false }: { create?: boolean }) {
           type="password"
           required
           autoComplete={create ? "new-password" : "current-password"}
-          minLength={15}
+          minLength={minimumPasswordLength}
           maxLength={128}
-          placeholder={create ? "At least 15 characters" : undefined}
+          placeholder={create ? `At least ${minimumPasswordLength} characters` : undefined}
         />
       </label>
     </>
@@ -56,7 +58,9 @@ export function PasswordForm({ action }: {
   return (
     <form method="post" className="w-full text-left" data-password={action}>
       <PasswordFields create={create} />
-      <Button type="submit" variant={action === "login" ? "primary" : "secondary"}>{label}</Button>
+      <Button type="submit" variant={action === "login" || action === "recover" ? "primary" : "secondary"}>
+        {label}
+      </Button>
     </form>
   )
 }

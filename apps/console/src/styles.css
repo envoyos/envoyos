@@ -2,6 +2,14 @@
 @source "../../../packages/react-host/src";
 @source "./";
 
+/* Opening a submenu inserts its popup between the trigger and the following item. */
+.popup-surface {
+  [role="option"] ~ [role="option"],
+  [role^="menuitem"] ~ [role^="menuitem"] {
+    margin-block-start: 0.25rem;
+  }
+}
+
 @container (width < 560px) {
   table[data-stack] {
     display: block;
@@ -22,6 +30,10 @@
       padding-block: 0.5rem;
     }
 
+    tbody tr:first-child {
+      border-top: 0;
+    }
+
     tbody td {
       min-width: 0;
       overflow-wrap: anywhere;
@@ -31,7 +43,7 @@
     td[data-label] {
       grid-column: 1 / -1;
       display: grid;
-      grid-template-columns: 35% minmax(0, 1fr);
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       gap: 0.75rem;
     }
 
@@ -40,9 +52,45 @@
       color: var(--color-fg-subtle);
     }
 
+    td[data-label] > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
     td.sticky {
       grid-area: 1 / 2;
+      position: relative;
+      background: transparent;
       box-shadow: none;
     }
   }
+}
+
+/* Keep the time axis and record names in one scroll area below the collection controls. */
+:where(.console-page, .console-page > div):has(> .record-timeline) {
+  display: flex;
+  flex-direction: column;
+
+  > :not(.record-timeline) {
+    flex-shrink: 0;
+  }
+}
+
+.console-inspector {
+  @apply w-[clamp(310px,30%,430px)] overflow-auto overscroll-contain wrap-anywhere border-l border-hairline bg-panel px-5 pb-16 max-[980px]:absolute max-[980px]:inset-y-0 max-[980px]:right-0 max-[980px]:w-[min(100%,400px)] max-[980px]:shadow-overlay;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .console-page, .console-inspector {
+    animation: console-reveal 120ms ease-out;
+  }
+
+  :where(nav a, main tr, main button:not([data-slot])) {
+    transition: background-color 100ms ease-out, color 100ms ease-out;
+  }
+}
+
+@keyframes console-reveal {
+  from { opacity: 0.85; }
+  to { opacity: 1; }
 }

@@ -6,7 +6,7 @@ Console lets the owner inspect workloads, manage access, and configure services.
 
 Open the [empty overview](http://localhost:4004/overview?preview=empty). The setup checklist opens automatically when no independent apps are installed. Check provider configuration and recovery evidence before putting data on the installation. An app is optional.
 
-Press Ctrl+B or Cmd+B to toggle navigation. Ctrl+K or Cmd+K opens search. In **Settings**, review **Notifications** for verified destinations before adding delivery rules. Inbox receives alerts even when no channel is connected. Select a message in Home to expand it in Inbox and see its delivery history.
+Press Ctrl+B or Cmd+B to toggle navigation. Ctrl+K or Cmd+K opens search. In **Settings**, review **Notifications** for verified destinations before adding delivery rules. Inbox receives alerts even when no channel is connected. Select a message in Home or Inbox to open it. Choose **Delivery history** to check where it was sent.
 
 ## Change a page
 
@@ -24,13 +24,17 @@ The [Console guide](../../docs/operations/console.md) covers the signed-in works
 
 ## Review an independent app
 
-Open [Journal](http://localhost:4004/applications/journal?preview=workspace) to check an operation against the saved permissions. Change an optional permission and review the grant or revocation before saving. Expand an audit event to see who made the change and which release it affected. Export JSON includes the filtered events, up to the latest 1,000.
+Choose **Metrics**, **Logs** or **Traces** in the application header to open Observability with that app and time range selected. **Deployments** shows the app version and links to updates. For registered apps, the host release is listed separately.
 
-**Invite guest** appears on apps with guest support. Choose a workspace, permissions and duration. A tester gets a separate workspace for up to 30 days. Share the one-time link privately. After the claim, verify the guest ID through another trusted channel and approve it in **Settings → Guests**. Use this page to reduce permissions, revoke a single grant or disable a person everywhere. [Library](http://localhost:4004/applications/library?preview=workspace) shows a disabled installation with an operator-locked name.
+Use **Resources** to edit storage limits and pause or resume scheduled jobs. Choose **History** for recent attempts and failures. **Intelligence** shows the app’s spend and request count over 30 days. Its links keep the app selected in Usage, Budgets and Model access.
+
+Open [Journal](http://localhost:4004/applications/journal?preview=workspace&tab=settings) in Settings to check an operation against the saved permissions. Change an optional permission and review the grant or revocation before saving. Under **Deployments**, expand an audit event to see who made the change and which release it affected. Export JSON includes the filtered events, up to the latest 1,000.
+
+**Invite guest** appears on apps with guest support. Choose a workspace, permissions and duration. A tester gets a separate workspace for up to 30 days. Share the one-time link privately. After the claim, verify the guest ID through another trusted channel and approve it in **Settings → Members**. Use this page to reduce permissions, revoke a single grant or disable a person everywhere. [Library](http://localhost:4004/applications/library?preview=workspace&tab=settings) shows a disabled installation with an operator-locked name.
 
 ## Review a shared item
 
-Open **Guests** and copy the guest ID from a confirmed, active invitation. Use that ID in the source app to share one item with the guest.
+Open **Members** and copy the guest ID from a confirmed, active invitation. Use that ID in the source app to share one item with the guest.
 
 In [Shares](http://localhost:4004/shares?preview=workspace), open a grant to check its recipient, actions, expiry, and revision policy. The activity panel shows matching entries among the latest 50 audit events. Open **Audit log** to review older entries by share ID.
 
@@ -40,4 +44,6 @@ A link at its limit can still have open sessions. Choose **Revoke share** to sto
 
 In a signed-in workspace, connect a provider, create a model profile, then choose the application in **Model access**. Assign a compatible profile to each role and set a budget. Check **Usage** after the first request. The [AI guide](../../docs/intelligence/ai.md) explains how limits apply across roles.
 
-Use Ctrl+. or Cmd+. in preview to switch scenarios. Preview actions use sample records. Test persistence by reloading the live workspace after a save.
+In [Activity](http://localhost:4004/activity?preview=workspace), select a row or a point to see its details. Press W, M, Q or Y to switch between week, month, quarter and year. Choose **Today** to return to the current date.
+
+Use Ctrl+. or Cmd+. in preview to switch scenarios. Preview requests use sample records and wait 300 ms so you can see loading states. Test persistence by reloading the live workspace after a save.

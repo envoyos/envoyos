@@ -76,7 +76,7 @@ export function StorageScreen() {
               <a
                 key={keyOf(row)}
                 href={href("storage", keyOf(row))}
-                className="grid grid-cols-[minmax(0,1fr)_auto] @min-[650px]:grid-cols-[minmax(125px,1fr)_minmax(230px,2.5fr)_minmax(105px,1fr)_auto] gap-x-6 gap-y-2 p-4 items-center hover:bg-hover"
+                className="grid grid-cols-[minmax(0,1fr)_auto] @min-[650px]:grid-cols-[minmax(125px,1fr)_minmax(230px,2.5fr)_minmax(105px,1fr)_auto] gap-x-6 gap-y-2 p-4 items-center focus-ring transition-colors duration-150 hover:bg-hover"
               >
                 <div className="min-w-0 truncate font-medium">
                   <AppLabel app={String(row.app)} />
@@ -86,14 +86,15 @@ export function StorageScreen() {
                   {Schema.is(principals)(row.principals) &&
                     row.principals.map((person) => (
                       <p key={person.principal} className="mt-1 text-xs text-fg-muted font-normal whitespace-normal">
-                        {person.principal} · {bytes(person.used)} used · {bytes(person.reserved)} reserved
+                        <span className="block font-medium wrap-anywhere">{person.principal}</span>
+                        {bytes(person.used)} used, {bytes(person.reserved)} reserved
                       </p>
                     ))}
                 </div>
                 <div className="col-span-2 row-start-2 @min-[650px]:col-span-1 @min-[650px]:row-start-auto">
-                  <div className="flex justify-between items-center gap-2 mb-2 text-xs tabular-nums">
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-2 text-xs tabular-nums">
                     <span>
-                      {bytes(used + reserved)} <span className="text-fg-muted">of {bytes(limit)}</span>
+                      {bytes(used + reserved)} {limit > 0 && <span className="text-fg-muted">of {bytes(limit)}</span>}
                     </span>
                     <span className={limit && percent(used + reserved) >= 90 ? "text-warning-fg" : "text-fg-muted"}>
                       {limit ? Math.round(percent(used + reserved)) + "%" : "No allocation"}
@@ -114,7 +115,7 @@ export function StorageScreen() {
           })}
         </div>
         <p className="mt-3 text-xs text-fg-muted">
-          Pending transfers reserve space. Retained bytes await cleanup and don’t count against the quota.
+          Pending uploads reserve space. Files awaiting deletion don’t count toward the limit.
         </p>
       </section>
     </>

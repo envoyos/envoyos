@@ -142,7 +142,7 @@ export function Library({ desktop, preview, folder, openFolder, edit, links }: L
               </span>
               <span className="grid gap-0.5 min-w-0">
                 <span className="truncate font-medium">{name}</span>
-                <span className="truncate text-xs text-fg-muted">{hidden ? "Hidden · " : null}{label}</span>
+                <span className="truncate text-xs text-fg-muted">{label}{hidden ? " (hidden)" : null}</span>
               </span>
             </>
           )

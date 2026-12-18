@@ -88,7 +88,8 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
   })
   const matches = links.flatMap((group) =>
     group.items.filter((item) => !entries.some((entry) => entry.href === item.href)).map((item) => ({
-      name: group.name + " · " + item.title,
+      section: group.name,
+      name: item.title,
       href: item.href
     }))
   )
@@ -218,7 +219,7 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
             {links.filter((link) => !hidden.split(",").includes(link.page)).map(({ page, name, items, href }) => (
               <section key={page} className="mt-5">
                 <h3 className="mb-1 text-xs font-medium text-fg-muted">
-                  <a href={href} className="hover:text-fg">{name} · {items.length}</a>
+                  <a href={href} className="hover:text-fg">{name} ({items.length})</a>
                 </h3>
                 {items.length === 0 ?
                   (

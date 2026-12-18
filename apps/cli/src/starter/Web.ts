@@ -241,8 +241,8 @@ export function App() {
   return <>
     <p role="status">{message}</p>
     <p>{access.workspace==="_private" ? "Private notes" : access.workspace.startsWith("test-") ? "Test workspace" : "Workspace: "+access.workspace}
-      {!access.writable && " · Read only"}
-      {access.expires && new Date(access.expires).getUTCFullYear() < 9999 && " · Access ends "+new Date(access.expires).toLocaleString()}
+      {!access.writable && " (read only)"}
+      {access.expires && new Date(access.expires).getUTCFullYear() < 9999 && ". Access ends "+new Date(access.expires).toLocaleString()}
     </p>
     <fieldset disabled={busy}>
       {access.owner && <form method="get">

@@ -42,7 +42,7 @@ export function bindFileDrop(
       message.textContent = phase === "hashing"
         ? "Checking file…"
         : phase === "uploading"
-        ? "Uploading · " + Math.floor(transfer.position * 100) + "%"
+        ? "Uploading " + Math.floor(transfer.position * 100) + "%"
         : "Verifying file…"
     }
   }

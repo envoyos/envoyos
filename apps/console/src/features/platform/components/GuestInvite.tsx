@@ -116,18 +116,18 @@ export function GuestInvite(
                   (
                     <>
                       <p>
-                        <strong>{payload.label}</strong> will have {role} access{" "}
-                        {payload.days ? "for " + days + " days" : "until revoked"}.
+                        <strong className="wrap-anywhere">{payload.label}</strong> will have {role} access{" "}
+                        {payload.days ? "for " + days + (days === "1" ? " day" : " days") : "until revoked"}.
                       </p>
                       <p className="wrap-anywhere">
                         {testing
-                          ? "The test workspace uses synthetic records only."
+                          ? "The test workspace contains sample records only."
                           : "They can read private records in the " + payload.workspace + " workspace."}
                       </p>
                       <p className="font-mono text-xs wrap-anywhere">{actions.join(", ")}</p>
                       <p>
-                        No AI spending, connected accounts or external messages. The link expires in 24 hours. You must
-                        approve the claim.
+                        Guests can’t spend AI credits, use connected accounts or send external messages. The link
+                        expires in 24 hours. You’ll need to approve the guest before they can enter.
                       </p>
                       {result._tag === "Failure" && (
                         <p role="alert" className="text-danger">
@@ -213,7 +213,7 @@ export function GuestInvite(
                       Cancel
                     </DialogClose>
                   )}
-                <Button type="submit" disabled={result.waiting || !valid}>
+                <Button type="submit" loading={result.waiting} disabled={result.waiting || !valid}>
                   {review ? "Create invitation" : "Review invitation"}
                 </Button>
               </DialogFooter>

@@ -23,6 +23,6 @@ pnpm build
 node scripts/dist/envoyos.mjs --help
 ```
 
-The first two commands start and stop the local services. They retain local state between runs. The build produces the development CLI. Release builds embed the publisher key and feed. The help command lets you inspect its interface without changing a host.
+The first command watches the API in the foreground. Run the second in another terminal to stop the watcher and Docker services. They retain local state between runs. The build produces the development CLI. Release builds embed the publisher key and feed. The help command lets you inspect its interface without changing a host.
 
 When changing deployment settings, check both the generated files and how the host reads them. Test new defaults with an empty configuration and with an explicit override. Keep private values out of browser metadata and command output.

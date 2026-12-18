@@ -8,7 +8,7 @@ import { Identifier } from "@envoyos/ui/identifier"
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, type Entry, keyOf, title } from "../../../lib/records.ts"
+import { display, type Entry, humanize, keyedRows, keyOf, title } from "../../../lib/records.ts"
 
 const clock = new Intl.DateTimeFormat(undefined, {
   hourCycle: "h23",
@@ -17,6 +17,13 @@ const clock = new Intl.DateTimeFormat(undefined, {
   second: "2-digit",
   fractionalSecondDigits: 3
 })
+
+function operationName(route: string) {
+  if (route === "/installed/worker") return "App worker request"
+  if (route === "/installed/session") return "App session"
+  const topic = /^\/system\/telemetry\/([a-z]+)$/.exec(route)?.[1]
+  return topic ? humanize(topic) + " request" : route
+}
 
 /**
  * Compare latency within the current result set and follow a log back to its trace.
@@ -45,16 +52,18 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, index) => {
+          {keyedRows(rows).map(({ row, key }) => {
             const span = !traces && typeof row.span === "string" ? "&span=" + encodeURIComponent(row.span) : ""
             const trace = typeof row.trace === "string" ? href("traces", row.trace) + span : undefined
             const at = Number(row.at)
+            const operation = title(row)
+            const label = operationName(operation)
 
             return (
               <tr
-                key={keyOf(row) + index}
+                key={key}
                 aria-selected={!traces && keyOf(row) === view.id}
-                className="relative border-t border-hairline hover:bg-hover focus-within:bg-selected aria-selected:bg-selected"
+                className="relative border-t border-hairline hover:bg-hover motion-safe:transition-colors focus-within:bg-selected aria-selected:bg-selected"
               >
                 <td>
                   <time className="font-mono text-fg-muted whitespace-nowrap" title={display("at", at)}>
@@ -62,22 +71,29 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
                   </time>
                 </td>
                 <td>
-                  <Status row={{ status: row.outcome ?? "Unknown" }} />
+                  <Status row={{ status: row.outcome ?? row.severity ?? "Unknown" }} />
                 </td>
                 <td>
-                  {traces && !trace ? <span className="font-mono wrap-anywhere">{title(row)}</span> : (
+                  {traces && !trace ? <span className="font-mono wrap-anywhere" title={operation}>{label}</span> : (
                     <a
                       data-record
-                      className="block max-w-96 truncate font-mono text-xs after:absolute after:inset-0"
-                      title={title(row)}
+                      className={"block max-w-96 truncate text-xs after:absolute after:inset-0" +
+                        (operation === label ? " font-mono" : " font-medium")}
+                      title={operation}
                       href={traces ? trace : href("logs", keyOf(row))}
                     >
-                      {title(row)}
+                      {label}
                     </a>
                   )}
-                  {(!!row.reason || !!row.service) && (
-                    <span className="mt-0.5 block max-w-96 truncate text-fg-muted text-[11px]">
-                      {[row.service, row.reason].filter(Boolean).join(" · ")}
+                  {(operation !== label || !!row.reason || (!!row.service && row.service !== "all")) && (
+                    <span className="mt-0.5 flex max-w-96 gap-2 text-fg-muted text-[11px]">
+                      {operation !== label && <code className="truncate">{operation}</code>}
+                      {typeof row.service === "string" && row.service !== "all" && (
+                        <span className="truncate" title={row.service}>{humanize(row.service)}</span>
+                      )}
+                      {typeof row.reason === "string" && (
+                        <span className="truncate" title={row.reason}>{row.reason}</span>
+                      )}
                     </span>
                   )}
                 </td>
@@ -88,17 +104,19 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
                 </td>
                 <td className="w-44">
                   {traces
-                    ? (
-                      <span className="flex items-center gap-2">
-                        <span className="h-1.5 flex-1 rounded bg-field">
-                          <span
-                            className="block h-full rounded bg-accent-solid"
-                            style={{ width: Number(row.durationMs) / peak * 100 + "%" }}
-                          />
+                    ? typeof row.durationMs === "number" ?
+                      (
+                        <span className="flex items-center gap-2">
+                          <span className="h-1.5 flex-1 rounded bg-field">
+                            <span
+                              className="block h-full rounded bg-accent-solid"
+                              style={{ width: Number(row.durationMs) / peak * 100 + "%" }}
+                            />
+                          </span>
+                          {display("durationMs", row.durationMs)}
                         </span>
-                        {display("durationMs", row.durationMs)}
-                      </span>
-                    )
+                      ) :
+                      <span className="text-fg-muted">—</span>
                     : trace
                     ? (
                       <span className="relative inline-flex max-w-44 @max-[820px]:max-w-32">

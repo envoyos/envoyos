@@ -1,7 +1,8 @@
+import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { Breakdown } from "../../../components/Breakdown.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { state } from "../../../lib/records.ts"
+import { keyOf, state } from "../../../lib/records.ts"
 
 /**
  * @stability unstable
@@ -23,21 +24,28 @@ export function GuestsScreen() {
     <ResourceList
       rows={rows.map((row) => state(row) === "Active" ? { ...row, guestId: row.guest } : row)}
       header={
-        <div className="px-5 pt-4 text-sm text-fg-muted">
-          <a className="text-fg underline" href={href("applications")}>Open an application</a>{" "}
-          to invite a guest. Confirm their ID here after they claim the link. Copy an active guest’s ID to share an
-          individual item with them.
+        <div className="px-3 pt-4 text-sm text-fg-muted @min-[720px]:px-[22px]">
+          Invite guests from{" "}
+          <a className="text-fg underline" href={href("applications")}>Applications</a>. Confirm their ID here once they
+          open the invite. Use their ID to share individual items.
           {review.length > 0 && (
-            <p role="status" className="mt-2 text-warning-fg">
-              Check whether {review.map((row) => String(row.name) + " in " + String(row.app)).join(", ")}{" "}
-              still need access. These ongoing grants are over 90 days old.
-            </p>
+            <div role="status" className="mt-3 rounded-lg border border-hairline p-3 text-xs">
+              <p className="font-medium text-warning-fg">Review guests with ongoing access for 90 days or more</p>
+              <ul className="mt-2 grid gap-2">
+                {review.map((row) => (
+                  <li key={keyOf(row)} className="flex flex-wrap items-center gap-2">
+                    <a className="text-fg underline" href={href("guests", keyOf(row))}>{String(row.name)}</a>
+                    <AppLabel app={String(row.app)} />
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       }
     >
       <Breakdown
-        label="Listed invitations"
+        label="Invitations on this page"
         groups={[
           ["Confirmed", confirmed],
           ["Pending", rows.length - confirmed - expired - revoked],

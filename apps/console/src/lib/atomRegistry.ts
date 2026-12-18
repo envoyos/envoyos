@@ -17,6 +17,7 @@ import type { Operation } from "../atoms/operation.ts"
 import { queries } from "../atoms/pages.ts"
 import type { Change } from "./actions.ts"
 import type { Entry, View } from "./records.ts"
+import { listView, unreadView } from "./view.ts"
 
 class RouteKey extends Data.Class<View> {}
 
@@ -75,10 +76,19 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     ).pipe(Atom.setIdleTTL(0))
   })
 
-  // Opening another message must not interrupt the preceding read receipt.
+  const list = collection("pages", source.list)
+
+  // The dialog can close or switch messages before a receipt finishes.
   const readReceipt = Atom.family((id: string) =>
-    Atom.fn<void>()((_, get) =>
-      protect(source.write("read")({ row: { id }, params: { id }, key: crypto.randomUUID(), value: "" }, get))
+    Atom.fn<View>()((view, get) =>
+      protect(source.write("read")({ row: { id }, params: { id }, key: crypto.randomUUID(), value: "" }, get)).pipe(
+        Effect.tap(() => Effect.sync(() => {
+          if (source.connection) return
+
+          list(listView(view)).invalidate()
+          list(unreadView).invalidate()
+        }))
+      )
     ).pipe(Atom.setIdleTTL("30 seconds"))
   )
 
@@ -93,7 +103,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     origin: source.connection?.origin,
     preview: !source.connection,
     settingsPreview: source.settingsPreview,
-    list: collection("pages", source.list),
+    list,
     detail: collection("details", source.detail)
   }
 }

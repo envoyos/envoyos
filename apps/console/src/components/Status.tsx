@@ -4,10 +4,15 @@
  * @since 0.0.1
  */
 import { Status as StatusLabel, type StatusKind } from "@envoyos/ui/status"
-import { type Entry, state } from "../lib/records.ts"
+import { type Entry, humanize, state } from "../lib/records.ts"
 
 export function statusKind(name: string): StatusKind {
-  if (/^(completed|succeeded|done)$/i.test(name)) return "completed"
+  if (/^(completed|succeeded|done|finished|configured|linked|allowed|allow|ok)$/i.test(name)) return "success"
+  if (/^(warn|incomplete|missing|not ready|awaiting approval|limited|needs attention|overdue|retry)$/i.test(name)) {
+    return "warning"
+  }
+  if (/^(denied|deny|timed[ _-]out|fatal|urgent|failed|failure)$/i.test(name)) return "failed"
+  if (/^(info|notice|informational|debug|trace|off|not configured)$/i.test(name)) return "neutral"
   if (/^cancell?ed$/i.test(name)) return "canceled"
   if (/^in[ _-]?progress$/i.test(name)) return "progress"
   if (/^(planned|scheduled)$/i.test(name)) return "planned"
@@ -23,7 +28,8 @@ export function statusKind(name: string): StatusKind {
   if (/pending|waiting|queued|scheduled/i.test(name)) return "waiting"
   if (/stale|warning|drain|degraded|near limit|reconnect/i.test(name)) return "warning"
   if (
-    /running|processing|in progress|deploying|starting|syncing|building|retrying|dispatching|reconciling/i.test(name)
+    /running|validating|processing|in progress|deploying|starting|syncing|building|retrying|dispatching|reconciling/i
+      .test(name)
   ) return "running"
   if (
     /^(connected|active|ready|success|ok|verified|resolved|current|approved|delivered|online|acknowledged)$/i
@@ -42,10 +48,20 @@ export function Status({ row }: { row: Entry }) {
   return <StatusValue name={state(row)} />
 }
 
+const aliases = new Map([
+  ["allow", "Allowed"],
+  ["approval", "Awaiting approval"],
+  ["deny", "Denied"],
+  ["warn", "Warning"],
+  ["info", "Info"],
+  ["ok", "OK"],
+  ["timed_out", "Timed out"]
+])
+
 export function StatusValue({ name, pill = false }: { name: string; pill?: boolean }) {
   if (!name) return null
-  const label = name.replaceAll("_", " ")
-  const text = label.charAt(0).toUpperCase() + label.slice(1)
+  const label = aliases.get(name.toLowerCase()) ?? name
+  const text = humanize(label)
   if (/^(unread|read)$/i.test(label)) return <span className="text-xs">{text}</span>
   return <StatusLabel pill={pill} kind={statusKind(label)}>{text}</StatusLabel>
 }

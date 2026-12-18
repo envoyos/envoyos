@@ -10,12 +10,14 @@ import { useOwner } from "@envoyos/react-host/Owner"
 import { Preferences } from "@envoyos/react-host/Preferences"
 import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { installation, origins } from "@envoyos/react/Branding"
+import { SkeletonProvider } from "@envoyos/ui/skeleton"
 import { bindTheme, initializeTheme } from "@envoyos/ui/theme"
 import { RouterProvider } from "@tanstack/react-router"
 import { Effect } from "effect"
 import { type ReactNode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 
+import { OpeningWorkspace } from "./features/shell/components/ScreenState.tsx"
 import { type bind, connect } from "./lib/atomRegistry.ts"
 import { getRouter } from "./router.tsx"
 
@@ -46,7 +48,7 @@ function ConsoleEntry({ fallback }: { fallback?: ReactNode }) {
   }, [setup])
 
   if (owner === undefined || setup) {
-    return <main role="status" className="grid min-h-dvh place-items-center">Opening Console…</main>
+    return <OpeningWorkspace />
   }
   return fallback ?? <Denied />
 }
@@ -57,7 +59,7 @@ function Denied() {
       <IdentityMark app="console" size={50} />
       <h1>{installation?.apps.console?.title ?? consoleName}</h1>
       {scenario
-        ? <p>Owner access required</p>
+        ? <p role="alert" className="text-fg-muted">Only the workspace owner can open Console.</p>
         : location.hostname === "localhost"
         ? <a href="?preview">Preview Console</a>
         : <a href={origin + "/system/login?destination=console"}>Sign in to {consoleName}</a>}
@@ -75,7 +77,9 @@ function Console({ create }: { create: () => ReturnType<typeof bind> }) {
     <>
       <Boundary denied={<Denied />}>
         <Preferences theme={bindTheme} surface="console" preview={!!scenario}>
-          <RouterProvider router={router} />
+          <SkeletonProvider>
+            <RouterProvider router={router} />
+          </SkeletonProvider>
         </Preferences>
       </Boundary>
       {controls}
@@ -94,6 +98,7 @@ const start = Effect.gen(function*() {
     return
   }
   if (scenario) {
+    root.render(<OpeningWorkspace />)
     const { preview } = yield* Effect.tryPromise(() => import("./preview/install.ts"))
     const operator = preview(scenario)
     root.render(<Console create={() => operator} />)
@@ -105,7 +110,9 @@ const start = Effect.gen(function*() {
     const until = sessionStorage.getItem("envoyos.domain.confirm")
     if (until) {
       sessionStorage.removeItem("envoyos.domain.confirm")
-      if (Number(until) > Date.now() && location.pathname === "/") history.replaceState(null, "", "/settings")
+      if (Number(until) > Date.now() && location.pathname === "/") {
+        history.replaceState(null, "", "/settings?area=domains")
+      }
     }
   } catch {
     // Browsers may block session storage.
@@ -114,6 +121,7 @@ const start = Effect.gen(function*() {
   root.render(
     <Launch
       surface="console"
+      opening={<OpeningWorkspace />}
       signedOut={<ConsoleEntry />}
       unavailable={(fallback) => <ConsoleEntry fallback={fallback} />}
     >

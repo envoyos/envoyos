@@ -74,6 +74,7 @@ export const overlay = Effect.fn("Dev.overlay")(
         "packages/ui/styles",
         "packages/react/src",
         "packages/react-host/src",
+        "packages/sdk/src",
         "packages/client/src"
       ])
     }
@@ -144,7 +145,7 @@ export function liveRoutes(apps: ReadonlyArray<LocalApp>) {
   header Content-Security-Policy "frame-ancestors 'none'"
   @api path /public/* ${paths}
   handle @api {
-    reverse_proxy server:8080
+    reverse_proxy {$API_UPSTREAM}
   }
   handle {
     ${frontend("vite-" + site)}

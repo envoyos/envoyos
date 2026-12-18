@@ -3,9 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { installation } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
-import { CameraIcon, PencilIcon, UserPlus, XIcon } from "@envoyos/ui/icons"
+import { PencilIcon, PlusIcon, UserPlus, XIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Spinner } from "@envoyos/ui/spinner"
 import { Effect } from "effect"
@@ -38,8 +39,55 @@ const crop = Effect.fnUntraced(function*(file: File, canvas: HTMLCanvasElement) 
   }).pipe(Effect.ensuring(Effect.sync(() => bitmap.close())))
 })
 
+function WorkspaceTitle() {
+  const input = useRef<HTMLInputElement>(null)
+  const [name, setName] = useState(installation?.name ?? "Workspace")
+
+  return (
+    <div className="flex min-w-0 max-w-full items-center justify-center gap-1">
+      <h1 className="flex min-w-0 items-baseline gap-[0.24em]" aria-label={`Set up ${name.trim() || "workspace"}`}>
+        <span className="shrink-0">Set up</span>
+        <span className="relative min-w-0">
+          <span aria-hidden="true" className="invisible block overflow-hidden pr-0.5 whitespace-pre">{name || "Workspace"}</span>
+          <input
+            ref={input}
+            id="workspace-name"
+            aria-label="Workspace name"
+            className="absolute inset-0 size-full min-w-0 truncate bg-transparent shadow-[0_1px_var(--color-fg-muted)] outline-none focus:text-clip focus:shadow-[0_2px_var(--color-focus)]"
+            placeholder="Workspace"
+            value={name}
+            onChange={(event) => setName(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                event.currentTarget.blur()
+              }
+            }}
+            required
+            autoComplete="off"
+            maxLength={64}
+          />
+        </span>
+      </h1>
+      <button
+        type="button"
+        aria-label="Edit workspace name"
+        className="edit-workspace grid size-9 shrink-0 cursor-pointer place-items-center rounded-md text-fg-muted hover:bg-hover hover:text-ink focus-ring pointer-coarse:size-11"
+        onClick={() => {
+          const field = input.current
+          if (!field) return
+          field.focus()
+          field.setSelectionRange(field.value.length, field.value.length)
+        }}
+      >
+        <PencilIcon size={20} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
 /** @internal */
-export function OwnerProfile() {
+export function WorkspaceHeader() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState("")
@@ -64,73 +112,83 @@ export function OwnerProfile() {
   }
 
   return (
-    <fieldset>
-      <legend className="sr-only">Owner setup</legend>
-      <div className="grid gap-2">
-        <label htmlFor="workspace-name">Workspace name</label>
-        <div className="flex items-center gap-3">
-          <div className="owner-photo relative size-9 shrink-0 pointer-coarse:size-11">
-            <label
-              className="relative size-full cursor-pointer overflow-hidden rounded-full bg-panel shadow-hairline focus-within:ring-2 focus-within:ring-focus hover:bg-[color-mix(in_srgb,var(--color-field),var(--color-ink)_3%)]"
-              title={photo ? "Change workspace logo" : "Choose a public workspace logo"}
-            >
-              <canvas ref={canvas} width={256} height={256} hidden={!photo} className="absolute inset-0 size-full" />
-              {photo && (
-                <span className="edit-photo absolute inset-0 grid place-items-center bg-black/50 text-white">
-                  <PencilIcon size={16} />
+    <div className="grid min-w-0 grid-cols-1 justify-items-center gap-2.5 pb-1">
+      <div className="account-emblem">
+        <div className="owner-photo relative size-14">
+          <label
+            className="relative size-full cursor-pointer rounded-[22%] shadow-raised focus-within:ring-2 focus-within:ring-focus"
+            title={photo ? "Change workspace logo" : "Add workspace logo"}
+          >
+            <canvas
+              ref={canvas}
+              width={256}
+              height={256}
+              hidden={!photo}
+              className="absolute inset-0 size-full rounded-[22%]"
+            />
+            {!photo && !busy && (
+              <>
+                <IdentityMark app="auth" size={56} />
+                <span className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full bg-panel text-ink shadow-hairline">
+                  <PlusIcon size={14} aria-hidden="true" />
                 </span>
-              )}
-              {!photo && !busy && <CameraIcon size={17} className="absolute inset-0 m-auto text-fg" />}
-              {busy && <Spinner className="absolute inset-0 m-auto" />}
-              <input
-                ref={picker}
-                type="file"
-                aria-label="Choose workspace logo"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={busy}
-                className="absolute inset-0 m-0! size-full cursor-pointer opacity-0"
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0]
-                  event.currentTarget.value = ""
-                  if (file) choose(file)
-                }}
-              />
-            </label>
-            <span className="sr-only" role="status">{busy ? "Preparing logo…" : ""}</span>
-            {photo && (
-              <button
-                type="button"
-                aria-label="Remove workspace logo"
-                className="remove-photo absolute left-[85%] top-[85%] grid size-6 -translate-1/2 cursor-pointer place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-focus"
-                onClick={() => {
-                  setPhoto("")
-                  picker.current?.focus()
-                }}
-              >
-                <span className="grid size-4.5 place-items-center rounded-full bg-panel text-fg shadow-hairline hover:bg-hover pointer-coarse:size-5">
-                  <XIcon size={12} strokeWidth={2} />
-                </span>
-              </button>
+              </>
             )}
-          </div>
-          <Input
-            id="workspace-name"
-            className="flex-1"
-            placeholder="Public workspace name"
-            defaultValue={installation?.name ?? "Workspace"}
-            required
-            autoComplete="off"
-            maxLength={64}
-          />
+            {photo && (
+              <span className="edit-photo absolute inset-0 grid place-items-center rounded-[22%] bg-black/50 text-white!">
+                <PencilIcon size={18} aria-hidden="true" />
+              </span>
+            )}
+            {busy && <Spinner className="absolute inset-0 m-auto" />}
+            <input
+              ref={picker}
+              type="file"
+              aria-label="Choose workspace logo"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={busy}
+              className="absolute inset-0 m-0! size-full cursor-pointer opacity-0"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ""
+                if (file) choose(file)
+              }}
+            />
+          </label>
+          <span className="sr-only" role="status">{busy ? "Preparing logo…" : ""}</span>
+          {photo && (
+            <button
+              type="button"
+              aria-label="Remove workspace logo"
+              className="remove-photo absolute -right-1.5 -bottom-1.5 grid size-6 cursor-pointer place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-focus"
+              onClick={() => {
+                setPhoto("")
+                picker.current?.focus()
+              }}
+            >
+              <span className="grid size-5 place-items-center rounded-full bg-panel text-fg shadow-hairline hover:bg-hover">
+                <XIcon size={12} strokeWidth={2} />
+              </span>
+            </button>
+          )}
         </div>
       </div>
+      <WorkspaceTitle />
+      <input type="hidden" id="owner-photo" value={photo} disabled={busy} />
+      {feedback && <p role="alert" className="text-xs text-danger">{feedback}</p>}
+    </div>
+  )
+}
+
+/** @internal */
+export function OwnerProfile() {
+  return (
+    <fieldset>
+      <legend className="sr-only">Owner setup</legend>
       <label>
         Display name
         <Input id="owner-name" placeholder="Your name" autoComplete="name" maxLength={64} />
       </label>
       <PasswordFields create />
-      <input type="hidden" id="owner-photo" value={photo} disabled={busy} />
-      {feedback && <p role="alert" className="text-xs text-danger">{feedback}</p>}
       <Button type="submit" variant="primary" className="min-h-9 rounded-lg" data-mode="bootstrap">
         <UserPlus />Set up workspace
       </Button>

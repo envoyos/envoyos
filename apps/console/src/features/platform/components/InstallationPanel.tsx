@@ -16,11 +16,12 @@ import { Switch } from "@envoyos/ui/switch"
 import { Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
+import { StatusValue } from "../../../components/Status.tsx"
+import { humanize } from "../../../lib/records.ts"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { GuestInvite } from "./GuestInvite.tsx"
-import { InstallationHistory } from "./InstallationHistory.tsx"
 
 type App = typeof Installed.Type
 type Edit = typeof Change.Type
@@ -75,8 +76,8 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
             {decision && (
               <div role="status" className="grid gap-1 rounded-lg border border-hairline bg-field p-3 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong className="capitalize">{decision.decision}</strong>
-                  <span className="text-xs text-fg-muted">{decision.source}</span>
+                  <StatusValue name={decision.decision} />
+                  <span className="text-xs text-fg-muted">{humanize(decision.source)}</span>
                 </div>
                 <p className="wrap-anywhere">{decision.reason}</p>
               </div>
@@ -87,8 +88,8 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
           </DialogBody>
           <DialogFooter>
             <DialogClose render={<Button variant="ghost" type="button" />}>Close</DialogClose>
-            <Button type="submit" disabled={!Schema.is(Simulation)(payload) || result.waiting}>
-              {result.waiting ? "Checking…" : "Check access"}
+            <Button type="submit" loading={result.waiting} disabled={!Schema.is(Simulation)(payload) || result.waiting}>
+              Check access
             </Button>
           </DialogFooter>
         </form>
@@ -167,9 +168,14 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
                 </div>
               ))}
             {change.action === "enable" && (
-              <p className="wrap-anywhere">Permissions · {app.grants.join(", ") || "None"}</p>
+              <p className="wrap-anywhere">
+                <span className="block font-medium">Permissions</span>
+                {app.grants.join(", ") || "None"}
+              </p>
             )}
-            <p className="text-xs text-fg-muted wrap-anywhere">{app.origin} · Revision {change.revision}</p>
+            <p className="text-xs text-fg-muted wrap-anywhere">
+              {app.origin} <span className="block">Revision {change.revision}</span>
+            </p>
             {result._tag === "Failure" && (
               <p role="alert" className="text-danger">
                 Couldn’t save changes. Refresh the app and verify your owner session before retrying.
@@ -182,10 +188,11 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
             </DialogClose>
             <Button
               type="submit"
+              loading={result.waiting}
               disabled={result.waiting || !Schema.is(Change)(payload) ||
                 (payload.action === "rename" && payload.name === app.name)}
             >
-              {result.waiting ? "Saving…" : change.action === "rename" ? "Save name" : title}
+              {change.action === "rename" ? "Save name" : title}
             </Button>
           </DialogFooter>
         </form>
@@ -218,7 +225,7 @@ function Permissions({ app, review }: { app: App; review: (change: Edit) => void
             </span>
           )}
       </header>
-      <ul className="divide-y divide-hairline rounded-xl border border-hairline">
+      <ul className="divide-y divide-hairline rounded-lg border border-hairline">
         {!app.required.length && !app.optional.length && (
           <li className="p-4 text-fg-muted">No permissions requested.</li>
         )}
@@ -227,9 +234,11 @@ function Permissions({ app, review }: { app: App; review: (change: Edit) => void
           return (
             <li className="flex flex-wrap items-center gap-3 px-4 py-3" key={operation}>
               <div className="mr-auto grid min-w-0 gap-1">
-                <code className="break-all text-xs">{operation}</code>
+                <span className="font-medium wrap-anywhere">{humanize(operation)}</span>
+                <code className="break-all text-xs text-fg-muted">{operation}</code>
                 <span className="text-xs text-fg-muted">
-                  {required ? "Required" : "Optional"} · {grants.includes(operation) !== app.grants.includes(operation)
+                  <span className="mr-3">{required ? "Required" : "Optional"}</span>
+                  {grants.includes(operation) !== app.grants.includes(operation)
                     ? (grants.includes(operation) ? "Will grant" : "Will revoke")
                     : app.grants.includes(operation)
                     ? (app.status === "active" ? "Granted" : "Inactive")
@@ -257,15 +266,14 @@ function Permissions({ app, review }: { app: App; review: (change: Edit) => void
 }
 
 /** @internal */
-export function InstallationPanel({ app, audit }: { app: App; audit: unknown }) {
-  const { operator } = useScreen()
+export function InstallationPanel({ app }: { app: App }) {
   const [change, setChange] = useState<Edit>()
   const { status, revision } = app
   const active = status === "active"
   const editable = active || status === "disabled"
   return (
     <>
-      <section className="min-w-0 divide-y divide-hairline rounded-xl border border-hairline">
+      <section className="min-w-0 divide-y divide-hairline rounded-lg border border-hairline">
         <dl className="grid grid-cols-2 gap-4 p-4 @min-[640px]:grid-cols-4 [&_dt]:text-xs [&_dt]:text-fg-muted [&_dd]:mt-1 [&_dd]:wrap-anywhere">
           <div>
             <dt>Publisher</dt>
@@ -292,7 +300,7 @@ export function InstallationPanel({ app, audit }: { app: App; audit: unknown }) 
                 ? "Locked by operator"
                 : app.nameSource === "publisher"
                 ? "Publisher default"
-                : "Owner override · Default is " + app.defaultName}
+                : "Custom name (default " + app.defaultName + ")"}
             </p>
           </div>
           {!app.nameLocked && editable && (
@@ -335,7 +343,6 @@ export function InstallationPanel({ app, audit }: { app: App; audit: unknown }) 
         </div>
       </section>
       <Permissions key={revision} app={app} review={setChange} />
-      <InstallationHistory id={app.id} slug={app.slug} audit={audit} preview={operator.preview} />
       {change && <ChangeReview app={app} change={change} close={() => setChange(undefined)} />}
     </>
   )

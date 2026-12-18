@@ -8,6 +8,7 @@ import { Button } from "@envoyos/ui/button"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
+import { humanize } from "../../../lib/records.ts"
 
 type Receipt = typeof RestoreReceipt.Type
 
@@ -39,25 +40,36 @@ export function RestoreStatus({ receipt, disabled, repair }: {
 
   return (
     <section className="grid min-w-0 gap-2 rounded-lg border border-hairline p-3 text-sm">
-      <h3 role={blocked ? "alert" : "status"} className="font-medium">{slug} · {stages[stage]}</h3>
+      <h3 role={blocked ? "alert" : "status"} className="font-medium">
+        <span className="block text-xs text-fg-muted">{humanize(slug)}</span>
+        {stages[stage]}
+      </h3>
       <p className="text-xs text-fg-muted">
-        {new Date(receipt.at).toLocaleString()} · {active
+        <time className="block">{new Date(receipt.at).toLocaleString()}</time>
+        {active
           ? "Target generation " + receipt.candidate
           : "Generation " + receipt.generation + " → " + receipt.candidate}
-        {receipt.requiredBytes > 0 && " · " + bytes(receipt.requiredBytes) + " disk space needed"}
+        {receipt.requiredBytes > 0 && (
+          <span className="block">Allow {bytes(receipt.requiredBytes)} of free space.</span>
+        )}
       </p>
       {(!active || scheduled + removed + suppressed > 0) && (
-        <p>{scheduled} scheduled · {removed} timers removed · {suppressed} duplicate operations skipped</p>
+        <div className="flex flex-wrap gap-3 text-xs">
+          <span>{scheduled} scheduled</span>
+          <span>{removed} timers removed</span>
+          <span>{suppressed} duplicate operations skipped</span>
+        </div>
       )}
       {uncertain > 0 && (
         <p className="text-warning-fg">
-          Unconfirmed deliveries · {uncertain}. Check the provider before retrying any action in{" "}
+          {uncertain} {uncertain === 1 ? "delivery is" : "deliveries are"}{" "}
+          unconfirmed. Check the provider before retrying any action in{" "}
           <a className="underline" href={href("runs")}>Runs</a>.
         </p>
       )}
       {quarantined > 0 && (
         <p className="text-warning-fg">
-          Items held for review · {quarantined}. Review{" "}
+          {quarantined} {quarantined === 1 ? "item" : "items"} on hold. Review{" "}
           <a className="underline" href={href("schedules")}>Schedules</a>, app permissions and missing files before
           scheduling new work.
         </p>
@@ -75,8 +87,8 @@ export function RestoreStatus({ receipt, disabled, repair }: {
       )}
       <details className="text-xs text-fg-muted">
         <summary>Recovery details</summary>
-        <p className="break-all">Operation · {receipt.ticket}</p>
-        <p className="break-all">Point · {receipt.point}</p>
+        <p className="break-all">Operation {receipt.ticket}</p>
+        <p className="break-all">Recovery point {receipt.point}</p>
       </details>
     </section>
   )

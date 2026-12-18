@@ -1,8 +1,10 @@
 import { ResourceList } from "../../../components/ResourceList.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
 import { elapsedSeconds } from "../../../lib/elapsed.ts"
-import { display, keyOf } from "../../../lib/records.ts"
+import { display, humanize, keyOf } from "../../../lib/records.ts"
+import { Readings } from "../../platform/components/Readings.tsx"
 import { ArchiveActions } from "../components/ArchiveActions.tsx"
 import { RecoveryKit } from "../components/RecoveryKit.tsx"
 import { backupReports } from "../model/backupReports.ts"
@@ -49,7 +51,7 @@ export function BackupsScreen() {
       detail: archive >= 0 ? "Checked " + elapsedSeconds(archive) + " ago" : "Awaiting archive checks"
     },
     {
-      label: "Isolated restore",
+      label: "Recovery test",
       value: !(drill >= 0)
         ? "Unknown"
         : !summary.backup_drill_passed
@@ -58,7 +60,7 @@ export function BackupsScreen() {
         ? "Passed"
         : "Stale",
       warning: !(drill >= 0) || !summary.backup_drill_passed || !summary.backup_drill_healthy,
-      detail: drill >= 0 ? "Tested " + elapsedSeconds(drill) + " ago" : "No drill recorded"
+      detail: drill >= 0 ? "Tested " + elapsedSeconds(drill) + " ago" : "No test recorded"
     }
   ]
   return (
@@ -93,36 +95,45 @@ export function BackupsScreen() {
           }
         ) => (
           <section key={name} className="grid gap-3 rounded-lg border border-hairline p-4">
-            <h3 className="font-medium">{name} · PostgreSQL</h3>
+            <h3 className="font-medium wrap-anywhere" title={name}>
+              {humanize(name)} <span className="ml-2 text-xs text-fg-muted">PostgreSQL</span>
+            </h3>
             <dl className="grid gap-3 @min-[610px]:grid-cols-3">
               {checks.map(({ label, at, last, passed, outcome, earlier }) => (
                 <div key={label} className="grid gap-1">
                   <dt className="text-xs text-fg-muted">{label}</dt>
-                  <dd className={"font-medium " + (passed ? "text-valid-fg" : "text-warning-fg")}>{outcome}</dd>
+                  <dd>
+                    <StatusValue name={outcome} />
+                  </dd>
                   <dd className="text-xs text-fg-muted">
                     {at > 0 ? display("started", at) : ""}
-                    {!passed && last > 0 && <span className="block">Last passed · {display("started", last)}</span>}
-                    {earlier && " · Earlier snapshot"}
+                    {!passed && last > 0 && <span className="block">Last passed on {display("started", last)}</span>}
+                    {earlier && <span className="block">Earlier snapshot</span>}
                   </dd>
                 </div>
               ))}
             </dl>
             {action && <p className="text-sm text-warning-fg">{action}</p>}
             {expected >= 0 && (
-              <div className="grid gap-1 text-sm">
-                <p>
-                  {copied} of {expected} files copied · {bytes(objectBytes)} ·{" "}
-                  {listed ? "File inventory included" : "No product inventory"}
-                </p>
-                <p>Changes since snapshot · {elapsedSeconds(gap)} · Local database copies · {bytes(pointBytes)}</p>
-                <p>Restore estimate · {elapsedSeconds(duration)} for the last isolated drill, excluding host setup.</p>
+              <div className="border-t border-hairline pt-1">
+                <Readings
+                  items={[
+                    ["Files copied", Number.isFinite(copied) ? copied + " of " + expected : "Unknown"],
+                    ["File size", Number.isFinite(objectBytes) ? bytes(objectBytes) : "Unknown"],
+                    ["File inventory", listed ? "Included" : "Missing"],
+                    ["Changes since snapshot", elapsedSeconds(gap)],
+                    ["Local database copies", Number.isFinite(pointBytes) ? bytes(pointBytes) : "Unknown"],
+                    ["Last test restore", elapsedSeconds(duration)]
+                  ]}
+                />
+                {duration >= 0 && <p className="text-xs text-fg-muted">Restore time excludes host setup.</p>}
               </div>
             )}
             {inventory > 0 && (
               <div className="grid gap-2 border-t border-hairline pt-3 text-sm">
-                <p>{remote ? "S3-compatible storage" : "Local storage"} · {bytes(size)} in encrypted backups</p>
+                <p>{bytes(size)} in encrypted backups on {remote ? "S3-compatible storage" : "local disk"}.</p>
                 {oldest > 0 && (
-                  <p>Oldest off-site snapshot · {display("started", oldest)}. Recovery requires its matching kit.</p>
+                  <p>Oldest off-site snapshot from {display("started", oldest)}. Recovery requires its matching kit.</p>
                 )}
                 {!remote && !replicated && (
                   <p className="text-warning-fg">
@@ -132,8 +143,11 @@ export function BackupsScreen() {
                 <p className="text-xs text-fg-muted">Database usage at {display("started", inventory)}</p>
                 {databases.map((db) => (
                   <div key={db.database} className="flex flex-wrap justify-between gap-2 tabular-nums">
-                    <span>{db.database}</span>
-                    <span>{bytes(db.bytes)} · {db.connections} connections</span>
+                    <span className="mr-auto wrap-anywhere">{db.database}</span>
+                    <span>{bytes(db.bytes)}</span>
+                    <span className="min-w-24 text-right">
+                      {db.connections} {db.connections === 1 ? "connection" : "connections"}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -171,10 +185,10 @@ export function BackupsScreen() {
                       <a
                         key={keyOf(point)}
                         href={href("backups", keyOf(point))}
-                        title={display("started", point.started) + " · " + String(point.state)}
-                        aria-label={display("started", point.started) + " · " + String(point.state)}
+                        title={display("started", point.started) + " (" + String(point.state) + ")"}
+                        aria-label={display("started", point.started) + " (" + String(point.state) + ")"}
                         data-record=""
-                        className={"h-6 min-w-2 flex-1 rounded-sm hover:opacity-75 " +
+                        className={"focus-ring h-6 min-w-2 flex-1 rounded-sm transition-opacity duration-150 hover:opacity-75 " +
                           (point.state === "Verified"
                             ? "bg-teal-500/70"
                             : point.state === "Unusable"
@@ -192,7 +206,7 @@ export function BackupsScreen() {
               {drill >= 0 && (
                 <div className="border-t border-hairline pt-4">
                   <h3 className="font-medium">
-                    Last drill · {summary.backup_drill_latest_point ? "Latest checkpoint" : "Earlier checkpoint"}
+                    Last recovery test on {summary.backup_drill_latest_point ? "the latest" : "an earlier"} checkpoint
                   </h3>
                   <dl className="mt-3 flex flex-wrap gap-x-12 gap-y-3 text-xs">
                     {[
@@ -209,7 +223,7 @@ export function BackupsScreen() {
                 </div>
               )}
               {points.length === 0 && !(drill >= 0) && (
-                <p className="text-fg-muted">Waiting for the first checkpoint and isolated restore.</p>
+                <p className="text-fg-muted">No checkpoints or recovery tests yet.</p>
               )}
             </div>
           </>

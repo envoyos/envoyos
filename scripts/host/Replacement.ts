@@ -44,8 +44,8 @@ export const authorizeRecovery = Effect.fnUntraced(function*(
   if (input.address !== preview.address || !preview.points.some((row) => row.id === input.snapshot)) {
     return yield* Effect.fail("Select a point from the current preview and type the exact workspace address.")
   }
-  if (input.password !== input.confirm || [...input.password].length < 15 || /[\uD800-\uDFFF]/u.test(input.password)) {
-    return yield* Effect.fail("Enter the same new password twice. Use 15 to 128 characters.")
+  if (input.password !== input.confirm || [...input.password].length < 12 || /[\uD800-\uDFFF]/u.test(input.password)) {
+    return yield* Effect.fail("Enter the same new password twice. Use 12 to 128 characters.")
   }
 
   return {

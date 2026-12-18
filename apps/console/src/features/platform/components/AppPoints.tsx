@@ -22,6 +22,7 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
+import { humanize } from "../../../lib/records.ts"
 import { restoring } from "../model/installation.ts"
 import { RestoreStatus } from "./RestoreStatus.tsx"
 
@@ -34,8 +35,8 @@ type Selection =
 const reasons = { manual: "Manual", update: "Before update", safety: "Before restore" }
 
 function describe(point: typeof Point.Type) {
-  return reasons[point.reason] + " · " + new Date(point.at).toLocaleString() + " · " + point.version + " · " +
-    bytes(point.bytes)
+  return reasons[point.reason] + " (" + new Date(point.at).toLocaleString() + ", version " + point.version + ", " +
+    bytes(point.bytes) + ")"
 }
 
 function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, { action: "restore" }>) {
@@ -53,7 +54,7 @@ function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, 
         External files and delivered messages stay unchanged.
       </p>
       <div className="grid gap-1 rounded-lg border border-hairline p-3">
-        <p>Estimated free space needed · {bytes(required)}</p>
+        <p>Allow {bytes(required)} of free space.</p>
         {free !== undefined && (
           <p className={free < required ? "text-warning-fg" : "text-fg-muted"}>
             {bytes(free)} free at the last host check.
@@ -62,9 +63,12 @@ function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, 
         )}
         <p>Keeping version {app.version}, current permissions and limits.</p>
         {Schema.is(Installed)(installed) && installed.id === app.id && installed.revision === app.revision && (
-          <p className="break-words">Permissions · {installed.grants.join(", ") || "None"}</p>
+          <p className="break-words">
+            <span className="block font-medium">Permissions</span>
+            {installed.grants.join(", ") || "None"}
+          </p>
         )}
-        {limits && <p>{limits.cpu} CPU · {limits.memoryMiB} MiB RAM · {limits.connections} connections</p>}
+        {limits && <p>{limits.cpu} CPU, {limits.memoryMiB} MiB RAM, {limits.connections} connections</p>}
       </div>
       <p>
         EnvoyOS checks timers and previous deliveries before resuming jobs. You may need to review uncertain sends or
@@ -124,7 +128,7 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
               (
                 <>
                   {selection.action === "restore" && <Preview host={host} {...selection} />}
-                  {repair && <p className="break-all">Operation · {selection.app.ticket}</p>}
+                  {repair && <p className="break-all">Operation {selection.app.ticket}</p>}
                   {!snapshot && (
                     <label className="grid gap-1">
                       Type {slug} to confirm
@@ -169,8 +173,8 @@ export function AppPoints({ host, send, disabled }: Props) {
         />
       ))}
       {active.length > 0 && host.points && (
-        <details className="border-t pt-3">
-          <summary>Application recovery points</summary>
+        <details className="border-t border-hairline pt-3">
+          <summary className="cursor-pointer">Application recovery points</summary>
           <p className="my-2 text-xs text-fg-muted">
             This server keeps two manual points, two pre-update points and a safety copy per app. Back up external files
             separately.
@@ -181,7 +185,7 @@ export function AppPoints({ host, send, disabled }: Props) {
             return (
               <section key={app.id} className="grid gap-2 py-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong>{app.slug}</strong>
+                  <strong>{humanize(app.slug)}</strong>
                   <Button
                     size="sm"
                     disabled={locked}

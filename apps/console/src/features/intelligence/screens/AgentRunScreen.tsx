@@ -34,14 +34,19 @@ export function AgentRunScreen() {
         {typeof row.turn === "number" && <span>Turn {row.turn}</span>}
         {typeof row.deadline === "number" && <span>Deadline {new Date(row.deadline).toLocaleString()}</span>}
         {typeof row.receipt === "string" && (
-          <a className="text-accent hover:underline" href={screen.href("executions", row.receipt)}>Review request</a>
+          <a className="text-accent-700 hover:underline" href={screen.href("executions", row.receipt)}>
+            Review request
+          </a>
         )}
       </div>
       {used !== undefined && (
-        <label className="mt-4 block text-xs text-fg-muted">
-          Budget used · {usd(Number(row.cost))} of {usd(Number(row.budget))} · {(used * 100).toFixed(1)}%
-          <Progress className="mt-2 w-full" aria-label="Progress" max={1} value={Math.min(1, used)} />
-        </label>
+        <div className="mt-3 text-xs text-fg-muted tabular-nums">
+          <p className="flex flex-wrap justify-between gap-2">
+            <span>{usd(Number(row.cost))} of {usd(Number(row.budget))} spent</span>
+            <span>{(used * 100).toFixed(1)}%</span>
+          </p>
+          <Progress className="mt-2 w-full" aria-label="Budget used" max={1} value={Math.min(1, used)} />
+        </div>
       )}
     </section>
   )

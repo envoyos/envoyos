@@ -130,7 +130,7 @@ const localDatabase = Effect.gen(function*() {
   }))
   if (!/^127\\.0\\.0\\.1:\\d+$/.test(endpoint.trim())) return yield* Effect.fail("Postgres must bind to loopback.")
 
-  yield* Console.log(\`PostgreSQL · \${endpoint.trim()} · pnpm dev:logs / dev:stop / dev:reset (deletes local data)\`)
+  yield* Console.log(\`PostgreSQL at \${endpoint.trim()}. Run pnpm dev:logs / dev:stop / dev:reset (deletes local data)\`)
 
   return Redacted.make(\`postgresql://app:\${encodeURIComponent(Redacted.value(secret))}@\${endpoint.trim()}/app\`)
 })
@@ -147,7 +147,7 @@ const dev = Effect.gen(function*() {
     if (code !== 0) return yield* Effect.fail(\`\${command} exited with status \${code}\`)
   })
 
-  yield* Console.log(\`Local API · http://127.0.0.1:\${port}/health · Ctrl+C stops the application.\`)
+  yield* Console.log(\`Local API at http://127.0.0.1:\${port}/health. Ctrl+C stops the application.\`)
   const api = run("node", ["--watch", "server/Main.ts"], {
     HOST: "127.0.0.1", PORT: String(port), DATABASE_URL: url
   })

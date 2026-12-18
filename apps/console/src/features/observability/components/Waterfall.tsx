@@ -94,14 +94,16 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
         </span>
         {request && <span>HTTP request {display("durationMs", elapsed(request))}</span>}
         {!!later.length && <span>{later.length} started after response</span>}
-        <span>{rows.length} spans</span>
-        {skew && <span className="text-warning-fg">Child starts before parent · Check clocks</span>}
+        <span>{rows.length} {rows.length === 1 ? "span" : "spans"}</span>
+        {skew && (
+          <span className="text-warning-fg">A child span starts before its parent. Check the server clocks.</span>
+        )}
         {rows.length >= 500 && <span className="text-warning-fg">Span limit reached</span>}
         {!!missing && <span className="text-warning-fg">{missing} without a recorded parent</span>}
         <span>{rows.filter((row) => /error|fail|^2$/i.test(state(row))).length} failed</span>
         {!sort && children.size > 0 && (
           <button
-            className="ml-auto rounded-md px-2 py-1 hover:bg-hover"
+            className="ml-auto min-w-24 rounded-md px-2 py-1 hover:bg-hover"
             onClick={() => setFolds(folds.size ? new Set() : new Set(children.keys()))}
           >
             {folds.size ? "Expand all" : "Collapse all"}
@@ -126,7 +128,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
         <button
           aria-pressed={zoom}
           onClick={() => setZoom(zoom ? "off" : "on")}
-          className="rounded-md border border-hairline px-2 py-1 hover:bg-hover"
+          className="min-w-20 rounded-md border border-hairline px-2 py-1 hover:bg-hover"
         >
           {zoom ? "Fit width" : "Zoom in"}
         </button>
@@ -239,12 +241,12 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                       setExpanded(true)
                     }}
                     className={columns +
-                      " w-full focus-ring focus-visible:-outline-offset-1 text-left h-8 hover:bg-hover active:bg-pressed aria-pressed:bg-selected"}
+                      " w-full focus-ring focus-visible:-outline-offset-1 text-left h-8 hover:bg-hover motion-safe:transition-colors active:bg-pressed aria-pressed:bg-selected"}
                   >
                     <span
                       className="truncate text-xs"
                       style={{ paddingLeft: (sort ? 0 : branch.length * 13) + 18 }}
-                      title={[title(row), row.app, row.service].filter(Boolean).join(" · ")}
+                      title={[title(row), row.app, row.service].filter(Boolean).join(", ")}
                     >
                       <span
                         className={"inline-block size-2 mr-2 rounded-[1px] " +
@@ -252,7 +254,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                       />
                       {title(row)}{" "}
                       <span className="text-[11px] text-fg-muted">
-                        {[row.app, row.service].filter(Boolean).join(" · ")}
+                        {[row.app, row.service].filter((value) => value && value !== "all").join(", ")}
                       </span>
                     </span>
                     <span className="relative h-full bg-[linear-gradient(to_right,var(--color-hairline)_1px,transparent_1px)] bg-size-[25%_100%]">
@@ -269,7 +271,8 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                         />
                       )}
                       <span
-                        title={title(row) + " · +" + display("durationMs", Number(row.at) - start) + " · " +
+                        title={title(row) + " starts at +" + display("durationMs", Number(row.at) - start) +
+                          " and lasts " +
                           display("durationMs", row.durationMs)}
                         className={"absolute top-1/2 h-2.5 min-w-px -translate-y-1/2 rounded-[1px] " +
                           (failed

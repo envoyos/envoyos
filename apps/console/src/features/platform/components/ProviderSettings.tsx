@@ -11,7 +11,8 @@ import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { useState } from "react"
 
-import type { Entry } from "../../../lib/records.ts"
+import { StatusValue } from "../../../components/Status.tsx"
+import { type Entry, humanize } from "../../../lib/records.ts"
 
 type Provider = typeof ProviderRequest.Type["provider"]
 type Props = {
@@ -94,17 +95,25 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
         return (
           <div key={id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0 grid gap-1 wrap-anywhere">
-              <span>{choice.name} · {saved?.configured ? modes[status[id] ?? "disabled"] : "Off"}</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-medium">{choice.name}</span>
+                <StatusValue name={saved?.configured ? modes[status[id] ?? "disabled"] : "Off"} />
+              </div>
               {destination && (
                 <p className="text-xs text-fg-muted">
-                  {destination.endpoint} · {destination.bucket}/{destination.prefix}
+                  <span className="block">{destination.endpoint}</span>
+                  {destination.bucket}/{destination.prefix}
                   {destination.retentionDays &&
-                    " · " + destination.retentionDays + " days · see Backups for verification"}
+                    (
+                      <span className="block">
+                        Kept for {destination.retentionDays} days. Check Backups for verification.
+                      </span>
+                    )}
                 </p>
               )}
               {last && (
                 <p className="text-xs text-fg-muted">
-                  Last successful {last.action.endsWith("test") ? "test" : "save"} ·{" "}
+                  Last successful {last.action.endsWith("test") ? "test" : "save"} on{" "}
                   {new Date(last.at).toLocaleString()}
                 </p>
               )}
@@ -115,7 +124,11 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
                   <ol className="mt-1 grid gap-1">
                     {receipts.map((row) => (
                       <li key={row.id}>
-                        {new Date(row.at).toLocaleString()} · {row.action.slice(prefix.length)} · {row.phase}
+                        <div className="flex flex-wrap items-center gap-3">
+                          <time>{new Date(row.at).toLocaleString()}</time>
+                          <span>{humanize(row.action.slice(prefix.length))}</span>
+                          <StatusValue name={row.phase} />
+                        </div>
                         {row.phase !== "complete" && <p>{row.message}</p>}
                       </li>
                     ))}
@@ -244,10 +257,10 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
                       )}
                       {edit.choice.id === "axiom" && (
                         <label className="grid gap-1">
-                          Region<select className="rounded border p-2" required name="region">
+                          Region<NativeSelect required name="region">
                             <option value="eu-central-1.aws.edge.axiom.co">EU</option>
                             <option value="us-east-1.aws.edge.axiom.co">US</option>
-                          </select>
+                          </NativeSelect>
                         </label>
                       )}
                       {edit.choice.inputs.map(([name, label, secret]) => (
@@ -287,7 +300,12 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
                           telegram: "Bot commands and alerts may stop. Inbox stays available."
                         }[edit.choice.id]}
                       </p>
-                      {Array.isArray(apps) && apps.length > 0 && <p>Affected apps · {apps.join(", ")}</p>}
+                      {Array.isArray(apps) && apps.length > 0 && (
+                        <p>
+                          <span className="block font-medium">Affected apps</span>
+                          {apps.join(", ")}
+                        </p>
+                      )}
                     </div>
                   )}
                 {edit.revision !== status.revision && (

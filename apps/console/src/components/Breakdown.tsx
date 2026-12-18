@@ -24,7 +24,7 @@ export function Breakdown({ label, groups }: { label: string; groups: ReadonlyAr
         {groups.map(([name, count], index) => (
           <span
             key={name}
-            title={name + " · " + (count / total * 100).toFixed(1) + "%"}
+            title={name + " (" + (count / total * 100).toFixed(1) + "%)"}
             className={colors[index % colors.length]}
             style={{ width: count * 100 / total + "%" }}
           />

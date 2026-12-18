@@ -306,7 +306,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
       })
     }).pipe(Effect.catch(() => {
       inspectionErrors.push(
-        row.slug + " · Could not verify the managed app. Check its signed release, recovery kit and database."
+        "Couldn’t verify " + row.slug + ". Check its signed release, recovery kit and database."
       )
       return Effect.logWarning("Could not inspect application " + row.slug)
     }))

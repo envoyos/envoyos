@@ -19,6 +19,9 @@ import type { View } from "./records.ts"
  */
 export const windows = ["5m", "15m", "1h", "6h", "24h"] as const
 
+/** @internal */
+export const unreadView = { page: "inbox", inbox: "count", since: "1h", id: "", before: "", mode: "all" } as const
+
 export const collectionOnly = new Set<Page>([
   "automations",
   "inbox",
@@ -66,9 +69,13 @@ export function parseRoute(current: string, page: Page) {
   const apps = [...new Set(params.get("app")?.split(","))]
   const trace = params.get("trace")
   const level = params.get("level") ?? (trace || record || id ? undefined : installation?.defaults?.logLevel)
-  const appFilter = page === "traces" || page === "logs" ||
+  const appFilter = page === "traces" || page === "logs" || page === "metrics" || page === "errors" ||
     ((page === "usage" || page === "budgets") && apps.length === 1)
+  const area = params.get("area")
+  const folder = params.get("folder")
   const view: View = {
+    ...(page === "settings" && (area === "appearance" || area === "domains" || area === "delivery") ? { area } : {}),
+    ...(page === "inbox" && (folder === "unread" || folder === "alerts") ? { inbox: folder } : {}),
     page,
     id: collectionOnly.has(page) ? "" : id,
     ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
@@ -94,6 +101,12 @@ export function parseRoute(current: string, page: Page) {
  * @since 0.0.1
  */
 export function listView(view: View): View {
+  // Usage filters the same daily totals and requests locally across applications.
+  if (view.page === "usage") {
+    const { app: _app, ...usage } = view
+    return usage
+  }
+  if (view.page === "inbox" && view.inbox === "alerts") return { ...view, page: "alerts" as const }
   return { ...view, id: view.page === "traces" || view.page === "runs" ? view.id : "" }
 }
 

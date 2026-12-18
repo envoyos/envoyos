@@ -50,6 +50,7 @@ Use `RATE_LIMIT_PROVIDER=memory`, `postgres` or `valkey`. Each budget accepts 1â
 
 ```dotenv
 RATE_LIMIT_READ_RPM=600
+RATE_LIMIT_BOOTSTRAP_RPM=120
 RATE_LIMIT_WRITE_RPM=120
 RATE_LIMIT_WORKER_RPM=1200
 RATE_LIMIT_DOCS_RPM=60
@@ -61,6 +62,8 @@ RATE_LIMIT_CLIENT=peer
 ```
 
 Each budget applies per client. A second ceiling of ten times the budget applies across clients. Rejected requests from one client do not consume that shared allowance. Webhooks, MCP and installed app traffic have separate budgets.
+
+Home and Console share a separate budget for their two bootstrap routes. Opening either page can still verify the session when other reads are limited. Local development with fixtures on a `.localhost` domain defaults to 1,800 reads per minute for rapid reloads. An explicit `RATE_LIMIT_READ_RPM` takes precedence.
 
 The default `peer` uses the socket address and ignores forwarded headers. Behind a proxy, visitors can share that address. Choose `forwarded` only when the API is reachable exclusively through a trusted proxy that writes the last X-Forwarded-For address. For a Cloudflare Tunnel with no direct origin access, use `cloudflare` if every request passes through Cloudflare and the edge preserves CF-Connecting-IP. Missing or invalid values fall back to the peer. The server uses an address digest for counters.
 

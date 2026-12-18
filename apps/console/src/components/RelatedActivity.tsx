@@ -4,13 +4,15 @@
  * @since 0.0.1
  */
 import { useQuery } from "@envoyos/react/Requests"
+import { Button } from "@envoyos/ui/button"
 import { CalendarIcon, MonitorIcon, PlayIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
+import { Skeleton } from "@envoyos/ui/skeleton"
+import type { ReactNode } from "react"
 import { MachineIcon, useMachineRows } from "../features/platform/components/MachineIdentity.tsx"
-import { AppLink } from "./RecordLinks.tsx"
 
 import type { Page } from "../features/shell/model/pages.ts"
 import type { bind } from "../lib/atomRegistry.ts"
-import { display, type Entry, keyOf, state, title, type View } from "../lib/records.ts"
+import { display, type Entry, keyOf, recordName, state, type View } from "../lib/records.ts"
 import { Status } from "./Status.tsx"
 
 const sections = {
@@ -26,6 +28,7 @@ const sections = {
 
 interface Props {
   label?: string
+  renderRows?: (rows: ReadonlyArray<Entry>) => ReactNode
   match: (row: Entry) => boolean
   view: View
   href: (page: Page, id?: string) => string
@@ -39,7 +42,7 @@ interface Props {
  * @since 0.0.1
  */
 export function RelatedActivity(
-  { match, view, operator, page, href, label: heading }: Props & { page: keyof typeof sections }
+  { match, view, operator, page, href, renderRows, label: heading }: Props & { page: keyof typeof sections }
 ) {
   const [defaultLabel, Icon, time] = sections[page]
   const label = heading ?? defaultLabel
@@ -47,8 +50,13 @@ export function RelatedActivity(
   const records = result._tag === "Success" ? result.value.filter(match) : []
   const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
   const rows = page === "machines" ? machines : records
-  const recent = rows.slice(0, 6)
-  const history = rows.slice(0, 24).reverse()
+  const loading = result._tag === "Initial"
+  const visible: ReadonlyArray<Entry> = loading
+    ? (page === "runs" ? ["Recent execution", "Scheduled execution", "Previous execution"] : ["Recent activity"])
+      .map((name) => ({ name, status: "Completed", [time]: Date.now() }))
+    : rows
+  const recent = visible.slice(0, 6)
+  const history = visible.slice(0, 24).reverse()
 
   return (
     <section className="min-w-0 overflow-hidden rounded-xl border border-hairline">
@@ -58,24 +66,23 @@ export function RelatedActivity(
       </h3>
       {result._tag === "Failure" ?
         (
-          <button className="p-4 text-fg-muted hover:text-fg" onClick={refresh}>
-            Couldn’t load {label.toLowerCase()}. Try again
-          </button>
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-fg-muted">
+            Couldn’t load {label.toLowerCase()}.
+            <Button size="sm" variant="secondary" onClick={refresh}>Try again</Button>
+          </div>
         ) :
-        result._tag === "Initial" ?
-        <p role="status" className="p-4 text-fg-muted">Loading…</p> :
-        !rows.length ?
+        !visible.length ?
         <p className="p-4 text-fg-muted">No {label.toLowerCase()}</p> :
         (
-          <>
-            {page === "runs" && (
+          <Skeleton loading={loading} label={"Loading " + label.toLowerCase()} id={"related-" + view.page + "-" + page}>
+            {!renderRows && page === "runs" && (
               <div className="flex items-center gap-1 px-4 py-3">
                 {history.map((row) => (
                   <a
                     key={keyOf(row)}
                     href={href(page, keyOf(row))}
-                    title={title(row) + " " + state(row)}
-                    aria-label={title(row) + " " + state(row)}
+                    title={recordName(page, row) + " " + state(row)}
+                    aria-label={recordName(page, row) + " " + state(row)}
                     className={"h-6 max-w-2 flex-1 rounded-sm hover:opacity-75 " + (state(row) === "failed"
                       ? "bg-danger"
                       : state(row) === "completed"
@@ -88,7 +95,7 @@ export function RelatedActivity(
                 </span>
               </div>
             )}
-            {recent.map((row) => (
+            {renderRows ? renderRows(visible) : recent.map((row) => (
               <div
                 key={keyOf(row)}
                 className="relative flex items-center justify-between gap-3 px-4 py-3 hover:bg-hover"
@@ -96,14 +103,8 @@ export function RelatedActivity(
                 <div className="min-w-0">
                   <p className="truncate">
                     <a className="after:absolute after:inset-0" href={href(page, keyOf(row))}>
-                      {page === "machines" && <MachineIcon row={row} />}{" "}
-                      {view.page === "workflows" ? keyOf(row) : title(row)}
+                      {page === "machines" && <MachineIcon row={row} />} {recordName(page, row)}
                     </a>
-                    {view.page === "workflows" && typeof row.app === "string" && (
-                      <span className="ml-2">
-                        <AppLink app={row.app} />
-                      </span>
-                    )}
                   </p>
                   {row[time] != null && (
                     <p className="text-xs text-fg-muted">
@@ -115,7 +116,7 @@ export function RelatedActivity(
                 <Status row={row} />
               </div>
             ))}
-          </>
+          </Skeleton>
         )}
     </section>
   )

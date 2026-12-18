@@ -14,8 +14,8 @@ export function SessionsScreen() {
 
   const readings = [
     ["Sessions on this page", rows.length.toLocaleString()],
-    ["Last verification", display("verified", verified.length ? Math.max(...verified) : undefined)],
-    ["Next expiry", display("expires", expiring.length ? Math.min(...expiring) : undefined)]
+    ["Last verified", display("verified", verified.length ? Math.max(...verified) : undefined)],
+    ["Expires next", display("expires", expiring.length ? Math.min(...expiring) : undefined)]
   ]
   return (
     <ResourceList>

@@ -6,6 +6,7 @@
 
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Select, SelectContent, SelectEmpty, SelectItem, SelectSearch, SelectTrigger } from "@envoyos/ui/select"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { providerName } from "../model/providerName.ts"
 
 type Option = { id: string; provider: string; name: string; enabled: boolean }
@@ -17,7 +18,8 @@ type Option = { id: string; provider: string; name: string; enabled: boolean }
  * @since 0.0.1
  */
 export function ProviderPicker(
-  { label, options, value, change }: {
+  { label, options, value, change, loading = false }: {
+    loading?: boolean
     label: string
     options: ReadonlyArray<Option>
     value: string
@@ -33,7 +35,7 @@ export function ProviderPicker(
         </span>
         <span className="truncate">{item.name}</span>
         {item.id !== item.provider && (
-          <span className="truncate text-xs capitalize text-fg-muted">{providerName(item.provider)}</span>
+          <span className="truncate text-xs text-fg-muted">{providerName(item.provider)}</span>
         )}
         {!item.enabled && <span className="text-xs text-fg-muted">Disabled</span>}
       </span>
@@ -44,12 +46,17 @@ export function ProviderPicker(
       {label}
       <Select<string>
         value={value}
+        disabled={loading}
         onValueChange={(id) => {
           if (id) change(id)
         }}
       >
-        <SelectTrigger className="h-8 w-full" aria-label={label}>
-          {selected ? identity(selected) : <span className="text-fg-subtle">Select a connection</span>}
+        <SelectTrigger className="h-8 w-full" aria-label={label} aria-busy={loading}>
+          {loading
+            ? <SkeletonBox width="55%" height={12} />
+            : selected
+            ? identity(selected)
+            : <span className="text-fg-subtle">Select a connection</span>}
         </SelectTrigger>
         <SelectContent>
           {options.map((item) => (
@@ -68,7 +75,8 @@ export function ProviderPicker(
  * @since 0.0.1
  */
 export function ModelPicker(
-  { options, value, change, placeholder }: {
+  { options, value, change, placeholder, loading = false }: {
+    loading?: boolean
     options: ReadonlyArray<string>
     value: string
     change: (value: string) => void
@@ -80,13 +88,15 @@ export function ModelPicker(
       Model ID
       <Select<string>
         value={value}
-        disabled={!options.length}
+        disabled={loading || !options.length}
         onValueChange={(id) => {
           if (id) change(id)
         }}
       >
-        <SelectTrigger className="h-8 w-full" aria-label="Model ID">
-          <span className="truncate">{value || placeholder}</span>
+        <SelectTrigger className="h-8 w-full" aria-label="Model ID" aria-busy={loading}>
+          {loading
+            ? <SkeletonBox width="45%" height={12} />
+            : <span className="truncate" title={value}>{value || placeholder}</span>}
         </SelectTrigger>
         <SelectContent>
           <SelectSearch placeholder="Search models" />

@@ -48,7 +48,7 @@ On a fresh Ubuntu 22.04/24.04 or Debian 12/13 systemd host, run as root and add 
 
 On managed HTTPS, open the private link printed in your terminal. It expires in 15 minutes. Home reads the secret from the URL fragment and removes it from the address bar. Avoid pasting the link into chat, tickets or shared browser history. If you redirected the output, use an external proxy or need another link, run the commands below. Paste the new secret into Home at `/auth?setup`. This invalidates the previous secret.
 
-Choose your public workspace name, optional logo, username and a password of at least 15 characters. Save all eight recovery codes offline before continuing to Console. To add a passkey later, open **More options → Manage owner access** at `/auth` on the permanent domain and verify your password.
+Choose your public workspace name, optional logo, username and a password of at least 12 characters. Save all eight recovery codes offline before continuing to Console. To add a passkey later, open **More options → Manage owner access** at `/auth` on the permanent domain and verify your password.
 
 Run host commands in the installation directory with the same account. The CLI lives in `$HOME/.local/bin`.
 

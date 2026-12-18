@@ -159,15 +159,14 @@ async function trial(scenario: string, state: State, share: string, round: numbe
       await open.click()
       await p.getByRole("dialog").getByRole("link", { name: "Tide" }).waitFor()
     } else if (["console", "delayed", "intercepted"].includes(scenario)) {
+      const diagnostics = scenario === "delayed" || scenario === "intercepted"
+        ? p.waitForRequest("**/system/telemetry/errors**")
+        : undefined
       await navigate("console")
       const inbox = role(p, "link", "Inbox")
       await visible(inbox, "nav")
       await visible(role(p, "region", "System health"), "content")
-      if (scenario === "delayed" || scenario === "intercepted") {
-        const request = p.waitForRequest("**/system/telemetry/errors**")
-        await role(p, "button", "Show diagnostics").click()
-        await request
-      }
+      if (diagnostics) await diagnostics
       await inbox.click()
       await role(p, "heading", "Inbox").waitFor()
     } else if (scenario === "share" || scenario === "denied") {
@@ -181,7 +180,7 @@ async function trial(scenario: string, state: State, share: string, round: numbe
       await open.click()
       if (scenario === "share") await visible(p.getByText("Sample item", { exact: true }), "content")
       else {
-        await visible(p.getByText(/Access failed/), "content")
+        await visible(p.getByText(/Couldn’t open this link/), "content")
         if (!row.trace.some((r) => r.status === 401 || r.status === 403)) throw Error()
         row.outcome = "denied"
       }

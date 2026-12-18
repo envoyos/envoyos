@@ -83,6 +83,14 @@ Before committing, reread the diff as an external maintainer. Check for duplicat
 - Add a package for an independently testable contract used by multiple domains. Give it specific exports and a browser or server boundary. Avoid a general utilities package. Keep credentials, admin clients, database roles and provider implementations out of public exports.
 - Treat app capabilities as requests. Check the installation grant, actor, resource scope and quota at the service boundary on every execution path. A frontend toggle never grants access.
 
+## Interface language and layout
+
+- Use short, plain sentences and sentence case in every EnvoyOS surface, including Console, Home, Share, previews, notifications and starter apps. Name the action and the affected object. For errors, say what happened and give a useful next action.
+- Never use middle dots, bullets or similar decorative separators to join labels, statuses, dates or counts. Use natural phrasing, separate fields, spacing or a second line. Preserve punctuation in literal identifiers, URLs, filenames and user content.
+- Give internal events, operation names and status codes readable labels. Keep raw values available for copying and diagnostics. Use the same names across lists, details, dialogs and search.
+- Reuse the UI kit’s status marks, icons, buttons, forms and feedback patterns. Keep alignment and spacing consistent. Reserve space for loading and refreshing data. Keep actions in place across empty, loading, success and error states. Use short, subtle motion and respect reduced motion.
+- Review populated and sparse screens in preview and on a local development instance. Include narrow widths, keyboard focus, slow loads and recovery from errors.
+
 ## Browser applications
 
 - Before changing a web app, inspect the equivalent route, screen and atoms in both `~/Projects/Personal/bluechip/apps/web/src` and `~/Projects/envoyos/tide/web/src`. Follow their filenames, folder boundaries, imports and loading patterns. If those checkouts are unavailable, use the existing Console features and these rules.

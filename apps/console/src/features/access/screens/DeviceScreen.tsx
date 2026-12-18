@@ -5,6 +5,7 @@
  */
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { humanize } from "../../../lib/records.ts"
 
 /**
  * @stability unstable
@@ -24,19 +25,23 @@ export function DeviceScreen() {
           className="rounded-lg border border-hairline p-4 hover:bg-hover"
           href={screen.href("machines", String(row.id))}
         >
-          View machine capacity and attempts
+          View machine capacity and recent jobs
         </a>
       )}
       {Array.isArray(row.actions) && row.actions.length > 0 && (
         <section>
           <h3 className="mb-2 font-medium">Allowed actions</h3>
-          <div className="flex flex-wrap gap-2">
+          <ul className="divide-y divide-hairline rounded-lg border border-hairline">
             {row.actions.map((action) => (
-              <span className="rounded-md bg-field px-2 py-1 font-mono text-xs" key={String(action)}>
-                {String(action)}
-              </span>
+              <li
+                key={String(action)}
+                className="flex flex-wrap justify-between gap-x-3 gap-y-1 px-3 py-2 wrap-anywhere"
+              >
+                {humanize(String(action))}
+                <code className="text-xs text-fg-muted">{String(action)}</code>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
       <RelatedActivity

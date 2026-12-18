@@ -1,7 +1,8 @@
 import { AppLabel } from "@envoyos/react-host/AppLabel"
-import { ClockIcon } from "@envoyos/ui/icons"
+import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Progress } from "@envoyos/ui/progress"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Schema } from "effect"
 import { Fragment, lazy, Suspense } from "react"
 import { Notification } from "../features/activity/components/Notification.tsx"
@@ -10,17 +11,15 @@ import { ApplicationIdentity } from "../features/platform/components/Application
 import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
 import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
-import { type Entry, keyOf, title } from "../lib/records.ts"
+import { type Entry, humanize, keyedRows, keyOf, recordName, title } from "../lib/records.ts"
 import { collectionOnly } from "../lib/view.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import type { Settings } from "./DisplayOptions.tsx"
 import { AppLink, RecordId } from "./RecordLinks.tsx"
+import { RecordTimeline } from "./RecordTimeline.tsx"
 import { FilterValue } from "./ViewMenu.tsx"
 
 const MetricTrend = lazy(() => import("./MetricTrend.tsx").then(({ MetricTrend }) => ({ default: MetricTrend })))
-
-const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
-const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
 
 function groupRecords(rows: ReadonlyArray<Entry>, keyOfRow: (row: Entry) => string, empty: ReadonlyArray<string> = []) {
   const groups = new Map<string, Array<Entry>>()
@@ -42,7 +41,13 @@ function Property({ row, column }: { row: Entry; column: Column }) {
       <span className="flex items-center gap-4 tabular-nums">
         {value}
         <span className="w-28 [&_svg]:mt-0">
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <span role="status" aria-label="Loading trend" className="mt-3 flex h-10 items-center">
+                <SkeletonBox width="100%" height={40} />
+              </span>
+            }
+          >
             <MetricTrend row={row} />
           </Suspense>
         </span>
@@ -73,7 +78,7 @@ function Property({ row, column }: { row: Entry; column: Column }) {
           <span key={app + "/" + role} className="flex items-center gap-1.5">
             <AppLink app={app} />
             <span className="text-fg-subtle">/</span>
-            {role}
+            <span title={role}>{humanize(role)}</span>
           </span>
         ))}
       </span>
@@ -91,7 +96,9 @@ function Property({ row, column }: { row: Entry; column: Column }) {
     )
   }
   if (column.field === "apps" && Array.isArray(row.apps) && row.apps.length) {
-    return <span className="flex gap-2">{row.apps.map((app) => <AppLink key={app} app={String(app)} />)}</span>
+    return (
+      <span className="flex flex-wrap gap-2">{row.apps.map((app) => <AppLink key={app} app={String(app)} />)}</span>
+    )
   }
 
   if (column.field === "id") return <RecordId row={row} />
@@ -140,7 +147,7 @@ export function RecordLayouts(
     c.field !== lane?.field &&
     !rows.every((row) => raw(row, c.field) === title(row))
   )
-  const target = view.page === "overview" || view.page === "queues" ? "runs" : view.page
+  const target = view.page === "queues" ? "runs" : view.page
   const link = (row: Entry) =>
     target === "traces"
       ? typeof row.trace === "string" ? href("traces", row.trace) : undefined
@@ -157,39 +164,68 @@ export function RecordLayouts(
     }
 
     if (view.page === "activity") {
-      return <span data-record="" className="block max-w-80 truncate" title={String(row.name)}>{title(row)}</span>
+      return (
+        <a
+          data-record=""
+          href={href("events", keyOf(row), view.before)}
+          className={timeline ? "hover:underline" : "block max-w-80 truncate hover:underline"}
+          title={String(row.name)}
+        >
+          {title(row)}
+          {timeline && <ChevronRightIcon size={14} className="shrink-0 text-icon" />}
+        </a>
+      )
     }
     if (view.page === "applications") return <ApplicationIdentity app={row} detail={href("applications", keyOf(row))} />
     if (view.page === "usage" && row.app === title(row)) return <AppLink app={title(row)} />
-    if (collectionOnly.has(view.page)) return <span className="text-[13px] font-medium">{title(row)}</span>
-    return row.app === title(row) ? <AppLabel app={title(row)} /> : title(row)
+    if (row.app === title(row)) return <AppLabel app={title(row)} />
+    const name = recordName(view.page, row)
+    return <span className="text-[13px] font-medium" title={name !== title(row) ? title(row) : undefined}>{name}</span>
   }
-  const stack = [
-    "accounts",
-    "bindings",
-    "integrations",
-    "executions",
-    "webhooks",
-    "guests",
-    "shares",
-    "sessions",
-    "devices",
-    "credentials",
-    "audit",
-    "storage",
-    "uploads",
-    "backups",
-    "incidents",
-    "alerts"
-  ].includes(view.page)
   const inline = view.page === "applications" || collectionOnly.has(view.page)
   const menu = ["agents", "mcp", "budgets", "models", "providers", "guests", "shares", "notifications"].includes(
     view.page
   )
-  const groups = groupRecords(rows, (row) => {
-    const value = raw(row, group)
-    return timeline && typeof value === "number" ? day.format(value) : String(value)
-  }, board && settings.emptyColumns !== false ? dimension?.options : [])
+  if (timeline && dimension) {
+    return (
+      <RecordTimeline
+        key={group}
+        rows={rows}
+        field={dimension}
+        showApp={!hidden.includes("app")}
+        heading={(row) => (
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              {inline
+                ? label(row)
+                : (
+                  <a data-record="" className="hover:underline" href={link(row)}>
+                    {label(row)}
+                    {link(row) && <ChevronRightIcon size={14} className="shrink-0 text-icon" />}
+                  </a>
+                )}
+            </div>
+            {menu && <RowActions row={row} />}
+          </div>
+        )}
+        details={(row) =>
+          properties.filter((column) => raw(row, column.field) !== "").map((column) => (
+            <div key={column.field} className="grid grid-cols-[35%_minmax(0,1fr)] gap-2">
+              <dt className="text-fg-muted">{column.label}</dt>
+              <dd className="min-w-0 wrap-anywhere [&>*]:max-w-full">
+                <Property row={row} column={column} />
+              </dd>
+            </div>
+          ))}
+      />
+    )
+  }
+
+  const groups = groupRecords(
+    rows,
+    (row) => String(raw(row, group)),
+    board && settings.emptyColumns !== false ? dimension?.options : []
+  )
   return (
     <div className={board ? "flex items-stretch gap-2 overflow-x-auto px-2 pb-6" : "px-3 pb-4 @min-[720px]:px-[22px]"}>
       {(board && settings.reverseColumns ? [...groups].reverse() : [...groups]).map(([key, items]) => (
@@ -201,13 +237,10 @@ export function RecordLayouts(
         >
           {dimension && (
             <h3 className="flex h-12 items-center gap-2 px-1.5 text-[13px] font-medium tracking-normal">
-              {timeline ? <ClockIcon size={14} className="text-icon" /> : null}
               {key
                 ? dimension.field === "app"
                   ? <AppLink app={key} />
                   : <FilterValue label={dimension.label} value={key} />
-                : timeline
-                ? "No date"
                 : "No " + dimension.label.toLowerCase()}
               <span className="text-fg-muted tabular-nums">{items.length}</span>
             </h3>
@@ -216,7 +249,7 @@ export function RecordLayouts(
             (
               <div className="overflow-auto rounded-lg border border-hairline">
                 <table
-                  data-stack={stack || undefined}
+                  data-stack=""
                   className="w-full whitespace-nowrap text-left text-xs [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5"
                 >
                   <thead>
@@ -237,9 +270,9 @@ export function RecordLayouts(
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((row, i) => (
+                    {keyedRows(items).map(({ row, key }) => (
                       <tr
-                        key={keyOf(row) + i}
+                        key={key}
                         className="relative border-t border-hairline hover:bg-hover focus-within:bg-hover"
                       >
                         <td>
@@ -273,8 +306,6 @@ export function RecordLayouts(
               <div
                 className={board
                   ? "grid gap-2"
-                  : timeline
-                  ? "ml-2 border-l border-hairline pl-4"
                   : "divide-y divide-hairline border-y border-hairline"}
               >
                 {(lane ? [...groupRecords(items, (row) => String(raw(row, lane.field)))] : [["", items] as const]).map((
@@ -292,19 +323,14 @@ export function RecordLayouts(
                         {members.length}
                       </h4>
                     )}
-                    {members.map((row, i) => (
+                    {keyedRows(members).map(({ row, key }) => (
                       <div
-                        key={keyOf(row) + i}
+                        key={key}
                         data-surface={board ? "card" : undefined}
                         className={board
                           ? "relative block min-w-0 min-h-[66px] rounded-md bg-panel px-3 py-2.5 tracking-normal text-fg hover:bg-selected"
                           : "relative flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-3 hover:bg-hover"}
                       >
-                        {timeline && (
-                          <span className="w-20 shrink-0 text-xs tabular-nums text-fg-muted before:absolute before:-left-[20px] before:mt-1 before:size-2 before:rounded-full before:border-2 before:border-icon-muted before:bg-bg">
-                            {typeof row[group] === "number" ? time.format(row[group]) : "—"}
-                          </span>
-                        )}
                         <div
                           className="block min-w-0 flex-1 basis-40 truncate font-medium"
                           title={inline ? undefined : title(row)}

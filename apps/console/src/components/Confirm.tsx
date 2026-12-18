@@ -5,6 +5,7 @@
  */
 import { reason as replayReason } from "@envoyos/protocol/Events"
 import { authorize } from "@envoyos/protocol/Integrations"
+import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
@@ -15,10 +16,11 @@ import { useEffect, useState } from "react"
 
 import { GuestActions } from "../features/access/components/GuestActions.tsx"
 import { shareTerms } from "../features/access/model/shares.ts"
+import { useScreen } from "../hooks/useScreen.ts"
 import { accessFailure, failureTag } from "../lib/accessFailure.ts"
 import { type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
-import { display, title } from "../lib/records.ts"
+import { display, humanize, recordName, title } from "../lib/records.ts"
 
 const operations = Schema.String.check(
   Schema.makeFilter((value) =>
@@ -41,6 +43,7 @@ export function Confirm(
 ) {
   const [started, setStarted] = useState(false)
   const { action, row } = change
+  const { view } = useScreen()
   const grant = action === "unpublish" ? shareTerms(row) : undefined
   const available = Schema.is(Schema.Array(Schema.String))(row.actions) ? row.actions : []
   const [permissions, setPermissions] = useState<ReadonlyArray<string>>(available)
@@ -113,12 +116,26 @@ export function Confirm(
           }}
         >
           <DialogTitle className="text-[15px] font-semibold">{labels[action]}?</DialogTitle>
-          <p>{title(row)} {row.id != null && <small className="ml-2 text-fg-muted">{String(row.id)}</small>}</p>
+          {action === "readAll" ? <p>This marks all unread messages in your inbox as read.</p> : (
+            <p>
+              {recordName(view.page, row)}{" "}
+              {row.id != null && String(row.id) !== title(row) && (
+                <small className="ml-2 text-fg-muted">{String(row.id)}</small>
+              )}
+            </p>
+          )}
           {(action === "confirm" || action === "narrow" || action === "remove") && (
             <>
-              <p>
-                {String(row.app)} · {String(row.workspace)} · {String(row.role)} · {display("expires", row.expires)}
-              </p>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm [&_dt]:text-fg-muted [&_dd]:wrap-anywhere">
+                <dt>Application</dt>
+                <dd>{row.app === "*" ? "All apps" : <AppLabel app={String(row.app)} />}</dd>
+                <dt>Workspace</dt>
+                <dd>{String(row.workspace)}</dd>
+                <dt>Role</dt>
+                <dd>{humanize(String(row.role))}</dd>
+                <dt>Expires</dt>
+                <dd>{display("expires", row.expires)}</dd>
+              </dl>
               {action !== "narrow" && available.length > 0 && (
                 <p className="font-mono text-xs">{available.join(", ")}</p>
               )}
@@ -154,8 +171,18 @@ export function Confirm(
           )}
           {grant && (
             <>
-              <p>{String(row.app)} · {grant.recipient} · {grant.scope}</p>
-              <p>{grant.access} · Expires {display("expires", row.expires)}</p>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm [&_dt]:text-fg-muted [&_dd]:wrap-anywhere">
+                <dt>Application</dt>
+                <dd>{row.app === "*" ? "All apps" : <AppLabel app={String(row.app)} />}</dd>
+                <dt>Recipient</dt>
+                <dd>{grant.recipient}</dd>
+                <dt>Scope</dt>
+                <dd>{grant.scope}</dd>
+                <dt>Access</dt>
+                <dd>{grant.access}</dd>
+                <dt>Expires</dt>
+                <dd>{display("expires", row.expires)}</dd>
+              </dl>
               <p>
                 This stops new requests and ends viewer sessions. Downloaded copies remain with recipients. Direct
                 download URLs can still work until they expire.
@@ -255,9 +282,10 @@ export function Confirm(
             <Button
               type="submit"
               variant={danger ? "danger" : "primary"}
+              loading={result.waiting}
               disabled={blocked || result.waiting || deliveries?.length === 0}
             >
-              {result.waiting ? "Working…" : review ? labels.previewReplay : labels[action]}
+              {review ? labels.previewReplay : labels[action]}
             </Button>
           </footer>
         </form>

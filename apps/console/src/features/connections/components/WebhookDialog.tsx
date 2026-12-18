@@ -32,12 +32,17 @@ export function WebhookDialog({ current, close }: { current?: Entry; close: () =
   const { view, operator } = useScreen()
   const command = operator.command(current ? "rotateWebhook" : "addWebhook")
   const { result, submit } = useMutation(command)
-  const { result: apps } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
-  const { result: accounts } = useQuery(operator.list({ ...view, page: "accounts", id: "", before: "" }))
+  const { result: apps, refresh: refreshApps } = useQuery(
+    operator.list({ ...view, page: "applications", id: "", before: "" })
+  )
+  const { result: accounts, refresh: refreshAccounts } = useQuery(
+    operator.list({ ...view, page: "accounts", id: "", before: "" })
+  )
   const [direction, setDirection] = useState("incoming")
   const [scope, setScope] = useState("")
   const [error, setError] = useState("")
   const incoming = direction === "incoming"
+  const source = incoming ? accounts : apps
   const choices = incoming ?
     accounts._tag === "Success"
       ? accounts.value.filter((item) => item.state === "active").map((item) => ({
@@ -73,7 +78,7 @@ export function WebhookDialog({ current, close }: { current?: Entry; close: () =
           <DialogDescription>
             {current
               ? "Update the other endpoint to use the new signing key."
-              : "Select the events and account or application this webhook can use."}
+              : "Choose which events to receive or send."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -96,7 +101,7 @@ export function WebhookDialog({ current, close }: { current?: Entry; close: () =
             submit({ key: crypto.randomUUID(), value: "", row })
           }}
         >
-          <DialogBody className="grid grid-cols-1 gap-4">
+          <DialogBody className="grid grid-cols-1 gap-3">
             {!current && (
               <>
                 <label className="grid gap-1.5">
@@ -114,9 +119,25 @@ export function WebhookDialog({ current, close }: { current?: Entry; close: () =
                 <Choice
                   label={incoming ? "Account" : "Application"}
                   options={choices}
+                  loading={source._tag === "Initial"}
                   value={scope}
                   change={setScope}
                 />
+                {source._tag !== "Initial" && !choices.length && (
+                  <div
+                    className="flex min-h-8 flex-wrap items-center gap-2 text-xs text-fg-muted"
+                    role={source._tag === "Failure" ? "alert" : "status"}
+                  >
+                    {source._tag === "Failure"
+                      ? incoming ? "Couldn’t load accounts." : "Couldn’t load apps."
+                      : incoming
+                      ? "Connect an account to receive events."
+                      : "Activate an app to send events."}
+                    {source._tag === "Failure" && (
+                      <Button type="button" size="sm" onClick={incoming ? refreshAccounts : refreshApps}>Retry</Button>
+                    )}
+                  </div>
+                )}
                 {!incoming && (
                   <label className="grid gap-1.5">
                     Destination<Input name="destination" type="url" placeholder="https://…" required />
@@ -132,12 +153,16 @@ export function WebhookDialog({ current, close }: { current?: Entry; close: () =
             </label>
             {error && <p role="alert" className="text-danger">{error}</p>}
             {result._tag === "Failure" && (
-              <p role="alert">Could not update the webhook. Check the registration and your session.</p>
+              <p role="alert">Couldn’t save the webhook. Check the details and try again.</p>
             )}
           </DialogBody>
           <DialogFooter>
             <DialogClose disabled={result.waiting}>Cancel</DialogClose>
-            <Button type="submit" disabled={result.waiting || !current && !scope}>
+            <Button
+              type="submit"
+              loading={result.waiting}
+              disabled={result.waiting || !current && !choices.some((item) => item.id === scope)}
+            >
               {current ? "Rotate key" : "Create webhook"}
             </Button>
           </DialogFooter>

@@ -1,5 +1,13 @@
+/**
+ * Sidebar ordering and saved destinations for the current workspace.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { usePreference } from "@envoyos/react/Access"
-import { defaults, settingsGroups, sidebarLayout } from "../model/sidebar.ts"
+
+import type { Screen } from "../../../providers/ScreenContext.tsx"
+import { savedFavorites } from "../model/favorites.ts"
+import { defaults, sidebarLayout } from "../model/sidebar.ts"
 
 /**
  * Keep preview preferences separate from the owner’s workspace.
@@ -7,34 +15,28 @@ import { defaults, settingsGroups, sidebarLayout } from "../model/sidebar.ts"
  * @category hooks
  * @since 0.0.1
  */
-export function useSidebar(preview: boolean) {
-  const [pins, setPins] = usePreference(preview ? "console.demo.pins" : "console.pins", "", "list")
-  const favorites = pins.split(",").filter(Boolean)
-  // Store exclusions so newly registered pages appear without resetting preferences.
-  const [items, setHidden] = usePreference(preview ? "console.demo.hidden" : "console.hidden", "", "list")
+export function useSidebar(preview: boolean, href: Screen["href"]) {
+  const prefix = preview ? "console.demo." : "console."
+  const [pins, setPins] = usePreference(prefix + "favorites", "", "json")
+  const shortcuts = savedFavorites(pins, href)
+  const favorites = shortcuts.map(({ key }) => key)
+  const [items, setHidden] = usePreference(prefix + "hidden", "", "list")
   const hidden = items.split(",")
-  const visible = defaults.filter((key) => !hidden.includes(key))
+  const visible: readonly string[] = defaults.filter((key) => !hidden.includes(key))
+  const [order, setOrder] = usePreference(prefix + "sectionOrder", "", "list")
+  const [pageOrder, setPageOrder] = usePreference(prefix + "pageOrder", "", "list")
+  const layout = sidebarLayout(order, pageOrder, shortcuts.map(({ key, name, icon }) => [key, name, icon]))
 
   function save(next: ReadonlyArray<string>) {
     setHidden(defaults.filter((key) => !next.includes(key)).join(","))
   }
 
-  const prefix = preview ? "console.demo." : "console."
-  const [sections, setSections] = usePreference(prefix + "sections", settingsGroups.join(","), "list")
-  const expanded = sections.split(",").filter(Boolean)
-
-  function toggle(section: string) {
-    setSections(
-      (expanded.includes(section) ? expanded.filter((name) => name !== section) : [...expanded, section]).join(",")
-    )
+  function store(entries: ReadonlyArray<{ key: string; name: string }>) {
+    setPins(JSON.stringify(entries.map(({ key, name }) => ({ key, name }))))
   }
 
-  const [order, setOrder] = usePreference(prefix + "sectionOrder", "", "list")
-  const [pageOrder, setPageOrder] = usePreference(prefix + "pageOrder", "", "list")
-  const layout = sidebarLayout(order, pageOrder, favorites)
-
   function movePages(group: string, next: Array<string>) {
-    if (group === "Favorites") return setPins(next.join(","))
+    if (group === "Favorites") return store(next.map((key) => shortcuts.find((item) => item.key === key)!))
     setPageOrder(
       layout.flatMap(({ name, entries }) =>
         name === "Favorites" ? [] : name === group ? next : entries.map(([key]) => key)
@@ -42,16 +44,15 @@ export function useSidebar(preview: boolean) {
     )
   }
 
-  function pin(key: string) {
-    setPins((favorites.includes(key) ? favorites.filter((id) => id !== key) : [...favorites, key]).join(","))
+  function pin(key: string, name: string) {
+    store(favorites.includes(key) ? shortcuts.filter((item) => item.key !== key) : [...shortcuts, { key, name }])
   }
 
   function reset() {
     setOrder("")
     setPageOrder("")
     setHidden("")
-    setSections(settingsGroups.join(","))
   }
 
-  return { favorites, pin, visible, save, expanded, toggle, layout, movePages, setOrder, reset }
+  return { favorites, shortcuts, pin, visible, save, layout, movePages, setOrder, reset }
 }

@@ -9,7 +9,7 @@ export function StatGrid({ items: readings }: { items?: ReturnType<typeof useScr
   const rows = readings ?? all
   const items = rows.filter((row) => row.name !== "Last sample")
   if (!items.length) {
-    return <p role="status" className="p-5 text-fg-muted">No {name.toLowerCase()} readings available</p>
+    return <p role="status" className="p-5 text-fg-muted">No readings for {name} yet</p>
   }
   return (
     <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,156px),1fr))] @min-[560px]:grid-cols-[repeat(auto-fit,minmax(min(100%,214px),1fr))] gap-3 px-3 py-4 @min-[720px]:px-[22px]">

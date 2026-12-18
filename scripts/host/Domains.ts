@@ -185,7 +185,9 @@ const check = Effect.fnUntraced(function*(host: OperatorHost, original: Journal,
             {
               stage: "dns",
               changes: changes.map((row) =>
-                row.name + " · " + (row.before ? "replace " + row.before.content : "create " + row.type) + " → " +
+                (row.before
+                  ? "Change " + row.name + " from " + row.before.content + " to "
+                  : "Set " + row.type + " for " + row.name + " to ") +
                 row.content
               ),
               message: "Approve these DNS changes before continuing."

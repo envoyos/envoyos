@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { display, type Entry, keyOf, state, title } from "./records.ts"
+import { display, type Entry, humanize, keyOf, state, title } from "./records.ts"
 
 export const ruleSet = Schema.Struct({
   any: Schema.Boolean,
@@ -94,7 +94,7 @@ export function raw(row: Entry, field: string) {
     const rule = row.rule as { expression?: string; timezone?: string; everyMs?: number; kind?: string }
     return [
       rule.expression ?? (rule.everyMs ? "Every " + display("everyMs", rule.everyMs) : rule.kind),
-      rule.timezone ?? row.timezone
+      rule.everyMs ? undefined : rule.timezone ?? row.timezone
     ].filter(Boolean).join(" ")
   }
   if (field === "roles" && Array.isArray(row.roles)) {
@@ -106,7 +106,7 @@ export function raw(row: Entry, field: string) {
   if (field === "measurement" && (row.freshness || typeof row.value === "number" || row.values)) {
     if (row.freshness === "unavailable") return "—"
     if (row.values) {
-      return Object.entries(row.values).map(([name, value]) => display(name, value) + " " + name).join(", ")
+      return Object.entries(row.values).map(([name, value]) => humanize(name) + " " + display(name, value)).join(", ")
     }
     return row.value == null ? "" : display("value", row.value)
   }

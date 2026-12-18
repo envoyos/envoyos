@@ -14,6 +14,7 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { Schema } from "effect"
 import { useEffect, useState } from "react"
 
@@ -27,7 +28,13 @@ function ExportStatus() {
     const timer = setInterval(refresh, 20000)
     return () => clearInterval(timer)
   }, [refresh])
-  if (result._tag === "Initial") return <p>Checking delivery…</p>
+  if (result._tag === "Initial") {
+    return (
+      <Skeleton loading label="Checking delivery">
+        <p>Since startup, 1,000 exported and 0 dropped.</p>
+      </Skeleton>
+    )
+  }
   if (result._tag === "Failure") {
     return (
       <p>
@@ -41,9 +48,9 @@ function ExportStatus() {
   const dropped = (counts.logs_dropped ?? 0) + (counts.traces_dropped ?? 0) + (counts.metrics_dropped ?? 0)
   return (
     <p>
-      Since the server started · {exported.toLocaleString()} exported ·{" "}
-      <span className={dropped ? "text-warning-fg" : undefined}>{dropped.toLocaleString()} dropped</span>
-      {dropped > 0 && " · Check the connection, permissions and export limit."}
+      Since startup, {exported.toLocaleString()} exported and{" "}
+      <span className={dropped ? "text-warning-fg" : undefined}>{dropped.toLocaleString()} dropped.</span>
+      {dropped > 0 && " Check the connection, permissions and export limit."}
     </p>
   )
 }

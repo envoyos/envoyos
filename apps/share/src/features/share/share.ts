@@ -94,14 +94,18 @@ const main = Effect.gen(function*() {
       Effect.timeout(identity?.defaults?.shareRequestTimeoutMs ?? 15000)
     )
 
-  const submit = (request: Effect.Effect<void, unknown>) => {
+  const submit = (
+    pending: string,
+    request: Effect.Effect<void, unknown>,
+    failure = "Check your connection and try again."
+  ) => {
     if (signal.aborted || controls.disabled) return
     controls.disabled = true
-    message.textContent = "Please wait…"
+    message.textContent = pending
     run(request.pipe(
       Effect.catch(() => Effect.sync(() => {
         if (signal.aborted) return
-        message.textContent = "Access failed. Check your link, sign-in and passphrase."
+        message.textContent = failure
       })),
       Effect.ensuring(Effect.sync(() => {
         controls.disabled = false
@@ -110,20 +114,22 @@ const main = Effect.gen(function*() {
   }
 
   const retry = document.querySelector<HTMLButtonElement>("#retry")!
+  const loadingPreview = "Loading preview…"
   let retryPreview: Effect.Effect<void, unknown> | undefined
   retry.addEventListener("click", () => {
-    if (retryPreview) submit(retryPreview)
+    if (retryPreview) submit(loadingPreview, retryPreview)
   }, { signal })
   const loadPreview = (read: Effect.Effect<void, unknown>) => {
     const attempt = Effect.andThen(
       Effect.sync(() => {
-        message.textContent = ""
+        message.textContent = loadingPreview
       }),
       read
     ).pipe(
       Effect.timeout(identity?.defaults?.sharePreviewTimeoutMs ?? 20000),
       Effect.match({
         onSuccess: () => {
+          if (message.textContent === loadingPreview) message.textContent = ""
           retryPreview = undefined
           retry.hidden = true
         },
@@ -163,7 +169,7 @@ const main = Effect.gen(function*() {
               if (signal.aborted) return
               controls.classList.add("hidden!")
               verify.hidden = false
-              message.textContent = "Couldn't verify access. Check your connection and try again."
+              message.textContent = "Couldn’t verify access. Check your connection and try again."
             }
           }),
           Effect.ensuring(Effect.sync(() => {
@@ -207,7 +213,7 @@ const main = Effect.gen(function*() {
 
     if (!drop && !collectionId) {
       version.hidden = false
-      version.textContent = live ? "Live · Follows the owner’s edits" : "Fixed version"
+      version.textContent = live ? "Updates when the owner makes changes" : "Fixed version"
     }
 
     let revision: string | undefined
@@ -322,18 +328,23 @@ const main = Effect.gen(function*() {
     download.hidden = !actions.includes("download")
     upload.hidden = !actions.includes("upload")
 
-    download.addEventListener("click", () => submit(Effect.gen(function*() {
-      const response = yield* post("access", { session, action: "download" })
-      const result = note ? yield* readDocument(response) : yield* opened(response)
-      const text = "title" in result ? result.title + "\n\n" + result.content : result.content
+    download.addEventListener("click", () =>
+      submit(
+        "Preparing download…",
+        Effect.gen(function*() {
+          const response = yield* post("access", { session, action: "download" })
+          const result = note ? yield* readDocument(response) : yield* opened(response)
+          const text = "title" in result ? result.title + "\n\n" + result.content : result.content
 
-      const anchor = document.createElement("a")
-      anchor.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }))
-      anchor.download = "shared.txt"
-      anchor.click()
-      message.textContent = ""
-      yield* Effect.sleep("1 second").pipe(Effect.ensuring(Effect.sync(() => URL.revokeObjectURL(anchor.href))))
-    })))
+          const anchor = document.createElement("a")
+          anchor.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }))
+          anchor.download = "shared.txt"
+          anchor.click()
+          message.textContent = ""
+          yield* Effect.sleep("1 second").pipe(Effect.ensuring(Effect.sync(() => URL.revokeObjectURL(anchor.href))))
+        }),
+        "Couldn’t download the text. Check your connection and try again."
+      ))
 
     if (note) {
       comment.onsubmit = (event) => {
@@ -346,6 +357,7 @@ const main = Effect.gen(function*() {
 
         const body = { session, action: "comment", content: feedback.value, revision }
         submit(
+          "Sending comment…",
           post("access", body, HttpClientResponse.filterStatusOk).pipe(
             Effect.flatMap(uploaded),
             Effect.match({
@@ -355,7 +367,7 @@ const main = Effect.gen(function*() {
               },
               onFailure: () => {
                 // A revision conflict can refuse a comment while access remains valid.
-                message.textContent = "Couldn't send your comment. Check the document before trying again."
+                message.textContent = "Couldn’t send your comment. Check the document before trying again."
                 controls.classList.add("hidden!")
                 check()
               }
@@ -369,11 +381,15 @@ const main = Effect.gen(function*() {
 
     upload.onsubmit = (event) => {
       event.preventDefault()
-      submit(Effect.gen(function*() {
-        yield* post("access", { session, action: "upload", content: content.value }).pipe(Effect.flatMap(uploaded))
-        content.value = ""
-        message.textContent = "Text sent."
-      }))
+      submit(
+        "Sending text…",
+        Effect.gen(function*() {
+          yield* post("access", { session, action: "upload", content: content.value }).pipe(Effect.flatMap(uploaded))
+          content.value = ""
+          message.textContent = "Text sent."
+        }),
+        "Couldn’t confirm delivery. Check with the owner before sending the text again."
+      )
     }
 
     if (actions.includes("preview")) {
@@ -386,10 +402,14 @@ const main = Effect.gen(function*() {
 
   redeem.onsubmit = (event) => {
     event.preventDefault()
-    submit(open.pipe(Effect.tap(() => Effect.sync(() => {
-      const heading = controls.querySelector<HTMLElement>("#file:not([hidden]) h1, #drop:not([hidden]) h1")
-      if (!signal.aborted) (heading ?? title).focus()
-    }))))
+    submit(
+      "Opening shared item…",
+      open.pipe(Effect.tap(() => Effect.sync(() => {
+        const heading = controls.querySelector<HTMLElement>("#file:not([hidden]) h1, #drop:not([hidden]) h1")
+        if (!signal.aborted) (heading ?? title).focus()
+      }))),
+      "Couldn’t open this link. Check the passphrase, sign in if invited, or ask the owner for a new link."
+    )
   }
 
   yield* Effect.callback<void>((resume) => {

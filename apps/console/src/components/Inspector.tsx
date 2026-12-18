@@ -8,6 +8,7 @@ import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowLeftIcon, X } from "@envoyos/ui/icons"
+import { Skeleton } from "@envoyos/ui/skeleton"
 import { useEffect, useRef } from "react"
 import { MachineIcon, MachineIdentity } from "../features/platform/components/MachineIdentity.tsx"
 import { RecordProperties } from "./RecordProperties.tsx"
@@ -17,8 +18,9 @@ import type { ReactNode } from "react"
 import type { Page } from "../features/shell/model/pages.ts"
 import { actions, type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
-import { type Entry, title, type View } from "../lib/records.ts"
+import { type Entry, recordName, title, type View } from "../lib/records.ts"
 import { RecordHistory } from "./RecordHistory.tsx"
+import { AppLink } from "./RecordLinks.tsx"
 import { Status } from "./Status.tsx"
 
 /**
@@ -29,7 +31,7 @@ import { Status } from "./Status.tsx"
  */
 export function Inspector(
   { operator, row, view, href, act, close, fullPage, children }: {
-    children?: ReactNode
+    children?: ReactNode | ((trace: string) => ReactNode)
     fullPage: boolean
     operator: ReturnType<typeof bind>
     row: Entry
@@ -42,24 +44,25 @@ export function Inspector(
   const { result, refresh } = useQuery(operator.detail(view))
   const related = result._tag === "Success" ? result.value : []
   const trace = String(row.trace ?? related.find((item) => item.trace)?.trace ?? "").split(":")[0]
+  const execution = view.page === "workflows" || view.page === "runs" || view.page === "schedules"
   const buttons = actions(view.page, row)
   const exit = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    exit.current?.focus()
+    exit.current?.focus({ preventScroll: true })
   }, [view.id])
 
   return (
     <aside
       className={fullPage
         ? "absolute inset-0 overflow-auto overscroll-contain wrap-anywhere bg-bg px-[max(1rem,calc((100%-840px)/2))] pt-3 pb-20"
-        : "w-[clamp(310px,30%,430px)] overflow-auto overscroll-contain wrap-anywhere border-l border-hairline bg-panel px-5 pb-16 max-[980px]:absolute max-[980px]:inset-y-0 max-[980px]:right-0 max-[980px]:w-[min(100%,400px)] max-[980px]:shadow-overlay"}
+        : "console-inspector"}
       aria-label="Properties"
     >
       <header className="flex items-center justify-between h-11 text-xs text-fg-muted">
         {fullPage ?
           (
-            <Button variant="ghost" size="sm" ref={exit} onClick={close}>
+            <Button variant="ghost" size="sm" className="-ml-2" ref={exit} onClick={close}>
               <ArrowLeftIcon size={14} />Back
             </Button>
           ) :
@@ -73,11 +76,16 @@ export function Inspector(
       </header>
       {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
       <div className="flex flex-wrap items-center justify-between gap-3 mt-3 mb-4">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className={execution ? "grid min-w-0 gap-1.5" : "flex min-w-0 items-center gap-2"}>
           <h2 className="flex items-center gap-2 min-w-0 text-lg font-[550] tracking-tight wrap-anywhere">
             {view.page === "machines" && <MachineIcon row={row} size={20} />}
-            {title(row) === row.app ? <AppLabel app={title(row)} /> : title(row)}
+            {title(row) === row.app ? <AppLabel app={title(row)} /> : recordName(view.page, row)}
           </h2>
+          {execution && typeof row.app === "string" && row.app !== title(row) && (
+            <span className="flex min-w-0 items-center gap-2 text-xs text-fg-muted">
+              Application <AppLink app={row.app} />
+            </span>
+          )}
           {view.page === "machines" && <MachineIdentity row={row} preview={operator.preview} />}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
@@ -94,17 +102,40 @@ export function Inspector(
           <Status row={row} />
         </div>
       </div>
-      {row.failure != null && <p className="text-fg-muted my-2.5 leading-relaxed">{String(row.failure)}</p>}
+      {row.failure != null && (
+        <p
+          className={view.page === "runs"
+            ? "mb-4 rounded-lg bg-danger-tint px-4 py-3 text-danger-fg"
+            : "text-fg-muted my-2.5 leading-relaxed"}
+        >
+          {String(row.failure)}
+        </p>
+      )}
       {typeof row.summary === "string" && (
         <p className="my-3 max-w-prose whitespace-pre-line leading-relaxed text-fg-muted">{row.summary}</p>
       )}
-      <div className="mb-5 empty:hidden">{children}</div>
-      <RecordProperties row={row} view={view} href={href} trace={trace} />
-      {related.length > 0 && view.page !== "machines" && (
-        <RecordHistory entries={related} view={view} href={href} act={act} />
+      <div className="mb-5 empty:hidden">{typeof children === "function" ? children(trace) : children}</div>
+      {!execution && view.page !== "machines" && view.page !== "deployments" && (
+        <RecordProperties row={row} view={view} href={href} trace={trace} />
       )}
-      {result._tag === "Initial" && <p role="status" className="py-4 text-fg-muted">Loading activity…</p>}
-      {result._tag === "Failure" && <Button variant="ghost" onClick={refresh}>Retry history</Button>}
+      {view.page !== "machines" && (related.length > 0 || result._tag === "Initial") && (
+        <Skeleton<ReadonlyArray<Entry>>
+          label="Loading activity"
+          id={"history-" + view.page}
+          data={result._tag === "Success" ? related : undefined}
+          sample={view.page === "incidents" || view.page === "alerts"
+            ? [{ at: Date.now(), body: "Investigation in progress" }]
+            : ["Request received", "Processing", "Completed"].map((name) => ({ name, at: Date.now() }))}
+        >
+          {(entries) => <RecordHistory entries={entries} view={view} href={href} act={act} />}
+        </Skeleton>
+      )}
+      {view.page !== "machines" && result._tag === "Failure" && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 py-3 text-fg-muted">
+          Couldn’t load activity.
+          <Button variant="secondary" size="sm" onClick={refresh}>Try again</Button>
+        </div>
+      )}
     </aside>
   )
 }

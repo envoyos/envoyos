@@ -5,6 +5,7 @@
  */
 import { useQuery } from "@envoyos/react/Requests"
 import { Collection } from "../../../components/Collection.tsx"
+import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { ProviderSetup } from "../components/ProviderSetup.tsx"
 
@@ -31,15 +32,11 @@ export function ProvidersScreen() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-4 @min-[720px]:px-[22px]">
         <h2 className="font-semibold">Provider connections</h2>
         <ProviderSetup />
       </div>
-      <p className="px-5 pt-2 text-xs text-fg-muted">
-        <a className="underline" href={screen.href("ai-access")}>Model access</a>{" "}
-        guides you through connections, profiles, budgets and testing each app’s roles.
-      </p>
-      <Collection {...screen} rows={rows} />
+      {result._tag === "Initial" && rows.length > 0 ? <CollectionSkeleton /> : <Collection {...screen} rows={rows} />}
     </>
   )
 }

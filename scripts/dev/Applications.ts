@@ -30,12 +30,17 @@ function extensionOrigin(key: string) {
 }
 
 /** @internal */
-export const buildImage = Effect.fn("Dev.buildImage")(function*(tag: string, directory: string, file: string) {
+export const buildImage = Effect.fn("Dev.buildImage")(function*(
+  tag: string,
+  directory: string,
+  file: string,
+  target = "build"
+) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const code = yield* spawner.exitCode(ChildProcess.make("docker", [
     "build",
     "--target",
-    "build",
+    target,
     "-t",
     tag,
     "-f",

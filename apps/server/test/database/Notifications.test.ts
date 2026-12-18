@@ -428,7 +428,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       }))
       yield* notify(account, journal, "review", response, undefined, link!.link)
       yield* tick
-      assert.include(telegram[2], "journal · Choose an action")
+      assert.include(telegram[2], "From journal\nChoose an action")
       assert.include(telegram[2], "Save")
       assert.notInclude(telegram[2], "opaque.action")
       assert.strictEqual(

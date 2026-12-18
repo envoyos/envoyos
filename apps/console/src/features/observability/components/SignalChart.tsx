@@ -51,26 +51,36 @@ export function SignalChart({ rows, traces, range, select }: {
   ]
 
   return (
-    <div className="mx-3 mt-4 mb-2 grid gap-3 @min-[720px]:mx-[22px] @min-[860px]:grid-cols-2">
+    <div className="mx-3 mt-4 mb-3 grid gap-3 @min-[720px]:mx-[22px] @min-[860px]:grid-cols-2">
       <section
         aria-label="Signal distribution"
-        className="min-w-0 rounded-lg border border-hairline bg-panel/50 tabular-nums"
+        className="@container min-w-0 rounded-lg border border-hairline bg-panel/50 tabular-nums"
       >
-        <dl className="flex flex-wrap gap-x-5 gap-y-3 px-4 pt-3">
+        <dl className="grid grid-cols-2 gap-3 px-4 pt-3 @min-[390px]:grid-cols-4">
           {stats.map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs text-fg-muted">{label}</dt>
-              <dd className="mt-1 font-mono text-lg font-medium tracking-tight">{value}</dd>
+              <dd className="mt-1 text-base font-medium tracking-tight wrap-anywhere">{value}</dd>
             </div>
           ))}
         </dl>
-        <div className="flex items-center justify-between gap-2 px-4 py-2 text-xs text-fg-muted">
-          <span>
-            {active
-              ? clock(active.start) + " UTC · " + active.count + " records · " + active.errors + " errors" +
-                (active.warnings ? " · " + active.warnings + " warnings" : "")
-              : "Returned records · UTC"}
-          </span>
+        <div className="flex h-14 items-center justify-between gap-2 px-4 text-xs text-fg-muted @min-[460px]:h-10">
+          {active ?
+            (
+              <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+                <time>{clock(active.start)} UTC</time>
+                <span>{active.count} {active.count === 1 ? "record" : "records"}</span>
+                {!!active.errors && (
+                  <span className="text-danger">{active.errors} {active.errors === 1 ? "error" : "errors"}</span>
+                )}
+                {!!active.warnings && (
+                  <span className="text-warning-fg">
+                    {active.warnings} {active.warnings === 1 ? "warning" : "warnings"}
+                  </span>
+                )}
+              </span>
+            ) :
+            <span>Select a time range (UTC)</span>}
           {range && (
             <button
               className="focus-ring rounded-md px-1.5 py-1 shrink-0 text-fg hover:bg-hover active:bg-pressed"
@@ -91,8 +101,8 @@ export function SignalChart({ rows, traces, range, select }: {
                 key={start}
                 disabled={!count}
                 aria-pressed={selected}
-                aria-label={clock(start) + ", " + count + " records, " + errors + " errors, " + warnings +
-                  " warnings UTC"}
+                aria-label={clock(start) + " UTC, " + count + " records, " + errors + " errors, " + warnings +
+                  " warnings"}
                 title={traces && slowest ? "Longest span " + display("durationMs", slowest) : clock(start)}
                 tabIndex={index === buckets.findIndex((item) => item.count > 0) ? 0 : -1}
                 onKeyDown={(event) => {
@@ -114,7 +124,7 @@ export function SignalChart({ rows, traces, range, select }: {
                 onBlur={() => setHover(undefined)}
                 onMouseEnter={() => setHover(index)}
                 onClick={() => select(selected ? undefined : [start, start + width])}
-                className={"focus-ring rounded-t-sm flex flex-1 flex-col justify-end items-center enabled:hover:bg-hover enabled:active:bg-pressed aria-pressed:bg-selected " +
+                className={"focus-ring rounded-t-sm flex flex-1 motion-safe:transition-opacity flex-col justify-end items-center enabled:hover:bg-hover enabled:active:bg-pressed aria-pressed:bg-selected " +
                   (range && !selected ? "opacity-40" : "")}
               >
                 <span

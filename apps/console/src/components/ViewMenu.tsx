@@ -1,15 +1,15 @@
 import { AppLabel } from "@envoyos/react-host/AppLabel"
-import { CircleAlertIcon } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { accountProviders } from "../features/connections/providerName.ts"
 import { providerName } from "../features/intelligence/model/providerName.ts"
 import { useScreen } from "../hooks/useScreen.ts"
+import { humanize } from "../lib/records.ts"
 import { StatusValue } from "./Status.tsx"
 
 export function FilterValue({ label, value }: { label: string; value: string }) {
   const { view } = useScreen()
   if (!value) return null
-  if (label === "Status") return <StatusValue name={value} />
+  if (label === "Status" || label === "Priority" || label === "Level") return <StatusValue name={value} />
   if (label === "Application") return <AppLabel app={value} />
   if (label === "Provider") {
     return (
@@ -25,15 +25,8 @@ export function FilterValue({ label, value }: { label: string; value: string }) 
       </>
     )
   }
-  if (label === "Priority") {
-    return (
-      <>
-        <CircleAlertIcon className={/high|urgent/i.test(value) ? "text-danger" : "text-icon"} />
-        {value}
-      </>
-    )
-  }
-  return <span className="truncate">{value.replaceAll("_", " ")}</span>
+  const category = ["Access", "Risk", "Role", "Kind", "Category", "Audience", "Decision", "Section"].includes(label)
+  return <span className="truncate">{category ? humanize(value) : value}</span>
 }
 
 export function renderFilterValue(label: string, value: string) {

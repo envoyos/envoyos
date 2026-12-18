@@ -10,9 +10,8 @@ import { Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import { appCookie } from "@envoyos/identity/Sessions"
-import { inbox } from "@envoyos/notifications/Schema"
 import { readUncached } from "@envoyos/settings/Settings"
-import { desc, eq } from "drizzle-orm"
+import { desc } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 
@@ -89,20 +88,7 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
       display: { revision: record.revision, values }
     }
     if (actor.kind === "guest") return { ...launch, ...yield* launcher(config, { ...call, actor }) }
-    if (surface === "home") return launch
 
-    // inbox_page bounds the work even on installations with years of history.
-    const items = yield* tx.select({ updated: inbox.updated, read: inbox.read })
-      .from(inbox).where(eq(inbox.owner, actor.id)).orderBy(desc(inbox.updated), desc(inbox.id)).limit(12)
-
-    return {
-      ...launch,
-      summary: {
-        sampledAt: call.now,
-        latestAt: items[0]?.updated ?? null,
-        recent: items.length,
-        unread: items.filter((item) => item.read === null).length
-      }
-    }
+    return launch
   }))
 })

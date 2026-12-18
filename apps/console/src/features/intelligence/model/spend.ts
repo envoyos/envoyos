@@ -6,9 +6,34 @@
 import { budget } from "@envoyos/protocol/AI"
 import { Schema } from "effect"
 
-import type { Entry } from "../../../lib/records.ts"
+import { type Entry, humanize } from "../../../lib/records.ts"
+import { providerName } from "./providerName.ts"
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 })
+
+const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
+
+/** @internal */
+export function spendSummary(amount: number) {
+  return amount > 0 && amount < 10000 ? "Under $0.01" : currency.format(amount / 1_000_000)
+}
+
+/** Summarize the last 30 UTC days without double counting individual requests. @internal */
+export function thirtyDayUsage(rows: ReadonlyArray<Entry>) {
+  const day = 86400000
+  const start = Math.floor(Date.now() / day) - 29
+  const daily = Array.from({ length: 30 }, () => 0)
+  let requests = 0
+  for (const row of rows) {
+    if (typeof row.day !== "number") continue
+    const index = Math.floor(row.day / day) - start
+    if (index < 0 || index >= daily.length) continue
+    daily[index] = daily[index]! + Number(row.cost ?? 0)
+    requests += Number(row.requests ?? 0)
+  }
+  const total = daily.reduce((sum, value) => sum + value, 0)
+  return { daily, requests, spend: spendSummary(total) }
+}
 
 /**
  * Render a ledger amount without rounding away fractional cents.
@@ -126,6 +151,13 @@ export function budgetUsage(policy: Entry, rows: ReadonlyArray<Entry>, now: Date
   }
 }
 
+/** @internal */
+export function usageLabel(dimension: string, value: string) {
+  if (dimension === "provider") return providerName(value)
+  if (dimension === "role") return humanize(value)
+  return value
+}
+
 /**
  * Distinguish a role from an agent or model with the same identifier.
  * @stability unstable
@@ -135,6 +167,6 @@ export function budgetUsage(policy: Entry, rows: ReadonlyArray<Entry>, now: Date
 export function budgetScope(row: Entry) {
   return [
     row.app ?? "All applications",
-    ...dimensions.slice(1).flatMap((key) => row[key] ? [key + " " + String(row[key])] : [])
-  ].join(" · ")
+    ...dimensions.slice(1).flatMap((key) => row[key] ? [key + " " + usageLabel(key, String(row[key]))] : [])
+  ].join(", ")
 }

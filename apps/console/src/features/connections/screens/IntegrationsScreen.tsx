@@ -4,7 +4,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 /** @stability unstable */
 export function IntegrationsScreen() {
   const screen = useScreen()
-  const items = screen.rows.map((item) => ({ ...item, access: item.approval ? "Approval required" : "Granted reads" }))
+  const items = screen.rows.map((item) => ({ ...item, access: item.approval ? "Approval required" : "Read access" }))
 
   return <Collection {...screen} rows={items} />
 }

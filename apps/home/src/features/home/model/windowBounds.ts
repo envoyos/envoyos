@@ -32,7 +32,6 @@ export const decodePlacement = Schema.decodeOption(Schema.fromJsonString(placeme
 const defaults: Record<string, [number, number]> = {
   settings: [720, 544],
   launcher: [660, 448],
-  calendar: [402, 438],
   activity: [556, 520],
   about: [410, 330],
   shortcuts: [480, 408],

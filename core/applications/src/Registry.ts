@@ -214,7 +214,14 @@ export const decide = Effect.fn("Registry.decide")(
         : {})
     })
     if (!simulation) {
-      yield* record(call, row, "access", row.revision, input.operation + " · " + decision.reason, decision.decision)
+      yield* record(
+        call,
+        row,
+        "access",
+        row.revision,
+        input.operation + " (" + decision.reason + ")",
+        decision.decision
+      )
     }
     return decision
   }

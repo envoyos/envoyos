@@ -36,7 +36,7 @@ export const page = `<!doctype html>
   <h2>Replace owner access</h2>
   <p>Old credentials and sessions will stop working on this host.</p>
   <label>New username<input required id="username" autocomplete="username" pattern="[a-zA-Z0-9][a-zA-Z0-9._\\-]{2,31}" title="Use 3 to 32 letters, digits, dots, underscores or hyphens. Start with a letter or digit."></label>
-  <label>New password, 15 to 128 characters<input required minlength="15" maxlength="128" type="password" id="password" autocomplete="new-password"></label>
+  <label>New password, 12 to 128 characters<input required minlength="12" maxlength="128" type="password" id="password" autocomplete="new-password"></label>
   <label>Confirm password<input required type="password" id="confirm" autocomplete="new-password"></label>
   <label><span id="address-label"></span><input required id="address" autocapitalize="none" spellcheck="false"></label>
   <label class="choice"><input type="checkbox" required id="fenced">I stopped the old server and workers, or confirmed they can no longer start.</label>
@@ -85,7 +85,7 @@ function changePoint() {
   node("snapshot").textContent = row.id
   node("apps").replaceChildren(...row.apps.map(app => {
     const item = document.createElement("li")
-    item.textContent = app.slug + (app.version ? " " + app.version : "") + " · " + app.digest
+    item.textContent = app.slug + (app.version ? " " + app.version : "") + " (" + app.digest + ")"
     return item
   }))
   if (!row.apps.length) node("apps").textContent = "No installed apps"
@@ -123,9 +123,9 @@ node("inspect").onsubmit = event => {
     preview = result
     form.hidden = true
     heading.textContent = "Review recovery"
-    node("version").textContent = result.address + " · EnvoyOS " + result.version
+    node("version").textContent = result.address + " runs EnvoyOS " + result.version
     node("address-label").textContent = "Type " + result.address + " to confirm"
-    for (const point of result.points) points.add(new Option(new Date(point.at).toLocaleString() + " · " + point.id.slice(0,12), point.id))
+    for (const point of result.points) points.add(new Option(new Date(point.at).toLocaleString() + " (" + point.id.slice(0,12) + ")", point.id))
     changePoint()
     node("restore").hidden = false
     heading.focus()

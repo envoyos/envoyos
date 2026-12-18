@@ -106,6 +106,11 @@ export const telemetryQueries = {
   "database": metricsProjection("database"),
   "infrastructure": metricsProjection("infrastructure"),
   "errors": Effect.fnUntraced(function*(view, get) {
+    if (view.app) {
+      const failures = yield* tracesProjection({ ...view, page: "traces", mode: "failures" }, get)
+      return failures.map((item) => ({ ...item, section: "Failures" }))
+    }
+
     const [summary, failures, delivery] = yield* Effect.all([
       metricsProjection("errors")(view, get).pipe(Effect.result),
       get.result(tracesAtom(new TraceFilter({ since: view.since, mode: "failures" }))).pipe(Effect.result),
@@ -126,7 +131,27 @@ export const telemetryQueries = {
         : [{ name: "Failed traces", freshness: "unavailable" }]
     ]
   }),
-  "metrics": Effect.fnUntraced(function*({ since }, get) {
+  "metrics": Effect.fnUntraced(function*(view, get) {
+    // Process-wide counters have no application dimension.
+    if (view.app) {
+      const [traces, logs] = yield* Effect.all([
+        tracesProjection({ ...view, page: "traces", mode: "all" }, get).pipe(Effect.result),
+        tracesProjection({ ...view, page: "logs" }, get).pipe(Effect.result)
+      ], { concurrency: 2 })
+      if (traces._tag === "Failure" && logs._tag === "Failure") return yield* Effect.fail(traces.failure)
+
+      const charts = metricCharts(
+        traces._tag === "Success" ? traces.success : [],
+        logs._tag === "Success" ? logs.success : []
+      )
+      return [
+        ...charts,
+        ...(traces._tag === "Failure" ? [{ name: "Traces", freshness: "unavailable" }] : []),
+        ...(logs._tag === "Failure" ? [{ name: "Logs", freshness: "unavailable" }] : [])
+      ]
+    }
+
+    const { since } = view
     const [summary, traces, logs, delivery, workflows] = yield* Effect.all([
       get.result(sampleAtom("overview", since)).pipe(Effect.result),
       get.result(tracesAtom(new TraceFilter({ since, mode: "all" }))).pipe(Effect.result),
@@ -180,7 +205,7 @@ export const telemetryQueries = {
         : provider === "local"
         ? "Local"
         : null
-      cards.push({ name: reader ? reader + " · " + name : name, freshness: "unavailable" })
+      cards.push({ name: reader ? name + " from " + reader : name, freshness: "unavailable" })
       return []
     }
     const charts = metricCharts(records("Traces", traces), records("Logs", logs))

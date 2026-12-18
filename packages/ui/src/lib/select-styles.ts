@@ -16,14 +16,9 @@ export const listPopup = [
   sheetPresentation
 ].join(" ")
 
-/**
- * Selected rows sit on the pressed layer; the highlighted row adds the hover layer on top, as a
- * gradient so it stacks over the pressed colour instead of replacing it. Like a menu, the highlight
- * shows on the row itself rather than gliding between rows.
- */
 export const listItem = [
   "relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] leading-5 font-[450] tracking-normal outline-none select-none pointer-coarse:min-h-11",
-  "data-selected:bg-pressed data-highlighted:bg-[linear-gradient(var(--color-hover),var(--color-hover))]",
+  "data-selected:bg-hover data-highlighted:bg-hover",
   "data-disabled:opacity-40 [&_svg]:shrink-0"
 ].join(" ")
 

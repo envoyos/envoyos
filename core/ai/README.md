@@ -2,7 +2,7 @@
 
 The gateway lets each application ask for a capability by name. Operators can switch models, rotate keys and cap spending without changing application code.
 
-## Example · Give Studio two models and one budget
+## Give Studio two models and one budget
 
 1. In Console, open Intelligence and add a provider connection. Test it before creating a profile.
 2. In Models, create a profile for drafting and another for classification. Pick models that support the capabilities shown for each role.

@@ -5,6 +5,8 @@
  */
 import type { Review } from "@envoyos/protocol/Agent"
 
+import { Readings } from "./Readings.tsx"
+
 function schema(range: typeof Review.Type["schema"]) {
   return range.min === range.max ? String(range.min) : range.min + "–" + range.max
 }
@@ -21,7 +23,7 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
   const removed = plan.previous.filter((permission) => !plan.grants.includes(permission))
   const site = plan.connections === 0
   return (
-    <section aria-label="Installation details" className="grid min-w-0 gap-2">
+    <section aria-label="Installation details" className="grid min-w-0 gap-3 wrap-anywhere">
       <p className="font-medium">{plan.origin}</p>
       <p>
         {plan.route === "managed"
@@ -29,8 +31,7 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
           : "HTTPS verified. This address reaches your EnvoyOS host."}
       </p>
       <p>
-        {plan.freeDiskMiB.toLocaleString()} MiB free on PostgreSQL · {plan.requiredDiskMiB.toLocaleString()}{" "}
-        MiB required
+        {plan.freeDiskMiB.toLocaleString()} MiB free on PostgreSQL, {plan.requiredDiskMiB.toLocaleString()} MiB required
       </p>
       {site ?
         (
@@ -41,17 +42,22 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
         ) :
         (
           <>
-            <p>{plan.cpu} CPU · {plan.memoryMiB} MiB RAM · 128 processes</p>
-            <p>
-              {plan.connections} PostgreSQL connections · {plan.minimumPool} minimum · {plan.recommendedPool}{" "}
-              recommended
-            </p>
+            <Readings
+              items={[
+                ["CPU", plan.cpu],
+                ["Memory", plan.memoryMiB + " MiB"],
+                ["Processes", 128],
+                ["Connections", plan.connections],
+                ["Minimum connections", plan.minimumPool],
+                ["Recommended", plan.recommendedPool]
+              ]}
+            />
             <p>
               {plan.reinstall ? "Reuses the retained database." : "Private app database on shared PostgreSQL."}{" "}
               Uninstall keeps the database. Permanent deletion removes it. External files are separate.
             </p>
             <p>
-              Database schema · {plan.previousSchema && schema(plan.previousSchema) !== schema(plan.schema)
+              Database schema {plan.previousSchema && schema(plan.previousSchema) !== schema(plan.schema)
                 ? schema(plan.previousSchema) + " → " :
                 ""}
               {schema(plan.schema)}
@@ -62,10 +68,18 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
                 and release. External writes cannot be undone.
               </p>
             )}
-            {!!plan.resources.length && <p>App resources · {plan.resources.join(", ")}</p>}
+            {!!plan.resources.length && (
+              <p>
+                <span className="block font-medium">App resources</span>
+                {plan.resources.join(", ")}
+              </p>
+            )}
             <p>{destinations(plan.outbound)}</p>
             {plan.update && destinations(plan.previousOutbound) !== destinations(plan.outbound) && (
-              <p className="text-warning-fg">Previous network access · {destinations(plan.previousOutbound)}</p>
+              <p className="text-warning-fg">
+                <span className="block font-medium">Previous network access</span>
+                {destinations(plan.previousOutbound)}
+              </p>
             )}
             <p>
               Only install code you trust with this app’s data and settings. The signature verifies who signed the
@@ -76,13 +90,17 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
       {plan.update && (
         <div className="grid gap-1 rounded-md bg-field p-3">
           <strong>Changes to approved permissions</strong>
-          <p>Added · {added.join(", ") || "None"}</p>
-          <p>Removed · {removed.join(", ") || "None"}</p>
-          <p>Kept · {plan.previous.filter((item) => plan.grants.includes(item)).join(", ") || "None"}</p>
+          <Readings
+            items={[
+              ["Added", added.join(", ") || "None"],
+              ["Removed", removed.join(", ") || "None"],
+              ["Unchanged", plan.previous.filter((item) => plan.grants.includes(item)).join(", ") || "None"]
+            ]}
+          />
         </div>
       )}
       <details open={!plan.official}>
-        <summary>Signature and image</summary>
+        <summary className="cursor-pointer">Signature and image</summary>
         <div className="grid gap-1 pt-2 font-mono text-xs text-fg-muted">
           <p>Publisher {plan.publisher}</p>
           <p>Release SHA-256 {plan.digest}</p>

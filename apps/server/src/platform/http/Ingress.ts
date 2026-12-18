@@ -40,9 +40,10 @@ export const ingress = (config: ServerConfig) =>
       const workers = yield* Semaphore.make(128)
       const permits = yield* Semaphore.make(concurrency)
       const identify = yield* clientKey
-      const admit = yield* admissionLayer
+      const localDevelopment = config.fixtures && config.domain.endsWith(".localhost")
+      const admit = yield* admissionLayer(localDevelopment)
       // Local demo traffic has its own budget so it cannot exhaust the owner’s write quota.
-      const demos = config.fixtures && config.domain.endsWith(".localhost")
+      const demos = localDevelopment
         ? new Set(fixtureApplications(config.domain).map(({ id }) => id))
         : undefined
 
@@ -120,6 +121,7 @@ export const ingress = (config: ServerConfig) =>
                 status: 204,
                 headers: {
                   "access-control-allow-methods": path === "/public/files" ? "GET, PUT" : "GET, POST",
+                  "access-control-max-age": "600",
                   "access-control-allow-headers":
                     "Content-Type, Authorization, Idempotency-Key, X-CSRF, X-Share, Range, traceparent, b3"
                 }

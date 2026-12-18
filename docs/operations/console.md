@@ -8,7 +8,7 @@ The sidebar opens each section. Use the tabs above the content to switch pages. 
 - **Applications** includes deployments, machines and resources. Select an app for its deployment history, logs, resources, AI usage and settings.
 - **Automations** includes workflows, runs, schedules, queues and events.
 - **Intelligence** opens Providers when the list is empty. Otherwise it opens Usage. In Profiles, search by model ID, app or role. Use Display options to show pricing, token limits, assignments and modes. Open Model access under Profiles and agent runs under Agents. MCP has its own tab.
-- **Data** opens PostgreSQL. Select a managed app to see its database size. Connection counts describe the shared server.
+- **Data** opens PostgreSQL. Select a managed app to see its database size. Connection counts describe the shared server. In **Uploads**, search by file, app or processor. Select **Needs attention** to see retries, failures and rejected jobs.
 - **Connections** includes accounts, app access, operations, requests and webhooks.
 - **Observability** opens Logs. Logs, Traces, Metrics and Errors share the application filter and time range. Filtered metrics omit workspace totals.
 

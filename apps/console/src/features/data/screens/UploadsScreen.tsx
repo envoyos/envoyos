@@ -12,153 +12,173 @@ import {
   CloudUpload,
   FileTextIcon,
   ImageIcon,
+  ListIcon,
   ScanIcon,
+  SearchIcon,
   ShieldCheckIcon
 } from "@envoyos/ui/icons"
+import { SearchField } from "@envoyos/ui/input"
 import { useState } from "react"
+
 import { Inspector } from "../../../components/Inspector.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
 import { display, type Entry, humanize, keyOf, title } from "../../../lib/records.ts"
 
-function Processing({ items }: { items: ReadonlyArray<Entry> }) {
-  const { href } = useScreen()
-  const [attention, setAttention] = useState(false)
-  const issues = items.filter((row) => row.state === "retry" || row.state === "rejected" || row.state === "failed")
-  const visible = attention ? issues : items
-
-  return (
-    <section>
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-medium">
-          <ActivityIcon size={16} className="text-icon" />Processing jobs<span className="text-xs text-fg-muted">
-            {items.length}
-          </span>
-        </h2>
-        {(issues.length > 0 || attention) && (
-          <Button
-            size="sm"
-            variant={attention ? "secondary" : "ghost"}
-            aria-pressed={attention}
-            onClick={() => setAttention(!attention)}
-            className="text-warning-fg"
-          >
-            <CircleAlertIcon />Needs attention ({issues.length})
-          </Button>
-        )}
-      </header>
-      <div className="overflow-auto rounded-xl border border-hairline">
-        {visible.length === 0 ?
-          (
-            <p className="p-4 text-xs text-fg-muted">
-              {attention ? "No jobs need attention." : "No processing jobs yet."}
-            </p>
-          ) :
-          (
-            <table
-              data-stack=""
-              className="text-left whitespace-nowrap w-full text-xs text-fg-muted tabular-nums [&_th]:font-medium [&_th]:px-4 [&_th]:py-2 [&_td]:px-4 [&_td]:py-3"
-            >
-              <thead className="bg-panel">
-                <tr>
-                  <th>Operation</th>
-                  <th>Application</th>
-                  <th>Status</th>
-                  <th>Input</th>
-                  <th>Attempts</th>
-                  <th>Updated</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((row) => {
-                  const Icon = row.kind === "ocr"
-                    ? ScanIcon
-                    : row.kind === "thumbnail"
-                    ? ImageIcon
-                    : row.kind === "scan"
-                    ? ShieldCheckIcon
-                    : FileTextIcon
-                  return (
-                    <tr key={keyOf(row)} className="relative border-t border-hairline hover:bg-hover">
-                      <td>
-                        <a
-                          href={href("uploads", keyOf(row))}
-                          className="focus-ring flex items-center gap-3 after:absolute after:inset-0"
-                        >
-                          <Icon size={17} className="text-icon" />
-                          <span className="grid gap-0.5">
-                            <span className="text-[13px] font-medium text-fg">
-                              {row.kind === "ocr" ? "OCR" : row.kind === "pdf" ? "PDF rendering" : humanize(title(row))}
-                            </span>
-                            <span>{String(row.implementation)} v{String(row.version)}</span>
-                          </span>
-                        </a>
-                      </td>
-                      <td data-label="Application">
-                        <AppLabel app={String(row.app)} />
-                      </td>
-                      <td data-label="Status">
-                        <Status row={row} />
-                      </td>
-                      <td data-label="Input">{bytes(Number(row.bytes))}</td>
-                      <td data-label="Attempts">{String(row.attempts)}</td>
-                      <td data-label="Updated">{display("updated", row.updated ?? row.created)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          )}
-      </div>
-      {items.length === 100 && <p className="mt-2 text-xs text-fg-muted">Showing the latest 100 jobs.</p>}
-    </section>
-  )
+function activity(row: Entry) {
+  const transfer = row.section !== "Processing"
+  const name = transfer
+    ? title(row)
+    : row.kind === "ocr"
+    ? "OCR"
+    : row.kind === "pdf"
+    ? "PDF rendering"
+    : humanize(title(row))
+  const Icon = transfer
+    ? CloudUpload
+    : row.kind === "ocr"
+    ? ScanIcon
+    : row.kind === "thumbnail"
+    ? ImageIcon
+    : row.kind === "scan"
+    ? ShieldCheckIcon
+    : FileTextIcon
+  const attention = !transfer && (row.state === "retry" || row.state === "rejected" || row.state === "failed")
+  const detail = transfer ? "File upload" : String(row.implementation) + " v" + String(row.version)
+  return { row, name, Icon, transfer, attention, detail }
 }
 
 /** @internal */
 export function UploadsScreen() {
   const screen = useScreen()
+  const [filter, setFilter] = useState("All")
+  const [search, setSearch] = useState("")
   const { selected, rows, href } = screen
   if (selected) return <Inspector key={screen.view.id} fullPage {...screen} row={selected} />
 
-  const transfers = rows.filter((row) => row.section !== "Processing")
-  const jobs = rows.filter((row) => row.section === "Processing")
-  const reserved = transfers.reduce((sum, row) => sum + Number(row.bytes), 0)
+  const query = search.trim().toLowerCase()
+  const items = rows.map(activity)
+  const matches = items.filter(({ row, name, detail }) =>
+    !query || [name, detail, row.app, row.state, row.kind].join(" ").toLowerCase().includes(query)
+  )
+  const transfers = matches.filter((item) => item.transfer)
+  const jobs = matches.filter((item) => !item.transfer)
+  const reserved = transfers.reduce((sum, { row }) => sum + Number(row.bytes), 0)
+  const filters = [
+    { name: "All", Icon: ListIcon, items: matches, empty: "No uploads yet." },
+    { name: "Transfers", Icon: CloudUpload, items: transfers, empty: "No pending transfers." },
+    { name: "Processing", Icon: ActivityIcon, items: jobs, empty: "No processing jobs yet." },
+    {
+      name: "Needs attention",
+      Icon: CircleAlertIcon,
+      items: jobs.filter((item) => item.attention),
+      empty: "No jobs need attention."
+    }
+  ]
+  const active = filters.find(({ name }) => filter === name) ?? filters[0]
+  const transferCount = items.filter((item) => item.transfer).length
 
   return (
-    <div className="grid gap-6 px-3 py-4 @min-[720px]:px-[22px]">
-      <section>
-        <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 font-medium">
-            <CloudUpload size={16} className="text-icon" />Pending transfers<span className="text-xs text-fg-muted">
-              {transfers.length}
-            </span>
-          </h2>
-          {reserved > 0 && <span className="text-xs text-fg-muted">{bytes(reserved)} reserved</span>}
-        </header>
-        <div className="divide-y divide-hairline overflow-hidden rounded-xl border border-hairline">
-          {!transfers.length && <p className="p-4 text-xs text-fg-muted">No pending transfers.</p>}
-          {transfers.map((row) => (
-            <a
-              key={keyOf(row)}
-              href={href("uploads", keyOf(row))}
-              className="focus-ring grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 text-xs text-fg-muted hover:bg-hover @min-[680px]:grid-cols-[minmax(0,1.4fr)_1fr_1fr_1fr_auto]"
+    <section aria-label="Upload activity" className="grid min-w-0 gap-3 px-3 py-4 @min-[720px]:px-[22px]">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label="Filter uploads"
+          className="grid w-full grid-cols-[1fr_auto] gap-1 @min-[540px]:flex @min-[540px]:w-auto @min-[540px]:flex-wrap"
+        >
+          {filters.map(({ name, Icon, items }) => (
+            <Button
+              key={name}
+              size="md"
+              variant="ghost"
+              aria-pressed={filter === name}
+              onClick={() => setFilter(name)}
+              className="justify-start text-fg-muted pointer-coarse:h-11 @max-[360px]:px-1.5 @max-[360px]:[&_svg]:hidden aria-pressed:bg-selected aria-pressed:text-ink"
             >
-              <span className="grid min-w-0 gap-1">
-                <span className="truncate text-[13px] font-medium text-fg">{title(row)}</span>
-                <AppLabel app={String(row.app)} />
-              </span>
-              <Status row={row} />
-              <span className="tabular-nums">{bytes(Number(row.bytes))}</span>
-              <span>Expires {display("expires", row.expires)}</span>
-              <ChevronRightIcon size={15} className="hidden @min-[680px]:block" />
-            </a>
+              <Icon className={name === "Needs attention" && items.length ? "text-warning-fg" : ""} />
+              {name}
+              <span className="text-xs text-fg-muted tabular-nums">{items.length}</span>
+            </Button>
           ))}
         </div>
-        {transfers.length === 100 && <p className="mt-2 text-xs text-fg-muted">Showing the latest 100 transfers.</p>}
-      </section>
-      <Processing items={jobs} />
-    </div>
+        <SearchField
+          className="w-full @min-[840px]:w-60"
+          value={search}
+          onValueChange={setSearch}
+          aria-label="Search uploads"
+          placeholder="Search uploads"
+        />
+      </header>
+      <div className="min-w-0 overflow-hidden rounded-xl border border-hairline">
+        {active.items.length > 0 ?
+          (
+            <ul className="divide-y divide-hairline text-xs text-fg-muted tabular-nums @min-[840px]:[--columns:minmax(0,2fr)_minmax(0,1fr)_minmax(7rem,1fr)_6rem_10rem_1rem]">
+              <li
+                aria-hidden="true"
+                className="hidden grid-cols-(--columns) gap-4 bg-panel px-4 py-2 font-medium @min-[840px]:grid"
+              >
+                <span>File or operation</span>
+                <span>Application</span>
+                <span>Status</span>
+                <span className="text-end">Size</span>
+                <span className="text-end">Updated</span>
+              </li>
+              {active.items.map(({ row, name, detail, Icon, transfer, attention }) => (
+                <li key={keyOf(row)}>
+                  <a
+                    href={href("uploads", keyOf(row))}
+                    className="focus-ring grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3 hover:bg-hover focus-visible:-outline-offset-2 @min-[840px]:grid-cols-(--columns) @min-[840px]:gap-4 @min-[840px]:px-4"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={"grid size-9 shrink-0 place-items-center rounded-lg " + (transfer
+                          ? "bg-accent-solid/10 text-accent"
+                          : attention
+                          ? "bg-warning-solid/10 text-warning-fg"
+                          : "bg-field text-icon")}
+                      >
+                        <Icon size={18} />
+                      </span>
+                      <span className="grid min-w-0 gap-0.5">
+                        <span className="truncate text-[13px] font-medium text-fg">{name}</span>
+                        <span className="wrap-anywhere">
+                          {transfer ? "Expires " + display("expires", row.expires) : detail}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="min-w-0 max-w-32 justify-self-end truncate @min-[840px]:max-w-full @min-[840px]:justify-self-start">
+                      <AppLabel app={String(row.app)} />
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <Status row={row} />
+                      {Number(row.attempts) > 1 && <span>{String(row.attempts)} attempts</span>}
+                    </span>
+                    <span className="text-end">{bytes(Number(row.bytes))}</span>
+                    <span className="col-span-full @min-[840px]:col-span-1 @min-[840px]:text-end">
+                      <span className="sr-only">{transfer ? "Created " : "Updated "}</span>
+                      {display("updated", row.updated ?? row.created)}
+                    </span>
+                    <ChevronRightIcon size={15} className="hidden text-icon rtl:rotate-180 @min-[840px]:block" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) :
+          (
+            <div role="status" className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+              {query ? <SearchIcon size={20} className="text-icon" /> : <active.Icon size={20} className="text-icon" />}
+              <p className="font-medium">
+                {query ? "No matching uploads." : active.empty}
+              </p>
+            </div>
+          )}
+      </div>
+      {transfers.length > 1 && reserved > 0 && (filter === "All" || filter === "Transfers") && (
+        <p className="text-xs text-fg-muted">{bytes(reserved)} reserved for pending uploads</p>
+      )}
+      {transferCount === 100 && <p className="text-xs text-fg-muted">Showing the latest 100 transfers.</p>}
+      {items.length - transferCount === 100 && <p className="text-xs text-fg-muted">Showing the latest 100 jobs.</p>}
+    </section>
   )
 }

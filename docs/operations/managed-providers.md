@@ -4,21 +4,28 @@ Open **Settings** in Console. The applied revision comes from the host. Editing 
 
 The agent keeps checking for requests every two seconds and sends a heartbeat even when the refresh interval is longer. After a disconnect, check the receipt and applied revision before retrying. A failed readiness check restores the previous configuration. If power fails before the agent records success, it restores the last working file on startup. A recorded change is never submitted again by recovery.
 
-**Revision history** lists the last 30 successful changes. Restoring the previous revision creates a new revision. The encrypted file keeps one previous snapshot, including replaced secrets. If the active file changes outside Console, review the restoration to discard external edits. If the server cannot start, recover the matching [encrypted kit](installation.md) offline. Never edit the files in `state` manually. See the [settings inventory](settings-inventory.md) for boot and recovery inputs.
+Open **Services** and expand **Recent activity** under a provider to see recent tests and changes, including failures. **Revision history** lists the last 30 successful changes. Restoring the previous revision creates a new revision. The encrypted file keeps one previous snapshot, including replaced secrets. If the active file changes outside Console, review the restoration to discard external edits. If the server cannot start, recover the matching [encrypted kit](installation.md) offline. Never edit the files in `state` manually. See the [settings inventory](settings-inventory.md) for boot and recovery inputs.
 
-## Provider credentials
+## Shared services
 
-Open **Settings → Provider credentials** in Console on a host with the agent enabled. Sign in again if prompted. **Deployment defaults** means the server reads the deployment environment. Check Infrastructure to see whether a service is available.
+Open **Services** in Console. A fresh installation uses PostgreSQL, a persistent local file volume, Inbox, in-memory caching and local diagnostics. Check the recorded status and last successful read, see which active apps have relevant grants, and follow the usage links. **Check again** repeats the inventory reads. Configuration checks do not send messages or prompt a model.
 
-**Test only** checks the values you submit and leaves the deployment unchanged. Leave a saved secret blank to keep it. Enter a replacement to rotate it. The review lists each choice without showing secret values. **Approve restart and apply** repeats the checks, saves encrypted settings, restarts the server and waits for readiness. An R2 change also updates the storage origin allowed by Share. If a restart or edge update fails, the agent restores the previous settings and retries startup. A change interrupted before completion rolls back when the agent resumes.
+**Provider credentials** requires the host agent. Leave saved secrets blank to keep them. **Test only** probes the proposed connection without saving it. **Review change** lists the keys being replaced. Approve the server restart with a recent sign-in. The agent repeats the checks, writes an encrypted revision and checks readiness. On failure it restores the previous settings. The revision history and host activity omit credentials.
 
-- **Cloudflare R2** requires an account ID, private bucket and read/write keys. The check lists a prefix. Verify an upload and download before retiring old keys. Rotation keeps the same account and bucket. Configure browser CORS separately. Configure the [backup reader](installation.md#automatic-backups) separately. Saving the provider alone leaves external files uncovered.
-- **Telegram** checks the bot with `getMe`. Saving generates a webhook secret and the server registers the webhook in the background. Use a bot dedicated to this deployment. Check that a message arrives.
-- **Axiom** requires a region, three OTLP datasets, a read token for logs and traces and an ingest token. The probe queries both readable datasets and submits empty OTLP batches. The server sends telemetry directly to Axiom. Check for new records after saving. Separate error reporting retains its original region.
+### Files and backup destinations
 
-**Disable** masks the deployment settings for that provider. **Use defaults** removes the override. Both restart the server. Neither deletes remote files, revokes keys or removes a Telegram webhook. Manage other S3 backends and Grafana through deployment configuration.
+Choose Cloudflare R2 and enter the account ID, or choose Amazon S3 and enter the region. Supply a private bucket, access key ID and secret. Allow list, read, write and delete under the indicated prefix. EnvoyOS builds the HTTPS endpoint and verifies a temporary object by checksum, then checks that deletion worked. Configure browser CORS for file transfers. The edge reloads the Share policy when file storage changes.
 
-Save a new recovery kit after a change. Keep the kit and the matching vault together. After verifying the new credentials, revoke the old ones at the provider. Local rollback cannot revive revoked keys or undo remote changes.
+- **File storage** uses `primary/`. Saving leaves local files in place. Open **Storage** to move them. Verify an upload and download before retiring old keys. Rotate keys on the same bucket. Move back to disk and release or wait out retained rollback copies before disconnecting. Disconnect leaves remote contents in place.
+- **Backup destination** uses `recovery/` in a separate bucket with independent keys. The requested retention is 1–3650 days. This saves a verified destination for replication. It does not start replication, expire archives or replace an existing backup writer. Check **Backups** for actual recovery evidence. Keep a separate copy of local files and configure the [backup reader](installation.md#automatic-backups) for external files.
+
+### Other connections
+
+- **Telegram** checks the bot identity. Use a dedicated bot. After saving, open **Notifications** to check the webhook and link the intended chat. Inbox works without a bot.
+- **Axiom** checks synthetic events across three datasets. See [cache and telemetry](request-settings.md) for read permissions, delivery limits and private Valkey.
+- **Model access** guides you through providers, profiles, app grants and spending limits. Review usage before authorizing a paid probe.
+
+**Disable** masks the deployment settings for a provider. **Use defaults** removes the override where applicable. Neither action revokes keys at a provider. Local diagnostics and Inbox remain available. Save a new recovery kit after changes. Keep it with the matching vault. Verify new keys before revoking old ones. Restoring a revision cannot undo external changes.
 
 ## Verify restored files
 

@@ -56,3 +56,13 @@ export const pins = storage.table("recovery_pins", {
   id: uuid().primaryKey(),
   expiresAt: epochMillis("expires_at").notNull()
 })
+
+/** @internal */
+export const placement = storage.table("placement", {
+  id: text().primaryKey(),
+  destination: text({ enum: ["local", "primary"] }).notNull(),
+  state: text({ enum: ["moving", "failed", "ready"] }).notNull(),
+  revision: uuid().notNull(),
+  blockedUntil: epochMillis("blocked_until"),
+  reason: text()
+})

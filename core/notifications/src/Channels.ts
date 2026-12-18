@@ -10,11 +10,12 @@ import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { registration } from "@envoyos/protocol/Notifications"
-import { and, eq, gt, isNull, lt } from "drizzle-orm"
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomInt, randomUUID } from "node:crypto"
 
 import { channels, telegramCodes, telegramLinks } from "./Schema.ts"
+import { currentBot } from "./TelegramLinks.ts"
 import { deliver } from "./Transport.ts"
 
 /**
@@ -43,7 +44,10 @@ export const list = Effect.fn("Notifications.channels")(function*(owner: string)
     origin: channels.origin,
     device: channels.device,
     created: channels.created,
-    verified: channels.verified,
+    verified: sql<
+      number | null
+    >`case when ${channels.kind} = 'telegram' and not (${yield* currentBot}) then null else ${channels.verified} end`
+      .mapWith(channels.verified),
     disabled: channels.disabled
   }).from(channels).where(eq(channels.owner, owner)).orderBy(channels.created)
 })

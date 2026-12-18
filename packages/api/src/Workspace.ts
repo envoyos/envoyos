@@ -123,7 +123,14 @@ export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
   HttpApiEndpoint.get("infrastructure", "/system/infrastructure/providers", {
     error,
     success: Schema.Array(
-      Schema.Struct({ name: Schema.String, provider: Schema.String, status: Schema.String, detail: Schema.String })
+      Schema.Struct({
+        name: Schema.String,
+        provider: Schema.String,
+        status: Schema.String,
+        detail: Schema.String,
+        apps: Schema.Array(Schema.String),
+        lastSuccess: Schema.NullOr(Schema.Int)
+      })
     )
   }),
   HttpApiEndpoint.get("workloads", "/system/workloads", {

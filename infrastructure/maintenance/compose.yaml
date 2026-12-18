@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
     depends_on: {migrate: {condition: service_completed_successfully}}
     networks: {private: {}, providers: {}, application: {aliases: [envoyos-private-api]}}
-    volumes: [runtime:/keys/server:ro, reports:/run/backup-reports/core:ro, evidence:/run/backup-reports/core-kit:ro, requests:/exchange/in, receipts:/exchange/out:ro, providers_config:/providers:ro]
+    volumes: [files:/files, runtime:/keys/server:ro, reports:/run/backup-reports/core:ro, evidence:/run/backup-reports/core-kit:ro, requests:/exchange/in, receipts:/exchange/out:ro, providers_config:/providers:ro]
     environment:
       <<: *site
       ENVIRONMENT: production
@@ -67,6 +67,7 @@ services:
       BACKUP_REPORTS: core
       OS_AGENT_DIR: /exchange
       OS_PROVIDER_DIR: /providers
+      STORAGE_DIRECTORY: /files
       STORAGE_PROVIDER:
       STORAGE_ACCESS_KEY_ID:
       STORAGE_SECRET_ACCESS_KEY:
@@ -173,6 +174,7 @@ networks:
   providers: {}
   archive: {}
 volumes:
+  files: {}
   agent: {}
   evidence: {}
   providers_config: {}

@@ -22,6 +22,7 @@ import { collect as collectRecovery } from "@envoyos/recovery/Health"
 import { admit } from "@envoyos/recovery/restore/Isolation"
 import { pendingBatch } from "@envoyos/search/External"
 import { expireShares } from "@envoyos/sharing/Retention"
+import { moveBatch } from "@envoyos/storage/maintenance/Placement"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import type { PollOperation } from "@envoyos/telemetry/Telemetry"
@@ -113,6 +114,9 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
         yield* poll("Recovery.reports", alertRecovery, 60000)
       }
       yield* poll("Automations.tick", automations, settings.schedulerPollMs, hints.automations)
+      if (yield* Config.String("STORAGE_DIRECTORY").pipe(Config.withDefault(""))) {
+        yield* poll("Storage.move", moveBatch, 5000)
+      }
       yield* poll("Sharing.expire", expireShares, 3600000)
       yield* poll("Workflows.expire", expireSteps, 3600000)
       yield* poll("Workloads.expire", expireAttempts, settings.maintenancePollMs)

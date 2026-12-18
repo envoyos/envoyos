@@ -13,12 +13,12 @@ import { preferences } from "@envoyos/notifications/Schema"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { eq } from "drizzle-orm"
-import { Config, Effect } from "effect"
-import { HttpServerRequest } from "effect/http"
+import { Clock, Config, Effect } from "effect"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { session } from "../identity/BrowserSession.ts"
-import { failure, owner } from "../system/Access.ts"
+import { access, failure, owner } from "../system/Access.ts"
 
 const transact =
   (apps: ReadonlyArray<string>, app: string) =>
@@ -58,15 +58,21 @@ export const notifications = (apps: ReadonlyArray<string>) => {
         ),
       save: ({ payload }) => write((call, id) => save(call.tx, id, payload)),
       channels: () => authorized(Channels.list),
-      telegramInvite: () =>
-        write((call, id) =>
-          call.actor?.kind === "owner" && call.actor.fresh
-            ? Pairing.invite(id).pipe(
-              Effect.provide(TelegramConfig.layer),
-              Effect.flatMap((link) => link ? Effect.succeed(link) : denied)
-            )
-            : denied
-        ),
+      telegramCheck: () => authorized((id) => Effect.gen(function*() {
+        const state = yield* Pairing.check(yield* Pairing.linked(id))
+
+        return { state, checkedAt: yield* Clock.currentTimeMillis }
+      })),
+      telegramInvite: () => access(apps, "system")((actor) =>
+        Effect.gen(function*() {
+          if (!actor.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "Forbidden" }, { status: 403 })
+
+          const state = yield* Pairing.check(undefined)
+          if (state !== "unlinked") return yield* Effect.fail("Telegram unavailable")
+          const link = yield* Pairing.invite(actor.id)
+          return link ?? (yield* Effect.fail("Telegram unavailable"))
+        }).pipe(Effect.provide(TelegramConfig.layer))
+      ),
       register: ({ payload }) => write((call) => Channels.register(call, payload, call.origin)),
       verify: ({ params, payload }) => write((call) => Channels.verify(call, params.id, payload.code)),
       disable: ({ params }) => write((call) => Channels.disable(call, params.id))

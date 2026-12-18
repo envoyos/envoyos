@@ -10,6 +10,7 @@ import { Effect, Schema } from "effect"
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 
 import { homeApps } from "../../src/modules/system/Dashboard.ts"
+import { serviceUsage } from "../../src/modules/workspace/ServiceUsage.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseConfiguration } from "./HostConfiguration.ts"
 import { exerciseSession } from "./InstalledSession.ts"
@@ -237,9 +238,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         const moved = yield* install({ ...tasks("1.1.0"), origin: "https://todo.os.localhost" })
         assert.strictEqual(moved.id, second.id)
         yield* Effect.flip(transaction((call) => requireCredential(call, second.id, second.credential)))
+        const before = yield* serviceUsage(false)
+        assert.deepStrictEqual(before.dependents("Models"), ["journal", "tasks"])
+        assert.deepStrictEqual(before.dependents("Object storage"), [])
         const edited = yield* transaction((call) =>
           change(call, moved.id, { action: "grants", revision: 2, grants: ["entries.read", "entries.write"] })
         )
+        const after = yield* serviceUsage(false)
+        assert.deepStrictEqual(after.dependents("Models"), ["journal"])
+        assert.deepStrictEqual(after.dependents("Inbox"), ["journal"])
         assert.strictEqual(edited.origin, "https://todo.os.localhost")
         const decision = yield* transaction((call) =>
           decide(call, edited, { operation: "entries.write", resource: "entry" }, true)

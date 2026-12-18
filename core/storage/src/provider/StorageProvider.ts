@@ -21,6 +21,7 @@ import { Readable } from "node:stream"
 import { processingLimit } from "../Contract.ts"
 import { invalid, ProviderError, providerError, removed, send } from "./Errors.ts"
 import { filesystemArchive } from "./FilesystemArchive.ts"
+import { localFiles } from "./LocalFiles.ts"
 import { locations, type Resolve } from "./Locations.ts"
 import { attachment, expiry, multipart } from "./Multipart.ts"
 import { productObjects, UploadScanner } from "./ProductObjects.ts"
@@ -48,7 +49,10 @@ const make = Effect.gen(function*() {
     : undefined
   const archive = filesystem ? yield* filesystemArchive : undefined
   const live = entries.filter((entry) => entry.id !== "recovery")
-  const primary = live[0]?.id ?? "primary"
+  const root = yield* Config.String("STORAGE_DIRECTORY").pipe(Config.withDefault(""))
+  const local = root ? yield* localFiles(root) : undefined
+  if (local && live.some((entry) => entry.id === "local")) return yield* invalid
+  const primary = local ? "local" : live[0]?.id ?? "primary"
 
   const resolve: Resolve = (id, key) => {
     const entry = entries.find((value) => value.id === id)
@@ -65,6 +69,7 @@ const make = Effect.gen(function*() {
   const uploads = multipart(resolve)
 
   const put = Effect.fn("Storage.put")(function*(id: string, key: string, bytes: Uint8Array, contentType?: string) {
+    if (local && id === "local") return yield* local.publish(key, Stream.succeed(bytes), contentType)
     if (archive && id === "recovery") return yield* archive.publish(key, Stream.succeed(bytes))
 
     const { s3, bucket, prefix } = yield* resolve(id, key)
@@ -80,6 +85,7 @@ const make = Effect.gen(function*() {
   })
 
   const head = Effect.fn("Storage.head")(function*(id: string, key: string) {
+    if (local && id === "local") return yield* local.head(key)
     if (archive && id === "recovery") return yield* archive.head(key)
 
     const { s3, bucket, prefix } = yield* resolve(id, key)
@@ -112,11 +118,15 @@ const make = Effect.gen(function*() {
   })
 
   const stream = (id: string, key: string, range?: Range) =>
-    archive && id === "recovery" ? archive.read(key, range) : Stream.unwrap(
-      body(id, key, range).pipe(
-        Effect.map((source) => Stream.fromAsyncIterable<Uint8Array, ProviderError>(source, providerError))
+    local && id === "local" ?
+      local.read(key, range) :
+      archive && id === "recovery" ?
+      archive.read(key, range) :
+      Stream.unwrap(
+        body(id, key, range).pipe(
+          Effect.map((source) => Stream.fromAsyncIterable<Uint8Array, ProviderError>(source, providerError))
+        )
       )
-    )
 
   const read = Effect.fn("Storage.read")(function*(id: string, key: string, range?: Range) {
     const { size } = yield* head(id, key)
@@ -153,6 +163,7 @@ const make = Effect.gen(function*() {
 
   const copy = Effect.fn("Storage.copy")(
     function*(from: string, key: string, to: string, target: string, size: number, contentType?: string) {
+      if (local && to === "local") return yield* local.publish(target, stream(from, key), contentType)
       if (archive && to === "recovery") return yield* archive.publish(target, stream(from, key))
 
       const { s3, bucket, prefix } = yield* resolve(to, target)
@@ -214,6 +225,7 @@ const make = Effect.gen(function*() {
   )
 
   const remove = Effect.fn("Storage.remove")(function*(id: string, key: string) {
+    if (local && id === "local") return yield* local.remove(key)
     const { s3, bucket, prefix } = yield* resolve(id, key)
     const command = new DeleteObjectCommand({ Bucket: bucket, Key: prefix + key })
 
@@ -221,6 +233,7 @@ const make = Effect.gen(function*() {
   })
 
   const list = Effect.fn("Storage.list")(function*(id: string, path: string, cursor?: string) {
+    if (local && id === "local") return yield* local.list(path)
     const { s3, bucket, prefix } = yield* resolve(id, path)
     const command = new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix + path, ContinuationToken: cursor })
     const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
@@ -246,6 +259,7 @@ const make = Effect.gen(function*() {
   })
 
   const signWrite = Effect.fn("Storage.signWrite")(function*(id: string, key: string, size: number) {
+    if (local && id === "local") return yield* local.sign(key, size)
     const { bucket, prefix, signer } = yield* resolve(id, key)
     const command = new PutObjectCommand({ Bucket: bucket, Key: prefix + key, ContentLength: size })
 
@@ -255,6 +269,7 @@ const make = Effect.gen(function*() {
   })
 
   const signRead = Effect.fnUntraced(function*(id: string, key: string, name: string) {
+    if (local && id === "local") return yield* local.sign(key, name)
     const { bucket, prefix, signer } = yield* resolve(id, key)
     const filename = name.replace(/[^a-zA-Z0-9_. -]/g, "_").slice(0, 150) || "download"
     const command = new GetObjectCommand({
@@ -268,7 +283,7 @@ const make = Effect.gen(function*() {
   })
 
   return {
-    product: (app: string) => productObjects(resolve, primary, app, scan),
+    product: (app: string) => local ? local.product(app, scan) : productObjects(resolve, primary, app, scan),
     primary,
     isolatedBucket: (id: string) => {
       if (archive && id === "recovery") return true
@@ -280,8 +295,9 @@ const make = Effect.gen(function*() {
           entry.id !== id && entry.endpoint === selected.endpoint && entry.bucket === selected.bucket
         )
     },
-    locations: live.map((entry) => entry.id),
-    origins: [...new Set(live.map((entry) => entry.origin))],
+    local,
+    locations: [...local ? ["local"] : [], ...live.map((entry) => entry.id)],
+    origins: [...new Set([...local ? [local.origin] : [], ...live.map((entry) => entry.origin)])],
     put,
     head,
     read,
@@ -291,7 +307,22 @@ const make = Effect.gen(function*() {
     list,
     signWrite,
     signRead,
-    ...uploads
+    initiate: (id: string, key: string, type?: string) =>
+      local && id === "local" ? local.initiate(key) : uploads.initiate(id, key, type),
+    signPart: (id: string, key: string, uploadId: string, number: number, size: number) =>
+      local && id === "local"
+        ? local.signPart(key, uploadId, number, size) :
+        uploads.signPart(id, key, uploadId, number, size),
+    parts: (id: string, key: string, uploadId: string) =>
+      local && id === "local" ? local.parts(key, uploadId) : uploads.parts(id, key, uploadId),
+    complete: (id: string, key: string, uploadId: string, receipts: ReadonlyArray<{ number: number; etag: string }>) =>
+      local && id === "local"
+        ? local.complete(key, uploadId, receipts) :
+        uploads.complete(id, key, uploadId, receipts),
+    abort: (id: string, key: string, uploadId: string) =>
+      local && id === "local" ? local.abort(uploadId) : uploads.abort(id, key, uploadId),
+    pending: (id: string, prefix: string, cursor?: string) =>
+      local && id === "local" ? local.pending(prefix) : uploads.pending(id, prefix, cursor)
   }
 })
 

@@ -3,32 +3,46 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Agent } from "@envoyos/protocol/Agent"
 import type { HostProviders, ProviderRequest } from "@envoyos/protocol/HostProviders"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { NativeSelect } from "@envoyos/ui/native-select"
 import { useState } from "react"
+
+import type { Entry } from "../../../lib/records.ts"
 
 type Provider = typeof ProviderRequest.Type["provider"]
 type Props = {
   status: typeof HostProviders.Type
+  history: typeof Agent.Type["history"]
+  rows: ReadonlyArray<Entry>
   disabled: boolean
   send: (request: typeof ProviderRequest.Type) => void
 }
+const bucketFields = [
+  ["bucket", "Bucket", false],
+  ["access", "Access key ID", true],
+  ["secret", "Secret access key", true]
+] as const
+
 const choices: ReadonlyArray<
   { id: Provider; name: string; hint: string; inputs: ReadonlyArray<readonly [string, string, boolean]> }
 > = [
   {
     id: "r2",
-    name: "Cloudflare R2",
+    name: "File storage",
     hint:
-      "Use a private bucket with read and write access. The test lists a prefix. Rotate keys for the same account and bucket to preserve access to files.",
-    inputs: [
-      ["account", "Cloudflare account ID", false],
-      ["bucket", "Bucket", false],
-      ["access", "Access key ID", true],
-      ["secret", "Secret access key", true]
-    ]
+      "Use a private bucket. Allow list, read, write and delete under primary/. After saving, move files from Storage.",
+    inputs: bucketFields
+  },
+  {
+    id: "backup",
+    name: "Backup destination",
+    hint:
+      "Use another private bucket and separate keys for recovery/. This checks and saves the destination. No backups are sent yet.",
+    inputs: bucketFields
   },
   {
     id: "telegram",
@@ -41,7 +55,7 @@ const choices: ReadonlyArray<
     id: "axiom",
     name: "Axiom",
     hint:
-      "The server queries logs and traces and sends empty batches to all three datasets. Saving sends telemetry directly to Axiom.",
+      "The server sends synthetic records to all three datasets and reads the log and trace back. Saving sends telemetry directly to Axiom.",
     inputs: [
       ["logs", "Logs dataset", false],
       ["traces", "Traces dataset", false],
@@ -54,61 +68,97 @@ const choices: ReadonlyArray<
 const modes = { environment: "Deployment defaults", managed: "Managed in Console", disabled: "Off" }
 
 /** @internal */
-export function ProviderSettings({ status, send, disabled }: Props) {
+export function ProviderSettings({ status, send, disabled, rows, history }: Props) {
   const [edit, select] = useState<
     { choice: typeof choices[number]; mode: "apply" | "disable" | "environment"; revision: number }
   >()
+  const selected = edit?.choice.id
+  const target = selected === "backup" ? status.archive : selected === "r2" ? status.files : undefined
+  const [amazon, setAmazon] = useState(false)
+  const service = { r2: "Object storage", backup: "Backups", telegram: "Telegram", axiom: "Observability" }
+  const apps = selected && rows.find((row) => row.name === service[selected])?.apps
   return (
-    <details className="border-t pt-3">
-      <summary>Provider credentials</summary>
+    <section className="border-t pt-3">
+      <h3 className="font-medium">Provider credentials</h3>
       <p className="my-2 text-xs text-fg-muted">
         Saving restarts the server. After a successful change, save a fresh recovery kit before revoking the old
         credentials.
       </p>
-      {choices.map((choice) => (
-        <div key={choice.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-          <div>
-            {choice.name} · {modes[status[choice.id]]}
-            {status.credentials && (
-              <p className="text-xs text-fg-muted">
-                {status.credentials[choice.id].configured ? "Configured" : "No saved credentials"}
-                {!!status.credentials[choice.id].changedAt &&
-                  " · Changed " + new Date(status.credentials[choice.id].changedAt).toLocaleString()}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {status[choice.id] !== "environment" && (
+      {choices.map((choice) => {
+        const id = choice.id
+        const saved = status.credentials?.[id]
+        const destination = id === "backup" ? status.archive : id === "r2" ? status.files : undefined
+        const prefix = "configuration " + id + " "
+        const receipts = history.filter((row) => row.action.startsWith(prefix))
+        const last = receipts.find((row) => row.phase === "complete" && / (apply|test)$/.test(row.action))
+        return (
+          <div key={id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <div className="min-w-0 grid gap-1 wrap-anywhere">
+              <span>{choice.name} · {saved?.configured ? modes[status[id] ?? "disabled"] : "Off"}</span>
+              {destination && (
+                <p className="text-xs text-fg-muted">
+                  {destination.endpoint} · {destination.bucket}/{destination.prefix}
+                  {destination.retentionDays &&
+                    " · " + destination.retentionDays + " days requested · replication pending"}
+                </p>
+              )}
+              {last && (
+                <p className="text-xs text-fg-muted">
+                  Last successful {last.action.endsWith("test") ? "test" : "save"} ·{" "}
+                  {new Date(last.at).toLocaleString()}
+                </p>
+              )}
+              {receipts[0]?.phase === "failed" && <p className="text-xs text-warning-fg">{receipts[0].message}</p>}
+              {!!receipts.length && (
+                <details className="text-xs text-fg-muted">
+                  <summary className="cursor-pointer">Recent activity</summary>
+                  <ol className="mt-1 grid gap-1">
+                    {receipts.map((row) => (
+                      <li key={row.id}>
+                        {new Date(row.at).toLocaleString()} · {row.action.slice(prefix.length)} · {row.phase}
+                        {row.phase !== "complete" && <p>{row.message}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {id !== "backup" && status[id] !== "environment" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={disabled}
+                  onClick={() => select({ choice, mode: "environment", revision: status.revision })}
+                >
+                  Use defaults
+                </Button>
+              )}
+              {saved?.configured && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={disabled}
+                  onClick={() => select({ choice, mode: "disable", revision: status.revision })}
+                >
+                  Disable
+                </Button>
+              )}
               <Button
                 size="sm"
-                variant="ghost"
+                variant="secondary"
                 disabled={disabled}
-                onClick={() => select({ choice, mode: "environment", revision: status.revision })}
+                onClick={() => {
+                  setAmazon(!!destination && destination.region !== "auto")
+                  select({ choice, mode: "apply", revision: status.revision })
+                }}
               >
-                Use defaults
+                {status[choice.id] === "managed" ? "Rotate credentials" : "Configure"}
               </Button>
-            )}
-            {status[choice.id] !== "disabled" && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={disabled}
-                onClick={() => select({ choice, mode: "disable", revision: status.revision })}
-              >
-                Disable
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={disabled}
-              onClick={() => select({ choice, mode: "apply", revision: status.revision })}
-            >
-              {status[choice.id] === "managed" ? "Rotate credentials" : "Configure"}
-            </Button>
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
       <Dialog
         open={!!edit}
         onOpenChange={(open) => {
@@ -149,6 +199,49 @@ export function ProviderSettings({ status, send, disabled }: Props) {
                   (
                     <div className="grid gap-3">
                       <p>{edit.choice.hint}</p>
+                      {(selected === "r2" || selected === "backup") && (
+                        <>
+                          <label className="grid gap-1">
+                            Service
+                            <NativeSelect
+                              value={amazon ? "s3" : "r2"}
+                              disabled={!!target}
+                              onChange={(event) => setAmazon(event.target.value === "s3")}
+                            >
+                              <option value="r2">Cloudflare R2</option>
+                              <option value="s3">Amazon S3</option>
+                            </NativeSelect>
+                          </label>
+                          <label className="grid gap-1" key={amazon ? "aws" : "cf"}>
+                            {amazon ? "AWS region" : "Cloudflare account ID"}
+                            <Input
+                              required
+                              name={amazon ? "region" : "account"}
+                              readOnly={!!target}
+                              placeholder={amazon ? "us-east-1" : "32 characters"}
+                              pattern={amazon ? "[a-z]{2}(?:-[a-z]+){1,3}-[1-9]" : "[a-f0-9]{32}"}
+                              defaultValue={(amazon ? target?.region : target?.endpoint.slice(8, 40)) ?? ""}
+                            />
+                          </label>
+                          {selected === "backup" && (
+                            <label className="grid gap-1">
+                              Retention in days
+                              <Input
+                                type="number"
+                                name="retentionDays"
+                                min={1}
+                                max={3650}
+                                required
+                                defaultValue={String(target?.retentionDays ?? 30)}
+                              />
+                            </label>
+                          )}
+                          <p className="text-xs text-fg-muted">
+                            Testing lists the prefix, writes a temporary object, verifies its checksum and checks
+                            deletion.
+                          </p>
+                        </>
+                      )}
                       {edit.choice.id === "axiom" && (
                         <label className="grid gap-1">
                           Region<select className="rounded border p-2" required name="region">
@@ -165,6 +258,8 @@ export function ProviderSettings({ status, send, disabled }: Props) {
                             placeholder={secret && status[edit.choice.id] === "managed"
                               ? "Leave blank to keep"
                               : undefined}
+                            readOnly={name === "bucket" && !!target}
+                            defaultValue={name === "bucket" ? target?.bucket ?? "" : ""}
                             maxLength={4096}
                             type={secret ? "password" : "text"}
                             autoComplete="off"
@@ -175,11 +270,25 @@ export function ProviderSettings({ status, send, disabled }: Props) {
                     </div>
                   ) :
                   (
-                    <p>
-                      {edit.mode === "disable"
-                        ? "Disable this service here? Existing data stays with the provider."
-                        : "Remove the saved override and use the deployment settings?"} The server will briefly restart.
-                    </p>
+                    <div className="grid gap-2">
+                      <p>
+                        {edit.mode === "disable"
+                          ? "Disable this service here? Existing data stays with the provider."
+                          : "Remove the saved override and use the deployment settings?"}{" "}
+                        The server will briefly restart.
+                      </p>
+                      <p>
+                        {{
+                          r2:
+                            "First move files to local storage and release rollback copies in Storage. Objects left in the bucket stay there.",
+                          backup:
+                            "The backup destination and its retention setting will be removed. Existing archives stay in the bucket.",
+                          axiom: "Direct export stops. Local diagnostics remain available.",
+                          telegram: "Bot commands and alerts may stop. Inbox stays available."
+                        }[edit.choice.id]}
+                      </p>
+                      {Array.isArray(apps) && apps.length > 0 && <p>Affected apps · {apps.join(", ")}</p>}
+                    </div>
                   )}
                 {edit.revision !== status.revision && (
                   <p role="alert">
@@ -214,6 +323,6 @@ export function ProviderSettings({ status, send, disabled }: Props) {
           </DialogContent>
         )}
       </Dialog>
-    </details>
+    </section>
   )
 }

@@ -14,6 +14,7 @@ import {
   providers,
   settlement
 } from "@envoyos/protocol/AI"
+import { evaluation } from "@envoyos/protocol/Knowledge"
 import { registration } from "@envoyos/protocol/Mcp"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
@@ -26,6 +27,7 @@ const agentsCancelAtom = EnvoyosApiClient.mutation("agents", "cancel")
 
 const addConnectionAtom = EnvoyosApiClient.mutation("intelligence", "addConnection").pipe(Atom.setIdleTTL(0))
 const updateConnectionAtom = EnvoyosApiClient.mutation("intelligence", "updateConnection").pipe(Atom.setIdleTTL(0))
+const evaluateAtom = EnvoyosApiClient.mutation("intelligence", "evaluate")
 const testConnectionAtom = EnvoyosApiClient.mutation("intelligence", "testConnection")
 const assignAtom = EnvoyosApiClient.mutation("intelligence", "assignRole")
 const configureAtom = EnvoyosApiClient.mutation("intelligence", "configure")
@@ -80,6 +82,10 @@ export const intelligenceCommands = {
       payload,
       params
     })
+  }),
+  testModel: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(evaluation)(row)
+    return yield* get.setResult(evaluateAtom, { payload, reactivityKeys: queryKeys.intelligence.invalidate })
   }),
   testConnection: Effect.fnUntraced(function*({ row, params }, get) {
     const provider = yield* Schema.decodeUnknownEffect(providers)(row.provider)

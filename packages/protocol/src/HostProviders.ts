@@ -8,8 +8,32 @@ import { Schema } from "effect"
 const mode = Schema.Literals(["environment", "managed", "disabled"])
 const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const id = Schema.String.check(Schema.isUUID())
-const provider = Schema.Literals(["r2", "telegram", "axiom"])
+const provider = Schema.Literals(["r2", "backup", "telegram", "axiom"])
 const rpm = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000000 }))
+
+/**
+ * Per-process diagnostics and private cache preferences.
+ * @category contracts
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ServiceSettings = Schema.Struct({
+  cache: mode,
+  historySize: Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 50000 })),
+  exportPerMinute: rpm
+})
+
+/**
+ * Keep history in memory and use the deployment cache until explicitly changed.
+ * @category contracts
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const serviceDefaults: typeof ServiceSettings.Type = {
+  cache: "environment",
+  historySize: 2048,
+  exportPerMinute: 60000
+}
 
 /**
  * Bounded installation limits.
@@ -51,6 +75,24 @@ export const ConfigurationPlan = Schema.Struct({
   provider: Schema.NullOr(provider)
 })
 
+/**
+ * Public destination coordinates. Browser uploads to S3 use the bucket host.
+ * @category contracts
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const StorageOrigin = Schema.String.check(Schema.isPattern(
+  /^(?:https:\/\/(?:[a-f0-9]{32}\.r2\.cloudflarestorage\.com|[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\.s3\.[a-z]{2}(?:-[a-z]+){1,3}-[1-9]\.amazonaws\.com))?$/
+))
+
+const destination = Schema.Struct({
+  bucket: Schema.String,
+  endpoint: Schema.String,
+  region: Schema.String,
+  prefix: Schema.Literals(["primary/", "recovery/"]),
+  retentionDays: Schema.optionalKey(Schema.Int)
+})
+
 const credential = Schema.Struct({ configured: Schema.Boolean, changedAt: Schema.Int })
 
 /**
@@ -62,10 +104,16 @@ const credential = Schema.Struct({ configured: Schema.Boolean, changedAt: Schema
 export const HostProviders = Schema.Struct({
   revision,
   r2: mode,
+  backup: Schema.optionalKey(mode),
+  files: Schema.optionalKey(destination),
+  archive: Schema.optionalKey(destination),
   telegram: mode,
   axiom: mode,
   runtime: Schema.optionalKey(RuntimeSettings),
-  credentials: Schema.optionalKey(Schema.Struct({ r2: credential, telegram: credential, axiom: credential })),
+  services: Schema.optionalKey(ServiceSettings),
+  credentials: Schema.optionalKey(
+    Schema.Struct({ r2: credential, backup: Schema.optionalKey(credential), telegram: credential, axiom: credential })
+  ),
   history: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ConfigurationPlan.fields, operation: id, at: Schema.Int }))
   ),
@@ -95,6 +143,7 @@ export const ProviderRequest = Schema.Struct({
  */
 export const ConfigurationEdit = Schema.Union([
   ProviderRequest,
+  Schema.Struct({ action: Schema.Literal("services"), revision, settings: ServiceSettings }),
   Schema.Struct({ action: Schema.Literal("runtime"), revision, settings: RuntimeSettings }),
   Schema.Struct({ action: Schema.Literal("reconcile"), revision }),
   Schema.Struct({ action: Schema.Literal("rollback"), revision })
@@ -119,9 +168,19 @@ export const ConfigurationRequest = Schema.Struct({
  * @stability unstable
  * @since 0.0.1
  */
-export const providerSecrets = { r2: ["access", "secret"], telegram: ["token"], axiom: ["read", "ingest"] }
+export const providerSecrets = {
+  r2: ["access", "secret"],
+  backup: ["access", "secret"],
+  telegram: ["token"],
+  axiom: ["read", "ingest"]
+}
 
-const publicFields = { r2: ["account", "bucket"], telegram: [], axiom: ["region", "metrics", "logs", "traces"] }
+const publicFields = {
+  r2: ["bucket"],
+  backup: ["bucket", "retentionDays"],
+  telegram: [],
+  axiom: ["region", "metrics", "logs", "traces"]
+}
 
 /**
  * Display names for the host settings form.
@@ -178,6 +237,29 @@ export function configurationPlan(
       changes: ["Restore revision " + (current.revision - 1)]
     }
   }
+  if (edit.action === "services") {
+    const before = current.services ?? serviceDefaults
+    const { cache, historySize, exportPerMinute } = edit.settings
+    const changes: Array<string> = []
+    if (cache !== before.cache) {
+      if (before.cache === "managed") changes.push("Remove private Valkey and discard cached reads")
+      changes.push(
+        {
+          managed: "Start private Valkey with a 128 MB memory limit",
+          disabled: "Use in-process caching",
+          environment: "Restore the deployment cache"
+        }[cache]
+      )
+    }
+    if (historySize !== before.historySize) {
+      changes.push("Local records per signal · " + before.historySize + " → " + historySize)
+    }
+    if (exportPerMinute !== before.exportPerMinute) {
+      changes.push("Exports per minute · " + before.exportPerMinute + " → " + exportPerMinute)
+    }
+    if (!changes.length) return
+    return { revision, restart: true, edge: false, provider: null, changes }
+  }
   if (edit.action === "runtime") {
     const before = current.runtime ?? runtimeDefaults
     const changed = runtimeKeys.filter((key) => before[key] !== edit.settings[key])
@@ -191,8 +273,12 @@ export function configurationPlan(
     }
   }
   const { provider, mode, fields, keep = [] } = edit
+  if (provider === "backup" && mode === "environment") return
   const secrets: ReadonlyArray<string> = providerSecrets[provider]
   const expected = [...publicFields[provider], ...secrets]
+  if (provider === "r2" || provider === "backup") {
+    expected.push(Object.hasOwn(fields, "region") ? "region" : "account")
+  }
   const replace = mode === "apply" || mode === "test"
   if (replace) {
     if (
@@ -214,7 +300,8 @@ export function configurationPlan(
     edge: provider === "r2" && mode !== "test",
     provider,
     changes: [
-      provider + " · " + description,
+      { r2: "File storage", backup: "Backup destination", axiom: "Axiom", telegram: "Telegram" }[provider] + " · " +
+      description,
       ...replace ? secrets.map((key) => key + (keep.includes(key) ? " · keep" : " · replace")) : []
     ]
   }
@@ -229,7 +316,8 @@ export function configurationPlan(
 export const ProviderFile = Schema.Struct({
   status: HostProviders,
   encrypted: Schema.NonEmptyString,
+  cacheFingerprint: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))),
   key: Schema.NonEmptyString,
   storageFingerprint: Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{64})?$/)),
-  storageOrigin: Schema.String.check(Schema.isPattern(/^(?:https:\/\/[a-f0-9]{32}\.r2\.cloudflarestorage\.com)?$/))
+  storageOrigin: StorageOrigin
 })

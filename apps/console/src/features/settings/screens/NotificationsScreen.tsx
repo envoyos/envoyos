@@ -16,6 +16,71 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { keyOf, title } from "../../../lib/records.ts"
 import { RowActions } from "../../intelligence/components/RowActions.tsx"
 
+const states = {
+  unconfigured: "Add a Telegram bot in Services, then check the connection.",
+  identity: "The token belongs to a different bot. Review it in Services.",
+  callback: "Telegram is sending updates elsewhere. Check the workspace domain and retry after registration.",
+  unlinked: "Bot connection verified. Connect a private chat to receive messages.",
+  chat: "The chat could not be verified. Connect your private chat again.",
+  ready: "Bot connection and private chat verified.",
+  unavailable: "Telegram is unavailable. Review the token in Services and retry. Your inbox still works."
+}
+
+function DeliveryCheck() {
+  const { operator, href } = useScreen()
+  const check = useMutation(operator.command("checkTelegram"))
+  const test = useMutation(operator.command("testNotification"))
+  const response = check.result._tag === "Success" &&
+      Schema.is(Schema.Struct({ state: Schema.String, checkedAt: Schema.Int }))(check.result.value)
+    ? check.result.value
+    : undefined
+  const state = response && Object.hasOwn(states, response.state) ? response.state as keyof typeof states : undefined
+  const item = test.result._tag === "Success" && Schema.is(Schema.Struct({ id: Schema.String }))(test.result.value)
+    ? test.result.value.id
+    : undefined
+  const submit = () => ({ key: crypto.randomUUID(), value: "", row: {} })
+  return (
+    <section className="mx-5 mb-4 grid gap-3 rounded-lg border border-hairline p-4 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-medium">Telegram</h3>
+          <p className="mt-1 text-fg-muted" role="status">
+            {check.result.waiting ? "Checking bot and callback…" : check.result._tag === "Failure" ?
+              states.unavailable :
+              state
+              ? states[state]
+              : "Check the bot, callback and linked chat without sending a message."}
+            {response && !check.result.waiting && <> Checked at {new Date(response.checkedAt).toLocaleTimeString()}.</>}
+          </p>
+          <a className="underline" href={href("services")}>Bot settings</a>
+        </div>
+        <Button variant="secondary" size="sm" disabled={check.result.waiting} onClick={() => check.submit(submit())}>
+          {check.result._tag === "Failure" || state && state !== "ready" ? "Retry check" : "Check Telegram"}
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-medium">Test delivery</h3>
+          <p className="mt-1 text-fg-muted" role="status">
+            {test.result.waiting ? "Creating notification…" : item ?
+              (
+                <>
+                  Added to your inbox. <a className="underline" href={href("inbox", item)}>Check delivery status</a>
+                </>
+              ) :
+              test.result._tag === "Failure" ?
+              "Couldn’t create the test. Refresh your session and retry." :
+              "Sends a sample alert through your current delivery rules. Muted channels stay silent."}
+          </p>
+        </div>
+        <Button variant="secondary" size="sm" disabled={test.result.waiting} onClick={() => test.submit(submit())}>
+          {test.result._tag === "Failure" ? "Retry test" : "Send test notification"}
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 /**
  * @stability unstable
  * @category components
@@ -46,8 +111,8 @@ export function NotificationsScreen() {
             <DialogHeader>
               <DialogTitle>Connect Telegram</DialogTitle>
               <DialogDescription>
-                One private chat receives alerts from workspace and your apps. Connecting a new chat replaces the
-                current one. Send /apps to see which commands are available.
+                We’ll check the bot and its callback before creating a link. Open it in your own private chat. Pressing
+                Start replaces the previous chat for every app.
               </DialogDescription>
             </DialogHeader>
             <DialogBody>
@@ -58,6 +123,7 @@ export function NotificationsScreen() {
                     <a className="text-accent underline" href={invite.url} target="_blank" rel="noreferrer">
                       Open Telegram
                     </a>
+                    <p>After pressing Start, close this dialog and choose Check Telegram to verify the chat.</p>
                   </div>
                 ) :
                 (
@@ -72,7 +138,7 @@ export function NotificationsScreen() {
                       <p role="alert">No pairing link returned. Try again.</p>
                     )}
                     {result._tag === "Failure" && (
-                      <p role="alert">Check the bot configuration and sign in again to create a link.</p>
+                      <p role="alert">Check Telegram and refresh your owner session, then retry.</p>
                     )}
                   </>
                 )}
@@ -80,6 +146,7 @@ export function NotificationsScreen() {
           </DialogContent>
         </Dialog>
       </div>
+      <DeliveryCheck />
       <div className="mx-5 rounded-lg border border-hairline divide-y divide-hairline">
         {rows.map((row) => (
           <article key={keyOf(row)} className="flex items-center gap-3 p-4">
@@ -88,7 +155,15 @@ export function NotificationsScreen() {
               <p className="mt-1 capitalize text-xs text-fg-muted">{String(row.kind ?? "")}</p>
             </div>
             <Status
-              row={{ status: row.disabled ? "Disabled" : row.verified != null ? "Verified" : "Pending verification" }}
+              row={{
+                status: row.disabled
+                  ? "Disabled"
+                  : row.verified != null
+                  ? "Verified"
+                  : row.kind === "telegram"
+                  ? "Reconnect"
+                  : "Pending verification"
+              }}
             />
             <RowActions row={row} />
           </article>

@@ -80,7 +80,12 @@ const configuration = Effect.gen(function*() {
   if (Option.isSome(provider) && provider.value !== "local") return [yield* remote("primary", provider.value)]
 
   const secret = yield* Config.option(Config.Redacted("S3_SECRET"))
-  if (Option.isNone(secret)) return Option.isSome(provider) ? yield* invalid : []
+  if (Option.isNone(secret)) {
+    if (Option.isSome(provider) && !(yield* Config.String("STORAGE_DIRECTORY").pipe(Config.withDefault("")))) {
+      return yield* invalid
+    }
+    return []
+  }
   if (Redacted.value(secret.value).length === 0) return yield* invalid
 
   const port = yield* Config.option(Config.Port("S3_PORT"))

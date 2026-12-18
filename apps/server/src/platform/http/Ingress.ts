@@ -119,7 +119,7 @@ export const ingress = (config: ServerConfig) =>
               return HttpServerResponse.empty({
                 status: 204,
                 headers: {
-                  "access-control-allow-methods": "GET, POST",
+                  "access-control-allow-methods": path === "/public/files" ? "GET, PUT" : "GET, POST",
                   "access-control-allow-headers":
                     "Content-Type, Authorization, Idempotency-Key, X-CSRF, X-Share, Range, traceparent, b3"
                 }
@@ -128,7 +128,7 @@ export const ingress = (config: ServerConfig) =>
 
             if (
               method !== "GET" && method !== "POST" &&
-              !(path === "/mcp" && method === "DELETE")
+              !(path === "/public/files" && method === "PUT") && !(path === "/mcp" && method === "DELETE")
             ) {
               return reject(405, "MethodNotAllowed")
             }

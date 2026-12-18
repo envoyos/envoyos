@@ -3,6 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import * as Library from "@envoyos/agents/library/Context"
 import * as Memory from "@envoyos/agents/library/Memory"
 import * as Budgets from "@envoyos/ai/Budgets"
+import * as Connections from "@envoyos/ai/Connections"
 import * as Indexing from "@envoyos/ai/context/Indexing"
 import { retrieve } from "@envoyos/ai/context/Retrieval"
 import * as Compare from "@envoyos/ai/evaluations/Compare"
@@ -14,9 +15,10 @@ import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import type * as AI from "@envoyos/protocol/AI"
+import { evaluation } from "@envoyos/protocol/Knowledge"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
-import { Clock, Effect, Layer, Redacted, Stream } from "effect"
+import { Clock, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -62,6 +64,63 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         const stale = { secret, profiles: [{ ...config, name: "draft", revision: 1 }, { ...config, name: "small" }] }
         assert.isTrue(yield* Effect.isFailure(Models.install(actor, stale)))
         assert.deepStrictEqual((yield* Models.list(actor)).map((item) => item.revision), [1, 1])
+      }).pipe(Effect.provide([runtime, services]))
+    }))
+
+  it.effect("tests one authorized model only with consent, a matching enforced budget and a live grant", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, calls, token } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        const provider = "anthropic"
+        const { id } = yield* Connections.add(actor, { name: "Tests", provider, key: Redacted.make(randomUUID()) })
+        const grant = { app: "alpha", role: "drafting", allowExternal: true }
+        const model = yield* Models.configure(actor, {
+          ...profile,
+          provider: "anthropic",
+          name: "remote",
+          model: "cloud",
+          connection: id,
+          privacy: ["internal"],
+          modes: ["text"],
+          apps: [],
+          roles: [grant]
+        })
+        if (!model.revision) return assert.fail("Expected the saved revision")
+        const probe = {
+          consent: true,
+          app: "alpha",
+          profiles: ["drafting"],
+          pinnedProfile: model.name,
+          maxCost: 5000,
+          cases: [{ name: "probe", input: { ...prompt(), revision: model.revision }, expected: [], citations: [] }]
+        } as const
+        const run = () => Compare.run(actor, probe).pipe(Effect.map((result) => result.report[0]))
+        const policy = { period: "day", app: "alpha", role: "drafting", limit: 5000, requests: 1 } as const
+
+        const discover = Connections.test(actor, id, provider)
+
+        assert.isTrue(yield* Effect.isFailure(discover))
+        yield* Connections.update(actor, id, { provider, key: Redacted.make(token) })
+        assert.deepEqual(yield* discover, ["cloud"])
+        assert.isFalse(Schema.is(evaluation)({ ...probe, consent: false }))
+        assert.isFalse((yield* run()).success)
+        yield* Budgets.configure(actor, { ...policy, notifyOnly: true })
+        assert.isFalse((yield* run()).success)
+        assert.deepEqual(calls, [])
+
+        yield* Budgets.configure(actor, policy)
+        yield* Connections.update(actor, id, { provider, enabled: false })
+        assert.isFalse((yield* run()).success)
+        yield* Connections.update(actor, id, { provider, enabled: true })
+        assert.isTrue((yield* run()).success)
+        assert.isFalse((yield* run()).success)
+
+        yield* Budgets.configure(actor, { ...policy, requests: 2 })
+        yield* Models.assign(actor, { ...grant, previous: model.name, profile: null })
+        assert.isFalse((yield* run()).success)
+        assert.deepEqual(calls, ["cloud"])
       }).pipe(Effect.provide([runtime, services]))
     }))
 
@@ -658,6 +717,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(lexical.citations[0]?.text, "receipt")
 
         const comparison = yield* Compare.run(actor, {
+          consent: true,
           app: "alpha",
           profiles: ["fast"],
           maxCost: 5000,

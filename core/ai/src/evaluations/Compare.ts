@@ -29,6 +29,7 @@ const score = (text: string, expected: ReadonlyArray<string>) =>
  */
 export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, input: typeof evaluation.Type) {
   yield* fresh(actor)
+  if (!input.consent) return yield* reject("Denied")
 
   const db = yield* Database
   const environment = yield* deployment
@@ -41,8 +42,15 @@ export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, inpu
   for (const profile of profiles) {
     for (const example of cases) {
       const started = yield* Clock.currentTimeMillis
-      const { revision: _, ...request } = example.input
-      const outcome = yield* Effect.result(generate(actor, app, { ...request, profile, key: randomUUID(), maxCost }))
+      const request = example.input
+      const outcome = yield* Effect.result(
+        generate(
+          actor,
+          app,
+          { ...request, profile, key: randomUUID(), maxCost },
+          { evaluation: true, ...(input.pinnedProfile && { pinnedProfile: input.pinnedProfile, requireRole: true }) }
+        )
+      )
       const duration = (yield* Clock.currentTimeMillis) - started
       const row = { profile, name: example.name, duration }
 

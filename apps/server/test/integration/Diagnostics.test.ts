@@ -1,6 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { attemptSpan, submissionTrace } from "@envoyos/database/TraceContext"
+import { delivery } from "@envoyos/telemetry/export/Delivery"
 import { httpLog } from "@envoyos/telemetry/LogPolicy"
 import { requests } from "@envoyos/telemetry/operations/Axiom"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
@@ -398,4 +399,36 @@ it.effect("exports one heartbeat role and only approved operational messages ove
     assert.include(logs[0], "\"body\":{\"stringValue\":\"Search provider unavailable, using PostgreSQL\"}")
     assert.include(logs[0], "\"body\":{\"stringValue\":\"runtime\"}")
     assert.notInclude(logs[0], marker)
+  }))
+
+it.effect("reports dropped exports locally when the collector refuses a bounded batch", () =>
+  Effect.gen(function*() {
+    const received: Array<string> = []
+    const receiver = HttpRouter.serve(
+      HttpRouter.add(
+        "POST",
+        "/v1/logs",
+        Effect.fnUntraced(function*(request) {
+          received.push(yield* request.text)
+          return HttpServerResponse.empty({ status: 503 })
+        })
+      ),
+      { disableLogger: true, disableListenLog: true }
+    ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
+    const before = (yield* snapshot("telemetry", [])).values.logs_dropped ?? 0
+    yield* HttpServer.addressFormattedWith((origin) => Effect.scoped(Effect.gen(function*() {
+      const queue = yield* delivery(origin, {})
+      queue.log({ body: { stringValue: "first" } })
+      queue.log({ body: { stringValue: "excess" } })
+    }))).pipe(
+      Effect.provide([
+        receiver,
+        FetchHttpClient.layer,
+        ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEMETRY_EXPORT_PER_MINUTE: "1" }))
+      ])
+    )
+    assert.lengthOf(received, 1)
+    assert.include(received[0], "first")
+    assert.notInclude(received[0], "excess")
+    assert.strictEqual((yield* snapshot("telemetry", [])).values.logs_dropped, before + 2)
   }))

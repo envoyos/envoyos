@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { serviceDefaults, ServiceSettings } from "@envoyos/protocol/HostProviders"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Config, Console, Effect, Layer, Logger, Metric, References, Schema, Tracer } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -29,6 +30,7 @@ const polls = [
   "Workloads.expire",
   "Search.publish",
   "Sharing.expire",
+  "Storage.move",
   "Memory.expire",
   "Integrations.sync",
   "Integrations.recover",
@@ -126,9 +128,9 @@ export const telemetry = (config: { revision: string; role: string }) =>
     const endpoint = mode === "local" ? "" : yield* collector
     const levels = yield* logPolicy
     const capacity = yield* Config.schema(
-      Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 50000 })),
+      ServiceSettings.fields.historySize,
       "TELEMETRY_HISTORY_SIZE"
-    ).pipe(Config.withDefault(2048))
+    ).pipe(Config.withDefault(serviceDefaults.historySize))
     const history = createHistory(capacity)
     const sample = yield* Config.schema(
       Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),

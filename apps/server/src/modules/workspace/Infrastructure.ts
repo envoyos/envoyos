@@ -10,8 +10,11 @@ import { summary } from "@envoyos/recovery/Health"
 import { externalStatus } from "@envoyos/search/External"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
-import { Config, Effect, FileSystem, Option, Path, Redacted } from "effect"
+import { Clock, Config, Effect, FileSystem, Option, Path, Redacted } from "effect"
 
+import { serviceUsage } from "./ServiceUsage.ts"
+
+const lastSuccess = new Map<string, number>()
 const service = ["PROCESSING_URL", "PROCESSING_TOKEN"]
 const redis = ["VALKEY_PASSWORD|VALKEY_PASSWORD_FILE"]
 const options = [
@@ -20,7 +23,13 @@ const options = [
     grafana: ["TELEMETRY_ENDPOINT", "PROMETHEUS_URL", "LOKI_URL", "TEMPO_URL"],
     axiom: ["TELEMETRY_ENDPOINT", "AXIOM_READ_TOKEN", "AXIOM_DOMAIN", "AXIOM_LOGS", "AXIOM_TRACES"]
   }],
-  ["Object storage", "STORAGE", { local: ["S3_SECRET"], file: ["STORAGE_FILE"], r2: [], s3: [], minio: [] }],
+  ["Object storage", "STORAGE", {
+    local: ["S3_SECRET|STORAGE_DIRECTORY"],
+    file: ["STORAGE_FILE"],
+    r2: [],
+    s3: [],
+    minio: []
+  }],
   ["Email", "EMAIL", {
     off: [],
     resend: ["EMAIL_FROM", "RESEND_API_KEY"],
@@ -101,7 +110,8 @@ export const infrastructure = Effect.gen(function*() {
   const email = (yield* configured("EMAIL_FROM")) || (yield* configured("RESEND_API_KEY"))
   const reports = yield* configured("BACKUP_REPORTS")
   const backup = yield* Config.Boolean("BACKUP_ENABLED").pipe(Config.withDefault(false))
-  return yield* Effect.forEach(options, ([name, key, providers]) => Effect.gen(function*() {
+  const usage = yield* serviceUsage(yield* configured("TELEGRAM_BOT_TOKEN"))
+  const checks = yield* Effect.forEach(options, ([name, key, providers]) => Effect.gen(function*() {
     const fallback = key === "REALTIME" && cache !== "memory"
       ? "valkey"
       : key === "STORAGE" && mounted
@@ -124,6 +134,10 @@ export const infrastructure = Effect.gen(function*() {
     if (key === "BACKUP" && provider === "external") {
       const receipts = yield* externalReports
       const checks = Object.entries(receipts).filter(([key]) => key.endsWith("_status"))
+      const points = checks.filter(([key]) => key.endsWith("_snapshot_status"))
+      if (points.length && points.every(([, status]) => status === -1)) {
+        return { ...row, status: "Pending", detail: "Waiting for the first backup. No verified recovery point yet." }
+      }
       const errors = checks.filter(([, status]) => status !== 1)
       return errors.length || !checks.length
         ? { ...row, status: "Incomplete", detail: "Inspect snapshot, repository and restore evidence in Backups" }
@@ -156,8 +170,10 @@ export const infrastructure = Effect.gen(function*() {
     const check = Effect.gen(function*() {
       if (key === "STORAGE") {
         const storage = yield* StorageProvider
-        yield* storage.list(storage.primary, "health/")
-        return "Bucket reachable"
+        yield* storage.list(storage.locations.includes("primary") ? "primary" : storage.primary, "health/")
+        return provider === "local" && !storage.locations.includes("primary")
+          ? "Local files readable"
+          : "Bucket reachable"
       }
       if (key === "TELEMETRY") {
         yield* Effect.all([read({ kind: "logs" }, "5m"), read({ kind: "search", mode: "all" }, "5m")], {
@@ -176,4 +192,11 @@ export const infrastructure = Effect.gen(function*() {
     if (!outcome.success) return { ...row, status: "Configured", detail: "Configuration only" }
     return { ...row, status: "Connected", detail: outcome.success }
   }), { concurrency: 4 })
+
+  const at = yield* Clock.currentTimeMillis
+  return [...usage.rows, ...checks].map((row) => {
+    const key = row.name + "/" + row.provider
+    if (row.status === "Connected" || row.status === "Reported") lastSuccess.set(key, at)
+    return { ...row, apps: usage.dependents(row.name), lastSuccess: lastSuccess.get(key) ?? null }
+  })
 })

@@ -1,0 +1,15 @@
+/**
+ * Fence storage moves before the host disconnects or replaces a bucket.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database } from "@envoyos/database/Database"
+import { releaseStorage } from "@envoyos/storage/maintenance/Placement"
+import { Clock, Effect } from "effect"
+
+/** @internal */
+export const canDetachStorage = Effect.gen(function*() {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  yield* db.transaction((tx) => releaseStorage(tx, now))
+}).pipe(Effect.provide(Database.layer))

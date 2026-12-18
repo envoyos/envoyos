@@ -66,6 +66,8 @@ Delegate specific binding revisions to [agents](agents.md) or [MCP clients](mcp.
 
 ## Compare profiles
 
-Send an app ID, up to five profiles, a per-call `maxCost` and up to twenty cases to `POST /system/ai/evaluations`. Set an overall budget before running a comparison. Each case supplies a name, generation input, expected text markers and citation IDs. Use public examples and non-sensitive names. The report records latency, cost, schema validity, proposed tool names and the fraction of markers present. A matching marker alone does not establish factual accuracy.
+In **Model access**, select an app, connect a provider, create a profile and set an enforced budget. Assign a compatible profile to a role. **Test model** sends one synthetic example to the saved revision, with fallback off. External tests require a matching enforced limit, a per-call ceiling in USD and explicit consent. **Test connection** only lists available models.
+
+Send `consent: true`, an app ID, up to five profiles, a per-call `maxCost` and up to twenty cases to `POST /system/ai/evaluations`. External calls require a matching enforced budget. An alert-only policy does not count. Each case supplies a name, generation input, expected text markers and citation IDs. Use public examples and non-sensitive names. The report records latency, cost, schema validity, proposed tool names and the fraction of markers present. A matching marker alone does not establish factual accuracy.
 
 Inspect results with `pnpm ai evaluations`, `pnpm ai costs` and `pnpm ai requests`. Use `pnpm agents runs`, `pnpm mcp clients`, `pnpm skills list` and `pnpm memory list` to inspect related state.

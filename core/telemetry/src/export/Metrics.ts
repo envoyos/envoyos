@@ -15,7 +15,7 @@ import { attributes, fields, references } from "../Attributes.ts"
  * @category operations
  * @since 0.0.1
  */
-export const snapshot = Effect.fnUntraced(function*(startTimeUnixNano: string) {
+export const snapshot = Effect.fnUntraced(function*(startTimeUnixNano: string, reserve?: (count: number) => number) {
   const timeUnixNano = String(yield* Clock.currentTimeNanos)
   const rows = yield* Metric.snapshot
   const metrics = new Map<string, { name: string; points: Array<object>; type: string; cumulative: boolean }>()
@@ -23,6 +23,8 @@ export const snapshot = Effect.fnUntraced(function*(startTimeUnixNano: string) {
   for (const row of rows) {
     if (!/^platform_[a-z0-9_]{1,96}$/.test(row.id)) continue
     if (row.type !== "Counter" && row.type !== "Gauge" && row.type !== "Histogram") continue
+
+    if (reserve && !reserve(1)) continue
 
     const labels = fields(Object.entries(row.attributes ?? {}))
 

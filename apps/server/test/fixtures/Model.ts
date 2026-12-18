@@ -14,6 +14,13 @@ export const receiver = Effect.gen(function*() {
 
     request.on("data", (chunk: Buffer) => chunks.push(chunk))
     request.on("end", () => {
+      if (request.url === "/v1/models") {
+        const accepted = request.headers["x-api-key"] === token
+        response.writeHead(accepted ? 200 : 401, { "content-type": "application/json" })
+        response.end(JSON.stringify(accepted ? { data: [{ id: "cloud" }] } : {}))
+        return
+      }
+
       const { model, stream, response_format, input } = JSON.parse(Buffer.concat(chunks).toString())
       calls.push(model)
 

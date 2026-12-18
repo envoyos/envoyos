@@ -22,6 +22,7 @@ import { scheduler } from "../fixtures/Scheduler.ts"
 import { createHash, randomUUID } from "node:crypto"
 import sharp from "sharp"
 
+import { checkObject } from "../../src/config/ObjectDestination.ts"
 import { applicationStorage, prepareUpload } from "../../src/modules/processing/Uploads.ts"
 import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 import { infrastructure } from "../../src/modules/workspace/Infrastructure.ts"
@@ -72,6 +73,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       const rows = yield* inspect({ EMAIL_PROVIDER: "postmark", EMAIL_FROM: marker, SMS_PROVIDER: marker })
 
       assert.strictEqual(rows.find((row) => row.name === "Object storage")?.status, "Connected")
+      assert.isNumber(rows.find((row) => row.name === "Object storage")?.lastSuccess)
+      assert.strictEqual(rows.find((row) => row.name === "Telegram")?.status, "Off")
+      assert.strictEqual(rows.find((row) => row.name === "Models")?.status, "Off")
+      assert.strictEqual(rows.find((row) => row.name === "Inbox")?.status, "Connected")
       assert.strictEqual(rows.find((row) => row.name === "Email")?.detail, "Missing POSTMARK_TOKEN")
       assert.strictEqual(rows.find((row) => row.name === "SMS")?.status, "Invalid")
       assert.notInclude(JSON.stringify(rows), marker)
@@ -109,6 +114,21 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
 
         assert.strictEqual(services.find((row) => row.name === "Email")?.status, expected)
       }
+    }))
+  it.effect("cleans up the disposable bucket probe even when its read fails verification", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const store = yield* StorageProvider
+        const marker = randomUUID()
+        const probe = checkObject("primary", marker)
+        yield* probe
+        yield* Effect.flip(probe.pipe(Effect.provideService(StorageProvider, {
+          ...store,
+          verify: () => Effect.succeed({ size: 36, sha256: "incorrect" })
+        })))
+        assert.deepStrictEqual((yield* store.list("primary", "envoyos-probe/")).items, [])
+      }).pipe(Effect.provide([runtime, NodeServices.layer]))
     }))
   it.effect("binds every storage capability to a method, key and length", () => providerContract)
 

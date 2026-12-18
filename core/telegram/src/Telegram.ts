@@ -9,6 +9,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import type * as Redacted from "effect/Redacted"
 import { TelegramConfig } from "./TelegramConfig.ts"
+import { callbackPath as path } from "./Verification.ts"
 
 const adapterOf = (token: Redacted.Redacted<string>) =>
   TelegramChat.layer({ token, unverified: { buttons: true, commands: true, files: true } })
@@ -36,7 +37,6 @@ export const TelegramChatLive: Layer.Layer<Chat.Chat | ChatAdapter.Registry, nev
 const environment = Config.Literals(["development", "production"], "ENVIRONMENT").pipe(
   Config.withDefault("production")
 )
-const path = "/integrations/telegram/updates"
 
 /** @internal */
 export const telegramWebhook = <D extends ChatInteraction.Definition>(

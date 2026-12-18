@@ -23,6 +23,7 @@ import { mcpRoutes } from "../modules/mcp/Http.ts"
 import { notifications, pushRegistration } from "../modules/notifications/Http.ts"
 import { recoveryRoutes } from "../modules/recovery/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
+import { localTransfers } from "../modules/storage/LocalTransfers.ts"
 import { dashboardRoutes } from "../modules/system/Dashboard.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 import { installationRoutes } from "../modules/system/Installations.ts"
@@ -94,6 +95,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
       Layer.provide([ownerRoutes(config), commands(config), ...modules.map(({ layer }) => layer)]),
       Layer.provide(HttpApiMiddleware.layerProblemDetails())
     ),
+    localTransfers,
     installedRoutes(config),
     workerRoutes(config, workers),
     ...fixtures.map((a) => reads(a.id)),

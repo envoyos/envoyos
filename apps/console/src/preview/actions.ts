@@ -1,4 +1,4 @@
-import { configurationPlan, type ConfigurationRequest, runtimeDefaults } from "@envoyos/protocol/HostProviders"
+import { configurationPlan, type ConfigurationRequest } from "@envoyos/protocol/HostProviders"
 import { installation, releaseAction } from "@envoyos/protocol/Installation"
 import { workerStatus } from "@envoyos/protocol/Workflows"
 import { Effect, Schema } from "effect"
@@ -275,6 +275,9 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
     if (action === "testConnection") {
       return fixtures.models.filter((item) => item.provider === row.provider).map((item) => item.model)
     }
+    if (action === "testModel") return { report: [{ success: true, cost: 0 }] }
+    if (action === "checkTelegram") return { state: "unconfigured", checkedAt: Date.now() }
+    if (action === "testNotification") return { id: crypto.randomUUID() }
     if (action === "inviteTelegram") return { preview: true }
     if (action === "issueMcp") {
       const client = {
@@ -362,19 +365,20 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
 
 /** @internal */
 export function previewHostSettings() {
-  let previous = runtimeDefaults
+  let previous = hostDefaults
   return {
     current: hostDefaults,
     apply({ edit, operation }: typeof ConfigurationRequest.Type) {
       const proposal = configurationPlan(this.current, edit)
       if (!proposal || edit.action === "provider" || edit.action === "reconcile") return
 
-      const runtime = edit.action === "rollback" ? previous : edit.settings
-      previous = this.current.runtime ?? runtimeDefaults
+      const next = edit.action === "rollback" ? previous : edit.action === "services" ?
+        { ...this.current, services: edit.settings } :
+        { ...this.current, runtime: edit.settings }
+      previous = this.current
       this.current = {
-        ...this.current,
+        ...next,
         revision: proposal.revision,
-        runtime,
         history: [{ ...proposal, operation, at: Date.now() }, ...this.current.history ?? []].slice(0, 30)
       }
 

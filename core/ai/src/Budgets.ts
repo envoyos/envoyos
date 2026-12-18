@@ -24,6 +24,7 @@ import { limits, requests } from "./Schema.ts"
  * @since 0.0.1
  */
 export interface Attribution {
+  readonly evaluation?: boolean
   readonly requireRole?: boolean
   readonly pinnedProfile?: string
   readonly agent?: string
@@ -250,74 +251,79 @@ const labels = {
  * @category operations
  * @since 0.0.1
  */
-export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeof requests.$inferInsert) {
-  const { owner, environment, started, estimated, reserved } = attempt
-  const policies = yield* tx.select().from(limits).where(
-    and(eq(limits.owner, owner), eq(limits.environment, environment))
-  )
+export const check = Effect.fnUntraced(
+  function*(tx: Transaction, attempt: typeof requests.$inferInsert, requireLimit = false) {
+    const { owner, environment, started, estimated, reserved } = attempt
+    const policies = yield* tx.select().from(limits).where(
+      and(eq(limits.owner, owner), eq(limits.environment, environment))
+    )
 
-  const alerts: Array<Parameters<typeof send>[2]> = []
+    let enforced = false
+    const alerts: Array<Parameters<typeof send>[2]> = []
 
-  for (const policy of policies) {
-    const { id, config } = policy
+    for (const policy of policies) {
+      const { id, config } = policy
 
-    if (budgetDimensions.some((field) => config[field] !== undefined && config[field] !== attempt[field])) continue
+      if (budgetDimensions.some((field) => config[field] !== undefined && config[field] !== attempt[field])) continue
 
-    const usage = yield* balance(tx, policy, started, reserved)
-    const constraint = config.paused ?
-      "paused"
-      : config.perRequest !== undefined && reserved > config.perRequest ?
-      "perRequest"
-      : usage.exceeded ?
-      "spend"
-      : config.requests !== undefined && usage.requests >= config.requests ?
-      "requests"
-      : config.tokens !== undefined && usage.tokens + estimated > config.tokens ?
-      "tokens"
-      : undefined
+      if (!config.notifyOnly) enforced = true
+      const usage = yield* balance(tx, policy, started, reserved)
+      const constraint = config.paused ?
+        "paused"
+        : config.perRequest !== undefined && reserved > config.perRequest ?
+        "perRequest"
+        : usage.exceeded ?
+        "spend"
+        : config.requests !== undefined && usage.requests >= config.requests ?
+        "requests"
+        : config.tokens !== undefined && usage.tokens + estimated > config.tokens ?
+        "tokens"
+        : undefined
 
-    const blocked = constraint !== undefined && (config.paused || usage.enforcement === "enforced")
-    const threshold = config.notifyAt ?? 100
+      const blocked = constraint !== undefined && (config.paused || usage.enforcement === "enforced")
+      const threshold = config.notifyAt ?? 100
 
-    // Pausing is the owner's own decision, so it raises no alert.
-    if (!config.paused && (constraint || config.notifyAt && usage.warning)) {
-      const dollars = (micros: number) => "$" + (micros / 1_000_000).toFixed(6)
-      const held = usage.held + (blocked ? 0 : reserved)
-      const status = blocked ?
-        `Requests are blocked by the ${labels[constraint]} limit` :
-        constraint ?
-        "Limit exceeded" :
-        threshold + "% alert"
+      // Pausing is the owner's own decision, so it raises no alert.
+      if (!config.paused && (constraint || config.notifyAt && usage.warning)) {
+        const dollars = (micros: number) => "$" + (micros / 1_000_000).toFixed(6)
+        const held = usage.held + (blocked ? 0 : reserved)
+        const status = blocked ?
+          `Requests are blocked by the ${labels[constraint]} limit` :
+          constraint ?
+          "Limit exceeded" :
+          threshold + "% alert"
 
-      alerts.push({
-        app: config.app ?? "system",
-        platform: true,
-        category: "budget",
-        dedupe: "budget:" + id + ":" + usage.start + (constraint ? ":exceeded" : ""),
-        urgency: "high",
-        title: "AI spending threshold reached",
-        summary: `${
-          [config.app, config.agent, config.role, config.provider, config.model].filter(Boolean).join(" / ") ||
-          "All applications"
-        } · ${status}. ${dollars(usage.settled)} was charged and ${dollars(held)} reserved against the ${
-          dollars(config.limit)
-        } limit per ${config.period}. Reservations are not final charges.`
-      })
+        alerts.push({
+          app: config.app ?? "system",
+          platform: true,
+          category: "budget",
+          dedupe: "budget:" + id + ":" + usage.start + (constraint ? ":exceeded" : ""),
+          urgency: "high",
+          title: "AI spending threshold reached",
+          summary: `${
+            [config.app, config.agent, config.role, config.provider, config.model].filter(Boolean).join(" / ") ||
+            "All applications"
+          } · ${status}. ${dollars(usage.settled)} was charged and ${dollars(held)} reserved against the ${
+            dollars(config.limit)
+          } limit per ${config.period}. Reservations are not final charges.`
+        })
+      }
+
+      if (blocked) {
+        // The caller commits this transaction after a denial, so the owner learns why work stopped.
+        for (const alert of alerts) yield* send(tx, owner, alert)
+
+        return yield* new AIError({
+          reason: "Budget",
+          constraint: { id, kind: constraint, period: config.period, resetsAt: usage.resetsAt }
+        })
+      }
     }
 
-    if (blocked) {
-      // The caller commits this transaction after a denial, so the owner learns why work stopped.
-      for (const alert of alerts) yield* send(tx, owner, alert)
-
-      return yield* new AIError({
-        reason: "Budget",
-        constraint: { id, kind: constraint, period: config.period, resetsAt: usage.resetsAt }
-      })
-    }
+    if (requireLimit && !enforced) return yield* reject("Budget")
+    for (const alert of alerts) yield* send(tx, owner, alert)
   }
-
-  for (const alert of alerts) yield* send(tx, owner, alert)
-})
+)
 
 /**
  * Resolve an ambiguous charge once. A stale in-flight row can be recovered after the maximum timeout.

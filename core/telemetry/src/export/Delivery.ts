@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { serviceDefaults, ServiceSettings } from "@envoyos/protocol/HostProviders"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Clock, Config, Effect, Metric, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
@@ -42,6 +43,9 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
     "TELEMETRY_METRICS_MS"
   ).pipe(Config.withDefault(15000))
   const resource = { attributes: attributes(resourceFields) }
+  const perMinute = yield* Config.schema(ServiceSettings.fields.exportPerMinute, "TELEMETRY_EXPORT_PER_MINUTE").pipe(
+    Config.withDefault(serviceDefaults.exportPerMinute)
+  )
   const started = String(yield* Clock.currentTimeNanos)
   const context = yield* Effect.context<never>()
   const client = HttpClient.filterStatusOk(HttpClient.withScope(yield* HttpClient.HttpClient))
@@ -107,7 +111,29 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
       )
     )
 
+  // Charge attempts before sending. A failing provider cannot spend the next minute's allowance.
+  const clock = yield* Clock.Clock
+  let minute = -1
+  let remaining = 0
+  const allowance = (signal: string) => {
+    const drops = Metric.withAttributes(Metric.counter("platform_telemetry_dropped_total", { incremental: true }), {
+      signal
+    })
+    return (count: number) => {
+      const now = Math.floor(clock.currentTimeMillisUnsafe() / 60000)
+      if (now !== minute) {
+        minute = now
+        remaining = perMinute
+      }
+      const allowed = Math.min(remaining, count)
+      remaining -= allowed
+      if (allowed < count) drops.updateUnsafe(count - allowed, context)
+      return allowed
+    }
+  }
+
   const channel = (signal: "traces" | "logs") => {
+    const reserve = allowance(signal)
     const items: Array<object> = []
     const drops = Metric.withAttributes(Metric.counter("platform_telemetry_dropped_total", { incremental: true }), {
       signal
@@ -121,6 +147,8 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
       if (!items.length) return Effect.void
 
       const batch = items.splice(0, batchSize)
+      batch.length = reserve(batch.length)
+      if (!batch.length) return Effect.void
       const body = signal === "logs"
         ? { resourceLogs: [{ resource, scopeLogs: [{ scope, logRecords: batch }] }] }
         : { resourceSpans: [{ resource, scopeSpans: [{ scope, spans: batch }] }] }
@@ -133,13 +161,15 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
 
   const logs = channel("logs")
   const spans = channel("traces")
+  const reserveMetric = allowance("metrics")
   const metrics = Effect.gen(function*() {
     yield* Metric.update(
       Metric.gauge("platform_heartbeat_timestamp_seconds"),
       (yield* Clock.currentTimeMillis) / 1000
     )
 
-    const points = yield* snapshot(started)
+    const points = yield* snapshot(started, reserveMetric)
+    if (!points.count) return
 
     yield* send(
       "metrics",

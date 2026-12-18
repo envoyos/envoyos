@@ -31,6 +31,8 @@ envoyos init
 
 For automation, replace the wizard with `envoyos init --non-interactive --domain example.org --valkey`. Use [Console Settings](domains.md) for domain changes. A new Home needs new passkeys. Use `--port` to change the loopback port from 8080. The signed CLI defaults to its own channel. A development build needs explicit `--feed` and `--key` arguments.
 
+Configure optional providers, local storage transfers and cache under [Services](managed-providers.md) in Console.
+
 Review the generated settings. Preserve the generated secrets. Run all host commands from this directory.
 
 ```sh

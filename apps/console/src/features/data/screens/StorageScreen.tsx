@@ -13,6 +13,8 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
 import { keyOf } from "../../../lib/records.ts"
 
+import { FileLocation } from "./FileLocation.tsx"
+
 const principals = Schema.Array(Schema.Struct({ principal: Schema.String, used: Schema.Int, reserved: Schema.Int }))
 
 /**
@@ -30,10 +32,19 @@ export function StorageScreen() {
       </Inspector>
     )
   }
-  if (!rows.length) return <p role="status" className="p-5 text-fg-muted">No storage allocations yet.</p>
+  const placement = !screen.operator.preview && <FileLocation />
+  if (!rows.length) {
+    return (
+      <>
+        {placement}
+        <p role="status" className="p-5 text-fg-muted">No storage allocations yet.</p>
+      </>
+    )
+  }
   const total = (field: string) => rows.reduce((value, row) => value + Number(row[field] ?? 0), 0)
   return (
     <>
+      {placement}
       <StatGrid
         items={[
           { name: "Used", value: bytes(total("bytes")) },

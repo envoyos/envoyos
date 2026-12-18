@@ -20,6 +20,7 @@ import { deliver } from "@envoyos/notifications/Transport"
 import type { Command } from "@envoyos/sdk/Jobs"
 import { readPhoto } from "@envoyos/telegram/Photo"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
+import { verifyBot } from "@envoyos/telegram/Verification"
 import { exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
@@ -76,6 +77,31 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
     assert.include(mail[0], "\"To\":\"guest@example.com\"")
     assert.strictEqual(new URLSearchParams(calls[0]).get("To"), "+15555550102")
   }))
+  it.effect("verifies the current Telegram callback and intended private chat without sending a message", () =>
+    Effect.gen(function*() {
+      const chat = { chatId: "617", telegramUserId: "617" }
+      const check = (url: string, id: number, refused = false) =>
+        verifyBot(origin, chat).pipe(
+          Effect.provideService(TelegramConfig, { token: Redacted.make("123:test"), username: "test_bot" }),
+          Effect.provideService(FetchHttpClient.Fetch, async (target) => {
+            if (refused) return new Response("{}", { status: 401 })
+            const method = String(target).split("/").at(-1)
+            const result = method === "getMe"
+              ? { id: 123, username: "test_bot", is_bot: true }
+              : method === "getWebhookInfo"
+              ? { url }
+              : { id, type: "private" }
+            return Response.json({ ok: true, result })
+          }),
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVIRONMENT: "production" })))
+        )
+      const url = origin + "/integrations/telegram/updates"
+      assert.strictEqual(yield* check(url, 617), "ready")
+      assert.strictEqual(yield* check(url, 617, true), "unavailable")
+      assert.strictEqual(yield* check(url + "-old", 617), "callback")
+      assert.strictEqual(yield* check(url, 618), "chat")
+    }))
+
   it.effect("only production registers the authenticated Telegram endpoint", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     const db = yield* Database.pipe(Effect.provide(runtime))
@@ -138,12 +164,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         )
 
         const invite = yield* Pairing.invite(owner).pipe(
-          Effect.provideService(TelegramConfig, { token: Redacted.make("1000:test"), username: "test_bot" })
+          Effect.provideService(TelegramConfig, { token: Redacted.make("123:test"), username: "test_bot" })
         )
         assert.isNotNull(invite)
         const code = new URL(invite!.url).searchParams.get("start")!
         const sender = { chatId: "12345", telegramUserId: "12345", name: null }
+        assert.strictEqual(yield* Pairing.redeem(code, { ...sender, telegramUserId: "other" }), "refused")
         assert.strictEqual(yield* Pairing.redeem(code, sender), "linked")
+        const checkBot = (token: string) =>
+          db.transaction((tx) => linkStatus(tx, owner)).pipe(
+            Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEGRAM_BOT_TOKEN: token })))
+          )
+        assert.isNotNull(yield* checkBot("123:rotated"))
+        assert.isNull(yield* checkBot("321:other"))
+        const switched = yield* Channels.list(owner).pipe(
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEGRAM_BOT_TOKEN: "321:other" })))
+        )
+        assert.isNull(switched.find((channel) => channel.kind === "telegram")?.verified)
         assert.strictEqual(yield* Pairing.redeem(code, sender), "refused")
         const device = yield* db.transaction((tx) =>
           Channels.register(call(tx), {
@@ -268,7 +305,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       yield* db.insert(installations).values([journal, tasks])
 
       const invite = yield* Pairing.invite(account).pipe(
-        Effect.provideService(TelegramConfig, { token: Redacted.make("1000:test"), username: "test_bot" })
+        Effect.provideService(TelegramConfig, { token: Redacted.make("123:test"), username: "test_bot" })
       )
       const code = new URL(invite!.url).searchParams.get("start")!
       yield* Pairing.redeem(code, { chatId: "617", telegramUserId: "617", name: null })
@@ -497,7 +534,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         assert.strictEqual(yield* poll(request), true)
         yield* Pairing.unlink(account)
         yield* Effect.flip(poll(request))
-      }).pipe(Effect.provide(runtime))
+      }).pipe(
+        Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEGRAM_BOT_TOKEN: "333:test" }))])
+      )
     }))
 
   it.effect("returns only photo bytes and bounds the real stream even without a declared length", () =>

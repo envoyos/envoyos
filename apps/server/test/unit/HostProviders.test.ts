@@ -1,10 +1,16 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { secretHex } from "@envoyos/crypto/Random"
-import { type ConfigurationEdit, configurationPlan, runtimeDefaults } from "@envoyos/protocol/HostProviders"
-import { Config, ConfigProvider, Effect, FileSystem, Option } from "effect"
+import {
+  type ConfigurationEdit,
+  configurationPlan,
+  runtimeDefaults,
+  StorageOrigin
+} from "@envoyos/protocol/HostProviders"
+import { Config, ConfigProvider, Effect, FileSystem, Option, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { probeAxiom } from "../../src/config/AxiomProbe.ts"
 import { changeProvider as change } from "../../src/config/ProviderChanges.ts"
 import { encryptOverlay, providerConfig, readOverlay } from "../../src/config/ProviderOverlay.ts"
 
@@ -105,4 +111,116 @@ it.effect("refuses custom probe destinations, injected settings and a new bucket
       assert.strictEqual(error, "Provider check failed.")
     }
     assert.isFalse(yield* fs.exists(dir + "/settings.json"))
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("keeps the generated cache password secret and restores it with the previous limits", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const dir = yield* fs.makeTempDirectoryScoped()
+    const vault = dir + "/vault"
+    const active = dir + "/settings.json"
+    yield* fs.writeFileString(vault, JSON.stringify({ current: "v1", keys: { v1: secretHex() } }))
+    const env = ConfigProvider.fromEnvRecord({
+      OS_PROVIDER_DIR: dir,
+      VAULT_FILE: vault,
+      VALKEY_PASSWORD_FILE: "/inherited"
+    })
+    yield* Effect.gen(function*() {
+      const settings = { cache: "managed", historySize: 300, exportPerMinute: 25 } as const
+      const request = { action: "services", revision: 0, settings } as const
+      const password = Config.String("VALKEY_PASSWORD").pipe(Effect.provide(providerConfig))
+      const managed = yield* changeProvider(request)
+      yield* fs.writeFileString(active, JSON.stringify(managed))
+      const key = yield* password
+      assert.lengthOf(key, 64)
+      assert.notInclude(JSON.stringify(managed), key)
+      assert.isTrue(
+        Option.isNone(yield* Config.option(Config.String("VALKEY_PASSWORD_FILE")).pipe(Effect.provide(providerConfig)))
+      )
+      assert.strictEqual(yield* Config.Int("TELEMETRY_HISTORY_SIZE").pipe(Effect.provide(providerConfig)), 300)
+      const off = yield* changeProvider({
+        ...request,
+        revision: 1,
+        settings: { ...settings, cache: "disabled", exportPerMinute: 50 }
+      })
+      yield* fs.writeFileString(active, JSON.stringify(off))
+      assert.strictEqual(yield* Config.String("CACHE_PROVIDER").pipe(Effect.provide(providerConfig)), "memory")
+      assert.isUndefined(off.cacheFingerprint)
+      const restored = yield* changeProvider({ action: "rollback", revision: 2 })
+      yield* fs.writeFileString(active, JSON.stringify(restored))
+      assert.strictEqual(yield* password, key)
+      assert.strictEqual(yield* Config.Int("TELEMETRY_EXPORT_PER_MINUTE").pipe(Effect.provide(providerConfig)), 25)
+    }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("requires Axiom to return its synthetic trace and reject no data points", () =>
+  Effect.gen(function*() {
+    const read = secretHex()
+    const ingest = secretHex()
+    const bodies: Array<string> = []
+    let trace: string | undefined
+    let reject = false
+    const check = (url: string, init: RequestInit) => {
+      const body = String(init.body)
+      bodies.push(body)
+      if (url.endsWith("/logs")) trace = body.match(/"traceId":"([0-9a-f]+)"/)?.[1]
+      if (url.includes("/query/")) return Effect.succeed({ tables: [{ columns: [[trace]] }] })
+      if (reject && url.endsWith("/metrics")) return Effect.succeed({ partialSuccess: { rejectedDataPoints: "1" } })
+      return Effect.succeed({})
+    }
+    const probe = probeAxiom(check, "https://example.invalid", read, ingest, "logs", "traces", "metrics")
+    yield* probe
+    assert.lengthOf(trace!, 32)
+    assert.lengthOf(bodies.filter((body) => body.includes(trace!)), 4)
+    assert.notInclude(bodies.join(""), ingest)
+    assert.notInclude(bodies.join(""), read)
+    reject = true
+    yield* Effect.flip(probe)
+  }))
+
+it.effect("separates backup keys and limits Share to the verified file origin", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const dir = yield* fs.makeTempDirectoryScoped()
+    const vault = dir + "/vault"
+    yield* fs.writeFileString(vault, JSON.stringify({ current: "v1", keys: { v1: secretHex() } }))
+    const env = ConfigProvider.fromEnvRecord({ OS_PROVIDER_DIR: dir, VAULT_FILE: vault })
+    yield* Effect.gen(function*() {
+      const region = "eu-west-1"
+      const endpoint = "https://s3.eu-west-1.amazonaws.com"
+      const bucket = "workspace-files"
+      const secret = secretHex()
+      const access = secretHex()
+      const status = {
+        revision: 1,
+        r2: "managed",
+        telegram: "environment",
+        axiom: "environment",
+        files: { region, prefix: "primary/", bucket, endpoint }
+      } as const
+      const file = yield* encryptOverlay({
+        status,
+        origin: endpoint,
+        bucket,
+        fields: { STORAGE_ACCESS_KEY_ID: access, STORAGE_SECRET_ACCESS_KEY: secret }
+      })
+      assert.isTrue(Schema.is(StorageOrigin)(file.storageOrigin))
+      assert.strictEqual(file.storageOrigin, "https://workspace-files.s3.eu-west-1.amazonaws.com")
+      assert.isFalse(Schema.is(StorageOrigin)(file.storageOrigin + ".example.org"))
+      yield* fs.writeFileString(dir + "/settings.json", JSON.stringify(file))
+      const edit = { action: "provider", provider: "backup", mode: "apply", revision: 1 } as const
+      const fields = { region, bucket: "offsite", access, secret, retentionDays: "30" }
+      const plan = configurationPlan(status, { ...edit, fields })
+      assert.isFalse(plan?.edge)
+      assert.notInclude(JSON.stringify(plan), secret)
+      for (const invalid of [
+        fields,
+        { ...fields, bucket, access: secretHex(), secret: secretHex() },
+        { ...fields, region: "example.org", access: secretHex(), secret: secretHex() },
+        { ...fields, retentionDays: "0" }
+      ]) {
+        yield* Effect.flip(changeProvider({ ...edit, fields: invalid }))
+      }
+      assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(dir + "/settings.json")), file)
+    }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))
   }).pipe(Effect.provide(NodeServices.layer)))

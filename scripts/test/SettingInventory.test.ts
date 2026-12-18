@@ -89,6 +89,7 @@ it.effect("classifies installation, service and signed app settings before expos
       "SCAN",
       "ACCESS_KEY_ID",
       "SECRET_ACCESS_KEY",
+      "PROVIDER",
       "ENDPOINT",
       "REGION",
       "BUCKET"

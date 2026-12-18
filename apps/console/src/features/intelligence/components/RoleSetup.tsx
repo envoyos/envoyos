@@ -16,7 +16,8 @@ export function RoleSetup(
   const list = { ...view, id: "", before: "" }
   const { result: providers } = useQuery(operator.list({ ...list, page: "providers" }))
   const { result: budgets } = useQuery(operator.list({ ...list, page: "budgets" }))
-  const budget = budgets._tag === "Success" && budgets.value.some((policy) => policy.app === app)
+  const budget = budgets._tag === "Success" &&
+    budgets.value.some((policy) => policy.app === app && !policy.notifyOnly && !policy.paused)
   const anyEnabled = profiles.some((profile) => profile.enabled)
 
   const steps = [

@@ -81,6 +81,6 @@ export const descriptions = {
     "Review credential metadata and manage access to encrypted secrets without displaying their stored values.",
   audit: "Review administrative actions, check when access changed and inspect security events recorded by workspace.",
   updates: "Check for releases, review migrations and manage the apps available on this installation.",
-  services: "Check configured providers and service availability.",
+  services: "Connect shared services and check app access, usage and failures.",
   settings: "Manage host settings, provider credentials and notification delivery."
 } satisfies Record<Page, string>

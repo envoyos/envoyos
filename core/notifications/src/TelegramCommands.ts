@@ -10,12 +10,13 @@ import { submitIn } from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-import { interactions, telegramLinks, updates } from "./Schema.ts"
+import { channels, interactions, telegramLinks, updates } from "./Schema.ts"
+import { activeChannel } from "./TelegramLinks.ts"
 
 /** @internal */
 export const linkStatus = Effect.fnUntraced(function*(tx: Transaction, owner: string) {
   const [current] = yield* tx.select({ link: telegramLinks.id, linkedAt: telegramLinks.linkedAt })
-    .from(telegramLinks).where(eq(telegramLinks.owner, owner)).for("share")
+    .from(telegramLinks).innerJoin(channels, yield* activeChannel).where(eq(telegramLinks.owner, owner)).for("share")
 
   return current ?? null
 })
@@ -102,11 +103,15 @@ export const route = Effect.fn("Telegram.route")(function*(event: {
   const now = yield* Clock.currentTimeMillis
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const [link] = yield* tx.select().from(telegramLinks).where(and(
+    const [match] = yield* tx.select({ link: telegramLinks }).from(telegramLinks).innerJoin(
+      channels,
+      yield* activeChannel
+    ).where(and(
       eq(telegramLinks.chatId, event.chat),
       eq(telegramLinks.telegramUserId, event.user)
     )).for("share")
 
+    const link = match?.link
     if (!link) return "unlinked" as const
 
     const [seen] = yield* tx.insert(updates).values({ id: update, at: now }).onConflictDoNothing().returning()

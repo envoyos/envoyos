@@ -35,6 +35,10 @@ export function ProvidersScreen() {
         <h2 className="font-semibold">Provider connections</h2>
         <ProviderSetup />
       </div>
+      <p className="px-5 pt-2 text-xs text-fg-muted">
+        <a className="underline" href={screen.href("ai-access")}>Model access</a>{" "}
+        guides you through connections, profiles, budgets and testing each app’s roles.
+      </p>
       <Collection {...screen} rows={rows} />
     </>
   )

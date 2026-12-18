@@ -184,6 +184,6 @@ http://share.{$DOMAIN}:8080 {
 		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	header Referrer-Policy no-referrer
-	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self' {$SHARE_STORAGE_ORIGIN}; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self' https://api.{$DOMAIN} {$SHARE_STORAGE_ORIGIN}; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 	import site sites/share
 }

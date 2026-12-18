@@ -118,7 +118,7 @@ export const reserve = Effect.fn("AI.reserve")(
       }
 
       const call = yield* context(tx, principal)
-      const decision = yield* Effect.result(check(tx, values))
+      const decision = yield* Effect.result(check(tx, values, source.evaluation && current.provider !== "ollama"))
 
       if (decision._tag === "Failure") {
         if (decision.failure._tag !== "AIError") return yield* decision.failure

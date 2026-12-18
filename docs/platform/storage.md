@@ -4,6 +4,16 @@ Each object belongs to an application and points to a private blob. Its ID and S
 
 For a deployment, [choose a provider](#choose-a-provider) and [test recovery](../operations/object-backup.md) before storing irreplaceable files.
 
+## Move files from Console
+
+Portable installs keep files in a private volume mounted at `STORAGE_DIRECTORY`. The API signs transfers for up to five minutes. After a restart, request a fresh link and resume the same upload. Keep this volume with the database and include it in your recovery plan.
+
+1. Open **Services** and connect a private R2 or S3 bucket. Check the endpoint and bucket, then verify the credentials. The file prefix is `primary/`. Configure backups separately with their own credentials and bucket.
+2. In **Storage**, select **Move to bucket**. New uploads use the bucket immediately. Existing uploads finish where they started. The scheduler verifies each file’s size and SHA-256 before switching reads. The move continues when you close Console and resumes on restart. After a failure, check available disk space and credentials, then select **Retry move**.
+3. To reverse the move, choose **Move back to disk**. EnvoyOS checks retained originals and copies newer files from the bucket. It retains old copies for seven days. To disconnect sooner, wait for all transfers to finish, then select **Release rollback copies** before disconnecting in **Services**. Disconnecting leaves any remaining objects in your bucket. Remove them separately after checking your backups.
+
+Moves cover managed app files across the installation. Native product keys and workflow checkpoints stay on local disk. Never treat a rollback copy as a backup.
+
 ## Try it locally
 
 Run `pnpm dev`, [enroll the owner](identity.md), sign in to Alpha and open `/?uploads` on Alpha. Choose a file and start the upload. Pause, reload, select the same file and resume. This is a test surface. The reusable client is `@envoyos/client/Uploads`.
@@ -81,7 +91,7 @@ Use a dedicated private bucket with bucket-scoped credentials. Keep backup crede
 
 Use the [CORS example](../../infrastructure/storage/r2-dashboard.cors.example.json) with the exact deployed app and share origins. Follow Cloudflare's [CORS](https://developers.cloudflare.com/r2/buckets/cors/) and [presigned URL](https://developers.cloudflare.com/r2/api/s3/presigned-urls/) documentation. Keep the S3 endpoint separate from trusted application origins.
 
-For the [Linux host](../operations/host.md), encrypt the file as binary input to SOPS with the host and recovery recipients. Install it as `/etc/envoyos/storage.sops.json`. Host startup decrypts it into `/run/envoyos/storage`. Add `infrastructure/storage/remote.yaml` after the base and runtime Compose files to mount it and give the server outbound network access. No provider is enabled on a standalone server without a configuration file or local S3 secret.
+For the [Linux host](../operations/host.md), encrypt the file as binary input to SOPS with the host and recovery recipients. Install it as `/etc/envoyos/storage.sops.json`. Host startup decrypts it into `/run/envoyos/storage`. Add `infrastructure/storage/remote.yaml` after the base and runtime Compose files to mount it and give the server outbound network access. A standalone server can use an absolute, private, writable `STORAGE_DIRECTORY` for local files.
 
 Before launch, use an authorized disposable R2 bucket to repeat the local upload, resume, digest, range, denial, expiry, migration and cleanup checks. Offline signing and SeaweedFS tests do not establish live R2 compatibility.
 

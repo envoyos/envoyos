@@ -34,7 +34,11 @@ Post `{"code":"12345678"}` with the received eight digits to `/system/notificati
 
 ### Telegram
 
-Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` in `.env.dev.local` for development or the [private provider environment](../platform/infrastructure.md) in production. Set `ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). Registration runs in the background and retries once a minute on failure. The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
+On a managed host, save the bot token in **Services**. In **Notifications**, choose **Check Telegram**. This verifies the current bot and callback. Choose **Connect Telegram**, then open the private link and press Start. Check again to verify the chat. Configure delivery rules, then choose **Send test notification**. Follow the inbox link to inspect delivery or retry the test after correcting a problem. The inbox works through a Telegram outage.
+
+Rotating the token for the same bot keeps the chat. Changing bots requires pairing again. Disable the channel to revoke the chat across apps.
+
+For local development, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` in `.env.dev.local`. Set `ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). Registration runs in the background and retries once a minute on failure. The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
 
 In Console, open Notifications and choose Connect Telegram. Open the private link and press Start within 15 minutes. Pairing again replaces the previous chat. Disabling the channel or sending /unlink disconnects all apps.
 

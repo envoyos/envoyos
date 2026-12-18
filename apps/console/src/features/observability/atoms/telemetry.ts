@@ -74,7 +74,8 @@ const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, pa
   }))
 })
 
-const deliveryAtom = Atom.family((since: View["since"]) => EnvoyosApiClient.query("telemetry", "delivery", {
+/** @internal */
+export const deliveryAtom = Atom.family((since: View["since"]) => EnvoyosApiClient.query("telemetry", "delivery", {
   query: { since },
   reactivityKeys: queryKeys.telemetry.list
 }))

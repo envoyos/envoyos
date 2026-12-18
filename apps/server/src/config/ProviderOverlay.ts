@@ -7,7 +7,7 @@ import { NodeServices } from "@effect/platform-node"
 import { seal, unseal } from "@envoyos/applications/Envelope"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Address } from "@envoyos/protocol/Domains"
-import { HostProviders, ProviderFile, runtimeDefaults } from "@envoyos/protocol/HostProviders"
+import { HostProviders, ProviderFile, runtimeDefaults, serviceDefaults } from "@envoyos/protocol/HostProviders"
 import { installationKey } from "@envoyos/settings/Installation"
 import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 
@@ -16,12 +16,14 @@ export const keys = {
   r2: [
     "STORAGE_PROVIDER",
     "STORAGE_BUCKET",
+    "STORAGE_REGION",
     "STORAGE_ENDPOINT",
     "STORAGE_ACCESS_KEY_ID",
     "STORAGE_SECRET_ACCESS_KEY",
     "STORAGE_FILE",
     "S3_SECRET"
   ],
+  backup: ["ARCHIVE_ACCESS_KEY_ID", "ARCHIVE_SECRET_ACCESS_KEY"],
   telegram: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET"],
   axiom: [
     "AXIOM_DOMAIN",
@@ -46,6 +48,11 @@ export const snapshot = Schema.Struct({
 })
 
 const config = Schema.fromJsonString(Schema.Struct({ ...snapshot.fields, previous: Schema.optionalKey(snapshot) }))
+
+const browserOrigin = ({ status, origin, bucket }: typeof snapshot.Type) =>
+  status.r2 !== "managed" ? "" : origin.startsWith("https://s3.") ?
+    "https://" + bucket + "." + origin.slice(8) :
+    origin
 
 const ring = Schema.fromJsonString(Schema.Struct({
   current: Schema.NonEmptyString,
@@ -74,6 +81,14 @@ export const defaults = Effect.gen(function*() {
     telegram: "environment",
     axiom: "environment",
     r2: "environment",
+    backup: "disabled",
+    services: {
+      cache: "environment",
+      historySize: yield* Config.Int("TELEMETRY_HISTORY_SIZE").pipe(Config.withDefault(serviceDefaults.historySize)),
+      exportPerMinute: yield* Config.Int("TELEMETRY_EXPORT_PER_MINUTE").pipe(
+        Config.withDefault(serviceDefaults.exportPerMinute)
+      )
+    },
     runtime: {
       refreshSeconds: runtimeDefaults.refreshSeconds,
       webhooks: yield* limit("webhooks"),
@@ -82,6 +97,7 @@ export const defaults = Effect.gen(function*() {
     },
     credentials: {
       telegram: yield* configured("TELEGRAM_BOT_TOKEN"),
+      backup: { configured: false, changedAt: 0 },
       r2: yield* configured("STORAGE_SECRET_ACCESS_KEY"),
       axiom: yield* configured("AXIOM_READ_TOKEN")
     },
@@ -111,8 +127,10 @@ export const readOverlay = Effect.gen(function*() {
 
   if (
     !Schema.toEquivalence(HostProviders)(overlay.status, file.status) ||
+    file.cacheFingerprint !==
+      (overlay.fields.VALKEY_PASSWORD ? sha256Hex(overlay.fields.VALKEY_PASSWORD) : undefined) ||
     file.storageFingerprint !== (overlay.bucket ? sha256Hex(overlay.origin + "/" + overlay.bucket) : "") ||
-    file.storageOrigin !== (overlay.status.r2 === "managed" ? overlay.origin : "")
+    file.storageOrigin !== browserOrigin(overlay)
   ) {
     return yield* Effect.fail("Provider metadata mismatch.")
   }
@@ -131,9 +149,10 @@ export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Ty
   return {
     key: ring.current,
     encrypted,
+    ...next.fields.VALKEY_PASSWORD ? { cacheFingerprint: sha256Hex(next.fields.VALKEY_PASSWORD) } : {},
     status: next.status,
     storageFingerprint: next.bucket ? sha256Hex(next.origin + "/" + next.bucket) : "",
-    storageOrigin: next.status.r2 === "managed" ? next.origin : ""
+    storageOrigin: browserOrigin(next)
   }
 })
 
@@ -157,12 +176,31 @@ export const providerConfig = ConfigProvider.layer(Effect.gen(function*() {
       RATE_LIMIT_INSTALLED_RPM: String(status.runtime.installed)
     } :
     {}
-  const overrides = ConfigProvider.fromEnvRecord({ ...fields, ...budgets, ...routing })
+  const cache = status.services?.cache
+  const services = status.services ?
+    {
+      TELEMETRY_HISTORY_SIZE: String(status.services.historySize),
+      TELEMETRY_EXPORT_PER_MINUTE: String(status.services.exportPerMinute),
+      ...(cache === "managed" ?
+        {
+          CACHE_PROVIDER: "valkey",
+          CACHE_ENV: "production",
+          VALKEY_PASSWORD: fields.VALKEY_PASSWORD,
+          VALKEY_HOST: "envoyos-cache",
+          VALKEY_PORT: "6379"
+        } :
+        cache === "disabled"
+        ? { CACHE_PROVIDER: "memory" }
+        : {})
+    } :
+    {}
+  const overrides = ConfigProvider.fromEnvRecord({ ...fields, ...budgets, ...routing, ...services })
   const allowed = new Set(Object.values(keys).flat())
 
   return ConfigProvider.make((path) => {
     const name = path.join("_")
-    return (Object.hasOwn(routing, name) || Object.hasOwn(budgets, name) ||
+    if (cache === "managed" && name === "VALKEY_PASSWORD_FILE") return overrides.load(path)
+    return (Object.hasOwn(services, name) || Object.hasOwn(routing, name) || Object.hasOwn(budgets, name) ||
         (allowed.has(name) && Object.hasOwn(fields, name))
       ? overrides
       : env).load(

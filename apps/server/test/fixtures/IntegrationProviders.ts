@@ -149,6 +149,8 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   const origin = "http://127.0.0.1:" + address.port
   const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
     FIXTURES: "true",
+    TELEGRAM_BOT_TOKEN: "123:" + secretHex(),
+    TELEGRAM_BOT_USERNAME: "test_bot",
     DEV_VAULT_KEY: secretHex(),
     GOOGLE_CLIENT_ID: randomUUID(),
     GOOGLE_CLIENT_SECRET: randomUUID(),

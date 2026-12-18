@@ -11,6 +11,8 @@ import { Effect, Schema } from "effect"
 
 import type { Operation } from "../../../atoms/operation.ts"
 
+const checkAtom = EnvoyosApiClient.mutation("notifications", "telegramCheck")
+const testAtom = EnvoyosApiClient.mutation("notifications", "test")
 const inviteAtom = EnvoyosApiClient.mutation("notifications", "telegramInvite")
 const notificationsReadAtom = EnvoyosApiClient.mutation("notifications", "read")
 
@@ -27,6 +29,8 @@ const notificationsSaveAtom = EnvoyosApiClient.mutation("notifications", "save")
  * @since 0.0.1
  */
 export const notificationsCommands = {
+  checkTelegram: (_input, get) => get.setResult(checkAtom, { reactivityKeys: queryKeys.notifications.invalidate }),
+  testNotification: (_input, get) => get.setResult(testAtom, { reactivityKeys: queryKeys.notifications.invalidate }),
   inviteTelegram: (_input, get) => get.setResult(inviteAtom, { reactivityKeys: queryKeys.notifications.invalidate }),
   read: ({ params }, get) => get.setResult(notificationsReadAtom, {
     reactivityKeys: queryKeys.notifications.changed(params.id),

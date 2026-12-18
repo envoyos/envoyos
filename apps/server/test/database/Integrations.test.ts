@@ -12,7 +12,8 @@ import { executions } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { save } from "@envoyos/notifications/Preferences"
-import { channels } from "@envoyos/notifications/Schema"
+import * as Pairing from "@envoyos/notifications/TelegramLinks"
+import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { and, eq, inArray } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber, Redacted } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -431,15 +432,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           inArray(outbox.resourceId, failed.map((row) => row.id))
         )).orderBy(outbox.occurred, outbox.revision)
 
-        yield* db.insert(channels).values({
-          owner: recipient.id,
-          kind: "telegram",
-          label: "Chat",
-          destination: randomUUID(),
-          fingerprint: randomUUID(),
-          verified: 0,
-          created: 0
-        })
+        const invitation = yield* Pairing.invite(recipient.id).pipe(Effect.provide(TelegramConfig.layer))
+        const code = new URL(invitation!.url).searchParams.get("start")!
+        const chat = { chatId: "123", telegramUserId: "123", name: null }
+
+        assert.strictEqual(yield* Pairing.redeem(code, chat), "linked")
         yield* db.transaction((tx) =>
           save(tx, recipient.id, {
             app: "*",

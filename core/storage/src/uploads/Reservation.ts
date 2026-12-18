@@ -14,6 +14,7 @@ import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { type Access, event, UploadError } from "../Contract.ts"
+import { placement } from "../maintenance/Schema.ts"
 import { ProviderError, StorageProvider } from "../provider/StorageProvider.ts"
 import { checkCollection } from "./Collections.ts"
 import { ancestry } from "./Publication.ts"
@@ -111,6 +112,11 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
 
     const now = yield* Clock.currentTimeMillis
     const id = randomUUID()
+    const [target] = provider.local
+      ? yield* tx.select().from(placement).where(eq(placement.id, "files")).for("share")
+      : []
+    const location = target?.destination ?? provider.primary
+    if (!provider.locations.includes(location)) return yield* new ProviderError({ reason: "Unavailable" })
     const row: Upload = {
       id,
       app,
@@ -122,7 +128,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
       ...metadata,
       objectId: randomUUID(),
       partSize,
-      location: provider.primary,
+      location,
       key: app + "/staging/" + id,
       providerId: null,
       candidateKey: null,

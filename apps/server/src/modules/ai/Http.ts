@@ -174,7 +174,8 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
         requests: () => owner((actor) => json(Budgets.usage(actor))),
         request: ({ params }) => owner((actor) => json(Reports.inspect(actor, params.id))),
         history: () => owner((actor) => json(Compare.history(actor))),
-        evaluate: ({ payload }) => owner((actor) => json(Compare.run(actor, payload))),
+        evaluate: ({ payload }) =>
+          owner((actor) => json(Compare.run({ ...actor, apps: [...actor.apps, "system"] }, payload))),
         index: ({ params, payload }) => owner((actor) => json(Effect.gen(function*() {
           const policy = yield* searchPolicy(apps, "system")
 

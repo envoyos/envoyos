@@ -98,6 +98,13 @@ export const inbox = HttpApiGroup.make("notifications").add(
     success: preference
   }),
   HttpApiEndpoint.get("channels", "/system/notifications/channels", { error, success: Schema.Array(channel) }),
+  HttpApiEndpoint.post("telegramCheck", "/system/notifications/telegram/check", {
+    error,
+    success: Schema.Struct({
+      state: Schema.Literals(["unconfigured", "identity", "callback", "unlinked", "chat", "ready", "unavailable"]),
+      checkedAt: Schema.Int
+    })
+  }),
   HttpApiEndpoint.post("telegramInvite", "/system/notifications/telegram", {
     error,
     success: Schema.Struct({ url: Schema.String, expires: Schema.Int })

@@ -14,6 +14,7 @@ import { Effect, FileSystem, Schedule, Schema } from "effect"
 
 import { docker, type OperatorHost } from "./AppOperator.ts"
 import { reload } from "./AppRoutes.ts"
+import { provisionCache, removeCache, verifyCache } from "./ManagedCache.ts"
 import { proveRoutes } from "./RouteProof.ts"
 
 const active = "/providers/settings.json"
@@ -34,6 +35,7 @@ const rollback = Schema.fromJsonString(
     restart: Schema.Boolean,
     edge: Schema.Boolean,
     reconcile: Schema.Boolean,
+    cacheChanged: Schema.optionalKey(Schema.Boolean),
     digest: Schema.String
   })
 )
@@ -117,7 +119,14 @@ export const recoverProviders = Effect.fnUntraced(function*(project: string) {
   ])
   if (!/^[a-f0-9]{64}$/.test(server)) return yield* Effect.fail("Expected one server for provider rollback.")
 
+  if ((state.cacheChanged || state.reconcile) && state.prior?.cacheFingerprint) {
+    yield* provisionCache(project, server, state.prior.cacheFingerprint)
+  }
   yield* restart(server)
+  if (state.cacheChanged || state.reconcile) {
+    if (state.prior?.cacheFingerprint) yield* verifyCache(server)
+    else yield* removeCache(project, server)
+  }
   if (state.edge) yield* edgeOrigin(project, state.prior, true)
   yield* fs.remove(pending)
 })
@@ -142,6 +151,12 @@ export const providers = Effect.fnUntraced(function*(host: OperatorHost) {
   }
 
   const settings = yield* read
+  if (settings?.cacheFingerprint) {
+    // Compose replaces the server during upgrades, losing the private network attachment.
+    yield* provisionCache(host.project, host.server, settings.cacheFingerprint).pipe(
+      Effect.catch(() => Effect.logWarning("Private cache unavailable. Check cache health in Console."))
+    )
+  }
   yield* edgeOrigin(host.project, settings)
   if (settings) return settings.status
 
@@ -220,6 +235,7 @@ export const runConfiguration = Effect.fnUntraced(
       next.status.history[0].restart !== plan.restart || (yield* drifted)
     ) return yield* Effect.fail("Unexpected configuration revision.")
 
+    const cacheChanged = next.cacheFingerprint !== prior?.cacheFingerprint
     const text = JSON.stringify(next)
     const digest = sha256Hex(text)
     yield* write(
@@ -230,6 +246,7 @@ export const runConfiguration = Effect.fnUntraced(
         restart: plan.restart,
         edge: plan.edge,
         reconcile: false,
+        cacheChanged,
         digest
       }),
       0o600
@@ -237,8 +254,16 @@ export const runConfiguration = Effect.fnUntraced(
 
     const result = yield* Effect.gen(function*() {
       yield* progress(plan.restart ? "Restarting the server and checking readiness" : "Applying without a restart")
+      if (cacheChanged && next.cacheFingerprint) {
+        yield* progress("Starting private Valkey")
+        yield* provisionCache(host.project, host.server, next.cacheFingerprint)
+      }
       yield* write(active, text)
       if (plan.restart) yield* restart(host.server)
+      if (cacheChanged) {
+        if (next.cacheFingerprint) yield* verifyCache(host.server)
+        else yield* removeCache(host.project, host.server)
+      }
       if (plan.edge) yield* edgeOrigin(host.project, next)
       yield* write(committed, text, 0o600)
     }).pipe(Effect.result)

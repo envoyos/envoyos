@@ -12,12 +12,13 @@ import { denied } from "@envoyos/identity/Contract"
 import { owner as account } from "@envoyos/identity/passkeys/Schema"
 import { executions } from "@envoyos/integrations/Schema"
 import { type Notification, notification } from "@envoyos/protocol/Notifications"
-import { and, count, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm"
+import { and, count, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { due, resolve } from "./Preferences.ts"
 import { channels, deliveries, inbox, occurrences, receipts } from "./Schema.ts"
+import { currentBot } from "./TelegramLinks.ts"
 
 /**
  * An identical deduplication key returns the original item. Grouped occurrences reopen a read item. A grouped
@@ -69,7 +70,12 @@ export const send = Effect.fn("Notifications.send")(
 
     const rule = yield* resolve(tx, owner, content)
     const destinations = yield* tx.select().from(channels).where(
-      and(eq(channels.owner, owner), isNotNull(channels.verified), isNull(channels.disabled))
+      and(
+        eq(channels.owner, owner),
+        isNotNull(channels.verified),
+        isNull(channels.disabled),
+        or(ne(channels.kind, "telegram"), yield* currentBot)
+      )
     )
 
     for (const channel of destinations) {

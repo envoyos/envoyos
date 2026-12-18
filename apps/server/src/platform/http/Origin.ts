@@ -27,6 +27,14 @@ export function origins(config: ServerConfig) {
     // The handoff checks the proposed host and its single-use proof against the live host journal.
     if (path === "/identity/domain") return !!host && origin === "https://" + host
     if (path === "/installed/session" || path === "/installed/worker") return host === api && origin === undefined
+    // A short-lived grant is the sole authority. No browser session participates.
+    if (path === "/public/files") {
+      if (host !== api) return false
+      if (!origin) return true
+      const url = URL.parse(origin)
+      return url !== null && url.protocol === "https:" && url.origin === origin &&
+        (url.host === home || url.host.endsWith("." + config.domain + config.suffix))
+    }
     if (path === "/public/installation.json") {
       return host === api &&
         (origin === undefined || origin === "https://" + api || origin.startsWith("chrome-extension://"))

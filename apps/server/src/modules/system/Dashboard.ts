@@ -8,9 +8,11 @@ import { Conflict, listActive, visible } from "@envoyos/applications/Registry"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { invitationAccess } from "@envoyos/identity/access/Invitations"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { inbox } from "@envoyos/notifications/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
+import { MigrationError } from "@envoyos/storage/maintenance/Migration"
+import { placementStatus, releaseStorage, requestPlacement } from "@envoyos/storage/maintenance/Placement"
 import { machines } from "@envoyos/workflows/machines/Schema"
 import { approvals, runs } from "@envoyos/workflows/Schema"
 import { and, desc, eq, gt, isNull } from "drizzle-orm"
@@ -130,6 +132,21 @@ export function dashboardRoutes(config: ServerConfig) {
           return yield* accessInventory(call, params.section, query.before)
         })).pipe(Effect.catch(failure)),
 
+      storagePlacement: () =>
+        session(apps, "system", (call) => placementStatus(call.tx, call.now)).pipe(Effect.catch(failure)),
+      moveStorage: ({ payload }) =>
+        session(apps, "system", (call) => Effect.gen(function*() {
+          if (!call.actor?.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "Reauthorize" }, { status: 403 })
+          const { destination, revision } = payload
+          if (destination === "release") yield* releaseStorage(call.tx, call.now, revision)
+          else yield* requestPlacement(call.tx, revision, destination, call.now)
+          yield* audit(call, "storage.placement." + destination, "files")
+          return { ok: true }
+        })).pipe(Effect.catch((error) =>
+          error instanceof MigrationError ?
+            Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag: "Conflict" }, { status: 409 })) :
+            failure(error)
+        )),
       changeAccess: ({ params, payload }) =>
         session(apps, "system", (call) => Effect.gen(function*() {
           if (!call.actor?.fresh) return yield* denied

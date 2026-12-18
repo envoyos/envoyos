@@ -9,7 +9,7 @@ import { bootstrapSchema } from "@envoyos/sdk/Session"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
-import { uuid, workflowErrors } from "./Contract.ts"
+import { reauthorize, uuid, workflowErrors } from "./Contract.ts"
 
 /**
  * A snapshot of recent activity for the owner. Counts stop at the most recent 12 inbox items.
@@ -115,6 +115,29 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
         ])
       )
     )
+  }),
+  HttpApiEndpoint.get("storagePlacement", "/system/storage/placement", {
+    error: workflowErrors,
+    success: Schema.Struct({
+      enabled: Schema.Boolean,
+      attached: Schema.Boolean,
+      destination: text,
+      state: Schema.Literals(["ready", "moving", "failed"]),
+      revision: uuid,
+      reason: Schema.NullOr(text),
+      pending: Schema.Int,
+      retained: Schema.Int,
+      until: Schema.NullOr(Schema.Int),
+      files: Schema.Array(Schema.Struct({ location: text, files: Schema.Int, bytes: Schema.Int }))
+    })
+  }),
+  HttpApiEndpoint.post("moveStorage", "/system/storage/placement", {
+    error: [...workflowErrors, reauthorize],
+    payload: Schema.Struct({
+      destination: Schema.Literals(["local", "primary", "release"]),
+      revision: uuid
+    }),
+    success: Schema.Struct({ ok: Schema.Boolean })
   }),
   HttpApiEndpoint.post("changeAccess", "/system/access/:id", {
     params: { id: uuid },

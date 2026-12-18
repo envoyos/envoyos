@@ -31,6 +31,7 @@ import { hostQuery } from "../../platform/atoms/installations.ts"
 import { ProviderSettings } from "../../platform/components/ProviderSettings.tsx"
 import { apply, review } from "../atoms/configuration.ts"
 import { DomainSettings } from "./DomainSettings.tsx"
+import { ServiceLimits } from "./ServiceLimits.tsx"
 
 type Edit = typeof ConfigurationEdit.Type
 type Plan = typeof ConfigurationPlan.Type
@@ -47,7 +48,7 @@ type Props = {
 }
 
 function LiveSettings() {
-  const { operator } = useScreen()
+  const { operator, view } = useScreen()
   const result = useAtomValue(hostQuery)
   const refresh = useAtomRefresh(hostQuery)
   const registry = operator.runtime.registry
@@ -89,11 +90,13 @@ function LiveSettings() {
   }
   return (
     <>
-      <DomainSettings
-        host={host}
-        refresh={refresh}
-        offline={result._tag === "Failure" || Date.now() - host.at > 90000}
-      />
+      {view.page !== "services" && (
+        <DomainSettings
+          host={host}
+          refresh={refresh}
+          offline={result._tag === "Failure" || Date.now() - host.at > 90000}
+        />
+      )}
       <Controls
         host={host}
         status={host.providers}
@@ -121,6 +124,8 @@ function LiveSettings() {
 }
 
 function Controls({ status, host, offline, refresh, verify, plan, submit }: Props) {
+  const { view, href, rows } = useScreen()
+  const services = view.page === "services"
   const { revision, history = [] } = status
   const current = status.runtime ?? runtimeDefaults
   const [draft, update] = useState<{ revision: number; fields: Partial<Record<keyof typeof current, string>> }>()
@@ -186,7 +191,7 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
   return (
     <section className="grid gap-4 rounded-xl border border-hairline p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-medium text-ink">Host settings</h2>
+        <h2 className="font-medium text-ink">{services ? "Service settings" : "Host settings"}</h2>
         <span className="text-xs text-fg-muted">{host ? "Applied" : "Preview"} revision {revision}</span>
       </div>
       {offline && (
@@ -221,60 +226,84 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
       )}
       {!status.drift && (
         <>
-          <form
-            className="grid gap-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (!draft || stale || disabled) return
-              const settings = Object.fromEntries(
-                runtimeKeys.map((key) => [key, Number(draft.fields[key] ?? current[key])])
-              )
-              if (Schema.is(RuntimeSettings)(settings)) inspect({ action: "runtime", settings, revision })
-            }}
-          >
-            <div className="grid gap-3 @min-[520px]:grid-cols-2">
-              {runtimeKeys.map((key) => (
-                <label className="grid gap-1 text-sm" key={key}>
-                  {runtimeLabels[key]}
-                  <Input
-                    type="number"
-                    required
-                    min={key === "refreshSeconds" ? 30 : 1}
-                    max={key === "refreshSeconds" ? 300 : 1000000}
-                    value={draft?.fields[key] ?? String(current[key])}
-                    disabled={!!pending && !missing}
-                    onChange={(event) =>
-                      update({
-                        revision: draft?.revision ?? revision,
-                        fields: { ...draft?.fields, [key]: event.target.value }
-                      })}
-                  />
-                  {draft?.fields[key] !== undefined && (
-                    <span className="text-xs text-fg-muted">Current value · {current[key]}</span>
-                  )}
-                </label>
-              ))}
-            </div>
-            {stale && (
-              <p role="alert">
-                Another change was applied. Your edited values are still here.
-                <Button type="button" variant="secondary" onClick={() => update({ ...draft, revision })}>
-                  Compare with revision {revision}
+          {!services && (
+            <form
+              className="grid gap-3"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!draft || stale || disabled) return
+                const settings = Object.fromEntries(
+                  runtimeKeys.map((key) => [key, Number(draft.fields[key] ?? current[key])])
+                )
+                if (Schema.is(RuntimeSettings)(settings)) inspect({ action: "runtime", settings, revision })
+              }}
+            >
+              <div className="grid gap-3 @min-[520px]:grid-cols-2">
+                {runtimeKeys.map((key) => (
+                  <label className="grid gap-1 text-sm" key={key}>
+                    {runtimeLabels[key]}
+                    <Input
+                      type="number"
+                      required
+                      min={key === "refreshSeconds" ? 30 : 1}
+                      max={key === "refreshSeconds" ? 300 : 1000000}
+                      value={draft?.fields[key] ?? String(current[key])}
+                      disabled={!!pending && !missing}
+                      onChange={(event) =>
+                        update({
+                          revision: draft?.revision ?? revision,
+                          fields: { ...draft?.fields, [key]: event.target.value }
+                        })}
+                    />
+                    {draft?.fields[key] !== undefined && (
+                      <span className="text-xs text-fg-muted">Current value · {current[key]}</span>
+                    )}
+                  </label>
+                ))}
+              </div>
+              {stale && (
+                <p role="alert">
+                  Another change was applied. Your edited values are still here.
+                  <Button type="button" variant="secondary" onClick={() => update({ ...draft, revision })}>
+                    Compare with revision {revision}
+                  </Button>
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  disabled={disabled || stale ||
+                    !runtimeKeys.some((key) => Number(draft?.fields[key] ?? current[key]) !== current[key])}
+                >
+                  Review changes
                 </Button>
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="submit"
-                disabled={disabled || stale ||
-                  !runtimeKeys.some((key) => Number(draft?.fields[key] ?? current[key]) !== current[key])}
-              >
-                Review changes
-              </Button>
-              {draft && <Button type="button" variant="ghost" onClick={() => update(undefined)}>Discard draft</Button>}
-            </div>
-          </form>
-          {host && <ProviderSettings status={status} disabled={!!disabled} send={(edit) => inspect(edit)} />}
+                {draft && (
+                  <Button type="button" variant="ghost" onClick={() => update(undefined)}>Discard draft</Button>
+                )}
+              </div>
+            </form>
+          )}
+          {services ?
+            (
+              <>
+                {host && (
+                  <ProviderSettings
+                    status={status}
+                    history={host.history}
+                    rows={rows}
+                    disabled={!!disabled}
+                    send={(edit) => inspect(edit)}
+                  />
+                )}
+                <ServiceLimits
+                  key={status.revision}
+                  status={status}
+                  disabled={!!disabled}
+                  review={(edit) => inspect(edit)}
+                />
+              </>
+            ) :
+            <a className="text-sm underline" href={href("services")}>Manage shared services and credentials</a>}
         </>
       )}
       {!!history.length && (
@@ -305,7 +334,7 @@ function Controls({ status, host, offline, refresh, verify, plan, submit }: Prop
         {reviewing && (
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Review host settings</DialogTitle>
+              <DialogTitle>{services ? "Review service settings" : "Review host settings"}</DialogTitle>
             </DialogHeader>
             <DialogBody>
               {proposal && (

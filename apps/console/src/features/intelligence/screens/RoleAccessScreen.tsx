@@ -15,6 +15,7 @@ import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
+import { ModelTest } from "../components/ModelTest.tsx"
 import { RoleSetup } from "../components/RoleSetup.tsx"
 import { providerName } from "../model/providerName.ts"
 import { declaredRole } from "../model/roles.ts"
@@ -199,6 +200,18 @@ function Assignment(
       >
         {saving && result.waiting ? "Saving…" : !draft && unchanged ? status : action}
       </Button>
+      {current?.enabled && unchanged && !restricted && (
+        <ModelTest
+          app={app}
+          role={role}
+          model={current}
+          modes={required?.modes ?? current.modes}
+          capped={!!limits?.some((limit) =>
+            !limit.notifyOnly && !limit.paused && Number(limit.limit) > 0 &&
+            (!limit.model || limit.model === current.model) && (!limit.provider || limit.provider === current.provider)
+          )}
+        />
+      )}
       {primary && (
         <details
           key={name}
@@ -348,9 +361,7 @@ export function RoleAccessScreen() {
           />
         </div>
       </div>
-      {(requested === app || requested === selectedApp?.slug || !profiles.length) && (
-        <RoleSetup app={app} name={selectedApp?.name ?? appName(app)} profiles={profiles} />
-      )}
+      <RoleSetup app={app} name={selectedApp?.name ?? appName(app)} profiles={profiles} />
       {discovered._tag === "Failure" && <p role="alert">Could not load role declarations.</p>}
       {selectedApp?.installation && !declarations.length && discovered._tag === "Success" && (
         <p className="text-fg-muted">No roles available. Check that the app is active and has Intelligence access.</p>

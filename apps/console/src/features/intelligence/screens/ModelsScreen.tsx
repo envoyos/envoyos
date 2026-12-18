@@ -35,6 +35,10 @@ export function ModelsScreen() {
         <h2 className="font-semibold">Model profiles</h2>
         <ModelSetup />
       </div>
+      <p className="px-5 pt-2 text-xs text-fg-muted">
+        <a className="underline" href={screen.href("ai-access")}>Model access</a>{" "}
+        guides you through connections, profiles, budgets and testing each app’s roles.
+      </p>
       <Collection {...screen} rows={rows} />
     </>
   )

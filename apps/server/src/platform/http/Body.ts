@@ -26,6 +26,8 @@ export const acceptsBody = (request: HttpServerRequest.HttpServerRequest, app = 
     ? preferenceBytes + 1024
     : path === "/system/application-host" ?
     256 * 1024
+    : path === "/public/files" && request.method === "PUT" ?
+    5 * 1024 * 1024
     : generation.test(path)
     ? 13 * 1024 * 1024
     : path === "/system/telemetry/webhook"

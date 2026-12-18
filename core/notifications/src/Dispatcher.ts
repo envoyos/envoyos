@@ -18,6 +18,7 @@ import { expireInvites } from "./Invitations.ts"
 import { due, resolve } from "./Preferences.ts"
 import { channels, deliveries, interactions, occurrences, receipts, telegramLinks, updates } from "./Schema.ts"
 import { interactionHash } from "./TelegramCommands.ts"
+import { activeChannel } from "./TelegramLinks.ts"
 import { deliver, type Result } from "./Transport.ts"
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(destination))
@@ -188,7 +189,10 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
     const actor = { kind: "owner", id: current.owner, fresh: false } as const
 
     if (current.kind === "telegram") {
-      const [link] = yield* tx.select().from(telegramLinks).where(
+      const [link] = yield* tx.select({ chatId: telegramLinks.chatId }).from(telegramLinks).innerJoin(
+        channels,
+        yield* activeChannel
+      ).where(
         and(eq(telegramLinks.id, current.destination), eq(telegramLinks.owner, current.owner))
       )
       if (!link) return Effect.succeed({ outcome: "rejected", status: null } as const)

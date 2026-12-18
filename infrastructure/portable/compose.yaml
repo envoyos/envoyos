@@ -84,12 +84,14 @@ services:
       BACKUP_REPORTS: core
       OS_AGENT_DIR: /exchange
       OS_PROVIDER_DIR: /providers
+      STORAGE_DIRECTORY: /files
     volumes:
       - reports:/run/backup-reports/core:ro
       - ./state/managed/evidence:/run/backup-reports/core-kit:ro
       - requests:/exchange/in
       - receipts:/exchange/out:ro
       - ./state/providers:/providers:ro
+      - files:/files
       - type: bind
         source: ./branding
         target: /branding
@@ -214,6 +216,7 @@ services:
       - reports:/reports
 
 volumes:
+  files: {}
   certificates: {}
   requests: {}
   receipts: {}

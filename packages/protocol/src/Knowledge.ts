@@ -48,6 +48,8 @@ export const index = Schema.Struct({
  * @since 0.0.1
  */
 export const evaluation = Schema.Struct({
+  consent: Schema.Literal(true),
+  pinnedProfile: Schema.optionalKey(name),
   app: name,
   profiles: Schema.Array(name).check(Schema.isBetweenLength(1, 5)),
   maxCost: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000000000 })),

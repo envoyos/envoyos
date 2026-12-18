@@ -113,16 +113,18 @@ const systemHandlers = Effect.gen(function*() {
     start: Effect.fnUntraced(function*(event) {
       const code = event.text.trim()
       if (!code) return yield* linked(event, () => Effect.succeed(HELP))
-      const kind = yield* chat.getThread(event.thread).pipe(
-        Effect.map((info) => info.kind),
-        Effect.orElseSucceed(() => "channel" as const)
-      )
-      if (kind !== "direct") return respond(PRIVATE_ONLY)
+      if (!/^[a-zA-Z0-9_-]{24}$/.test(code)) return respond(CODE_REFUSED)
+      const target = { chatId: event.thread.id, telegramUserId: event.userId }
+      if (target.chatId.split("/")[0] !== target.telegramUserId) return respond(PRIVATE_ONLY)
+      // A callback can move during the fifteen minutes an invitation remains valid.
+      if ((yield* Links.check(target)) !== "ready") {
+        return respond("Could not verify this chat. Check Telegram in Console and try again.")
+      }
       const name = yield* chat.getUser(event.thread.platform, event.userId, { in: event.thread }).pipe(
         Effect.map((user) => user.name ?? null),
         Effect.orElseSucceed(() => null)
       )
-      const result = yield* Links.redeem(code, { chatId: event.thread.id, telegramUserId: event.userId, name }).pipe(
+      const result = yield* Links.redeem(code, { ...target, name }).pipe(
         Effect.provideService(Database, db),
         Effect.orDie
       )

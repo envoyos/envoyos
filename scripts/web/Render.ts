@@ -5,6 +5,7 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Address, hostsFor } from "@envoyos/protocol/Domains"
+import { StorageOrigin } from "@envoyos/protocol/HostProviders"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
 import { verifiedAssets } from "@envoyos/runtime/Server"
@@ -31,7 +32,7 @@ Effect.gen(function*() {
   const marker = "/provider-origin/storage"
   if (yield* fs.exists(marker)) {
     const storage = yield* fs.readFileString(marker)
-    if (storage && !/^https:\/\/[a-f0-9]{32}\.r2\.cloudflarestorage\.com$/.test(storage)) {
+    if (!Schema.is(StorageOrigin)(storage)) {
       return yield* Effect.fail("Invalid storage origin.")
     }
     template = template.replace("{$SHARE_STORAGE_ORIGIN}", storage)

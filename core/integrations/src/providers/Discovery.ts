@@ -4,9 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Schema } from "effect"
+import { Effect, type Schema } from "effect"
 
-import type { Credential, Operation } from "./Contract.ts"
+import { type Credential, type Operation, ProviderError } from "./Contract.ts"
 import { adapters } from "./Registry.ts"
 
 /**
@@ -17,7 +17,9 @@ import { adapters } from "./Registry.ts"
  * @since 0.0.1
  */
 export const identify = (provider: Operation["provider"], credential: Credential) =>
-  adapters[provider].identify(credential)
+  provider === "openapi"
+    ? Effect.succeed({ subject: credential.origin, label: credential.origin })
+    : adapters[provider].identify(credential)
 
 /**
  * Lists targets visible to a single credential.
@@ -27,7 +29,11 @@ export const identify = (provider: Operation["provider"], credential: Credential
  * @since 0.0.1
  */
 export const discover = (provider: Operation["provider"], credential: Credential, kind: string, cursor?: string) =>
-  adapters[provider].discover(credential, kind, cursor)
+  provider === "openapi"
+    ? kind === "server" && !cursor
+      ? Effect.succeed({ targets: [{ id: credential.origin, kind, label: credential.origin }], next: null })
+      : Effect.fail(new ProviderError({ reason: "Invalid" }))
+    : adapters[provider].discover(credential, kind, cursor)
 
 /**
  * Discards remote URLs and returns only a validated pagination cursor.

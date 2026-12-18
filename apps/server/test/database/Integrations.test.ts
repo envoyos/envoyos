@@ -4,6 +4,7 @@ import { outbox } from "@envoyos/events/Schema"
 import { owner as passkeyOwner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
+import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import * as OAuth from "@envoyos/integrations/providers/OAuth"
@@ -309,6 +310,85 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.deepStrictEqual(writes, ["work"])
       }).pipe(Effect.provide([services, runtime]))
     }))
+
+  it.effect("binds imported OpenAPI routes to their reviewed host, input and approval", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    const { owner, services, key, writes } = yield* providerReceiver(callback)
+    const input = {
+      namespace: "library",
+      label: "Library",
+      key: Redacted.make(key),
+      server: "https://library.example.com/v1",
+      selected: ["book", "edit"],
+      document: {
+        openapi: "3.1.0",
+        security: [{ library: [] }],
+        components: {
+          securitySchemes: { library: { type: "apiKey", in: "header", name: "X-Library-Key" } },
+          schemas: { update: { type: "object", required: ["title"], properties: { title: { type: "string" } } } }
+        },
+        paths: {
+          "/books/{id}": {
+            parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+            get: { operationId: "book", parameters: [{ name: "q", in: "query", schema: { type: "string" } }] },
+            patch: {
+              operationId: "edit",
+              requestBody: {
+                required: true,
+                content: { "application/json": { schema: { $ref: "#/components/schemas/update" } } }
+              }
+            }
+          }
+        }
+      }
+    }
+    yield* Effect.gen(function*() {
+      yield* Effect.flip(Connections.importOpenApi({ ...owner, fresh: false }, input))
+      yield* Effect.flip(Connections.importOpenApi(owner, { ...input, server: "https://127.0.0.1" }))
+      yield* Effect.flip(Connections.importOpenApi(owner, { ...input, selected: ["missing"] }))
+      const account = yield* Connections.importOpenApi(owner, input)
+      yield* Effect.flip(Connections.importOpenApi(owner, input))
+      const operations = ["openapi.library.book", "openapi.library.edit"]
+      const catalogue = yield* Catalogue.imported(owner.owner)
+      assert.lengthOf(catalogue, 2)
+      assert.isEmpty(yield* Catalogue.imported(randomUUID()))
+      assert.notInclude(JSON.stringify(yield* Connections.list(owner.owner)), key)
+      assert.include(JSON.stringify(yield* Catalogue.describe(operations[0], undefined, catalogue)), "properties")
+      const page = yield* Connections.discoverTargets(owner, account.id, "server")
+      assert.sameMembers(page.targets[0].allowedOperations!, operations)
+      const grant = {
+        app: "alpha",
+        kind: "server",
+        connection: account.id,
+        slot: "books",
+        environment: "development" as const,
+        target: "https://library.example.com",
+        operations
+      }
+      yield* Effect.flip(Bindings.assign(owner, { ...grant, operations: ["openapi.library.forged"] }))
+      const binding = yield* Bindings.assign(owner, grant)
+      const read = (id: string, q: string) =>
+        Executions.invoke(owner, "alpha", { ...invocation(binding, operations[0]), input: { id, q } })
+      yield* Effect.flip(read("..", ""))
+      yield* Effect.flip(read("42/../admin", ""))
+      assert.deepStrictEqual((yield* read("42", "author & title")).data, { book: "Dune", query: "author & title" })
+      assert.strictEqual((yield* read("42", "redirect")).receipt.state, "failed")
+      const write = invocation(binding, operations[1])
+      yield* Effect.flip(Executions.invoke(owner, "alpha", { ...write, input: { id: "42", body: {} } }))
+      const { receipt } = yield* Executions.invoke(owner, "alpha", {
+        ...write,
+        input: { id: "42", body: { title: "New title" } }
+      })
+      assert.strictEqual(receipt.state, "pending")
+      assert.isEmpty(writes)
+      yield* Executions.decide(owner, receipt.id, { digest: receipt.digest, action: "approve" })
+      yield* Executions.resume(owner, "alpha", binding.id, receipt.id, "app")
+      assert.deepStrictEqual(writes, [JSON.stringify({ title: "New title" })])
+      yield* Connections.disconnect(owner, account.id)
+      assert.isEmpty(yield* Catalogue.imported(owner.owner))
+      yield* Effect.flip(read("42", ""))
+    }).pipe(Effect.provide([services, runtime]))
+  }))
 
   it.effect("checks per-file Google access when granting, listing and using Drive operations", () =>
     Effect.gen(function*() {

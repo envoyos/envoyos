@@ -11,6 +11,7 @@ import { Credentials, lastUsedAt } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { posthog, rename, tokenConnection } from "@envoyos/protocol/Integrations"
 import { oauthProvider } from "@envoyos/protocol/Integrations"
+import { type importApi, selectRoutes } from "@envoyos/protocol/OpenApi"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -31,6 +32,7 @@ const save = Effect.fnUntraced(function*(
   principal: Principal,
   account: {
     provider: Account["provider"]
+    routes?: Account["routes"]
     origin: string
     label: string
     token: { readonly access: string; readonly refresh?: string }
@@ -73,10 +75,23 @@ const save = Effect.fnUntraced(function*(
 
     if (old && revision !== undefined && old.revision !== revision) return yield* reject("Conflict")
 
+    if (account.routes) {
+      yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"openapi:" + principal.owner},0))`)
+      const existing = yield* tx.select({ routes: connections.routes }).from(connections).where(
+        and(
+          eq(connections.owner, principal.owner),
+          eq(connections.provider, "openapi"),
+          eq(connections.state, "active")
+        )
+      )
+      const prefix = account.routes[0].id.split(".")[1]
+      if (existing.some((r) => r.routes?.some((op) => op.id.split(".")[1] === prefix))) return yield* reject("Conflict")
+    }
     const id = old?.id ?? randomUUID()
     const credential = yield* service.store(call, "integrations", id, Redacted.make(JSON.stringify(account.token)))
     const values = {
       provider: account.provider,
+      routes: account.routes ?? null,
       subject,
       origin: account.origin,
       label: account.label,
@@ -87,7 +102,7 @@ const save = Effect.fnUntraced(function*(
       refreshUntil: null,
       revision: (old?.revision ?? 0) + 1,
       checked: call.now,
-      health: "healthy",
+      health: account.routes ? "unchecked" : "healthy",
       cooldown: null,
       failures: 0,
       revocation: null
@@ -114,6 +129,29 @@ const save = Effect.fnUntraced(function*(
     return { ...summary(stored), createdAt: call.now, rotatedAt: null, credentialUsedAt: null }
   }))
 })
+
+/**
+ * Imports only selected operations and seals one dedicated credential for this host.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const importOpenApi = Effect.fn("Accounts.importOpenApi")(
+  function*(principal: Principal, input: typeof importApi.Type) {
+    yield* fresh(principal)
+    const { origin, routes } = yield* Effect.try({ try: () => selectRoutes(input), catch: () => reject("Invalid") })
+    const saved = yield* save(principal, {
+      provider: "openapi",
+      origin,
+      routes,
+      label: input.label,
+      expires: null,
+      scopes: [],
+      token: { access: input.key ? Redacted.value(input.key) : randomUUID() }
+    })
+    return { id: saved.id }
+  }
+)
 
 /**
  * Finalizes a one-use authorization. A reconnect cannot replace a different provider identity.
@@ -279,7 +317,7 @@ export const discoverTargets = Effect.fn("Accounts.discover")(
       next: page.next,
       targets: items.map(({ appAuthorized, ...item }) => ({
         ...item,
-        ...(access.account.provider === "google" && {
+        ...((access.account.provider === "google" || access.account.provider === "openapi") && {
           allowedOperations: allowedOperations(access.account, item.kind, appAuthorized)
         })
       }))

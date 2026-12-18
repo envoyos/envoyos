@@ -4,7 +4,7 @@ Use an account binding to let an app call specific [provider operations](provide
 
 A **connection** holds one encrypted credential and the identity verified by its provider. A **binding** gives an app a named slot for one account, target and environment. Each **grant** permits one operation on that binding. Labels can repeat. Save the binding ID and revision with queued work.
 
-This follows [Executor's account model](https://executor.sh/docs/concepts/providers-and-accounts). Apps use server-defined operations. They cannot choose an arbitrary authenticated URL or read the credential.
+This follows [Executor's account model](https://executor.sh/docs/concepts/providers-and-accounts). Apps call approved operations. Core builds each request from a built-in provider or an OpenAPI route selected by the owner. Apps cannot supply an arbitrary authenticated URL or read the credential.
 
 ## Configure a host
 
@@ -149,6 +149,14 @@ Choose manual runs, an interval, or an event. The API also accepts a zoned cron 
 
 Core coalesces missed scheduled occurrences into a single run. Pausing skips new triggers and holds queued work. Each step checks its original binding and needs a separate decision for a write. Approve in execution history within 15 minutes. A failure ends that run. Choose whether to pause future runs or wait for the next trigger. An uncertain outcome always pauses the workflow. Check the provider before starting a new run. Deleting a workflow removes its schedule, sealed inputs and run list. Execution receipts remain in history.
 
+## Import an OpenAPI account
+
+A recently verified owner can POST JSON to `/system/connections/openapi` with `document` (an OpenAPI object), `server` (a public HTTPS URL including the base path), `label`, `namespace` and `selected` (operation IDs). Supply `key` separately for bearer or header API key authentication. Never put credentials in the document. Use a unique lowercase namespace for each connected account.
+
+Core saves only the selected route definitions and seals the credential in the vault. Import makes no network requests. Discover the `server` target and grant operations such as `openapi.library.listBooks` through App access. An installed app can request these names with provider `openapi` and kind `server`. Each execution checks the grant and resolves the reviewed hostname to a public IPv4 address. Redirects are refused. Only GET runs without approval. Disconnect the account to retire the routes before replacing a definition or key. A new import needs new grants.
+
+Supported documents use OpenAPI 3.0 or 3.1, up to 1 MiB and 250 selected operations. Supported methods are GET, POST, PUT, PATCH and DELETE. Supply scalar path and query parameters as top-level fields and a JSON request body as `body`. Core checks required fields, types, simple enum, size and numeric limits. The provider enforces other constraints and response schemas. Use inline or local component schemas. External references, recursive models, per-operation servers, multipart uploads and OAuth discovery require a different integration. Use an existing OAuth provider when available.
+
 ## Sign and install tools
 
 Tool-only releases give clients versioned names for existing operations. They need no image, worker or database. Save this example as `metrics.json`.
@@ -195,7 +203,7 @@ Use a trimmed snapshot under 64 KiB. Each `from` must identify a unique operatio
 - `openapi` accepts OpenAPI 3 with one HTTPS server and operation IDs. Match `from` to an `operationId`.
 - `graphql` accepts introspection results. Match `from` to a root query or mutation field.
 
-The signature covers the snapshot and mapping. Core pins the adapter’s schemas, permissions and host. Imported text never selects a network route. A new provider or route requires a server adapter. PostHog connections must match the approved instance. Use `workspace.search` to find `tools.metrics.v1.daily`, then `workspace.describe` and `workspace.execute` with its binding. A release cannot add account permissions.
+The signature covers the snapshot and mapping. Core pins the adapter’s schemas, permissions and host. Imported text never selects a network route. Signed aliases refer to built-in operations. To use new HTTP routes, [import an OpenAPI account](#import-an-openapi-account). PostHog connections must match the approved instance. Use `workspace.search` to find `tools.metrics.v1.daily`, then `workspace.describe` and `workspace.execute` with its binding. A release cannot add account permissions.
 
 ## Run a bounded program
 

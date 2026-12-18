@@ -30,6 +30,7 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
 
   if (!row || row.state !== "active") return yield* reject("Denied")
 
+  if (row.provider === "openapi") return yield* reject("UnsupportedScope")
   const result = yield* Effect.result(
     credential(principal, id, row.revision).pipe(
       Effect.flatMap((access) => identify(row.provider, { ...access, oauth: row.expires !== null }))
@@ -74,6 +75,7 @@ export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<s
   const accounts = yield* db.transaction((tx) => Effect.gen(function*() {
     const rows = yield* tx.select({ id: connections.id, owner: connections.owner }).from(connections).where(and(
       eq(connections.state, "active"),
+      isNull(connections.routes),
       or(isNull(connections.checked), lt(connections.checked, now - 900000))
     )).limit(concurrency * 2).for("update", { skipLocked: true })
 

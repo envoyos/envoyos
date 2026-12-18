@@ -8,6 +8,7 @@ import { Effect, Schema } from "effect"
 
 import { type Credential, type Operation, ProviderError } from "./Contract.ts"
 import { nextPage } from "./Discovery.ts"
+import { compiled, sendRoute } from "./OpenApi.ts"
 import { adapters } from "./Registry.ts"
 import { send } from "./Transport.ts"
 
@@ -44,7 +45,7 @@ if (registered.size !== operations.length) {
  * @since 0.0.1
  */
 export const validate = Effect.fn("Provider.validate")(function*(operation: Operation, input: unknown) {
-  if (registered.get(operation.name) !== operation) {
+  if (registered.get(operation.name) !== operation && !compiled.has(operation)) {
     return yield* new ProviderError({ reason: "Invalid" })
   }
 
@@ -91,6 +92,12 @@ export const execute = Effect.fn("Provider.execute")(
   function*(operation: Operation, choice: Credential & { target: string; input: unknown; cursor?: string | null }) {
     const input = yield* validate(operation, choice.input)
     const { target, cursor } = choice
+
+    if (operation.provider === "openapi") {
+      const route = compiled.get(operation)
+      if (!route || cursor) return yield* new ProviderError({ reason: "Invalid" })
+      return { data: sanitize(yield* sendRoute(operation, route, choice, target, input)), next: null }
+    }
 
     if (!adapters[operation.provider].validTarget(target, operation.target)) {
       return yield* new ProviderError({ reason: "Invalid" })

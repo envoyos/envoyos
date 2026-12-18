@@ -7,6 +7,7 @@
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
 import type { bindingPolicy, environment, toolPackage } from "@envoyos/protocol/Integrations"
+import type { Route } from "@envoyos/protocol/OpenApi"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import type { Operation } from "./providers/Contract.ts"
@@ -43,6 +44,7 @@ export const connections = integrations.table("connections", {
   owner: uuid().notNull(),
   provider: text().$type<Operation["provider"]>().notNull(),
   origin: text().notNull(),
+  routes: jsonb().$type<ReadonlyArray<Route>>(),
   subject: text().notNull(),
   label: text().notNull(),
   description: text().notNull().default(""),

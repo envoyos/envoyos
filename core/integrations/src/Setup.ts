@@ -51,6 +51,7 @@ export const requestSetup = Effect.fn("Setup.request")(
         const requirement = find(request.setup)
         if (
           !requirement || [...requirement.operations, ...requirement.optionalOperations ?? []].some((name) => {
+            if (requirement.provider === "openapi") return requirement.kind !== "server" || !name.startsWith("openapi.")
             const item = registered.get(name)
             return item?.provider !== requirement.provider || item.target !== requirement.kind
           })

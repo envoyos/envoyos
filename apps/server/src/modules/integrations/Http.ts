@@ -66,13 +66,22 @@ export const integrationRoutes = (config: ServerConfig) => {
     "integrations",
     (handlers) => handlers.handleAll({
       providers: () => owner(() => Effect.succeed(Catalogue.providers)),
-      operations: ({ query }) => owner(() => Effect.succeed(Catalogue.search(query.q))),
-      describe: ({ params }) => owner(() => Catalogue.describe(params.name)),
+      operations: ({ query }) =>
+        owner((actor) =>
+          Catalogue.imported(actor.owner).pipe(Effect.map((extra) => Catalogue.search(query.q, undefined, extra)))
+        ),
+      describe: ({ params }) =>
+        owner((actor) =>
+          Catalogue.imported(actor.owner).pipe(
+            Effect.flatMap((extra) => Catalogue.describe(params.name, undefined, extra))
+          )
+        ),
       previewOperation: ({ params, payload }) => owner((actor) => Executions.preview(actor, params.app, payload)),
       resumeOperation: ({ params, payload }) =>
         owner((actor) => Executions.resume(actor, params.app, payload.binding, payload.receipt, "owner")),
       testOperation: ({ params, payload }) => owner((actor) => Executions.invoke(actor, params.app, payload, "owner")),
 
+      importOpenApi: ({ payload }) => owner((actor) => Connections.importOpenApi(actor, payload)),
       connections: () => owner((actor) => Connections.list(actor.owner)),
       connection: ({ params }) =>
         owner((actor) => Connections.list(actor.owner, params.id).pipe(Effect.flatMap(first))),
@@ -174,10 +183,22 @@ export const applicationIntegrations = (apps: ReadonlyArray<string>, app: string
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
     bindings: () => authorized((actor) => Bindings.list(actor, app)),
     operations: ({ params, query }) =>
-      authorized((actor) => allowed(actor, params.id).pipe(Effect.map((names) => Catalogue.search(query.q, names)))),
+      authorized((actor) =>
+        allowed(actor, params.id).pipe(
+          Effect.flatMap((names) =>
+            Catalogue.imported(actor.owner).pipe(Effect.map((extra) => Catalogue.search(query.q, names, extra)))
+          )
+        )
+      ),
     describe: ({ params }) =>
       authorized((actor) =>
-        allowed(actor, params.id).pipe(Effect.flatMap((names) => Catalogue.describe(params.name, names)))
+        allowed(actor, params.id).pipe(
+          Effect.flatMap((names) =>
+            Catalogue.imported(actor.owner).pipe(
+              Effect.flatMap((extra) => Catalogue.describe(params.name, names, extra))
+            )
+          )
+        )
       ),
     execute: ({ payload }) => authorized((actor) => Executions.invoke(actor, app, payload)),
     snapshot: ({ params }) => authorized((actor) => Sync.snapshot(actor, app, params.id))

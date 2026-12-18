@@ -1,0 +1,122 @@
+/**
+ * Bind a reviewed OpenAPI route to one owner account. Never trust a caller-supplied request builder.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { type Route, routeInput } from "@envoyos/protocol/OpenApi"
+import { Config, Effect, Redacted, Schema } from "effect"
+import { request as http } from "node:http"
+import { request as https } from "node:https"
+
+import { publicAddress } from "../PublicAddress.ts"
+import { type Credential, type Operation, ProviderError } from "./Contract.ts"
+
+/** @internal */
+export const compiled = new WeakMap<Operation, Route>()
+
+/** @internal */
+export function compileRoute(route: Route, host: string): Operation {
+  const operation: Operation = {
+    provider: "openapi",
+    host,
+    name: route.id,
+    description: route.description,
+    scopes: route.auth ? [route.auth] : [],
+    target: "server",
+    risk: route.method === "GET" ? "read" : route.method === "DELETE" ? "delete" : "write",
+    input: Schema.JsonObject.check(Schema.makeFilter((v) => routeInput(route, v))),
+    output: Schema.JsonObject,
+    paged: false,
+    request: (_, input) => ({
+      method: route.method,
+      path: route.params.reduce(
+        (p, key) => p.replaceAll("{" + key + "}", encodeURIComponent(String(input[key]))),
+        route.path
+      ),
+      query: Object.fromEntries(route.query.filter((k) => Object.hasOwn(input, k)).map((k) => [k, String(input[k])])),
+      body: input.body
+    })
+  }
+  compiled.set(operation, route)
+  return operation
+}
+
+const destination = Effect.fnUntraced(function*(url: URL) {
+  if (yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))) {
+    const local = yield* Config.String("PROVIDER_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
+    if (/^http:\/\/127\.0\.0\.1:\d+$/.test(local)) {
+      return { address: "127.0.0.1", port: new URL(local).port, local: true }
+    }
+  }
+  const result = yield* publicAddress(url.hostname)
+  if (!result.address) return yield* new ProviderError({ reason: "Denied" })
+  return { address: result.address, port: "443", local: false }
+}, Effect.catchTag("ConfigError", () => Effect.fail(new ProviderError({ reason: "Denied" }))))
+
+/** @internal */
+export const sendRoute = Effect.fn("OpenApi.send")(
+  function*(operation: Operation, route: Route, credential: Credential, target: string, input: Schema.JsonObject) {
+    const denied = new ProviderError({ reason: "Denied" })
+    if (operation.host !== credential.origin || target !== credential.origin) return yield* denied
+    const req = operation.request(target, input)
+    const url = URL.parse(req.path, credential.origin)
+    if (!url || url.origin !== credential.origin || url.pathname !== req.path || url.search || url.hash) {
+      return yield* denied
+    }
+    for (const [key, value] of Object.entries(req.query ?? {})) url.searchParams.set(key, String(value))
+    const { address, port, local } = yield* destination(url)
+    const body = req.body === undefined ? undefined : Buffer.from(JSON.stringify(req.body))
+    const headers: Record<string, string> = { host: url.host, accept: "application/json" }
+    const secret = Redacted.value(credential.token)
+    if (route.auth) headers[route.auth] = route.auth === "Authorization" ? "Bearer " + secret : secret
+    if (body) {
+      headers["content-type"] = "application/json"
+      headers["content-length"] = String(body.byteLength)
+    }
+    const failure = new ProviderError({ reason: operation.risk === "read" ? "Temporary" : "Unknown" })
+    const text = yield* Effect.callback<string, ProviderError>((resume, signal) => {
+      const open = local ? http : https
+      const request = open({
+        hostname: address,
+        port,
+        agent: false,
+        servername: url.hostname,
+        signal,
+        headers,
+        method: route.method,
+        path: url.pathname + url.search
+      }, (response) => {
+        const status = response.statusCode ?? 0
+        if (status < 200 || status >= 300) {
+          response.destroy()
+          resume(Effect.fail(
+            status >= 500
+              ? failure
+              : new ProviderError({ reason: status === 401 ? "Unauthorized" : status === 429 ? "Limited" : "Rejected" })
+          ))
+          return
+        }
+        const chunks: Array<Buffer> = []
+        let bytes = 0
+        response.on("error", () => resume(Effect.fail(failure)))
+        response.on("data", (chunk: Buffer) => {
+          bytes += chunk.length
+          if (bytes > 2097152) {
+            resume(Effect.fail(failure))
+            response.destroy()
+          } else chunks.push(chunk)
+        })
+        response.on("end", () => resume(Effect.succeed(Buffer.concat(chunks).toString("utf8") || "{}")))
+      })
+      request.on("error", () => resume(Effect.fail(failure)))
+      request.end(body)
+    }).pipe(Effect.timeout("15 seconds"), Effect.catchTag("TimeoutError", () => Effect.fail(failure)))
+    const result = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
+      Effect.mapError(() => failure)
+    )
+    if (route.auth && JSON.stringify(result).includes(secret)) {
+      return yield* failure
+    }
+    return result
+  }
+)

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import * as Integrations from "@envoyos/protocol/Integrations"
+import { importApi } from "@envoyos/protocol/OpenApi"
 import { Setup } from "@envoyos/sdk/Connections"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -162,6 +163,11 @@ export const integrations = HttpApiGroup.make("integrations").add(
       OpenApi.Description,
       "Runs with the application's grants. A write returns a pending receipt. Review, approve and resend the identical request."
     ),
+  HttpApiEndpoint.post("importOpenApi", "/system/connections/openapi", {
+    error,
+    payload: importApi,
+    success: Schema.Struct({ id: uuid })
+  }),
   HttpApiEndpoint.get("connections", "/system/connections", { error, success: Schema.Array(connection) }),
   HttpApiEndpoint.get("connection", "/system/connections/:id", { error, params, success: connection }),
   HttpApiEndpoint.get("registrations", "/system/integrations/registrations", {

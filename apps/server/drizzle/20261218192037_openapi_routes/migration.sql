@@ -1,0 +1,1 @@
+ALTER TABLE "integrations"."connections" ADD COLUMN "routes" jsonb;

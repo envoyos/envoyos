@@ -46,6 +46,18 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
         response.end(JSON.stringify(value))
       }
 
+      if (path === "/v1/books/42") {
+        if (request.headers["x-library-key"] !== key || request.headers.host !== "library.example.com") {
+          return reply({}, 403)
+        }
+        if (request.method === "PATCH") writes.push(body)
+        if (url.searchParams.get("q") === "redirect") {
+          response.writeHead(302, { location: "/token" })
+          response.end()
+          return
+        }
+        return reply({ book: "Dune", query: url.searchParams.get("q"), password: "hidden" })
+      }
       if (path === "/token") {
         const fields = new URLSearchParams(body)
         const code = fields.get("code")

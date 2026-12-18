@@ -6,6 +6,7 @@
  */
 import { generate } from "@envoyos/ai/Gateway"
 import { type Principal, reject } from "@envoyos/integrations/Authority"
+import { imported } from "@envoyos/integrations/Catalogue"
 import { registered, validate } from "@envoyos/integrations/providers/Operations"
 import { requestSetup } from "@envoyos/integrations/Setup"
 import { invocation } from "@envoyos/protocol/Integrations"
@@ -146,7 +147,9 @@ export const turn = Effect.fn("Agents.turn")(function*(
     }
   }
   const selected = tools[decisionValue.tool]
-  const operation = selected && registered.get(selected.operation)
+  const operation = selected &&
+    (registered.get(selected.operation) ??
+      (yield* imported(principal.owner)).find((o) => o.name === selected.operation))
 
   if (!operation || !selected || row.turn + 1 >= policy.maxTurns) return yield* reject("Denied")
 

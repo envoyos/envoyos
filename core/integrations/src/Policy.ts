@@ -11,13 +11,18 @@ import { and, eq, isNotNull, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import { reject } from "./Authority.ts"
+import { compileRoute } from "./providers/OpenApi.ts"
 import { type Operation, operations, registered, validate } from "./providers/Operations.ts"
 import { type bindings, callWindows, type connections } from "./Schema.ts"
 
-type GrantAccount = Pick<typeof connections.$inferSelect, "provider" | "scopes">
+type GrantAccount = Pick<typeof connections.$inferSelect, "provider" | "scopes" | "routes" | "origin">
 
 /** @internal */
 export const available = (account: GrantAccount, kind: string, name: string, appAuthorized: boolean) => {
+  if (account.provider === "openapi") {
+    const route = account.routes?.find((item) => item.id === name)
+    return route && kind === "server" ? compileRoute(route, account.origin) : undefined
+  }
   const operation = registered.get(name)
 
   if (!operation || operation.provider !== account.provider || operation.target !== kind) return undefined
@@ -36,7 +41,9 @@ export const available = (account: GrantAccount, kind: string, name: string, app
 
 /** @internal */
 export const allowedOperations = (account: GrantAccount, kind: string, appAuthorized: boolean) =>
-  operations.filter((item) => available(account, kind, item.name, appAuthorized)).map((item) => item.name)
+  account.provider === "openapi"
+    ? kind === "server" ? account.routes?.map((r) => r.id) ?? [] : []
+    : operations.filter((item) => available(account, kind, item.name, appAuthorized)).map((item) => item.name)
 
 /**
  * Installation UUIDs must still be active when the worker resumes. Static application IDs use the host list.

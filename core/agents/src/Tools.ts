@@ -96,14 +96,17 @@ export const list = Effect.fn("Tools.list")(function*(principal: Principal, app:
       slot.operations.includes(item.operation)
     )
   )
-  const catalogue = Catalogue.search("", new Set(permitted.map((item) => item.operation)))
+  const extra = permitted.some((item) => item.operation.startsWith("openapi."))
+    ? yield* Catalogue.imported(principal.owner)
+    : []
+  const catalogue = Catalogue.search("", new Set(permitted.map((item) => item.operation)), extra)
 
   return yield* Effect.forEach(permitted, (item) => Effect.gen(function*() {
     const operation = catalogue.find((entry) => entry.name === item.operation)
 
     if (!operation) return yield* reject("Missing")
 
-    const { input, output } = yield* Catalogue.describe(operation.name)
+    const { input, output } = yield* Catalogue.describe(operation.name, undefined, extra)
 
     return { ...item, description: operation.description, risk: operation.risk, input, output }
   }))

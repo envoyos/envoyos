@@ -6,6 +6,7 @@
  */
 import { Schema } from "effect"
 
+export { Requirement, Setup } from "@envoyos/sdk/Connections"
 import { mailbox } from "./Notifications.ts"
 
 const id = Schema.String.check(Schema.isUUID())
@@ -111,6 +112,7 @@ export const bind = Schema.Struct({
   app: name,
   environment,
   slot: name,
+  setup: Schema.optionalKey(id),
   connection: id,
   kind: name,
   target: text,

@@ -1,0 +1,60 @@
+/**
+ * Exercise mailbox consent and draft review against the local provider.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { assert } from "@effect/vitest"
+import type { Principal } from "@envoyos/integrations/Authority"
+import { assign, revoke } from "@envoyos/integrations/Bindings"
+import { connectGoogle, discoverTargets } from "@envoyos/integrations/Connections"
+import { invoke } from "@envoyos/integrations/Executions"
+import { start } from "@envoyos/integrations/providers/google/OAuth"
+import { requestSetup } from "@envoyos/integrations/Setup"
+import { Effect } from "effect"
+import { randomUUID } from "node:crypto"
+import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+
+/** @internal */
+export const verifyInbox = Effect.fnUntraced(function*(owner: Principal, app: string) {
+  const callback = "https://api.os.localhost/integrations/google/callback"
+  const { services, session, challenges, writes } = yield* providerReceiver(callback)
+  const operations = ["google.gmail.messages.list", "google.gmail.messages.get", "google.gmail.drafts.create"]
+  yield* Effect.gen(function*() {
+    const setup = yield* requestSetup(owner, app, { setup: "inbox" })
+    const consent = new URL((yield* start(owner, session, callback, { label: "Inbox", operations })).url)
+    challenges.set("mailbox", consent.searchParams.get("code_challenge") ?? "")
+    const account = yield* connectGoogle(owner, session, callback, consent.searchParams.get("state") ?? "", "mailbox")
+    yield* discoverTargets(owner, account.id, "account")
+    const input = {
+      app,
+      slot: "inbox",
+      setup: setup.id,
+      connection: account.id,
+      environment: "development" as const,
+      kind: "account",
+      target: "me",
+      operations
+    }
+    const binding = yield* assign(owner, input)
+    yield* Effect.flip(assign(owner, { ...input, revision: binding.revision }))
+    const call = {
+      binding: binding.id,
+      revision: binding.revision,
+      key: randomUUID(),
+      operation: operations[0],
+      input: { search: "is:unread" }
+    }
+    assert.deepStrictEqual((yield* invoke(owner, app, call)).data, { messages: [{ id: "unread" }] })
+    const draft = {
+      ...call,
+      key: randomUUID(),
+      operation: operations[2],
+      input: { to: "test@example.org", subject: "Meeting", text: "Yes" }
+    }
+    assert.strictEqual((yield* invoke(owner, app, draft)).receipt.state, "pending")
+    yield* Effect.flip(invoke(owner, app, { ...draft, key: randomUUID(), operation: "google.gmail.messages.send" }))
+    assert.isEmpty(writes)
+    yield* revoke(owner, binding.id, binding.revision)
+    yield* Effect.flip(invoke(owner, app, call))
+  }).pipe(Effect.provide(services))
+}, Effect.scoped)

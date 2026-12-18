@@ -7,6 +7,7 @@ import { Effect, Schema } from "effect"
 
 import { Template } from "./Agents.ts"
 import { capability, Discovery } from "./Capability.ts"
+import { Requirement } from "./Connections.ts"
 import { Topics } from "./Events.ts"
 import { applicationId, modelName } from "./Identifiers.ts"
 import { Declarations } from "./Jobs.ts"
@@ -181,6 +182,7 @@ export const Manifest = Schema.Struct({
       Schema.Struct({ name: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)), label: displayName })
     )
   ),
+  connections: Schema.optionalKey(Schema.Array(Requirement).check(Schema.isMinLength(1), Schema.isMaxLength(32))),
   jobs: Schema.optionalKey(Declarations),
   events: Schema.optionalKey(Topics),
   tools: Schema.optionalKey(Tools),
@@ -220,6 +222,7 @@ export const Manifest = Schema.Struct({
         tools,
         agents,
         mcp,
+        connections,
         notifications,
         telegram
       }
@@ -241,6 +244,12 @@ export const Manifest = Schema.Struct({
         }
       }
       const all = [...capabilities.required, ...capabilities.optional]
+
+      if (
+        connections &&
+        (new Set(connections.map((item) => item.slot)).size !== connections.length ||
+          !all.includes("connections.list") || !all.includes("connections.execute"))
+      ) return "Use distinct account slots and declare connections.list and connections.execute"
 
       if (access) {
         if (

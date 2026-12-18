@@ -5,7 +5,7 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import { Agents, Preflight, Run } from "@envoyos/sdk/Agents"
-import { Binding, Connections, Preview, Response } from "@envoyos/sdk/Connections"
+import { Binding, Connections, Preview, Response, Setup } from "@envoyos/sdk/Connections"
 import { Chunk, Estimate, Generation, Intelligence, ServiceError, Usage } from "@envoyos/sdk/Intelligence"
 import { Context, Effect, Layer, Schema, Stream } from "effect"
 import { InstalledSession } from "./Installed.ts"
@@ -115,8 +115,13 @@ export const services = Layer.effectContext(Effect.gen(function*() {
       )
     })
   })
+  const list = call(Schema.Array(Binding), "connections.list", "bindings", {})
   const connections = Connections.of({
-    list: call(Schema.Array(Binding), "connections.list", "bindings", {}),
+    list,
+    account: (slot) =>
+      list.pipe(Effect.map((rows) => rows.filter((row) => row.slot === slot || row.slot.startsWith(slot + ".")))),
+    setup: (slot) => call(Setup, "connections.list", "bindings", { setup: slot }),
+    status: (id) => call(Setup, "connections.list", "bindings", { status: id }),
     preview: (input) => call(Preview, "connections.execute", input.binding, { preview: input }),
     execute: (input) => call(Response, "connections.execute", input.binding, input)
   })

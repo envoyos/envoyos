@@ -44,6 +44,8 @@ export const labels = {
   connectPosthog: "Connect PostHog",
   connectWorkspace: "Connect workspace",
   connectGoogle: "Connect Google",
+  setupAccount: "Choose account",
+  denySetup: "Deny access",
   assignBinding: "Save access",
   previewOperation: "Preview request",
   reviewOperation: "Inspect pending request",

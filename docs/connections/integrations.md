@@ -96,3 +96,27 @@ pnpm notifications unread
 ```
 
 The operator uses trusted database access. Keep credentials out of command arguments. See [webhooks](webhooks.md) for signed relays and [notifications](../execution/notifications.md) for inbox routing, guest verification and channel setup.
+
+## App account requests
+
+Declare `connections.list` and `connections.execute` and include account requirements in the signed manifest.
+
+```json
+{
+  "connections": [
+    {
+      "slot": "inbox",
+      "provider": "google",
+      "kind": "account",
+      "purpose": "Find unread mail and prepare drafts for review.",
+      "required": true,
+      "multiple": false,
+      "scope": "user",
+      "operations": ["google.gmail.messages.list", "google.gmail.messages.get"],
+      "optionalOperations": ["google.gmail.drafts.create"]
+    }
+  ]
+}
+```
+
+Call `yield* connections.account("inbox")` to find active bindings. When empty, open the URL from `yield* connections.setup("inbox")` in the owner's browser. The owner chooses an account and discovers the target in Applications. Check `yield* connections.status(id)` before continuing. Requests expire after 15 minutes. A new installation revision requires a new grant. Multiple accounts use one binding per account. The owner can unlink each one separately. The example can request drafts but cannot send mail.

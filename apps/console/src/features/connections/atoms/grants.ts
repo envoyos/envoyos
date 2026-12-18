@@ -16,6 +16,8 @@ const token = EnvoyosApiClient.mutation("integrations", "token").pipe(Atom.setId
 const hog = EnvoyosApiClient.mutation("integrations", "posthog").pipe(Atom.setIdleTTL(0))
 const google = EnvoyosApiClient.mutation("integrations", "google")
 const workspace = EnvoyosApiClient.mutation("integrations", "workspace")
+const setup = EnvoyosApiClient.mutation("integrations", "setupAccount")
+const deny = EnvoyosApiClient.mutation("integrations", "denySetup")
 const assign = EnvoyosApiClient.mutation("integrations", "assign")
 const discover = EnvoyosApiClient.mutation("integrations", "targets")
 const preview = EnvoyosApiClient.mutation("integrations", "previewOperation").pipe(Atom.setIdleTTL(0))
@@ -48,6 +50,14 @@ export const grantCommands = {
       params,
       payload: { kind: String(row.kind), ...(typeof row.cursor === "string" && { cursor: row.cursor }) }
     }),
+  setupAccount: ({ row }, get) =>
+    get.setResult(setup, {
+      payload: {
+        app: String(row.app),
+        request: row.status ? { status: String(row.status) } : { setup: String(row.slot) }
+      }
+    }),
+  denySetup: ({ params }, get) => get.setResult(deny, { params }),
   assignBinding: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(bind)(row)
     return yield* get.setResult(assign, { payload, reactivityKeys: queryKeys.connections.invalidate })

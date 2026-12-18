@@ -20,6 +20,17 @@ import type { Operation } from "./providers/Contract.ts"
  */
 export const integrations = pgSchema("integrations")
 
+/** @internal */
+export const setups = integrations.table("setups", {
+  id: generatedId(),
+  owner: uuid().notNull(),
+  app: uuid().notNull(),
+  revision: integer().notNull(),
+  slot: text().notNull(),
+  expires: epochMillis().notNull(),
+  state: text({ enum: ["pending", "approved", "denied"] }).notNull().default("pending")
+})
+
 /**
  * A revision changes when consent or identity changes, independently of routine refresh.
  *
@@ -97,6 +108,7 @@ export const bindings = integrations.table("bindings", {
   slot: text().notNull(),
   environment: text().$type<typeof environment.Type>().notNull(),
   connection: uuid().notNull().references(() => connections.id),
+  installationRevision: integer("installation_revision"),
   connectionRevision: integer("connection_revision").notNull(),
   policy: jsonb().$type<typeof bindingPolicy.Type>().notNull().default({}),
   kind: text().notNull(),

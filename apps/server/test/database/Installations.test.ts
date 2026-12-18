@@ -61,6 +61,17 @@ function publisher(slug: string, background = false) {
         surfaces: ["web", "api"],
         desktop,
         resources: [{ name: "entry", label: "Entry" }],
+        connections: [{
+          slot: "inbox",
+          provider: "google",
+          kind: "account",
+          purpose: "Read unread messages and prepare drafts for review",
+          required: true,
+          multiple: false,
+          scope: "user",
+          operations: ["google.gmail.messages.list", "google.gmail.messages.get"],
+          optionalOperations: ["google.gmail.drafts.create"]
+        }],
         agents: [{ name: "assistant", description: "Draft a summary", instructions: "Summarize the task" }],
         notifications: ["review"],
         intelligence: [{
@@ -78,6 +89,7 @@ function publisher(slug: string, background = false) {
             "search.index",
             "intelligence.use",
             "connections.list",
+            "connections.execute",
             "notifications.send",
             "agents.run"
           ]
@@ -106,6 +118,7 @@ function publisher(slug: string, background = false) {
         "search.index",
         "intelligence.use",
         "connections.list",
+        "connections.execute",
         "notifications.send",
         "agents.run",
         ...(background ? ["services.background"] : [])

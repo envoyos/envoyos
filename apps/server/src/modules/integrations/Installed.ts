@@ -9,6 +9,7 @@ import type { Call } from "@envoyos/identity/Contract"
 import { IntegrationError, type Principal, reject } from "@envoyos/integrations/Authority"
 import { list } from "@envoyos/integrations/Bindings"
 import { invoke, preview } from "@envoyos/integrations/Executions"
+import { requestSetup } from "@envoyos/integrations/Setup"
 import { invocation } from "@envoyos/protocol/Integrations"
 import { Effect, Schema } from "effect"
 
@@ -40,6 +41,11 @@ export const connections = Effect.fn("Installed.connections")(
   ) {
     if (!principal.apps.includes(app)) return yield* reject("Denied")
     if (operation === "connections.list" && resource === "bindings") {
+      if (
+        Schema.is(Schema.Union([Schema.Struct({ setup: Schema.String }), Schema.Struct({ status: Schema.String })]))(
+          payload
+        )
+      ) return yield* requestSetup(principal, app, payload)
       const rows = yield* list(principal, app)
 
       return rows.map(({ id, slot, revision, provider, target, operations }) => ({

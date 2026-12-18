@@ -7,6 +7,41 @@ import { Context, type Effect, Schema } from "effect"
 import type { ServiceError } from "./Intelligence.ts"
 
 /**
+ * A signed account request. Optional operations need a separate owner decision.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Requirement = Schema.Struct({
+  slot: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,62}$/)),
+  provider: Schema.NonEmptyString,
+  kind: Schema.NonEmptyString,
+  purpose: Schema.NonEmptyString.check(Schema.isMaxLength(300)),
+  required: Schema.Boolean,
+  multiple: Schema.Boolean,
+  scope: Schema.Literals(["user", "app"]),
+  operations: Schema.Array(Schema.NonEmptyString).check(Schema.isMinLength(1), Schema.isMaxLength(250)),
+  optionalOperations: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(250)))
+}).check(Schema.makeFilter(({ operations, optionalOperations = [] }) => {
+  const names = [...operations, ...optionalOperations]
+  return names.length <= 250 && new Set(names).size === names.length
+}))
+
+/**
+ * Check this request again after the owner returns from Console.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Setup = Schema.Struct({
+  slot: Schema.String,
+  id: Schema.String,
+  url: Schema.String,
+  expires: Schema.Int,
+  state: Schema.Literals(["pending", "approved", "denied", "expired", "stale"])
+})
+
+/**
  * The owner can revoke or replace this binding at any time.
  * @stability unstable
  * @category schemas
@@ -71,6 +106,9 @@ export const Response = Schema.Struct({
  */
 export class Connections extends Context.Service<Connections, {
   readonly list: Effect.Effect<ReadonlyArray<typeof Binding.Type>, ServiceError>
+  readonly account: (slot: string) => Effect.Effect<ReadonlyArray<typeof Binding.Type>, ServiceError>
+  readonly setup: (slot: string) => Effect.Effect<typeof Setup.Type, ServiceError>
+  readonly status: (id: string) => Effect.Effect<typeof Setup.Type, ServiceError>
   readonly preview: (input: typeof Invocation.Type) => Effect.Effect<typeof Preview.Type, ServiceError>
   readonly execute: (input: typeof Invocation.Type) => Effect.Effect<typeof Response.Type, ServiceError>
 }>()("@envoyos/sdk/Connections") {}

@@ -7,6 +7,7 @@ import { Agent, Request } from "@envoyos/protocol/Agent"
 import { ConfigurationEdit, ConfigurationPlan } from "@envoyos/protocol/HostProviders"
 import { displayName } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
+import { Requirement } from "@envoyos/sdk/Connections"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
@@ -28,6 +29,7 @@ const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 export const Installed = Schema.Struct({
   id: uuid,
   slug: applicationId,
+  connections: Schema.optionalKey(Schema.Array(Requirement)),
   name: Schema.String,
   defaultName: Schema.String,
   nameLocked: Schema.Boolean,

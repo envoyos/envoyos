@@ -21,6 +21,7 @@ import { humanize } from "../../../lib/records.ts"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { ApplicationAccounts } from "../../connections/components/ApplicationAccounts.tsx"
 import { GuestInvite } from "./GuestInvite.tsx"
 
 type App = typeof Installed.Type
@@ -273,6 +274,7 @@ export function InstallationPanel({ app }: { app: App }) {
   const editable = active || status === "disabled"
   return (
     <>
+      {active && app.connections && <ApplicationAccounts app={app} />}
       <section className="min-w-0 divide-y divide-hairline rounded-lg border border-hairline">
         <dl className="grid grid-cols-2 gap-4 p-4 @min-[640px]:grid-cols-4 [&_dt]:text-xs [&_dt]:text-fg-muted [&_dd]:mt-1 [&_dd]:wrap-anywhere">
           <div>

@@ -74,7 +74,9 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
           access_token: access,
           refresh_token: next,
           expires_in: 3600,
-          scope: account === "drive"
+          scope: account === "mailbox" ?
+            "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose" :
+            account === "drive"
             ? "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly"
             : account === "full-drive"
             ? "https://www.googleapis.com/auth/drive"
@@ -88,6 +90,14 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
 
       if (subject) {
         if (path === "/oauth2/v3/userinfo") return reply({ sub: subject })
+        if (path === "/gmail/v1/users/me/messages" && url.searchParams.get("q") === "is:unread") {
+          return reply({ messages: [{ id: "unread" }] })
+        }
+        if (path === "/gmail/v1/users/me/messages/unread") return reply({ id: "unread", snippet: "Meet tomorrow?" })
+        if (path === "/gmail/v1/users/me/drafts") {
+          writes.push(subject)
+          return reply({ id: "draft" })
+        }
         if (path === "/drive/v3/files") {
           const authorized = url.searchParams.get("fields")?.includes("isAppAuthorized") && drive.authorized
           return reply({

@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Requirement } from "@envoyos/protocol/Integrations"
 import { bind, bindingPolicy, environment } from "@envoyos/protocol/Integrations"
 import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
@@ -111,17 +112,23 @@ function Target(
 }
 
 /** @internal */
-export function BindingDialog({ current, close }: { current?: Entry; close: () => void }) {
+export function BindingDialog(
+  { current, close, request }: {
+    request?: { app: string; id: string; requirement: typeof Requirement.Type }
+    current?: Entry | undefined
+    close: () => void
+  }
+) {
   const { operator, view } = useScreen()
   const list = { ...view, id: "", before: "" }
   const { result: apps, refresh: refreshApps } = useQuery(operator.list({ ...list, page: "applications" }))
   const { result: accounts, refresh: refreshAccounts } = useQuery(operator.list({ ...list, page: "accounts" }))
   const { result: catalog, refresh: refreshCatalog } = useQuery(operator.list({ ...list, page: "integrations" }))
   const { submit, result } = useMutation(operator.command("assignBinding"))
-  const [app, setApp] = useState(String(current?.app ?? ""))
+  const [app, setApp] = useState(String(request?.app ?? current?.app ?? ""))
   const [stage, setStage] = useState(String(current?.environment ?? "production"))
   const [account, setAccount] = useState(String(current?.connection ?? ""))
-  const [kind, setKind] = useState(String(current?.kind ?? ""))
+  const [kind, setKind] = useState(String(request?.requirement.kind ?? current?.kind ?? ""))
   const [target, setTarget] = useState(String(current?.target ?? ""))
   const [allowed, setAllowed] = useState<ReadonlyArray<string> | undefined>(
     Schema.is(permissions)(current?.allowedOperations) ? current.allowedOperations : undefined
@@ -136,11 +143,20 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
       installation.status === "active" && installation.healthy && installation.grants.includes("connections.execute")
     ) :
     []
-  const active = accounts._tag === "Success" ? accounts.value.filter((item) => item.state === "active") : []
+  const active = accounts._tag === "Success"
+    ? accounts.value.filter((item) =>
+      item.state === "active" && (!request || item.provider === request.requirement.provider)
+    )
+    : []
   const provider = active.find((item) => item.id === account)?.provider
   const available = catalog._tag === "Success" ? catalog.value.filter((item) => item.provider === provider) : []
   const kinds = [...new Set(available.map((item) => String(item.target)))]
-  const matching = available.filter((item) => item.target === kind)
+  const needed = request?.requirement
+  const matching = available.filter((item) =>
+    item.target === kind &&
+    (!needed || needed.operations.includes(String(item.name)) || needed.optionalOperations?.includes(String(item.name)))
+  )
+  const insufficient = needed?.operations.some((name) => allowed && !allowed.includes(name))
   const grantable = allowed ? matching.filter((item) => allowed.includes(String(item.name))) : matching
   const sources = [apps, accounts, catalog]
   const pending = sources.some((source) => source._tag === "Initial")
@@ -181,7 +197,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
             {current ? "Edit app access" : "Grant app access"}
           </DialogTitle>
           <DialogDescription>
-            Allow only the operations this app needs. Direct network access is separate.
+            {needed?.purpose ?? "Allow only the operations this app needs. Direct network access is separate."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -200,7 +216,8 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
               connection: account,
               kind,
               target,
-              slot: String(form.get("slot")),
+              slot: needed ? needed.slot + (needed.multiple ? "." + account : "") : String(form.get("slot")),
+              ...(request && { setup: request.id }),
               operations,
               ...(current && { revision: current.revision }),
               ...(Object.keys(policy).length && { policy })
@@ -242,7 +259,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                 options={choices.map((item) => ({ ...item, icon: <AppMark app={item.slug} /> }))}
                 value={app}
                 change={setApp}
-                disabled={!!current}
+                disabled={!!current || !!request}
               />
               <Choice
                 label="Account"
@@ -255,7 +272,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                 value={account}
                 change={(id) => {
                   setAccount(id)
-                  setKind("")
+                  setKind(needed?.kind ?? "")
                   setTarget("")
                   setAllowed(undefined)
                   setOperations([])
@@ -280,8 +297,8 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                 Slot<Input
                   name="slot"
                   placeholder="research"
-                  defaultValue={String(current?.slot ?? "")}
-                  readOnly={!!current}
+                  defaultValue={String(needed?.slot ?? current?.slot ?? "")}
+                  readOnly={!!current || !!request}
                   required
                 />
               </label>
@@ -292,6 +309,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                   label="Target type"
                   loading={catalog._tag === "Initial" || accounts._tag === "Initial"}
                   options={kinds}
+                  disabled={!!needed}
                   value={kind}
                   change={(value) => {
                     setKind(value)
@@ -308,7 +326,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                   change={(id, names) => {
                     setTarget(id)
                     setAllowed(names)
-                    if (id !== target) setOperations([])
+                    if (id !== target) setOperations([...(needed?.operations ?? [])])
                     else if (names) setOperations((previous) => previous.filter((name) => names.includes(name)))
                   }}
                 />
@@ -339,6 +357,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                       className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-xs hover:bg-hover"
                     >
                       <Checkbox
+                        disabled={!!needed?.operations.includes(name)}
                         checked={operations.includes(name)}
                         onCheckedChange={(checked) =>
                           setOperations(checked ? [...operations, name] : operations.filter((value) => value !== name))}
@@ -351,6 +370,9 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                   )
                 })}
               </fieldset>
+            )}
+            {insufficient && (
+              <p role="alert" className="text-danger">Reconnect this account to grant the required operations.</p>
             )}
             <BindingLimits policy={policy} destinations={destinations} />
             {error && <p role="alert" className="text-danger">{error}</p>}
@@ -366,7 +388,8 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
             <Button
               type="submit"
               loading={result.waiting}
-              disabled={result.waiting || pending || !!blocked || !app || !target || !operations.length || !provider}
+              disabled={insufficient || result.waiting || pending || !!blocked || !app || !target ||
+                !operations.length || !provider}
             >
               Save access
             </Button>

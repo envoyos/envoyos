@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import * as Integrations from "@envoyos/protocol/Integrations"
+import { Setup } from "@envoyos/sdk/Connections"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -211,6 +212,19 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.get("bindings", "/system/bindings", {
     error,
     success: Schema.Array(Schema.Struct({ ...slot, allowedOperations: Schema.optionalKey(names) }))
+  }),
+  HttpApiEndpoint.post("setupAccount", "/system/bindings/setup", {
+    error,
+    payload: Schema.Struct({
+      app: uuid,
+      request: Schema.Union([Schema.Struct({ setup: Schema.String }), Schema.Struct({ status: uuid })])
+    }),
+    success: Setup
+  }),
+  HttpApiEndpoint.post("denySetup", "/system/bindings/setup/:id/deny", {
+    params,
+    error,
+    success: Schema.Struct(params)
   }),
   HttpApiEndpoint.post("assign", "/system/bindings", { error, payload: Integrations.bind, success: changed }),
   HttpApiEndpoint.post("revoke", "/system/bindings/:id/revoke", {

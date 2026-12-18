@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { audit } from "@envoyos/identity/Contract"
@@ -15,6 +16,11 @@ import { Clock, Effect } from "effect"
 import { context, deployment, fresh, type Principal, reject } from "./Authority.ts"
 import { addressed, allowedOperations, authorized, available } from "./Policy.ts"
 import { bindings, connections, grants, targets } from "./Schema.ts"
+import { authorizeSlot } from "./Setup.ts"
+
+const currentInstallation = sql<
+  boolean
+>`(${bindings.installationRevision} IS NULL OR EXISTS (SELECT 1 FROM ${installations} WHERE ${installations.id}::text = ${bindings.app} AND ${installations.revision} = ${bindings.installationRevision}))`
 
 /**
  * Only previously discovered targets may be selected. Replacements invalidate every old grant.
@@ -83,6 +89,7 @@ export const assign = Effect.fn("Bindings.assign")(function*(principal: Principa
       kind,
       target,
       connection,
+      installationRevision: yield* authorizeSlot(tx, principal, input, account.provider),
       connectionRevision: account.revision,
       policy,
       active: true,
@@ -152,6 +159,7 @@ export const resolve = Effect.fnUntraced(
           eq(bindings.id, id),
           eq(bindings.app, app),
           eq(bindings.owner, principal.owner),
+          currentInstallation,
           eq(bindings.active, true),
           eq(bindings.revision, revision),
           eq(bindings.environment, environment),
@@ -189,6 +197,7 @@ export const list = Effect.fn("Bindings.list")(
 
     const now = yield* Clock.currentTimeMillis
     const rows = yield* db.select({
+      current: currentInstallation,
       bindings,
       connections,
       suspended: vault.suspended,
@@ -218,12 +227,12 @@ export const list = Effect.fn("Bindings.list")(
       and(eq(grants.principal, principal.owner), eq(grants.active, true))
     )
 
-    return rows.flatMap(({ bindings: row, connections: account, suspended, appAuthorized }) => {
+    return rows.flatMap(({ bindings: row, connections: account, suspended, appAuthorized, current }) => {
       const names = permissions.filter((grant) =>
         grant.binding === row.id && appAuthorized !== null &&
         available(account, row.kind, grant.operation, appAuthorized)
       ).map((grant) => grant.operation)
-      const active = names.length > 0 && principal.apps.includes(row.app) && !suspended && row.active &&
+      const active = current && names.length > 0 && principal.apps.includes(row.app) && !suspended && row.active &&
         account.state === "active" &&
         row.connectionRevision === account.revision &&
         (row.policy.expiresAt === undefined || row.policy.expiresAt > now)

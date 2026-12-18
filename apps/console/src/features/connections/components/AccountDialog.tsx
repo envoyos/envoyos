@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Requirement } from "@envoyos/protocol/Integrations"
 import { tokenProvider } from "@envoyos/protocol/Integrations"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
@@ -33,9 +34,11 @@ import { accountProviders } from "../providerName.ts"
 import { AccountMark } from "./AccountMark.tsx"
 
 /** @internal */
-export function AccountDialog({ current, close }: { current?: Entry; close: () => void }) {
+export function AccountDialog(
+  { current, close, requirement }: { requirement?: typeof Requirement.Type; current?: Entry; close: () => void }
+) {
   const { operator, view } = useScreen()
-  const [provider, setProvider] = useState(String(current?.provider ?? "github"))
+  const [provider, setProvider] = useState(String(requirement?.provider ?? current?.provider ?? "github"))
   const command = operator.command(
     provider === "google"
       ? "connectGoogle"
@@ -47,7 +50,13 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
   )
   const { result, submit } = useMutation(command)
   const { result: catalog, refresh } = useQuery(operator.list({ ...view, page: "integrations", id: "", before: "" }))
-  const operations = catalog._tag === "Success" ? catalog.value.filter((item) => item.provider === "google") : []
+  const operations = catalog._tag === "Success"
+    ? catalog.value.filter((item) =>
+      item.provider === "google" &&
+      (!requirement || requirement.operations.includes(String(item.name)) ||
+        requirement.optionalOperations?.includes(String(item.name)))
+    )
+    : []
   const [error, setError] = useState("")
 
   function dismiss() {
@@ -60,6 +69,7 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
     provider === "google" && !operator.preview ? undefined : "Account saved",
     () => {
       if (provider === "google" && !operator.preview && result._tag === "Success" && typeof result.value === "string") {
+        if (requirement) sessionStorage.setItem("setupReturn", location.pathname + location.hash)
         location.assign(result.value)
       }
       dismiss()
@@ -112,7 +122,7 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
                 icon: <AccountMark provider={id} />
               }))}
               value={provider}
-              disabled={!!current || result.waiting}
+              disabled={!!requirement || !!current || result.waiting}
               change={(id) => {
                 setProvider(id)
                 setError("")
@@ -145,7 +155,11 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
                   <legend className="mb-2">Requested operations</legend>
                   {operations.map((item) => (
                     <label key={String(item.name)} className="flex items-start gap-2 text-xs">
-                      <Checkbox name="operations" value={String(item.name)} />
+                      <Checkbox
+                        defaultChecked={!!requirement?.operations.includes(String(item.name))}
+                        name="operations"
+                        value={String(item.name)}
+                      />
                       {String(item.description ?? item.name)}
                     </label>
                   ))}

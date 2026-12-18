@@ -21,6 +21,7 @@ export function AccountsScreen() {
   const { rows, href } = useScreen()
   const code = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("google") })
   const google = googleResult(code)
+  const back = google && !google.failed ? sessionStorage.getItem("setupReturn") : null
   const [selection, select] = useState<string>()
   const groups = new Map<string, Array<Entry>>()
   for (const row of rows) {
@@ -43,7 +44,12 @@ export function AccountsScreen() {
               className={"px-3 py-2 text-xs @min-[720px]:px-[22px] " +
                 (google.failed ? "text-danger" : "text-fg-muted")}
             >
-              {google.message} <a className="underline" href={href("accounts")}>Dismiss</a>
+              {google.message}{" "}
+              {back && /^\/applications\/[a-z0-9-]+(#setup=[a-f0-9-]+)?$/.test(back) && (
+                <a href={back} className="underline" onClick={() => sessionStorage.removeItem("setupReturn")}>
+                  Continue setup
+                </a>
+              )} <a className="underline" href={href("accounts")}>Dismiss</a>
             </p>
           )}
         </>

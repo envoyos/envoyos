@@ -15,6 +15,7 @@ import * as Executions from "@envoyos/integrations/Executions"
 import * as Health from "@envoyos/integrations/Health"
 import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
 import { review } from "@envoyos/integrations/Review"
+import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import * as Sync from "@envoyos/integrations/Sync"
 import { Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -107,6 +108,8 @@ export const integrationRoutes = (config: ServerConfig) => {
       disconnect: ({ params }) => owner((actor) => Connections.disconnect(actor, params.id)),
 
       bindings: () => owner((actor) => Bindings.list(actor)),
+      setupAccount: ({ payload }) => owner((actor) => requestSetup(actor, payload.app, payload.request)),
+      denySetup: ({ params }) => owner((actor) => denySetup(actor, params.id)),
       assign: ({ payload }) => owner((actor) => Bindings.assign(actor, payload)),
       revoke: ({ params, payload }) =>
         owner((actor) => Bindings.revoke(actor, params.id, payload.revision, payload.operation)),

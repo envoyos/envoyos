@@ -35,6 +35,7 @@ export const visible = (row: Installation & { lastUsed?: number | null }) => ({
   grants: row.grants,
   name: row.lockedName ?? row.name ?? row.release.manifest.name,
   defaultName: row.release.manifest.name,
+  ...(row.release.manifest.connections && { connections: row.release.manifest.connections }),
   web: row.release.manifest.surfaces?.includes("web") ?? false,
   ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {}),
   ...(row.release.manifest.access ?

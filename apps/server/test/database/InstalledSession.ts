@@ -11,6 +11,7 @@ import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import { owner as ownerTable } from "@envoyos/identity/passkeys/Schema"
 import { issueCode, login, resolve } from "@envoyos/identity/Sessions"
+import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import { resolveBranding } from "@envoyos/protocol/Branding"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -21,6 +22,7 @@ import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
 import { installedProviders } from "../../src/modules/workspace/InstalledSearch.ts"
 import { receiver } from "../fixtures/Model.ts"
+import { verifyInbox } from "./InstalledInbox.ts"
 
 import { installedRoutes } from "../../src/modules/identity/Installed.ts"
 
@@ -159,6 +161,17 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     { value: [] }
   )
   const principal = { owner: actor.id, apps: [journal.id], trace: randomUUID(), fresh: true }
+  const pendingSetup = yield* TestClock.withLive(requestSetup(principal, journal.id, { setup: "inbox" }))
+  assert.containsSubset(
+    yield* post({ ...query, operation: "connections.list", resource: "bindings", payload: { setup: "inbox" } }),
+    { value: { state: "pending", id: pendingSetup.id } }
+  )
+  assert.include(pendingSetup.url, "/applications/journal#setup=")
+  yield* Effect.flip(requestSetup({ ...principal, owner: randomUUID() }, journal.id, { status: pendingSetup.id }))
+  yield* denySetup(principal, pendingSetup.id)
+  assert.strictEqual((yield* requestSetup(principal, journal.id, { status: pendingSetup.id })).state, "denied")
+  yield* Effect.flip(denySetup(principal, pendingSetup.id))
+  yield* verifyInbox(principal, journal.id)
   const config = {
     name: "local",
     model: "test",

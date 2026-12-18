@@ -67,7 +67,21 @@ function Clock() {
 
 /** @internal */
 export function DesktopBar(
-  { calendar, setCalendar, brand, image, show, search, windows, unread, hide, toggleIcons, toggleWidgets, icons, widgets }: DesktopBarProps
+  {
+    calendar,
+    setCalendar,
+    brand,
+    image,
+    show,
+    search,
+    windows,
+    unread,
+    hide,
+    toggleIcons,
+    toggleWidgets,
+    icons,
+    widgets
+  }: DesktopBarProps
 ) {
   const local = useHomeScope() === "local"
   const desktopItems = (

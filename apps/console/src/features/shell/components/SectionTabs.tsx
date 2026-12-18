@@ -17,7 +17,7 @@ type Tab = readonly [label: string, href: string, active: boolean]
 
 function Links({ label, tabs, compact = false }: {
   label: string
-  tabs: readonly Tab[]
+  tabs: ReadonlyArray<Tab>
   compact?: boolean
 }) {
   const strip = useRef<HTMLElement>(null)
@@ -77,12 +77,12 @@ export function SectionTabs({ page, href, params }: {
   }
 
   const main = page === "ai-access" ? "models" : page === "agent-runs" ? "agents" : page
-  const secondary: Page[] = main === "models"
+  const secondary: Array<Page> = main === "models"
     ? ["models", "ai-access"]
     : main === "agents"
     ? ["agents", "agent-runs"]
     : []
-  const tabs: Tab[] = []
+  const tabs: Array<Tab> = []
   for (const [key, name] of group) {
     if (key === "ai-access" || key === "agent-runs") continue
     tabs.push([name, link(key), main === key])

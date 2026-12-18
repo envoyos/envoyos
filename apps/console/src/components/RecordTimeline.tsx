@@ -54,7 +54,12 @@ function ScaleMenu({ scale, change }: { scale: Scale; change: (next: Scale) => v
   )
 }
 
-/** One row per record. A marker denotes an instant, not a duration. */
+/**
+ * Show each record on its own row with a marker at the event time.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function RecordTimeline({ rows, field, heading, details, showApp }: {
   rows: ReadonlyArray<Entry>
   field: Column

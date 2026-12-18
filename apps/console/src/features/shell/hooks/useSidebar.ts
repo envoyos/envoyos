@@ -22,7 +22,7 @@ export function useSidebar(preview: boolean, href: Screen["href"]) {
   const favorites = shortcuts.map(({ key }) => key)
   const [items, setHidden] = usePreference(prefix + "hidden", "", "list")
   const hidden = items.split(",")
-  const visible: readonly string[] = defaults.filter((key) => !hidden.includes(key))
+  const visible: ReadonlyArray<string> = defaults.filter((key) => !hidden.includes(key))
   const [order, setOrder] = usePreference(prefix + "sectionOrder", "", "list")
   const [pageOrder, setPageOrder] = usePreference(prefix + "pageOrder", "", "list")
   const layout = sidebarLayout(order, pageOrder, shortcuts.map(({ key, name, icon }) => [key, name, icon]))

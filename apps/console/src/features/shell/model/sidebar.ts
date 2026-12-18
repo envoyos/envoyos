@@ -76,7 +76,7 @@ export const defaults = [...primary, ...main].map(([key]) => key)
 export function sidebarLayout(sections: string, items: string, favorites: ReadonlyArray<Destination>) {
   const order = sections.split(",")
   const ids = items.split(",")
-  const rank = (keys: string[], id: string) => keys.includes(id) ? keys.indexOf(id) : keys.length
+  const rank = (keys: Array<string>, id: string) => keys.includes(id) ? keys.indexOf(id) : keys.length
   const layout: Array<{ name: string; entries: Array<Destination> }> = [
     { name: "Console", entries: primary.slice() },
     { name: "Tools", entries: main.slice() }

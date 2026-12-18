@@ -22,7 +22,16 @@ export function Launcher(
     actions?: ReadonlyArray<{ name: string; run: () => void }>
     onClose?: () => void
     dialog: RefObject<HTMLDialogElement | null>
-    entries: ReadonlyArray<{ name: string; href: string; section?: string; keywords?: string; icon?: SystemIcon | undefined; app?: string | undefined }>
+    entries: ReadonlyArray<
+      {
+        name: string
+        href: string
+        section?: string
+        keywords?: string
+        icon?: SystemIcon | undefined
+        app?: string | undefined
+      }
+    >
   }
 ) {
   const [query, setQuery] = useState("")
@@ -83,8 +92,7 @@ export function Launcher(
                   .find((item) => item.getAttribute("href") === match.href)
                 if (anchor) anchor.click()
                 else location.assign(match.href)
-              }
-              else actions.find((action) => action.name.toLowerCase().includes(query.trim().toLowerCase()))?.run()
+              } else actions.find((action) => action.name.toLowerCase().includes(query.trim().toLowerCase()))?.run()
             }
           }}
         />
@@ -122,7 +130,9 @@ export function Launcher(
           </button>
         ))}
         {!commands.length && !matches.length && (
-          <p className="p-6 text-center text-fg-muted" role="status">{placeholder ? "No results" : "No matching apps"}</p>
+          <p className="p-6 text-center text-fg-muted" role="status">
+            {placeholder ? "No results" : "No matching apps"}
+          </p>
         )}
       </div>
     </dialog>

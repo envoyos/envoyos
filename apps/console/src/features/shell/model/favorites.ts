@@ -15,7 +15,7 @@ const decode = Schema.decodeOption(Schema.fromJsonString(Schema.Array(Schema.Str
   name: Schema.String
 }))))
 
-const filters: Partial<Record<Page, readonly string[]>> = {
+const filters: Partial<Record<Page, ReadonlyArray<string>>> = {
   inbox: ["folder"],
   applications: ["tab"],
   database: ["database"],

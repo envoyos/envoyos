@@ -149,8 +149,8 @@ function Draft({ host, busy, submit }: { host: Host; busy: boolean; submit: (req
               />
             </label>
             <label className="flex items-center gap-2">
-              <Checkbox checked={subdomain} onCheckedChange={setSubdomain} /> Use home.{domain || "example.com"}{" "}
-              instead of the root
+              <Checkbox checked={subdomain} onCheckedChange={(checked) => setSubdomain(checked === true)} />{" "}
+              Use home.{domain || "example.com"} instead of the root
             </label>
             <label className="grid gap-1">
               Connection
@@ -186,12 +186,14 @@ function Draft({ host, busy, submit }: { host: Host; busy: boolean; submit: (req
             )}
             {transport !== "managed" && (
               <label className="flex items-center gap-2">
-                <Checkbox checked={wildcard} onCheckedChange={setWildcard} /> Use a wildcard record and certificate
+                <Checkbox checked={wildcard} onCheckedChange={(checked) => setWildcard(checked === true)} />{" "}
+                Use a wildcard record and certificate
               </label>
             )}
             {address.domain !== before.domain && (
               <label className="flex items-center gap-2">
-                <Checkbox checked={automatic} onCheckedChange={setAutomatic} /> Manage DNS with Cloudflare
+                <Checkbox checked={automatic} onCheckedChange={(checked) => setAutomatic(checked === true)} />{" "}
+                Manage DNS with Cloudflare
               </label>
             )}
             {domain && target && issue && <p role="alert" className="text-warning-fg">{issue}</p>}

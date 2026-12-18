@@ -89,7 +89,7 @@ const providers = Effect.fnUntraced(function*(config: string, environment: Recor
   return env
 }, Effect.scoped)
 
-const node = (file: "main" | "Bootstrap" | "Migrate", env: Environment, args: string[] = []) =>
+const node = (file: "main" | "Bootstrap" | "Migrate", env: Environment, args: Array<string> = []) =>
   ChildProcess.make(process.execPath, [
     "--conditions=workspace-source",
     ...file === "main" ? ["--watch", "--watch-preserve-output"] : [],
@@ -161,12 +161,17 @@ export const startServer = Effect.fn("Dev.startServer")(function*(
 
   yield* Console.log("Watching the EnvoyOS server and imported workspace sources on " + bind + ":" + env.PORT)
   const watcher = yield* spawner.spawn(node("main", env))
-  const stopped = watcher.exitCode.pipe(Effect.flatMap((status) => Effect.fail("API watcher exited with code " + status)))
-  const edge = project + "-edge-1"
-  yield* docker(["exec", edge, "wget", "-q", "-T", "2", "-O", "/dev/null", "http://" + upstream + "/health/ready"]).pipe(
-    Effect.retry({ times: 45, schedule: Schedule.spaced("500 millis") }),
-    Effect.mapError(() => "Caddy could not reach Core at " + upstream + ". Check the API log and Docker host networking."),
-    Effect.raceFirst(stopped)
+  const stopped = watcher.exitCode.pipe(
+    Effect.flatMap((status) => Effect.fail("API watcher exited with code " + status))
   )
+  const edge = project + "-edge-1"
+  yield* docker(["exec", edge, "wget", "-q", "-T", "2", "-O", "/dev/null", "http://" + upstream + "/health/ready"])
+    .pipe(
+      Effect.retry({ times: 45, schedule: Schedule.spaced("500 millis") }),
+      Effect.mapError(() =>
+        "Caddy could not reach Core at " + upstream + ". Check the API log and Docker host networking."
+      ),
+      Effect.raceFirst(stopped)
+    )
   return Effect.raceFirst(stopped, docker(["wait", edge]).pipe(Effect.asVoid))
 })

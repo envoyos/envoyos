@@ -158,7 +158,9 @@ export function AccountScreen({ owner, setup }: {
         <details name="access" id="recover-options" open={page === "recover" || undefined}>
           <summary>
             <KeyRound size={17} />
-            <span>Recover access<small>Use a recovery code</small></span>
+            <span>
+              Recover access<small>Use a recovery code</small>
+            </span>
             <ChevronRight size={15} />
           </summary>
           <p>Recovery removes your old password and passkeys and signs out other devices.</p>
@@ -181,7 +183,9 @@ export function AccountScreen({ owner, setup }: {
         <details name="access" id="invite-options" open={page === "invite" || undefined}>
           <summary>
             <Ticket size={17} />
-            <span>Join a workspace<small>Use a guest invitation</small></span>
+            <span>
+              Join a workspace<small>Use a guest invitation</small>
+            </span>
             <ChevronRight size={15} />
           </summary>
           <label>

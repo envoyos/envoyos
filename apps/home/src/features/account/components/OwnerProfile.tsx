@@ -48,7 +48,9 @@ function WorkspaceTitle() {
       <h1 className="flex min-w-0 items-baseline gap-[0.24em]" aria-label={`Set up ${name.trim() || "workspace"}`}>
         <span className="shrink-0">Set up</span>
         <span className="relative min-w-0">
-          <span aria-hidden="true" className="invisible block overflow-hidden pr-0.5 whitespace-pre">{name || "Workspace"}</span>
+          <span aria-hidden="true" className="invisible block overflow-hidden pr-0.5 whitespace-pre">
+            {name || "Workspace"}
+          </span>
           <input
             ref={input}
             id="workspace-name"

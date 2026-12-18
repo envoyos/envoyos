@@ -136,9 +136,9 @@ export function Launch({ surface, opening, signedOut, unavailable, children }: {
   const stale = Predicate.isTagged(error, "StaleRelease")
   const verified = Option.getOrUndefined(AsyncResult.value(result))
   if (!verified || denied || stale) {
-    const limited = Predicate.isTagged(error, "RateLimited") ||
-      (HttpClientError.isHttpClientError(error) && error.response?.status === 429)
-    const retryAt = Predicate.isTagged(error, "RateLimited") ? error.retryAt : undefined
+    const limited = Predicate.isTagged(error, "RateLimited")
+    const retryAt = limited ? error.retryAt : undefined
+
     const fallback = (
       <main className="grid min-h-dvh content-center justify-items-center gap-4 p-6 text-center">
         <IdentityMark app={surface} size={48} />

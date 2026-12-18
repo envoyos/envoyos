@@ -7,6 +7,7 @@ import { Button } from "@envoyos/ui/button"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { useRouter, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
+
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { SignalChart } from "../components/SignalChart.tsx"
@@ -22,7 +23,8 @@ export function LogsScreen() {
   const screen = useScreen()
   const [range, setRange] = useState<readonly [number, number]>()
   const router = useRouter()
-  const url = new URL(useRouterState({ select: (state) => state.location.href }), location.origin)
+  const current = useRouterState({ select: (state) => state.location.href })
+  const url = new URL(current, location.origin)
   const { view } = screen
 
   function update(key: string, value: string) {

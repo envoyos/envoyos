@@ -155,7 +155,12 @@ export function title(row: Entry) {
   return String(label ?? "—")
 }
 
-/** Keep the same DOM node when a newer record arrives above it. */
+/**
+ * Keep the same DOM node when a newer record arrives above it.
+ * @stability unstable
+ * @category presentation
+ * @since 0.0.1
+ */
 export function keyedRows(rows: ReadonlyArray<Entry>) {
   const seen = new Map<string, number>()
   return rows.map((row) => {
@@ -173,7 +178,12 @@ const auditNames = new Map([
   ["device.revoke", "Device revoked"]
 ])
 
-/** Keep machine identifiers available to search, links and actions. */
+/**
+ * Keep machine identifiers available to search, links and actions.
+ * @stability unstable
+ * @category presentation
+ * @since 0.0.1
+ */
 export function recordName(page: Page, row: Entry) {
   const value = title(row)
   if (page === "integrations" && operationNames.has(value)) return humanize(value)

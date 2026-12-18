@@ -39,7 +39,7 @@ Pass an optional `policy` with the binding. Each omitted limit leaves that part 
 - `outputFields` keeps only the listed top-level response keys, including their nested values. An empty array hides all fields.
 - `destinations` allows exact recipient addresses for Gmail sends, Gmail drafts and Resend sends. Use a separate slot for other operations.
 - `dailyCalls` counts admitted attempts across the slot, including provider failures and sync pages. Replacing the slot keeps its count. Previews, pending approvals and duplicate receipts cost no calls. Counts reset at midnight UTC.
-- `expiresAt` is a Unix timestamp in milliseconds. After expiry, queued calls and snapshot reads also lose access.
+- `expiresAt` is a Unix timestamp in milliseconds. In Console, open **Connections** → **App access**, turn on **Set expiration** and choose a local date and time. After expiry, queued calls and snapshot reads also lose access.
 
 These controls apply to requests through EnvoyOS. Restrict network egress at the host or container if an app must never contact providers directly.
 

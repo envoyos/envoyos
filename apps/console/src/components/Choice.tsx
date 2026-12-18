@@ -39,8 +39,10 @@ export function Choice({ label, options, value, change, disabled = false, loadin
         <SelectContent>
           {choices.map((item) => (
             <SelectItem key={item.id} value={item.id}>
-              {item.icon}
-              <span className="wrap-anywhere">{item.name}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                {item.icon}
+                <span className="wrap-anywhere">{item.name}</span>
+              </span>
             </SelectItem>
           ))}
         </SelectContent>

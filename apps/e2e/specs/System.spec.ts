@@ -592,6 +592,8 @@ test("Console limits Google grants to the selected file's permissions", async ({
     await page.getByRole("option", { name, exact: true }).click()
   }
 
+  await select("Application", "Tide")
+  await dialog.getByLabel("Slot", { exact: true }).fill("test-files")
   await select("Account", "Google")
   await select("Target type", "file")
   await dialog.getByRole("button", { name: "Discover" }).click()
@@ -604,6 +606,17 @@ test("Console limits Google grants to the selected file's permissions", async ({
   await expect(dialog.getByText("Read file metadata")).toBeVisible()
   await select("Target", "Notes")
   await expect(edit).not.toBeChecked()
+
+  await dialog.getByText("Read file metadata").click()
+  await dialog.getByRole("switch", { name: "Set expiration" }).click()
+  await dialog.getByRole("button", { name: "Choose expiration date" }).click()
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("Enter")
+  await select("Expiration time", "2:30 PM")
+  await dialog.getByRole("button", { name: "Save access" }).click()
+  await page.getByRole("link", { name: "test-files" }).click()
+  await page.getByRole("button", { name: "Edit access" }).click()
+  await expect(dialog.getByRole("combobox", { name: "Expiration time" })).toHaveText("2:30 PM")
 })
 
 test("Console selects models from the connection catalog and saves without pricing fields", async ({ page }) => {

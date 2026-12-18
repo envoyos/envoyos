@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { bind, bindingPolicy, environment } from "@envoyos/protocol/Integrations"
+import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -17,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { CodeXmlIcon, GlobeIcon, SearchIcon, ServerIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Schema } from "effect"
@@ -28,6 +30,8 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { accessFailure } from "../../../lib/accessFailure.ts"
 import { type Entry, humanize } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
+import { AccountMark } from "./AccountMark.tsx"
+import { BindingLimits, readLimits } from "./BindingLimits.tsx"
 
 const permissions = Schema.Array(Schema.String)
 
@@ -91,6 +95,7 @@ function Target(
               submit({ row: { id: account, kind, cursor }, key: crypto.randomUUID(), value: "" })
             }}
           >
+            <SearchIcon />
             {cursor ? "More" : "Discover"}
           </Button>
         )}
@@ -104,12 +109,6 @@ function Target(
     </div>
   )
 }
-
-const lists = [
-  ["inputFields", "Input fields"],
-  ["outputFields", "Output fields"],
-  ["destinations", "Recipient emails"]
-] as const
 
 /** @internal */
 export function BindingDialog({ current, close }: { current?: Entry; close: () => void }) {
@@ -162,7 +161,6 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
     "This account has no available operations."
     : undefined
   const policy = Schema.is(bindingPolicy)(current?.policy) ? current.policy : undefined
-  const expires = policy?.expiresAt ? new Date(policy.expiresAt) : undefined
   const destinations = operations.some((name) =>
     ["google.gmail.messages.send", "google.gmail.drafts.create", "resend.emails.send"].includes(name)
   )
@@ -176,11 +174,14 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
         if (!open && !result.waiting) close()
       }}
     >
-      <DialogContent className="sm:w-[560px]" showClose={!result.waiting}>
+      <DialogContent className="sm:w-[580px]" showClose={!result.waiting}>
         <DialogHeader>
-          <DialogTitle>{current ? "Edit app access" : "Grant app access"}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <ShieldCheckIcon size={17} className="text-icon" />
+            {current ? "Edit app access" : "Grant app access"}
+          </DialogTitle>
           <DialogDescription>
-            Choose what the app can do with this account. Direct network access is separate.
+            Allow only the operations this app needs. Direct network access is separate.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -190,17 +191,9 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
             if (result.waiting || pending || blocked) return
 
             const form = new FormData(event.currentTarget)
-            const expiry = String(form.get("expiry") ?? "")
-            const daily = form.get("daily")
-            const fields = Object.fromEntries(lists.flatMap(([key]) => {
-              const value = String(form.get(key) ?? "").trim()
-              return value ? [[key, value === "-" ? [] : value.split(/[,\s]+/)]] : []
-            }))
-            const policy = {
-              ...fields,
-              ...(daily && { dailyCalls: Number(daily) }),
-              ...(expiry && { expiresAt: new Date(expiry).getTime() })
-            }
+            const policy = readLimits(form)
+            if (!policy) return setError("Choose a valid expiration date and local time.")
+
             const row = {
               app,
               environment: stage,
@@ -220,7 +213,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
             submit({ row, key: crypto.randomUUID(), value: "" })
           }}
         >
-          <DialogBody className="grid grid-cols-1 gap-3">
+          <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
             {blocked && (
               <div
                 role={unavailable ? "alert" : "status"}
@@ -246,14 +239,39 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
               <Choice
                 label="Application"
                 loading={apps._tag === "Initial"}
-                options={choices}
+                options={choices.map((item) => ({ ...item, icon: <AppMark app={item.slug} /> }))}
                 value={app}
                 change={setApp}
                 disabled={!!current}
               />
               <Choice
+                label="Account"
+                loading={accounts._tag === "Initial"}
+                options={active.map((item) => ({
+                  id: String(item.id),
+                  name: String(item.label),
+                  icon: <AccountMark provider={String(item.provider)} />
+                }))}
+                value={account}
+                change={(id) => {
+                  setAccount(id)
+                  setKind("")
+                  setTarget("")
+                  setAllowed(undefined)
+                  setOperations([])
+                }}
+              />
+              <Choice
                 label="Environment"
-                options={environment.literals}
+                options={environment.literals.map((id) => ({
+                  id,
+                  name: humanize(id),
+                  icon: id === "production"
+                    ? <GlobeIcon size={16} />
+                    : id === "development"
+                    ? <CodeXmlIcon size={16} />
+                    : <ServerIcon size={16} />
+                }))}
                 value={stage}
                 change={setStage}
                 disabled={!!current}
@@ -267,47 +285,38 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                   required
                 />
               </label>
-              <Choice
-                label="Account"
-                loading={accounts._tag === "Initial"}
-                options={active.map((item) => ({ id: String(item.id), name: String(item.label) }))}
-                value={account}
-                change={(id) => {
-                  setAccount(id)
-                  setKind("")
-                  setTarget("")
-                  setAllowed(undefined)
-                  setOperations([])
-                }}
-              />
-              <Choice
-                label="Target type"
-                loading={catalog._tag === "Initial" || accounts._tag === "Initial"}
-                options={kinds}
-                value={kind}
-                change={(value) => {
-                  setKind(value)
-                  setTarget("")
-                  setAllowed(undefined)
-                  setOperations([])
-                }}
-              />
-              <Target
-                key={JSON.stringify([account, kind])}
-                account={account}
-                kind={kind}
-                value={target}
-                change={(id, names) => {
-                  setTarget(id)
-                  setAllowed(names)
-                  if (id !== target) setOperations([])
-                  else if (names) setOperations((previous) => previous.filter((name) => names.includes(name)))
-                }}
-              />
             </div>
+            {account && (
+              <div className="grid gap-3 border-t border-hairline pt-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+                <Choice
+                  label="Target type"
+                  loading={catalog._tag === "Initial" || accounts._tag === "Initial"}
+                  options={kinds}
+                  value={kind}
+                  change={(value) => {
+                    setKind(value)
+                    setTarget("")
+                    setAllowed(undefined)
+                    setOperations([])
+                  }}
+                />
+                <Target
+                  key={JSON.stringify([account, kind])}
+                  account={account}
+                  kind={kind}
+                  value={target}
+                  change={(id, names) => {
+                    setTarget(id)
+                    setAllowed(names)
+                    if (id !== target) setOperations([])
+                    else if (names) setOperations((previous) => previous.filter((name) => names.includes(name)))
+                  }}
+                />
+              </div>
+            )}
             {target && (
-              <fieldset className="grid max-h-44 gap-2 overflow-auto overscroll-contain">
-                <legend className="mb-2 font-medium">Operations</legend>
+              <fieldset className="grid min-w-0 gap-1 rounded-lg border border-hairline p-2">
+                <legend className="px-1.5 text-xs font-medium text-fg-muted">Operations</legend>
                 {provider === "google" && grantable.length < matching.length &&
                   (
                     <p className="text-xs text-fg-muted">
@@ -325,7 +334,10 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                 {grantable.map((item) => {
                   const name = String(item.name)
                   return (
-                    <label key={name} className="flex cursor-pointer items-start gap-2 text-xs">
+                    <label
+                      key={name}
+                      className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-xs hover:bg-hover"
+                    >
                       <Checkbox
                         checked={operations.includes(name)}
                         onCheckedChange={(checked) =>
@@ -340,48 +352,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                 })}
               </fieldset>
             )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1.5">
-                Daily call limit (UTC)<Input
-                  type="number"
-                  min={1}
-                  name="daily"
-                  defaultValue={String(policy?.dailyCalls ?? "")}
-                  placeholder="Unlimited"
-                />
-              </label>
-              <label className="grid gap-1.5">
-                Expires (local time)<Input
-                  name="expiry"
-                  type="datetime-local"
-                  defaultValue={expires
-                    ? new Date(expires.getTime() - expires.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-                    : ""}
-                />
-              </label>
-            </div>
-            <details open={!!policy?.inputFields || !!policy?.outputFields || destinations}>
-              <summary className="cursor-pointer font-medium">Field and recipient restrictions</summary>
-              <p className="my-2 text-xs text-fg-muted">
-                Separate values with commas. Leave a field blank to allow all values or enter a dash to block them all.
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {lists.map(([key, label]) =>
-                  key !== "destinations" || destinations
-                    ? (
-                      <label key={key} className="grid gap-1.5">
-                        {label}
-                        <Input
-                          name={key}
-                          placeholder="Allow all"
-                          defaultValue={policy?.[key]?.length === 0 ? "-" : policy?.[key]?.join(", ") ?? ""}
-                        />
-                      </label>
-                    )
-                    : null
-                )}
-              </div>
-            </details>
+            <BindingLimits policy={policy} destinations={destinations} />
             {error && <p role="alert" className="text-danger">{error}</p>}
             {result._tag === "Failure" && (
               <p role="alert" className="text-danger">

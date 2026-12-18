@@ -30,6 +30,7 @@ import { accessFailure } from "../../../lib/accessFailure.ts"
 import type { Entry } from "../../../lib/records.ts"
 
 import { accountProviders } from "../providerName.ts"
+import { AccountMark } from "./AccountMark.tsx"
 
 /** @internal */
 export function AccountDialog({ current, close }: { current?: Entry; close: () => void }) {
@@ -107,7 +108,8 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
               label="Provider"
               options={[...tokenProvider.literals, "google", "posthog", "workspace"].map((id) => ({
                 id,
-                name: accountProviders[id] ?? id
+                name: accountProviders[id] ?? id,
+                icon: <AccountMark provider={id} />
               }))}
               value={provider}
               disabled={!!current || result.waiting}

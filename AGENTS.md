@@ -93,6 +93,8 @@ Before committing, reread the diff as an external maintainer. Check for duplicat
 
 ## Browser applications
 
+- Keep preview and production in sync for every app, including Console. When changing either surface, update the other in the same change. Share screens, controls, validation and state transitions. Match success, loading, empty, failure and recovery states. Use local fixtures for credentials, data and external effects. Verify the same user journey in both modes and check that preview makes no live API requests. Document any intentional simulation limits.
+
 - Before changing a web app, inspect the equivalent route, screen and atoms in both `~/Projects/Personal/bluechip/apps/web/src` and `~/Projects/envoyos/tide/web/src`. Follow their filenames, folder boundaries, imports and loading patterns. If those checkouts are unavailable, use the existing Console features and these rules.
 - Use `src/client.tsx`, `router.tsx`, `routes/__root.tsx` and the signed-in layout `routes/_app.tsx`. Give each destination its own thin file under `routes/_app/`. Group nested pages by URL and use named params for record IDs. Do not use a catch-all page, a page switch or a common renderer that selects every screen by pathname.
 - Each route imports its named feature screen and declares its data preload. Keep page composition in `features/<domain>/screens/<Name>Screen.tsx`. Put domain queries and mutations in that feature’s `atoms/`, UI in `components/`, React hooks in `hooks/` and pure rules and types in `model/`. Add only directories with real code. Do not collect unrelated domains in a generic records feature.

@@ -45,6 +45,8 @@ These controls apply to requests through EnvoyOS. Restrict network egress at the
 
 ### Provider setup
 
+[Register provider clients](#register-provider-clients) to enable OAuth in Console. To start from the API, POST `provider`, `label` and `operations` to `/system/connections/oauth`. Open the returned URL in the same browser. Providers other than Google return to `/accounts?oauth=<result>`. Use `GET /system/integrations/providers` to list the authentication methods each adapter supports.
+
 - [Google and PostHog](providers.md). Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact API URL ending in `/integrations/google/callback`. POST `label` and `operations` to `/system/connections/oauth` and navigate to the returned URL in the same browser. The callback expires in five minutes. It always returns to Console at `/accounts?google=<result>`, where the result is `connected`, `cancelled`, `signin`, `expired`, `incomplete`, `mismatch` or `failed`. Provider error text never reaches the browser. For PostHog, POST `label`, `key` and `origin` to `/system/connections/posthog`. Set `POSTHOG_ORIGINS` only for additional trusted HTTPS origins, separated by commas.
 - [GitHub, Cloudflare and Vercel](developer-providers.md) and [Resend and Anthropic](communication-providers.md). POST `provider`, `label` and `key` to `/system/connections/token`. The server chooses the provider host. Use dedicated, restricted tokens where supported.
 

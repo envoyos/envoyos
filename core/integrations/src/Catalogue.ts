@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { oauthProvider, tokenProvider } from "@envoyos/protocol/Integrations"
 import { Effect, Schema } from "effect"
 
 import { reject } from "./Authority.ts"
@@ -19,13 +20,12 @@ import { adapters } from "./providers/Registry.ts"
  */
 export const providers = Object.entries(adapters).map(([id, adapter]) => ({
   id,
-  authentication: id === "workspace"
-    ? "owner"
-    : id === "google"
-    ? "oauth2"
-    : id === "posthog"
-    ? "personal-api-key"
-    : "api-token",
+  authentication: [
+    ...id === "workspace" ? ["owner"] : [],
+    ...oauthProvider.literals.some((name) => name === id) ? ["oauth2"] : [],
+    ...tokenProvider.literals.some((name) => name === id) ? ["api-token"] : [],
+    ...id === "posthog" ? ["personal-api-key"] : []
+  ],
   targets: adapter.kinds
 }))
 

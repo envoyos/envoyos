@@ -125,7 +125,7 @@ const sync = Schema.Struct({
 export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.get("providers", "/system/integrations/providers", {
     error,
-    success: Schema.Array(Schema.Struct({ id: Schema.String, authentication: Schema.String, targets: names }))
+    success: Schema.Array(Schema.Struct({ id: Schema.String, authentication: names, targets: names }))
   }),
   HttpApiEndpoint.get("operations", "/system/integrations/operations", { error, query, success: catalogue }),
   HttpApiEndpoint.get("describe", "/system/integrations/operations/:name", {

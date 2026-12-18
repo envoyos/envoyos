@@ -3,13 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installations } from "@envoyos/applications/Schema"
+
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { context, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
+import { background } from "@envoyos/integrations/Policy"
 import { executions } from "@envoyos/integrations/Schema"
 import { type controlFlow, invocation, type saveFlow } from "@envoyos/protocol/Integrations"
 import { and, desc, eq, gt } from "drizzle-orm"
@@ -55,15 +56,7 @@ const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: 
     (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
   )
   const { binding, account } = yield* resolve(tx, actor, row.app, request.binding, request.revision, request.operation)
-  if (binding.installationRevision !== null) {
-    const [app] = yield* tx.select().from(installations).where(eq(installations.id, row.app))
-    if (
-      !app?.release.manifest.connections?.some((slot) =>
-        slot.scope === "app" &&
-        (slot.slot === binding.slot || slot.multiple && binding.slot === slot.slot + "." + binding.connection)
-      )
-    ) return yield* reject("Denied")
-  }
+  yield* background(tx, binding)
   return { app: row.app, account: account.label, target: binding.target, request }
 })
 

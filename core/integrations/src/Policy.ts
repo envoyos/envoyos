@@ -147,3 +147,21 @@ export const dailyRemaining = Effect.fnUntraced(function*(
 
   return Math.max(0, cap - (row?.calls ?? 0))
 })
+
+/**
+ * User-scoped account slots cannot be delegated to a scheduled subscription or workflow.
+ * @stability unstable
+ * @category guards
+ * @since 0.0.1
+ */
+export const background = Effect.fnUntraced(function*(tx: Transaction, binding: typeof bindings.$inferSelect) {
+  if (binding.installationRevision !== null) {
+    const [app] = yield* tx.select().from(installations).where(eq(installations.id, binding.app))
+    if (
+      !app?.release.manifest.connections?.some((slot) =>
+        slot.scope === "app" &&
+        (slot.slot === binding.slot || slot.multiple && binding.slot === slot.slot + "." + binding.connection)
+      )
+    ) return yield* reject("Denied")
+  }
+})

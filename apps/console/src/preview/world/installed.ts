@@ -32,12 +32,37 @@ export function previewInstallations(now: number) {
       status: index === 0 ? "active" : "disabled",
       healthy: true,
       revision: 2,
+      ...index === 0 &&
+        {
+          connections: [{
+            slot: "inbox",
+            kind: "account",
+            provider: "google",
+            purpose: "Find unread messages for your journal.",
+            required: false,
+            multiple: false,
+            scope: "user" as const,
+            operations: ["google.gmail.messages.list"]
+          }]
+        },
       grants: index === 0
-        ? ["storage.objects.read", "search.documents.write", "connections.execute", "intelligence.use"]
+        ? [
+          "storage.objects.read",
+          "search.documents.write",
+          "connections.list",
+          "connections.execute",
+          "intelligence.use"
+        ]
         : ["storage.objects.read"],
       guestAccess: { actions: ["notes.read", "notes.write"], tester: true },
       required: ["storage.objects.read"],
-      optional: ["search.documents.write", "notifications.send", "connections.execute", "intelligence.use"],
+      optional: [
+        "connections.list",
+        "search.documents.write",
+        "notifications.send",
+        "connections.execute",
+        "intelligence.use"
+      ],
       lastUsed: now - 1850000
     }
     return {

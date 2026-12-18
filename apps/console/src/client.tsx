@@ -17,6 +17,7 @@ import { Effect } from "effect"
 import { type ReactNode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 
+import { rememberSetup, setupReturn } from "./features/connections/model/setupReturn.ts"
 import { OpeningWorkspace } from "./features/shell/components/ScreenState.tsx"
 import { type bind, connect } from "./lib/atomRegistry.ts"
 import { getRouter } from "./router.tsx"
@@ -34,7 +35,9 @@ const scenarios = {
   stale: "Stale",
   large: "Large list"
 }
-const scenario = previewState("console", scenarios, true)
+const setupLink = /^\/applications\/[a-z0-9-]+$/.test(location.pathname) &&
+  /^#setup=[a-f0-9-]{36}$/.test(location.hash)
+const scenario = previewState("console", scenarios, true, setupLink)
 const origin = origins("app").api
 const consoleName = installation?.apps.console?.name ?? "Console"
 const controls = scenario && <PreviewPanel app="Console" scenarios={scenarios} state={scenario} />
@@ -65,7 +68,11 @@ function Denied() {
         ? <p role="alert" className="text-fg-muted">Only the workspace owner can open Console.</p>
         : location.hostname === "localhost"
         ? <a href="?preview">Preview Console</a>
-        : <a href={login}>Sign in to {consoleName}</a>}
+        : (
+          <a href={login} onClick={() => rememberSetup("login", setupLink ? location.pathname + location.hash : "")}>
+            Sign in to {consoleName}
+          </a>
+        )}
     </main>
   )
 }
@@ -106,6 +113,14 @@ const start = Effect.gen(function*() {
     const operator = preview(scenario)
     root.render(<Console create={() => operator} />)
     return
+  }
+
+  if (location.pathname === "/" && !location.search && !location.hash) {
+    const path = setupReturn("login")
+    if (path) {
+      rememberSetup("login", "")
+      history.replaceState(null, "", path)
+    }
   }
 
   // A domain handoff starts and ends in this tab. Only the fixed Settings route can be resumed.

@@ -16,6 +16,7 @@ import { Status } from "../../../components/Status.tsx"
 import type { bind } from "../../../lib/atomRegistry.ts"
 import { type Entry, humanize, keyOf, type View } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
+import { ApplicationAccounts } from "../../connections/components/ApplicationAccounts.tsx"
 import { ApplicationIntelligence } from "../../intelligence/components/ApplicationIntelligence.tsx"
 import type { Page } from "../../shell/model/pages.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
@@ -191,6 +192,8 @@ export function ApplicationScreen(props: Props) {
           </a>
         ))}
       </nav>
+      {tab === "Overview" && installation?.status === "active" && installation.healthy &&
+        !!installation.connections?.length && <ApplicationAccounts key={installation.id} app={installation} />}
       {tab === "Overview" && (
         <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
           <RelatedActivity {...props} match={match} page="runs" />

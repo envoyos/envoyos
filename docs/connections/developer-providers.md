@@ -1,6 +1,6 @@
 # Connect GitHub, Cloudflare or Vercel
 
-Verify the owner session again, then send `provider`, `label` and `key` to `POST /system/connections/token`. Choose `github`, `cloudflare` or `vercel`. The server selects the API host. Keep the key out of browser storage, command history and logs.
+Use [OAuth](integrations.md#register-provider-clients) when the host has a registered client. For token setup, verify the owner session again, then send `provider`, `label` and `key` to `POST /system/connections/token`. Choose `github`, `cloudflare` or `vercel`. The server selects the API host. Keep the key out of browser storage, command history and logs.
 
 Discover targets before assigning a binding. Choose the returned ID and grant only the operations the app needs. See [provider operations](providers.md) for discovery and approvals. Token permissions still apply. Disconnecting disables local use. Revoke the token with its issuer to stop other clients using it.
 

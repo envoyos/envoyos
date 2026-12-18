@@ -129,6 +129,16 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       if (provider === "google" && row.kind === "file") return { targets: files, next: null }
       return { targets: [{ id: row.kind === "account" ? "me" : "12345678", label: "Personal workspace" }], next: null }
     }
+    if (action === "setupAccount") {
+      return {
+        id: row.status ?? crypto.randomUUID(),
+        slot: row.slot ?? "inbox",
+        state: "pending",
+        expires: Date.now() + 900000,
+        url: "/applications/journal?preview"
+      }
+    }
+    if (action === "denySetup") return { id: row.id }
     if (action === "assignBinding") {
       const current = fixtures.bindings.find((item) =>
         item.app === row.app && item.slot === row.slot && item.environment === row.environment

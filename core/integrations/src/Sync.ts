@@ -15,7 +15,7 @@ import { randomUUID } from "node:crypto"
 import { context, fresh, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { invoke } from "./Executions.ts"
-import { authorized, permittedInput } from "./Policy.ts"
+import { authorized, background, permittedInput } from "./Policy.ts"
 import { bindings, syncs } from "./Schema.ts"
 
 type Sync = typeof syncs.$inferSelect
@@ -50,6 +50,8 @@ export const create = Effect.fn("Sync.create")(
         request.revision,
         request.operation
       )
+
+      yield* background(tx, binding)
 
       if (operation.risk !== "read") return yield* reject("Denied")
 

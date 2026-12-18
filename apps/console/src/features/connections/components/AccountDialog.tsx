@@ -32,6 +32,7 @@ import type { Entry } from "../../../lib/records.ts"
 
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { registrations } from "../atoms/connections.ts"
+import { rememberSetup } from "../model/setupReturn.ts"
 import { accountProviders } from "../providerName.ts"
 import { AccountMark } from "./AccountMark.tsx"
 
@@ -94,7 +95,7 @@ function ProviderDialog(
     oauth && !operator.preview ? undefined : "Account saved",
     () => {
       if (oauth && !operator.preview && result._tag === "Success" && typeof result.value === "string") {
-        if (requirement) sessionStorage.setItem("setupReturn", location.pathname + location.hash)
+        rememberSetup("provider", requirement ? location.pathname + location.hash : "")
         location.assign(result.value)
       }
       dismiss()
@@ -110,10 +111,12 @@ function ProviderDialog(
     >
       <DialogContent showClose={!result.waiting} className="sm:w-[480px]">
         <DialogHeader>
-          <DialogTitle>{current ? "Rotate API key" : "Connect account"}</DialogTitle>
+          <DialogTitle>{current ? oauth ? "Reconnect account" : "Rotate API key" : "Connect account"}</DialogTitle>
           <DialogDescription>
             {current
-              ? "This key replaces the current one. Check app access after saving."
+              ? oauth
+                ? "Sign in to the same account, then review app access."
+                : "This key replaces the current one. Check app access after saving."
               : "Connect a service, then choose what each app can do in App access."}
           </DialogDescription>
         </DialogHeader>
@@ -123,7 +126,12 @@ function ProviderDialog(
             event.preventDefault()
             const form = new FormData(event.currentTarget)
             const label = String(form.get("label") ?? "").trim()
-            const operations = form.getAll("operations")
+            const operations = [
+              ...new Set([
+                ...(provider === "google" ? requirement?.operations ?? [] : []),
+                ...form.getAll("operations")
+              ])
+            ]
             if (provider === "google" && !operations.length) return setError("Select at least one Google operation.")
             const row = {
               label,
@@ -190,6 +198,7 @@ function ProviderDialog(
                   {operations.map((item) => (
                     <label key={String(item.name)} className="flex items-start gap-2 text-xs">
                       <Checkbox
+                        disabled={!!requirement?.operations.includes(String(item.name))}
                         defaultChecked={!!requirement?.operations.includes(String(item.name))}
                         name="operations"
                         value={String(item.name)}

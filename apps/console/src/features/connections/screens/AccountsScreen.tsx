@@ -8,6 +8,7 @@ import type { Entry } from "../../../lib/records.ts"
 import { AccountDialog } from "../components/AccountDialog.tsx"
 import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
 import { googleResult } from "../model/googleResult.ts"
+import { rememberSetup, setupReturn } from "../model/setupReturn.ts"
 
 function health(row: Entry) {
   if (row.state === "disconnected") return "Disconnected"
@@ -30,7 +31,7 @@ export function AccountsScreen() {
           : "Connection failed. Check provider settings and try again."
       }
       : undefined)
-  const back = google && !google.failed ? sessionStorage.getItem("setupReturn") : null
+  const back = google && !google.failed ? setupReturn("provider") : null
   const [selection, select] = useState<string>()
   const groups = new Map<string, Array<Entry>>()
   for (const row of rows) {
@@ -54,8 +55,8 @@ export function AccountsScreen() {
                 (google.failed ? "text-danger" : "text-fg-muted")}
             >
               {google.message}{" "}
-              {back && /^\/applications\/[a-z0-9-]+(#setup=[a-f0-9-]+)?$/.test(back) && (
-                <a href={back} className="underline" onClick={() => sessionStorage.removeItem("setupReturn")}>
+              {back && (
+                <a href={back} className="underline" onClick={() => rememberSetup("provider", "")}>
                   Continue setup
                 </a>
               )} <a className="underline" href={href("accounts")}>Dismiss</a>

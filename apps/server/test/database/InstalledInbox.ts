@@ -10,6 +10,7 @@ import { connectOAuth, discoverTargets } from "@envoyos/integrations/Connections
 import { invoke } from "@envoyos/integrations/Executions"
 import { start } from "@envoyos/integrations/providers/OAuth"
 import { requestSetup } from "@envoyos/integrations/Setup"
+import * as Sync from "@envoyos/integrations/Sync"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
@@ -45,6 +46,7 @@ export const verifyInbox = Effect.fnUntraced(function*(owner: Principal, app: st
       input: { search: "is:unread" }
     }
     assert.deepStrictEqual((yield* invoke(owner, app, call)).data, { messages: [{ id: "unread" }] })
+    yield* Effect.flip(Sync.create(owner, app, { ...call, interval: 60000 }))
     const draft = {
       ...call,
       key: randomUUID(),

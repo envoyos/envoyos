@@ -232,6 +232,27 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* Flows.control(owner, { action: "pause", id: flow.id, key: randomUUID() })
         yield* advance
         assert.lengthOf((yield* current).runs, 2)
+
+        const schedule = yield* Flows.save(owner, {
+          name: "Scheduled calendar",
+          id: randomUUID(),
+          receipts: [source],
+          background: true,
+          onFailure: "pause",
+          trigger: { kind: "interval", everyMs: 60000 }
+        })
+        const scheduled = Flows.list(owner).pipe(Effect.map((rows) => rows.find((row) => row.id === schedule.id)!))
+        yield* advance
+        assert.isEmpty((yield* scheduled).runs)
+        yield* TestClock.adjust("3 minutes")
+        yield* advance
+        yield* advance
+        const after = yield* scheduled
+        assert.lengthOf(after.runs, 1)
+        assert.strictEqual(after.runs[0].status, "completed")
+        assert.strictEqual(after.nextAt, (yield* Clock.currentTimeMillis) + 60000)
+        yield* Flows.control(owner, { action: "delete", id: schedule.id, key: randomUUID() })
+
         yield* Connections.discoverTargets(owner, work.id, "account")
 
         const email = yield* Bindings.assign(owner, {

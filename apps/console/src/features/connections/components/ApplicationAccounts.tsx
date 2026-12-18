@@ -10,7 +10,7 @@ import { Button } from "@envoyos/ui/button"
 import { Schema } from "effect"
 import { useState } from "react"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import type { Entry } from "../../../lib/records.ts"
+import { type Entry, humanize } from "../../../lib/records.ts"
 import { AccountDialog } from "./AccountDialog.tsx"
 import { AccountMark } from "./AccountMark.tsx"
 import { BindingDialog } from "./BindingDialog.tsx"
@@ -18,8 +18,12 @@ import { BindingDialog } from "./BindingDialog.tsx"
 /** @internal */
 export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
   const { operator, view, act } = useScreen()
-  const { result } = useQuery(operator.list({ ...view, page: "bindings", id: "", before: "" }))
-  const { result: accounts } = useQuery(operator.list({ ...view, page: "accounts", id: "", before: "" }))
+  const { result, refresh: refreshBindings } = useQuery(
+    operator.list({ ...view, page: "bindings", id: "", before: "" })
+  )
+  const { result: accounts, refresh: refreshAccounts } = useQuery(
+    operator.list({ ...view, page: "accounts", id: "", before: "" })
+  )
   const request = useMutation(operator.command("setupAccount"))
   const deny = useMutation(operator.command("denySetup"))
   const [connect, setConnect] = useState<{ item: typeof Requirement.Type; current?: Entry }>()
@@ -74,12 +78,24 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
               </span>
             </div>
             <p>{requirement.purpose}</p>
+            <details className="text-xs text-fg-muted">
+              <summary className="cursor-pointer">Requested permissions</summary>
+              {requirement.operations.map((name) => <p key={name} title={name} className="mt-1">{humanize(name)}</p>)}
+              {requirement.optionalOperations?.map((name) => (
+                <p key={name} title={name} className="mt-1">{humanize(name)} (optional)</p>
+              ))}
+            </details>
             {linked.map((row) => {
               const account = saved.find((entry) => entry.id === row.connection)
               return (
                 <div className="flex flex-wrap items-center gap-2" key={String(row.id)}>
                   <span>{String(account?.label ?? row.connection)}</span>
                   <span className="text-fg-muted">{String(row.target)}</span>
+                  {Array.isArray(row.operations) && row.operations.length > 0 && (
+                    <span className="text-xs text-fg-muted">
+                      {row.operations.map((name) => humanize(String(name))).join(", ")}
+                    </span>
+                  )}
                   {row.active
                     ? <Button size="sm" variant="ghost" onClick={() => act("unbind", row)}>Unlink</Button>
                     : account && (
@@ -114,16 +130,22 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
         <AccountDialog
           requirement={connect.item}
           {...connect.current && { current: connect.current }}
-          close={() => setConnect(undefined)}
+          close={() => {
+            setConnect(undefined)
+            refreshAccounts()
+          }}
         />
       )}
       {choose && !request.result.waiting && item && setup?.state === "pending" && (
         <BindingDialog
-          request={{ app: app.id, id: setup.id, requirement: item }}
+          request={{ rows, app: app.id, id: setup.id, requirement: item }}
           {...!item.multiple && { current: rows.find((row) => row.slot === item.slot) }}
-          close={() => {
+          close={(saved) => {
             setChoose(false)
-            setTicket(null)
+            if (saved) {
+              if (ticket === setup.id) setTicket(null)
+              refreshBindings()
+            }
           }}
         />
       )}

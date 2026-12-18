@@ -1,6 +1,6 @@
 # Connect Resend or Anthropic
 
-Create a separate key for each account. The server checks the key by listing domains or models and identifies the connection by the key's SHA-256 fingerprint. To rotate a key, connect its replacement, review and rebind affected slots, then disconnect the old key and revoke it at the provider.
+Resend supports [OAuth](integrations.md#register-provider-clients) on configured hosts. For API access with a key, create a separate key for each account. The server checks the key by listing domains or models and identifies the connection by the key's SHA-256 fingerprint. To rotate a key, connect its replacement, review and rebind affected slots, then disconnect the old key and revoke it at the provider.
 
 For platform email delivery, see [infrastructure providers](../platform/infrastructure.md). For model access, [add a gateway connection](../intelligence/ai.md).
 

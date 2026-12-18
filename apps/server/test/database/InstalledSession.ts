@@ -171,6 +171,11 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   yield* denySetup(principal, pendingSetup.id)
   assert.strictEqual((yield* requestSetup(principal, journal.id, { status: pendingSetup.id })).state, "denied")
   yield* Effect.flip(denySetup(principal, pendingSetup.id))
+  yield* Effect.flip(requestSetup(principal, journal.id, { setup: "inbox" }, session.revision + 1))
+  const expiring = yield* requestSetup(principal, journal.id, { setup: "inbox" })
+  yield* TestClock.adjust("16 minutes")
+  assert.strictEqual((yield* requestSetup(principal, journal.id, { status: expiring.id })).state, "expired")
+
   yield* verifyInbox(principal, journal.id)
   const config = {
     name: "local",

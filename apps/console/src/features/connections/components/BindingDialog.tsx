@@ -114,9 +114,9 @@ function Target(
 /** @internal */
 export function BindingDialog(
   { current, close, request }: {
-    request?: { app: string; id: string; requirement: typeof Requirement.Type }
+    request?: { rows: ReadonlyArray<Entry>; app: string; id: string; requirement: typeof Requirement.Type }
     current?: Entry | undefined
-    close: () => void
+    close: (saved?: boolean) => void
   }
 ) {
   const { operator, view } = useScreen()
@@ -181,7 +181,7 @@ export function BindingDialog(
     ["google.gmail.messages.send", "google.gmail.drafts.create", "resend.emails.send"].includes(name)
   )
 
-  useSavedChange(result._tag === "Success" && !result.waiting, "Access saved", close)
+  useSavedChange(result._tag === "Success" && !result.waiting, "Access saved", () => close(true))
 
   return (
     <Dialog
@@ -210,16 +210,18 @@ export function BindingDialog(
             const policy = readLimits(form)
             if (!policy) return setError("Choose a valid expiration date and local time.")
 
+            const slot = needed ? needed.slot + (needed.multiple ? "." + account : "") : String(form.get("slot"))
+            const prior = request?.rows.find((row) => row.slot === slot && row.environment === stage) ?? current
             const row = {
               app,
               environment: stage,
               connection: account,
               kind,
               target,
-              slot: needed ? needed.slot + (needed.multiple ? "." + account : "") : String(form.get("slot")),
+              slot,
               ...(request && { setup: request.id }),
               operations,
-              ...(current && { revision: current.revision }),
+              ...(prior && { revision: prior.revision }),
               ...(Object.keys(policy).length && { policy })
             }
             if (!Schema.is(bind)(row)) return setError("Check the slot, permissions and recipient addresses.")

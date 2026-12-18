@@ -29,13 +29,15 @@ const installation = Effect.fnUntraced(function*(tx: Transaction, principal: Pri
 
 /** @internal */
 export const requestSetup = Effect.fn("Setup.request")(
-  function*(principal: Principal, app: string, request: { setup: string } | { status: string }) {
+  function*(principal: Principal, app: string, request: { setup: string } | { status: string }, revision?: number) {
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
     const { origins } = yield* installationConfig.pipe(Effect.mapError(() => reject("Unavailable")))
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const row = yield* installation(tx, principal, app)
+      if (revision !== undefined && row.revision !== revision) return yield* reject("Denied")
+
       const find = (slot: string) => row.release.manifest.connections?.find((item) => item.slot === slot)
       const read = Effect.gen(function*() {
         if ("status" in request) {

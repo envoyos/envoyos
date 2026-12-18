@@ -16,14 +16,15 @@ Use the row menu to edit or revoke an agent. Each edit replaces the current revi
 
 Add `agents` to the signed SDK manifest. Request `agents.run` and `intelligence.use`. Request `connections.execute` if you suggest tools.
 
-```ts
-agents: ;
-;[{
-  name: "inbox-digest",
-  description: "Summarize unread mail",
-  instructions: "Group unread messages by sender and flag deadlines.",
-  operations: ["google.gmail.messages.list"]
-}]
+```json
+{
+  "agents": [{
+    "name": "inbox-digest",
+    "description": "Summarize unread mail",
+    "instructions": "Group unread messages by sender and flag deadlines.",
+    "operations": ["google.gmail.messages.list"]
+  }]
+}
 ```
 
 The owner can see eligible apps and templates at `GET /system/agents/setup`. Installation alone creates no agent. Each operation needs a separate binding approval.

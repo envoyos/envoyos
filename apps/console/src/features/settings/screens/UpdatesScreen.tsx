@@ -41,7 +41,7 @@ function Release({ status }: { status: typeof installation.Type }) {
   const command = operator.command("installationChange")
   const { submit, result } = useMutation(command)
   const [review, setReview] = useState<Review>()
-  const { available, version, migrations, pending, checkedAt, scheduled } = status
+  const { available, approval, version, migrations, pending, checkedAt, scheduled, rollback } = status
   const [hour, setHour] = useState(3)
   const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
   const zones = Array.from(new Set(["UTC", zone, ...Intl.supportedValuesOf("timeZone")]))
@@ -102,15 +102,18 @@ function Release({ status }: { status: typeof installation.Type }) {
               </h3>
               <p className="text-xs text-fg-muted">{state}</p>
             </div>
-            {available && !scheduled && (
+            {available && approval && !scheduled && (
               <Button
                 size="sm"
                 disabled={busy}
                 onClick={() => setReview({
-                  change: { action: "apply", version: available },
+                  change: { action: "apply", version: available, approval },
                   title: "Install version " + available + "?",
                   description:
-                    "The host will back up this installation before updating. Services may be briefly unavailable.",
+                    "Core will stop while the host verifies a backup, restores it on a fresh volume and checks service health. " +
+                    (migrations
+                      ? "The schema will change. Returning to this version requires restoring a backup and losing later writes."
+                      : "You can roll back to this version with current records until the next update."),
                   confirm: "Install update"
                 })}
               >
@@ -155,7 +158,7 @@ function Release({ status }: { status: typeof installation.Type }) {
                 </div>
               </div>
             ) :
-            available && (
+            available && approval && (
               <div className="flex flex-wrap items-end gap-3 border-t border-hairline px-4 py-3 text-xs">
                 <label className="grid gap-1">
                   Maintenance hour<select
@@ -184,11 +187,12 @@ function Release({ status }: { status: typeof installation.Type }) {
                   size="sm"
                   disabled={busy}
                   onClick={() => setReview({
-                    change: { action: "schedule", version: available, hour, zone },
+                    change: { action: "schedule", version: available, approval, hour, zone },
                     title: "Schedule version " + available + "?",
                     description: "The next host check during the " + String(hour).padStart(2, "0") + ":00 hour in " +
                       zone +
-                      " will recheck this release, back up the installation and update it. This may start immediately if the window is open. Expect brief downtime. A changed release or failure pauses the schedule.",
+                      " will recheck this release, back up the installation and update it. This may start immediately if the window is open. Expect brief downtime. A changed release or failure pauses the schedule." +
+                      (migrations ? " Rolling back will require a backup restore and loss of later writes." : ""),
                     confirm: "Schedule update"
                   })}
                 >
@@ -196,6 +200,37 @@ function Release({ status }: { status: typeof installation.Type }) {
                 </Button>
               </div>
             )}
+          {rollback && (
+            <div className="flex flex-wrap items-center gap-3 border-t border-hairline px-4 py-3 text-xs">
+              <div className="mr-auto grid gap-1">
+                <p className="font-medium">Previous version · v{rollback.version}</p>
+                <p className="text-fg-muted">
+                  {!rollback.compatible
+                    ? "The database schema changed. Returning to this version requires a backup restore."
+                    : scheduled
+                    ? "Cancel the scheduled update before rolling back."
+                    : "Roll back with current records until the next update."}
+                </p>
+              </div>
+              {rollback.compatible && !scheduled && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setReview({
+                    change: { action: "rollback", version: rollback.version, approval: rollback.approval },
+                    title: "Roll back to version " + rollback.version + "?",
+                    description:
+                      "The host will check app compatibility and restart Core with the current database. Expect brief downtime. Automatic updates will skip version " +
+                      version + ".",
+                    confirm: "Roll back"
+                  })}
+                >
+                  Review rollback
+                </Button>
+              )}
+            </div>
+          )}
           <dl className="grid gap-3 border-t border-hairline bg-panel px-4 py-3 text-xs @min-[480px]:grid-cols-[1fr_1fr_auto] [&_dt]:mb-1 [&_dt]:text-fg-muted">
             <div>
               <dt>Channel</dt>
@@ -213,7 +248,7 @@ function Release({ status }: { status: typeof installation.Type }) {
         </div>
         {(pending || status.result) && (
           <p role="status" className="text-xs text-fg-muted wrap-anywhere">
-            {pending ? "Waiting for the host to process your request…" : status.result}
+            {status.progress ?? (pending ? "Waiting for the host to process your request…" : status.result)}
           </p>
         )}
         {!review && problem}

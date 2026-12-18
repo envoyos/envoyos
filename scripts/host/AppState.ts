@@ -13,6 +13,7 @@ export const summary = Schema.Struct({
   id: Deployment.fields.id,
   slug: Deployment.fields.slug,
   status: Schema.String,
+  grants: Schema.optionalKey(Schema.Array(Schema.String)),
   healthy: Schema.Boolean,
   pending: Schema.optionalKey(Schema.Boolean),
   restoring: Schema.optionalKey(Schema.NullOr(Schema.String.check(Schema.isUUID()))),

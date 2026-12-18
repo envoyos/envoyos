@@ -693,6 +693,8 @@ export function createWorld(scenario: string) {
     updates: [{
       version: "0.2.0",
       available: "0.3.0",
+      approval: "a".repeat(64),
+      rollback: { version: "0.1.0", approval: "b".repeat(64), compatible: true },
       checkedAt: now - 6 * minute,
       channel: "stable",
       mode: "notify",

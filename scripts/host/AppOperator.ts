@@ -201,13 +201,12 @@ export const dropDatabase = (postgres: string, id: string) => {
 }
 
 /** @internal */
-export const cleanupEmpty = Effect.fn("Applications.cleanupEmpty")(function*(postgres: string, id: string) {
+export const checkUnused = Effect.fnUntraced(function*(postgres: string, id: string) {
   const name = databaseName(id)
-  // Keep any database with application-owned objects, including migrations from a partial start.
-  const owns = yield* docker(
+  const occupied = yield* docker(
     ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"],
-    `SELECT 1 FROM pg_shdepend d JOIN pg_roles r ON r.oid=d.refobjid WHERE d.refclassid='pg_authid'::regclass
-    AND d.deptype='o' AND d.classid <> 'pg_default_acl'::regclass AND r.rolname IN ('${name}','${name}_m') LIMIT 1;\n`
+    `SELECT 1 FROM pg_database WHERE datname='${name}'
+      UNION ALL SELECT 1 FROM pg_roles WHERE rolname IN ('${name}','${name}_m');`
   )
-  if (!owns) yield* dropDatabase(postgres, id)
+  if (occupied) return yield* Effect.fail("The new application's database or roles already exist. Review a new plan.")
 })

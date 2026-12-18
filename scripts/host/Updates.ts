@@ -12,7 +12,7 @@ import { Clock, Effect, FileSystem, Schema } from "effect"
 
 import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
-import { settingsFor, tidePublisher } from "./AppSettings.ts"
+import { tidePublisher } from "./AppSettings.ts"
 import { active } from "./AppState.ts"
 import { compatible, inWindow, latest, permits } from "./Feed.ts"
 import { write, writeText } from "./Installation.ts"
@@ -84,11 +84,11 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
       if (!repository) return
       const candidate = yield* latest(repository, slug, old.publisher, current, mode)
       if (!candidate) return
-      const { release, digest, publisher, source } = candidate
+      const { release, digest, source } = candidate
       const row = yield* Schema.decodeUnknownEffect(lock)(yield* host.request({ action: "doctor", slug }))
       if (row.revision !== revision) return yield* Effect.fail("App changed")
       const { added, removed, retained } = permissionChanges(row.grants, release.manifest.capabilities)
-      const fields = settingsFor(release, publisher)
+      const fields = release.manifest.settings ?? []
       const reason = mode === "pinned" ?
         "Pinned to the installed version" :
         !app.healthy || !app.running ?
@@ -97,11 +97,15 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
         "Update EnvoyOS to a compatible version first" :
         release.schema.min > old.release.schema.max || release.schema.max < old.release.schema.min ?
         "Incompatible database schema" :
+        release.schema.min !== old.release.schema.min || release.schema.max !== old.release.schema.max ?
+        "Review database schema changes" :
+        JSON.stringify(release.manifest.database) !== JSON.stringify(old.release.manifest.database) ?
+        "Review database connection limits" :
         JSON.stringify(release.manifest.outbound) !== JSON.stringify(old.release.manifest.outbound) ?
         "Review network access" :
         added.length || removed.length ?
         "Review permission changes" :
-        JSON.stringify(fields) !== JSON.stringify(settingsFor(old.release, old.publisher))
+        JSON.stringify(fields) !== JSON.stringify(old.release.manifest.settings ?? [])
         ? "Review settings"
         : ""
       yield* writeText(cache({ digest }), source)

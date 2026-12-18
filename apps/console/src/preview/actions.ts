@@ -65,10 +65,23 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
         fixtures.updates = [{
           ...status,
           available: null,
+          rollback: { version: status.version, approval: "c".repeat(64), compatible: !status.migrations },
           version: change.version,
           migrations: 0,
           notes: "",
           result: "Update installed."
+        }]
+      } else if (change.action === "rollback") {
+        const { rollback, ...previous } = status
+
+        fixtures.updates = [{
+          ...previous,
+          available: status.version,
+          approval: rollback?.approval,
+          version: change.version,
+          migrations: 0,
+          notes: "",
+          result: "Rolled back to " + change.version + "."
         }]
       } else {
         fixtures.updates = [{ ...status, checkedAt: Date.now(), result: "Checked for updates." }]

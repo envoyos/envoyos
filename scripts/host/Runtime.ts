@@ -118,6 +118,18 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
       ...config.valkey ? ["valkey"] : []
     )
   })
+  // Local tags keep the active Core images through ordinary dangling-image cleanup.
+  const retainImages = Effect.gen(function*() {
+    for (const role of ["server", "web", "agent", "maintenance"] as const) {
+      yield* run("docker", [
+        "image",
+        "tag",
+        release.images[role],
+        "envoyos-rollback/" + config.project + "/" + role + ":previous"
+      ])
+    }
+  })
+
   const start = Effect.gen(function*() {
     yield* up("server", "edge", "agent", ...proxy)
     yield* compose("up", "-d", "--no-deps", "backup")
@@ -168,6 +180,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     composeCommand,
     up,
     prepare,
+    retainImages,
     start,
     stop: compose("stop", ...proxy, "agent", "backup", "edge", "server", "postgres"),
     migrate: compose("run", "--rm", "-T", "migrate")

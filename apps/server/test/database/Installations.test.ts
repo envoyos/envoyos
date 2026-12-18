@@ -6,6 +6,9 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import type { Call } from "@envoyos/identity/Contract"
+import { lookup, retireStorage } from "@envoyos/storage/Objects"
+import { blobs, objects, uploads } from "@envoyos/storage/uploads/Schema"
+import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 
@@ -128,7 +131,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           db.transaction((tx) => work({ actor, tx, now: 1234, apps: [], traceId: randomUUID(), origin: "local" }))
         let cleanupPending = false
         const run = (body: unknown) =>
-          transaction((call) => execute(call, "os.localhost", body, () => Effect.succeed(cleanupPending)))
+          transaction((call) =>
+            execute(call, "os.localhost", body, () => Effect.succeed(cleanupPending), retireStorage)
+          )
         const install = Effect.fnUntraced(function*(release: ReturnType<ReturnType<typeof publisher>>) {
           const plan = yield* run({ action: "plan", ...release }).pipe(Effect.flatMap(approval))
           const apply = { ...release, ...plan, action: "apply", credential: randomUUID() }
@@ -146,9 +151,21 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         })
         const utility = publisher("utility")
         const tool = utility("1.0.0", true)
+        const cancel = Effect.fnUntraced(function*() {
+          const plan = yield* run({ action: "plan", ...tool }).pipe(Effect.flatMap(approval))
+          const request = { ...tool, ...plan, action: "apply", credential: randomUUID() }
+          const { operation } = yield* run(request).pipe(Effect.flatMap(operationId))
+
+          yield* run({ action: "fail", operation })
+          return plan.id
+        })
+        const abandoned = yield* cancel()
+        assert.deepStrictEqual(yield* run({ action: "list" }), [])
+
         const { id, hash, publisher: fingerprint } = yield* run({ action: "plan", ...tool }).pipe(
           Effect.flatMap(approval)
         )
+        assert.notStrictEqual(id, abandoned)
         const token = randomUUID()
         const { operation: staticOperation } = yield* run({
           action: "apply",
@@ -171,7 +188,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         yield* run({ action: "enable", slug: "utility", revision: 2 })
         yield* run({ action: "disable", slug: "utility", revision: 3 })
         yield* run({ action: "remove", slug: "utility", revision: 4 })
-        yield* run({ action: "purge", slug: "utility", revision: 5 })
+        assert.strictEqual(yield* cancel(), id)
+        yield* run({ action: "purge", id, slug: "utility", revision: 5 })
 
         const journal = publisher("journal", true)
         const release = journal("1.0.0")
@@ -298,18 +316,70 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           assert.isUndefined(yield* guestGrant(guest, edited))
         }))
 
+        const file = Effect.fnUntraced(function*(app: string, owner: string) {
+          const id = randomUUID()
+          const contents = { app, owner, bytes: 10, sha256: sha256Hex("test"), createdAt: 1 }
+          const metadata = { ...contents, name: "note.txt", mediaType: "text/plain" }
+
+          yield* db.insert(blobs).values({ ...contents, id, location: "local", key: randomUUID() })
+          yield* db.insert(objects).values({ ...metadata, id, rootId: id, version: 1, blobId: id })
+
+          return transaction((call) => lookup(call.tx, { app, owner }, id, call.now))
+        })
+
+        const retained = yield* file(first.id, actor.id)
+        const peer = yield* file(second.id, actor.id)
+        const otherOwner = yield* file(first.id, randomUUID())
+        const transfer = randomUUID()
+
+        yield* db.insert(uploads).values({
+          id: transfer,
+          app: first.id,
+          owner: actor.id,
+          principal: actor.id,
+          name: "draft.txt",
+          bytes: 5,
+          sha256: sha256Hex("draft"),
+          mediaType: "text/plain",
+          objectId: randomUUID(),
+          keyDigest: randomUUID(),
+          requestDigest: randomUUID(),
+          temporary: false,
+          location: "local",
+          key: randomUUID(),
+          partSize: 5,
+          createdAt: 1,
+          expiresAt: 5000,
+          state: "pending"
+        })
+
         yield* run({ action: "disable", slug: "journal", revision: 4 })
         yield* run({ action: "remove", slug: "journal", revision: 5 })
         const restored = yield* install(release)
+
+        assert.isDefined(yield* retained)
         assert.strictEqual(restored.id, first.id)
         assert.notStrictEqual(restored.credential, first.credential)
+
         yield* run({ action: "disable", slug: "journal", revision: 7 })
         yield* run({ action: "remove", slug: "journal", revision: 8 })
         cleanupPending = true
         assert.containsSubset(yield* run({ action: "doctor", slug: "journal" }), { cleanupPending: true })
-        yield* Effect.flip(run({ action: "purge", slug: "journal", revision: 9 }))
+        yield* Effect.flip(run({ action: "purge", id: first.id, slug: "journal", revision: 9 }))
         cleanupPending = false
-        yield* run({ action: "purge", slug: "journal", revision: 9 })
+        yield* Effect.flip(run({ action: "purge", id: second.id, slug: "journal", revision: 9 }))
+        assert.isDefined(yield* retained)
+
+        yield* run({ action: "purge", id: first.id, slug: "journal", revision: 9 })
+        const [upload] = yield* db.select().from(uploads).where(eq(uploads.id, transfer))
+        const retired = yield* db.select({ owner: blobs.owner }).from(blobs).where(eq(blobs.deletedAt, 1234))
+
+        assert.isUndefined(yield* retained)
+        assert.isDefined(yield* peer)
+        assert.isDefined(yield* otherOwner)
+        assert.deepStrictEqual(retired, [{ owner: actor.id }])
+        assert.strictEqual(upload.state, "aborted")
+
         yield* Effect.flip(run(first.apply))
         assert.notStrictEqual((yield* install(release)).id, first.id)
       }).pipe(Effect.provide(runtime))

@@ -3,15 +3,28 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { sha256Hex } from "@envoyos/crypto/Digest"
-import { releaseAction, releaseSchedule, releaseStatus } from "@envoyos/protocol/Installation"
+import { releaseAction, releaseSchedule } from "@envoyos/protocol/Installation"
 import { Clock, Console, Effect, FileSystem, Redacted, Schema } from "effect"
-import { constants, open } from "node:fs/promises"
 import { get } from "node:http"
 
-import { operatorHost } from "./AppOperator.ts"
-import { reconcile, stopApplications } from "./AppReconcile.ts"
+import { stopApplications } from "./AppReconcile.ts"
 import { configure, prepared, saveEnvironment } from "./Configuration.ts"
+import {
+  beginTransition,
+  commitSlot,
+  finishTransition,
+  lastCheck,
+  publish,
+  readRequest,
+  reconcileApplications,
+  releaseApproval,
+  removeRequest,
+  requestFile,
+  resumeCore,
+  sameSchema,
+  scheduled,
+  scheduleFile
+} from "./CoreRelease.ts"
 import { inWindow } from "./Feed.ts"
 import { candidate, effectiveHome, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
 import { capacity, freshVolume, recoverArchive, restored, restorePoint, snapshot } from "./Recovery.ts"
@@ -19,57 +32,7 @@ import { runtime } from "./Runtime.ts"
 
 type Request = typeof releaseAction.Type
 
-// A stopped server must not block update checks or turn a completed request into a failure.
-const reconcileApplications = Effect.fnUntraced(
-  function*(host: Host) {
-    const fs = yield* FileSystem.FileSystem
-    if (!(yield* fs.exists("state/applications/" + host.config.project))) return
-
-    yield* reconcile(yield* operatorHost(host.config.project, host.address?.domain ?? host.config.domain))
-  },
-  Effect.catch((error) => Console.error("Skipped application reconcile:", error))
-)
-
 const failedUpdate = Schema.fromJsonString(Schema.Struct({ version: Schema.String, at: Schema.Number }))
-
-const scheduleFile = "state/scheduled-update.json"
-const approval = Schema.Struct({ ...releaseSchedule.fields, from: Schema.String, digest: Schema.String })
-const scheduled = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(scheduleFile))) return null
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(approval))(yield* fs.readFileString(scheduleFile))
-})
-const lastCheck = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists("checked.json"))) return null
-  return yield* Schema.decodeUnknownEffect(
-    Schema.fromJsonString(Schema.Struct({ signed: Schema.String, at: Schema.Number }))
-  )(yield* fs.readFileString("checked.json"))
-})
-
-const publish = Effect.fnUntraced(function*(message: string) {
-  const host = yield* installation
-  if (!host.active || !host.state) return
-  yield* reconcileApplications(host)
-  const last = yield* lastCheck
-  const plan = yield* scheduled
-  const next = last ? yield* host.verify(last.signed) : null
-  const available = next && next.channel === host.config.channel && next.version !== host.active.version &&
-      !upgradeProblem(host.active, next)
-    ? next
-    : null
-  const status = yield* Schema.decodeUnknownEffect(releaseStatus)({
-    channel: host.config.channel,
-    mode: host.config.mode,
-    scheduled: plan ? { version: plan.version, zone: plan.zone, hour: plan.hour, paused: plan.paused } : null,
-    version: host.active.version,
-    available: available?.version ?? null,
-    checkedAt: last?.at ?? null,
-    result: message,
-    migrations: available ? available.migrations.length - host.active.migrations.length : 0
-  })
-  yield* write("control/status.json", status, 0o644)
-})
 
 const check = Effect.fnUntraced(function*(host: Host) {
   const next = yield* candidate(host)
@@ -91,61 +54,79 @@ const check = Effect.fnUntraced(function*(host: Host) {
   return next
 })
 
-const launch = Effect.fnUntraced(function*(original: Host, target: Slot, restoreId?: string) {
-  const release = yield* original.validate(target)
-  const host = original.state ? original : yield* prepared(original)
-  if (!host.state) yield* saveEnvironment(host)
+const launch = Effect.fnUntraced(
+  function*(original: Host, target: Slot, restoreId?: string, request: string | null = null) {
+    const release = yield* original.validate(target)
+    const host = original.state ? original : yield* prepared(original)
+    if (!host.state) yield* saveEnvironment(host)
 
-  const db = yield* runtime(host, target)
-  yield* db.prepare
-  if (!host.state) {
-    if (restoreId) {
-      const copy = yield* restored(host, restoreId, { ...target, volume: freshVolume(host) })
-      yield* copy.db.start
-      yield* write("state.json", { current: copy.current, previous: null })
-    } else {
-      yield* db.up("postgres")
-      yield* db.compose("run", "--rm", "-T", "provision")
-      yield* db.migrate
-      yield* db.start
-      yield* write("state.json", { current: target, previous: null })
+    if (request) {
+      yield* publish("Preparing signed images and checking capacity for version " + release.version + ".", true)
     }
-    return
-  }
-  const state = host.state
-  const before = yield* runtime(host, state.current)
-  const volume = freshVolume(host)
-  yield* capacity(before)
-  yield* before.checkPlatform(release.version, true)
-  yield* Effect.gen(function*() {
-    yield* before.stop
-    const backup = yield* snapshot(before, state, restoreId)
-    const copy = yield* restored(host, restoreId ?? backup, { ...target, volume })
-    if (!restoreId) yield* copy.db.migrate
-    yield* copy.db.start
-    yield* write("state.json", { current: copy.current, previous: state.current })
-  }).pipe(Effect.onError(() =>
-    // Keep the failed copy for diagnosis. The owner removes it after review.
-    Console.error("The new database volume " + volume + " was not activated. Remove it after review.").pipe(
-      Effect.andThen(before.start),
-      Effect.orDie
+
+    const db = yield* runtime(host, target)
+    yield* db.prepare
+
+    if (!host.state) {
+      if (restoreId) {
+        const copy = yield* restored(host, restoreId, { ...target, volume: freshVolume(host) })
+        yield* copy.db.start
+        yield* write("state.json", { current: copy.current, previous: null })
+      } else {
+        yield* db.up("postgres")
+        yield* db.compose("run", "--rm", "-T", "provision")
+        yield* db.migrate
+        yield* db.start
+        yield* write("state.json", { current: target, previous: null })
+      }
+      return
+    }
+
+    const state = host.state
+    const before = yield* runtime(host, state.current)
+    const volume = restoreId ? freshVolume(host) : target.volume
+
+    yield* capacity(before)
+    yield* before.checkPlatform(release.version, true)
+    yield* beginTransition({ action: restoreId ? "restore" : "update", version: release.version, request })
+
+    yield* Effect.gen(function*() {
+      yield* before.retainImages
+      yield* publish("Stopping services to verify a database backup.", true)
+      yield* before.stop
+
+      const backup = yield* snapshot(before, state, restoreId)
+      yield* publish("Restoring the verified backup on a fresh volume.", true)
+      const copy = yield* restored(host, restoreId ?? backup, { ...target, volume })
+
+      if (!restoreId) {
+        yield* publish("Migrating the database copy for version " + release.version + ".", true)
+        yield* copy.db.migrate
+      }
+
+      yield* publish("Checking service health on version " + release.version + ".", true)
+      yield* copy.db.start
+      yield* commitSlot({ current: copy.current, previous: state.current })
+    }).pipe(
+      Effect.tapError(() =>
+        Console.error("Check the active slot before removing database volume " + volume + ".").pipe(
+          Effect.andThen(installation),
+          Effect.flatMap(resumeCore)
+        )
+      )
     )
-  ))
-})
-
-const install = Effect.fnUntraced(function*(host: Host, next: Effect.Success<ReturnType<typeof candidate>>) {
-  if (host.active?.version === next.release.version) return
-  yield* launch(host, { signed: next.signed, volume: freshVolume(host) })
-  yield* publish("Installed " + next.release.version + ".")
-})
-
-const deploy = Effect.fnUntraced(function*(host: Host, expected?: string) {
-  const next = yield* check(host)
-  if (expected && expected !== next.release.version) {
-    return yield* Effect.fail("Channel changed. Review the new release before applying.")
   }
-  yield* install(host, next)
-})
+)
+
+const install = Effect.fnUntraced(
+  function*(host: Host, next: Effect.Success<ReturnType<typeof candidate>>, request: string | null = null) {
+    if (host.active?.version === next.release.version) return
+
+    yield* launch(host, { signed: next.signed, volume: freshVolume(host) }, undefined, request)
+    yield* publish("Installed " + next.release.version + ".")
+    if (host.state) yield* finishTransition(request)
+  }
+)
 
 // Each attempt stops the stack and copies the database, so automatic mode tries a version only once.
 const automatic = Effect.fnUntraced(function*(host: Host) {
@@ -171,6 +152,8 @@ const automatic = Effect.fnUntraced(function*(host: Host) {
 /** @internal */
 export type Action =
   Request |
+  { action: "apply"; version: string; approval?: undefined } |
+  { action: "schedule"; version: string; hour: number; zone: string; approval?: undefined } |
   { action: "config"; mode: "validate" | "plan" | "apply" } |
   {
     action:
@@ -191,7 +174,7 @@ export type Action =
   { action: "restore"; id: string }
 
 /** @internal */
-export const operate = Effect.fnUntraced(function*(host: Host, request: Action) {
+export const operate = Effect.fnUntraced(function*(host: Host, request: Action, inode: string | null = null) {
   switch (request.action) {
     case "config":
       yield* configure(host, request.mode)
@@ -202,7 +185,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       return
     case "deploy":
       if (host.state) return yield* Effect.fail("Already installed. Use update plan or start.")
-      yield* deploy(host)
+      yield* install(host, yield* check(host))
       return yield* Console.log(
         Redacted.value(host.source).OWNER_SETUP_MODE === "protected"
           ? "Run envoyos bootstrap privately, then open https://" + effectiveHome(host) + "/auth?setup"
@@ -213,7 +196,9 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       )
     case "restore":
       yield* launch(host, yield* restorePoint(host, request.id), request.id)
-      return yield* publish("Restored " + request.id + ".")
+      yield* publish("Restored " + request.id + ".")
+      if (host.state) yield* finishTransition(null)
+      return
   }
   if (!host.state || !host.active) return yield* Effect.fail("Run deploy first.")
   const state = host.state
@@ -226,25 +211,40 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       yield* fs.remove(scheduleFile)
       return yield* publish("Update schedule cancelled. Normal channel policy resumed.")
     }
+    case "apply":
     case "schedule": {
       if (yield* scheduled) return yield* Effect.fail("Cancel the previous schedule first.")
-      const { version, hour, zone } = request
-      const plan = yield* Schema.decodeUnknownEffect(releaseSchedule)({ version, hour, zone, paused: false })
-      yield* Effect.try({ try: () => inWindow(plan, 0), catch: () => "Unknown maintenance time zone." })
+
+      const { version } = request
       const last = yield* lastCheck
       const release = last ? yield* host.verify(last.signed) : null
       if (
         !release || version !== release.version || release.channel !== host.config.channel ||
         version === host.active.version || upgradeProblem(host.active, release)
       ) {
-        return yield* Effect.fail("Review the current release before scheduling.")
+        return yield* Effect.fail("Review the current release first.")
       }
-      yield* write(scheduleFile, { ...plan, from: host.active.version, digest: sha256Hex(JSON.stringify(release)) })
+
+      const digest = releaseApproval(host.active, release)
+      if (request.approval && request.approval !== digest) return yield* Effect.fail("Review the latest release.")
+
+      if (request.action === "apply") {
+        const next = yield* check(host)
+
+        if (releaseApproval(host.active, next.release) !== digest) {
+          return yield* Effect.fail("Channel changed. Review the new release before applying.")
+        }
+
+        return yield* install(host, next, inode)
+      }
+
+      const { hour, zone } = request
+      const plan = yield* Schema.decodeUnknownEffect(releaseSchedule)({ version, hour, zone, paused: false })
+      yield* Effect.try({ try: () => inWindow(plan, 0), catch: () => "Unknown maintenance time zone." })
+
+      yield* write(scheduleFile, { ...plan, from: host.active.version, digest })
       return yield* publish("Scheduled version " + version + ". Automatic updates are on hold.")
     }
-    case "apply":
-      if (yield* scheduled) return yield* Effect.fail("Cancel the scheduled update first.")
-      return yield* deploy(host, request.version)
   }
   const db = yield* runtime(host, current)
   switch (request.action) {
@@ -255,9 +255,17 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       return yield* Console.log("Migration history and disk capacity verified.")
     }
     case "rollback": {
+      if (yield* scheduled) return yield* Effect.fail("Cancel the scheduled update first.")
       if (!state.previous) return yield* Effect.fail("No previous release.")
       const prior = yield* host.validate(state.previous)
-      if (JSON.stringify(prior.migrations) !== JSON.stringify(host.active.migrations)) {
+
+      if (
+        "approval" in request &&
+        (request.version !== prior.version || request.approval !== releaseApproval(host.active, prior))
+      ) {
+        return yield* Effect.fail("Review the previous release again.")
+      }
+      if (!sameSchema(host.active, prior)) {
         return yield* Effect.fail("Schema history differs. Explicit restore required.")
       }
       const target = {
@@ -266,10 +274,18 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       }
       const old = yield* runtime(host, target)
       yield* db.checkPlatform(prior.version, true)
-      yield* db.compose("stop", "agent")
-      yield* old.start.pipe(Effect.onError(() => db.start.pipe(Effect.orDie)))
-      yield* write("state.json", { current: target, previous: current })
-      return yield* publish("Rolled back to " + prior.version + ".")
+      yield* beginTransition({ action: "rollback", version: prior.version, request: inode })
+
+      yield* Effect.gen(function*() {
+        yield* publish("Checking service health on version " + prior.version + ".", true)
+        yield* db.compose("stop", "agent")
+        yield* old.start
+        yield* write("state/failed-update.json", { version: db.release.version, at: yield* Clock.currentTimeMillis })
+        yield* commitSlot({ current: target, previous: current })
+      }).pipe(Effect.tapError(() => installation.pipe(Effect.flatMap(resumeCore))))
+
+      yield* publish("Rolled back to " + prior.version + ".")
+      return yield* finishTransition(inode)
     }
     case "backup":
       yield* capacity(db)
@@ -340,32 +356,20 @@ export const tick = Effect.gen(function*() {
   const host = yield* installation
   if (!host.state) return yield* Effect.fail("Run deploy first.")
   const fs = yield* FileSystem.FileSystem
-  const file = "control/request.json"
-  if (yield* fs.exists(file)) {
-    const handle = Effect.gen(function*() {
-      // Keep the queue occupied until completion and inspect the same inode we read.
-      const raw = yield* Effect.tryPromise(async () => {
-        const fd = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
-        try {
-          const info = await fd.stat()
-          if (!info.isFile() || info.size > 2048) throw new Error("Invalid host request.")
-          const buffer = Buffer.alloc(2049)
-          const { bytesRead } = await fd.read(buffer)
-          if (bytesRead !== info.size) throw new Error("Host request changed.")
-          return buffer.toString("utf8", 0, bytesRead)
-        } finally {
-          await fd.close()
-        }
-      })
-      const request = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(releaseAction))(raw)
-      yield* operate(host, request)
-    })
-    yield* handle.pipe(
-      Effect.onError(() => publish("Request failed. Check the host logs.").pipe(Effect.orDie)),
-      Effect.ensuring(fs.remove(file, { force: true }).pipe(Effect.orDie))
+  if (yield* resumeCore(host)) return
+
+  if (yield* fs.exists(requestFile)) {
+    const { raw, inode } = yield* readRequest.pipe(
+      Effect.tapError(() => fs.remove(requestFile, { force: true }))
     )
-    return
+
+    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(releaseAction))(raw).pipe(
+      Effect.flatMap((request) => operate(host, request, inode)),
+      Effect.tapError(() => publish("Request failed. Check the host logs.")),
+      Effect.ensuring(removeRequest(inode).pipe(Effect.orDie))
+    )
   }
+
   yield* reconcileApplications(host)
   const now = yield* Clock.currentTimeMillis
   const plan = yield* scheduled
@@ -382,7 +386,7 @@ export const tick = Effect.gen(function*() {
       const next = yield* candidate(host)
       if (
         host.active?.version !== plan.from || next.release.version !== plan.version ||
-        sha256Hex(JSON.stringify(next.release)) !== plan.digest
+        releaseApproval(host.active, next.release) !== plan.digest
       ) {
         return yield* publish("Scheduled release changed. Cancel the schedule and review again.")
       }

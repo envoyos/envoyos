@@ -3,12 +3,15 @@ import { AppSample, diagnosis, presets, ResourceRequest } from "@envoyos/protoco
 import { Schema } from "effect"
 
 import { composeFile, Deployment, poolProblem } from "../host/AppCompose.ts"
-import { connectionPressure, shortage, updateIncidents } from "../host/DiagnosticsHost.ts"
+import { redactLogs } from "../host/AppLogs.ts"
+import { connectionPressure, deploymentSpace, shortage, updateIncidents } from "../host/DiagnosticsHost.ts"
 
 const capacity = { cores: 2, memoryMiB: 2048, availableMiB: 768, freeDiskMiB: 1024, diskMiB: 4096, load: 0 }
 const id = "dbbe8ce8-9461-42cd-8001-829de5f6c01e"
 
 it("reserves memory and disk headroom, counting only additional RAM on resize", () => {
+  assert.equal(deploymentSpace(0), 1024)
+  assert.equal(deploymentSpace(1024 ** 3), 3136)
   assert.isUndefined(shortage(capacity, presets.Standard, 0))
   assert.isString(shortage(capacity, presets.Large, 0))
   assert.isUndefined(shortage(capacity, presets.Large, 512))
@@ -108,4 +111,19 @@ it("only reports connection pressure for exhausted sessions or overcommitted lim
   assert.isUndefined(connectionPressure(budget))
   assert.match(connectionPressure({ ...budget, sessions: 97 })!, /ordinary connections/)
   assert.match(connectionPressure({ ...budget, available: -2 })!, /lower app limits/i)
+})
+
+it("publishes only Docker timestamps and fixed labels for private application output", () => {
+  const logs = redactLogs([
+    "2026-01-01T00:00:00.000000000Z [00:00:00.000] ERROR (#1): Worker stopped token=private",
+    "2026-01-01T00:00:01.123456789Z WARN database password=private",
+    "2026-01-01T00:00:02.000000000Z user@example.org",
+    "invalid timestamp ERROR secret"
+  ].join("\n"))
+
+  assert.deepStrictEqual(logs, [
+    { at: 1767225602000, level: "Other", topic: "Application" },
+    { at: 1767225601123, level: "Warning", topic: "Database" },
+    { at: 1767225600000, level: "Error", topic: "Worker" }
+  ])
 })

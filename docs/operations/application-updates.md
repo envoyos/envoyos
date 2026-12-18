@@ -23,6 +23,14 @@ Set a different policy for each app as needed. Tide uses the public `envoyos/tid
 3. The host checks the installation revision and grants again, pulls the signed image by digest and takes an [app recovery point](application-recovery.md). It upgrades one app at a time. A failed step stops the batch. Earlier successful updates stay installed. Check **Applications → Operation history**, the public route and the [host diagnostics](host-health.md) before retrying.
 4. Save a fresh encrypted kit and matching cluster snapshot. Keep both off the host. Console can report when a kit was generated. Only the operator can confirm the off-host copy.
 
+## Return to a previous release
+
+A change to the schema range, database limits, settings, network access or required permissions needs review. If startup or the public health check fails before activation, the agent restores the last working release and its database point. A failed reinstall leaves the retained app offline.
+
+After a successful update, choose **Review rollback** in **Updates** to inspect the previous signed release from the same publisher. The agent keeps that image locally until another release replaces it or you purge the app. Changing permissions alone keeps the rollback choice. Start a paused app before updating it.
+
+A later rollback runs the previous release against current data. Its migration checks must pass. To undo data changes, use a matching [recovery point](application-recovery.md) and review the writes you would lose first.
+
 ## Publish a compatible app
 
 Attach the signed `release.json` to a GitHub release tagged `v<version>`. The agent reads the latest 30 entries, skips drafts, and compares the signed version, app ID and publisher with the tag and installation. It checks the database schema range separately.

@@ -97,8 +97,9 @@ it.effect("queues one reviewed release and refuses stale or competing installati
     const fs = yield* FileSystem.FileSystem
     const directory = yield* fs.makeTempDirectoryScoped()
     const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_CONTROL_DIR: directory }))
-    const request = (version: string) =>
-      requestInstallationChange({ action: "apply", version }).pipe(Effect.provide(environment))
+    const approval = "a".repeat(64)
+    const request = (version: string, digest = approval) =>
+      requestInstallationChange({ action: "apply", version, approval: digest }).pipe(Effect.provide(environment))
     const status = installationStatus.pipe(Effect.provide(environment))
 
     assert.isNull(yield* status)
@@ -108,6 +109,7 @@ it.effect("queues one reviewed release and refuses stale or competing installati
       JSON.stringify({
         version: "0.1.0",
         available: "0.2.0",
+        approval,
         channel: "stable",
         mode: "notify",
         checkedAt: 1000,
@@ -116,6 +118,7 @@ it.effect("queues one reviewed release and refuses stale or competing installati
       })
     )
 
+    assert.strictEqual((yield* Effect.flip(request("0.2.0", "b".repeat(64))))._tag, "InstallationConflict")
     assert.strictEqual((yield* Effect.flip(request("0.1.1")))._tag, "InstallationConflict")
     assert.isFalse((yield* status)?.pending)
 
@@ -127,6 +130,7 @@ it.effect("queues one reviewed release and refuses stale or competing installati
     assert.isTrue((yield* status)?.pending)
     assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(directory + "/request.json")), {
       action: "apply",
-      version: "0.2.0"
+      version: "0.2.0",
+      approval
     })
   }).pipe(Effect.provide(NodeServices.layer)))

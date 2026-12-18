@@ -13,8 +13,9 @@ import process from "node:process"
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
 import { composeFile } from "../host/AppCompose.ts"
+import { previousVersion, retainVersion } from "../host/AppImages.ts"
 import { readSigned, signRelease } from "../host/AppRelease.ts"
-import { environment, settingsFor, tidePublisher } from "../host/AppSettings.ts"
+import { environment, saved, tidePublisher } from "../host/AppSettings.ts"
 import { composeEnvironment, readEnvironment, resolveEnvironment, validateEnvironment } from "../host/Environment.ts"
 import { recoverProviders } from "../host/HostProviders.ts"
 import { upgradeProblem } from "../host/Installation.ts"
@@ -244,7 +245,11 @@ const serviceFixture = Effect.fnUntraced(function*(failMigration = true) {
   const status = fs.readFileString(path.join(cwd, "control/status.json"))
 
   const checked = path.join(cwd, "checked.json")
-  const review = fs.writeFileString(checked, JSON.stringify({ signed: next, at: Date.now() }))
+  const review = Effect.gen(function*() {
+    assert.strictEqual(yield* cli("update", "check"), 0)
+
+    return JSON.parse(yield* status).approval
+  })
   const request = (body: object) => fs.writeFileString(path.join(cwd, "control/request.json"), JSON.stringify(body))
   const replace = (version: string) => {
     next = encodeRelease({ ...local, version, revision: "b".repeat(40) }, privateKey)
@@ -294,8 +299,14 @@ it.effect("tries a failing automatic update once and keeps checking while the se
 it.effect("holds automatic updates outside the approved hour until cancellation", () =>
   Effect.gen(function*() {
     const { fs, run, status, calls, review, request, replace, checked } = yield* serviceFixture()
-    yield* review
-    yield* request({ action: "schedule", version: "1.1.0", zone: "UTC", hour: (new Date().getUTCHours() + 6) % 24 })
+    const approval = yield* review
+    yield* request({
+      action: "schedule",
+      approval,
+      version: "1.1.0",
+      zone: "UTC",
+      hour: (new Date().getUTCHours() + 6) % 24
+    })
     assert.strictEqual(yield* run, 0)
     assert.include(yield* status, "\"paused\": false")
     yield* fs.remove(checked)
@@ -327,14 +338,71 @@ it.effect("accepts a CLI approval and clears the schedule after a successful lau
     const published = JSON.parse(yield* status)
     assert.strictEqual(published.version, "1.1.0")
     assert.isNull(published.scheduled)
+    assert.isFalse(published.rollback.compatible)
+    assert.notStrictEqual(yield* cli("rollback"), 0)
     assert.include(yield* fs.readFileString(calls), "-T migrate")
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("rejects a replaced immediate release and rolls back a reviewed compatible build on the current volume", () =>
+  Effect.gen(function*() {
+    const { fs, path, cwd, run, status, request, replace, calls, review } = yield* serviceFixture(false)
+    const approval = yield* review
+
+    replace("1.1.0")
+    yield* request({ action: "apply", version: "1.1.0", approval })
+
+    assert.notStrictEqual(yield* run, 0)
+    assert.notInclude(yield* fs.readFileString(calls), "-T migrate")
+
+    yield* request({ action: "check" })
+    assert.strictEqual(yield* run, 0)
+    const checked = JSON.parse(yield* status)
+
+    yield* request({ action: "apply", version: "1.1.0", approval: checked.approval })
+    assert.strictEqual(yield* run, 0)
+    const installed = JSON.parse(yield* status)
+    assert.isTrue(installed.rollback.compatible)
+    assert.include(yield* fs.readFileString(calls), "envoyos-rollback/os-0123456789abcdef/server:previous")
+
+    const state = fs.readFileString(path.join(cwd, "state.json"))
+    const volume = JSON.parse(yield* state).current.volume
+    yield* request({ action: "rollback", version: "1.0.0", approval: installed.rollback.approval })
+    assert.strictEqual(yield* run, 0)
+
+    assert.strictEqual(JSON.parse(yield* status).version, "1.0.0")
+    assert.strictEqual(JSON.parse(yield* state).current.volume, volume)
+    assert.strictEqual((yield* fs.readFileString(calls)).match(/-T migrate/g)?.length, 1)
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("restarts the committed release after a killed migration without replaying the Console request", () =>
+  Effect.gen(function*() {
+    const { fs, path, cwd, run, status, request, calls, review } = yield* serviceFixture(false)
+    const docker = path.join(path.dirname(calls), "docker")
+    const script = yield* fs.readFileString(docker)
+    yield* fs.writeFileString(docker, script + "case \"$*\" in *\"-T migrate\") kill -9 \"$PPID\" ;; esac\n")
+    const approval = yield* review
+    yield* request({ action: "apply", version: "1.1.0", approval })
+
+    assert.strictEqual((yield* Effect.flip(run))._tag, "PlatformError")
+    assert.include(JSON.parse(yield* status).progress, "Migrating")
+
+    yield* fs.writeFileString(docker, script)
+    yield* fs.remove(calls)
+    assert.strictEqual(yield* run, 0)
+
+    const recovered = JSON.parse(yield* status)
+    assert.strictEqual(recovered.version, "1.0.0")
+    assert.include(recovered.result, "Interrupted")
+    assert.isFalse(yield* fs.exists(path.join(cwd, "control/request.json")))
+    assert.include(yield* fs.readFileString(calls), "server edge agent")
+    assert.notInclude(yield* fs.readFileString(calls), "-T migrate")
   }).pipe(Effect.provide(NodeServices.layer)))
 
 it.effect("pauses if the signed release changes under the same scheduled version", () =>
   Effect.gen(function*() {
     const { fs, run, status, calls, review, request, replace } = yield* serviceFixture()
-    yield* review
-    yield* request({ action: "schedule", version: "1.1.0", ...dueWindow() })
+    const approval = yield* review
+    yield* request({ action: "schedule", approval, version: "1.1.0", ...dueWindow() })
     assert.strictEqual(yield* run, 0)
     replace("1.1.0")
     assert.strictEqual(yield* run, 0)
@@ -346,8 +414,8 @@ it.effect("pauses if the signed release changes under the same scheduled version
 it.effect("tries an approved release once in its window and keeps a failed migration paused", () =>
   Effect.gen(function*() {
     const { fs, run, status, calls, review, request } = yield* serviceFixture()
-    yield* review
-    yield* request({ action: "schedule", version: "1.1.0", ...dueWindow() })
+    const approval = yield* review
+    yield* request({ action: "schedule", approval, version: "1.1.0", ...dueWindow() })
     assert.strictEqual(yield* run, 0)
     assert.notStrictEqual(yield* run, 0)
     assert.include(yield* status, "Scheduled installation paused")
@@ -649,19 +717,79 @@ it("keeps operator settings outside the release and gives generated credentials 
   assert.isUndefined(composeFile({ ...app, manual: true }).services.app.env_file)
 })
 
-it.effect("pins the Tide publisher and restricts settings to the approved app", () =>
+it.effect("pins the Tide publisher and retains the signed extension and private salt on update", () =>
   Effect.gen(function*() {
     const { release, publisher } = yield* readSigned("scripts/catalog/tide.json")
     assert.strictEqual(publisher, tidePublisher)
     assert.strictEqual(release.manifest.id, "tide")
-    const fields = settingsFor(release, publisher)
-    const origin = "chrome-extension://" + "b".repeat(32)
-    const values = { TIDE_EXTENSION_ORIGIN: origin }
-    assert.strictEqual(yield* environment(fields, values, {}), "TIDE_EXTENSION_ORIGIN=" + origin + "\n")
-    assert.strictEqual(yield* environment(fields, values, { TIDE_EXTENSION_ORIGIN: "" }), "")
+
+    const settings = [
+      {
+        key: "TIDE_EXTENSION_ORIGIN",
+        kind: "extension-origin",
+        extensionId: "jcbcablfcefaegbmofdcnejcilajdpif",
+        label: "Extension",
+        required: true
+      },
+      { key: "TIDE_AUDIT_IP_SALT", kind: "secret", label: "Audit salt", required: true, generated: true }
+    ] as const
+    const manifest = {
+      format: 1,
+      id: "tide",
+      name: "Tide",
+      description: "Settings fixture",
+      version: "1.0.0-test",
+      surfaces: ["web", "api"],
+      capabilities: { required: [], optional: [] },
+      settings
+    } as const
+    const key = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }).toString()
+    const image = "docker.io/local/fixture@sha256:" + "a".repeat(64)
+    const signed = yield* signRelease(manifest, image, 1, 1, key)
+    const fields = signed.release.manifest.settings!
+    const { extensionId: _id, ...unbound } = settings[0]
+
+    yield* Effect.flip(signRelease({ ...manifest, settings: [unbound] }, image, 1, 1, key))
+
+    const fs = yield* FileSystem.FileSystem
+    yield* fs.makeDirectory("research/scratchpad", { recursive: true })
+    const dir = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad" })
+
+    const initial = yield* environment(fields, {}, {})
+    yield* fs.writeFileString(dir + "/settings.env", initial)
+    const previous = yield* saved(dir)
+    const update = yield* signRelease({ ...manifest, version: "1.0.1-test" }, image, 1, 1, key)
+
+    assert.deepEqual(Object.keys(previous), ["TIDE_EXTENSION_ORIGIN", "TIDE_AUDIT_IP_SALT"])
+    assert.strictEqual(previous.TIDE_EXTENSION_ORIGIN, "chrome-extension://jcbcablfcefaegbmofdcnejcilajdpif")
+    assert.match(previous.TIDE_AUDIT_IP_SALT, /^[a-f0-9]{64}$/)
+    assert.strictEqual(yield* environment(update.release.manifest.settings!, previous, {}), initial)
+    assert.notStrictEqual(yield* environment(fields, {}, {}), initial)
+
+    const app = {
+      id: "f29364ca-1158-4589-973a-027d2486aabb",
+      project: "primary",
+      slug: manifest.id,
+      origin: "https://tide.example.org",
+      issuer: "https://api.example.org",
+      version: update.release.version,
+      image,
+      manual: false,
+      managed: true,
+      port: 4101
+    }
+    yield* fs.writeFileString(dir + "/release.json", JSON.stringify(update.signed))
+    yield* fs.writeFileString(dir + "/rollback.json", JSON.stringify(signed.signed))
+    const next = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad" })
+
+    // Reapproving the same release with different grants must preserve the earlier rollback.
+    yield* retainVersion(next, { app, dir }, update.digest)
+    assert.strictEqual((yield* previousVersion(next, app))?.digest, signed.digest)
+
     yield* Effect.flip(environment(fields, {}, { NODE_OPTIONS: "bad" }))
-    yield* Effect.flip(environment(fields, {}, { TIDE_EXTENSION_ORIGIN: origin + "\nPORT=80" }))
-    yield* Effect.flip(environment(fields, {}, { TIDE_EXTENSION_ORIGIN: "https://example.org" }))
+    yield* Effect.flip(environment(fields, previous, { TIDE_AUDIT_IP_SALT: "" }))
+    yield* Effect.flip(environment(fields, previous, { TIDE_EXTENSION_ORIGIN: "chrome-extension://" + "b".repeat(32) }))
+    yield* Effect.flip(environment([{ ...fields[0], extensionId: "b".repeat(32) }], previous, {}))
   }).pipe(Effect.provide(NodeServices.layer)))
 
 it.effect("recovers an interrupted first configuration only until the host commits it", () =>

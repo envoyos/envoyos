@@ -18,8 +18,9 @@ import {
   resourceLimits,
   runCompose
 } from "./AppCompose.ts"
-import { cleanupEmpty, dropDatabase, type OperatorHost, provision, updateConnections } from "./AppOperator.ts"
-import { beforeUpdate, purgePoints, rollbackUpdate } from "./AppPoints.ts"
+import { forgetVersion, previousVersion, retainVersion } from "./AppImages.ts"
+import { checkUnused, dropDatabase, type OperatorHost, provision, updateConnections } from "./AppOperator.ts"
+import { beforeUpdate, rollbackUpdate } from "./AppPoints.ts"
 import { readSigned } from "./AppRelease.ts"
 import { route } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"
@@ -33,6 +34,7 @@ import { removeStatic } from "./StaticApp.ts"
 export const deployApplication = Effect.fn("Applications.deploy")(function*(host: OperatorHost, input: {
   onPlan?: (value: typeof plan.Type, approval: string) => void
   environment?: string
+  reinstall?: boolean
   file: string
   origin: string
   grant: string
@@ -83,6 +85,9 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       return yield* Effect.fail(
         "Use update for an existing deployment, install for a new one. Check your operator directory."
       )
+    }
+    if (previous && (previous.app.id !== id || previous.app.project !== host.project || previous.app.slug !== slug)) {
+      return yield* Effect.fail("The recorded deployment belongs to another application.")
     }
     if (previous && (previous.app.manual !== input.manual || Boolean(previous.app.managed) !== host.managed)) {
       return yield* Effect.fail("Keep the current database and deployment mode on update.")
@@ -201,6 +206,14 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   // A crash between redemption and durable storage needs a new one-use token.
   const token = enrolled ? yield* fs.readFileString(dir + "/token") : opaqueToken()
   if (!enrolled) yield* writeText(dir + "/token", token)
+  const reserved = dir + "/reserved"
+  if (!previous && !webOnly && !app.manual && !(yield* fs.exists(reserved))) {
+    yield* checkUnused(yield* host.postgres, id)
+    yield* writeText(reserved, id)
+  }
+  if (previous && app.managed && !(yield* fs.exists(dir + "/rollback.json"))) {
+    yield* retainVersion(dir, previous, digest)
+  }
   const pending = yield* host.request({
     action: "apply",
     id,
@@ -215,10 +228,12 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     Schema.Struct({ operation: Deployment.fields.id, step: Schema.Int })
   )(pending)
   const progress = (step: number) => host.request({ action: "progress", operation, step })
+  const aborting = dir + "/aborting"
   const rollback = Effect.gen(function*() {
+    yield* writeText(aborting, operation)
     if (app.static) {
       yield* route(host, app, false)
-      if (previous) yield* start(host, previous.dir, previous.app)
+      if (previous && !input.reinstall) yield* start(host, previous.dir, previous.app)
     } else if (!app.manual) {
       if (app.managed) yield* route(host, app, false)
       if (yield* fs.exists(dir + "/compose.json")) yield* runCompose(dir, app, "down")
@@ -229,172 +244,104 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
           id,
           (yield* resourceLimits(path, previous.app.database)).connections
         )
-        yield* start(host, previous.dir, previous.app)
+        if (!input.reinstall) {
+          yield* start(host, previous.dir, previous.app)
+        }
       } else {
         const postgres = yield* host.postgres
         yield* detach(postgres, app)
-        yield* cleanupEmpty(postgres, id)
+        if (approved.revision === 0 && (yield* fs.readFileString(reserved)) === id) {
+          yield* dropDatabase(postgres, id)
+        }
       }
+    }
+    if (app.managed && previous) {
+      yield* forgetVersion(dir, app, (yield* previousVersion(previous.dir, previous.app))?.digest)
     }
     yield* host.request({ action: "fail", operation })
     yield* fs.remove(path + "/candidate", { force: true })
     yield* fs.remove(path + "/pending", { force: true })
-    yield* fs.remove(dir, { recursive: true })
+    yield* fs.remove(previous ? dir : path, { recursive: true })
   })
-  if (input.abort) {
+  if (input.abort || (yield* fs.exists(aborting))) {
     yield* rollback
+    if (!input.abort) return yield* Effect.fail("The interrupted deployment was rolled back.")
     return yield* Console.log("Deployment canceled. Existing data retained.")
   }
-  if (step < 1) {
-    if (!app.manual && !webOnly) {
-      if (!(yield* fs.exists(path + "/postgres"))) yield* writeText(path + "/postgres", secretHex())
-      if (!(yield* fs.exists(path + "/migrator"))) yield* writeText(path + "/migrator", secretHex())
-      yield* provision(
-        yield* host.postgres,
-        id,
-        yield* fs.readFileString(path + "/postgres"),
-        yield* fs.readFileString(path + "/migrator"),
-        approved.connections
-      )
-    }
-    yield* progress(1)
-  }
-  if (step < 2 && webOnly) {
-    yield* write(dir + "/deployment.json", app)
-    yield* write(dir + "/release.json", signed)
-    yield* writeText(path + "/pending", input.apply)
-    yield* start(host, dir, app, undefined, true).pipe(Effect.tapError(() => rollback))
-    yield* progress(2)
-  } else if (step < 2) {
-    if (!enrolled) {
-      const result = yield* host.request({ action: "enroll", id, token })
-      const { credential } = yield* Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))(result)
-      yield* writeText(dir + "/credential", credential)
-    }
-    yield* write(dir + "/release.json", signed)
-    if (host.managed) yield* writeText(dir + "/settings.env", input.environment ?? "")
-    yield* render(
-      dir,
-      app,
-      yield* fs.readFileString(dir + "/credential"),
-      app.manual ? "" : yield* fs.readFileString(path + "/postgres")
-    )
-    yield* writeText(path + "/pending", input.apply)
-    if (!app.manual) {
-      const postgres = yield* host.postgres
-      yield* attach(postgres, app)
-      if (previous) {
-        yield* beforeUpdate(host, previous.app, operation).pipe(Effect.tapError(() => rollback))
+  yield* Effect.gen(function*() {
+    if (step < 1) {
+      if (!app.manual && !webOnly) {
+        if (!(yield* fs.exists(path + "/postgres"))) yield* writeText(path + "/postgres", secretHex())
+        if (!(yield* fs.exists(path + "/migrator"))) yield* writeText(path + "/migrator", secretHex())
+        yield* provision(
+          yield* host.postgres,
+          id,
+          yield* fs.readFileString(path + "/postgres"),
+          yield* fs.readFileString(path + "/migrator"),
+          approved.connections
+        )
       }
-      yield* migrate(postgres, dir, app, yield* fs.readFileString(path + "/migrator")).pipe(
-        Effect.andThen(start(host, dir, app, undefined, true)),
-        Effect.tapError(() => rollback)
-      )
+      yield* progress(1)
     }
-    yield* progress(2)
-    if (app.manual) {
-      return yield* Console.log(
-        "Deploy " + dir +
-          "/compose.json with the private app.env and a dedicated DATABASE_URL. Run node dist/server/Migrate.js with a separate migration login before startup. Configure TLS, then repeat with --finish."
+    if (step < 2 && webOnly) {
+      yield* write(dir + "/deployment.json", app)
+      yield* write(dir + "/release.json", signed)
+      yield* writeText(path + "/pending", input.apply)
+      yield* start(host, dir, app, undefined, true)
+      yield* progress(2)
+    } else if (step < 2) {
+      if (!enrolled) {
+        const result = yield* host.request({ action: "enroll", id, token })
+        const { credential } = yield* Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))(result)
+        yield* writeText(dir + "/credential", credential)
+      }
+      yield* write(dir + "/release.json", signed)
+      if (host.managed && !(yield* fs.exists(dir + "/settings.env"))) {
+        yield* writeText(dir + "/settings.env", input.environment ?? "")
+      }
+      yield* render(
+        dir,
+        app,
+        yield* fs.readFileString(dir + "/credential"),
+        app.manual ? "" : yield* fs.readFileString(path + "/postgres")
       )
+      yield* writeText(path + "/pending", input.apply)
+      if (!app.manual) {
+        const postgres = yield* host.postgres
+        yield* attach(postgres, app)
+        if (previous) {
+          yield* beforeUpdate(host, previous.app, operation)
+        }
+        yield* migrate(postgres, dir, app, yield* fs.readFileString(path + "/migrator"))
+        yield* start(host, dir, app, undefined, true)
+      }
+      yield* progress(2)
+      if (app.manual) {
+        return yield* Console.log(
+          "Deploy " + dir +
+            "/compose.json with the private app.env and a dedicated DATABASE_URL. Run node dist/server/Migrate.js with a separate migration login before startup. Configure TLS, then repeat with --finish."
+        )
+      }
     }
-  }
-  if (app.manual && !input.finish) {
-    return yield* Console.log("Finish the manual deployment in " + dir + " then repeat with --finish.")
-  }
-  yield* checkOrigin(app).pipe(Effect.tapError(() => app.manual ? Effect.void : rollback))
-  if (step < 3) yield* progress(3)
-  yield* writeText(path + "/candidate", input.apply)
+    if (app.manual && !input.finish) {
+      return yield* Console.log("Finish the manual deployment in " + dir + " then repeat with --finish.")
+    }
+    yield* checkOrigin(app)
+    if (step < 3) yield* progress(3)
+    yield* writeText(path + "/candidate", input.apply)
+  }).pipe(Effect.tapError(() => app.manual ? Effect.void : rollback))
+
+  if (app.manual && (!input.finish || step < 2)) return
+  // Never undo an activation on a lost response. The candidate pointer lets Core settle it on replay.
   const result = yield* host.request({ action: "activate", operation })
   yield* fs.remove(path + "/pending", { force: true })
   yield* fs.rename(path + "/candidate", path + "/active")
-  if (host.managed) yield* route(host, app, true)
+  if (host.managed) {
+    yield* route(host, app, true)
+    if (previous) yield* forgetVersion(previous.dir, app, (yield* previousVersion(dir, app))?.digest)
+  }
   if (webOnly && previous && (previous.app.image !== app.image || previous.app.version !== app.version)) {
     yield* removeStatic(yield* host.edge, previous.app)
   }
   yield* Console.log(JSON.stringify(result, null, 2))
 })
-
-/** @internal */
-export const manageApplication = Effect.fn("Applications.manage")(
-  function*(
-    host: OperatorHost,
-    action: "doctor" | "disable" | "enable" | "remove" | "lock" | "purge",
-    slug: string,
-    name: string | null = null,
-    confirm = "",
-    expected?: number
-  ) {
-    const fs = yield* FileSystem.FileSystem
-    const result = yield* host.request({ action: "doctor", slug })
-    const row = yield* Schema.decodeUnknownEffect(summary)(result)
-    const { id, status } = row
-    if (expected !== undefined && row.revision !== expected) {
-      return yield* Effect.fail("The installation changed. Refresh and review again.")
-    }
-    if (row.restoring && action !== "doctor") return yield* Effect.fail("Finish recovery first.")
-    let revision = row.revision
-    yield* recover(host, row)
-    const path = root(host) + "/" + id
-    const current = (yield* active(path)) ?? (yield* active(path, "pending"))
-    if (action === "doctor") {
-      yield* Console.log(JSON.stringify(result, null, 2))
-      if (current && status === "active") yield* checkOrigin(current.app)
-      return
-    }
-    if (!current && action !== "lock") return yield* Effect.fail("Use the manager that installed this app.")
-    if (action === "remove" && status !== "disabled" && status !== "removed") {
-      return yield* Effect.fail("Disable the application before removing it.")
-    }
-    if (current?.app.managed && (action === "remove" || action === "disable")) {
-      yield* route(host, current.app, false)
-    }
-    if (action === "purge") {
-      if (!id || id !== confirm || status !== "removed" || !(yield* fs.exists(path))) {
-        return yield* Effect.fail(
-          "Remove the installation first and pass --confirm <installation UUID> from its operator directory."
-        )
-      }
-      if (row.cleanupPending) {
-        return yield* Effect.fail("Search deletions are still pending. Check the external index and retry purge.")
-      }
-      if (current?.app.managed) yield* route(host, current.app, false)
-      if (current && !current.app.manual && !current.app.static) yield* purgePoints(host, current.app)
-      if (yield* fs.exists(path + "/postgres")) {
-        if (current) yield* runCompose(current.dir, current.app, "down")
-        const postgres = yield* host.postgres
-        if (current) yield* detach(postgres, current.app)
-        yield* dropDatabase(postgres, id)
-      } else if (!current?.app.static) {
-        yield* Console.log("Delete the external database and application in your own hosting environment.")
-      }
-    }
-    if (action === "enable" && status !== "disabled") return yield* Effect.fail("Enable a disabled app only.")
-    if (action === "enable" && current) {
-      if (!current.app.manual) yield* start(host, current.dir, current.app)
-      yield* checkOrigin(current.app).pipe(
-        Effect.tapError(() =>
-          current.app.static
-            ? route(host, current.app, false)
-            : current.app.manual
-            ? Effect.void
-            : Effect.asVoid(runCompose(current.dir, current.app, "stop"))
-        )
-      )
-      if (!row.healthy) {
-        const result = yield* host.request({ action: "health", slug, revision, healthy: true })
-        revision = (yield* Schema.decodeUnknownEffect(summary)(result)).revision
-      }
-    }
-    const changed = (action === "disable" && status === "disabled") || (action === "remove" && status === "removed")
-      ? result
-      : yield* host.request({ action, slug, revision, ...action === "lock" ? { name } : {} })
-    if (action === "purge") yield* fs.remove(path, { recursive: true })
-    if (current && !current.app.static && (action === "disable" || action === "remove")) {
-      if (current.app.manual) {
-        yield* Console.log("Access revoked. Stop the manual deployment in your hosting environment.")
-      } else yield* runCompose(current.dir, current.app, action === "disable" ? "stop" : "down")
-    }
-    yield* Console.log(JSON.stringify(changed, null, 2))
-  }
-)

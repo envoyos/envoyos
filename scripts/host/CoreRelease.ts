@@ -1,0 +1,180 @@
+/**
+ * Publish signed release choices and recover the committed Core slot after an interrupted change.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { sha256Hex } from "@envoyos/crypto/Digest"
+import { releaseSchedule, releaseStatus } from "@envoyos/protocol/Installation"
+import { Clock, Console, Effect, FileSystem, Schema } from "effect"
+import { constants, open } from "node:fs/promises"
+
+import { compareVersions, type Release } from "../distribution/Manifest.ts"
+import { operatorHost } from "./AppOperator.ts"
+import { reconcile } from "./AppReconcile.ts"
+import { type Host, installation, type State, upgradeProblem, write } from "./Installation.ts"
+import { runtime } from "./Runtime.ts"
+
+// A stopped server must not block update checks or turn a completed request into a failure.
+/** @internal */
+export const reconcileApplications = Effect.fnUntraced(
+  function*(host: Host) {
+    const fs = yield* FileSystem.FileSystem
+    if (!(yield* fs.exists("state/applications/" + host.config.project))) return
+
+    yield* reconcile(yield* operatorHost(host.config.project, host.address?.domain ?? host.config.domain))
+  },
+  Effect.catch((error) => Console.error("Skipped application reconcile:", error))
+)
+
+/** @internal */
+export const scheduleFile = "state/scheduled-update.json"
+
+const approval = Schema.Struct({ ...releaseSchedule.fields, from: Schema.String, digest: Schema.String })
+
+/** @internal */
+export const scheduled = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists(scheduleFile))) return null
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(approval))(yield* fs.readFileString(scheduleFile))
+})
+
+/** @internal */
+export const lastCheck = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists("checked.json"))) return null
+  return yield* Schema.decodeUnknownEffect(
+    Schema.fromJsonString(Schema.Struct({ signed: Schema.String, at: Schema.Number }))
+  )(yield* fs.readFileString("checked.json"))
+})
+
+/** @internal */
+export const releaseApproval = (active: Release, next: Release) => sha256Hex(JSON.stringify([active, next]))
+
+/** @internal */
+export const sameSchema = (active: Release, prior: Release) =>
+  JSON.stringify(prior.migrations) === JSON.stringify(active.migrations)
+
+/** @internal */
+export const publish = Effect.fnUntraced(function*(message: string, running = false) {
+  const host = yield* installation
+  if (!host.active || !host.state) return
+
+  if (!running) yield* reconcileApplications(host)
+
+  const previous = host.state.previous ? yield* host.validate(host.state.previous) : null
+  const last = yield* lastCheck
+  const plan = yield* scheduled
+  const next = last ? yield* host.verify(last.signed) : null
+  const available = next && next.channel === host.config.channel && next.version !== host.active.version &&
+      !upgradeProblem(host.active, next)
+    ? next
+    : null
+
+  const status = yield* Schema.decodeUnknownEffect(releaseStatus)({
+    channel: host.config.channel,
+    mode: host.config.mode,
+    scheduled: plan ? { version: plan.version, zone: plan.zone, hour: plan.hour, paused: plan.paused } : null,
+    version: host.active.version,
+    available: available?.version ?? null,
+    checkedAt: last?.at ?? null,
+    result: message,
+    ...(running ? { progress: message } : {}),
+    ...(previous && compareVersions(previous.version, host.active.version) < 0
+      ? {
+        rollback: {
+          version: previous.version,
+          approval: releaseApproval(host.active, previous),
+          compatible: sameSchema(host.active, previous)
+        }
+      }
+      : {}),
+    ...(available ?
+      {
+        approval: releaseApproval(host.active, available),
+        notes: "Signed revision " + available.revision
+      } :
+      {}),
+    migrations: available ? available.migrations.length - host.active.migrations.length : 0
+  })
+  yield* write("control/status.json", status, 0o644)
+})
+
+/** @internal */
+export const requestFile = "control/request.json"
+
+// Keep the queue occupied until completion and inspect the same inode we read.
+/** @internal */
+export const readRequest = Effect.tryPromise(async () => {
+  const fd = await open(requestFile, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const info = await fd.stat({ bigint: true })
+    if (!info.isFile() || info.size > 2048) throw new Error("Invalid host request.")
+    const buffer = Buffer.alloc(2049)
+    const { bytesRead } = await fd.read(buffer)
+    if (BigInt(bytesRead) !== info.size) throw new Error("Host request changed.")
+    return { raw: buffer.toString("utf8", 0, bytesRead), inode: String(info.ino) }
+  } finally {
+    await fd.close()
+  }
+})
+
+const journal = "state/core-transition.json"
+
+const transition = Schema.Struct({
+  action: Schema.Literals(["update", "rollback", "restore"]),
+  version: Schema.String,
+  request: Schema.NullOr(Schema.String)
+})
+
+const persist = Effect.fnUntraced(function*(file: string, value: typeof transition.Type | State) {
+  const fs = yield* FileSystem.FileSystem
+
+  yield* write(file, value)
+  yield* (yield* fs.open(file)).sync
+  yield* (yield* fs.open(file === journal ? "state" : ".")).sync
+}, Effect.scoped)
+
+/** @internal */
+export const beginTransition = (entry: typeof transition.Type) => persist(journal, entry)
+
+/** @internal */
+export const commitSlot = (state: State) => persist("state.json", state)
+
+/** @internal */
+export const removeRequest = Effect.fnUntraced(function*(request: string) {
+  const fs = yield* FileSystem.FileSystem
+
+  if (yield* fs.exists(requestFile)) {
+    const inode = (yield* fs.lstat(requestFile)).ino
+
+    if (inode._tag === "Some" && String(inode.value) === request) yield* fs.remove(requestFile)
+  }
+})
+
+/** @internal */
+export const finishTransition = Effect.fnUntraced(function*(request: string | null) {
+  const fs = yield* FileSystem.FileSystem
+
+  if (request) yield* removeRequest(request)
+  yield* fs.remove(journal)
+})
+
+/** @internal */
+export const resumeCore = Effect.fnUntraced(function*(host: Host) {
+  const fs = yield* FileSystem.FileSystem
+  if (!host.state || !host.active || !(yield* fs.exists(journal))) return false
+
+  const entry = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(transition))(yield* fs.readFileString(journal))
+  const db = yield* runtime(host, host.state.current)
+
+  // Only state.json commits a cutover. Never replay migrations, even if the request survived.
+  yield* db.start
+  if (entry.action === "update" && host.active.version !== entry.version) {
+    yield* write("state/failed-update.json", { version: entry.version, at: yield* Clock.currentTimeMillis })
+  }
+
+  yield* publish("Interrupted " + entry.action + ". Restarted version " + host.active.version + ".")
+  yield* finishTransition(entry.request)
+
+  return true
+})

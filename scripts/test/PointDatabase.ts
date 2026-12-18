@@ -10,7 +10,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 
-import { databaseName, docker, dropDatabase, provision, updateConnections } from "../host/AppOperator.ts"
+import { checkUnused, databaseName, docker, dropDatabase, provision, updateConnections } from "../host/AppOperator.ts"
 import { previewSpace, replace, snapshot, storedPoints } from "../host/PointDatabase.ts"
 
 const drill = Effect.gen(function*() {
@@ -53,7 +53,9 @@ const drill = Effect.gen(function*() {
     "REVOKE CONNECT ON DATABASE postgres FROM PUBLIC; REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;"
   )
   // 100 slots minus 3 for PostgreSQL, 24 for the platform and 2 shared by migrations.
+  yield* checkUnused(pg, id)
   yield* provision(pg, id, secretHex(), secretHex(), 64)
+  assert.match(String(yield* Effect.flip(checkUnused(pg, id))), /already exist/)
   const contenders = [other, randomUUID()]
   const approvals = yield* Effect.all(
     contenders.map((app) => provision(pg, app, secretHex(), secretHex(), 7)),

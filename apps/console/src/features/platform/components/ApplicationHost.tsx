@@ -10,6 +10,8 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -28,7 +30,7 @@ type Send = (request: Command) => void
 type Operation = Exclude<typeof DeploymentRequest.Type["action"], "apply" | "review" | "decline">
 const labels = {
   start: "Start",
-  stop: "Stop",
+  stop: "Pause",
   restart: "Restart",
   repair: "Repair",
   enable: "Enable",
@@ -43,24 +45,26 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
   const { operator } = useScreen()
   const [action, choose] = useState<Operation>()
   const { id, slug, revision, status } = app
+
   const actions: Array<Operation> = status === "removed"
     ? ["export", "purge"]
     : status === "disabled"
     ? ["enable", "export", "remove"]
     : status === "active"
     ? [
-      ...app.running ? ["stop", "restart"] as const : ["start"] as const,
-      "repair",
-      ...app.fields.length ? ["configure"] as const : [],
+      ...app.running && !app.paused ? ["restart"] as const : ["start"] as const,
+      ...app.paused ? [] : ["stop", "repair"] as const,
+      ...app.fields.length && !app.paused ? ["configure"] as const : [],
       "export",
       "disable"
     ]
     : []
+
   return (
     <div className="grid gap-2 border-t pt-3">
       <div className="flex flex-wrap items-baseline gap-2">
         <strong>{slug} · {app.version}</strong>
-        <span>{status === "active" ? (app.running ? "Running" : "Stopped") : status}</span>
+        <span>{status === "active" ? (app.paused ? "Paused" : app.running ? "Running" : "Stopped") : status}</span>
         <span className="text-fg-muted">
           {app.static ? "Public static files" : (app.databaseBytes / 1048576).toFixed(1) + " MiB database"}
           {app.cpu && " · " + app.cpu + " CPU · " + app.memory + " RAM"}
@@ -92,15 +96,17 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
             <form
               onSubmit={(event) => {
                 event.preventDefault()
-                if (disabled) return
+                if (disabled || !actions.includes(action)) return
 
                 const form = new FormData(event.currentTarget)
                 const target = { id, slug, revision }
+
                 if (action === "purge") {
                   if (form.get("confirm") !== slug) return
                   send({ ...target, action, confirm: slug })
                 } else if (action === "configure") send({ ...target, action, settings: settings(form, app.fields) })
                 else send({ ...target, action })
+
                 choose(undefined)
               }}
             >
@@ -113,8 +119,11 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
                     (
                       <label>
                         {"This permanently deletes " +
-                          (app.static ? "the host files." : "the app database and host files.")} Type {slug}{" "}
-                        to confirm.<Input name="confirm" required pattern={slug} />
+                          (app.static
+                            ? "the host files."
+                            : "the database, app recovery points and host files. Core retires this app's files and cancels pending uploads. Backups remain.")}
+                        {" "}
+                        Type {slug} to confirm.<Input name="confirm" required pattern={slug} />
                       </label>
                     ) :
                     action === "configure" ?
@@ -122,7 +131,7 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
                     action === "remove" ?
                     app.static
                       ? "Remove the static site from the edge."
-                      : "Remove the container and keep its database for reinstall or export." :
+                      : "Remove the container and revoke grants. Keep the database and stored files for reinstall." :
                     action === "disable" ?
                     app.static
                       ? "Stop serving the static site."
@@ -239,7 +248,14 @@ function Approval(
   )
 }
 
-function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: typeof Agent.Type; refresh: () => void }) {
+function Host(
+  { host, refresh, updatesOnly, stale }: {
+    updatesOnly: boolean
+    host: typeof Agent.Type
+    refresh: () => void
+    stale: boolean
+  }
+) {
   const { operator, view, href } = useScreen()
   const { submitExit, result } = useMutation(operator.command("manageHost"))
   const [pending, setPending] = useState("")
@@ -270,7 +286,7 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
     })
   }
   const plan = host.review
-  const disabled = busy || offline
+  const disabled = busy || offline || stale
   return (
     <section className="mx-4 my-4 grid min-w-0 gap-3 rounded-xl border p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -282,6 +298,12 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
         </span>
       </div>
       {host.inspectionErrors?.map((message) => <p key={message} role="alert">{message}</p>)}
+      {stale && (
+        <div role="status">
+          Showing the last host report. Actions will resume when the host responds.
+          <Button variant="ghost" onClick={() => refresh()}>Retry</Button>
+        </div>
+      )}
       {offline && <p role="alert">Host heartbeat overdue. Check the agent.</p>}
       {updatesOnly ? <AppUpdates host={host} send={send} disabled={disabled} /> : (
         <>
@@ -296,7 +318,12 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
           <AppPoints host={host} send={send} disabled={disabled} />
           <a className="underline" href={href("settings")}>Manage host settings and provider credentials</a>
           {host.managed.map((app) => (
-            <Controls key={app.id} app={app} send={send} disabled={disabled || restoring(host, app.id)} />
+            <Controls
+              key={app.id + ":" + app.revision + ":" + app.paused}
+              app={app}
+              send={send}
+              disabled={disabled || restoring(host, app.id)}
+            />
           ))}
           <div className="flex flex-wrap items-end gap-3 border-t pt-3">
             <label className="grid gap-1">
@@ -365,9 +392,10 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
 export function ApplicationHost({ updatesOnly = false }: { updatesOnly?: boolean } = {}) {
   const result = useAtomValue(hostQuery)
   const refresh = useAtomRefresh(hostQuery)
+  const host = Option.getOrUndefined(AsyncResult.value(result))
+  if (host) return <Host updatesOnly={updatesOnly} host={host} refresh={refresh} stale={result._tag === "Failure"} />
   if (result._tag === "Failure") {
     return <Button variant="ghost" onClick={() => refresh()}>Retry application host</Button>
   }
-  if (result._tag !== "Success" || !result.value) return null
-  return <Host updatesOnly={updatesOnly} host={result.value} refresh={refresh} />
+  return null
 }

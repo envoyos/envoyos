@@ -44,8 +44,9 @@ const command = Schema.Union([
     name: Schema.NullOr(displayName),
     revision: Schema.Int
   }),
+  Schema.Struct({ action: Schema.Literal("purge"), slug: applicationId, id, revision: Schema.Int }),
   Schema.Struct({
-    action: Schema.Literals(["disable", "enable", "remove", "doctor", "purge"]),
+    action: Schema.Literals(["disable", "enable", "remove", "doctor"]),
     slug: applicationId,
     revision: Schema.optionalKey(Schema.Int)
   })
@@ -156,7 +157,8 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   call: Call,
   domain: string,
   body: unknown,
-  pendingRemoval: (tx: Call["tx"], app: string) => Effect.Effect<boolean, E>
+  pendingRemoval: (tx: Call["tx"], app: string) => Effect.Effect<boolean, E>,
+  retireStorage: (tx: Call["tx"], scope: { app: string; owner: string }, now: number) => Effect.Effect<void, E>
 ) {
   if (call.origin !== "local" || call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
   const input = yield* Schema.decodeUnknownEffect(command)(body, { onExcessProperty: "error" }).pipe(
@@ -197,9 +199,10 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
       return describe(next)
     }
     if (input.action === "purge") {
-      if (row.status !== "removed" || input.revision !== row.revision) return yield* new Conflict()
+      if (row.status !== "removed" || input.id !== row.id) return yield* new Conflict()
       // The delete trigger removes delivery evidence as well as the local documents.
       if (yield* pendingRemoval(call.tx, row.id)) return yield* new Conflict()
+      yield* retireStorage(call.tx, { app: row.id, owner: call.actor.id }, call.now)
       yield* record(call, row, "purge", row.revision)
       yield* call.tx.delete(installations).where(eq(installations.id, row.id))
       return describe(row)
@@ -242,23 +245,23 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
     return yield* new Conflict()
   }
   yield* call.tx.delete(operations).where(where)
-  if (!success && row.status === "active") {
-    yield* record(call, row, "update", row.revision, "Deployment failed", "deny")
+  if (!success) {
+    yield* record(call, row, "fail", row.revision, "Deployment failed", "deny")
+    // Only an unactivated reservation can be released. A reinstall still owns its retained data.
+    if (row.status === "provisioning") yield* call.tx.delete(installations).where(eq(installations.id, row.id))
     return describe(row)
   }
   const [next] = yield* call.tx.update(installations).set(
-    success ?
-      {
-        revision: row.revision + 1,
-        credential: pending.credential,
-        release: pending.release,
-        digest: pending.digest,
-        origin: pending.origin,
-        grants: pending.grants,
-        status: "active",
-        healthy: true
-      } :
-      { status: "failed", revision: row.revision + 1 }
+    {
+      revision: row.revision + 1,
+      credential: pending.credential,
+      release: pending.release,
+      digest: pending.digest,
+      origin: pending.origin,
+      grants: pending.grants,
+      status: "active",
+      healthy: true
+    }
   ).where(eq(installations.id, row.id)).returning()
   if (!next) return yield* new Conflict()
   yield* record(
@@ -266,8 +269,8 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
     next,
     input.action,
     row.revision,
-    success ? pending.digest : "Deployment failed",
-    success ? "allow" : "deny"
+    pending.digest,
+    "allow"
   )
   return describe(next)
 })

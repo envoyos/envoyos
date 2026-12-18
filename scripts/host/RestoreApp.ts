@@ -12,7 +12,7 @@ import { Clock, Effect, FileSystem, Schema } from "effect"
 import { attach, checkOrigin, type Deployment, migrate, migrationSlot, render, runCompose } from "./AppCompose.ts"
 import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
-import { environment, settingsFor } from "./AppSettings.ts"
+import { environment } from "./AppSettings.ts"
 import { activate, verifyPool } from "./AppStartup.ts"
 import type { summary } from "./AppState.ts"
 import { write, writeText } from "./Installation.ts"
@@ -59,14 +59,19 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
 
   const postgres = yield* host.postgres
   const { release, publisher, digest } = yield* readSigned(dir + "/release.json")
-  const fields = settingsFor(release, publisher)
+  const fields = release.manifest.settings ?? []
   const settings = Effect.fnUntraced(function*(key: string) {
     const entry = yield* load(host, id, key)
     if (
       entry.publisher !== publisher || entry.point.slug !== slug || entry.schema.max < release.schema.min ||
       entry.schema.min > release.schema.max
     ) return yield* Effect.fail("Choose a point compatible with the current publisher and schema.")
-    return yield* environment(fields, {}, entry.settings)
+
+    if (Object.keys(entry.settings).some((key) => !fields.some((field) => field.key === key))) {
+      return yield* Effect.fail("Choose a point compatible with the current settings.")
+    }
+
+    return yield* environment(fields, entry.settings, {})
   })
 
   yield* verifyPool(postgres, dir, app)

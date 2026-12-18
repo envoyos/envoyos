@@ -5,6 +5,10 @@
  */
 import type { Review } from "@envoyos/protocol/Agent"
 
+function schema(range: typeof Review.Type["schema"]) {
+  return range.min === range.max ? String(range.min) : range.min + "–" + range.max
+}
+
 function destinations(origins?: ReadonlyArray<string>) {
   if (!origins) return "Unrestricted outbound network. The publisher listed no destinations."
   if (!origins.length) return "Private networks only. No outbound network attached."
@@ -20,7 +24,13 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
     <section aria-label="Installation details" className="grid min-w-0 gap-2">
       <p className="font-medium">{plan.origin}</p>
       <p>
-        Route this hostname to your EnvoyOS edge. The host verifies HTTPS and project ownership before installation.
+        {plan.route === "managed"
+          ? "DNS checked. EnvoyOS will request a certificate and verify HTTPS before installation."
+          : "HTTPS verified. This address reaches your EnvoyOS host."}
+      </p>
+      <p>
+        {plan.freeDiskMiB.toLocaleString()} MiB free on PostgreSQL · {plan.requiredDiskMiB.toLocaleString()}{" "}
+        MiB required
       </p>
       {site ?
         (
@@ -40,6 +50,18 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
               {plan.reinstall ? "Reuses the retained database." : "Private app database on shared PostgreSQL."}{" "}
               Uninstall keeps the database. Permanent deletion removes it. External files are separate.
             </p>
+            <p>
+              Database schema · {plan.previousSchema && schema(plan.previousSchema) !== schema(plan.schema)
+                ? schema(plan.previousSchema) + " → " :
+                ""}
+              {schema(plan.schema)}
+            </p>
+            {plan.update && (
+              <p>
+                The host verifies a database copy before migration. If startup fails, it restores the previous database
+                and release. External writes cannot be undone.
+              </p>
+            )}
             {!!plan.resources.length && <p>App resources · {plan.resources.join(", ")}</p>}
             <p>{destinations(plan.outbound)}</p>
             {plan.update && destinations(plan.previousOutbound) !== destinations(plan.outbound) && (

@@ -10,6 +10,16 @@ The issuer time measures a readiness request to Core on the displayed route. It 
 - Container CPU uses Docker's scale. 100% means one full core. The service list covers this Compose project and managed apps. Other projects may contribute to host load.
 - Database totals include indexes. Slow queries have run for over 30 seconds. Dead rows are estimates and deadlocks are cumulative since the last statistics reset. The agent publishes counts without SQL text or row contents.
 
+Under each managed server app, expand **Redacted logs**. The agent samples up to 20 lines from the current container over the last hour. It shows the Docker timestamp and estimates severity and topic from the first 512 characters. The error count covers only this sample. Raw messages stay on the host. The agent marks logs unavailable if the container is missing, the sample exceeds 64 KiB or reading takes longer than three seconds.
+
+## Pause or uninstall an app
+
+In **Applications**, choose **Pause** to stop the app and close its route. This keeps its grants and prevents automatic restarts. Choose **Start** to resume. **Restart** runs the approved version with its saved settings and can interrupt requests.
+
+To uninstall, choose **Disable** and then **Uninstall**. This revokes grants and keeps the database and stored files. Reinstall from the same publisher to use the retained data. You can still export the database separately.
+
+For permanent removal, choose **Delete permanently** and type the app ID. The host removes the database, app recovery points and local deployment files. Core cancels pending uploads and retires this installation's files for the owner. Separate backups and audit records remain. Physical copies stay until storage reconciliation runs after the retention period and any backup holds expire.
+
 ## Check PostgreSQL pressure
 
 **Ordinary slots free now** shows how many more clients can connect before PostgreSQL starts protecting its reserved slots. All open client sessions count, including idle connections and migrating apps. The agent excludes its own probe. It samples the cluster and each database in sequence, so the totals can differ during activity.

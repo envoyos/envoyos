@@ -3,137 +3,29 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Agent, DeploymentRequest, Managed, Review } from "@envoyos/protocol/Agent"
+import type { Agent, DeploymentRequest, Managed } from "@envoyos/protocol/Agent"
 import { Clock, Effect, FileSystem, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { attach, checkOrigin, runCompose } from "./AppCompose.ts"
-import { deployApplication, manageApplication } from "./AppLifecycle.ts"
+import { restartStopped } from "./AppDiagnostics.ts"
+import { fetchImage, previousVersion } from "./AppImages.ts"
+import { deployApplication } from "./AppLifecycle.ts"
+import { manageApplication } from "./AppManagement.ts"
 import { databaseName, docker, type OperatorHost, updateConnections } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
+import { defaults, review } from "./AppReview.ts"
 import { container, route } from "./AppRoutes.ts"
-import { environment, saved, settingsFor, tidePublisher } from "./AppSettings.ts"
+import { environment, saved } from "./AppSettings.ts"
 import { start } from "./AppStartup.ts"
 import { active, recover, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
-import { capacityCheck, restartStopped } from "./DiagnosticsHost.ts"
+import { capacityCheck } from "./DiagnosticsHost.ts"
 import { extendCertificates } from "./DomainProxy.ts"
-import { latest } from "./Feed.ts"
-import { writeText } from "./Installation.ts"
+import { write, writeText } from "./Installation.ts"
+import { directory } from "./PointRecords.ts"
 
 type Command = typeof DeploymentRequest.Type
-const directory = (host: OperatorHost, id: string) => "state/applications/" + host.project + "/" + id
-const defaults = {
-  origin: "",
-  grant: "",
-  manual: false,
-  port: undefined,
-  publisher: "",
-  plan: false,
-  apply: "",
-  finish: false,
-  abort: false,
-  update: false
-}
-
-/** @internal */
-export const catalog = Effect.gen(function*() {
-  const { release, publisher } = yield* readSigned("/opt/tide.json")
-  const { id: slug, name, description, version } = release.manifest
-  if (slug !== "tide" || publisher !== tidePublisher) return yield* Effect.fail("Untrusted catalog.")
-  return [{ slug, name, description, version, publisher, refresh: !release.manifest.database }]
-})
-
-const review = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<Command, { action: "review" }>) {
-  const fs = yield* FileSystem.FileSystem
-  const file = "review.json"
-  if (request.source === "tide") {
-    const [item] = yield* catalog
-    if (!item.refresh) yield* fs.copyFile("/opt/tide.json", file)
-    else {
-      const next = yield* latest("envoyos/tide", "tide", tidePublisher, item.version, "manual").pipe(
-        Effect.mapError(() =>
-          "Could not verify a newer Tide release. Import a signed release.json with a database profile."
-        )
-      )
-      if (!next?.release.manifest.database) {
-        return yield* Effect.fail(
-          "The bundled Tide version lacks database requirements. Import a newer signed release.json."
-        )
-      }
-      yield* writeText(file, next.source)
-    }
-  } else if (/^review:[a-f0-9]{64}$/.test(request.source)) {
-    yield* fs.copyFile(request.source.slice(7) + ".json", file)
-  } else if (/^update:[a-f0-9]{64}$/.test(request.source)) {
-    yield* fs.copyFile("updates/" + request.source.slice(7) + ".json", file)
-  } else yield* writeText(file, request.source)
-  const { release, publisher, digest } = yield* readSigned(file)
-  const { id: slug, name, version, description, capabilities } = release.manifest
-  const fields = settingsFor(release, publisher)
-  if (request.grants.some((grant) => !capabilities.optional.includes(grant))) {
-    return yield* Effect.fail("Choose declared optional grants only.")
-  }
-  const origin = "https://" + (request.label || slug) + "." + host.domain
-  const expires = (yield* Clock.currentTimeMillis) + 600000
-  let result: typeof Review.Type | undefined
-  yield* deployApplication(host, {
-    ...defaults,
-    file,
-    plan: true,
-    grant: request.grants.join(","),
-    origin,
-    onPlan: (plan, approval) => {
-      result = {
-        id: plan.deployment.id,
-        connections: plan.connections,
-        digest,
-        cpu: plan.cpu,
-        memoryMiB: plan.memoryMiB,
-        ...release.manifest.outbound ? { outbound: release.manifest.outbound } : {},
-        minimumPool: release.manifest.database?.minimum ?? 0,
-        recommendedPool: release.manifest.database?.recommended ?? 0,
-        resources: (release.manifest.resources ?? []).map((resource) => resource.label),
-        reinstall: false,
-        slug,
-        name,
-        version,
-        description,
-        fields,
-        origin,
-        approval,
-        publisher,
-        expires,
-        revision: plan.revision,
-        update: false,
-        official: slug === "tide" && publisher === tidePublisher,
-        image: release.image,
-        ...capabilities,
-        grants: plan.grants,
-        previous: []
-      }
-    }
-  })
-  if (!result) return yield* Effect.fail("Could not prepare the deployment.")
-  const previous = yield* active(directory(host, result.id))
-  const row = result.revision > 0
-    ? yield* Schema.decodeUnknownEffect(Schema.Struct({ grants: Schema.Array(Schema.String), status: Schema.String }))(
-      yield* host.request({ action: "doctor", slug })
-    )
-    : undefined
-  if (previous && previous.app.origin !== origin) {
-    return yield* Effect.fail("Keep the existing origin during an update.")
-  }
-  yield* fs.copyFile(file, result.approval + ".json")
-  return {
-    ...result,
-    update: !!previous,
-    previous: row?.grants ?? [],
-    reinstall: row?.status === "removed",
-    ...previous?.app.outbound ? { previousOutbound: previous.app.outbound } : {}
-  }
-})
-
 const dump = Effect.fnUntraced(function*(host: OperatorHost, id: string) {
   const fs = yield* FileSystem.FileSystem
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -208,12 +100,15 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
     yield* host.request({ action: "health", slug, revision, healthy: false })
     return
   }
+  if (action !== "start" && (yield* fs.exists(stopped))) {
+    return yield* Effect.fail("Start the paused application first.")
+  }
   if (action === "configure") {
-    const { release, publisher } = yield* readSigned(dir + "/release.json")
+    const { release } = yield* readSigned(dir + "/release.json")
     const file = dir + "/settings.env"
     const backup = dir + "/settings.previous"
     const prior = yield* fs.readFileString((yield* fs.exists(backup)) ? backup : file)
-    const next = yield* environment(settingsFor(release, publisher), yield* saved(dir), request.settings)
+    const next = yield* environment(release.manifest.settings ?? [], yield* saved(dir), request.settings)
     if (!(yield* fs.exists(backup))) yield* writeText(backup, prior)
     yield* writeText(file, next)
     yield* start(host, dir, app, undefined, true).pipe(
@@ -269,19 +164,27 @@ export const perform = Effect.fn("Agent.perform")(
     if (plan.connections) yield* updateConnections(yield* host.postgres, plan.id, plan.connections, true)
 
     const current = yield* active(path)
-    const values = yield* environment(plan.fields, yield* saved(current?.dir), request.settings)
-    if (plan.connections) yield* capacityCheck(host, plan.id)
-    yield* docker(["pull", plan.image]).pipe(Effect.mapError(() => "Image download failed. Verify registry access."))
-    if (!plan.update && state.domainChange) yield* extendCertificates(host, [...state.managed, plan])
+    if (yield* fs.exists(path + "/stopped")) return yield* Effect.fail("Start the paused application first.")
+    const values = yield* environment(
+      signed.release.manifest.settings ?? [],
+      yield* saved(current?.dir),
+      request.settings
+    )
+    if (!resume) yield* capacityCheck(host, plan.id, plan.connections === 0)
+    yield* fetchImage(plan.image)
+    if (!plan.update && plan.route === "managed") {
+      const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" }))
+      yield* extendCertificates(host, [...rows, plan])
+    }
     yield* deployApplication(host, {
       ...defaults,
       file,
       apply: plan.approval,
       publisher: plan.publisher,
       update: plan.update,
+      reinstall: plan.reinstall,
       environment: values
     })
-    yield* fs.remove(path + "/stopped", { force: true })
     return null
   }
 )
@@ -370,7 +273,21 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
       const databaseBytes = app.static
         ? 0
         : Number(yield* sql("SELECT pg_database_size('" + databaseName(row.id) + "')"))
+      const previous = yield* previousVersion(dir, app)
+      let rollback
+      if (previous && previous.publisher === publisher && previous.digest !== digest && row.status === "active") {
+        const source = previous.digest + ".json"
+        if (!(yield* fs.exists(source))) yield* write(source, previous.signed)
+        const optional = previous.release.manifest.capabilities.optional
+        rollback = {
+          version: previous.release.version,
+          digest: previous.digest,
+          grants: row.grants?.filter((grant) => optional.includes(grant)) ?? []
+        }
+      }
       managed.push({
+        paused: stopped,
+        ...rollback ? { rollback } : {},
         ...app.static ? { static: true as const } : {},
         id: row.id,
         slug: row.slug,
@@ -381,7 +298,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
         version: row.version,
         origin: row.origin,
         exportUntil,
-        fields: settingsFor(release, publisher),
+        fields: release.manifest.settings ?? [],
         configured: Object.keys(yield* saved(dir)),
         cpu,
         memory,

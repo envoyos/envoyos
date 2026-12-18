@@ -4,9 +4,12 @@
  * @since 0.0.1
  */
 import { Schema } from "effect"
-import { UpdatePolicy } from "./Updates.ts"
+
+import { Candidate, UpdatePolicy } from "./Updates.ts"
 
 const version = Schema.NonEmptyString.check(Schema.isMaxLength(128))
+
+const approval = Candidate.fields.digest
 
 const window = { version, zone: UpdatePolicy.fields.zone, hour: UpdatePolicy.fields.hour }
 
@@ -22,6 +25,9 @@ export const releaseSchedule = Schema.Struct({ ...window, paused: Schema.Boolean
 export const releaseStatus = Schema.Struct({
   version,
   available: Schema.NullOr(version),
+  approval: Schema.optionalKey(approval),
+  rollback: Schema.optionalKey(Schema.Struct({ version, approval, compatible: Schema.Boolean })),
+  progress: Schema.optionalKey(Schema.String),
   scheduled: Schema.optionalKey(Schema.NullOr(releaseSchedule)),
   channel: Schema.Literals(["stable", "beta", "rc"]),
   mode: Schema.Literals(["notify", "auto"]),
@@ -32,16 +38,17 @@ export const releaseStatus = Schema.Struct({
 })
 
 /**
- * An update requires the exact version reviewed in Console.
+ * An update requires the exact signed release reviewed in Console.
  * @stability unstable
  * @category commands
  * @since 0.0.1
  */
 export const releaseAction = Schema.Union([
   Schema.Struct({ action: Schema.Literal("check") }),
-  Schema.Struct({ action: Schema.Literal("schedule"), ...window }),
+  Schema.Struct({ action: Schema.Literal("schedule"), approval, ...window }),
   Schema.Struct({ action: Schema.Literal("cancel"), version }),
-  Schema.Struct({ action: Schema.Literal("apply"), version })
+  Schema.Struct({ action: Schema.Literal("apply"), version, approval }),
+  Schema.Struct({ action: Schema.Literal("rollback"), version, approval })
 ])
 
 /**

@@ -78,8 +78,7 @@ const artwork: Record<Page, IllustrationName> = {
 }
 
 const emptyGuidance: Partial<Record<Page, string>> = {
-  applications:
-    "Use envoyos app install with a signed release to add an application. Review its permissions before applying the plan.",
+  applications: "Choose an app from the catalog or import a signed release. Review its permissions before installing.",
   deployments: "Check that the server has reported its release and readiness.",
   machines: "Start a worker and check that it can reach the server.",
   workflows: "Installed apps register workflows when they start.",

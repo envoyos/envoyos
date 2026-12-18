@@ -43,6 +43,30 @@ export function AppUpdates({ host, send, disabled }: Props) {
         {updates.at ? "Last checked " + new Date(updates.at).toLocaleString() : "Waiting for a check"}{" "}
         · Maintenance starts at {String(policy.hour).padStart(2, "0")}:00 {policy.zone} and lasts one hour.
       </p>
+      {host.managed.map((app) => {
+        const prior = app.rollback
+        if (!prior || app.status !== "active") return null
+        return (
+          <div key={app.id} className="grid gap-2 rounded-lg border border-hairline p-3">
+            <strong>{app.slug} · {app.version}</strong>
+            <p>
+              Rolling back keeps current data. If the previous version can’t read it, EnvoyOS restores this release.
+            </p>
+            <Button
+              className="justify-self-start"
+              disabled={disabled || app.paused || restoring(host, app.id)}
+              onClick={() => send({
+                action: "review",
+                source: "review:" + prior.digest,
+                grants: prior.grants,
+                label: new URL(app.origin).hostname.split(".")[0]!
+              })}
+            >
+              Review rollback to {prior.version}
+            </Button>
+          </div>
+        )
+      })}
       <details>
         <summary>Schedule and automatic updates</summary>
         <form

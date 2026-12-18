@@ -22,6 +22,7 @@ import {
 } from "../host/AppOperator.ts"
 import { beforeUpdate, points, purgePoints, rollbackUpdate, runPoint } from "../host/AppPoints.ts"
 import { readSigned, signRelease } from "../host/AppRelease.ts"
+import { environment } from "../host/AppSettings.ts"
 import { recover } from "../host/AppState.ts"
 import { write, writeText } from "../host/Installation.ts"
 import { replace, storedPoints } from "../host/PointDatabase.ts"
@@ -37,7 +38,17 @@ Effect.gen(function*() {
     ...catalog.manifest,
     profile: "background",
     database,
-    settings: [{ key: "TIDE_EXTENSION_ORIGIN", kind: "extension-origin", label: "Extension", required: false }]
+    settings: [
+      {
+        key: "TIDE_EXTENSION_ORIGIN",
+        kind: "extension-origin",
+        extensionId: "b".repeat(32),
+        label: "Extension",
+        required: true
+      },
+      { key: "TIDE_AUDIT_IP_SALT", kind: "secret", label: "Audit salt", generated: true, required: true },
+      { key: "TIDE_LIMIT_ACCOUNTS_PER_USER", kind: "number", label: "Account limit", required: false }
+    ]
   })
   const { signed, release, digest, publisher } = yield* signRelease(
     manifest,
@@ -168,7 +179,8 @@ Effect.gen(function*() {
   }
   const root = "state/applications/" + project + "/" + id
   const dir = root + "/" + digest
-  const settings = "TIDE_EXTENSION_ORIGIN=chrome-extension://" + "b".repeat(32) + "\n"
+  const managed = yield* environment(manifest.settings!, {}, {})
+  const settings = managed + "TIDE_LIMIT_ACCOUNTS_PER_USER=5\n"
   yield* render(dir, app, secretHex(), password)
   yield* write(dir + "/release.json", signed)
   yield* writeText(dir + "/settings.env", settings)
@@ -223,7 +235,7 @@ Effect.gen(function*() {
   yield* Effect.flip(replace(pg, other, point))
   yield* Effect.flip(runPoint(host, { ...restore, confirm: "other" }, randomUUID()))
   yield* Effect.flip(runPoint(host, { ...restore, revision: 2 }, randomUUID()))
-  yield* writeText(dir + "/settings.env", "")
+  yield* writeText(dir + "/settings.env", managed)
   yield* query(db, "INSERT INTO rehearsal VALUES (2);", db)
   const operation = randomUUID()
   yield* beforeUpdate(host, app, operation)
@@ -301,7 +313,7 @@ Effect.gen(function*() {
   assert.ok(safety)
   yield* runPoint(host, { ...restore, point: safety.point }, randomUUID())
   assert.equal(yield* query(db, "SELECT count(*) FROM rehearsal;", db), "2")
-  assert.equal(yield* fs.readFileString(dir + "/settings.env"), "")
+  assert.equal(yield* fs.readFileString(dir + "/settings.env"), managed)
   assert.equal(yield* query(peer, "SELECT sum(i) FROM rehearsal;", peer), "21")
   assert.equal(yield* fs.exists(root + "/stopped"), true)
   // A readable copy can still have a migration history the signed app refuses.

@@ -135,13 +135,31 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
             : `${connections.available} available for apps`}
         </p>
       </div>
-      {apps.map(({ id, sample, profile }) => {
+      {apps.map(({ id, sample, profile, logs }) => {
         const app = host.managed.find((row) => row.id === id)
+
         if (!app) return null
+
         const reason = diagnosis(sample, snapshot.sampledAt)
+        const db = databases.find((row) => row.workload === "app" && row.name === app.slug)
+        const errors = logs?.filter((entry) => entry.level === "Error").length
+
         return (
           <article key={id}>
-            <h4 className="font-medium">{app.slug} · {app.running ? "Process running" : "Process stopped"}</h4>
+            <h4 className="font-medium">
+              {app.slug} · {app.paused ? "Paused" : app.running ? "Process running" : "Process stopped"}
+            </h4>
+            <p>
+              {app.cpu && <>{app.cpu} CPU · {app.memory} RAM · </>}
+              {db
+                ? (
+                  <>
+                    {size(db.bytes / 1048576)} database · {db.runtimeSessions}
+                    {db.limit !== null && "/" + db.limit} runtime connections
+                  </>
+                )
+                : "Database metrics unavailable"}
+            </p>
             {app.running && (
               <>
                 <p>{reason ?? (app.healthy ? "Ready for requests" : "Public route failed. Check DNS and TLS.")}</p>
@@ -184,6 +202,26 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
                 )}
               </>
             )}
+            {app.status !== "removed" && (logs
+              ? (
+                <details>
+                  <summary className="cursor-pointer">
+                    Redacted logs · {errors} {errors === 1 ? "error" : "errors"} in {logs.length} recent{" "}
+                    {logs.length === 1 ? "line" : "lines"}
+                  </summary>
+                  <p>
+                    Last hour, up to 20 lines. The host estimates severity and topic. Message text stays on the host.
+                  </p>
+                  <ul className="max-h-48 overflow-auto">
+                    {logs.map((entry, index) => (
+                      <li key={entry.at + ":" + index}>
+                        {new Date(entry.at).toLocaleString()} · {entry.level} · {entry.topic}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )
+              : <p>Container logs unavailable.</p>)}
             {profile && (
               <p>
                 Minimum {profile.minimum} · Recommended {profile.recommended} · Reserved for listeners{" "}

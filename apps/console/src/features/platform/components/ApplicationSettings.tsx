@@ -11,15 +11,36 @@ type Fields = typeof Managed.Type["fields"]
 /** @internal */
 export function Settings({ fields, configured }: { fields: Fields; configured: ReadonlyArray<string> }) {
   return fields.map((field) => {
-    const options = field.kind === "boolean" ? ["true", "false"] : field.choices
     const set = configured.includes(field.key)
-    const placeholder = set
-      ? "Leave blank to keep current value"
-      : field.kind === "extension-origin"
-      ? "chrome-extension://…"
-      : field.kind === "duration"
-      ? "30s"
-      : field.kind
+
+    if (field.generated) {
+      return (
+        <p key={field.key}>
+          {field.label} · {set ? "Keep the existing secret" : "Generated at installation"}
+        </p>
+      )
+    }
+
+    if (field.kind === "extension-origin") {
+      return (
+        <div key={field.key} className="grid gap-1">
+          <p>
+            {field.label} · <code className="break-all">chrome-extension://{field.extensionId}</code>
+          </p>
+          {field.key === "TIDE_EXTENSION_ORIGIN" && (
+            <p className="text-xs text-fg-muted">
+              Unpack the verified extension.zip for this release. Use Load unpacked in chrome://extensions and check the
+              ID. In Tide, open Settings, then Devices. Choose Pair the extension and enter your Tide address and
+              one-time code in the extension popup.
+            </p>
+          )}
+        </div>
+      )
+    }
+
+    const options = field.kind === "boolean" ? ["true", "false"] : field.choices
+    const placeholder = set ? "Leave blank to keep current value" : field.kind === "duration" ? "30s" : field.kind
+
     return (
       <div className="grid gap-1" key={field.key}>
         <label className="grid gap-1">
@@ -37,22 +58,12 @@ export function Settings({ fields, configured }: { fields: Fields; configured: R
                 name={field.key}
                 type={field.kind === "secret" ? "password" : field.kind === "url" ? "url" : "text"}
                 autoComplete="off"
-                pattern={field.kind === "extension-origin" ? "chrome-extension://[a-p]{32}" : undefined}
-                title={field.kind === "extension-origin"
-                  ? "Enter chrome-extension:// followed by the 32-letter extension ID"
-                  : undefined}
                 maxLength={4096}
                 required={field.required && !set}
                 placeholder={placeholder}
               />
             )}
         </label>
-        {field.kind === "extension-origin" && (
-          <p className="text-xs text-fg-muted">
-            Find the ID in chrome://extensions. Paste chrome-extension:// followed by that ID.
-            {!field.required && !set && " Skip this to leave browser pairing off. You can add it later in Settings."}
-          </p>
-        )}
         {set && !field.required && (
           <label>
             <input type="checkbox" name={"clear." + field.key} /> Clear saved value

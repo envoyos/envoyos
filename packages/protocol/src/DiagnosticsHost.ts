@@ -103,6 +103,13 @@ export const DatabaseStatus = Schema.Struct({
 const capability = Schema.Literals(["unknown", "available", "disabled", "unavailable"])
 const timestamp = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 8640000000000000 }))
 
+/** @internal */
+export const AppLog = Schema.Struct({
+  at: timestamp,
+  level: Schema.Literals(["Error", "Warning", "Info", "Other"]),
+  topic: Schema.Literals(["Migration", "Database", "Worker", "Sign-in", "Storage", "Request", "Application"])
+})
+
 /** Allowlisted process observations for the installation owner.
  * @stability unstable
  * @category diagnostics
@@ -167,6 +174,7 @@ export const DiagnosticsHost = Schema.Struct({
     limits: ResourceLimits,
     profile: Schema.optionalKey(DatabaseProfile),
     sample: Schema.optionalKey(AppSample),
+    logs: Schema.optionalKey(Schema.Array(AppLog).check(Schema.isMaxLength(20))),
     attempts: Schema.Int
   })),
   incidents: Schema.Array(Incident)

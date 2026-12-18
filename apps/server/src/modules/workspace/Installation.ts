@@ -21,7 +21,7 @@ const current = Effect.gen(function*() {
 
   const status = yield* readStatus(yield* fs.readFileString(path))
   const request = join(directory.value, "request.json")
-  const pending = yield* fs.exists(request)
+  const pending = Boolean(status.progress) || (yield* fs.exists(request))
 
   return { directory: directory.value, request, status: { ...status, pending } }
 })
@@ -36,7 +36,18 @@ export const requestInstallationChange = Effect.fnUntraced(function*(payload: ty
 
   const { status, directory, request } = control
   if (payload.action === "apply" || payload.action === "schedule") {
-    if (status.scheduled || payload.version !== status.available) return yield* new InstallationConflict()
+    if (status.scheduled || payload.version !== status.available || payload.approval !== status.approval) {
+      return yield* new InstallationConflict()
+    }
+  }
+  if (payload.action === "rollback") {
+    const prior = status.rollback
+
+    if (
+      status.scheduled || !prior?.compatible || payload.version !== prior.version || payload.approval !== prior.approval
+    ) {
+      return yield* new InstallationConflict()
+    }
   }
   if (payload.action === "cancel" && payload.version !== status.scheduled?.version) {
     return yield* new InstallationConflict()

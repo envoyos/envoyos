@@ -137,7 +137,9 @@ envoyos doctor
 envoyos app list
 ```
 
-Use the exact version from the plan without a leading v. Apply stops writes, archives PostgreSQL, restores into a fresh volume, migrates the copy and waits for healthy services. Allow downtime for the full copy. A failed migration or startup attempts to restart the previous stack and prints the unused volume ID. Remove that volume after review. Keep the archive until the update succeeds. Verify public routes and sign-in after every change.
+In Console, open **Updates**. Check the signed revision and migration count. Choose **Review update** or [schedule an update](host-health.md#schedule-the-platform-update). If the signed build changes, check again and review the new build. Console shows the current step while Core is reachable. Reload after downtime to see the result.
+
+For the CLI, use the exact version from the plan without a leading v. Apply stops writes, archives PostgreSQL, restores into a fresh volume, migrates the copy and waits for healthy services. Allow downtime for the full copy. A failed migration or startup attempts to restart the previous stack and prints the unused volume ID. Remove that volume after review. Keep the archive until the update succeeds. Verify public routes and sign-in after every change.
 
 Use [Console → Applications](applications.md#install-from-console) for signed apps. The agent has administrative access through the local Docker socket. Save a fresh kit and snapshot after app changes. Review the publisher, grants, DNS and TLS for each app.
 
@@ -148,10 +150,10 @@ To opt into automatic maintenance, set `OS_UPDATE_MODE=auto` in `.env` and run `
 Pause scheduled checks and apply notify mode before recovery. Back up each independent app separately. Keep a private encrypted off-host copy of the installation directory including its secrets, backups and signed releases. Back up object storage separately with versioning. Never share this directory or commit it.
 
 - `envoyos backup` stops the stack briefly and verifies a local PostgreSQL cluster archive. Save the printed backup ID. This excludes files in object storage.
-- `envoyos rollback` switches to the previous release using current records only when migration histories match.
+- Choose **Review rollback** in **Updates** or run `envoyos rollback`. Cancel any scheduled update first. Rollback keeps current records and requires identical migration histories and compatible apps. Automatic updates skip the version you rolled back. The host tags the previous Core images locally until the next update attempt. Avoid pruning unused images during that time.
 - `envoyos restore "$BACKUP_ID" --confirm` replaces the current database with the selected snapshot and its matching release. Later writes will be absent. Restore the corresponding object versions separately. Test this on an isolated host before relying on it.
 
-Check `envoyos doctor`, sign in and read representative files. Previous volumes consume disk until you remove them. Check volume IDs in `state.json` and verify off-host recovery before retiring any copy. If the host crashed with an `.operation` lock, check for running jobs and reconcile the active containers against `state.json` before removing the stale lock.
+Check `envoyos doctor`, sign in and read representative files. Previous volumes consume disk until you remove them. Check volume IDs in `state.json` and verify off-host recovery before retiring any copy. After an interrupted Core update, restore or rollback, the next `envoyos service` run reclaims the dead process lock and restarts the release and volume in `state.json`. It skips the interrupted migration. Check **Updates** and review the logs before retrying. If startup still fails, verify the recorded images and volume before attempting recovery.
 
 ## Separate landing page
 

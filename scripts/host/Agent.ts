@@ -11,16 +11,17 @@ import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { pendingDomain } from "@envoyos/protocol/Domains"
 import { UpdateRequest } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Clock, Config, ConfigProvider, Effect, FileSystem, Schedule, Schema } from "effect"
+import { Clock, Config, ConfigProvider, Effect, FileSystem, Schedule, Schema, Semaphore } from "effect"
 
 import { docker, operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
+import { catalog } from "./AppReview.ts"
 import { expireKit, runKit } from "./BrowserKit.ts"
 import { diagnostics, setResources } from "./DiagnosticsHost.ts"
 import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
 import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
 import { invalidateKit, kitStatus } from "./Kit.ts"
-import { catalog, inspectManaged, perform } from "./ManagedApps.ts"
+import { inspectManaged, perform } from "./ManagedApps.ts"
 import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
 import { verifyRecoveredApp } from "./RecoveredApp.ts"
 import { blockRestore, restoreReceipts } from "./RestoreState.ts"
@@ -57,7 +58,8 @@ const initial = Effect.gen(function*() {
     (state.updates?.platform && state.updates.platform !== platformVersion)
   ) yield* invalidateKit
 
-  const publish = Effect.fnUntraced(function*(receipt?: typeof Receipt.Type) {
+  const statusLock = Semaphore.makeUnsafe(1)
+  const publish = (receipt?: typeof Receipt.Type) => statusLock.withPermits(1)(Effect.gen(function*() {
     const at = yield* Clock.currentTimeMillis
     const history = receipt
       ? [receipt, ...state.history.filter((row) => row.id !== receipt.id)].slice(0, 100)
@@ -65,7 +67,7 @@ const initial = Effect.gen(function*() {
     state = { ...state, at, history, catalog: apps }
     yield* fs.writeFileString(status + ".tmp", JSON.stringify(state), { mode: 0o644 })
     yield* fs.rename(status + ".tmp", status)
-  })
+  }))
   const refresh = Effect.gen(function*() {
     yield* recoverDomain(project)
     yield* recoverProviders(project)
@@ -146,6 +148,7 @@ const initial = Effect.gen(function*() {
       // Rejecting a replacement descriptor must not leave the previous approval on screen.
       if (request.action === "review") state = { ...state, review: null }
       yield* progress("Checking the installation")
+      yield* publish().pipe(Effect.repeat(Schedule.spaced("15 seconds")), Effect.forkScoped)
       const slug = request.action === "apply" ? state.review?.slug : "slug" in request ? request.slug : undefined
       if (
         slug && request.action !== "repairRestore" && request.action !== "restore" && request.action !== "export" &&
@@ -184,14 +187,11 @@ const initial = Effect.gen(function*() {
         )
 
         const backup = yield* host.backup
-        yield* Effect.scoped(Effect.gen(function*() {
-          yield* publish().pipe(Effect.repeat(Schedule.spaced("15 seconds")), Effect.forkScoped)
-          yield* docker(["exec", backup, "sh", "/maintenance/backup.sh", step]).pipe(
-            Effect.mapError(() =>
-              "Backup operation failed or another operation is running. Check the latest report and retry."
-            )
+        yield* docker(["exec", backup, "sh", "/maintenance/backup.sh", step]).pipe(
+          Effect.mapError(() =>
+            "Backup operation failed or another operation is running. Check the latest report and retry."
           )
-        }))
+        )
         return
       }
 
@@ -231,9 +231,10 @@ const initial = Effect.gen(function*() {
           return progress("Application recovery · " + current.stage)
         })
       }
+      if (request.action === "apply") yield* progress("Verifying the release, resources and HTTPS route")
       const review = yield* perform(instrumented, request, state, !!previous)
       state = { ...state, review }
-    }).pipe(Effect.result)
+    }).pipe(Effect.scoped, Effect.result)
     const failed = result._tag === "Failure"
     if (failed && (request.action === "restore" || request.action === "repairRestore")) {
       yield* blockRestore(project, request.id, request.action === "restore" ? id : request.ticket, now)

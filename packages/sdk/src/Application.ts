@@ -101,7 +101,8 @@ export const Desktop = Schema.Struct({
 })
 
 /**
- * An application-owned environment field shown during installation.
+ * An application-owned environment field. Managed installs derive extension origins
+ * from the signed Chromium ID and create generated secrets once per installation.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -111,6 +112,8 @@ export const Setting = Schema.Struct({
   label: displayName,
   kind: Schema.Literals(["text", "secret", "url", "boolean", "number", "select", "extension-origin", "duration"]),
   required: Schema.Boolean,
+  extensionId: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-p]{32}$/))),
+  generated: Schema.optionalKey(Schema.Literal(true)),
   choices: Schema.optionalKey(Schema.Array(displayName).check(Schema.isMinLength(1), Schema.isMaxLength(32)))
 })
 
@@ -223,7 +226,10 @@ export const Manifest = Schema.Struct({
         if (new Set(settings.map((field) => field.key)).size !== settings.length) return "Duplicate setting"
         for (const field of settings) {
           if (field.choices && new Set(field.choices).size !== field.choices.length) return "Duplicate setting choice"
-          if (!field.key.startsWith(prefix) || (field.kind === "select") !== !!field.choices) {
+          if (
+            !field.key.startsWith(prefix) || (field.kind === "select") !== !!field.choices ||
+            (field.kind === "extension-origin") !== !!field.extensionId || (field.generated && field.kind !== "secret")
+          ) {
             return "Invalid app setting"
           }
         }

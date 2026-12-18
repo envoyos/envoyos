@@ -158,7 +158,7 @@ export const certificates = Effect.fnUntraced(
 export const extendCertificates = Effect.fnUntraced(
   function*(host: OperatorHost, apps: ReadonlyArray<{ origin: string }>) {
     const address = yield* currentAddress
-    if (address.transport !== "managed" || address.target === "existing") return
+    if (address.transport !== "managed" || address.domain === "workspace.localhost") return
     const names = apps.map((app) => managedLabel(host.domain, app.origin))
     yield* certificates(host, names.filter((label) => label !== undefined), address)
   }

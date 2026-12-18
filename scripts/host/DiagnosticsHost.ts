@@ -5,11 +5,9 @@
  */
 import type { Agent } from "@envoyos/protocol/Agent"
 import {
-  AppSample,
   Capacity,
   ConnectionBudget,
   DatabaseStatus,
-  diagnosis,
   type DiagnosticsHost,
   Incident,
   type ResourceLimits,
@@ -17,7 +15,8 @@ import {
 } from "@envoyos/protocol/DiagnosticsHost"
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
-import { checkOrigin, composeFile, type Deployment, poolProblem, resourceLimits } from "./AppCompose.ts"
+import { checkOrigin, composeFile, poolProblem, resourceLimits } from "./AppCompose.ts"
+import { inspectApp } from "./AppDiagnostics.ts"
 import { databaseName, docker, type OperatorHost, updateConnections } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { container } from "./AppRoutes.ts"
@@ -25,13 +24,12 @@ import { start } from "./AppStartup.ts"
 import { active, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
 import { write } from "./Installation.ts"
+import { directory } from "./PointRecords.ts"
 
 type Limits = typeof ResourceLimits.Type
 type Snapshot = typeof DiagnosticsHost.Type
 type Episode = typeof Incident.Type
 type Managed = typeof Agent.Type["managed"]
-
-const directory = (host: OperatorHost, id: string) => "state/applications/" + host.project + "/" + id
 
 const capacity = Effect.fnUntraced(function*(postgres: string) {
   const output = yield* docker([
@@ -59,12 +57,49 @@ export function shortage(host: typeof Capacity.Type, next: Limits, existingMiB: 
 }
 
 /** @internal */
-export const capacityCheck = Effect.fnUntraced(function*(host: OperatorHost, id: string) {
+export function deploymentSpace(databaseBytes: number) {
+  // Keep room for a closed point and its verified replacement, including WAL for both copies.
+  return Math.max(1024, Math.ceil(3 * databaseBytes / 1048576) + 64)
+}
+
+/** @internal */
+export const capacityCheck = Effect.fnUntraced(function*(host: OperatorHost, id: string, site = false) {
   const path = directory(host, id)
-  const limits = yield* resourceLimits(path)
   const current = yield* active(path)
-  const problem = shortage(yield* capacity(yield* host.postgres), limits, current ? limits.memoryMiB : 0)
-  if (problem) return yield* Effect.fail(problem)
+  const postgres = yield* host.postgres
+  const resources = yield* capacity(postgres)
+
+  if (!site) {
+    const limits = yield* resourceLimits(path)
+    const running = current && (yield* Effect.isSuccess(container(current.app)))
+    const problem = shortage(resources, limits, running ? limits.memoryMiB : 0)
+    if (problem) return yield* Effect.fail(problem)
+  }
+
+  const bytes = current && !site ?
+    Number(
+      yield* docker([
+        "exec",
+        postgres,
+        "psql",
+        "-XwAt",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-c",
+        "SELECT pg_database_size('" + databaseName(id) + "')"
+      ])
+    ) :
+    0
+  if (!Number.isSafeInteger(bytes) || bytes < 0) return yield* Effect.fail("Cannot measure the application database.")
+
+  const requiredDiskMiB = deploymentSpace(bytes)
+  if (resources.freeDiskMiB < requiredDiskMiB) {
+    return yield* Effect.fail("The PostgreSQL volume needs " + requiredDiskMiB + " MiB free for safe deployment.")
+  }
+
+  return { requiredDiskMiB, freeDiskMiB: resources.freeDiskMiB }
 })
 
 const equalLimits = (a: Limits, b: Limits) =>
@@ -121,35 +156,6 @@ export const setResources = Effect.fn("Agent.setResources")(
       Effect.tapError(() => updateConnections(postgres, id, previous.connections).pipe(Effect.andThen(apply(previous))))
     )
   }
-)
-
-const Attempts = Schema.Struct({ count: Schema.Int, next: Schema.Int })
-const attempts = Effect.fnUntraced(function*(path: string) {
-  const fs = yield* FileSystem.FileSystem
-  return (yield* fs.exists(path))
-    ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Attempts))(yield* fs.readFileString(path))
-    : { count: 0, next: 0 }
-})
-
-/** @internal */
-export const restartStopped = Effect.fn("Agent.restartStopped")(
-  function*(host: OperatorHost, dir: string, app: Deployment) {
-    const file = directory(host, app.id) + "/restarts.json"
-    const prior = yield* attempts(file)
-    const now = yield* Clock.currentTimeMillis
-    if (prior.next > now || prior.count >= 3) return false
-    yield* write(file, { count: prior.count + 1, next: now + 60000 * 2 ** prior.count })
-    return yield* Effect.isSuccess(start(host, dir, app))
-  }
-)
-
-const readSample = Effect.fnUntraced(
-  function*(app: Deployment) {
-    const raw = yield* docker(["exec", yield* container(app), "head", "-c", "4096", "/tmp/envoyos-health"])
-    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(AppSample))(raw)
-  },
-  Effect.timeout("3 seconds"),
-  Effect.orElseSucceed(() => undefined)
 )
 
 // Client backends include blocked queries. Clients queued in the app pool have no backend yet.
@@ -299,7 +305,6 @@ const alerts = Effect.fnUntraced(function*(host: OperatorHost, issues: ReadonlyM
 
 /** @internal */
 export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: OperatorHost, managed: Managed) {
-  const fs = yield* FileSystem.FileSystem
   const postgres = yield* host.postgres
   const [usage, containers, budget] = yield* Effect.all([
     capacity(postgres),
@@ -332,49 +337,18 @@ export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: Operat
       issues.set("health." + row.service, row.service + " failed its container health check.")
     }
   }
+
   for (const app of managed) {
     if (app.static) continue
-    const path = directory(host, app.id)
-    const file = path + "/restarts.json"
-    const retry = yield* attempts(file)
-    const current = yield* active(path)
-    const profile = current?.app.database
-    const limits = yield* resourceLimits(path, profile)
-    const sample = current && app.running ? yield* readSample(current.app) : undefined
-    const now = yield* Clock.currentTimeMillis
-    const reason = diagnosis(sample, now)
+
     yield* collect(databaseName(app.id), app.slug)
-    if (app.status === "active" && !(yield* fs.exists(path + "/stopped"))) {
-      if (!app.running) {
-        issues.set(
-          "app." + app.slug,
-          app.slug +
-            (retry.count >= 3
-              ? " exhausted automatic restarts. Check logs and repair."
-              : " stopped unexpectedly. Automatic restart pending.")
-        )
-      } else if (reason) {
-        issues.set("app." + app.slug, app.slug + " · " + reason)
-      } else if (!app.healthy) {
-        issues.set(
-          "app." + app.slug,
-          app.slug + " is running but its public health check failed. Check routes and logs."
-        )
-      } else if (retry.count > 0 && now >= retry.next) yield* fs.remove(file, { force: true })
-      if (app.running && sample && !reason) {
-        if (sample.worker === "stopped" || sample.worker === "unavailable") {
-          issues.set("worker." + app.slug, app.slug + " worker unavailable. Check its credential and grants.")
-        }
-        if (sample.issuer === "unavailable") {
-          issues.set("issuer." + app.slug, app.slug + " issuer unavailable. Check Core and DNS.")
-        }
-      }
-      if (parseFloat(app.cpu) >= limits.cpu * 90) {
-        issues.set("cpu." + app.slug, app.slug + " is near its CPU limit. Inspect jobs and request traces.")
-      }
+    const result = yield* Effect.result(inspectApp(host, app, issues))
+    if (result._tag === "Success") apps.push(result.success)
+    else {
+      issues.set("app." + app.slug, app.slug + " diagnostics unavailable. Check its deployment and resource limits.")
     }
-    apps.push({ id: app.id, limits, attempts: retry.count, ...profile ? { profile } : {}, ...sample ? { sample } : {} })
   }
+
   for (const row of databases) {
     const key = row.workload + "." + row.name
     if (row.limit !== null && row.limit > 0 && row.runtimeActive >= row.limit * 0.9) {

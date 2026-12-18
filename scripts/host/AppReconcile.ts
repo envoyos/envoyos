@@ -18,13 +18,18 @@ export const reconcile = Effect.fn("Applications.reconcile")(function*(host: Ope
   yield* Effect.forEach(
     rows,
     Effect.fnUntraced(function*(row) {
-      if (row.pending) return
+      if (row.pending || row.restoring) return
       const path = root(host) + "/" + row.id
       yield* recover(host, row)
       const current = (yield* active(path)) ?? (row.status === "removed" ? yield* active(path, "pending") : undefined)
       if (!current) return
+      if (row.status === "active" && (yield* fs.exists(path + "/stopped"))) {
+        if (current.app.static) yield* route(host, current.app, false)
+        return
+      }
+
       if (current.app.static) {
-        yield* route(host, current.app, row.status === "active" && !(yield* fs.exists(path + "/stopped")))
+        yield* route(host, current.app, row.status === "active")
       } else if (!current.app.manual) {
         const marker = path + "/observed"
         const postgres = row.status === "active" ? yield* host.postgres : ""

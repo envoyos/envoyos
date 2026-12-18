@@ -6,12 +6,12 @@
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
-import { and, desc, eq, inArray, isNull, or, sum } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, notExists, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { type Access, event } from "./Contract.ts"
 import { liveObject, lockQuota, usage } from "./uploads/Quota.ts"
-import { blobs, objects } from "./uploads/Schema.ts"
+import { blobs, collections, objects, processingJobs, quotas, uploads } from "./uploads/Schema.ts"
 
 type Scope = Pick<Access, "app" | "owner">
 const live = ({ app, owner }: Scope, now: number) =>
@@ -176,3 +176,33 @@ export const mutate = Effect.fnUntraced(
     }))
   }
 )
+
+/**
+ * Retire one owner's files and uploads in the installation purge transaction.
+ * Reconciliation handles provider cleanup after retention and backup checks.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const retireStorage = Effect.fnUntraced(function*(tx: Transaction, { app, owner }: Scope, now: number) {
+  // Acquire the same row lock as an upload before releasing the allocation.
+  yield* tx.delete(quotas).where(and(eq(quotas.app, app), eq(quotas.owner, owner)))
+
+  yield* tx.update(uploads).set({ state: "aborted" }).where(
+    and(eq(uploads.app, app), eq(uploads.owner, owner), eq(uploads.state, "pending"))
+  )
+  yield* tx.update(objects).set({ deletedAt: now }).where(
+    and(eq(objects.app, app), eq(objects.owner, owner), isNull(objects.deletedAt))
+  )
+
+  const references = tx.select({ id: objects.id }).from(objects).where(
+    and(eq(objects.blobId, blobs.id), isNull(objects.deletedAt))
+  )
+  yield* tx.update(blobs).set({ deletedAt: now }).where(
+    and(eq(blobs.app, app), eq(blobs.owner, owner), isNull(blobs.deletedAt), notExists(references))
+  )
+
+  yield* tx.delete(processingJobs).where(and(eq(processingJobs.app, app), eq(processingJobs.owner, owner)))
+  yield* tx.delete(collections).where(and(eq(collections.app, app), eq(collections.owner, owner)))
+})

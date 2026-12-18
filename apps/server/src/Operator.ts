@@ -39,6 +39,7 @@ import * as AI from "@envoyos/protocol/AI"
 import { HostAlert } from "@envoyos/protocol/DiagnosticsHost"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { pendingRemoval } from "@envoyos/search/External"
+import { retireStorage } from "@envoyos/storage/Objects"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { JobError, jobs } from "@envoyos/workflows/Jobs"
 import * as Machines from "@envoyos/workflows/Machines"
@@ -379,7 +380,9 @@ Command.make("operator").pipe(
         }))
       }
       const config = yield* serverConfig
-      yield* withCall((call) => deployApplication(call, config.domain + config.suffix, request, pendingRemoval))
+      yield* withCall((call) =>
+        deployApplication(call, config.domain + config.suffix, request, pendingRemoval, retireStorage)
+      )
     })),
     ...telemetryCommands(asOwner),
     processing(withPrincipal),

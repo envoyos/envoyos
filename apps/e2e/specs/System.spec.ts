@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test"
+import { generateKeyPairSync, sign } from "node:crypto"
 
 import { origins } from "../fixtures/Origins.ts"
+import { toolsJourney } from "../fixtures/Tools.ts"
 
 const home = origins.api.replace("api.", "")
 const kit = origins.api.replace("api.", "ui.")
@@ -598,16 +600,16 @@ test("Console limits Google grants to the selected file's permissions", async ({
   await select("Target type", "file")
   await dialog.getByRole("button", { name: "Discover" }).click()
   await select("Target", "Notes")
-  await dialog.getByText("Rename file").click()
-  const edit = dialog.getByRole("checkbox", { name: /Rename file/ })
+  await dialog.getByText("Rename the selected file").click()
+  const edit = dialog.getByRole("checkbox", { name: /Rename the selected file/ })
   await expect(edit).toBeChecked()
   await select("Target", "Report")
   await expect(edit).toHaveCount(0)
-  await expect(dialog.getByText("Read file metadata")).toBeVisible()
+  await expect(dialog.getByText("Read metadata for the bound file")).toBeVisible()
   await select("Target", "Notes")
   await expect(edit).not.toBeChecked()
 
-  await dialog.getByText("Read file metadata").click()
+  await dialog.getByText("Read metadata for the bound file").click()
   await dialog.getByRole("switch", { name: "Set expiration" }).click()
   await dialog.getByRole("button", { name: "Choose expiration date" }).click()
   await page.keyboard.press("ArrowRight")
@@ -903,7 +905,7 @@ test("MCP preview requires explicit consent and allows revocation", async ({ pag
   const reports = setup.getByText(/Includes reports and a summary prompt/)
   await expect(tide.getByRole("checkbox")).toHaveCount(0)
   await setup.getByRole("button", { name: "Select all", exact: true }).click()
-  await expect(setup.getByText("38 selected", { exact: true })).toBeVisible()
+  await expect(setup.getByText("39 selected", { exact: true })).toBeVisible()
   await expect(setup.locator("header").getByText("14 write tools")).toBeVisible()
   await expect(reports).toBeVisible()
   await setup.getByRole("button", { name: "Clear all" }).click()
@@ -970,7 +972,7 @@ test("Console applies reviewed permissions immediately and respects operator loc
   await expect(dialog).toContainText("notifications.send")
   await dialog.getByRole("button", { name: "Update permissions" }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByText("5 granted")).toBeVisible()
+  await expect(page.getByRole("switch", { name: "notifications.send" })).toBeChecked()
   await check.click()
   await dialog.getByRole("button", { name: "Check access" }).click()
   await expect(dialog.getByRole("status")).toContainText(/allow/i)
@@ -1290,7 +1292,36 @@ test("Console saves reviewed tool calls and pauses a workflow without live reque
   await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible()
   await page.goto(origin + "/integrations?preview")
   await page.getByText("Tool releases", { exact: false }).first().click()
-  await expect(page.getByLabel("Signed release (JSON)")).toBeVisible()
+  const field = page.getByLabel("Signed release (JSON)")
+  const host = "https://api.github.com"
+  const descriptor = JSON.stringify({
+    id: "notes",
+    profile: "tools",
+    version: 1,
+    format: "openapi",
+    host,
+    document: {
+      openapi: "3.1.0",
+      servers: [{ url: host }],
+      paths: { "/issues": { get: { operationId: "listIssues" } } }
+    },
+    tools: [{ name: "issues", from: "listIssues", operation: "github.issues.list" }]
+  })
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519")
+  const signed = {
+    descriptor,
+    publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
+    signature: sign(null, Buffer.from("envoyos.app.v1\0" + descriptor), privateKey).toString("base64url")
+  }
+  const stage = page.getByRole("button", { name: "Import for review" })
+  await field.fill(JSON.stringify({ ...signed, descriptor: descriptor + " " }))
+  await stage.click()
+  await expect(page.getByRole("alert").filter({ hasText: /signature/ })).toBeVisible()
+  await field.fill(JSON.stringify(signed))
+  await stage.click()
+  const release = page.locator("article").filter({ hasText: "notes v1" })
+  await release.getByRole("button", { name: "Activate release" }).click()
+  await expect(release).toContainText("Active")
   expect(live).toEqual([])
 })
 
@@ -1308,4 +1339,42 @@ test("Console reviews a signed account request against a saved account", async (
   await dialog.getByRole("button", { name: "Save access" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Unlink" })).toBeVisible()
+})
+
+test("Console imports OpenAPI and rehearses scoped reads and writes locally", async ({ page, baseURL }) => {
+  const origin = baseURL ?? origins.api.replace("api.", "console.")
+  const live: Array<string> = []
+  page.on("request", (request) => {
+    if (
+      request.url().includes("library.example.com") ||
+      request.url().includes("/system/") && request.resourceType() === "fetch"
+    ) live.push(request.url())
+  })
+  await toolsJourney(page, origin, true)
+  const back = page.getByRole("button", { name: "Back", exact: true })
+  await back.click()
+  await page.getByRole("button", { name: "New workflow" }).click()
+  const dialog = page.getByRole("dialog", { name: "Save workflow" })
+  await dialog.getByLabel("Workflow name").fill("Book review")
+  for (const operation of [/add.?book/i, /search.?books/i]) {
+    await dialog.getByRole("combobox", { name: "Add a step" }).click()
+    await page.getByRole("option", { name: operation }).click()
+  }
+  await dialog.getByRole("checkbox").click()
+  await dialog.getByRole("button", { name: "Save workflow" }).click()
+  await page.getByText("Book review", { exact: true }).click()
+  const flow = page.locator("details").filter({ hasText: "Book review" })
+  await flow.getByRole("button", { name: "Run now" }).click()
+  await expect(flow).toContainText("Pending")
+  await expect(flow.locator("code")).toHaveCount(1)
+  await page.getByText("Book review", { exact: true }).click()
+  const pending = page.getByRole("row").filter({ hasText: "Pending" }).filter({ hasText: "workflow" })
+  await pending.getByRole("link", { name: /add.?book/i }).click()
+  await page.getByRole("button", { name: "Inspect request" }).click()
+  await page.getByRole("button", { name: "Approve", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0)
+  await back.click()
+  await expect(flow.locator("summary")).toContainText("Completed")
+  await expect(flow.locator("code")).toHaveCount(2)
+  expect(live).toEqual([])
 })

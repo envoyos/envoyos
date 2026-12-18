@@ -125,7 +125,14 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       return
     }
     if (action === "discoverTargets") {
-      const provider = fixtures.accounts.find((account) => account.id === row.id)?.provider
+      const account = fixtures.accounts.find((item) => item.id === row.id)
+      const provider = account?.provider
+      if (provider === "openapi" && account) {
+        return {
+          targets: [{ id: account.origin, label: account.origin, allowedOperations: account.allowedOperations }],
+          next: null
+        }
+      }
       if (provider === "google" && row.kind === "file") return { targets: files, next: null }
       return { targets: [{ id: row.kind === "account" ? "me" : "12345678", label: "Personal workspace" }], next: null }
     }
@@ -145,6 +152,8 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       )
       const grant = {
         ...row,
+        ...(row.kind === "server" &&
+          { allowedOperations: fixtures.accounts.find((item) => item.id === row.connection)?.allowedOperations }),
         ...(row.kind === "file" && {
           allowedOperations: files.find((file) => file.id === row.target)?.allowedOperations
         }),
@@ -157,39 +166,6 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
         provider: fixtures.accounts.find((item) => item.id === row.connection)?.provider
       }
       fixtures.bindings = [grant, ...fixtures.bindings.filter((item) => item !== current)]
-      return
-    }
-    if (action === "runTool" || action === "resumeTool") {
-      return { receipt: { state: "completed", id: crypto.randomUUID() }, data: { preview: true }, next: null }
-    }
-    if (action === "previewOperation") {
-      const grant = fixtures.bindings.find((item) => item.id === row.binding)
-      return {
-        provider: grant?.provider,
-        target: grant?.target,
-        operation: row.operation,
-        inputFields: Object.keys(row.input ?? {}),
-        approval: fixtures.integrations.find((item) => item.name === row.operation)?.approval,
-        dailyRemaining: Schema.is(Schema.Struct({ dailyCalls: Schema.Int }))(grant?.policy)
-          ? grant.policy.dailyCalls
-          : null
-      }
-    }
-    if (action === "reviewOperation") {
-      return {
-        receipt: row,
-        request: { input: { title: "Fix upload progress", body: "Show pending uploads while offline." } }
-      }
-    }
-    if (action === "decideOperation") {
-      fixtures.executions = fixtures.executions.map((item) =>
-        item.id === row.id
-          ? {
-            ...item,
-            state: row.action === "reject" ? "rejected" : row.action === "confirmed" ? "completed" : "approved"
-          }
-          : item
-      )
       return
     }
     if (action === "addWebhook") {

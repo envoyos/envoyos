@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
 import { toolPreview } from "./world/toolPreview.ts"
 
 import { metricCharts } from "../features/observability/model/metrics.ts"
@@ -24,15 +25,24 @@ export function preview(scenario: string) {
 
   const delay = Effect.delay(300)
   const actions = previewActions(world)
-  const tools = toolPreview()
+  const pages = ["accounts", "bindings", "integrations", "executions"]
+  const empty = scenario === "empty"
+  if (empty) {
+    fixtures.accounts = []
+    fixtures.bindings = []
+    fixtures.executions = []
+  }
+  const tools = toolPreview(fixtures, empty)
+  const revision = Atom.make(0).pipe(Atom.keepAlive)
   return bind("preview", "local", {
-    list: (view) =>
-      (scenario === "loading"
+    list: (view, get) => {
+      if (pages.includes(view.page)) get(revision)
+      return (scenario === "loading"
         ? Effect.never
         : scenario === "error" || scenario === "offline"
         ? Effect.fail(scenario)
         : Effect.sync(() => {
-          if (scenario === "empty") {
+          if (empty && !pages.includes(view.page)) {
             return view.page === "automations" ? [{ apps: [], definitions: [], recent: [] }] : []
           }
           if (view.page === "inbox" && view.inbox) {
@@ -41,6 +51,7 @@ export function preview(scenario: string) {
             return view.inbox === "count" ? [{ count: unread.length }] : unread.slice(0, pageSizes.inbox)
           }
           const items = [...records(view)]
+          if (view.page === "accounts") return items.map((item) => ({ ...item, environment: "production" }))
           if (view.page === "errors") {
             return [
               ...(view.app ? [] : items),
@@ -88,7 +99,8 @@ export function preview(scenario: string) {
               faults: []
             }
           }, ...metricCharts(traces, logs)]
-        })).pipe(delay),
+        })).pipe(delay)
+    },
     detail: ({ page, id, journalGeneration }) =>
       Effect.sync(() => {
         if (page === "agents") {
@@ -216,6 +228,26 @@ export function preview(scenario: string) {
     settingsPreview: previewHostSettings(),
     toolPreview: tools,
     write: (action) => (input, get) =>
-      tools.change(action, input.row, input.value, get) ?? actions(action)(input).pipe(delay)
+      (tools.change(action, input.row, input.value, get) ?? actions(action)(input)).pipe(
+        delay,
+        Effect.tap(() => Effect.sync(() => {
+          if (
+            [
+              "assignBinding",
+              "importOpenApi",
+              "saveToken",
+              "connectPosthog",
+              "connectGoogle",
+              "connectWorkspace",
+              "disconnect",
+              "unbind",
+              "runTool",
+              "resumeTool",
+              "decideOperation",
+              "controlFlow"
+            ].includes(action)
+          ) get.set(revision, get(revision) + 1)
+        }))
+      )
   })
 }

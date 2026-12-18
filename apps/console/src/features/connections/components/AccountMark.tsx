@@ -3,11 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { LayoutGridIcon, MailIcon } from "@envoyos/ui/icons"
+import { GlobeIcon, LayoutGridIcon, MailIcon } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 
 /** @internal */
 export function AccountMark({ provider }: { provider: string }) {
+  if (provider === "openapi") return <GlobeIcon size={16} />
   if (provider === "workspace") return <LayoutGridIcon size={16} />
   if (provider === "resend") return <MailIcon size={16} />
 

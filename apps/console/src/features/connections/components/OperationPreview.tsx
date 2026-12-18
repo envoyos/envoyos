@@ -58,7 +58,7 @@ export function OperationPreview({ binding }: { binding: Entry }) {
             setStarted(false)
           }}
         />
-        {!operator.preview && operation && (
+        {operation && (
           <ToolFields
             key={operation}
             name={operation}

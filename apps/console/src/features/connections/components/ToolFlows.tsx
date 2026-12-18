@@ -28,7 +28,7 @@ import { flowInput, flows } from "../atoms/connections.ts"
 
 function InputReview({ id }: { id: string }) {
   const { operator } = useScreen()
-  const input = useAtomValue(operator.toolPreview?.input ?? flowInput(id))
+  const input = useAtomValue(operator.toolPreview?.input(id) ?? flowInput(id))
   if (input._tag !== "Success") {
     return (
       <p role="status">

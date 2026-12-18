@@ -2,7 +2,7 @@
 
 Use an account binding to let an app call specific [provider operations](providers.md). To grant an app, agent or MCP client access to selected EnvoyOS operations, use a [workspace connection](../intelligence/README.md#delegate-tools).
 
-A **connection** holds one encrypted credential and the identity verified by its provider. A **binding** gives an app a named slot for one account, target and environment. Each **grant** permits one operation on that binding. Labels can repeat. Save the binding ID and revision with queued work.
+A **connection** identifies a provider account or a reviewed API server. Core keeps any credential in the vault. A **binding** gives an app a named slot for one account, target and environment. Each **grant** permits one operation on that binding. Labels can repeat. Save the binding ID and revision with queued work.
 
 This follows [Executor's account model](https://executor.sh/docs/concepts/providers-and-accounts). Apps call approved operations. Core builds each request from a built-in provider or an OpenAPI route selected by the owner. Apps cannot supply an arbitrary authenticated URL or read the credential.
 
@@ -15,7 +15,7 @@ Open `/docs` on the central API host. Use a system owner session, recent passwor
 1. Search `GET /system/integrations/operations?q=calendar`. Inspect `GET /system/integrations/operations/google.calendar.events.list` for input and output schemas.
 2. Connect the account. Use the provider instructions below. Verify the returned identity in `GET /system/connections`.
 3. POST `{"kind":"calendar"}` to `/system/connections/:id/targets`. Follow `next` using the `cursor` field. Choose an ID from this account.
-4. POST to `/system/bindings`. Supply the registered app ID, slot name, environment, connection ID, target kind, target ID and operation names. Include the current revision to replace a slot.
+4. POST to `/system/bindings`. Supply the registered app ID, slot name, environment from the account list, connection ID, target kind, target ID and operation names. Include the current revision to replace a slot.
 
 ```json
 {
@@ -150,6 +150,10 @@ Choose manual runs, an interval, or an event. The API also accepts a zoned cron 
 Core coalesces missed scheduled occurrences into a single run. Pausing skips new triggers and holds queued work. Each step checks its original binding and needs a separate decision for a write. Approve in execution history within 15 minutes. A failure ends that run. Choose whether to pause future runs or wait for the next trigger. An uncertain outcome always pauses the workflow. Check the provider before starting a new run. Deleting a workflow removes its schedule, sealed inputs and run list. Execution receipts remain in history.
 
 ## Import an OpenAPI account
+
+In Console, open **Tools → Import OpenAPI** or choose **OpenAPI** in **Connect account**. Paste JSON or YAML. Console uses the first server unless you enter a different base URL. Verify the destination and select the operations you trust. Expand **Skipped** to see why an operation is unavailable. Add a key only if the selected operations need one.
+
+Choose **Grant app access**. Pick an app, name the slot and discover the server target. Console reads the environment from the server. Select the operations this app needs and save. Under **Run a connected tool**, select the slot, open **Preview request** and check the input before running it.
 
 A recently verified owner can POST JSON to `/system/connections/openapi` with `document` (an OpenAPI object), `server` (a public HTTPS URL including the base path), `label`, `namespace` and `selected` (operation IDs). Supply `key` separately for bearer or header API key authentication. Never put credentials in the document. Use a unique lowercase namespace for each connected account.
 

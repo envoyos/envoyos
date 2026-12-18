@@ -28,6 +28,7 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
   const deny = useMutation(operator.command("denySetup"))
   const [connect, setConnect] = useState<{ item: typeof Requirement.Type; current?: Entry }>()
   const [choose, setChoose] = useState(false)
+  const [imported, setImported] = useState<string>()
   const [ticket, setTicket] = useState(new URLSearchParams(location.hash.slice(1)).get("setup"))
   const setup = request.result._tag === "Success" && Schema.is(Setup)(request.result.value)
     ? request.result.value
@@ -37,7 +38,8 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
   const rows = result._tag === "Success" ? result.value.filter((row) => row.app === app.id) : []
   const saved = accounts._tag === "Success" ? accounts.value : []
 
-  function start(slot?: string) {
+  function start(slot?: string, account?: string) {
+    setImported(account)
     setChoose(true)
     request.submit({
       row: { app: app.id, ...slot ? { slot } : { status: ticket } },
@@ -129,6 +131,7 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
       {connect && (
         <AccountDialog
           requirement={connect.item}
+          grantImported={(account) => start(connect.item.slot, account)}
           {...connect.current && { current: connect.current }}
           close={() => {
             setConnect(undefined)
@@ -139,6 +142,7 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
       {choose && !request.result.waiting && item && setup?.state === "pending" && (
         <BindingDialog
           request={{ rows, app: app.id, id: setup.id, requirement: item }}
+          {...imported && { initialAccount: imported }}
           {...!item.multiple && { current: rows.find((row) => row.slot === item.slot) }}
           close={(saved) => {
             setChoose(false)

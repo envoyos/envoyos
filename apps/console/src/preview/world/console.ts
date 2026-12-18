@@ -4,6 +4,7 @@ import { type Entry, pageSizes, type View } from "../../lib/records.ts"
 import { automationWorld } from "./automations.ts"
 import { previewInstallations } from "./installed.ts"
 import { tideContent, tideTools } from "./tideTools.ts"
+import { operations } from "./toolRuns.ts"
 import { traceSpans } from "./traceSpans.ts"
 
 /**
@@ -518,7 +519,7 @@ export function createWorld(scenario: string) {
         app: "tide",
         provider: "google",
         id: "cbd25218-28e0-496d-9ba2-f532a8afc240",
-        connection: "cbd25218-28e0-496d-9ba2-f532a8afc250",
+        connection: "cbd25218-28e0-496d-9ba2-f532a8afc255",
         active: true,
         revision: 1,
         kind: "account",
@@ -541,31 +542,17 @@ export function createWorld(scenario: string) {
         kind: "repository",
         target: "12345678",
         environment: "production",
-        operations: ["github.issues.list"],
+        operations: ["github.issues.list", "github.issues.create"],
         policy: { dailyCalls: 25, outputFields: ["id", "title"] },
-        access: "github.issues.list",
+        access: "github.issues.list, github.issues.create",
         status: "Active"
       }
     ],
-    integrations: [
-      ["google.gmail.messages.list", "List messages", "google", "account"],
-      ["google.gmail.messages.send", "Send a message", "google", "account", true],
-      ["google.drive.files.get", "Read file metadata", "google", "file"],
-      ["google.drive.files.rename", "Rename file", "google", "file", true],
-      ["github.issues.list", "List repository issues", "github", "repository"],
-      ["github.issues.create", "Create an issue", "github", "repository", true],
-      ["posthog.projects.list", "List projects", "posthog", "project"],
-      ["cloudflare.analytics", "Read analytics", "cloudflare", "zone"],
-      ["vercel.projects.list", "List projects", "vercel", "project"]
-    ].map(([name, description, provider, target, approval]) => ({
-      name,
-      description,
-      provider,
-      target,
-      risk: approval ? "write" : "read",
-      approval: !!approval
-    })),
+    integrations: operations.map((item) => ({ ...item })),
     executions: [{
+      binding: "cbd25218-28e0-496d-9ba2-f532a8afc240",
+      connection: "cbd25218-28e0-496d-9ba2-f532a8afc255",
+      revision: 1,
       id: "cbd25218-28e0-496d-9ba2-f532a8afc123",
       operation: "google.gmail.messages.list",
       app: "tide",
@@ -587,7 +574,9 @@ export function createWorld(scenario: string) {
       reason: "Consent required",
       trace
     }, {
-      id: "request-2",
+      id: "cbd25218-28e0-496d-9ba2-f532a8afc125",
+      source: "owner",
+      revision: 2,
       binding: "cbd25218-28e0-496d-9ba2-f532a8afc241",
       connection: "cbd25218-28e0-496d-9ba2-f532a8afc251",
       started: now - 3 * minute,
@@ -843,7 +832,6 @@ export function createWorld(scenario: string) {
         "devices",
         "accounts",
         "uploads",
-        "integrations",
         "applications",
         "schedules",
         "workflows",

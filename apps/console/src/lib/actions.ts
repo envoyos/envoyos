@@ -48,6 +48,7 @@ export const labels = {
   denySetup: "Deny access",
   assignBinding: "Save access",
   runTool: "Run tool",
+  importOpenApi: "Import OpenAPI",
   proposeTools: "Import signed tools",
   publishTools: "Review tool release",
   saveFlow: "Save workflow",
@@ -174,6 +175,7 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
     case "approvals":
       return status === "pending" ? ["approve", "reject"] : []
     case "accounts":
+      if (row.provider === "openapi") return row.state === "disconnected" ? [] : ["disconnect"]
       if (String(row.provider).toLowerCase() === "google") {
         return row.state === "disconnected" ? ["reconnect"] : ["test", "reconnect", "disconnect"]
       }

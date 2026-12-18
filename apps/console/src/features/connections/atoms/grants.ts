@@ -18,12 +18,14 @@ import {
   signedTools,
   tokenConnection
 } from "@envoyos/protocol/Integrations"
+import { importApi } from "@envoyos/protocol/OpenApi"
 import { registration, signingKey } from "@envoyos/protocol/Webhooks"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import type { Operation } from "../../../atoms/operation.ts"
 
+const importTools = EnvoyosApiClient.mutation("integrations", "importOpenApi").pipe(Atom.setIdleTTL(0))
 const propose = EnvoyosApiClient.mutation("integrations", "proposeTools").pipe(Atom.setIdleTTL(0))
 const publish = EnvoyosApiClient.mutation("integrations", "publishTools")
 const createFlow = EnvoyosApiClient.mutation("integrations", "saveFlow")
@@ -47,6 +49,10 @@ const configure = EnvoyosApiClient.mutation("webhooks", "configure")
 
 /** @internal */
 export const grantCommands = {
+  importOpenApi: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(importApi)(row)
+    return yield* get.setResult(importTools, { payload, reactivityKeys: queryKeys.connections.invalidate })
+  }),
   proposeTools: Effect.fnUntraced(function*({ value }, get) {
     const payload = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(signedTools), {
       onExcessProperty: "error"

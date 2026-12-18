@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Requirement } from "@envoyos/protocol/Integrations"
-import { bind, bindingPolicy, environment } from "@envoyos/protocol/Integrations"
+import { bind, bindingPolicy } from "@envoyos/protocol/Integrations"
 import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
@@ -113,7 +113,8 @@ function Target(
 
 /** @internal */
 export function BindingDialog(
-  { current, close, request }: {
+  { current, close, request, initialAccount }: {
+    initialAccount?: string
     request?: { rows: ReadonlyArray<Entry>; app: string; id: string; requirement: typeof Requirement.Type }
     current?: Entry | undefined
     close: (saved?: boolean) => void
@@ -126,15 +127,19 @@ export function BindingDialog(
   const { result: catalog, refresh: refreshCatalog } = useQuery(operator.list({ ...list, page: "integrations" }))
   const { submit, result } = useMutation(operator.command("assignBinding"))
   const [app, setApp] = useState(String(request?.app ?? current?.app ?? ""))
-  const [stage, setStage] = useState(String(current?.environment ?? "production"))
-  const [account, setAccount] = useState(String(current?.connection ?? ""))
-  const [kind, setKind] = useState(String(request?.requirement.kind ?? current?.kind ?? ""))
-  const [target, setTarget] = useState(String(current?.target ?? ""))
+  const stage = String(
+    current?.environment ?? (accounts._tag === "Success" ? accounts.value[0]?.environment ?? "" : "")
+  )
+  const [account, setAccount] = useState(String(initialAccount ?? current?.connection ?? ""))
+  const [kind, setKind] = useState(
+    String(request?.requirement.kind ?? current?.kind ?? (initialAccount ? "server" : ""))
+  )
+  const [target, setTarget] = useState(initialAccount ? "" : String(current?.target ?? ""))
   const [allowed, setAllowed] = useState<ReadonlyArray<string> | undefined>(
-    Schema.is(permissions)(current?.allowedOperations) ? current.allowedOperations : undefined
+    !initialAccount && Schema.is(permissions)(current?.allowedOperations) ? current.allowedOperations : undefined
   )
   const [operations, setOperations] = useState<Array<string>>(
-    Array.isArray(current?.operations) ? current.operations.map(String) : []
+    !initialAccount && Array.isArray(current?.operations) ? current.operations.map(String) : []
   )
   const [error, setError] = useState("")
   const choices = apps._tag === "Success" ?
@@ -280,21 +285,17 @@ export function BindingDialog(
                   setOperations([])
                 }}
               />
-              <Choice
-                label="Environment"
-                options={environment.literals.map((id) => ({
-                  id,
-                  name: humanize(id),
-                  icon: id === "production"
+              <div className="grid gap-1.5">
+                <span>Environment</span>
+                <span className="flex h-8 items-center gap-2 text-fg-muted">
+                  {stage === "production"
                     ? <GlobeIcon size={16} />
-                    : id === "development"
+                    : stage === "development"
                     ? <CodeXmlIcon size={16} />
-                    : <ServerIcon size={16} />
-                }))}
-                value={stage}
-                change={setStage}
-                disabled={!!current}
-              />
+                    : <ServerIcon size={16} />}
+                  {stage ? humanize(stage) : "Loading…"}
+                </span>
+              </div>
               <label className="grid gap-1.5">
                 Slot<Input
                   name="slot"
@@ -381,7 +382,7 @@ export function BindingDialog(
             {result._tag === "Failure" && (
               <p role="alert" className="text-danger">
                 {accessFailure(result) ??
-                  "Check the environment, selected account and target. Refresh if this grant changed."}
+                  "Check the selected account and target. Refresh if this grant changed."}
               </p>
             )}
           </DialogBody>

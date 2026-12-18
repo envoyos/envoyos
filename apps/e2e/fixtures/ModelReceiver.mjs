@@ -5,6 +5,16 @@ createServer((request, response) => {
 
   request.on("data", (chunk) => bytes.push(chunk))
   request.on("end", () => {
+    if (request.headers.host === "library.example.com") {
+      const valid = request.headers["x-library-key"] &&
+        (request.method === "GET" && request.url === "/v1/books?query=ocean" ||
+          request.method === "POST" && request.url === "/v1/books" &&
+            JSON.parse(Buffer.concat(bytes).toString()).title === "Ocean")
+      response.writeHead(valid ? 200 : 400, { "content-type": "application/json" })
+      response.end(JSON.stringify({ title: "Ocean" }))
+      return
+    }
+
     const { stream, response_format } = JSON.parse(Buffer.concat(bytes).toString())
     const content = response_format
       ? JSON.stringify({ action: "answer", answer: "Checked", tool: -1, arguments: "{}" })

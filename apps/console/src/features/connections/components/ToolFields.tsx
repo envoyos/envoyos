@@ -7,6 +7,7 @@ import { useAtomValue } from "@envoyos/react/Runtime"
 import { Input } from "@envoyos/ui/input"
 import { Schema } from "effect"
 import { Choice } from "../../../components/Choice.tsx"
+import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/records.ts"
 import { toolSchema } from "../atoms/connections.ts"
 
@@ -14,7 +15,8 @@ import { toolSchema } from "../atoms/connections.ts"
 export function ToolFields(
   { name, value, change }: { name: string; value: Schema.JsonObject; change: (value: Schema.JsonObject) => void }
 ) {
-  const result = useAtomValue(toolSchema(name))
+  const { operator } = useScreen()
+  const result = useAtomValue(operator.toolPreview?.schema(name) ?? toolSchema(name))
   if (result._tag !== "Success") {
     return (
       <p role="status">{result._tag === "Failure" ? "Use JSON while the schema is unavailable." : "Loading fields…"}</p>

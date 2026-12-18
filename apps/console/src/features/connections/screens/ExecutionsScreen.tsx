@@ -91,6 +91,7 @@ function Review({ row }: { row: Entry }) {
 function Resume({ row }: { row: Entry }) {
   const { operator } = useScreen()
   const { result, submit } = useMutation(operator.command("resumeTool"))
+  useSavedChange(result._tag === "Success" && !result.waiting, "Request completed")
   return (
     <>
       <Button

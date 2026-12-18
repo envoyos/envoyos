@@ -1,5 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
-import { assert, layer } from "@effect/vitest"
+import { assert, expect, layer } from "@effect/vitest"
+import { describe, search } from "@envoyos/integrations/Catalogue"
 import { discover, execute, registered, validate } from "@envoyos/integrations/providers/Operations"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
@@ -89,6 +90,23 @@ function operation(name: string) {
 }
 
 layer(receiver)("Provider adapters", (it) => {
+  it.effect("keeps Console preview fields and permissions aligned with the live catalog", () =>
+    Effect.gen(function*() {
+      const rows = yield* Effect.forEach(
+        search(),
+        (item) =>
+          describe(item.name).pipe(
+            Effect.map(({ input, output }) => ({ ...item, host: registered.get(item.name)?.host ?? "", input, output }))
+          )
+      )
+
+      yield* Effect.promise(() =>
+        expect(rows.map((item) => JSON.stringify(item)).join("\n")).toMatchFileSnapshot(
+          "../../../console/src/preview/world/operations.snap"
+        )
+      )
+    }))
+
   it.effect("encodes calendar IDs, pins workbook writes and distinguishes a lost acknowledgement", () =>
     Effect.gen(function*() {
       const { environment } = yield* fixture

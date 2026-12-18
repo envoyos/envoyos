@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type Route, routeInput } from "@envoyos/protocol/OpenApi"
+import type { Route } from "@envoyos/protocol/OpenApi"
+import { routeInput } from "@envoyos/protocol/OpenApiRoutes"
 import { Config, Effect, Redacted, Schema } from "effect"
 import { request as http } from "node:http"
 import { request as https } from "node:https"

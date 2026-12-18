@@ -6,6 +6,7 @@ import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { recipientJourney } from "../fixtures/Sharing.ts"
 import { storageJourney } from "../fixtures/Storage.ts"
+import { toolsJourney } from "../fixtures/Tools.ts"
 import { workspaceJourney } from "../fixtures/Workspace.ts"
 
 const auth = origins.api.replace("api.", "")
@@ -385,6 +386,16 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   const { invitations } = await command("invitations", {})
   const { guestId } = invitations.find((row: { id: string }) => row.id === invite.id)
   fragment = await recipientJourney(guest, share, command, guestId, data)
+})
+
+test("owners import and run scoped OpenAPI tools", async () => {
+  test.skip(
+    !(await Effect.runPromise(Config.Boolean("TEST_TOOL_FIXTURES").pipe(Config.withDefault(false)))),
+    "Requires the loopback API"
+  )
+  const operator = await owner.context().newPage()
+  await toolsJourney(operator, origins.api.replace("api.", "console."), false)
+  await operator.close()
 })
 
 test("owner storage and recovery invalidate previous sessions, grants and links", async ({ browser }) => {

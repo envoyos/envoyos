@@ -68,6 +68,8 @@ const slots = Schema.Array(Schema.Struct(slot))
 
 const changed = Schema.Struct(binding)
 
+const listedAccount = Schema.Struct({ ...connection.fields, environment: Integrations.environment })
+
 const catalogue = Schema.Array(Schema.Struct({
   name: Schema.String,
   description: Schema.String,
@@ -168,8 +170,8 @@ export const integrations = HttpApiGroup.make("integrations").add(
     payload: importApi,
     success: Schema.Struct({ id: uuid })
   }),
-  HttpApiEndpoint.get("connections", "/system/connections", { error, success: Schema.Array(connection) }),
-  HttpApiEndpoint.get("connection", "/system/connections/:id", { error, params, success: connection }),
+  HttpApiEndpoint.get("connections", "/system/connections", { error, success: Schema.Array(listedAccount) }),
+  HttpApiEndpoint.get("connection", "/system/connections/:id", { error, params, success: listedAccount }),
   HttpApiEndpoint.get("registrations", "/system/integrations/registrations", {
     error,
     success: Schema.Array(

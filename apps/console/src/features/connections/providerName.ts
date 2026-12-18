@@ -1,5 +1,6 @@
 /** @internal */
 export const accountProviders: Record<string, string> = {
+  openapi: "OpenAPI",
   google: "Google",
   github: "GitHub",
   cloudflare: "Cloudflare",

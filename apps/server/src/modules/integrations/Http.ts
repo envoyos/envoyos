@@ -7,7 +7,7 @@
 import { forApplication, integrations } from "@envoyos/api/Integrations"
 import { denied } from "@envoyos/identity/Contract"
 import { appCookie } from "@envoyos/identity/Sessions"
-import { type Principal, reject } from "@envoyos/integrations/Authority"
+import { deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
@@ -61,6 +61,13 @@ export const integrationRoutes = (config: ServerConfig) => {
   const callback = (provider: string) => api + "/integrations/" + provider + "/callback"
   const accounts = config.branding.origins.console + "/accounts?google="
 
+  const listAccounts = Effect.fnUntraced(function*(owner: string, id?: string) {
+    const environment = yield* deployment
+    const items = yield* Connections.list(owner, id)
+
+    return items.map((item) => ({ ...item, environment }))
+  })
+
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(integrations),
     "integrations",
@@ -82,9 +89,8 @@ export const integrationRoutes = (config: ServerConfig) => {
       testOperation: ({ params, payload }) => owner((actor) => Executions.invoke(actor, params.app, payload, "owner")),
 
       importOpenApi: ({ payload }) => owner((actor) => Connections.importOpenApi(actor, payload)),
-      connections: () => owner((actor) => Connections.list(actor.owner)),
-      connection: ({ params }) =>
-        owner((actor) => Connections.list(actor.owner, params.id).pipe(Effect.flatMap(first))),
+      connections: () => owner((actor) => listAccounts(actor.owner)),
+      connection: ({ params }) => owner((actor) => listAccounts(actor.owner, params.id).pipe(Effect.flatMap(first))),
       registrations: () => owner(() => OAuth.inventory(api)),
       oauth: ({ payload }) => owner((actor) => Effect.gen(function*() {
         const request = yield* HttpServerRequest.HttpServerRequest

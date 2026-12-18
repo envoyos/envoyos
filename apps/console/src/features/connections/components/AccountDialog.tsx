@@ -35,14 +35,12 @@ import { registrations } from "../atoms/connections.ts"
 import { rememberSetup } from "../model/setupReturn.ts"
 import { accountProviders } from "../providerName.ts"
 import { AccountMark } from "./AccountMark.tsx"
+import { OpenApiDialog } from "./OpenApiDialog.tsx"
 
 /** @internal */
 export function AccountDialog(props: Parameters<typeof ProviderDialog>[0]) {
   const { operator } = useScreen()
-  return operator.preview ? <ProviderDialog {...props} /> : <LiveDialog {...props} />
-}
-function LiveDialog(props: Parameters<typeof ProviderDialog>[0]) {
-  const result = useAtomValue(registrations)
+  const result = useAtomValue(operator.toolPreview?.registrations ?? registrations)
   return (
     <ProviderDialog
       {...props}
@@ -53,7 +51,8 @@ function LiveDialog(props: Parameters<typeof ProviderDialog>[0]) {
   )
 }
 function ProviderDialog(
-  { current, close, requirement, configured = [] }: {
+  { current, close, requirement, grantImported, configured = [] }: {
+    grantImported?: (account: string) => void
     configured?: ReadonlyArray<string>
     requirement?: typeof Requirement.Type
     current?: Entry
@@ -102,6 +101,9 @@ function ProviderDialog(
     }
   )
 
+  if (provider === "openapi") {
+    return <OpenApiDialog close={dismiss} {...grantImported && { grantImported }} {...requirement && { requirement }} />
+  }
   return (
     <Dialog
       open
@@ -149,7 +151,7 @@ function ProviderDialog(
           <DialogBody className="grid grid-cols-1 gap-4">
             <Choice
               label="Provider"
-              options={[...tokenProvider.literals, "google", "posthog", "workspace"].map((id) => ({
+              options={[...tokenProvider.literals, "google", "posthog", "workspace", "openapi"].map((id) => ({
                 id,
                 name: accountProviders[id] ?? id,
                 icon: <AccountMark provider={id} />

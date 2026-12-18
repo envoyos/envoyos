@@ -92,7 +92,7 @@ jobs:
         run: |
           node apps/e2e/fixtures/ModelReceiver.mjs &
           model=$!
-          AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey &
+          AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 PROVIDER_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey &
           dev=$!
           trap 'kill "$model" || true; pnpm dev:stop' EXIT
           for attempt in {1..180}; do
@@ -105,4 +105,4 @@ jobs:
           test -n "$TEST_BOOTSTRAP"
           echo "::add-mask::$TEST_BOOTSTRAP"
           export TEST_BOOTSTRAP
-          TEST_AI_FIXTURES=true pnpm test:browser
+          TEST_AI_FIXTURES=true TEST_TOOL_FIXTURES=true pnpm test:browser

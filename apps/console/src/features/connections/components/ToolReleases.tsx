@@ -33,6 +33,11 @@ export function ToolReleases() {
         </span>
       </summary>
       <section className="grid min-w-0 gap-3 border-t border-hairline p-4">
+        {operator.preview && (
+          <p className="text-xs text-fg-muted">
+            Preview checks the signature locally. Activation only changes this tab.
+          </p>
+        )}
         <label className="grid gap-1.5">
           Signed release (JSON)
           <Textarea

@@ -15,7 +15,13 @@ import { commands } from "../atoms/commands.ts"
 import { inspect } from "../atoms/details.ts"
 import type { Operation } from "../atoms/operation.ts"
 import { queries } from "../atoms/pages.ts"
-import type { flowInput, flows, toolPackages } from "../features/connections/atoms/connections.ts"
+import type {
+  flowInput,
+  flows,
+  registrations,
+  toolPackages,
+  toolSchema
+} from "../features/connections/atoms/connections.ts"
 import type { Change } from "./actions.ts"
 import type { Entry, View } from "./records.ts"
 import { listView, unreadView } from "./view.ts"
@@ -26,7 +32,9 @@ interface Source {
   toolPreview?: {
     flows: typeof flows
     releases: typeof toolPackages
-    input: ReturnType<typeof flowInput>
+    input: typeof flowInput
+    schema: typeof toolSchema
+    registrations: typeof registrations
   }
   settingsPreview?: {
     current: typeof HostProviders.Type

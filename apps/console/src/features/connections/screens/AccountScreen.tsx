@@ -23,11 +23,15 @@ export function AccountScreen() {
 
   return (
     <>
-      {row.provider !== "google" && row.provider !== "workspace" && (
+      {row.provider !== "openapi" && row.provider !== "google" && row.provider !== "workspace" && (
         <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Rotate API key</Button>
       )}
       {open && <AccountDialog current={row} close={() => setOpen(false)} />}
-      <p className="mt-2 text-xs text-fg-muted">A connection test checks access without sending a message.</p>
+      <p className="mt-2 text-xs text-fg-muted">
+        {row.provider === "openapi"
+          ? "To replace a key, disconnect this account and import the document again."
+          : "A connection test checks access without sending a message."}
+      </p>
       <RelatedActivity {...screen} page="executions" match={(request) => request.connection === row.id} />
     </>
   )

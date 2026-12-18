@@ -167,10 +167,14 @@ function Inventory({ host, loading = false }: { host?: typeof Agent.Type; loadin
 function LiveInventory() {
   const result = useAtomValue(hostQuery)
   const host = Option.getOrUndefined(AsyncResult.value(result))
-  const clients = useAtomValue(registrations)
+  return <Inventory loading={result._tag === "Initial"} {...host ? { host } : {}} />
+}
+
+function OAuthClients() {
+  const { operator } = useScreen()
+  const clients = useAtomValue(operator.toolPreview?.registrations ?? registrations)
   return (
     <>
-      <Inventory loading={result._tag === "Initial"} {...host ? { host } : {}} />
       <section className="grid gap-2">
         <h3 className="font-medium">Connected account OAuth</h3>
         {clients._tag === "Failure" && <p role="alert">Couldn’t check provider settings.</p>}
@@ -200,6 +204,7 @@ export function ProviderChecks() {
   return (
     <section className="mx-auto grid max-w-5xl gap-3 p-3 @min-[720px]:px-[22px] @min-[720px]:py-5">
       {operator.preview ? <Inventory /> : <LiveInventory />}
+      <OAuthClients />
       <div id="service-settings" className="grid gap-3 scroll-mt-4">
         <HostSettings />
       </div>

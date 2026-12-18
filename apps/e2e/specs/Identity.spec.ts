@@ -64,7 +64,7 @@ test("owner enrollment and application sessions", async ({ browser }) => {
   await page.goto(setup + "#setup=" + Redacted.value(Option.getOrThrow(bootstrap)))
   await expect(page.locator("#secret")).toBeHidden()
   await expect(page).toHaveURL(setup)
-  await page.getByLabel("Workspace name").fill("Studio")
+  await page.getByRole("textbox", { name: "Workspace name", exact: true }).fill("Studio")
   await page.locator("#setup-options [name=username]").fill("Casey")
   await page.locator("#setup-options [name=password]").fill(password)
   await page.getByLabel("Display name").fill("Casey")

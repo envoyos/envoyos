@@ -48,7 +48,7 @@ test("Home preserves codes across failed requests and offers passkey verificatio
   await expect(recovery).toHaveValue("")
   await recovery.fill("test-recovery")
   await page.locator("[data-mode=recover]").click()
-  await expect(page.locator("#status")).toContainText("Unable to verify")
+  await expect(page.locator("#status")).toContainText("Couldn’t verify your identity")
   await expect(recovery).toHaveValue("test-recovery")
   await page.getByText("Recover access").click()
   await page.getByText("Pair a device").click()
@@ -404,7 +404,8 @@ test("Console reaches older audit records and events after local expansion", asy
   await page.getByRole("button", { name: "Show more" }).click()
   await next.click()
   await expect(page).toHaveURL(/before=events-99/)
-  await expect(page.locator("[data-record]")).toHaveCount(20)
+  const timeline = page.getByRole("region", { name: "Timeline" })
+  await expect(timeline.getByRole("button", { name: / \d+,/, expanded: false })).toHaveCount(20)
   await expect(next).toBeHidden()
 })
 
@@ -413,6 +414,7 @@ test("reviewing event deliveries does not replay the event until confirmed", asy
   await page.getByRole("button", { name: "Display options" }).click()
   await page.getByRole("button", { name: "ID", exact: true }).click()
   await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: /^Account expired,/, expanded: false }).click()
   await page.getByRole("link", { name: "event-0", exact: true }).click()
   await expect(page).toHaveURL(/before=event-previous/)
   await page.getByRole("button", { name: "Replay event" }).click()
@@ -829,7 +831,7 @@ test("Console applies reviewed permissions immediately and respects operator loc
   const check = page.getByRole("button", { name: "Check notifications.send" })
   await check.click()
   await dialog.getByRole("button", { name: "Check access" }).click()
-  await expect(dialog.getByRole("status")).toContainText(/deny/i)
+  await expect(dialog.getByRole("status")).toContainText("Denied")
   await page.keyboard.press("Escape")
   await page.getByRole("switch", { name: "notifications.send" }).click()
   await page.getByRole("button", { name: "Review changes" }).click()
@@ -949,6 +951,10 @@ test("Console separates an outage, a refused grant, an old shell and a signed-ou
   await page.goto(origin + "/?preview=off")
   await expect(page.getByRole("alert")).toContainText("Couldn’t reach")
   await expect(page.getByText("Sign in to Console")).toHaveCount(0)
+
+  status = 429
+  await page.getByRole("button", { name: "Retry" }).click()
+  await expect(page.getByRole("alert")).toHaveText("Too many requests")
 
   status = 403
   await page.getByRole("button", { name: "Retry" }).click()

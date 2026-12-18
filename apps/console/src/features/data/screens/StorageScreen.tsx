@@ -114,9 +114,6 @@ export function StorageScreen() {
             )
           })}
         </div>
-        <p className="mt-3 text-xs text-fg-muted">
-          Pending uploads reserve space. Files awaiting deletion don’t count toward the limit.
-        </p>
       </section>
     </>
   )

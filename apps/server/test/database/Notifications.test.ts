@@ -327,14 +327,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       yield* tick
 
       assert.notInclude(telegram[0], "Secret")
-      const keyboard = Schema.Struct({
+
+      const decodeMessage = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
+        text: Schema.String,
         reply_markup: Schema.Struct({
-          inline_keyboard: Schema.Array(Schema.Array(Schema.Struct({ callback_data: Schema.String })))
+          inline_keyboard: Schema.Array(
+            Schema.Array(Schema.Struct({ text: Schema.String, callback_data: Schema.String }))
+          )
         })
-      })
+      })))
       const button = (body: string) =>
-        Schema.decodeUnknownSync(Schema.fromJsonString(keyboard))(body)
-          .reply_markup.inline_keyboard[0][0].callback_data.split("\u001f")[1]
+        decodeMessage(body).reply_markup.inline_keyboard[0][0].callback_data.split("\u001f")[1]
       const token = button(telegram[0])
       assert.lengthOf(token, 43)
       const message = { chat: "617", user: "617", text: "/journal create One", raw: { update_id: 1 } }
@@ -428,16 +431,18 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       }))
       yield* notify(account, journal, "review", response, undefined, link!.link)
       yield* tick
-      assert.include(telegram[2], "From journal\nChoose an action")
-      assert.include(telegram[2], "Save")
+
+      const reply = decodeMessage(telegram[2])
+
+      assert.strictEqual(reply.text, "From journal\nChoose an action")
+      assert.strictEqual(reply.reply_markup.inline_keyboard[0][0].text, "Save")
       assert.notInclude(telegram[2], "opaque.action")
       assert.strictEqual(
         yield* route({ ...message, text: "", token: button(telegram[2]), raw: { update_id: 9 } }),
         "queued"
       )
 
-      const later = Schema.decodeUnknownSync(Schema.fromJsonString(keyboard))(telegram[2])
-        .reply_markup.inline_keyboard[1][0].callback_data.split("\u001f")[1]
+      const later = reply.reply_markup.inline_keyboard[1][0].callback_data.split("\u001f")[1]
 
       assert.strictEqual(yield* route({ ...message, text: "", token: later, raw: { update_id: 10 } }), "expired")
       assert.isTrue(yield* Effect.isFailure(notify(account, tasks, "review", { ...alert, platform: true })))

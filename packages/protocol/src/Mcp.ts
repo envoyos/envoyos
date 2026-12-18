@@ -14,6 +14,7 @@ const scope = Schema.Struct({
   revision: Schema.optionalKey(Schema.Int),
   app: Schema.NonEmptyString.check(Schema.isMaxLength(63)),
   native: Schema.optionalKey(native),
+  content: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(192))),
   tools: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(250))),
   resources: Schema.Boolean,
   prompts: Schema.Boolean
@@ -24,17 +25,17 @@ const policies = Schema.Array(scope).check(Schema.isMinLength(1), Schema.isMaxLe
 const id = Schema.String.check(Schema.isUUID())
 
 /**
- * Client lifetime is in seconds. Grant changes require a new client token.
+ * The owner approves a pending authorization request and chooses whether it can renew.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const registration = Schema.Struct({
-  name: Schema.NonEmptyString.check(Schema.isMaxLength(100), Schema.isPattern(/\S/)),
+  request: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)),
+  ongoing: Schema.Boolean,
   scopes: policies,
   discovery: Schema.Literals(["direct", "dynamic"]),
-  lifetime: Schema.Int.check(Schema.isBetween({ minimum: 60, maximum: 31536000 })),
   grants: Schema.Array(Schema.Struct({ ...grant.fields, app: scope.fields.app })).check(Schema.isMaxLength(250))
 })
 
@@ -47,7 +48,9 @@ export const registration = Schema.Struct({
  */
 export const client = Schema.Struct({
   id,
-  name: registration.fields.name,
+  name: Schema.String,
+  clientId: Schema.String,
+  lastUsed: Schema.NullOr(Schema.Int),
   scopes: policies,
   discovery: registration.fields.discovery,
   audience: Schema.String,

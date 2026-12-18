@@ -3,6 +3,7 @@ import { resolveBranding } from "@envoyos/protocol/Branding"
 import { releaseAction } from "@envoyos/protocol/Installation"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
+import { Manifest } from "@envoyos/sdk/Application"
 import { Branding } from "@envoyos/sdk/Branding"
 import { preferenceDefinition } from "@envoyos/settings/Definitions"
 import { ConfigProvider, Effect, Schema } from "effect"
@@ -13,6 +14,37 @@ import { publicPng } from "../../src/modules/identity/BrandAssets.ts"
 import { acceptsBody } from "../../src/platform/http/Body.ts"
 
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
+
+it("validates signed MCP declarations independently from storage collections", () => {
+  const prompt = { name: "reply", description: "Draft", template: "Reply to {{recipient}}", arguments: ["recipient"] }
+  const manifest = {
+    format: 1,
+    id: "mail",
+    name: "Mail",
+    description: "Mail",
+    version: "1.0.0",
+    capabilities: { required: ["mcp.prompts", "mcp.skills"], optional: [] },
+    mcp: { prompts: [prompt] }
+  }
+  const valid = Schema.is(Manifest)
+  assert.isTrue(valid(manifest))
+  assert.isFalse(valid({ ...manifest, capabilities: { required: [], optional: [] } }))
+  assert.isFalse(valid({ ...manifest, mcp: { prompts: [prompt, prompt] } }))
+  assert.isFalse(valid({ ...manifest, mcp: { prompts: [{ ...prompt, arguments: [] }] } }))
+  assert.isFalse(
+    valid({
+      ...manifest,
+      mcp: {
+        skills: [{
+          name: "mail",
+          description: "Mail",
+          instructions: "Read",
+          files: [{ path: "../notes.md", text: "Private" }]
+        }]
+      }
+    })
+  )
+})
 
 it("rejects conflicting ownership even if one app is disabled", () => {
   assert.throws(

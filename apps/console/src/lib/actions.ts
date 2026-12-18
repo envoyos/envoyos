@@ -72,7 +72,7 @@ export const labels = {
   testNotification: "Send test notification",
   saveProfile: "Save model profile",
   assignRole: "Assign model",
-  issueMcp: "Create MCP client",
+  consentMcp: "Review MCP access",
   revokeClient: "Revoke client",
   stop: "Cancel agent run",
   pauseAgents: "Update agent access",

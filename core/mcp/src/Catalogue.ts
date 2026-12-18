@@ -204,7 +204,7 @@ export const discover = Effect.gen(function*() {
   const client = yield* Current
   const entries = yield* available
   const installed = yield* Installed.discover
-  if (client.scopes.some((s) => s.native) && entries.length === 0) return installed
+  if (entries.length === 0) return installed
 
   const names = new Map(entries.map((entry) => [entry.operation, entry]))
   const tools = Object.entries(helpers).filter(([name]) =>

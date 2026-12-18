@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import * as Tools from "@envoyos/agents/Tools"
+import { active } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { blocked } from "@envoyos/database/Capabilities"
@@ -14,9 +15,11 @@ import { context, fresh, type Principal, reject } from "@envoyos/integrations/Au
 import { resolve } from "@envoyos/integrations/Bindings"
 import type { registration } from "@envoyos/protocol/Mcp"
 import { and, desc, eq } from "drizzle-orm"
-import { Clock, Effect } from "effect"
+import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { catalogue } from "./Installed.ts"
+import { callback, pending } from "./OAuth.ts"
 import * as Tables from "./Schema.ts"
 
 const summary = (row: typeof Tables.clients.$inferSelect) => ({
@@ -24,6 +27,8 @@ const summary = (row: typeof Tables.clients.$inferSelect) => ({
   scopes: row.scopes,
   discovery: row.discovery,
   name: row.name,
+  clientId: row.clientId,
+  lastUsed: row.lastUsed,
   audience: row.audience,
 
   created: row.created,
@@ -32,24 +37,23 @@ const summary = (row: typeof Tables.clients.$inferSelect) => ({
 })
 
 /**
- * Verifies each live delegation, then returns the new opaque token once.
+ * Approves a pending request and binds the single-use code to the selected revisions.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const issue = Effect.fn("Mcp.issue")(
+export const approve = Effect.fn("Mcp.approve")(
   function*(
     principal: Principal,
     audience: string,
-    input: typeof registration.Type,
-    nativeApps: ReadonlyArray<string> = []
+    input: typeof registration.Type
   ) {
-    yield* fresh(principal)
+    if (!principal.fresh) return yield* reject("Reauthorize")
 
     const db = yield* Database
-    const token = opaqueToken()
-    const { grants, lifetime, ...details } = input
+    const code = opaqueToken()
+    const { grants, request, ...details } = input
     const unique = new Set(grants.map((item) => item.binding + "." + item.operation))
 
     if (unique.size !== grants.length) return yield* reject("Invalid")
@@ -59,17 +63,36 @@ export const issue = Effect.fn("Mcp.issue")(
       return yield* reject("Invalid")
     }
 
-    for (const scope of input.scopes) {
-      if (!principal.apps.includes(scope.app)) return yield* reject("Denied")
-      if (
-        scope.native
-          ? !nativeApps.includes(scope.app)
-          : !grants.some((g) => g.app === scope.app) || scope.tools !== undefined
-      ) return yield* reject("Invalid")
-    }
-
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* context(tx, principal)
+      const consent = yield* pending(tx, audience, request, true)
+      const entries = yield* catalogue(tx)
+      const scopes = []
+      for (const scope of input.scopes) {
+        if (!principal.apps.includes(scope.app)) return yield* reject("Denied")
+        const installed = Schema.is(Schema.String.check(Schema.isUUID()))(scope.app)
+          ? yield* active(call, scope.app)
+          : undefined
+        if (installed && scope.revision !== undefined && installed.revision !== scope.revision) {
+          return yield* reject("Conflict")
+        }
+        scopes.push(installed ? { ...scope, revision: installed.revision } : scope)
+        const connected = grants.some((g) => g.app === scope.app)
+        const tools = scope.tools ?? []
+        const content = scope.content ?? []
+        const available = entries.filter((t) => t.app === scope.app && t.revision === scope.revision)
+        if (
+          !connected && (scope.resources || scope.prompts || !(tools.length || content.length)) ||
+          !!scope.native !== !!tools.length ||
+          tools.some((name) =>
+            !available.some((t) =>
+              t.kind === "Tool" && t.name === name && (t.access === "read" || scope.native === "write")
+            )
+          ) ||
+          content.some((name) => !available.some((t) => t.kind !== "Tool" && t.name === name)) ||
+          !(tools.length || content.length) && scope.revision !== undefined
+        ) return yield* reject("Invalid")
+      }
 
       if (yield* blocked(tx, "mcp", [...selected])) return yield* reject("Denied")
 
@@ -81,11 +104,16 @@ export const issue = Effect.fn("Mcp.issue")(
 
       const [row] = yield* tx.insert(Tables.clients).values({
         ...details,
+        scopes,
         audience,
         owner: principal.owner,
-        digest: sha256Base64Url(token),
+        name: consent.name,
+        clientId: consent.clientId,
+        redirect: consent.redirect,
+        challenge: consent.challenge,
+        code: sha256Base64Url(code),
         created: call.now,
-        expires: call.now + lifetime * 1000,
+        expires: call.now + 60000,
         window: call.now
       }).returning()
 
@@ -93,9 +121,9 @@ export const issue = Effect.fn("Mcp.issue")(
         yield* tx.insert(Tables.grants).values(grants.map((grant) => ({ ...grant, client: row.id })))
       }
 
-      yield* audit(call, "mcp.issue", row.id)
+      yield* audit(call, "mcp.approve", row.id)
 
-      return { client: summary(row), token }
+      return callback(consent, code)
     }))
   }
 )

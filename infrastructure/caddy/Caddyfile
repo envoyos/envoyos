@@ -80,7 +80,8 @@ api.os.localhost {
 
 mcp.os.localhost {
   tls internal
-  reverse_proxy /mcp {$API_UPSTREAM}
+  @mcp path /mcp /oauth/authorize /oauth/token /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
+  reverse_proxy @mcp {$API_UPSTREAM}
 }
 
 storage.os.localhost {

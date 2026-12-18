@@ -170,25 +170,33 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
     if (action === "login") {
       const destination = app === "system" ? query.get("destination") : null
       if (destination === "console" || destination === "home") query.delete("destination")
+      const consent = destination === "console" ? query.get("authorize") : null
+      if (consent && /^[\w-]{43}$/.test(consent)) query.delete("authorize")
 
       if ([...query.keys()].some((k) => k !== "app") || (query.has("app") && query.get("app") !== app)) {
         return yield* denied
       }
       const flow = yield* beginFlow(call, app, callback)
-      return HttpServerResponse.redirect(home + "/auth/authorize?state=" + flow.state).pipe(
-        cookie(key, destination ? destination + "." + flow.nonce : flow.nonce, "5 minutes")
-      )
+      return HttpServerResponse.redirect(home + (consent ? "/auth?continue=" : "/auth/authorize?state=") + flow.state)
+        .pipe(
+          cookie(
+            key,
+            destination ? destination + "." + (consent ? consent + "." : "") + flow.nonce : flow.nonce,
+            "5 minutes"
+          )
+        )
     }
     if (action === "callback") {
       const saved = request.cookies[key]
       const target = app === "system" ? /^(console|home)\./.exec(saved ?? "") : null
-      const nonce = saved?.slice(target?.[0].length ?? 0)
+      const consent = target?.[1] === "console" ? /^console\.([\w-]{43})\./.exec(saved ?? "") : null
+      const nonce = saved?.slice(consent?.[0].length ?? target?.[0].length ?? 0)
       if (!nonce) return yield* denied
       const { token, actor } = yield* exchange(call, app, host, callback, state, query.get("code") ?? "", nonce)
       if (actor.kind === "guest" && !share && !(app === "system" && target?.[1] === "home")) {
         if (!(yield* demoAllowed(call, actor.id, app))) return yield* denied
       }
-      const destination = target
+      const destination = consent ? consoleOrigin + "/mcp?authorize=" + consent[1] : target
         ? (target[1] === "console" ? consoleOrigin : home) + "/"
         : share
         ? base + "/"

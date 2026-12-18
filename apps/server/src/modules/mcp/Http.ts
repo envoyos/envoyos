@@ -5,12 +5,15 @@
  * @since 0.0.1
  */
 import { mcp } from "@envoyos/api/Mcp"
+import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
-import { type Principal, reject } from "@envoyos/integrations/Authority"
+import type { Principal } from "@envoyos/integrations/Authority"
+import { authorizationRoutes } from "@envoyos/mcp/Authorization"
 import * as Clients from "@envoyos/mcp/Clients"
 import { catalogue } from "@envoyos/mcp/Installed"
+import { callback, pending } from "@envoyos/mcp/OAuth"
 import { server } from "@envoyos/mcp/Server"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
@@ -18,7 +21,7 @@ import { session } from "../identity/BrowserSession.ts"
 import { availableApps } from "../integrations/Installed.ts"
 import { failure } from "../integrations/Outcomes.ts"
 
-const audience = (config: ServerConfig) => "https://mcp." + config.domain + config.suffix + "/mcp"
+const audience = (config: ServerConfig) => config.branding.origins.mcp + "/mcp"
 
 /**
  * Streamable HTTP is separate from owner JSON APIs and cookie authentication.
@@ -29,11 +32,14 @@ const audience = (config: ServerConfig) => "https://mcp." + config.domain + conf
  */
 export const endpoint = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
-  return server(audience(config), apps)
+  return Layer.merge(
+    server(audience(config), apps),
+    authorizationRoutes(audience(config), config.branding.origins.console)
+  )
 }
 
 /**
- * Issues a new token only to a recently verified owner.
+ * Only a recently verified owner can approve a client.
  *
  * @stability unstable
  * @category operations
@@ -56,26 +62,29 @@ export const mcpRoutes = (config: ServerConfig) => {
     catalogue: () =>
       owner(({ tools }) =>
         Effect.succeed(
-          tools.map(({ name, access, description, kind, app }) => ({ name, access, description, kind, app }))
+          tools.map(({ name, access, description, kind, app, revision }) => ({
+            name,
+            access,
+            description,
+            kind,
+            app,
+            revision
+          }))
         )
       ),
     clients: () => owner((actor) => Clients.list(actor.owner)),
-    issue: ({ payload }) =>
-      owner((actor) => Effect.gen(function*() {
-        const scopes = yield* Effect.forEach(payload.scopes, (scope) => Effect.gen(function*() {
-          if (scope.revision !== undefined) return yield* reject("Invalid")
-          const available = actor.tools.filter((t) => t.app === scope.app)
-          if (!available.length || !scope.native) return scope
-          if (
-            !scope.tools?.length ||
-            scope.tools.some((name) =>
-              !available.some((t) => t.name === name && (t.access === "read" || scope.native === "write"))
-            )
-          ) return yield* reject("Invalid")
-          return { ...scope, revision: available[0].revision }
-        }))
-        return yield* Clients.issue(actor, audience(config), { ...payload, scopes }, actor.tools.map((t) => t.app))
-      })),
+    request: ({ params }) => owner(({ fresh }) => Effect.gen(function*() {
+      const db = yield* Database
+      const { clientId, name, redirect } = yield* db.transaction((tx) =>
+        pending(tx, audience(config), params.request, false)
+      )
+      return { fresh, clientId, name, redirect }
+    })),
+    approve: ({ payload }) => owner((actor) => Clients.approve(actor, audience(config), payload)),
+    deny: ({ payload }) => owner(() => Effect.gen(function*() {
+      const db = yield* Database
+      return callback(yield* db.transaction((tx) => pending(tx, audience(config), payload.request, true)))
+    })),
     revoke: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "client")),
     sessions: () => owner((actor) => Clients.sessions(actor.owner)),
     close: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "session")),

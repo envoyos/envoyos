@@ -77,6 +77,9 @@ export const availability = Effect.fn("Installed.discovery")(function*(
     case "search.semantic":
       if (!owner || (resource && !manifest.resources?.some((item) => item.name === resource))) return denied
       return (yield* blocked(call.tx, "search", [client.id])) ? disabled : available
+    case "mcp.resources":
+    case "mcp.prompts":
+    case "mcp.skills":
     case "mcp.tools":
       if (!owner) return denied
       return (yield* blocked(call.tx, "mcp", [client.id])) ? disabled : available

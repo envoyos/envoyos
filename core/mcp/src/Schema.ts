@@ -18,7 +18,7 @@ import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from
 export const mcp = pgSchema("mcp")
 
 /**
- * Tokens are revealed only once. Each client is confined to one deployment and its approved app scopes.
+ * OAuth grants retain only credential digests. Each client is confined to one deployment and its approved app scopes.
  *
  * @stability unstable
  * @category models
@@ -31,7 +31,14 @@ export const clients = mcp.table("clients", {
   scopes: jsonb().$type<typeof registration.Type.scopes>().notNull(),
   discovery: text().$type<"direct" | "dynamic">().notNull(),
   audience: text().notNull(),
-  digest: text().notNull().unique(),
+  clientId: text().notNull(),
+  redirect: text().notNull(),
+  ongoing: boolean().notNull(),
+  challenge: text().notNull(),
+  code: text().unique(),
+  digest: text().unique(),
+  accessExpires: epochMillis(),
+  lastUsed: epochMillis(),
 
   created: epochMillis().notNull(),
   expires: epochMillis().notNull(),
@@ -88,3 +95,22 @@ export const invocations = mcp.table("invocations", {
   trace: text().notNull(),
   started: epochMillis().notNull()
 }, (table) => [index("mcp_activity_client").on(table.client, table.started)])
+
+/** @internal */
+export const requests = mcp.table("requests", {
+  digest: text().primaryKey(),
+  audience: text().notNull(),
+  clientId: text().notNull(),
+  name: text().notNull(),
+  redirect: text().notNull(),
+  state: text(),
+  challenge: text().notNull(),
+  expires: epochMillis().notNull()
+}, (t) => [index("mcp_request_expiry").on(t.expires)])
+
+/** @internal */
+export const refreshTokens = mcp.table("refresh_tokens", {
+  digest: text().primaryKey(),
+  client: uuid().notNull().references(() => clients.id),
+  spent: boolean().notNull().default(false)
+}, (t) => [index("mcp_refresh_client").on(t.client)])

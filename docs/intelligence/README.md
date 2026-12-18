@@ -2,7 +2,7 @@
 
 [Configure a model and budget](ai.md) in Console first. The owner uses the system session for administration. An application uses its own session at the API host. Guests and public share recipients cannot call models.
 
-Use this guide to pass context, manage memory and delegate tools. For long-running tasks, [define an agent](agents.md). For an external tool client, [issue an MCP token](mcp.md).
+Use this guide to pass context, manage memory and delegate tools. For long-running tasks, [define an agent](agents.md). For an external tool client, [connect through OAuth](mcp.md).
 
 Use `intelligenceClient` with the app API base URL, including the app path. Use `intelligenceAdmin` with the API origin. Pass the corresponding CSRF proof to each client. Scalar lists the request schemas under `/docs`.
 

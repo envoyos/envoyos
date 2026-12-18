@@ -4,12 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
-import { Database } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import type { Principal } from "@envoyos/integrations/Authority"
-import { and, eq, gt } from "drizzle-orm"
+import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Context, Effect } from "effect"
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -24,12 +25,32 @@ import { clients, invocations, sessions } from "./Schema.ts"
  * @since 0.0.1
  */
 export class Current extends Context.Service<Current, {
+  readonly digest: string
   readonly id: string
+  readonly content: ReadonlySet<string>
   readonly scopes: typeof clients.$inferSelect.scopes
   readonly discovery: typeof clients.$inferSelect.discovery
   readonly principal: Principal
   readonly session?: string
 }>()("@envoyos/mcp/Current") {}
+
+/** @internal */
+export const installedScopesCurrent = Effect.fnUntraced(
+  function*(db: Transaction | Database["Service"], scopes: Current["Service"]["scopes"]) {
+    const installed = scopes.filter((scope) => scope.revision !== undefined)
+    if (!installed.length) return true
+    const rows = yield* db.select({ id: installations.id, revision: installations.revision }).from(installations).where(
+      and(
+        inArray(installations.id, installed.map((scope) => scope.app)),
+        eq(installations.status, "active"),
+        eq(installations.healthy, true),
+        isNull(installations.restoring),
+        isNotNull(installations.credential)
+      )
+    )
+    return installed.every((scope) => rows.some((row) => row.id === scope.app && row.revision === scope.revision))
+  }
+)
 
 const ownsSession = (client: string, session: string, now: number) =>
   and(
@@ -51,11 +72,16 @@ export const recheck = Effect.fnUntraced(function*(client: Current["Service"]) {
   const now = yield* Clock.currentTimeMillis
   const [active] = yield* db.select({ id: clients.id }).from(clients).where(and(
     eq(clients.id, client.id),
+    eq(clients.digest, client.digest),
+    gt(clients.accessExpires, now),
     eq(clients.revoked, false),
     gt(clients.expires, now)
   ))
 
-  if (!active || (yield* blocked(db, "mcp", client.scopes.map((scope) => scope.app)))) return yield* denied
+  if (
+    !active || !(yield* installedScopesCurrent(db, client.scopes)) ||
+    (yield* blocked(db, "mcp", client.scopes.map((scope) => scope.app)))
+  ) return yield* denied
 
   if (client.session) {
     const [live] = yield* db.select({ id: sessions.id }).from(sessions).where(
@@ -66,30 +92,40 @@ export const recheck = Effect.fnUntraced(function*(client: Current["Service"]) {
   }
 })
 
-const refuse = (status: number, trace: string) =>
+const refusal = (audience: string) => (status: number, trace: string) =>
   HttpServerResponse.jsonUnsafe(
     { trace },
     {
       status,
       headers: {
-        ...status === 401 ? { "www-authenticate": "Bearer realm=\"EnvoyOS\"" } : {},
+        ...status === 401
+          ? {
+            "www-authenticate": "Bearer resource_metadata=\"" +
+              new URL("/.well-known/oauth-protected-resource/mcp", audience).href + "\""
+          }
+          : {},
         ...status === 429 ? { "retry-after": "60" } : {}
       }
     }
   )
 
 /**
- * Pins a session to its issuing token. The session ID alone never supplies authority.
+ * Pins a session to its approved client across access token rotation. The session ID alone never supplies authority.
  *
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
-export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
+export const authorization = (
+  audience: string,
+  apps: ReadonlyArray<string>,
+  prepare: (scopes: Current["Service"]["scopes"]) => Effect.Effect<ReadonlySet<string>, unknown>
+) =>
   HttpRouter.middleware<{ provides: Current }>()(
     Effect.gen(function*() {
       const db = yield* Database
 
+      const refuse = refusal(audience)
       return (route) => Effect.gen(function*() {
         const request = yield* HttpServerRequest.HttpServerRequest
         const { headers } = request
@@ -124,12 +160,13 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
           })
 
           if (
-            client.revoked || client.expires <= now ||
+            client.revoked || !client.accessExpires || client.accessExpires <= now || client.expires <= now ||
             client.scopes.some((s) => !apps.includes(s.app) && s.revision === undefined)
           ) {
             return yield* reject(401)
           }
 
+          if (!(yield* installedScopesCurrent(tx, client.scopes))) return yield* reject(403)
           if (yield* blocked(tx, "mcp", client.scopes.map((scope) => scope.app))) return yield* reject(403)
 
           const reset = now >= client.window + 60000
@@ -137,6 +174,7 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
           if (!reset && client.requests >= 60) return yield* reject(429)
 
           yield* tx.update(clients).set({
+            lastUsed: now,
             window: reset ? now : client.window,
             requests: reset ? 1 : client.requests + 1
           }).where(eq(clients.id, client.id))
@@ -155,8 +193,12 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
         if ("status" in admission) return refuse(admission.status, trace)
 
         const { client } = admission
+        const content = yield* prepare(client.scopes).pipe(Effect.orElseSucceed(() => undefined))
+        if (!content) return refuse(503, trace)
         const identity = Current.of({
+          content,
           id: client.id,
+          digest: sha256Base64Url(bearer),
           scopes: client.scopes,
           discovery: client.discovery,
           principal: { owner: client.owner, apps: client.scopes.map((s) => s.app), fresh: false, trace },

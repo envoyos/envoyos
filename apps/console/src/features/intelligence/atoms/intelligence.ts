@@ -43,8 +43,23 @@ const agentsHistoryAtom = EnvoyosApiClient.query("agents", "history", {
   reactivityKeys: queryKeys.intelligence.list
 })
 
+/** @internal */
+export const consentAtom = Atom.family((request: string) =>
+  Atom.make((get) =>
+    request === "preview" ?
+      Effect.succeed({
+        fresh: true,
+        clientId: "envoyos-desktop",
+        name: "Weekly review",
+        redirect: "http://127.0.0.1:8123/callback"
+      }) :
+      get.result(EnvoyosApiClient.query("mcp", "request", { params: { request } }))
+  ).pipe(Atom.setIdleTTL(0))
+)
+
 const catalogueAtom = EnvoyosApiClient.query("mcp", "catalogue", { reactivityKeys: queryKeys.intelligence.list })
 
+const mcpGrantsAtom = EnvoyosApiClient.query("mcp", "grants", { reactivityKeys: queryKeys.intelligence.list })
 const mcpClientsAtom = EnvoyosApiClient.query("mcp", "clients", {
   reactivityKeys: queryKeys.intelligence.list
 })
@@ -97,22 +112,33 @@ export const intelligenceQueries = {
   "agent-runs": (_view, get) => get.result(agentsHistoryAtom).pipe(Effect.map(rows)),
   "mcp": Effect.fnUntraced(function*(_view, get) {
     const clients = yield* get.result(mcpClientsAtom)
+    const grants = yield* get.result(mcpGrantsAtom)
     const names = new Map(clients.map((client) => [client.id, client.name]))
 
     return [
       ...(yield* get.result(catalogueAtom)).map((item) => ({ ...item, id: item.name, section: item.kind + "s" })),
       ...clients.map((item) => ({
         ...item,
+        lastUse: item.lastUsed,
         app: item.scopes.map((scope) => scope.app).join(", "),
-        access: item.scopes.map((s) =>
-          s.native === "write" ? "Read and write" : s.native === "read" ? "Read only" : "Selected tools"
-        ).join(", "),
+        status: item.revoked ? "Revoked" : item.expires <= Date.now() ? "Expired" : "Active",
+        access: [
+          ...item.scopes.flatMap(
+            (s) => [
+              ...s.tools ?? [],
+              ...s.content ?? [],
+              ...s.prompts ? ["Summarize"] : [],
+              ...s.resources ? ["Reports"] : []
+            ]
+          ),
+          ...grants.filter((g) => g.client === item.id).map((g) => g.operation + " on " + g.target)
+        ].join(", "),
         section: "Clients"
       })),
       ...(yield* get.result(mcpSessionsAtom)).map((item) => ({
         ...item,
         name: names.get(item.client) ?? "Unknown client",
-        status: item.closed ? "Closed" : "Connected",
+        status: item.closed ? "Closed" : item.expires <= Date.now() ? "Expired" : "Connected",
         section: "Sessions"
       })),
       ...(yield* get.result(mcpHistoryAtom)).map((item) => ({

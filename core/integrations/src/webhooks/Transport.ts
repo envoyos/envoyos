@@ -5,30 +5,10 @@
  * @since 0.0.1
  */
 import { Config, Effect } from "effect"
-import { lookup } from "node:dns"
 import { request } from "node:https"
-import { BlockList, isIP } from "node:net"
+import { isIP } from "node:net"
 
-const reserved = new BlockList()
-
-for (
-  const [network, prefix] of [
-    ["0.0.0.0", 8],
-    ["10.0.0.0", 8],
-    ["100.64.0.0", 10],
-    ["127.0.0.0", 8],
-    ["169.254.0.0", 16],
-    ["172.16.0.0", 12],
-    ["192.0.0.0", 24],
-    ["192.0.2.0", 24],
-    ["192.88.99.0", 24],
-    ["192.168.0.0", 16],
-    ["198.18.0.0", 15],
-    ["198.51.100.0", 24],
-    ["203.0.113.0", 24],
-    ["224.0.0.0", 3]
-  ] as const
-) reserved.addSubnet(network, prefix)
+import { publicAddress } from "../PublicAddress.ts"
 
 /**
  * Only exact HTTPS URLs authorized by deployment configuration are eligible.
@@ -75,16 +55,6 @@ export type Response = { status: number; retryAfter: string | undefined } | {
   failure: "AddressRejected" | "DNS" | "Connect" | "Uncertain" | "ResponseTooLarge"
 }
 
-const resolve = Effect.fnUntraced(function*(host: string) {
-  return yield* Effect.callback<ReadonlyArray<string>>((resume) => {
-    lookup(
-      host,
-      { all: true, family: 4 },
-      (error, records) => resume(Effect.succeed(error ? [] : records.map((record) => record.address)))
-    )
-  })
-})
-
 /**
  * TLS checks the approved hostname while the socket connects to one validated IPv4 address.
  *
@@ -93,11 +63,8 @@ const resolve = Effect.fnUntraced(function*(host: string) {
  * @since 0.0.1
  */
 export const send = Effect.fn("Webhooks.send")(function*({ url, body, headers }: Dispatch) {
-  const addresses = yield* resolve(url.hostname).pipe(Effect.timeout("2 seconds"), Effect.orElseSucceed(() => []))
-
-  if (!addresses.length) return { failure: "DNS" } as const
-
-  if (addresses.some((address) => reserved.check(address))) return { failure: "AddressRejected" } as const
+  const resolved = yield* publicAddress(url.hostname)
+  if (resolved.failure) return { failure: resolved.failure }
 
   // Request bytes stay in the TLS buffer until the handshake completes.
   let connected = false
@@ -105,7 +72,7 @@ export const send = Effect.fn("Webhooks.send")(function*({ url, body, headers }:
   return yield* Effect.callback<Response>((resume, signal) => {
     const outgoing = request({
       agent: false,
-      hostname: addresses[0],
+      hostname: resolved.address,
       port: url.port || 443,
       servername: url.hostname,
       method: "POST",

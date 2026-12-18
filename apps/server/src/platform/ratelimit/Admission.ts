@@ -32,7 +32,7 @@ function bucket(method: string, path: string) {
   ) return "bootstrap"
 
   if (path.startsWith("/webhooks/")) return "webhooks"
-  if (path === "/mcp") return "mcp"
+  if (path === "/mcp" || path.startsWith("/oauth/")) return "mcp"
   if (path.startsWith("/installed/")) return "installed"
   return path.startsWith("/worker/") ? "worker" : method === "POST" &&
       ["/identity/begin", "/identity/finish", "/identity/password", "/identity/inspect", "/identity/approve"].includes(

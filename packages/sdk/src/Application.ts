@@ -9,6 +9,7 @@ import { capability, Discovery } from "./Capability.ts"
 import { Topics } from "./Events.ts"
 import { applicationId, modelName } from "./Identifiers.ts"
 import { Declarations } from "./Jobs.ts"
+import { Mcp } from "./Mcp.ts"
 import { Categories } from "./Notifications.ts"
 import { Commands } from "./Telegram.ts"
 import { Tools } from "./Tools.ts"
@@ -182,6 +183,7 @@ export const Manifest = Schema.Struct({
   jobs: Schema.optionalKey(Declarations),
   events: Schema.optionalKey(Topics),
   tools: Schema.optionalKey(Tools),
+  mcp: Schema.optionalKey(Mcp),
   notifications: Schema.optionalKey(Categories),
   telegram: Schema.optionalKey(Commands),
   intelligence: Schema.optionalKey(
@@ -214,6 +216,7 @@ export const Manifest = Schema.Struct({
         jobs,
         events,
         tools,
+        mcp,
         notifications,
         telegram
       }
@@ -256,7 +259,7 @@ export const Manifest = Schema.Struct({
       if (profile === "static") {
         if (surfaces?.length !== 1 || surfaces[0] !== "web") return "Static apps require only the web surface"
         if (
-          database || settings || jobs || events || tools || notifications || telegram || intelligence ||
+          database || settings || jobs || events || tools || mcp || notifications || telegram || intelligence ||
           resources || all.length
         ) return "Static apps cannot declare server resources or grants"
       } else if (profile) {
@@ -275,13 +278,16 @@ export const Manifest = Schema.Struct({
           ["jobs.run", jobs],
           ["events.publish", events],
           ["mcp.tools", tools],
+          ["mcp.resources", mcp?.resources],
+          ["mcp.prompts", mcp?.prompts],
+          ["mcp.skills", mcp?.skills],
           ["notifications.send", notifications],
           ["telegram.commands", telegram]
         ] as const
       ) {
         if (entries?.length && !all.includes(grant)) return "Missing capability " + grant
       }
-      for (const entries of [jobs, events, tools]) {
+      for (const entries of [jobs, events, tools, mcp?.resources, mcp?.prompts, mcp?.skills]) {
         if (entries && new Set(entries.map((item) => item.name)).size !== entries.length) return "Duplicate declaration"
       }
       for (const job of jobs ?? []) {

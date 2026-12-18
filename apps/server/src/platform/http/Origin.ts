@@ -49,7 +49,16 @@ export function origins(config: ServerConfig) {
       return host === "server:" + config.port && origin === undefined
     }
 
-    if (path === "/mcp") {
+    if (
+      [
+        "/mcp",
+        "/oauth/authorize",
+        "/oauth/token",
+        "/.well-known/oauth-authorization-server",
+        "/.well-known/oauth-protected-resource",
+        "/.well-known/oauth-protected-resource/mcp"
+      ].includes(path)
+    ) {
       return host === mcp && origin === undefined
     }
 

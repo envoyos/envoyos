@@ -32,7 +32,8 @@ const testConnectionAtom = EnvoyosApiClient.mutation("intelligence", "testConnec
 const assignAtom = EnvoyosApiClient.mutation("intelligence", "assignRole")
 const configureAtom = EnvoyosApiClient.mutation("intelligence", "configure")
 
-const issueAtom = EnvoyosApiClient.mutation("mcp", "issue").pipe(Atom.setIdleTTL(0))
+const denyAtom = EnvoyosApiClient.mutation("mcp", "deny").pipe(Atom.setIdleTTL(0))
+const approveAtom = EnvoyosApiClient.mutation("mcp", "approve").pipe(Atom.setIdleTTL(0))
 const revokeAtom = EnvoyosApiClient.mutation("mcp", "revoke")
 const mcpCloseAtom = EnvoyosApiClient.mutation("mcp", "close")
 
@@ -92,10 +93,14 @@ export const intelligenceCommands = {
     return yield* get.setResult(testConnectionAtom, { payload: { provider }, params })
   }),
 
-  issueMcp: Effect.fnUntraced(function*({ row }, get) {
+  consentMcp: Effect.fnUntraced(function*({ row }, get) {
+    if (row.deny === true) {
+      const request = yield* Schema.decodeUnknownEffect(registration.fields.request)(row.request)
+      return yield* get.setResult(denyAtom, { payload: { request } })
+    }
     const payload = yield* Schema.decodeUnknownEffect(registration)(row)
 
-    return yield* get.setResult(issueAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
+    return yield* get.setResult(approveAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
   }),
 
   revokeClient: ({ params }, get) =>

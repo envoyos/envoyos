@@ -54,6 +54,9 @@ function ConsoleEntry({ fallback }: { fallback?: ReactNode }) {
 }
 
 function Denied() {
+  const consent = location.pathname === "/mcp" && new URLSearchParams(location.search).get("authorize")
+  const login = origin + "/system/login?destination=console" +
+    (consent && /^[\w-]{43}$/.test(consent) ? "&authorize=" + consent : "")
   return (
     <main className="grid min-h-dvh justify-items-center content-center gap-4 text-[13px] [&_h1]:text-[22px] [&_h1]:font-semibold [&_a]:rounded-full [&_a]:bg-fg [&_a]:text-bg [&_a]:px-6 [&_a]:py-2">
       <IdentityMark app="console" size={50} />
@@ -62,7 +65,7 @@ function Denied() {
         ? <p role="alert" className="text-fg-muted">Only the workspace owner can open Console.</p>
         : location.hostname === "localhost"
         ? <a href="?preview">Preview Console</a>
-        : <a href={origin + "/system/login?destination=console"}>Sign in to {consoleName}</a>}
+        : <a href={login}>Sign in to {consoleName}</a>}
     </main>
   )
 }

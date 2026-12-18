@@ -18,7 +18,7 @@ const params = { id: uuid }
 const success = Schema.Struct(params)
 
 /**
- * Client registration returns a bearer secret once. List and audit endpoints never include it.
+ * The browser receives only a validated OAuth return destination.
  *
  * @stability unstable
  * @category models
@@ -31,6 +31,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
       Schema.Struct({
         app: Schema.String,
         name: Schema.String,
+        revision: Schema.Int,
         kind: Schema.Literals(["Tool", "Prompt", "Resource", "Skill"]),
         access: Schema.Literals(["read", "write"]),
         description: Schema.String
@@ -38,10 +39,25 @@ export const mcp = HttpApiGroup.make("mcp").add(
     )
   }),
   HttpApiEndpoint.get("clients", "/system/mcp/clients", { error, success: Schema.Array(client) }),
-  HttpApiEndpoint.post("issue", "/system/mcp/clients", {
+  HttpApiEndpoint.get("request", "/system/mcp/requests/:request", {
+    error,
+    params: { request: registration.fields.request },
+    success: Schema.Struct({
+      fresh: Schema.Boolean,
+      clientId: Schema.String,
+      name: Schema.String,
+      redirect: Schema.String
+    })
+  }),
+  HttpApiEndpoint.post("approve", "/system/mcp/approve", {
     error,
     payload: registration,
-    success: Schema.Struct({ client, token: Schema.String })
+    success: Schema.Struct({ redirect: Schema.String })
+  }),
+  HttpApiEndpoint.post("deny", "/system/mcp/deny", {
+    error,
+    payload: Schema.Struct({ request: registration.fields.request }),
+    success: Schema.Struct({ redirect: Schema.String })
   }),
   HttpApiEndpoint.post("revoke", "/system/mcp/clients/:id/revoke", { error, params, success }),
   HttpApiEndpoint.get("grants", "/system/mcp/grants", {

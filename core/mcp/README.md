@@ -4,15 +4,17 @@ An MCP client can discover tools and invoke them on behalf of the owner. The ser
 
 ## Connect an editor
 
-1. Reverify your owner session and create a client in Console under MCP. Select the smallest set of tools and targets the editor needs.
-2. Configure the editor for Streamable HTTP at `https://mcp.<domain>/mcp`. Replace `<domain>` with the installation domain and store the issued credential in the editor's secret store.
+1. Copy the MCP URL from Console into your OAuth client.
+2. Sign in as the owner. Select the tools and content to share and decide whether to allow renewal.
 3. Initialize the session and run `tools/list`. Choose a read operation from the response for the first `tools/call`.
 
 ## Where to make changes
 
 [Server.ts](src/Server.ts) exposes the shared Model Context Protocol endpoint over HTTP. [Access.ts](src/Access.ts) verifies the client and session. [Catalogue.ts](src/Catalogue.ts) limits discovery to the client's grants.
 
-Declare application tools in the [release manifest](../../packages/sdk/src/Application.ts). [Installed.ts](src/Installed.ts) checks availability and dispatches calls.
+[Authorization.ts](src/Authorization.ts) serves OAuth discovery and PKCE. [OAuth.ts](src/OAuth.ts) rotates credentials. [Content.ts](src/Content.ts) registers signed content with per-request visibility checks.
+
+Declare application tools and content in the [release manifest](../../packages/sdk/src/Application.ts). [Installed.ts](src/Installed.ts) checks availability and dispatches calls.
 
 ## Check the result
 

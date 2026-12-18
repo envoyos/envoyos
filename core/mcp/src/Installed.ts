@@ -8,7 +8,7 @@ import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import * as Jobs from "@envoyos/workflows/Installed"
-import { and, eq, gt, isNotNull } from "drizzle-orm"
+import { and, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { McpSchema } from "effect/ai"
 import { randomUUID } from "node:crypto"
@@ -19,10 +19,15 @@ import { clients } from "./Schema.ts"
 /** @internal */
 export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
   const rows = yield* tx.select().from(installations).where(
-    and(eq(installations.status, "active"), eq(installations.healthy, true), isNotNull(installations.credential))
+    and(
+      eq(installations.status, "active"),
+      eq(installations.healthy, true),
+      isNull(installations.restoring),
+      isNotNull(installations.credential)
+    )
   )
 
-  return rows.flatMap(({ id, revision, slug, grants, release: { manifest } }) => {
+  const tools = rows.flatMap(({ id, revision, slug, grants, release: { manifest } }) => {
     if (!grants.includes("mcp.tools") || !grants.includes("jobs.run")) return []
     return (manifest.tools ?? []).flatMap((tool) => {
       const job = manifest.jobs?.find((j) => j.name === tool.job)
@@ -38,12 +43,40 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
       }]
     })
   })
+  const content = rows.flatMap(({ id: app, revision, slug, grants, release: { manifest: { mcp } } }) => {
+    const base = { app, revision, access: "read" as const }
+    return [
+      ...(grants.includes("mcp.resources") ? mcp?.resources ?? [] : []).map((item) => ({
+        ...base,
+        kind: "Resource" as const,
+        name: slug + ".resource." + item.name,
+        description: item.description,
+        item
+      })),
+      ...(grants.includes("mcp.prompts") ? mcp?.prompts ?? [] : []).map((item) => ({
+        ...base,
+        kind: "Prompt" as const,
+        name: slug + ".prompt." + item.name,
+        description: item.description,
+        item
+      })),
+      ...(grants.includes("mcp.skills") ? mcp?.skills ?? [] : []).map((item) => ({
+        ...base,
+        kind: "Skill" as const,
+        name: slug + ".skill." + item.name,
+        description: item.description,
+        item
+      }))
+    ]
+  })
+  return [...tools, ...content]
 })
 
 const permits = (
   scopes: typeof clients.$inferSelect.scopes,
   entry: Effect.Success<ReturnType<typeof catalogue>>[number]
 ) =>
+  entry.kind === "Tool" &&
   scopes.some((scope) =>
     scope.app === entry.app && scope.revision === entry.revision && scope.tools?.includes(entry.name) &&
     (scope.native === "write" || scope.native === "read" && entry.access === "read")
@@ -76,7 +109,9 @@ export const visible = Effect.gen(function*() {
   if (!client.scopes.some((s) => s.revision !== undefined)) return []
   yield* recheck(client)
   const db = yield* Database
-  return (yield* db.transaction(catalogue)).filter((entry) => permits(client.scopes, entry))
+  return (yield* db.transaction(catalogue)).filter((entry) => entry.kind === "Tool").filter((entry) =>
+    permits(client.scopes, entry)
+  )
 })
 
 /** @internal */

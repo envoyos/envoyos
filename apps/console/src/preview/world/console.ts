@@ -434,8 +434,25 @@ export function createWorld(scenario: string) {
       budget: 1000
     }],
     mcp: [
-      { id: "tide_memory_list", name: "tide_memory_list", app: "tide", access: "read", section: "Tools" },
-      { id: "tide-chat", name: "tide-chat", app: "tide", section: "Skills", description: "tide://skills/tide-chat" },
+      {
+        id: "tide_memory_list",
+        revision: 1,
+        kind: "Tool",
+        name: "tide_memory_list",
+        app: "tide",
+        access: "read",
+        section: "Tools"
+      },
+      {
+        id: "tide-chat",
+        revision: 1,
+        kind: "Skill",
+        access: "read",
+        name: "tide-chat",
+        app: "tide",
+        section: "Skills",
+        description: "tide://skills/tide-chat"
+      },
       { name: "Local editor", id: "editor", section: "Sessions", status: "Connected" }
     ],
     usage: [

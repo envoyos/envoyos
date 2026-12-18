@@ -15,6 +15,7 @@ import { McpProtocol, McpSchema, McpServer } from "effect/ai"
 
 import { authorization, Current, recheck } from "./Access.ts"
 import * as Catalogue from "./Catalogue.ts"
+import { contentRegistry } from "./Content.ts"
 import * as Installed from "./Installed.ts"
 import { auditInvocation, unavailable } from "./Invocation.ts"
 
@@ -126,6 +127,7 @@ const invoke = Effect.fn("Mcp.invoke")(
       (settle) =>
         Effect.gen(function*() {
           if (installed) return yield* Installed.invoke(installed, payload, settle)
+          if (!entries.length) return yield* denied
           return yield* execute(name, payload, registry, entries, settle)
         }).pipe(Effect.tap((value) => Catalogue.bounded(value))),
       (value) =>
@@ -153,6 +155,7 @@ const reportId = Schema.String.check(Schema.isUUID()).annotate({ identifier: "id
 export const server = (audience: string, apps: ReadonlyArray<string>) => Layer.unwrap(Effect.gen(function*() {
   const services = yield* Effect.context<Database | Credentials>()
 
+  const content = yield* contentRegistry
   const capability = (kind: "resources" | "prompts") => McpServer.visibility(() => Effect.gen(function*() {
     const client = yield* Current
 
@@ -165,6 +168,7 @@ export const server = (audience: string, apps: ReadonlyArray<string>) => Layer.u
   const promptAccess = capability("prompts")
 
   const registrations = Layer.mergeAll(
+    content.attach,
     Layer.unwrap(Effect.gen(function*() {
       const registry = yield* McpServer.McpServer
 
@@ -216,7 +220,7 @@ export const server = (audience: string, apps: ReadonlyArray<string>) => Layer.u
     path: "/mcp",
     allowSessionTermination: true,
     maxSessions: 200,
-    protocols: [McpProtocol.v2026_07_28, McpProtocol.v2025_11_25, McpProtocol.v2025_06_18, McpProtocol.v2025_03_26],
+    protocols: [McpProtocol.v2026_07_28, McpProtocol.v2025_11_25],
     registrations
-  }).pipe(Layer.provide(authorization(audience, apps)))
+  }).pipe(Layer.provide(authorization(audience, apps, content.prepare)))
 }))

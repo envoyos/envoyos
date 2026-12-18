@@ -292,16 +292,18 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
     if (action === "checkTelegram") return { state: "unconfigured", checkedAt: Date.now() }
     if (action === "testNotification") return { id: crypto.randomUUID() }
     if (action === "inviteTelegram") return { preview: true }
-    if (action === "issueMcp") {
+    if (action === "consentMcp") {
+      if (row.deny) return { preview: true }
       const client = {
         ...row,
         id: crypto.randomUUID(),
+        name: "Weekly review",
         section: "Clients",
         audience: "https://mcp.example.invalid/mcp",
         revoked: false
       }
       fixtures.mcp.unshift(client)
-      return { client, token: "preview-only" }
+      return { preview: true }
     }
     if (action === "previewReplay") return ["Search index"]
     const records = Object.values(fixtures).flat()

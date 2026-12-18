@@ -63,7 +63,8 @@ http://:8081 {
 
 http://mcp.{$DOMAIN}:8080 {
   import ownership
-	handle /mcp {
+  @mcp path /mcp /oauth/authorize /oauth/token /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
+	handle @mcp {
 		header Cache-Control "private, no-store" {
 			defer
 		}

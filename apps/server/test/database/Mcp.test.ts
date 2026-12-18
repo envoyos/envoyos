@@ -1,5 +1,8 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { installations } from "@envoyos/applications/Schema"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import * as Bindings from "@envoyos/integrations/Bindings"
@@ -8,8 +11,10 @@ import * as Executions from "@envoyos/integrations/Executions"
 import { review } from "@envoyos/integrations/Review"
 import { connections } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
+import { authorizationRoutes } from "@envoyos/mcp/Authorization"
 import * as Clients from "@envoyos/mcp/Clients"
 import { server } from "@envoyos/mcp/Server"
+
 import { eq } from "drizzle-orm"
 import { Effect, Layer, Redacted, Schema } from "effect"
 import { McpClient, McpProtocol, McpSchema } from "effect/ai"
@@ -18,6 +23,7 @@ import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { oauthClient } from "../fixtures/McpOAuth.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const audience = "https://mcp.os.localhost/mcp"
@@ -30,13 +36,18 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
   it.effect("limits discovery, invocation and report reads to current client grants", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     const { owner, key, origin, services, reports } = yield* providerReceiver("unused")
-    const api = HttpRouter.serve(server(audience, owner.apps), { disableListenLog: true, disableLogger: true }).pipe(
+    const api = HttpRouter.serve(
+      Layer.merge(authorizationRoutes(audience, "https://console.os.localhost"), server(audience, owner.apps)),
+      { disableListenLog: true, disableLogger: true }
+    ).pipe(
       Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
       Layer.provideMerge([runtime, services])
     )
 
     yield* Effect.gen(function*() {
       const url = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address + "/mcp"))
+      const app = randomUUID()
+      const { connect, post, tokens } = yield* oauthClient(url, audience, owner, app)
       const account = yield* Connections.connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
 
       yield* Connections.discoverTargets(owner, account.id, "project")
@@ -60,20 +71,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
       yield* Sync.tick(owner.apps)
 
-      const issued = yield* Clients.issue(owner, audience, {
-        name: "Analytics",
+      const issued = yield* connect({
         discovery: "direct",
         scopes: [{ app: "alpha", prompts: true, resources: true }],
-        lifetime: 3600,
+        ongoing: true,
         grants: [{ ...grant, app: "alpha" }]
       })
 
+      const oldVersion = yield* Effect.tryPromise(() => fetch(url, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + issued.token,
+          "mcp-protocol-version": "2025-06-18",
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
+      }))
+      assert.strictEqual(oldVersion.status, 400)
+      let access = issued.token
       const clientLayer = McpClient.layerHttp({
         protocol: McpProtocol.v2025_11_25,
         name: "reports",
         version: "0.0.1",
-        url,
-        headers: { authorization: "Bearer " + issued.token }
+        url
       }).pipe(Layer.provide(FetchHttpClient.layer))
 
       yield* Effect.gen(function*() {
@@ -139,46 +160,149 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
         yield* db.delete(blockedCapabilities).where(eq(blockedCapabilities.app, "alpha"))
 
+        const renewed = yield* tokens(yield* post({ grant_type: "refresh_token", refresh_token: issued.refresh }))
+        access = renewed.access_token
+        assert.include(JSON.stringify(yield* client.readResource({ uri })), "11")
+        assert.lengthOf(yield* Clients.sessions(owner.owner), 1)
+        assert.strictEqual(
+          (yield* Effect.tryPromise(() => fetch(url, { headers: { authorization: "Bearer " + issued.token } }))).status,
+          401
+        )
         yield* Clients.revoke(owner, issued.client.id, "client")
+        assert.strictEqual(
+          (yield* post({ grant_type: "refresh_token", refresh_token: renewed.refresh_token })).status,
+          400
+        )
 
         assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
         assert.isTrue(
           (yield* Clients.history(owner.owner)).some((item) => item.operation === "access" && item.state === "denied")
         )
-      }).pipe(Effect.provide(clientLayer))
+      }).pipe(
+        Effect.provide(clientLayer),
+        Effect.provideService(FetchHttpClient.Fetch, (input, init) => {
+          const headers = new Headers(init?.headers)
+          headers.set("authorization", "Bearer " + access)
+          return fetch(input, { ...init, headers })
+        })
+      )
 
+      const db = yield* Database
+      const grants = ["mcp.resources", "mcp.skills", "mcp.prompts"]
+      yield* db.insert(installations).values({
+        id: app,
+        slug: "notes",
+        origin: "https://notes.example.org",
+        publisher: "test",
+        digest: randomUUID(),
+        credential: sha256Base64Url(opaqueToken()),
+        grants,
+        healthy: true,
+        status: "active",
+        revision: 1,
+        release: {
+          version: "1.0.0",
+          manifestDigest: "test",
+          image: "test",
+          apiMajor: 1,
+          schema: { min: 1, max: 1 },
+          features: ["postgres"],
+          manifest: {
+            id: "notes",
+            name: "Notes",
+            description: "Notes",
+            version: "1.0.0",
+            format: 1,
+            capabilities: { required: grants, optional: [] },
+            mcp: {
+              resources: [{ name: "guide", description: "Guide", text: "Private guide", mimeType: "text/plain" }],
+              prompts: [{
+                name: "draft",
+                description: "Draft",
+                template: "Write about {{topic}}",
+                arguments: ["topic"]
+              }],
+              skills: [{
+                name: "triage",
+                description: "Triage notes",
+                instructions: "Review a note",
+                files: [{ path: "references/info.md", text: "For review" }]
+              }]
+            }
+          }
+        }
+      })
+      const content = ["notes.resource.guide", "notes.prompt.draft", "notes.skill.triage"]
+      const reader = yield* connect({
+        discovery: "direct",
+        ongoing: true,
+        grants: [],
+        scopes: [{ app, revision: 1, resources: false, prompts: false, content }]
+      })
+      const readLayer = McpClient.layerHttp({
+        protocol: McpProtocol.v2026_07_28,
+        name: "reader",
+        extensions: { skills: true },
+        version: "1",
+        url,
+        headers: { authorization: "Bearer " + reader.token }
+      }).pipe(Layer.provide(FetchHttpClient.layer))
+      const uri = "envoyos://" + app + "/1/guide"
+      const skill = "skill://" + app + "/1/triage/"
+      yield* Effect.gen(function*() {
+        const client = yield* McpClient.McpClient
+        assert.isEmpty(yield* client.listTools())
+        assert.include(JSON.stringify(yield* client.readResource({ uri })), "Private guide")
+        const [prompt] = yield* client.listPrompts()
+        assert.include(
+          JSON.stringify(yield* client.getPrompt({ prompt, arguments: { topic: "rivers" } })),
+          "Write about rivers"
+        )
+        assert.lengthOf(yield* client.listSkills(), 1)
+        assert.include(JSON.stringify(yield* client.readResource({ uri: skill + "references/info.md" })), "For review")
+        yield* db.update(installations).set({ revision: 2 }).where(eq(installations.id, app))
+        assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
+        assert.isTrue(yield* Effect.isFailure(client.getSkill({ uri: skill + "SKILL.md" })))
+        assert.isTrue(yield* Effect.isFailure(client.listPrompts()))
+      }).pipe(Effect.provide(readLayer))
+      yield* db.update(installations).set({ revision: 1 }).where(eq(installations.id, app))
       const second = yield* bind("22", "beta")
       const multi = {
-        name: "Workspace",
         discovery: "dynamic" as const,
-        lifetime: 3600,
+        ongoing: true,
         scopes: ["alpha", "beta"].map((app) => ({ app, resources: app === "beta", prompts: false })),
         grants: [
           { ...grant, app: "alpha" },
           { app: "beta", binding: second.id, revision: second.revision, target: second.target, operation }
         ]
       }
-      const workspace = yield* Clients.issue(owner, audience, multi)
-      assert.sameMembers((yield* Clients.tools(owner.owner, owner.apps, workspace.client.id)).map((t) => t.app), [
+      const workspace = yield* connect(multi)
+      const renew = { grant_type: "refresh_token", refresh_token: workspace.refresh }
+      const rotated = yield* tokens(yield* post(renew))
+      assert.notEqual(rotated.refresh_token, workspace.refresh)
+      assert.strictEqual((yield* post(renew)).status, 400)
+      assert.strictEqual((yield* post({ ...renew, refresh_token: rotated.refresh_token })).status, 400)
+      assert.isTrue((yield* Clients.list(owner.owner)).find((c) => c.id === workspace.client.id)?.revoked)
+      const fresh = yield* connect(multi)
+      assert.sameMembers((yield* Clients.tools(owner.owner, owner.apps, fresh.client.id)).map((t) => t.app), [
         "alpha",
         "beta"
       ])
       assert.isTrue(
-        yield* Effect.isFailure(Clients.issue(owner, audience, { ...multi, scopes: multi.scopes.slice(1) }))
+        yield* Effect.isFailure(connect({ ...multi, scopes: multi.scopes.slice(1) }))
       )
       assert.isTrue(
         yield* Effect.isFailure(
-          Clients.issue(owner, audience, {
+          connect({
             ...multi,
             grants: multi.grants.map((g) => ({ ...g, app: g.app === "alpha" ? "beta" : "alpha" }))
           })
         )
       )
-      const author = yield* Clients.issue(owner, audience, {
-        name: "Dashboard editor",
+      const author = yield* connect({
         discovery: "direct",
         scopes: [{ app: "alpha", prompts: false, resources: false }],
-        lifetime: 3600,
+        ongoing: true,
         grants: [{ ...grant, app: "alpha", operation: mutation }]
       })
 
@@ -198,6 +322,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         if (!tool) return yield* Effect.die("Missing dashboard action")
 
         assert.isEmpty(yield* client.listResources())
+        assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
+        assert.isTrue(yield* Effect.isFailure(client.readResource({ uri: skill + "references/info.md" })))
         assert.isEmpty(yield* client.listPrompts())
         assert.isFalse(tools.some((item) => item.name === "workspace.resources"))
 

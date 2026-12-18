@@ -29,6 +29,7 @@ import { eq, sql } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Redacted, Schema } from "effect"
 import { randomBytes, randomUUID } from "node:crypto"
 
+import { replaceOwner } from "../../src/modules/recovery/Replacement.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -303,6 +304,22 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         assert.equal(lease?.run, checksum.id)
         assert.strictEqual((yield* get(sent.id)).status, "completed")
         assert.strictEqual((yield* get(uncertain.id)).status, "reconciling")
+
+        yield* release(result.point, (yield* inspect()).counts.workflows)
+        const snapshot = sha256Hex(opaqueToken())
+        const replacement = Redacted.make({ snapshot, username: "newowner", password: opaqueToken() })
+        assert.isTrue(yield* Effect.isFailure(replaceOwner(replacement)))
+        yield* db.execute(sql`select set_config('workspace.restored_from', ${snapshot}, false)`)
+        yield* replaceOwner(replacement)
+        assert.isTrue(
+          yield* Effect.isFailure(enroll({ mode: "login", username: restore.username, password: restore.password }))
+        )
+        yield* replaceOwner(replacement)
+        assert.isTrue(
+          yield* Effect.isFailure(
+            replaceOwner(Redacted.make({ ...Redacted.value(replacement), password: opaqueToken() }))
+          )
+        )
       }).pipe(Effect.provideService(StorageProvider, storage), Effect.provide([backup, provider.services]))
     }))
 })

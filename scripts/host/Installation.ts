@@ -104,6 +104,7 @@ export const initialize = Effect.fnUntraced(
       yield* fs.writeFileString(file, secretHex(), { flag: "wx" })
       yield* fs.chmod(file, 0o444)
     }
+    yield* writeText("secrets/archive_key", secretHex(), 0o444)
     yield* write("secrets/vault", { current: "v1", keys: { v1: secretHex() } })
     yield* fs.chmod("secrets/vault", 0o444)
     yield* fs.makeDirectory("env", { mode: 0o700 })

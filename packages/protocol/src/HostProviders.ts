@@ -316,6 +316,7 @@ export function configurationPlan(
 export const ProviderFile = Schema.Struct({
   status: HostProviders,
   encrypted: Schema.NonEmptyString,
+  archiveEnvelope: Schema.optionalKey(Schema.NonEmptyString),
   cacheFingerprint: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))),
   key: Schema.NonEmptyString,
   storageFingerprint: Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{64})?$/)),

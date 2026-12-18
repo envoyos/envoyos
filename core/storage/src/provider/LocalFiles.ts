@@ -20,10 +20,13 @@ const grant = Schema.Union([
   Schema.Struct({ method: Schema.Literal("PUT"), key: Schema.String, size: Schema.Int, expires: Schema.Int })
 ])
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(grant))
-const valid = (key: string) =>
+
+/** @internal */
+export const localFileKey = (key: string) =>
   /^[\w-]+(?:\/[\w-]+)*$/.test(key) ||
   key.startsWith("products/") && /^[\w./-]+$/.test(key) &&
     !key.split("/").some((segment) => segment === ".." || segment === "." || !segment)
+
 const directory = Schema.is(Schema.String.check(Schema.isUUID()))
 
 /** @internal */
@@ -33,7 +36,9 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
   const files = join(root, "objects")
   const parts = join(root, "parts")
   for (const path of [files, parts]) {
-    yield* fs.makeDirectory(path, { recursive: true, mode: 0o700 }).pipe(Effect.mapError(failure))
+    yield* fs.makeDirectory(path, { recursive: true, mode: path === files ? 0o750 : 0o700 }).pipe(
+      Effect.mapError(failure)
+    )
   }
   const domain = yield* Config.String("OS_DOMAIN").pipe(
     Config.orElse(() => Config.String("DOMAIN")),
@@ -44,7 +49,7 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
   // Short-lived transfer grants expire on restart. Upload reservations and received parts survive.
   const secret = randomBytes(32)
   const sign = Effect.fnUntraced(function*(key: string, value: number | string, seconds = expiry) {
-    if (!valid(key)) return yield* invalid
+    if (!localFileKey(key)) return yield* invalid
     const expires = (yield* Clock.currentTimeMillis) + Math.min(expiry, seconds) * 1000
     const payload = typeof value === "number"
       ? { key, method: "PUT", size: value, expires }
@@ -74,17 +79,17 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
   const metadata = (key: string) => join(root, "mime-" + sha256Hex(key))
   const publish = Effect.fnUntraced(
     function*(key: string, body: Stream.Stream<Uint8Array, ProviderError>, contentType?: string) {
-      if (!valid(key)) return yield* invalid
+      if (!localFileKey(key)) return yield* invalid
       const target = path(key)
       if (!isPart(key)) {
-        yield* fs.makeDirectory(dirname(target), { recursive: true, mode: 0o700 }).pipe(Effect.mapError(failure))
+        yield* fs.makeDirectory(dirname(target), { recursive: true, mode: 0o750 }).pipe(Effect.mapError(failure))
       }
       const temp = join(yield* fs.makeTempDirectoryScoped({ directory: root }).pipe(Effect.mapError(failure)), "upload")
-      yield* Stream.run(body, fs.sink(temp)).pipe(
+      yield* Stream.run(body, fs.sink(temp, { mode: 0o640 })).pipe(
         Effect.mapError((error) => error instanceof ProviderError ? error : failure(error))
       )
       if (key.startsWith("products/")) {
-        yield* fs.writeFileString(metadata(key), contentType ?? "application/octet-stream").pipe(
+        yield* fs.writeFileString(metadata(key), contentType ?? "application/octet-stream", { mode: 0o640 }).pipe(
           Effect.mapError(failure)
         )
       }
@@ -93,22 +98,22 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
     Effect.scoped
   )
   const head = (key: string) =>
-    valid(key) ?
+    localFileKey(key) ?
       fs.stat(path(key)).pipe(Effect.map((info) => ({ size: Number(info.size) })), Effect.mapError(failure)) :
       invalid
   const read = (key: string, range?: { readonly start: number; readonly end: number }) =>
-    valid(key)
+    localFileKey(key)
       ? fs.stream(path(key), range ? { offset: range.start, bytesToRead: range.end - range.start + 1 } : {}).pipe(
         Stream.mapError(failure)
       ) :
       Stream.fromEffect(invalid)
   const remove = (key: string) =>
-    valid(key)
+    localFileKey(key)
       ? fs.remove(path(key), { force: true }).pipe(Effect.mapError(failure)) :
       invalid
 
   const list = Effect.fnUntraced(function*(prefix: string) {
-    if (prefix && !valid(prefix.replace(/\/$/, ""))) return yield* invalid
+    if (prefix && !localFileKey(prefix.replace(/\/$/, ""))) return yield* invalid
     const base = prefix.endsWith("/") ? prefix : ""
     const items: Array<{ key: string; size: number; modified: number; etag?: string }> = []
     const entries = yield* fs.readDirectory(join(files, base), { recursive: true }).pipe(
@@ -117,7 +122,7 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
     )
     for (const entry of entries.sort()) {
       const key = base + entry
-      if (!key.startsWith(prefix) || !valid(key)) continue
+      if (!key.startsWith(prefix) || !localFileKey(key)) continue
       const info = yield* fs.stat(join(files, key)).pipe(Effect.mapError(failure))
       if (info.type === "File") {
         items.push({
@@ -131,7 +136,7 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
     return { items, next: undefined }
   })
   const initiate = Effect.fnUntraced(function*(key: string) {
-    if (!valid(key)) return yield* invalid
+    if (!localFileKey(key)) return yield* invalid
     const id = randomUUID()
     yield* fs.makeDirectory(join(parts, id), { mode: 0o700 }).pipe(Effect.mapError(failure))
     yield* fs.writeFileString(join(parts, id, "key"), key).pipe(Effect.mapError(failure))
@@ -161,7 +166,7 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
     product: (app: string, scan?: UploadScanner["Service"]) => {
       const root = "products/" + app + "/"
       const allowed = /^[a-z][a-z0-9-]*$/.test(app)
-      const address = (key: string) => allowed && valid(root + key) ? Effect.succeed(root + key) : invalid
+      const address = (key: string) => allowed && localFileKey(root + key) ? Effect.succeed(root + key) : invalid
       const describe = Effect.fnUntraced(function*(key: string) {
         const path = yield* address(key)
         const { size } = yield* head(path)

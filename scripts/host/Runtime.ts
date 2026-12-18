@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Console, Effect, FileSystem, Path, Redacted } from "effect"
+import { Console, Effect, FileSystem, Path, Redacted, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { composeEnvironment } from "./Environment.ts"
@@ -77,7 +77,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     AGENT_IMAGE: release.images.agent,
     MAINTENANCE_IMAGE: release.images.maintenance
   }
-  const composeCommand = (args: Array<string>, inherit = false) =>
+  const composeCommand = (args: Array<string>, inherit = false, input?: Redacted.Redacted<string>) =>
     ChildProcess.make("docker", [
       "compose",
       "--project-directory",
@@ -91,7 +91,13 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
       ...proxy.length ? ["--profile", "https"] : [],
       ...config.valkey ? ["-f", path.join(recipe, "valkey.yaml")] : [],
       ...args
-    ], { env, extendEnv: true, stdout: inherit ? "inherit" : "pipe", stderr: "inherit", stdin: "ignore" })
+    ], {
+      env,
+      extendEnv: true,
+      stdout: inherit ? "inherit" : "pipe",
+      stderr: "inherit",
+      stdin: input ? Stream.make(Buffer.from(Redacted.value(input))) : "ignore"
+    })
   const compose = Effect.fnUntraced(function*(...args: Array<string>) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const code = yield* spawner.exitCode(composeCommand(args, true))
@@ -142,6 +148,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
 
   return {
     release,
+    project: config.project,
     kit,
     checkPlatform: (version: string, freeze = false) =>
       compose(

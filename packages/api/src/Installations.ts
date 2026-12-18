@@ -139,6 +139,7 @@ export const Invitation = Schema.Struct({
  * @since 0.0.1
  */
 export const installations = HttpApiGroup.make("installations").add(
+  HttpApiEndpoint.get("kitDownload", "/system/application-host/kit/:id", { params, error }),
   HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error }),
   HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(Agent) }),
   HttpApiEndpoint.post("domainLink", "/system/application-host/domain-link", {

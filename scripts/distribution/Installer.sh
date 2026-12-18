@@ -89,6 +89,11 @@ preflight() {
   [ -d "$parent" ] && [ -w "$parent" ] || fail "Choose a writable parent directory. Cannot use $parent."
   case "$port" in ''|0*|*[!0-9]*) fail 'Invalid loopback port.' ;; esac
   [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || fail 'Use a loopback port from 1024 to 65535.'
+  if [ "$recover" = yes ]; then
+    ports=$port
+    echo "Private recovery wizard on 127.0.0.1:$port. New directory: $directory"
+    return
+  fi
   case "$domain" in ''|*[!a-z0-9.-]*) fail 'Use a lowercase DNS domain without a scheme, port or path.' ;; esac
   printf '%s\n' "$domain" | awk -F '[.]' '
     NF < 2 || length > 245 || $NF !~ /^[a-z][a-z]+$/ {exit 1}
@@ -201,7 +206,7 @@ docker_host() {
 workspace() (
   umask 077
   export LC_ALL=C
-  domain='' directory="$HOME/envoyos" port=8080 apps=''
+  domain='' directory="$HOME/envoyos" port='' recover=no apps=''
   proxy=managed packages=no subdomain=no valkey=no check=no local_only=no
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -211,6 +216,7 @@ workspace() (
         shift ;;
       --check) check=yes ;;
       --local) local_only=yes ;;
+      --recover) recover=yes ;;
       --install-docker) packages=yes ;;
       --home-subdomain) subdomain=yes ;;
       --external-proxy) proxy=external ;;
@@ -219,11 +225,18 @@ workspace() (
       --help) echo 'No flags: install the CLI only.
 Server: (--domain example.org | --local) [--check] [--dir /absolute/path] [--install-docker]
         [--home-subdomain] [--external-proxy] [--port 8080] [--https-apps tide,notes]
-        [--valkey]'; exit 0 ;;
+        [--valkey]
+Recovery: --recover [--check] [--dir /absolute/path] [--port 28443] [--install-docker]'; exit 0 ;;
       *) fail "Unknown option $1. See --help." ;;
     esac
     shift
   done
+  if [ "$recover" = yes ]; then
+    [ -z "$domain$apps" ] && [ "$local_only$subdomain$valkey" = nonono ] && [ "$proxy" = managed ] ||
+      fail 'Use --recover alone with optional --dir, --port, --check or --install-docker.'
+    port=${port:-28443}
+  fi
+  port=${port:-8080}
   if [ "$local_only" = yes ]; then
     [ -z "$domain" ] || fail 'Choose --local or --domain.'
     domain=workspace.localhost
@@ -235,6 +248,12 @@ Server: (--domain example.org | --local) [--check] [--dir /absolute/path] [--ins
   if [ "$check" = yes ]; then echo 'Preflight complete. No changes made.'; exit 0; fi
   install_cli
   cli="$HOME/.local/bin/envoyos"
+  if [ "$recover" = yes ]; then
+    [ -t 1 ] || fail 'Use a private interactive terminal to receive the recovery link.'
+    mkdir -m 700 "$directory"
+    cd "$directory"
+    exec "$cli" recover-browser --port "$port" </dev/null
+  fi
   set -- install --non-interactive --domain "$domain" --port "$port"
   if [ "$proxy" = managed ]; then set -- "$@" --https; fi
   if [ -n "$apps" ]; then set -- "$@" --https-apps "$apps"; fi

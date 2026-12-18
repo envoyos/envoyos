@@ -3,10 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Clock, Console, Effect, FileSystem, Path } from "effect"
-import { randomBytes } from "node:crypto"
+import { Clock, Console, Effect, FileSystem, Path, Redacted } from "effect"
+import { Prompt } from "effect/cli"
+import { ChildProcessSpawner } from "effect/process"
+import { randomBytes, randomUUID } from "node:crypto"
 
-import { type Host, type Slot, type State, write, writeText } from "./Installation.ts"
+import { readEnvironment } from "./Environment.ts"
+import { type Host, installation, type Slot, type State, write, writeText } from "./Installation.ts"
+import { verifyRecoveredApp } from "./RecoveredApp.ts"
 import { type Runtime, runtime } from "./Runtime.ts"
 
 /** @internal */
@@ -115,7 +119,7 @@ export const restorePoint = Effect.fnUntraced(function*(host: Host, id: string) 
 })
 
 /** Recover only on a blank host using the volume name from the matching encrypted kit. @internal */
-export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: string, id: string) {
+export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: string, id: string, remote = false) {
   if (!/^[a-f0-9]{64}$/.test(id)) return yield* Effect.fail("Supply a full snapshot ID from archive list.")
   yield* db.compose(
     "run",
@@ -128,7 +132,43 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
     "-ec",
     "cd /var/lib/postgresql; test -z \"$(ls -A)\" || { echo \"Recovery needs an empty database volume.\" >&2; exit 1; }; mkdir 19; chown postgres:postgres 19"
   )
-  yield* db.compose("run", "--rm", "-T", "--no-deps", "-v", volume + ":/restore", "backup", "backup", "recover", id)
+  const files = db.project + "_files"
+  const manage = (script: string) =>
+    db.compose(
+      "run",
+      "--rm",
+      "-T",
+      "--no-deps",
+      "-v",
+      files + ":/restore-files",
+      "--entrypoint",
+      "sh",
+      "postgres",
+      "-ec",
+      script
+    )
+
+  yield* manage("cd /restore-files; test -z \"$(ls -A)\"; chown postgres:postgres .; chmod 700 .")
+  yield* db.compose(
+    "run",
+    "--rm",
+    "-T",
+    "--no-deps",
+    "-v",
+    volume + ":/restore",
+    "-v",
+    files + ":/restore-files",
+    "-e",
+    "RECOVERY_LOCAL=1",
+    ...remote ? ["-e", "RECOVERY_REMOTE=1"] : [],
+    "backup",
+    "backup",
+    "recover",
+    id
+  )
+  yield* manage(
+    "cd /restore-files; chown -R 1000:1000 .; find . -type d -exec chmod 0750 {} +; find . -type f -exec chmod 0640 {} +"
+  )
   // Reapply volume permissions and verify the logins from the recovered kit before serving requests.
   yield* db.up("postgres")
   yield* db.compose("run", "--rm", "-T", "provision")
@@ -137,4 +177,90 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
   yield* writeText("state/managed/recovered", id)
   yield* fs.remove("state/scheduled-update.json", { force: true })
   yield* Console.log("Verified the cluster. Confirm the old host and workers are offline before starting services.")
+})
+
+/** @internal */
+export const enrollRecovery = Effect.fnUntraced(function*(
+  db: Runtime,
+  snapshot: string,
+  username: string,
+  password: Redacted.Redacted<string>
+) {
+  const fs = yield* FileSystem.FileSystem
+  if (!/^[a-f0-9]{64}$/.test(snapshot) || (yield* fs.readFileString("state/managed/recovered")) !== snapshot) {
+    return yield* Effect.fail("Select the newly restored workspace.")
+  }
+
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  yield* verifyRecoveredApp(db.project, snapshot)
+  const request = Redacted.make(JSON.stringify({ snapshot, username, password: Redacted.value(password) }))
+  const code = yield* spawner.exitCode(db.composeCommand(
+    ["run", "--rm", "--no-deps", "-T", "migrate", "node", "apps/server/dist/RecoverOwner.js"],
+    true,
+    request
+  ))
+  if (code !== 0) return yield* Effect.fail("Check your new owner credentials. The cluster remains isolated.")
+
+  // Never replay a provider rollback, routing token or an outbound credential from the lost host.
+  for (const path of [
+    "providers/settings.json",
+    "provider-origin/storage",
+    "managed/configuration.applied",
+    "managed/configuration.pending",
+    "managed/evidence/managed-storage",
+    "managed/kit-saved",
+    "managed/evidence/saved",
+    "managed/updates.json",
+    "managed/agent-busy"
+  ]) yield* fs.remove("state/" + path, { force: true })
+
+  const env = (yield* fs.readFileString(".env")).split("\n").filter((line) =>
+    /^OS_(DOMAIN|NAME|ICON|HOME_SUBDOMAIN|UPDATE_FEED|UPDATE_CHANNEL|PORT|HTTPS|HTTPS_APPS|ROUTING)=/.test(line)
+  )
+  yield* writeText(".env", [...env, "OS_UPDATE_MODE=notify", "OS_VALKEY=false", ""].join("\n"))
+  yield* fs.remove("env/infrastructure.env", { force: true })
+  const values = Redacted.value(yield* readEnvironment("."))
+  yield* write("state/installation.json", { project: db.project, values })
+  yield* writeText("state/managed/evidence/generation", randomUUID(), 0o644)
+
+  yield* db.compose(
+    "exec",
+    "-T",
+    "postgres",
+    "psql",
+    "-Xw",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-U",
+    "postgres",
+    "-d",
+    "workspace",
+    "-c",
+    "BEGIN; ALTER DATABASE workspace RESET workspace.isolated_restore; ALTER DATABASE workspace RESET workspace.restored_from; COMMIT;"
+  )
+  yield* Console.log(
+    "New owner verified. Reconnect services and repair apps individually. Save a new kit and snapshot."
+  )
+})
+
+/** @internal */
+export const recoverOwner = Effect.gen(function*() {
+  const host = yield* installation
+  const fs = yield* FileSystem.FileSystem
+  if (!host.state || !(yield* fs.exists("state/managed/recovered"))) return yield* Effect.fail("No restored workspace.")
+
+  const snapshot = yield* fs.readFileString("state/managed/recovered")
+  const username = yield* Prompt.String({ message: "New owner username" })
+  const password = yield* Prompt.Hidden({ message: "New password, 15 to 128 characters" })
+  const confirm = yield* Prompt.Hidden({ message: "Repeat new password" })
+  if (Redacted.value(confirm) !== Redacted.value(password)) return yield* Effect.fail("Passwords differ.")
+  if (!(yield* Prompt.Confirm({ message: "Are the original host and all old workers offline?" }))) {
+    return yield* Effect.fail("Disconnect the original host first.")
+  }
+
+  const db = yield* runtime(host, host.state.current)
+  yield* db.up("postgres")
+  yield* enrollRecovery(db, snapshot, username, password).pipe(
+    Effect.ensuring(db.compose("stop", "postgres").pipe(Effect.orDie))
+  )
 })

@@ -28,7 +28,7 @@ case "${1:-schedule}" in
   health)
     test -s last-success && test "$(($(date +%s) - $(cat last-success)))" -lt 93600
     exit $? ;;
-  due|now|list|check|drill|recover|publish-files) ;;
+  due|now|list|check|drill|recover|publish-files|replicate|points) ;;
   *) echo 'Use now, list, check, drill or recover.' >&2; exit 2 ;;
 esac
 
@@ -47,7 +47,25 @@ space() {
   fi
 }
 
+# Leave memory for the live server. The Go runtime and the drill cluster each use
+# bounded working sets, even when the host advertises many cores.
+memory() {
+  available=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+  if [ -r /sys/fs/cgroup/memory.max ]; then
+    limit=$(cat /sys/fs/cgroup/memory.max)
+    if [ "$limit" != max ]; then
+      remaining=$(( (limit - $(cat /sys/fs/cgroup/memory.current)) / 1024 ))
+      if [ "$remaining" -lt "$available" ]; then available=$remaining; fi
+    fi
+  fi
+  test "$available" -ge 262144 || { echo "Recovery needs at least 256 MiB available memory." >&2; exit 1; }
+}
+
+export GOMEMLIMIT=128MiB GOMAXPROCS=2
 started=$(date +%s)
+operation=$(cat /proc/sys/kernel/random/uuid)
+sandbox=
+
 reason=repository
 inventory() { node /maintenance/archive.mjs "$@"; }
 stage=snapshot
@@ -62,14 +80,15 @@ report() {
   duration=$(cat "duration-$stage" 2>/dev/null || echo 0)
   last=0
   if [ -s "success-$stage" ]; then last=$(cat "success-$stage"); fi
-  printf '{"snapshot":"%s","at":%s000,"ok":%s,"last":%s,"duration":%s,"reason":"%s"}\n' \
-    "$id" "$now" "$1" "$((last*1000))" "$duration" "$reason" >"/reports/$stage.tmp"
+  printf '{"operation":"%s","snapshot":"%s","at":%s000,"ok":%s,"last":%s,"duration":%s,"reason":"%s"}\n' \
+    "$operation" "$id" "$now" "$1" "$((last*1000))" "$duration" "$reason" >"/reports/$stage.tmp"
   chmod 644 "/reports/$stage.tmp"
   mv "/reports/$stage.tmp" "/reports/$stage.json"
 }
 finish() {
   code=$?
   if [ "$code" != 0 ]; then report false; fi
+  if [ -n "$sandbox" ]; then rm -rf "$sandbox"; rm -f rehearsals/current; fi
   rm -rf snapshot recovery backup-result
   exit "$code"
 }
@@ -92,6 +111,13 @@ export TMPDIR=/var/lib/postgresql
 export RESTIC_CACHE_DIR=/var/lib/postgresql/cache
 repo() { restic -o s3.bucket-lookup=path -o s3.region=auto "$@"; }
 
+# The repository helper opens credentials through a private pipe.
+. /maintenance/repository.sh
+case "$1" in
+  replicate) replicate force; exit ;;
+  points) points; exit ;;
+esac
+
 if [ "$1" = publish-files ]; then
   cd restored
   inventory publish
@@ -102,24 +128,44 @@ if [ "$1" = due ] || [ "$1" = now ]; then
   if [ -f destination ] && [ "$(cat destination)" != "$RESTIC_REPOSITORY" ]; then
     rm -f completed last-drill last-success last-boundary last-snapshot success-* duration-* verified-id /reports/restore.json /reports/inventory.json
   fi
-  if [ "$1" = due ] && [ -f completed ] && [ "$(cat completed)" = "$day" ]; then exit 0; fi
+  if [ "$1" = due ] && [ -f completed ] && [ "$(cat completed)" = "$day" ] &&
+    [ -s /reports/inventory.json ] && [ "$(jq -r .generation /reports/inventory.json)" = "$(cat /evidence/generation)" ]; then
+    replicate auto || echo 'Off-site backup pending.' >&2
+    exit 0
+  fi
 fi
 
+reason=space
+memory
+reason=repository
 if [ "$1" = drill ] || [ "$1" = recover ]; then
   id=${2:-$(cat last-snapshot)}
   test "${#id}" = 64 && echo "$id" | grep -Eq '^[0-9a-f]{64}$' || exit 2
-  target=/var/lib/postgresql/drill
   if [ "$1" = recover ]; then
     target=/restore/19/docker
     test ! -e "$target" || { echo "Recovery requires an empty target." >&2; exit 1; }
   else
-    rm -rf "$target"
+    # The installation lock excludes any live drill. Clean up an interrupted
+    # rehearsal only if the durable marker identifies its private directory.
+    mkdir -p rehearsals
+    if [ -s rehearsals/current ]; then
+      prior=$(cat rehearsals/current)
+      printf '%s' "$prior" | grep -Eq '^[0-9a-f-]{36}$' || exit 1
+      rm -rf "rehearsals/$prior"
+    fi
+    sandbox="rehearsals/$operation"
+    echo "$operation" >rehearsals/next
+    mv rehearsals/next rehearsals/current
+    mkdir "$sandbox"
+    target="$PWD/$sandbox/data"
   fi
   repo --no-lock stats --json "$id" > restore-size
   required=$(jq -er '.total_size/1024 | ceil' restore-size)
   reason=space
   space /var/lib/postgresql "$((required+65536))"
-  if [ "$1" = recover ]; then space /restore "$((required+65536))"; fi
+  if [ "$1" = recover ]; then
+    space /restore "$((required+65536))"
+  fi
   reason=repository
   rm -rf recovery
   repo --no-lock restore "$id:/var/lib/postgresql/recovery" --target recovery --verify
@@ -129,26 +175,58 @@ if [ "$1" = drill ] || [ "$1" = recover ]; then
   }
   reason=objects
   inventory verify
+  if [ "$1" = recover ]; then
+    if [ -d /restore-files ]; then
+      reason=space
+      bytes=$(jq -er '[.objects[].bytes] | add // 0' recovery/manifest.json)
+      space /restore-files "$((bytes/1024+65536))"
+    fi
+    reason=objects
+    inventory rehydrate
+  fi
   reason=database
   repo --no-lock restore "$id:/var/lib/postgresql/snapshot" --target "$target" --verify
   chmod 700 "$target"
   pg_verifybackup "$target"
   # No network listener or inherited archive/replication commands during inspection.
-  pg_ctl -D "$target" -l /tmp/drill.log -o "-c listen_addresses='' -c archive_mode=off -k /tmp" -w start
-  trap 'pg_ctl -D "$target" -m fast -w stop || :; if [ "$1" = drill ]; then report false; fi; exit 1' EXIT
+  pg_ctl -D "$target" -l /tmp/drill.log -o "-c listen_addresses='' -c archive_mode=off -c shared_buffers=32MB -c max_logical_replication_workers=0 -c autovacuum=off -c shared_preload_libraries='' -k /tmp" -w start
+  trap 'pg_ctl -D "$target" -m fast -w stop || exit 1; if [ "$1" = drill ]; then report false; rm -rf "$sandbox" recovery; rm -f rehearsals/current; fi; exit 1' EXIT
   reason=permissions
   inventory cluster
+  if [ "$1" = recover ] && [ "${RECOVERY_LOCAL:-}" = 1 ]; then
+    # Only this fresh, private restore is writable. Quarantine before it can
+    # boot and retire references to the original host's staging and copies.
+    psql -Xwq -h /tmp -U postgres -d workspace -v ON_ERROR_STOP=1 -v point="$id" <<'SQL'
+BEGIN;
+ALTER DATABASE workspace SET workspace.isolated_restore = 'on';
+ALTER DATABASE workspace SET workspace.restored_from = :'point';
+UPDATE storage.placement SET destination='local', state='ready', revision=gen_random_uuid(), blocked_until=NULL, reason=NULL;
+UPDATE storage.moves SET state='closed', retain_until=NULL;
+UPDATE storage.blobs SET location='local' WHERE location='primary' AND deleted_at IS NULL;
+UPDATE storage.blobs SET reclaimed_at=floor(extract(epoch FROM now())*1000)
+  WHERE location='primary' AND deleted_at IS NOT NULL AND reclaimed_at IS NULL;
+UPDATE storage.uploads SET state='aborted' WHERE state='pending';
+UPDATE storage.uploads SET cleaned_at=floor(extract(epoch FROM now())*1000), candidate_key=NULL WHERE cleaned_at IS NULL;
+COMMIT;
+SQL
+  fi
   pg_ctl -D "$target" -m fast -w stop
   trap - EXIT
   if [ "$1" = recover ]; then
-    mkdir restored
-    mv recovery restored/
+    if [ "${RECOVERY_REMOTE:-}" = 1 ] && [ "${RECOVERY_LOCAL:-}" = 1 ]; then
+      rm -rf recovery
+    else
+      mkdir restored
+      mv recovery restored/
+    fi
     touch /restore/19/.verified
     echo "Verified cluster, kit generation, object copies and application permissions. Services remain stopped."
     exit 0
   fi
   trap finish EXIT
-  rm -rf "$target"
+  rm -rf "$sandbox"
+  rm -f rehearsals/current
+  sandbox=
   # Forget only after a successful restore of the latest snapshot. Preserve the prior proof too.
   if [ "$id" = "$(cat last-snapshot)" ] && cmp -s /evidence/generation /evidence/saved; then
     reason=repository
@@ -160,8 +238,10 @@ if [ "$1" = drill ] || [ "$1" = recover ]; then
         (.key >= 14 or (.value.time[0:19]+"Z"|fromdateiso8601) < now-30*86400)) | .value.id' snapshots.json >expired
     if [ -s expired ]; then xargs -r restic -o s3.bucket-lookup=path -o s3.region=auto forget --prune <expired; fi
     echo "$id" >verified-id
+    # The next scheduled copy can now apply retention to the rehearsed point.
+    rm -f last-attempt
   fi
-  date +%s >last-drill
+  if [ "$id" = "$(cat last-snapshot)" ]; then date +%s >last-drill; fi
   report true
   exit 0
 fi
@@ -217,6 +297,7 @@ id=$(sed -n 's/.*"snapshot_id": *"\([a-f0-9]\{64\}\)".*/\1/p' backup-result)
 test "${#id}" -eq 64
 echo "$RESTIC_REPOSITORY" >destination
 echo "$size" >last-size
+repo check
 if [ "$coverage" != incomplete ]; then
   echo "$id" >last-snapshot
   jq -er .at recovery/manifest.json >last-boundary
@@ -227,7 +308,6 @@ else
 fi
 reason=repository
 stage=check
-repo check
 repo stats --mode raw-data --json >stats.json
 bytes=$(sed -n 's/.*"total_size": *\([0-9]*\).*/\1/p' stats.json)
 case "$bytes" in ''|*[!0-9]*) exit 1 ;; esac
@@ -245,7 +325,7 @@ jq --slurpfile m recovery/manifest.json --arg id "$id" --argjson boundary "$boun
   . + {snapshot:$id, boundary:$boundary, generation:$m[0].kit.generation,
        points:$m[0].history.pointBytes, expected:$m[0].expected, copied:($m[0].objects|length),
        objectBytes:([$m[0].objects[].bytes]|add // 0), complete:$m[0].complete,
-       listed:$m[0].listed}' /reports/inventory.tmp >/reports/score.tmp
+       listed:$m[0].listed, release:$m[0].kit.release}' /reports/inventory.tmp >/reports/score.tmp
 mv /reports/score.tmp /reports/inventory.tmp
 chmod 644 /reports/inventory.tmp
 mv /reports/inventory.tmp /reports/inventory.json
@@ -259,3 +339,4 @@ date +%s >last-success.tmp
 mv last-success.tmp last-success
 echo "$day" >completed
 echo "Completed PostgreSQL cluster backup at $(date -u)"
+replicate auto || echo 'Off-site backup pending.' >&2

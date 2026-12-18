@@ -62,4 +62,4 @@ envoyos bootstrap
 
 If certificates are still pending, check DNS and ports and retry `envoyos setup` before requesting a new secret. This verifies routing without extending enrollment.
 
-After setup, run `envoyos kit`, keep the encrypted kit and passphrase separately off-host and review the [backup and restore checks](setup.md). If installation stops, preserve the directory. Inspect `envoyos config validate` and the Compose logs. If `state.json` exists use `envoyos doctor` or `envoyos start`. Review partial containers and volumes before retrying an interrupted initial deployment. Never delete another project's resources to free a port.
+After setup, download and verify the kit in Console → Backups. Keep the encrypted kit and passphrase separately off-host and review the [backup and restore checks](setup.md). If installation stops, preserve the directory. Inspect `envoyos config validate` and the Compose logs. If `state.json` exists use `envoyos doctor` or `envoyos start`. Review partial containers and volumes before retrying an interrupted initial deployment. Never delete another project's resources to free a port.

@@ -3,6 +3,8 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
 import { elapsedSeconds } from "../../../lib/elapsed.ts"
 import { display, keyOf } from "../../../lib/records.ts"
+import { ArchiveActions } from "../components/ArchiveActions.tsx"
+import { RecoveryKit } from "../components/RecoveryKit.tsx"
 import { backupReports } from "../model/backupReports.ts"
 
 /**
@@ -60,7 +62,15 @@ export function BackupsScreen() {
     }
   ]
   return (
-    <ResourceList rows={points}>
+    <ResourceList
+      rows={points}
+      header={
+        <section className="grid gap-3 px-3 pt-4 @min-[720px]:px-[22px]">
+          <ArchiveActions />
+          <RecoveryKit />
+        </section>
+      }
+    >
       <section className="grid gap-3 px-3 py-4 @min-[720px]:px-[22px]">
         {external.map((
           {
@@ -69,6 +79,8 @@ export function BackupsScreen() {
             databases,
             inventory,
             remote,
+            replicated,
+            oldest,
             size,
             gap,
             expected,
@@ -100,7 +112,7 @@ export function BackupsScreen() {
               <div className="grid gap-1 text-sm">
                 <p>
                   {copied} of {expected} files copied · {bytes(objectBytes)} ·{" "}
-                  {listed ? "Bucket listed" : "No product inventory"}
+                  {listed ? "File inventory included" : "No product inventory"}
                 </p>
                 <p>Changes since snapshot · {elapsedSeconds(gap)} · Local database copies · {bytes(pointBytes)}</p>
                 <p>Restore estimate · {elapsedSeconds(duration)} for the last isolated drill, excluding host setup.</p>
@@ -109,9 +121,12 @@ export function BackupsScreen() {
             {inventory > 0 && (
               <div className="grid gap-2 border-t border-hairline pt-3 text-sm">
                 <p>{remote ? "S3-compatible storage" : "Local storage"} · {bytes(size)} in encrypted backups</p>
-                {!remote && (
+                {oldest > 0 && (
+                  <p>Oldest off-site snapshot · {display("started", oldest)}. Recovery requires its matching kit.</p>
+                )}
+                {!remote && !replicated && (
                   <p className="text-warning-fg">
-                    A lost server can take its backups with it. Keep a copy off this host.
+                    The latest off-site copy is unverified. Losing this host could cost you data.
                   </p>
                 )}
                 <p className="text-xs text-fg-muted">Database usage at {display("started", inventory)}</p>

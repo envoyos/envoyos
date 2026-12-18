@@ -31,6 +31,10 @@ else
     fi
     chmod 444 "$file"
   done
+  od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >backup/archive_key
+  cp backup/archive_key server/archive_key
+  chmod 444 backup/archive_key server/archive_key
+  set -- "$@" server/archive_key backup/archive_key
   sha256sum "$@" >/database/.envoyos.pending
   mv /database/.envoyos.pending /database/.envoyos
 fi

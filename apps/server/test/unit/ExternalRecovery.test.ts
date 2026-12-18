@@ -10,7 +10,8 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
     const root = yield* fs.makeTempDirectoryScoped()
     const status = externalReports.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
       BACKUP_REPORT_DIR: root,
-      BACKUP_REPORTS: "core,tide"
+      BACKUP_REPORTS: "core,tide",
+      ARCHIVE_ACCESS_KEY_ID: "managed"
     }))))
     const now = 1797265551000
     yield* TestClock.setTime(now)
@@ -49,7 +50,22 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
         databases: [{ name: "workspace", bytes: 1024, connections: 3 }]
       })
     )
+    assert.strictEqual((yield* status).external_core_replica_status, -1)
+    yield* fs.writeFileString(root + "/core/replica.json", receipt.replace(snapshot, "b".repeat(64)))
+    assert.strictEqual((yield* status).external_core_replica_status, 2)
+    yield* fs.writeFileString(
+      root + "/core/replica.json",
+      JSON.stringify({
+        snapshot,
+        at: now,
+        ok: true,
+        last: now - 3000,
+        oldest: now - 86400000
+      })
+    )
     const verified = yield* status
+    assert.strictEqual(verified.external_core_replica_status, 1)
+    assert.strictEqual(verified.external_core_oldest_ms, now - 86400000)
     assert.strictEqual(verified.external_core_database_workspace_bytes, 1024)
     assert.strictEqual(verified.external_core_database_workspace_connections, 3)
     assert.strictEqual(verified.external_core_remote, 0)

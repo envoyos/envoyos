@@ -17,7 +17,7 @@ envoyos setup
 envoyos bootstrap
 ```
 
-Omit all flags for guided routing, storage and backup choices. Set your username and password at Home and save your recovery codes, then run `envoyos kit`. Copy the encrypted file from `backups/` to another device. Keep the passphrase separately. The kit includes host configuration, credentials, state and branding. Preserve signed release files, database archives and external objects separately. Make a fresh kit after installation or app changes.
+Omit all flags for guided routing, storage and backup choices. Set your username and password at Home and save your recovery codes, then download and verify an encrypted kit from Console → Backups. Keep the file on another device. Keep the passphrase separately. The kit includes host configuration, credentials, state and branding. Preserve signed release files, database archives and external objects separately. Make a fresh kit after installation or app changes.
 
 ### Review settings before deployment
 
@@ -46,15 +46,19 @@ Deploy installs the current signed release for the selected channel. Route Home,
 
 ## Automatic backups
 
-Both installation paths back up the whole PostgreSQL cluster online at first start and daily at 21:00 UTC. This includes managed apps. Restic encrypts snapshots in a local Docker volume by default. A local copy shares the host's failure risk. Copy the archive off-host or configure a dedicated S3-compatible bucket before relying on it.
+Both installation paths back up the whole PostgreSQL cluster, including managed apps, at first start and daily at 21:00 UTC. A change to the kit generation also triggers a snapshot. Restic encrypts local archives. They share the host's failure risk.
 
-Set `BACKUP_ENDPOINT` to an HTTPS origin and supply `BACKUP_BUCKET`, `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY` together. Use separate credentials with read, write, list and delete access to the backup bucket. The repository uses the `postgres` prefix. Changing destinations starts a separate history. Keep old kits and archives together.
+1. In Console → Services, add a separate S3 or R2 backup bucket with its own credentials. Grant read, write, list and delete access. EnvoyOS copies complete snapshots into `recovery/` and reads the encrypted repository back before reporting success. This uses bandwidth and may incur download charges.
+2. In Console → Backups, download an encrypted recovery kit. Open the downloaded file there to confirm it works. Keep it off the server and store the passphrase separately. Save a new kit after changing settings, keys, apps or versions. Keep earlier kits for older recovery points.
+3. Choose **Back up now**, then **Test recovery**. Check the snapshot, matching kit, object copies, off-site copy and isolated restore separately. Save the full snapshot ID if you also keep a copy of the local archive volume. Follow the [lost-host checklist](host-recovery.md).
 
-For external files, give the backup service **read and list** access to the primary bucket. Supply `BACKUP_OBJECT_ENDPOINT` (HTTPS origin), `BACKUP_OBJECT_BUCKET`, `BACKUP_OBJECT_ACCESS_KEY_ID`, `BACKUP_OBJECT_SECRET_ACCESS_KEY` and optionally `BACKUP_OBJECT_REGION` (default `auto`). Use the same origin and bucket as the app, including when you configure R2 in Console. Keep the reader separate from the repository writer. Use [the recovery checklist](host-recovery.md) before relying on either.
+Backups include local objects and product files. For Console-managed storage the backup service receives encrypted storage credentials separately from the server vault. A separate reader with read and list access is optional. For environment-managed external files, supply `BACKUP_OBJECT_ENDPOINT` (HTTPS origin), `BACKUP_OBJECT_BUCKET`, `BACKUP_OBJECT_ACCESS_KEY_ID`, `BACKUP_OBJECT_SECRET_ACCESS_KEY` and optionally `BACKUP_OBJECT_REGION` (default `auto`). Keep the reader separate from the repository writer.
 
-Allow space for two staging copies, WAL growth and the archive. Preflight checks leave `BACKUP_RESERVE_MB` free (default 1024 MiB). Local archives also have a 32768 MiB budget (`BACKUP_MAX_MB`). Concurrent writes can still use free space. A full destination stops new backups. Add space or change destinations before trying again.
+Advanced installations can instead write directly to an HTTPS `BACKUP_ENDPOINT` with `BACKUP_BUCKET`, `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY`. That repository uses the `postgres` prefix. Use the terminal recovery path for this layout. Keep the default local archive for Console-managed replication.
 
-After a successful drill of the latest complete snapshot with a matching saved kit, the job prunes the repository to the newest 14 snapshots from the last 30 days. It protects the latest and previous verified IDs. If checks fail, old snapshots stay in place. The cold rollback archive separately keeps the newest verified copy and up to one predecessor within 30 days and 32 GiB combined. A selected restore source stays protected.
+Leave at least 256 MiB of memory available for the preflight check. Allow space for two staging copies, WAL growth and the archive. Preflight checks leave `BACKUP_RESERVE_MB` free (default 1024 MiB). Local archives also have a 32768 MiB budget (`BACKUP_MAX_MB`). Concurrent writes can still use free space. A full destination stops new backups. Add space or change destinations before trying again.
+
+After a successful drill of the latest complete snapshot with a matching saved kit, the job prunes the repository to the newest 14 snapshots from the last 30 days. It protects the latest and previous verified IDs. Off-site retention follows the configured number of days and keeps at least the two newest snapshots. Pruning requires a verified copy of the rehearsed point and a matching saved kit. A failed copy retries hourly. You can also retry it in Console. The cold rollback archive separately keeps the newest verified copy and up to one predecessor within 30 days and 32 GiB combined. A selected restore source stays protected.
 
 ```sh
 envoyos archive now
@@ -69,7 +73,7 @@ Keep the cold backup procedure below for CLI rollback. Its local tar archive is 
 
 ### Recover an encrypted CLI archive
 
-Use [application recovery points](application-recovery.md) for one managed app. For a complete replacement host, keep the encrypted kit, its matching **full** snapshot ID from `envoyos archive list` and the signed CLI version together. A local archive also needs an off-host copy of the Docker volume named after the project in `state/installation.json` with the suffix `_archive`. Copy it between backup jobs. The copy must contain `repository/config` and the rest of that repository.
+For a Console kit, follow [replacement host recovery](replacement-host.md). The steps below use a terminal kit. Use [application recovery points](application-recovery.md) for one managed app. For a complete replacement host, keep the encrypted kit, its matching **full** snapshot ID from `envoyos archive list` and the signed CLI version together. A local archive also needs an off-host copy of the Docker volume named after the project in `state/installation.json` with the suffix `_archive`. Copy it between backup jobs. The copy must contain `repository/config` and the rest of that repository.
 
 1. Stop the original installation, its scheduled service, independent apps and remote workers. If it cannot be reached, isolate it from clients and providers so it cannot resume work. Keep public routes disconnected. Pass `--fenced` to confirm this. It cannot shut down another host.
 2. Use a blank host of the same architecture and the verified CLI matching the kit. Run the following in a new empty directory. Enter the kit passphrase at the prompt. For S3 or R2, omit `--archive`. The kit must contain working backup credentials.
@@ -82,8 +86,8 @@ The CLI verifies the versioned release signature before using its maintenance im
 
 Recovery refuses an existing installation or matching Docker project. It restores into a fresh volume, verifies the PostgreSQL backup manifest, tests the logins and leaves the stack stopped. If it fails, keep the reported volume for review and retry on a clean target. The earlier installation and its rollback volumes stay separate.
 
-3. [Restore covered files to an empty replacement bucket](host-recovery.md#restore-the-files). Recover anything outside the inventory separately. Check credentials, storage paths and any actions that might already have reached providers. Starting the server resumes platform jobs. A rehearsal needs isolated test destinations or blocked outbound traffic.
-4. Run `envoyos start`, then `envoyos doctor`. Verify sign-in, app versions, records, file reads and backup health. Managed apps stay stopped until you start them individually in Console. Recovery clears pending update schedules. Reconnect workers and routes only once you have confirmed there is a single writer. Review update policies and re-enable scheduled checks last.
+3. The CLI restores covered files to a fresh local volume. Recover anything outside the inventory separately. Run `envoyos recover-owner` to set and verify new credentials in isolation. This revokes copied access and clears managed provider settings. Review actions that might already have reached providers.
+4. Run `envoyos start`, then `envoyos doctor`. Verify sign-in, generate recovery codes and check file reads. Reconnect providers and repair apps individually. Review scheduled jobs, workers and routes before allowing traffic. Save a new kit and test a fresh backup.
 
 To rehearse locally from the source tree, use `sh scripts/test/RecoverKit.sh "$MAINTENANCE_IMAGE"` with a digest-pinned maintenance image, Docker Compose, Node, jq, OpenSSL and Expect. The test uses two temporary projects and a local archive. Append `objects` to run the HTTPS S3 test with SeaweedFS and Caddy instead.
 

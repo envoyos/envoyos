@@ -41,7 +41,7 @@ const choices: ReadonlyArray<
     id: "backup",
     name: "Backup destination",
     hint:
-      "Use another private bucket and separate keys for recovery/. This checks and saves the destination. No backups are sent yet.",
+      "Use another private bucket and separate keys for recovery/. EnvoyOS copies encrypted snapshots here and checks them after upload.",
     inputs: bucketFields
   },
   {
@@ -99,7 +99,7 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
                 <p className="text-xs text-fg-muted">
                   {destination.endpoint} · {destination.bucket}/{destination.prefix}
                   {destination.retentionDays &&
-                    " · " + destination.retentionDays + " days requested · replication pending"}
+                    " · " + destination.retentionDays + " days · see Backups for verification"}
                 </p>
               )}
               {last && (

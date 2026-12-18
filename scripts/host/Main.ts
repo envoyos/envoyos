@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Console, Effect, FileSystem, Option, Schedule } from "effect"
-import { Argument, Command, Flag } from "effect/cli"
+import { Console, Effect, FileSystem, Option, Redacted, Schedule, Terminal } from "effect"
+import { Argument, Command, Flag, Prompt } from "effect/cli"
 
 import { appArchive } from "./AppArchive.ts"
 import { deployApplication, manageApplication } from "./AppLifecycle.ts"
@@ -12,11 +12,15 @@ import { operatorHost } from "./AppOperator.ts"
 import { reconcile } from "./AppReconcile.ts"
 import { recoverApplication } from "./AppRecovery.ts"
 import { authorCommands } from "./AppRelease.ts"
+import { readKit, streamKit } from "./BrowserKit.ts"
 import { example } from "./Configuration.ts"
 import { initializeCommand } from "./Init.ts"
 import { installation } from "./Installation.ts"
 import { type Action, operate, tick } from "./Lifecycle.ts"
 import { recoverKit } from "./RecoverKit.ts"
+import { recoverOwner } from "./Recovery.ts"
+import { listPoints } from "./Replacement.ts"
+import { recoverBrowser } from "./ReplacementBrowser.ts"
 import { runtime } from "./Runtime.ts"
 
 export { staticFiles } from "./StaticBundle.ts"
@@ -46,6 +50,18 @@ export const operator = (args: ReadonlyArray<string>) => exclusive(Effect.gen(fu
 
   return yield* db.compose("exec", "-T", "server", "node", "apps/server/dist/Operator.js", ...args)
 }))
+
+const withConsoleKit = Effect.fnUntraced(function*<A, E, R>(
+  file: string,
+  use: (kit: Redacted.Redacted<Buffer>) => Effect.Effect<A, E, R>
+) {
+  if (!process.stdin.isTTY) return yield* Effect.fail("Open an interactive terminal for the kit passphrase.")
+
+  const passphrase = yield* Prompt.Hidden({ message: "Recovery kit passphrase" })
+  const bytes = yield* readKit(file, passphrase)
+
+  return yield* use(Redacted.make(bytes)).pipe(Effect.ensuring(Effect.sync(() => bytes.fill(0))))
+})
 
 const execute = (action: Action) => exclusive(installation.pipe(Effect.flatMap((host) => operate(host, action))))
 
@@ -156,9 +172,58 @@ export const hostCommands = [
       Flag.withDefault(""),
       Flag.withDescription("Trusted publisher public key for a private release")
     )
-  }, (input) => exclusive(recoverKit(input))).pipe(
-    Command.withDescription("Recover a matching encrypted kit and snapshot into an empty directory")
+  }, (input) =>
+    input.kit.endsWith(".envoyos")
+      ? exclusive(withConsoleKit(input.kit, (kit) => recoverKit({ ...input, kit })))
+      : exclusive(recoverKit(input))).pipe(
+      Command.withDescription("Recover a matching encrypted kit and snapshot into an empty directory")
+    ),
+  Command.make(
+    "recover-points",
+    {
+      kit: Flag.String("kit"),
+      manifest: Flag.String("manifest").pipe(Flag.withDefault("")),
+      key: Flag.String("key").pipe(Flag.withDefault(""))
+    },
+    (input) =>
+      exclusive(
+        withConsoleKit(
+          input.kit,
+          (kit) => listPoints(kit, input).pipe(Effect.flatMap((preview) => Console.log(JSON.stringify(preview))))
+        )
+      )
+  ).pipe(
+    Command.withDescription("List off-site recovery points matching a Console kit")
   ),
+  Command.make("recover-browser", {
+    port: Flag.Int("port").pipe(Flag.withDefault(28443)),
+    manifest: Flag.String("manifest").pipe(Flag.withDefault("")),
+    key: Flag.String("key").pipe(Flag.withDefault(""))
+  }, (options) => exclusive(recoverBrowser(options))).pipe(
+    Command.withDescription("Open a private recovery wizard for an empty replacement host")
+  ),
+  Command.make("recover-owner", {}, () => exclusive(recoverOwner)).pipe(
+    Command.withDescription("Enroll the replacement owner after an offline restore")
+  ),
+  Command.make("kit-tar", { file: Argument.String("file") }, ({ file }) => Effect.gen(function*() {
+    if (!process.stdin.isTTY || process.stdout.isTTY || !process.stderr.isTTY) {
+      return yield* Effect.fail("Use a private terminal and pipe the kit directly to the recovery job.")
+    }
+
+    // Keep prompts off the pipe carrying the tar stream.
+    const terminal = yield* Terminal.Terminal
+    const passphrase = yield* Prompt.Hidden({ message: "Recovery kit passphrase" }).pipe(
+      Effect.provideService(Terminal.Terminal, {
+        ...terminal,
+        display: (text) =>
+          Effect.sync(() => {
+            process.stderr.write(text)
+          })
+      })
+    )
+
+    yield* streamKit(file, passphrase)
+  })).pipe(Command.withDescription("Stream a Console recovery kit to an isolated recovery job")),
   simple("kit", "Encrypt installation secrets and host state for offline recovery"),
   simple("deploy", "Install the signed release on this host"),
   Command.make("setup", {

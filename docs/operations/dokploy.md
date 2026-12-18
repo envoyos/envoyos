@@ -16,12 +16,15 @@ openssl pkeyutl -verify -pubin -inkey publisher.pem -rawin -in checksums.txt -si
 grep -E '^[a-f0-9]{64}  dokploy\.yaml$' checksums.txt | sha256sum -c -
 ```
 
-Run these commands in a private terminal in the deployed Compose directory with the same project name, configuration and environment. Check `docker compose ps` before continuing. Use the [first installation checklist](setup.md). Check HTTPS, then open Home or Console. Run bootstrap privately only for protected enrollment. Choose a username and password and store recovery codes offline. Save the kit command's entire encrypted block as `kit.age` offline. Store its passphrase separately.
+Run these commands in a private terminal in the deployed Compose directory with the same project name, configuration and environment. Check `docker compose ps` before continuing. Use the [first installation checklist](setup.md). Check HTTPS, then open Home or Console. Run bootstrap privately only for protected enrollment. Choose a username and password and store recovery codes offline. In **Console** open **Backups** and choose **Create kit**. Set a unique passphrase of at least 16 characters. Download the `.envoyos` file once within ten minutes. Save it outside the host and keep the passphrase separately. Choose **Verify saved kit** and select the downloaded file. Console checks it locally and the host confirms that it matches this installation. Creating a replacement cancels any pending download. Retain older kits with their matching backups.
+
+The terminal kit command is an alternative. Save its entire encrypted block as `kit.age` offline. Store the passphrase separately.
 
 ```sh
 docker compose exec -T agent node /opt/agent.mjs setup
 # Protected setup only
 docker compose exec -T agent node /opt/agent.mjs bootstrap
+# Terminal kit only
 docker compose run --rm --no-deps keys kit
 ```
 
@@ -29,7 +32,7 @@ Open Console → Overview → Review setup → Setup checklist → Open setup gu
 
 ## Backups and optional providers
 
-Read [automatic backups](installation.md#automatic-backups) for retention, disk usage and S3 settings. Set the variables in the project's environment and recreate the affected services. Use a dedicated backup bucket. Run the following commands for an immediate snapshot and a restore test.
+Read [automatic backups](installation.md#automatic-backups) for retention, disk usage and S3 settings. Choose a dedicated backup bucket in Console → Services. Only the advanced direct writer requires environment variables. Run the following commands for an immediate snapshot and a restore test.
 
 ```sh
 docker compose run --rm -T --no-deps backup backup now
@@ -53,15 +56,40 @@ If interrupted, rerun the rotation with PostgreSQL still running. Save a fresh k
 
 ## Recover into an empty project
 
-Use the matching template, kit and snapshot. Keep the new project offline from public traffic. Configure the original backup bucket or copy the local archive volume into the new project's archive volume first. The restore replaces the whole cluster, including app databases. Keep the source intact.
+Use the matching template and project name on a blank host. Disconnect the old server and workers. Block public routes. Leave environment-managed integrations disabled. Keep the kit and original archive intact.
+
+Set `project` to the actual Compose project name. Use the matching CLI in a private terminal to stream a Console kit directly into the importer. Never save the decrypted output.
 
 ```sh
 project=workspace
-docker compose run --rm --no-deps -v "$PWD/kit.age:/kit.age:ro" keys restore-kit
-docker compose run --rm -T --no-deps backup backup list
-docker compose run --rm -T --no-deps -v "${project}_database:/restore" backup backup recover "$SNAPSHOT"
+envoyos kit-tar ./recovery.envoyos | docker compose run --rm -T --no-deps \
+  -v "${project}_files:/restore-files" keys restore-browser-kit
 ```
 
-[Restore the files](host-recovery.md#restore-the-files) while services remain stopped. Review provider destinations and block external delivery during rehearsal. Run `docker compose up -d --wait` only when it is safe to resume Core jobs.
+For a terminal kit, use the following command instead.
 
-Set `SNAPSHOT` to the full 64-character ID from the snapshot list (the `id` field) before recovery. A short ID is refused. Verify sign-in, app records, external files and backup health before routing traffic. Keep the original project name. The agent clears old update approvals and holds managed apps stopped. [Verify external files](managed-providers.md#verify-restored-files), then choose **Start** for each app in Console. Confirm the public route and a completed worker job. Restore externally managed apps and workers separately. An interrupted restore needs a fresh empty target.
+```sh
+docker compose run --rm --no-deps -v "${project}_files:/restore-files" -v "$PWD/kit.age:/kit.age:ro" keys restore-kit
+```
+
+Use `remote=1` for the Console-managed backup bucket. For a direct writer, supply the original backup settings and set `remote=0`. For a local archive, copy the repository into the new archive volume and set `remote=0`.
+
+```sh
+remote=1
+docker compose run --rm -T --no-deps -e RECOVERY_REMOTE="$remote" backup backup points
+```
+
+Set `SNAPSHOT` to the full 64-character ID of a matching recovery point. Run each step only after the previous one succeeds. An interrupted restore needs a fresh empty target.
+
+```sh
+docker compose run --rm -T --no-deps -v "${project}_database:/restore" -v "${project}_files:/restore-files" \
+  -e RECOVERY_REMOTE="$remote" -e RECOVERY_LOCAL=1 backup backup recover "$SNAPSHOT"
+docker compose up -d --wait postgres
+docker compose run --rm -T --no-deps agent test-recovery "$SNAPSHOT"
+docker compose run --rm --no-deps migrate node apps/server/dist/RecoverOwner.js --interactive "$SNAPSHOT"
+docker compose run --rm -T --no-deps -v "${project}_socket:/var/run/postgresql:ro" \
+  -v "${project}_files:/restore-files" keys finish-recovery
+docker compose up -d --wait
+```
+
+The restore places covered files in local storage. The agent checks one active managed app when available. Owner enrollment revokes copied access. Finishing recovery clears managed provider settings. Verify the new login and file reads, generate recovery codes, reconnect providers and repair each app. Check worker jobs before routing traffic. Save a new kit and test a new backup. Restore externally managed apps and workers separately.

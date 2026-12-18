@@ -17,7 +17,7 @@ Open **Services** in Console. A fresh installation uses PostgreSQL, a persistent
 Choose Cloudflare R2 and enter the account ID, or choose Amazon S3 and enter the region. Supply a private bucket, access key ID and secret. Allow list, read, write and delete under the indicated prefix. EnvoyOS builds the HTTPS endpoint and verifies a temporary object by checksum, then checks that deletion worked. Configure browser CORS for file transfers. The edge reloads the Share policy when file storage changes.
 
 - **File storage** uses `primary/`. Saving leaves local files in place. Open **Storage** to move them. Verify an upload and download before retiring old keys. Rotate keys on the same bucket. Move back to disk and release or wait out retained rollback copies before disconnecting. Disconnect leaves remote contents in place.
-- **Backup destination** uses `recovery/` in a separate bucket with independent keys. The requested retention is 1–3650 days. This saves a verified destination for replication. It does not start replication, expire archives or replace an existing backup writer. Check **Backups** for actual recovery evidence. Keep a separate copy of local files and configure the [backup reader](installation.md#automatic-backups) for external files.
+- **Backup destination** uses `recovery/` in a separate bucket with independent keys. The requested retention is 1–3650 days. The local writer copies complete snapshots and verifies the remote archive. In **Backups**, save a matching kit and check the off-site receipt. See [automatic backups](installation.md#automatic-backups) for retention and advanced storage settings.
 
 ### Other connections
 

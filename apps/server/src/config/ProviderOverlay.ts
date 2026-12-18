@@ -142,6 +142,32 @@ export const readOverlay = Effect.gen(function*() {
 export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Type) {
   const ring = yield* vault
   if (!Object.hasOwn(ring.keys, ring.current)) return yield* Effect.fail("Missing active vault key.")
+  const path = yield* Config.option(Config.NonEmptyString("ARCHIVE_KEY_FILE"))
+  const { archive, files, revision } = next.status
+  const projection = {
+    ...archive && {
+      endpoint: archive.endpoint,
+      region: archive.region,
+      bucket: archive.bucket,
+      days: String(archive.retentionDays),
+      access: next.fields.ARCHIVE_ACCESS_KEY_ID,
+      secret: next.fields.ARCHIVE_SECRET_ACCESS_KEY
+    },
+    ...files && {
+      sourceEndpoint: files.endpoint,
+      sourceRegion: files.region,
+      sourceBucket: files.bucket,
+      sourceAccess: next.fields.STORAGE_ACCESS_KEY_ID,
+      sourceSecret: next.fields.STORAGE_SECRET_ACCESS_KEY
+    }
+  }
+  const archiveEnvelope = Option.isSome(path) && (archive || files) ?
+    seal(
+      yield* (yield* FileSystem.FileSystem).readFileString(path.value),
+      JSON.stringify({ revision, fields: projection })
+    ) :
+    undefined
+
   const encrypted = seal(
     installationKey(ring.keys[ring.current], next.status.revision),
     yield* Schema.encodeEffect(config)(next)
@@ -149,6 +175,7 @@ export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Ty
   return {
     key: ring.current,
     encrypted,
+    ...archiveEnvelope ? { archiveEnvelope } : {},
     ...next.fields.VALKEY_PASSWORD ? { cacheFingerprint: sha256Hex(next.fields.VALKEY_PASSWORD) } : {},
     status: next.status,
     storageFingerprint: next.bucket ? sha256Hex(next.origin + "/" + next.bucket) : "",

@@ -73,7 +73,11 @@ function Checks({ installed, ready }: { installed: number; ready: number }) {
   return (
     <>
       <FirstRun
-        destination={!external[0]?.inventory ? "unknown" : external[0].remote ? "remote" : "local"}
+        destination={!external[0]?.inventory
+          ? "unknown"
+          : external[0].remote || external[0].replicated
+          ? "remote"
+          : "local"}
         verified={external.length ? !pending : verified && archive && restored}
       />
       <ul className="grid divide-y divide-hairline border-t border-hairline @min-[720px]:grid-cols-3 @min-[720px]:divide-x @min-[720px]:divide-y-0">

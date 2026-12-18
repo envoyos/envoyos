@@ -64,6 +64,7 @@ services:
       RUNTIME_PASSWORD_FILE: /keys/server/runtime_password
       ENGINE_PASSWORD_FILE: /keys/server/engine_password
       VAULT_FILE: /keys/server/vault
+      ARCHIVE_KEY_FILE: /keys/server/archive_key
       BACKUP_REPORTS: core
       OS_AGENT_DIR: /exchange
       OS_PROVIDER_DIR: /providers
@@ -132,6 +133,10 @@ services:
     volumes:
       - provider_origin:/provider-origin
       - /var/run/docker.sock:/var/run/docker.sock
+      - admin:/keys/admin:ro
+      - migrate:/keys/migrate:ro
+      - runtime:/keys/server:ro
+      - encryption:/keys/backup:ro
       - agent:/host
       - evidence:/host/evidence
       - providers_config:/providers
@@ -142,10 +147,11 @@ services:
     image: *tools
     command: [backup]
     user: postgres
+    group_add: ["1000"]
     restart: unless-stopped
     depends_on: {server: {condition: service_healthy}}
     networks: [archive]
-    volumes: [evidence:/evidence:ro, socket:/var/run/postgresql:ro, encryption:/keys/backup:ro, staging:/var/lib/postgresql, archive:/archive, reports:/reports]
+    volumes: [files:/files:ro, providers_config:/providers:ro, evidence:/evidence:ro, socket:/var/run/postgresql:ro, encryption:/keys/backup:ro, staging:/var/lib/postgresql, archive:/archive, reports:/reports]
     environment:
       STORAGE_BUCKET:
       STORAGE_ENDPOINT:

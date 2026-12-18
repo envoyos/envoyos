@@ -73,17 +73,26 @@ INSERT INTO core.installations(id,slug,origin,publisher,digest,release,revision,
 VALUES ('00000000-0000-4000-8000-000000000019','journal','https://journal.example.test',
   repeat('a',64),repeat('b',64),'{"schema":{"min":1,"max":1}}',1,'active','[]');
 CREATE DATABASE app_00000000000040008000000000000019;
-CREATE ROLE app_00000000000040008000000000000019;
-CREATE ROLE app_00000000000040008000000000000019_m;
+CREATE ROLE app_00000000000040008000000000000019 LOGIN;
+CREATE ROLE app_00000000000040008000000000000019_m LOGIN;
 REVOKE ALL ON DATABASE app_00000000000040008000000000000019 FROM PUBLIC;
 GRANT CONNECT ON DATABASE app_00000000000040008000000000000019 TO app_00000000000040008000000000000019,app_00000000000040008000000000000019_m;
 \connect app_00000000000040008000000000000019
 CREATE TABLE journal AS SELECT 'day one' AS content;
+CREATE TABLE app_migrations(id int);
+GRANT SELECT ON journal, app_migrations TO app_00000000000040008000000000000019;
 SQL
 if [ "${2:-}" = objects ]; then
   . "$root/scripts/test/RecoveryObjects.sh"
   exit 0
 fi
+compose run --rm --no-deps -T --entrypoint sh -v "${source_project}_files:/files" provision -ec '
+  mkdir -p /files/objects/products/journal
+  printf "day one" >/files/objects/products/journal/first.txt
+  printf "text/plain" >/files/mime-$(printf products/journal/first.txt | sha256sum | cut -d" " -f1)
+  chown -R 1000:1000 /files
+  chmod -R u=rwX,g=rX,o= /files
+'
 docker run --rm --network none --entrypoint age-keygen "$MAINTENANCE_IMAGE" >../identity 2>../recipient
 recipient=$(sed -n 's/^Public key: //p' ../recipient)
 cli archive export journal --identity ../identity --recipient "$recipient"
@@ -104,7 +113,7 @@ if compose run --rm --no-deps -T backup backup drill >../refusal 2>&1; then exit
 grep -q 'Stale kit' ../refusal
 cat ../generation >state/managed/evidence/generation
 export SNAPSHOT
-SNAPSHOT=$(compose run --rm --no-deps -T backup backup list | jq -er '.[0]|select(.tags|index("database"))|.id')
+SNAPSHOT=$(compose run --rm --no-deps -T backup backup list | jq -er '.[0]|select(.tags|index("objects"))|.id')
 test "${#SNAPSHOT}" -eq 64
 openssl rand -hex 32 >../invalid-key
 chmod 444 ../invalid-key
@@ -178,5 +187,9 @@ test "$PG_VOLUME" != "$project-0000000000000000"
 source_project=$project
 compose up -d --wait postgres
 test "$(compose exec -T postgres psql -XwAt -U postgres -d workspace -c 'SELECT slug FROM core.rehearsal')" = sentinel
+compose run --rm --no-deps -T --entrypoint sh --user 1000:1000 backup -ec '
+  test "$(cat /files/objects/products/journal/first.txt)" = "day one"
+  test "$(cat /files/mime-$(printf products/journal/first.txt | sha256sum | cut -d" " -f1))" = text/plain
+'
 compose down -v
-echo "Encrypted kit and cluster recovery passed."
+echo "Encrypted kit, files and cluster recovery passed."

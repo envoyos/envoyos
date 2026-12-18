@@ -1,0 +1,150 @@
+/**
+ * Exercise an installed release before the restored cluster leaves isolation.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Effect, FileSystem, Schedule, Schema } from "effect"
+import { randomBytes } from "node:crypto"
+
+import { type Deployment, resourceLimits } from "./AppCompose.ts"
+import { databaseName, docker } from "./AppOperator.ts"
+import { readSigned } from "./AppRelease.ts"
+import { active } from "./AppState.ts"
+import { writeText } from "./Installation.ts"
+import { staticFiles } from "./StaticBundle.ts"
+
+const registrations = Schema.fromJsonString(Schema.Array(Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  digest: Schema.String,
+  publisher: Schema.String
+})))
+
+const staticProbe = Effect.fnUntraced(function*(image: string) {
+  const fs = yield* FileSystem.FileSystem
+  const dir = yield* fs.makeTempDirectoryScoped()
+  const id = yield* Effect.acquireRelease(
+    docker(["create", "--network", "none", "--entrypoint", "/false", image]),
+    (id) => docker(["rm", "-v", id]).pipe(Effect.orDie)
+  )
+  yield* docker(["cp", id + ":/public/.", dir])
+  yield* staticFiles(dir)
+}, Effect.scoped)
+
+const check = `
+const result = await fetch("http://127.0.0.1:4100/health", { signal: AbortSignal.timeout(3000) })
+const health = await result.json()
+if (health.id !== process.argv[1] || health.version !== process.argv[2]) process.exit(1)
+if (!result.ok) {
+  // Core is deliberately offline. An issuer-dependent app can only prove its own readiness.
+  const { readFileSync } = await import("node:fs")
+  const probe = JSON.parse(readFileSync("/tmp/envoyos-health", "utf8"))
+  if (result.status !== 503 || probe.database !== "ready" || probe.issuer !== "unavailable") process.exit(1)
+}
+`
+
+const probe = Effect.fnUntraced(function*(postgres: string, dir: string, app: Deployment, network: string) {
+  const fs = yield* FileSystem.FileSystem
+  const limits = yield* resourceLimits(dir + "/..", app.database)
+  const name = databaseName(app.id)
+  const role = "probe_" + randomBytes(12).toString("hex")
+  const password = randomBytes(32).toString("hex")
+  const sql = (query: string) =>
+    docker(["exec", "-i", postgres, "psql", "-XwAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", name], query)
+  // No restored credentials, issuer, provider network, published ports or write grants.
+  yield* Effect.acquireRelease(
+    sql(`BEGIN;
+      CREATE ROLE ${role} LOGIN PASSWORD '${password}' CONNECTION LIMIT ${limits.connections};
+      ALTER ROLE ${role} SET default_transaction_read_only = on;
+      GRANT CONNECT ON DATABASE ${name} TO ${role};
+      GRANT USAGE ON SCHEMA public TO ${role};
+      GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${role};
+      COMMIT;`),
+    () => sql(`DROP OWNED BY ${role}; DROP ROLE ${role};`).pipe(Effect.orDie)
+  )
+  const file = yield* fs.makeTempFileScoped({ directory: dir })
+  yield* writeText(
+    file,
+    `DATABASE_URL=postgresql://${role}:${password}@postgres:5432/${name}
+DATABASE_POOL_MAX=${limits.connections}
+ENVOYOS_INSTALLATION=${app.id}
+ENVOYOS_CREDENTIAL=${randomBytes(32).toString("hex")}
+ENVOYOS_ORIGIN=${app.origin}
+ENVOYOS_ISSUER=${app.issuer}
+ENVOYOS_PROBE_FILE=true
+ENVOYOS_TRANSPORT=private
+HOST=127.0.0.1
+PORT=4100
+`
+  )
+  const id = yield* Effect.acquireRelease(
+    docker([
+      "run",
+      "-d",
+      "--network",
+      network,
+      "--user",
+      "1000:1000",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--read-only",
+      "--memory=" + limits.memoryMiB + "m",
+      "--cpus=" + limits.cpu,
+      "--pids-limit=128",
+      "--tmpfs",
+      "/tmp:nosuid,nodev,noexec,size=64m",
+      "--env-file",
+      file,
+      app.image
+    ]),
+    (id) => docker(["rm", "-fv", id]).pipe(Effect.orDie)
+  )
+  yield* docker(["exec", id, "node", "--input-type=module", "-e", check, app.slug, app.version]).pipe(
+    Effect.retry({ times: 20, schedule: Schedule.spaced("1 second") }),
+    Effect.mapError(() => "The recovered application did not answer its private health check.")
+  )
+}, Effect.scoped)
+
+/** @internal */
+export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, snapshot: string, dokploy = false) {
+  if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(project) || !/^[a-f0-9]{64}$/.test(snapshot)) {
+    return yield* Effect.fail("Invalid recovery project or snapshot.")
+  }
+  const network = project + (dokploy ? "_private" : "_database")
+  if ((yield* docker(["network", "inspect", network, "--format", "{{.Internal}}"])) !== "true") {
+    return yield* Effect.fail("Recovery requires a private database network.")
+  }
+  const directory = (dokploy ? "" : "state/managed/") + "state/applications/" + project
+  const postgres = yield* docker([
+    "ps",
+    "-q",
+    "--filter",
+    "label=com.docker.compose.project=" + project,
+    "--filter",
+    "label=com.docker.compose.service=postgres"
+  ])
+  if (!/^[a-f0-9]{12}$/.test(postgres)) return yield* Effect.fail("Expected one recovered database.")
+  const result = yield* docker(
+    ["exec", "-i", postgres, "psql", "-XwAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "workspace"],
+    `SELECT current_setting('workspace.restored_from', true)
+     WHERE current_setting('workspace.isolated_restore', true) = 'on';
+     SELECT coalesce(jsonb_agg(json_build_object('id', id, 'digest', digest, 'publisher', publisher)
+       ORDER BY (release->'manifest'->>'profile' = 'static') IS TRUE, slug), '[]')
+     FROM core.installations WHERE status = 'active';`
+  )
+  const [point, rows] = result.split("\n")
+  if (point !== snapshot) return yield* Effect.fail("Expected the selected isolated recovery point.")
+  for (const row of yield* Schema.decodeUnknownEffect(registrations)(rows)) {
+    const current = yield* active(directory + "/" + row.id)
+    if (!current) continue
+    const { dir, app } = current
+    const { release, digest, publisher } = yield* readSigned(dir + "/release.json")
+    if (
+      digest !== row.digest || publisher !== row.publisher || app.project !== project || app.id !== row.id ||
+      release.image !== app.image || release.version !== app.version || release.manifest.id !== app.slug ||
+      Boolean(app.static) !== (release.manifest.profile === "static")
+    ) {
+      return yield* Effect.fail("Application release mismatch. Restore the matching kit.")
+    }
+    return yield* (app.static ? staticProbe(app.image) : probe(postgres, dir, app, network))
+  }
+})

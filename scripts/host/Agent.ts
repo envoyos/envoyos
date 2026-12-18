@@ -13,14 +13,16 @@ import { UpdateRequest } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Clock, Config, ConfigProvider, Effect, FileSystem, Schedule, Schema } from "effect"
 
-import { operatorHost } from "./AppOperator.ts"
+import { docker, operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
+import { expireKit, runKit } from "./BrowserKit.ts"
 import { diagnostics, setResources } from "./DiagnosticsHost.ts"
 import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
 import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
 import { invalidateKit, kitStatus } from "./Kit.ts"
 import { catalog, inspectManaged, perform } from "./ManagedApps.ts"
 import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
+import { verifyRecoveredApp } from "./RecoveredApp.ts"
 import { blockRestore, restoreReceipts } from "./RestoreState.ts"
 import { currentAddress, setup, verifySetup } from "./Setup.ts"
 import { maintenance, readUpdates, update } from "./Updates.ts"
@@ -81,6 +83,7 @@ const initial = Effect.gen(function*() {
   const tick = Effect.gen(function*() {
     const now = yield* Clock.currentTimeMillis
     if (!(yield* fs.exists(inbox))) {
+      yield* expireKit
       if (now >= next) {
         next = now + (state.providers?.runtime?.refreshSeconds ?? 60) * 1000
         yield* Effect.gen(function*() {
@@ -124,7 +127,9 @@ const initial = Effect.gen(function*() {
     const previous = state.history.find((row) => row.id === id)
     if (previous && previous.phase !== "running") return yield* fs.remove(inbox)
     const action = request.action +
-      (request.action === "domain" ? " " + request.step : request.action === "configuration"
+      (request.action === "domain" || request.action === "archive" ?
+        " " + request.step :
+        request.action === "configuration"
         ? " " +
           (request.edit.action === "provider" ? request.edit.provider + " " + request.edit.mode : request.edit.action)
         : "slug" in request
@@ -160,6 +165,36 @@ const initial = Effect.gen(function*() {
         return
       }
       if (pendingDomain(yield* domainStatus)) return yield* Effect.fail("Confirm or cancel the domain change first.")
+      if (request.action === "kit" || request.action === "confirmKit") {
+        yield* runKit(request, id, owner)
+        state = { ...state, kit: yield* kitStatus }
+        return
+      }
+      if (request.action === "archive") {
+        if (previous) return yield* Effect.fail("Interrupted. Check the backup reports before starting again.")
+
+        const step = request.step
+        yield* progress(
+          {
+            now: "Saving a recovery point",
+            check: "Reading and checking the archive",
+            drill: "Restoring and checking an isolated copy",
+            replicate: "Copying and verifying the off-site archive"
+          }[step]
+        )
+
+        const backup = yield* host.backup
+        yield* Effect.scoped(Effect.gen(function*() {
+          yield* publish().pipe(Effect.repeat(Schedule.spaced("15 seconds")), Effect.forkScoped)
+          yield* docker(["exec", backup, "sh", "/maintenance/backup.sh", step]).pipe(
+            Effect.mapError(() =>
+              "Backup operation failed or another operation is running. Check the latest report and retry."
+            )
+          )
+        }))
+        return
+      }
+
       const instrumented = {
         ...host,
         request: Effect.fnUntraced(function*(body: object) {
@@ -223,7 +258,13 @@ const initial = Effect.gen(function*() {
   )
 })
 
-const program = process.argv[2] === "invalidate-kit" ?
+const program = process.argv[2] === "test-recovery" ?
+  Effect.gen(function*() {
+    const snapshot = process.argv[3]
+    yield* verifyRecoveredApp(yield* Config.NonEmptyString("PROJECT"), snapshot, true)
+    yield* (yield* FileSystem.FileSystem).writeFileString("recovered", snapshot)
+  }) :
+  process.argv[2] === "invalidate-kit" ?
   invalidateKit :
   process.argv[2] === "setup" || process.argv[2] === "bootstrap" ?
   verifySetup(process.argv[2] === "bootstrap", process.argv[3] === "--reopen").pipe(

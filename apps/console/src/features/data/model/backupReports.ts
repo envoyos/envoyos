@@ -28,6 +28,7 @@ export function backupReports(rows: ReadonlyArray<Entry>) {
       ["snapshot", "Snapshot"],
       ["check", "Repository check"],
       ["restore", "Isolated restore"],
+      ...values.has(prefix + "replica_status") ? [["replica", "Off-site copy"]] : [],
       ...values.has(prefix + "kit_status") ? [["kit", "Matching kit"], ["objects", "Object copies"]] : []
     ].map(([kind, label]) => {
       const status = values.get(prefix + kind + "_status")
@@ -42,10 +43,12 @@ export function backupReports(rows: ReadonlyArray<Entry>) {
             kind === "objects" ?
             "Verify storage access and copy the missing files." :
             kind === "restore" ?
-            "Run an isolated restore with archive drill." :
+            "Choose Test recovery to rehearse the latest backup." :
+            kind === "replica" ?
+            "Check the backup bucket in Services and retry the off-site copy." :
             kind === "check"
-            ? "Run archive check on the latest snapshot."
-            : "Run archive now and check the backup logs."),
+            ? "Choose Check archive to verify the latest backup."
+            : "Choose Back up now and check the result."),
         passed: status === 1,
         outcome: status === 1 && kind === "objects" && !listed ?
           "Database only" :
@@ -84,6 +87,8 @@ export function backupReports(rows: ReadonlyArray<Entry>) {
       duration: Number(values.get(prefix + "restore_seconds")),
       action: checks.find((check) => !check.passed)?.action,
       size: Number(values.get(prefix + "repository_bytes")),
+      replicated: values.get(prefix + "replica_status") === 1,
+      oldest: Number(values.get(prefix + "oldest_ms")),
       remote: values.get(prefix + "remote") === 1
     }]
   })

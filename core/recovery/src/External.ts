@@ -15,6 +15,7 @@ const resultSchema = Schema.Struct({
   ok: Schema.Boolean,
   reason: Schema.optionalKey(Schema.Literals(reasons)),
   duration: Schema.optionalKey(count),
+  oldest: Schema.optionalKey(count),
   last: Schema.optionalKey(count),
   snapshot: Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{64})?$/))
 })
@@ -92,6 +93,7 @@ export const externalReports = Effect.gen(function*() {
   const root = yield* Config.NonEmptyString("BACKUP_REPORT_DIR").pipe(Config.withDefault("/run/backup-reports"))
   const now = yield* Clock.currentTimeMillis
 
+  const managed = yield* Config.String("ARCHIVE_ACCESS_KEY_ID").pipe(Config.withDefault(""), Config.map(Boolean))
   for (const name of new Set(repositories.split(","))) {
     const prefix = "external_" + name + "_"
     const details = yield* readInventory(join(root, name, "inventory.json")).pipe(Effect.result)
@@ -109,7 +111,9 @@ export const externalReports = Effect.gen(function*() {
       }
     }
     let current: string | undefined
-    for (const kind of ["snapshot", "check", "restore"]) {
+    const stages = ["snapshot", "check", "restore"]
+    if (managed && name === "core") stages.push("replica")
+    for (const kind of stages) {
       const limit = kind === "restore" ? 8 * 86400000 : 26 * 3600000
       const result = yield* read(join(root, name, kind + ".json"), now, limit).pipe(Effect.result)
       const report = result._tag === "Success" ? result.success : { at: -1, status: 0 }
@@ -141,12 +145,14 @@ export const externalReports = Effect.gen(function*() {
         values[prefix + kind + "_seconds"] = evidence.last === 0 ? -1 : evidence.duration ?? -1
         values[prefix + kind + "_reason"] = reasons.indexOf(evidence.reason ?? "none")
       }
+      if (kind === "replica" && evidence) values[prefix + "oldest_ms"] = evidence.oldest ?? 0
       if (kind === "restore") values[prefix + "restore_latest"] = Number(!!current && current === snapshot)
 
       values[prefix + kind + "_ms"] = report.at
-      values[prefix + kind + "_status"] = kind === "check" && report.status === 1 && current !== snapshot
-        ? 2
-        : report.status
+      values[prefix + kind + "_status"] =
+        (kind === "check" || kind === "replica") && report.status === 1 && current !== snapshot
+          ? 2
+          : report.status
     }
   }
 

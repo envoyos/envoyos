@@ -26,7 +26,7 @@ end_kit() {
   mv "$marker/evidence/saved.tmp" "$marker/evidence/saved"
 }
 case "${1:-}" in
-  restore-kit|rotate) exec sh /maintenance/credentials.sh "$1" ;;
+  restore-kit|restore-browser-kit|finish-recovery|rotate) exec sh /maintenance/credentials.sh "$1" ;;
   keys) exec sh /maintenance/keys.sh ;;
   portable)
     chown postgres:postgres /archive /reports

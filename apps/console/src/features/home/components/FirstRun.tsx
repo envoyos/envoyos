@@ -100,31 +100,26 @@ function Guide({ destination, verified, close, host }: GuideProps & { host?: typ
               </p>
             )}
             <p>
-              {dokploy
-                ? "Run this in the Compose project directory on the host. Save the entire encrypted block to a private file."
-                : "Run this in your private installation directory. Copy the encrypted file from backups to a different device."}
+              In Backups, choose Create kit. Keep the download off this host and store its passphrase separately. Choose
+              Verify saved kit and open the file to confirm it works.
             </p>
-            <code className="break-all rounded-md bg-field p-2">
-              {dokploy ? "docker compose run --rm --no-deps keys kit" : "envoyos kit"}
-            </code>
-            <p>Store the passphrase separately. Save your provider settings and files too.</p>
+            <a className="underline" href={href("backups")} target="_blank" rel="noreferrer">
+              Open Backups
+            </a>
           </>
         )}
         {step === 2 && (
           <>
             <p>
               {destination === "local"
-                ? "Backups are on this host. Copy them off the server or configure a separate S3 or R2 bucket."
+                ? "Only local protection is confirmed. Configure a separate bucket in Services and verify the off-site copy."
                 : destination === "remote"
-                ? "Backups go to S3-compatible storage."
+                ? "Backups include S3-compatible storage. Check the last verified copy."
                 : "Check the backup destination on your host."}
             </p>
-            <p>Create a backup, then test a restore in isolation. Wait for both checks to pass.</p>
-            {["now", "drill"].map((action) => (
-              <code key={action} className="break-all rounded-md bg-field p-2">
-                {(dokploy ? "docker compose run --rm -T --no-deps backup backup " : "envoyos archive ") + action}
-              </code>
-            ))}
+            <p>
+              Choose Back up now, then Test recovery. Check that the snapshot, file copies and isolated restore pass.
+            </p>
             <a className="underline" href={href("backups")} target="_blank" rel="noreferrer">
               {verified ? "Review the latest successful restore" : "Check pending backups and restore tests"}
             </a>

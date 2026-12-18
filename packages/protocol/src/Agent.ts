@@ -10,6 +10,7 @@ import { PointRequest, Points, RestoreReceipt } from "./AppPoints.ts"
 import { DiagnosticsHost, ResourceRequest } from "./DiagnosticsHost.ts"
 import { DomainRequest, DomainStatus } from "./Domains.ts"
 import { ConfigurationRequest, HostProviders } from "./HostProviders.ts"
+import { KitRequest } from "./RecoveryKit.ts"
 import { UpdateRequest, Updates } from "./Updates.ts"
 
 const id = Schema.String.check(Schema.isUUID())
@@ -39,6 +40,8 @@ export const DeploymentRequest = Schema.Union([
 /** @internal */
 export const Request = Schema.Union([
   DeploymentRequest,
+  KitRequest,
+  Schema.Struct({ action: Schema.Literal("archive"), step: Schema.Literals(["now", "drill", "replicate", "check"]) }),
   UpdateRequest,
   PointRequest,
   ResourceRequest,

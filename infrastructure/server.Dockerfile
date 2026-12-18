@@ -97,6 +97,6 @@ COPY --from=build /workspace/apps/server/drizzle-fixtures apps/server/drizzle-fi
 COPY LICENSE /workspace/LICENSE
 ARG REVISION=development
 ENV REVISION=${REVISION} BIND=0.0.0.0 NODE_ENV=production
-RUN install -d -o node -g node -m 0700 /files
+RUN install -d -o node -g node -m 0750 /files
 USER node
 CMD ["node", "apps/server/dist/main.js"]

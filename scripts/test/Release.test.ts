@@ -3,7 +3,9 @@ import { assert, it } from "@effect/vitest"
 import { verify } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
+import { HttpServerRequest } from "effect/http"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { TestClock } from "effect/testing"
 import { createHash, generateKeyPairSync } from "node:crypto"
 import { createServer } from "node:http"
 import process from "node:process"
@@ -16,6 +18,8 @@ import { environment, settingsFor, tidePublisher } from "../host/AppSettings.ts"
 import { composeEnvironment, readEnvironment, resolveEnvironment, validateEnvironment } from "../host/Environment.ts"
 import { recoverProviders } from "../host/HostProviders.ts"
 import { upgradeProblem } from "../host/Installation.ts"
+import { authorizeRecovery } from "../host/Replacement.ts"
+import { recoverySession } from "../host/ReplacementBrowser.ts"
 import { managedLabel } from "../host/RouteProof.ts"
 import { addresses } from "../host/Setup.ts"
 import { activate, stage } from "../release/Site.ts"
@@ -699,3 +703,54 @@ it.effect("recovers an interrupted first configuration only until the host commi
     assert.strictEqual(files.get(active), candidate)
     assert.isFalse(files.has(pending))
   }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("accepts only fresh local recovery requests and requires a kit preview", () =>
+  Effect.gen(function*() {
+    const host = "127.0.0.1:28443"
+    const origin = "http://" + host
+    const proof = crypto.randomUUID()
+    const { handle } = yield* recoverySession({ manifest: "", key: "" }, origin, proof)
+    const submit = (overrides: Record<string, string>) =>
+      handle.pipe(
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          HttpServerRequest.fromWeb(new Request(origin + "/restore", {
+            method: "POST",
+            headers: { host, origin, authorization: "Bearer " + proof, ...overrides },
+            body: "{}"
+          }))
+        )
+      )
+
+    assert.strictEqual((yield* submit({ origin: "http://example.org" })).status, 403)
+    assert.strictEqual((yield* submit({ host: "example.org" })).status, 403)
+    assert.strictEqual((yield* submit({ authorization: "" })).status, 403)
+    const refusal = yield* submit({})
+    assert.strictEqual(refusal.status, 409)
+    assert.strictEqual(refusal.headers["cache-control"], "no-store")
+    yield* TestClock.adjust("15 minutes")
+    assert.strictEqual((yield* submit({})).status, 410)
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("requires an approved point, fencing, the exact workspace and matching new credentials", () =>
+  Effect.gen(function*() {
+    const snapshot = "e".repeat(64)
+    const address = "example.org"
+    const preview = { address, points: [{ id: snapshot, generation: crypto.randomUUID(), apps: [], at: 1, bytes: 0 }] }
+    const password = crypto.randomUUID()
+    const input = { address, snapshot, username: "owner", password, confirm: password, fenced: true, cutover: true }
+    const decide = (edit: object) => authorizeRecovery(JSON.stringify({ ...input, ...edit }), preview)
+
+    for (const edit of [
+      { address: "elsewhere.org" },
+      { snapshot: "f".repeat(64) },
+      { fenced: false },
+      { cutover: false },
+      { confirm: "different" },
+      { password: "small", confirm: "small" }
+    ]) yield* Effect.flip(decide(edit))
+
+    const approved = yield* decide({})
+    assert.strictEqual(approved.snapshot, snapshot)
+    assert.isFalse(JSON.stringify(approved).includes(password))
+  }))

@@ -80,6 +80,7 @@ services:
       RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
       ENGINE_PASSWORD_FILE: /run/secrets/engine_password
       VAULT_FILE: /run/secrets/vault
+      ARCHIVE_KEY_FILE: /run/secrets/archive_key
       OS_CONTROL_DIR: /run/control
       BACKUP_REPORTS: core
       OS_AGENT_DIR: /exchange
@@ -103,7 +104,7 @@ services:
         target: /run/control
         bind:
           create_host_path: false
-    secrets: [runtime_password, engine_password, vault]
+    secrets: [runtime_password, engine_password, vault, archive_key]
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
@@ -189,6 +190,7 @@ services:
     volumes:
       - ./state/provider-origin:/provider-origin
       - /var/run/docker.sock:/var/run/docker.sock
+      - ./:/installation:ro
       - ./state/managed:/host
       - ./state/providers:/providers
       - requests:/exchange/in
@@ -202,6 +204,7 @@ services:
       interval: 1m
       start_period: 15m
     user: postgres
+    group_add: ["1000"]
     restart: unless-stopped
     networks: [providers]
     env_file:
@@ -209,6 +212,9 @@ services:
         format: raw
     volumes:
       - socket:/var/run/postgresql:ro
+      - ./secrets/archive_key:/keys/backup/archive_key:ro
+      - ./state/providers:/providers:ro
+      - files:/files:ro
       - ./secrets/backup_password:/keys/backup/backup_password:ro
       - ./state/managed/evidence:/evidence:ro
       - staging:/var/lib/postgresql
@@ -236,6 +242,8 @@ secrets:
     file: ./secrets/migrator_password
   engine_password:
     file: ./secrets/engine_password
+  archive_key:
+    file: ./secrets/archive_key
   vault:
     file: ./secrets/vault
 

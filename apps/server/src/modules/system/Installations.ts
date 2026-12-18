@@ -15,6 +15,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { session } from "../identity/BrowserSession.ts"
 import { download, queue, readAgent, reviewConfiguration } from "./Agent.ts"
 import { authorizeDomain, domainLink } from "./DomainAccess.ts"
+import { downloadKit } from "./KitDownload.ts"
 
 const failure = (error: unknown) =>
   Effect.succeed(
@@ -29,6 +30,8 @@ const failure = (error: unknown) =>
 export const installationRoutes = (apps: ReadonlyArray<string>) => ({
   group,
   layer: HttpApiBuilder.group(HttpApi.make("workspace").add(group), "installations", (handlers) => handlers.handleAll({
+    kitDownload: ({ params }) =>
+      session(apps, "system", (call) => downloadKit(call, params.id)).pipe(Effect.catch(failure)),
     download: ({ params }) => session(apps, "system", (call) => download(call, params.id)).pipe(Effect.catch(failure)),
     agent: () => session(apps, "system", () => readAgent).pipe(Effect.catch(failure)),
     domainLink: ({ payload }) =>
@@ -43,6 +46,12 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
       })).pipe(Effect.catch(failure)),
     submit: ({ payload }) =>
       session(apps, "system", (call) => Effect.gen(function*() {
+        if (payload.action === "archive" || payload.action === "kit" || payload.action === "confirmKit") {
+          if (!call.actor?.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
+          const ticket = yield* queue(call, payload)
+          yield* audit(call, "recovery." + (payload.action === "archive" ? payload.step : payload.action), ticket.id)
+          return ticket
+        }
         if (payload.action === "domain") {
           if (!call.actor?.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
           yield* authorizeDomain(call, payload)

@@ -1,0 +1,213 @@
+/**
+ * Pass only an authenticated archive to the offline reader. The host never needs
+ * the passphrase used by Console to derive this export's key.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { sha256Hex } from "@envoyos/crypto/Digest"
+import { decryptKit, downloadWindow, kitLimit, kitMagic, type KitRequest } from "@envoyos/protocol/RecoveryKit"
+import { Clock, Config, Effect, FileSystem, type Redacted, Schema, Stream } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { createCipheriv, randomBytes } from "node:crypto"
+
+import { write, writeText } from "./Installation.ts"
+
+const pending = "kit-confirmation.json"
+const evidence = "evidence/generation"
+const id = Schema.String.check(Schema.isUUID())
+const record = Schema.fromJsonString(Schema.Struct({
+  id,
+  owner: id,
+  generation: Schema.String,
+  hash: Schema.String,
+  expires: Schema.Int
+}))
+
+/** @internal */
+export const openKit = Effect.fnUntraced(function*(bytes: Uint8Array, passphrase: Redacted.Redacted<string>) {
+  const raw = yield* decryptKit(bytes, passphrase)
+  return Buffer.from(raw.buffer, raw.byteOffset, raw.length)
+})
+
+/** @internal */
+export const readKit = Effect.fnUntraced(function*(file: string, passphrase: Redacted.Redacted<string>) {
+  const fs = yield* FileSystem.FileSystem
+  const info = yield* fs.stat(file)
+  if (info.type !== "File" || info.size > BigInt(kitLimit)) return yield* Effect.fail("Invalid recovery kit.")
+
+  return yield* openKit(yield* fs.readFile(file), passphrase)
+}, Effect.mapError(() => "Check the recovery kit file and passphrase."))
+
+/** @internal */
+export const streamKit = Effect.fnUntraced(function*(file: string, passphrase: Redacted.Redacted<string>) {
+  if (process.stdout.isTTY) return yield* Effect.fail("Pipe the decrypted kit directly to the isolated recovery job.")
+
+  const raw = yield* readKit(file, passphrase)
+  yield* Effect.callback<void, string>((resume) => {
+    process.stdout.write(raw, (error) => resume(error ? Effect.fail("Could not send the recovery kit.") : Effect.void))
+  }).pipe(Effect.ensuring(Effect.sync(() => raw.fill(0))))
+})
+
+/** @internal */
+export function protectKit(raw: Uint8Array, request: Extract<typeof KitRequest.Type, { action: "kit" }>) {
+  const nonce = randomBytes(12)
+  const header = Buffer.concat([kitMagic, Buffer.from(request.salt, "hex"), nonce])
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(request.key, "hex"), nonce)
+  cipher.setAAD(header)
+  return Buffer.concat([header, cipher.update(raw), cipher.final(), cipher.getAuthTag()])
+}
+
+const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
+  const fs = yield* FileSystem.FileSystem
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const vault = method === "portable" ? "/installation/secrets/vault" : "/keys/server/vault"
+  const keys = method === "portable"
+    ? [
+      "postgres_password",
+      "migrator_password",
+      "runtime_password",
+      "engine_password",
+      "archive_key",
+      "backup_password"
+    ]
+      .map((file) => "/installation/secrets/" + file)
+    : [
+      "admin/postgres_password",
+      "migrate/migrator_password",
+      "server/runtime_password",
+      "server/engine_password",
+      "server/archive_key",
+      "backup/archive_key",
+      "backup/backup_password"
+    ].map((file) => "/keys/" + file)
+  const invalid = Effect.fail("Check the installation key volumes before exporting a kit.")
+  if (sha256Hex(yield* fs.readFile(vault)) !== (yield* fs.readFileString("evidence/vault")).trim()) {
+    return yield* invalid
+  }
+  for (const file of keys) {
+    const info = yield* fs.lstat(file)
+    if (info.type !== "File" || !Number(info.size)) return yield* invalid
+  }
+
+  const paths = method === "portable"
+    ? [
+      "-C",
+      "/installation",
+      "secrets",
+      "state/managed",
+      "state/providers",
+      "state/installation.json",
+      "state/provider-origin",
+      ".env",
+      "env",
+      "publisher.pem",
+      "state.json",
+      "branding"
+    ]
+    : [
+      "--transform=s,^host,managed,",
+      "-C",
+      "/keys",
+      "admin",
+      "migrate",
+      "server",
+      "backup",
+      "-C",
+      "/",
+      "host",
+      "providers"
+    ]
+  const child = yield* spawner.spawn(ChildProcess.make("tar", [
+    "-cf",
+    "-",
+    "--exclude=agent-busy",
+    "--exclude=.agent.lock",
+    "--exclude=kit-confirmation.json",
+    "--exclude=kit-saved",
+    "--exclude=*/evidence/saved",
+    "--exclude=platform-hold",
+    "--exclude=*.tmp",
+    "--exclude=*.next",
+    "--exclude=.pending-*",
+    "--exclude=*.dump",
+    "--exclude=recovery",
+    ...paths
+  ], { stdin: "ignore", stderr: "ignore" }))
+  const chunks: Array<Uint8Array> = []
+  let length = 0
+
+  yield* Stream.runForEach(child.stdout, (chunk) => {
+    length += chunk.length
+    if (length > kitLimit - 52) return Effect.fail("The recovery kit is too large for a browser download.")
+    chunks.push(chunk)
+    return Effect.void
+  })
+  if ((yield* child.exitCode) !== 0 || !length) return yield* Effect.fail("Check the installation files and retry.")
+
+  return Buffer.concat(chunks)
+}, Effect.scoped)
+
+const confirmation = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists(pending))) return
+  return yield* Schema.decodeUnknownEffect(record)(yield* fs.readFileString(pending))
+})
+
+const remove = Effect.fnUntraced(function*(id: string) {
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.remove("/exchange/out/kit-" + id, { force: true })
+  yield* fs.remove("/exchange/in/claimed-" + id, { force: true })
+})
+
+/** @internal */
+export const expireKit = Effect.gen(function*() {
+  const item = yield* confirmation
+  if (item && item.expires > 0 && item.expires <= (yield* Clock.currentTimeMillis)) {
+    yield* remove(item.id)
+    yield* write(pending, { ...item, expires: 0 })
+  }
+})
+
+/** @internal */
+export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Type, id: string, owner: string) {
+  const fs = yield* FileSystem.FileSystem
+  const current = yield* confirmation
+  const generation = yield* fs.readFileString(evidence)
+  if (yield* fs.exists("updating.json")) return yield* Effect.fail("Wait for the update to finish.")
+
+  if (request.action === "confirmKit") {
+    if (
+      !current || current.owner !== owner || current.generation !== generation ||
+      current.hash !== sha256Hex(request.proof)
+    ) {
+      return yield* Effect.fail("This kit does not match the current installation. Download and verify a new kit.")
+    }
+
+    yield* fs.writeFileString("evidence/saved.tmp", generation, { mode: 0o644 })
+    yield* fs.chmod("evidence/saved.tmp", 0o644)
+    yield* fs.rename("evidence/saved.tmp", "evidence/saved")
+    yield* writeText("kit-saved", generation)
+    yield* remove(current.id)
+    yield* fs.remove(pending)
+    return
+  }
+
+  const method = yield* Config.schema(Schema.Literals(["portable", "dokploy"]), "OS_INSTALL_METHOD")
+  const raw = yield* pack(method)
+  const ciphertext = protectKit(raw, request)
+  const header = ciphertext.subarray(0, kitMagic.length + 16 + 12)
+  const hash = sha256Hex(sha256Hex(Buffer.concat([header, Buffer.from(sha256Hex(raw), "hex")])))
+  raw.fill(0)
+
+  if (generation !== (yield* fs.readFileString(evidence))) {
+    return yield* Effect.fail("Configuration changed during export. Try again.")
+  }
+
+  if (current) yield* remove(current.id)
+  const expires = (yield* Clock.currentTimeMillis) + downloadWindow
+  yield* write(pending, { id, owner, generation, hash, expires })
+
+  const path = "/exchange/out/kit-" + id
+  yield* fs.writeFile(path, ciphertext, { flag: "wx", mode: 0o644 })
+  yield* fs.chmod(path, 0o644)
+})

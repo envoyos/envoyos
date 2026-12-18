@@ -6,10 +6,13 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { recoveryBucket } from "@envoyos/storage/provider/RecoveryBucket"
 import { Clock, Config, ConfigProvider, Console, Effect, FileSystem, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { createHash } from "node:crypto"
+
+import { credentials as archiveCredentials } from "./ArchiveCredentials.ts"
+import { checksum, copyLocal, localProducts, restoreFiles } from "./ArchiveFiles.ts"
 
 const digest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
 const size = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -17,7 +20,9 @@ const application = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   slug: Schema.String,
   publisher: Schema.String,
+  version: Schema.NullOr(Schema.String),
   digest: Schema.String,
+  manifest: digest,
   schema: Schema.Unknown,
   profile: Schema.NullOr(Schema.String),
   revision: Schema.Int,
@@ -28,6 +33,7 @@ const entry = { key: Schema.String, bytes: size }
 const unit = Schema.Struct({
   system: Schema.String,
   apps: Schema.Array(application),
+  required: Schema.Array(Schema.Struct({ key: Schema.String, bytes: Schema.NullOr(size) })),
   files: Schema.Array(
     Schema.Struct({ ...entry, id: Schema.String, app: Schema.String, sha256: digest, valid: Schema.Literal(true) })
   )
@@ -36,7 +42,13 @@ const history = Schema.Struct({ lsn: Schema.String, timeline: Schema.Int, pointB
 const manifest = Schema.Struct({
   version: Schema.Literal(1),
   at: Schema.Int,
-  kit: Schema.Struct({ generation: Schema.String.check(Schema.isUUID()), vault: digest, archive: digest }),
+  kit: Schema.Struct({
+    generation: Schema.String.check(Schema.isUUID()),
+    vault: digest,
+    archive: digest,
+    release: Schema.String,
+    settings: Schema.NullOr(digest)
+  }),
   catalogue: unit,
   history,
   products: Schema.Array(Schema.Struct({ ...entry, etag: Schema.String })),
@@ -74,7 +86,11 @@ const credentials = Effect.gen(function*() {
   return {
     generation: (yield* fs.readFileString("/evidence/generation")).trim(),
     vault: (yield* fs.readFileString("/evidence/vault")).trim(),
-    archive: sha256Hex(yield* fs.readFile("/keys/backup/backup_password"))
+    archive: sha256Hex(yield* fs.readFile("/keys/backup/backup_password")),
+    release: platformVersion,
+    settings: (yield* fs.exists("/providers/settings.json"))
+      ? sha256Hex(yield* fs.readFile("/providers/settings.json"))
+      : null
   }
 })
 
@@ -84,9 +100,16 @@ const catalogue = Effect.fnUntraced(function*(socket?: string) {
     SELECT json_build_object(
       'system', (pg_control_system()).system_identifier::text,
       'apps', coalesce((SELECT json_agg(json_build_object('id',id,'slug',slug,
-        'publisher',publisher,'digest',digest,'schema',release->'schema','profile',release->'manifest'->>'profile',
+        'publisher',publisher,'version',release->>'version','digest',digest,'schema',release->'schema','profile',release->'manifest'->>'profile',
+        'manifest',encode(sha256(convert_to(release::text,'UTF8')),'hex'),
         'revision',revision,'receipts',restore_generation,'status',status) ORDER BY id)
         FROM core.installations), '[]'),
+      'required', coalesce((SELECT json_agg(r ORDER BY key) FROM (
+        SELECT 'products/'||app||'/'||key AS key, bytes FROM storage.native_objects
+        UNION ALL
+        SELECT checkpoint->>'key',NULL FROM workflows.runs
+          WHERE job='report.generate' AND checkpoint->>'location'='local' AND checkpoint->>'key' IS NOT NULL
+      ) r), '[]'),
       'files', coalesce((SELECT json_agg(json_build_object('id',o.id,'app',o.app,
         'key',b.location||'/'||b.key,'bytes',o.bytes,'sha256',o.sha256,
         'valid',b.deleted_at IS NULL AND b.reclaimed_at IS NULL AND b.app=o.app
@@ -108,12 +131,22 @@ const capture = Effect.fnUntraced(function*(slug?: string) {
   const fs = yield* FileSystem.FileSystem
   const at = yield* Clock.currentTimeMillis
   const kit = yield* credentials
-  const data = yield* catalogue()
-  const apps = data.apps.filter((row) => !slug || row.slug === slug)
+  const current = yield* catalogue()
+  const apps = current.apps.filter((row) => !slug || row.slug === slug)
   if (slug && apps.length !== 1) return yield* Effect.fail("Application is not installed.")
-  const files = data.files.filter((row) => !slug || row.app === slug || row.app === apps[0].id)
+  const files = current.files.filter((row) => !slug || row.app === slug || row.app === apps[0].id)
   const store = yield* source
-  const products = store ? yield* store.list("primary/products/" + (slug ? slug + "/" : "")) : []
+  const local = slug ? [] : yield* localProducts
+  const remote = store ? yield* store.list("primary/products/" + (slug ? slug + "/" : "")) : []
+  const products = [...local, ...remote]
+  const available = new Map(products.map((row) => [row.key, row.bytes]))
+  if (
+    !slug && current.required.some(({ key, bytes }) => {
+      const actual = available.get("local/" + key) ?? available.get("primary/" + key)
+      return actual === undefined || (bytes !== null && bytes !== actual)
+    })
+  ) return yield* Effect.fail("A product file or workflow checkpoint is missing.")
+
   const boundary = yield* query(`SELECT json_build_object('lsn',pg_current_wal_lsn(),
       'timeline',(pg_control_checkpoint()).timeline_id,
       'pointBytes',coalesce(sum(pg_database_size(oid)) FILTER (WHERE datname ~ '^app_[a-f0-9]{32}_p'),0))
@@ -122,10 +155,10 @@ const capture = Effect.fnUntraced(function*(slug?: string) {
     version: 1,
     at,
     kit,
-    catalogue: { ...data, apps, files },
+    catalogue: { ...current, apps, files, required: slug ? [] : current.required },
     history: yield* Schema.decodeUnknownEffect(Schema.fromJsonString(history))(boundary),
     products,
-    listed: !!store,
+    listed: !!store || (yield* fs.exists("/files/objects")),
     objects: [],
     complete: false,
     expected: 0
@@ -134,16 +167,6 @@ const capture = Effect.fnUntraced(function*(slug?: string) {
   const bytes = [...files, ...products].reduce((sum, item) => sum + item.bytes, 0)
 
   yield* Console.log(slug ? "app_" + apps[0].id.replaceAll("-", "") : Math.ceil(bytes / 1024))
-})
-
-const checksum = Effect.fnUntraced(function*<E, R>(stream: Stream.Stream<Uint8Array, E, R>) {
-  const hash = createHash("sha256")
-  yield* Stream.runForEach(stream, (bytes) =>
-    Effect.sync(() => {
-      hash.update(bytes)
-    }))
-
-  return hash.digest("hex")
 })
 
 const copy = Effect.fnUntraced(function*(record: Manifest) {
@@ -160,8 +183,10 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
   const entries = new Map([...record.catalogue.files, ...record.products].map((row) => [row.key, row]))
   const objects: Array<Manifest["objects"][number]> = []
 
-  if (store) {
-    for (const row of entries.values()) {
+  for (const row of entries.values()) {
+    if (row.key.startsWith("local/")) {
+      objects.push(yield* copyLocal(row))
+    } else if (store) {
       if (!row.key.startsWith("primary/")) return yield* Effect.fail("Unsupported object location.")
       const result = yield* Effect.scoped(Effect.gen(function*() {
         const file = yield* store.fetch(row.key, row.bytes, "etag" in row ? row.etag : undefined)
@@ -179,9 +204,10 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
         return yield* Effect.fail(result.failure)
       }
     }
-    if (JSON.stringify(yield* store.list("primary/products/")) !== JSON.stringify(record.products)) {
-      return yield* Effect.fail("Product files changed during backup. Retry.")
-    }
+  }
+  const remote = store ? yield* store.list("primary/products/") : []
+  if (JSON.stringify([...(yield* localProducts), ...remote]) !== JSON.stringify(record.products)) {
+    return yield* Effect.fail("Product files changed during backup. Retry.")
   }
 
   if (
@@ -201,11 +227,17 @@ const verify = Effect.fnUntraced(function*(record: Manifest) {
   if (JSON.stringify(yield* credentials) !== JSON.stringify(record.kit)) {
     return yield* Effect.fail("Recovery kit or key IDs differ. Use the matching kit and snapshot.")
   }
-  if (!record.complete || record.objects.length !== record.expected) {
+  const expected = new Map([...record.catalogue.files, ...record.products].map((row) => [row.key, row]))
+  if (!record.complete || expected.size !== record.expected || record.objects.length !== record.expected) {
     return yield* Effect.fail("Incomplete object coverage.")
   }
 
   for (const row of record.objects) {
+    const entry = expected.get(row.key)
+    if (!entry || entry.bytes !== row.bytes || ("sha256" in entry && entry.sha256 !== row.sha256)) {
+      return yield* Effect.fail("Recovered object differs from the catalogue.")
+    }
+    expected.delete(row.key)
     const file = "recovery/" + row.sha256
     if (Number((yield* fs.stat(file)).size) !== row.bytes || (yield* checksum(fs.stream(file))) !== row.sha256) {
       return yield* Effect.fail("Missing or corrupted recovery object.")
@@ -230,6 +262,17 @@ const cluster = Effect.fnUntraced(function*(record: Manifest) {
     if (!(Number(tables) > 0)) return yield* Effect.fail("Missing database tables.")
   }
 
+  const validOwner = yield* query(
+    `
+    SELECT NOT EXISTS (
+      SELECT FROM core.owner o WHERE bootstrap IS NULL
+      AND NOT EXISTS (SELECT FROM core.passkeys p WHERE p.subject=o.id AND p.public_key <> '')
+      AND (o.username IS NULL OR coalesce(o.password_hash,'') !~ '^argon2id-v1[$][^$]+[$][0-9a-f]{64}$')
+    )`,
+    "/tmp"
+  )
+  if (validOwner !== "t") return yield* Effect.fail("Restored owner has no usable login method.")
+
   for (const app of record.catalogue.apps) {
     const name = "app_" + app.id.replaceAll("-", "")
     if (!names.includes(name)) {
@@ -240,6 +283,8 @@ const cluster = Effect.fnUntraced(function*(record: Manifest) {
     }
     const allowed = yield* query(
       `SELECT has_database_privilege('${name}',current_database(),'CONNECT')
+      AND (SELECT count(*) FROM pg_roles WHERE rolname IN ('${name}','${name}_m')
+        AND rolcanlogin AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls))=2
       AND NOT EXISTS(SELECT FROM pg_database WHERE datallowconn AND datname <> current_database()
         AND (has_database_privilege('${name}',oid,'CONNECT') OR has_database_privilege('${name}_m',oid,'CONNECT')))
       AND NOT EXISTS(SELECT FROM pg_class WHERE relname='app_migrations'
@@ -248,6 +293,13 @@ const cluster = Effect.fnUntraced(function*(record: Manifest) {
       name
     )
     if (allowed !== "t") return yield* Effect.fail("Application permission check failed.")
+
+    // Read as the application inside a read-only transaction. Never run an app or worker during a rehearsal.
+    yield* query(
+      `BEGIN READ ONLY; SET LOCAL ROLE ${name}; SELECT 1 FROM public.app_migrations LIMIT 1; ROLLBACK`,
+      "/tmp",
+      name
+    )
   }
 })
 
@@ -257,6 +309,7 @@ const publish = Effect.fnUntraced(function*(record: Manifest) {
   if ((yield* target.list("")).length) return yield* Effect.fail("Replacement bucket must be empty.")
 
   for (const row of record.objects) {
+    if (row.key.startsWith("local/")) continue
     yield* target.put(row.key, "recovery/" + row.sha256, row.type)
     yield* Effect.scoped(Effect.gen(function*() {
       const file = yield* target.fetch(row.key, row.bytes)
@@ -265,12 +318,17 @@ const publish = Effect.fnUntraced(function*(record: Manifest) {
       }
     }))
   }
-  yield* Console.log("Verified", record.objects.length, "objects in the replacement bucket.")
+  yield* Console.log(
+    "Verified",
+    record.objects.filter((row) => row.key.startsWith("primary/")).length,
+    "objects in the replacement bucket."
+  )
 })
 
 const program = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const action = process.argv[2]
+  if (action === "credentials") return yield* archiveCredentials
   if (action === "capture") return yield* capture(process.argv[3])
   const record = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(manifest))(yield* fs.readFileString(path))
 
@@ -281,6 +339,12 @@ const program = Effect.gen(function*() {
       return yield* verify(record)
     case "cluster":
       return yield* cluster(record)
+    case "rehydrate":
+      return yield* restoreFiles(
+        record.objects,
+        "/restore-files",
+        (yield* Config.String("RECOVERY_LOCAL").pipe(Config.withDefault(""))) === "1"
+      )
     case "publish":
       return yield* publish(record)
     default:

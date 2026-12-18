@@ -45,6 +45,9 @@ case "$1" in
 esac
 DOCKER
   chmod +x "$HOME/docker"
+  sh "$output/install.sh" --recover --check | grep -q '127.0.0.1:28443'
+  if sh "$output/install.sh" --recover --local --check; then exit 1; fi
+  if TEST_PORTS='127.0.0.1:28443->28443/tcp' sh "$output/install.sh" --recover --check; then exit 1; fi
   sh "$output/install.sh" --local --check | grep -q 'Preflight complete'
   if TEST_PORTS='127.0.0.1:443->443/tcp' sh "$output/install.sh" --local --check; then exit 1; fi
   test ! -e "$HOME/envoyos"
@@ -56,6 +59,7 @@ test "$("$cli" --version)" = "envoyos v$VERSION"
 "$cli" context add demo https://example.org
 "$cli" context list --json | grep -q 'https://example.org'
 "$cli" apps --help | grep -q 'list .*enabled applications'
+"$cli" recover-browser --help | grep -q "private recovery wizard"
 "$cli" worker --help | grep -q 'pair'
 "$cli" logs --help | grep -q 'follow'
 

@@ -158,12 +158,19 @@ export const integrations = HttpApiGroup.make("integrations").add(
     ),
   HttpApiEndpoint.get("connections", "/system/connections", { error, success: Schema.Array(connection) }),
   HttpApiEndpoint.get("connection", "/system/connections/:id", { error, params, success: connection }),
-  HttpApiEndpoint.post("google", "/system/connections/google", {
+  HttpApiEndpoint.get("registrations", "/system/integrations/registrations", {
+    error,
+    success: Schema.Array(
+      Schema.Struct({ provider: Integrations.oauthProvider, callback: Schema.String, missing: names })
+    )
+  }),
+  HttpApiEndpoint.post("oauth", "/system/connections/oauth", {
     error,
     payload: Integrations.authorize,
     success: Schema.Struct({ url: Schema.String })
   }),
-  HttpApiEndpoint.get("callback", "/integrations/google/callback", {
+  HttpApiEndpoint.get("callback", "/integrations/:provider/callback", {
+    params: { provider: Integrations.oauthProvider },
     error,
     query: {
       state: Schema.optionalKey(Schema.String),

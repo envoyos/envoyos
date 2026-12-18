@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect, Schema } from "effect"
+import { Config, Effect, Schema } from "effect"
 
 import { type Credential, type Operation, ProviderError } from "../Contract.ts"
 import { send } from "../Transport.ts"
@@ -63,13 +63,20 @@ export const discover = Effect.fn("GitHub.discover")(function*(credential: Crede
   if (kind !== "repository" || !/^[1-9]\d{0,8}$/.test(cursor)) return yield* new ProviderError({ reason: "Invalid" })
 
   const response = yield* send("github", credential, origin, {
-    path: "/user/repos",
+    path: credential.oauth
+      ? "/user/installations/" +
+        (yield* Config.String("GITHUB_INSTALLATION_ID").pipe(
+          Effect.filterOrFail((id) => /^[1-9]\d*$/.test(id), () => new ProviderError({ reason: "Invalid" })),
+          Effect.mapError(() => new ProviderError({ reason: "Invalid" }))
+        )) + "/repositories"
+      : "/user/repos",
     query: { page: cursor, per_page: 100, sort: "full_name", direction: "asc" }
   })
 
-  if (!Schema.is(repositories)(response.items)) return yield* new ProviderError({ reason: "Rejected" })
+  const items = credential.oauth ? response.repositories : response.items
+  if (!Schema.is(repositories)(items)) return yield* new ProviderError({ reason: "Rejected" })
 
-  const targets = response.items.map(({ id, full_name }) => ({ id: String(id), label: full_name, kind }))
+  const targets = items.map(({ id, full_name }) => ({ id: String(id), label: full_name, kind }))
 
   return { targets, next: targets.length === 100 ? String(Number(cursor) + 1) : null }
 })

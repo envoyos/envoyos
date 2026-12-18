@@ -40,6 +40,13 @@ export const operations: ReadonlyArray<Operation> = [...accounts, ...zones]
  * @since 0.0.1
  */
 export const identify = Effect.fn("Cloudflare.identify")(function*(credential: Credential) {
+  if (credential.oauth) {
+    const { result } = yield* send("cloudflare", credential, origin, { path: "/client/v4/user" })
+    if (!Schema.is(Schema.JsonObject)(result) || !Schema.is(resource)(result.id)) {
+      return yield* new ProviderError({ reason: "Rejected" })
+    }
+    return { subject: result.id, label: "Cloudflare " + result.id.slice(-8) }
+  }
   const { result } = yield* send("cloudflare", credential, origin, { path: "/client/v4/user/tokens/verify" })
 
   if (!Schema.is(Schema.JsonObject)(result) || !Schema.is(resource)(result.id)) {

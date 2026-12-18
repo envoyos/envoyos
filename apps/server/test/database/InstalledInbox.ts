@@ -6,9 +6,9 @@
 import { assert } from "@effect/vitest"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { assign, revoke } from "@envoyos/integrations/Bindings"
-import { connectGoogle, discoverTargets } from "@envoyos/integrations/Connections"
+import { connectOAuth, discoverTargets } from "@envoyos/integrations/Connections"
 import { invoke } from "@envoyos/integrations/Executions"
-import { start } from "@envoyos/integrations/providers/google/OAuth"
+import { start } from "@envoyos/integrations/providers/OAuth"
 import { requestSetup } from "@envoyos/integrations/Setup"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -23,7 +23,7 @@ export const verifyInbox = Effect.fnUntraced(function*(owner: Principal, app: st
     const setup = yield* requestSetup(owner, app, { setup: "inbox" })
     const consent = new URL((yield* start(owner, session, callback, { label: "Inbox", operations })).url)
     challenges.set("mailbox", consent.searchParams.get("code_challenge") ?? "")
-    const account = yield* connectGoogle(owner, session, callback, consent.searchParams.get("state") ?? "", "mailbox")
+    const account = yield* connectOAuth(owner, session, callback, consent.searchParams.get("state") ?? "", "mailbox")
     yield* discoverTargets(owner, account.id, "account")
     const input = {
       app,

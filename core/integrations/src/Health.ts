@@ -32,12 +32,12 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
 
   const result = yield* Effect.result(
     credential(principal, id, row.revision).pipe(
-      Effect.flatMap((access) => identify(row.provider, access))
+      Effect.flatMap((access) => identify(row.provider, { ...access, oauth: row.expires !== null }))
     )
   )
   const checked = yield* Clock.currentTimeMillis
   const revoked = result._tag === "Success" ?
-    result.success.subject !== row.subject :
+    !(row.provider === "resend" && row.expires !== null) && result.success.subject !== row.subject :
     result.failure._tag === "ProviderError" && result.failure.reason === "Unauthorized"
   const health = revoked ? "consent" : result._tag === "Success" ? "healthy" : "degraded"
 

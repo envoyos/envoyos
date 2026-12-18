@@ -45,7 +45,7 @@ These controls apply to requests through EnvoyOS. Restrict network egress at the
 
 ### Provider setup
 
-- [Google and PostHog](providers.md). Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact API URL ending in `/integrations/google/callback`. POST `label` and `operations` to `/system/connections/google` and navigate to the returned URL in the same browser. The callback expires in five minutes. It always returns to Console at `/accounts?google=<result>`, where the result is `connected`, `cancelled`, `signin`, `expired`, `incomplete`, `mismatch` or `failed`. Provider error text never reaches the browser. For PostHog, POST `label`, `key` and `origin` to `/system/connections/posthog`. Set `POSTHOG_ORIGINS` only for additional trusted HTTPS origins, separated by commas.
+- [Google and PostHog](providers.md). Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact API URL ending in `/integrations/google/callback`. POST `label` and `operations` to `/system/connections/oauth` and navigate to the returned URL in the same browser. The callback expires in five minutes. It always returns to Console at `/accounts?google=<result>`, where the result is `connected`, `cancelled`, `signin`, `expired`, `incomplete`, `mismatch` or `failed`. Provider error text never reaches the browser. For PostHog, POST `label`, `key` and `origin` to `/system/connections/posthog`. Set `POSTHOG_ORIGINS` only for additional trusted HTTPS origins, separated by commas.
 - [GitHub, Cloudflare and Vercel](developer-providers.md) and [Resend and Anthropic](communication-providers.md). POST `provider`, `label` and `key` to `/system/connections/token`. The server chooses the provider host. Use dedicated, restricted tokens where supported.
 
 Owner and app integration routes return HTTP 401 `Unauthorized` only for a missing, expired or revoked session. Console signs out on that response. A grant, policy or kill switch refusal returns HTTP 403 `Forbidden`. A connection that lost consent or scopes returns HTTP 403 `Reauthorize`. Neither ends the session. Reconnect the account and retry.
@@ -120,3 +120,15 @@ Declare `connections.list` and `connections.execute` and include account require
 ```
 
 Call `yield* connections.account("inbox")` to find active bindings. When empty, open the URL from `yield* connections.setup("inbox")` in the owner's browser. The owner chooses an account and discovers the target in Applications. Check `yield* connections.status(id)` before continuing. Requests expire after 15 minutes. A new installation revision requires a new grant. Multiple accounts use one binding per account. The owner can unlink each one separately. The example can request drafts but cannot send mail.
+
+## Register provider clients
+
+Settings shows the exact callback and missing server variables. Set the provider prefix followed by `_CLIENT_ID` and `_CLIENT_SECRET` on the API and worker. Restart both. Use a public client ID for Resend. Register each callback exactly. Keep API keys for Anthropic, private PostHog instances and hosts without an OAuth registration.
+
+- Google selects scopes from the requested operations.
+- GitHub uses expiring GitHub App user tokens. Install the app on selected repositories and set `GITHUB_INSTALLATION_ID`. Discovery lists repositories in that installation for the signed-in user.
+- Vercel requires offline access and permissions for the requested teams and projects.
+- Resend requires full access to discover domains. Create a new connection when replacing its authorization.
+- Cloudflare and US PostHog use space-separated `CLOUDFLARE_CLIENT_SCOPES` and `POSTHOG_CLIENT_SCOPES`. Include profile and discovery access, refresh access and the permissions needed by the app.
+
+The owner signs in at the provider. The server checks session, callback, state and PKCE, then stores the refresh token in the vault. Local disconnect takes effect even if the provider cannot confirm revocation. Revoke unconfirmed grants at the provider.

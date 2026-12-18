@@ -13,7 +13,7 @@ import { outbox } from "@envoyos/events/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
 import { decide } from "@envoyos/integrations/Executions"
-import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
+import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { connections } from "@envoyos/integrations/Schema"
 import type { definition } from "@envoyos/protocol/Agents"
@@ -139,7 +139,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
 
       challenges.set("work", parameters.get("code_challenge") ?? "")
 
-      const connection = yield* Connections.connectGoogle(
+      const connection = yield* Connections.connectOAuth(
         owner,
         session,
         callback,

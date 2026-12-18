@@ -10,14 +10,15 @@ import { audit } from "@envoyos/identity/Contract"
 import { Credentials, lastUsedAt } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { posthog, rename, tokenConnection } from "@envoyos/protocol/Integrations"
+import { oauthProvider } from "@envoyos/protocol/Integrations"
 import { and, eq, sql } from "drizzle-orm"
-import { Effect, Redacted } from "effect"
+import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { credential, owned, read, summary } from "./Access.ts"
 import { context, fresh, type Principal, reject } from "./Authority.ts"
 import { allowedOperations } from "./Policy.ts"
-import * as OAuth from "./providers/google/OAuth.ts"
+import * as OAuth from "./providers/OAuth.ts"
 import { discover, identify } from "./providers/Operations.ts"
 import { adapters, tokenProviders } from "./providers/Registry.ts"
 import { bindings, connections, targets } from "./Schema.ts"
@@ -54,6 +55,7 @@ const save = Effect.fnUntraced(function*(
   }
 
   const { subject } = yield* identify(account.provider, {
+    oauth: account.expires !== null,
     origin: account.origin,
     token: Redacted.make(account.token.access)
   })
@@ -114,21 +116,28 @@ const save = Effect.fnUntraced(function*(
 })
 
 /**
- * Finalizes a one-use authorization. A reconnect cannot replace another Google subject.
+ * Finalizes a one-use authorization. A reconnect cannot replace a different provider identity.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const connectGoogle = Effect.fn("Accounts.google")(
-  function*(principal: Principal, session: string, callback: string, state: string, code?: string) {
-    const { flow, token, expires, scopes } = yield* OAuth.finish(principal, session, callback, state, code)
+export const connectOAuth = Effect.fn("Accounts.oauth")(
+  function*(
+    principal: Principal,
+    session: string,
+    callback: string,
+    state: string,
+    code?: string,
+    provider: typeof oauthProvider.Type = "google"
+  ) {
+    const { flow, token, expires, scopes } = yield* OAuth.finish(principal, session, callback, state, code, provider)
 
     return yield* save(
       principal,
       {
-        provider: "google",
-        origin: adapters.google.origin,
+        provider,
+        origin: adapters[provider].origin,
         label: flow.label,
         token,
         expires,
@@ -228,7 +237,12 @@ export const discoverTargets = Effect.fn("Accounts.discover")(
   function*(principal: Principal, id: string, kind: string, cursor?: string) {
     const db = yield* Database
     const access = yield* credential(principal, id)
-    const page = yield* discover(access.account.provider, access, kind, cursor)
+    const page = yield* discover(
+      access.account.provider,
+      { ...access, oauth: access.account.expires !== null },
+      kind,
+      cursor
+    )
     const items = page.targets.map((item) => ({
       id: item.id,
       kind: item.kind,
@@ -290,7 +304,9 @@ export const disconnect = Effect.fn("Accounts.disconnect")(function*(principal: 
     if (!row) return yield* reject("Missing")
     if (row.state === "disconnected") return null
 
-    const remote = row.provider === "google" ? yield* read(tx, principal, row).pipe(Effect.option) : undefined
+    const remote = row.expires !== null && Schema.is(oauthProvider)(row.provider)
+      ? yield* read(tx, principal, row).pipe(Effect.option)
+      : undefined
     const call = yield* context(tx, principal)
 
     yield* tx.update(vault).set({ suspended: true }).where(eq(vault.id, row.credential))
@@ -306,13 +322,16 @@ export const disconnect = Effect.fn("Accounts.disconnect")(function*(principal: 
     yield* audit(call, "connection.disconnect", id)
     yield* publish(tx, { app: "system", id, name: "connection.disconnected", trace: principal.trace })
 
-    return { remote, revision: row.revision + 1 }
+    return { remote, provider: row.provider, revision: row.revision + 1 }
   }))
 
   if (change?.remote) {
     const remote = change.remote
-    const revoked = remote._tag === "Some" &&
-      (yield* OAuth.revoke(remote.value.refresh ?? remote.value.access).pipe(Effect.isSuccess))
+    const revoked = remote._tag === "Some" && Schema.is(oauthProvider)(change.provider) &&
+      (yield* OAuth.revoke(
+        change.provider,
+        change.provider === "github" ? remote.value.access : remote.value.refresh ?? remote.value.access
+      ).pipe(Effect.isSuccess))
 
     yield* db.update(connections).set({ revocation: revoked ? "confirmed" : "unverified" }).where(
       and(owned(principal.owner, id), eq(connections.revision, change.revision))

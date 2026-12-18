@@ -7,11 +7,12 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { oauthProvider } from "@envoyos/protocol/Integrations"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
 import { context, type Principal, reject } from "./Authority.ts"
-import * as OAuth from "./providers/google/OAuth.ts"
+import * as OAuth from "./providers/OAuth.ts"
 import { connections } from "./Schema.ts"
 
 type Account = typeof connections.$inferSelect
@@ -88,8 +89,8 @@ export const credential = Effect.fn("Accounts.credential")(
       eq(connections.revision, row.revision),
       eq(connections.refreshUntil, lease)
     )
-    const rotated = token.refresh ?
-      yield* OAuth.refresh(token.refresh).pipe(
+    const rotated = token.refresh && Schema.is(oauthProvider)(row.provider) ?
+      yield* OAuth.refresh(row.provider, token.refresh).pipe(
         Effect.catchIf(
           (error) => error._tag === "IntegrationError" && error.reason === "Reauthorize",
           () => Effect.succeed(null)

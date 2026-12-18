@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Requirement } from "@envoyos/protocol/Integrations"
-import { tokenProvider } from "@envoyos/protocol/Integrations"
+import { oauthProvider, tokenProvider } from "@envoyos/protocol/Integrations"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -30,17 +30,42 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { accessFailure } from "../../../lib/accessFailure.ts"
 import type { Entry } from "../../../lib/records.ts"
 
+import { useAtomValue } from "@envoyos/react/Runtime"
+import { registrations } from "../atoms/connections.ts"
 import { accountProviders } from "../providerName.ts"
 import { AccountMark } from "./AccountMark.tsx"
 
 /** @internal */
-export function AccountDialog(
-  { current, close, requirement }: { requirement?: typeof Requirement.Type; current?: Entry; close: () => void }
+export function AccountDialog(props: Parameters<typeof ProviderDialog>[0]) {
+  const { operator } = useScreen()
+  return operator.preview ? <ProviderDialog {...props} /> : <LiveDialog {...props} />
+}
+function LiveDialog(props: Parameters<typeof ProviderDialog>[0]) {
+  const result = useAtomValue(registrations)
+  return (
+    <ProviderDialog
+      {...props}
+      configured={result._tag === "Success"
+        ? result.value.filter((item) => !item.missing.length).map((item) => item.provider)
+        : []}
+    />
+  )
+}
+function ProviderDialog(
+  { current, close, requirement, configured = [] }: {
+    configured?: ReadonlyArray<string>
+    requirement?: typeof Requirement.Type
+    current?: Entry
+    close: () => void
+  }
 ) {
   const { operator, view } = useScreen()
   const [provider, setProvider] = useState(String(requirement?.provider ?? current?.provider ?? "github"))
+  const [manual, setManual] = useState(false)
+  const supports = oauthProvider.literals.some((item) => item === provider) && configured.includes(provider)
+  const oauth = provider === "google" || supports && !manual
   const command = operator.command(
-    provider === "google"
+    oauth
       ? "connectGoogle"
       : provider === "posthog"
       ? "connectPosthog"
@@ -66,9 +91,9 @@ export function AccountDialog(
 
   useSavedChange(
     result._tag === "Success" && !result.waiting,
-    provider === "google" && !operator.preview ? undefined : "Account saved",
+    oauth && !operator.preview ? undefined : "Account saved",
     () => {
-      if (provider === "google" && !operator.preview && result._tag === "Success" && typeof result.value === "string") {
+      if (oauth && !operator.preview && result._tag === "Success" && typeof result.value === "string") {
         if (requirement) sessionStorage.setItem("setupReturn", location.pathname + location.hash)
         location.assign(result.value)
       }
@@ -104,8 +129,8 @@ export function AccountDialog(
               label,
               provider,
               ...(current && { reconnect: current.id }),
-              ...(provider === "posthog" && { origin: String(form.get("origin")) }),
-              ...(provider === "google"
+              ...(provider === "posthog" && !oauth && { origin: String(form.get("origin")) }),
+              ...(oauth
                 ? { operations }
                 : provider !== "workspace" && { key: Redacted.make(String(form.get("secret")).trim()) })
             }
@@ -124,10 +149,19 @@ export function AccountDialog(
               value={provider}
               disabled={!!requirement || !!current || result.waiting}
               change={(id) => {
+                setManual(false)
                 setProvider(id)
                 setError("")
               }}
             />
+            {supports && provider !== "google" && (
+              <Choice
+                label="Sign in with"
+                options={["OAuth", "API key"]}
+                value={manual ? "API key" : "OAuth"}
+                change={(id) => setManual(id === "API key")}
+              />
+            )}
             {provider !== "workspace" && (
               <label className="grid gap-1.5">
                 Account name<Input
@@ -139,7 +173,7 @@ export function AccountDialog(
                 />
               </label>
             )}
-            {provider === "posthog" && (
+            {provider === "posthog" && !oauth && (
               <label className="grid gap-1.5">
                 PostHog origin<Input
                   name="origin"
@@ -186,7 +220,7 @@ export function AccountDialog(
                     )}
                 </fieldset>
               ) :
-              provider !== "workspace" && (
+              !oauth && provider !== "workspace" && (
                 <label className="grid gap-1.5">
                   API key<Input
                     key={provider}
@@ -212,7 +246,7 @@ export function AccountDialog(
               loading={result.waiting}
               disabled={result.waiting || provider === "google" && !operations.length}
             >
-              {provider === "google" ? "Continue to Google" : current ? "Rotate key" : "Connect"}
+              {oauth ? "Continue to " + accountProviders[provider] : current ? "Rotate key" : "Connect"}
             </Button>
           </DialogFooter>
         </form>

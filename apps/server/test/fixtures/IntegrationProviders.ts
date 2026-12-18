@@ -89,6 +89,10 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
       if (path === "/revoke" && tokens.delete(new URLSearchParams(body).get("token") ?? "")) return reply({})
 
       if (subject) {
+        if (path === "/user") return reply({ id: 42, login: "owner" })
+        if (path === "/user/installations/88/repositories") {
+          return reply({ repositories: [{ id: 123, full_name: "example/inbox" }] })
+        }
         if (path === "/oauth2/v3/userinfo") return reply({ sub: subject })
         if (path === "/gmail/v1/users/me/messages" && url.searchParams.get("q") === "is:unread") {
           return reply({ messages: [{ id: "unread" }] })
@@ -162,6 +166,9 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
     TELEGRAM_BOT_TOKEN: "123:" + secretHex(),
     TELEGRAM_BOT_USERNAME: "test_bot",
     DEV_VAULT_KEY: secretHex(),
+    GITHUB_CLIENT_ID: randomUUID(),
+    GITHUB_CLIENT_SECRET: randomUUID(),
+    GITHUB_INSTALLATION_ID: "88",
     GOOGLE_CLIENT_ID: randomUUID(),
     GOOGLE_CLIENT_SECRET: randomUUID(),
     PROVIDER_FIXTURE_ORIGIN: origin,

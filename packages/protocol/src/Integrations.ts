@@ -35,9 +35,28 @@ export const environment = Schema.Literals(["development", "staging", "productio
  * @category schemas
  * @since 0.0.1
  */
+export const oauthProvider = Schema.Literals(["google", "github", "vercel", "resend", "cloudflare", "posthog"])
+
+/**
+ * Trusted browser destinations for provider consent.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const consentOrigins = {
+  google: "https://accounts.google.com",
+  github: "https://github.com",
+  vercel: "https://vercel.com",
+  cloudflare: "https://dash.cloudflare.com",
+  resend: "https://api.resend.com",
+  posthog: "https://oauth.posthog.com"
+}
+
+/** @internal */
 export const authorize = Schema.Struct({
+  provider: Schema.optionalKey(oauthProvider),
   label,
-  operations: Schema.Array(name).check(Schema.isMinLength(1), Schema.isMaxLength(250)),
+  operations: Schema.Array(name).check(Schema.isMaxLength(250)),
   reconnect: Schema.optionalKey(id)
 })
 

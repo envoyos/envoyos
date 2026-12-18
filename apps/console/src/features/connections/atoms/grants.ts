@@ -5,7 +5,15 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { authorize, bind, decision, invocation, posthog, tokenConnection } from "@envoyos/protocol/Integrations"
+import {
+  authorize,
+  bind,
+  consentOrigins,
+  decision,
+  invocation,
+  posthog,
+  tokenConnection
+} from "@envoyos/protocol/Integrations"
 import { registration, signingKey } from "@envoyos/protocol/Webhooks"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
@@ -14,7 +22,7 @@ import type { Operation } from "../../../atoms/operation.ts"
 
 const token = EnvoyosApiClient.mutation("integrations", "token").pipe(Atom.setIdleTTL(0))
 const hog = EnvoyosApiClient.mutation("integrations", "posthog").pipe(Atom.setIdleTTL(0))
-const google = EnvoyosApiClient.mutation("integrations", "google")
+const google = EnvoyosApiClient.mutation("integrations", "oauth")
 const workspace = EnvoyosApiClient.mutation("integrations", "workspace")
 const setup = EnvoyosApiClient.mutation("integrations", "setupAccount")
 const deny = EnvoyosApiClient.mutation("integrations", "denySetup")
@@ -42,7 +50,7 @@ export const grantCommands = {
     const payload = yield* Schema.decodeUnknownEffect(authorize)(row)
     const result = yield* get.setResult(google, { payload })
     const url = yield* Effect.try(() => new URL(result.url))
-    if (url.origin !== "https://accounts.google.com") return yield* Effect.fail("Invalid Google consent origin")
+    if (url.origin !== consentOrigins[payload.provider ?? "google"]) return yield* Effect.fail("Invalid consent origin")
     return url.href
   }),
   discoverTargets: ({ row, params }, get) =>

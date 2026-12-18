@@ -13,7 +13,7 @@ import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import * as Health from "@envoyos/integrations/Health"
-import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
+import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import * as Sync from "@envoyos/integrations/Sync"
@@ -55,7 +55,8 @@ const first = <A>(rows: ReadonlyArray<A>) => rows.length ? Effect.succeed(rows[0
 export const integrationRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
   const owner = authorize(apps, "system")
-  const callback = "https://api." + config.domain + config.suffix + "/integrations/google/callback"
+  const api = "https://api." + config.domain + config.suffix
+  const callback = (provider: string) => api + "/integrations/" + provider + "/callback"
   const accounts = config.branding.origins.console + "/accounts?google="
 
   const layer = HttpApiBuilder.group(
@@ -71,30 +72,39 @@ export const integrationRoutes = (config: ServerConfig) => {
       connections: () => owner((actor) => Connections.list(actor.owner)),
       connection: ({ params }) =>
         owner((actor) => Connections.list(actor.owner, params.id).pipe(Effect.flatMap(first))),
-      google: ({ payload }) => owner((actor) => Effect.gen(function*() {
+      registrations: () => owner(() => OAuth.inventory(api)),
+      oauth: ({ payload }) => owner((actor) => Effect.gen(function*() {
         const request = yield* HttpServerRequest.HttpServerRequest
 
-        return yield* OAuth.start(actor, request.cookies[appCookie("system")], callback, payload)
+        return yield* OAuth.start(
+          actor,
+          request.cookies[appCookie("system")],
+          callback(payload.provider ?? "google"),
+          payload
+        )
       })),
-      callback: Effect.fnUntraced(function*({ query }) {
+      callback: Effect.fnUntraced(function*({ query, params }) {
         const request = yield* HttpServerRequest.HttpServerRequest
 
         const state = query.state
         const outcome = !state ? "expired" : yield* principal(apps, "system").pipe(
           Effect.flatMap((actor) =>
-            Connections.connectGoogle(
+            Connections.connectOAuth(
               actor,
               request.cookies[appCookie("system")],
-              callback,
+              callback(params.provider),
               state,
-              query.error ? undefined : query.code
+              query.error ? undefined : query.code,
+              params.provider
             )
           ),
           Effect.as<GoogleOutcome>("connected"),
           Effect.catch((error) => Effect.succeed(googleOutcome(error, query.error !== undefined)))
         )
 
-        return HttpServerResponse.redirect(accounts + outcome).pipe(
+        return HttpServerResponse.redirect(
+          (params.provider === "google" ? accounts : config.branding.origins.console + "/accounts?oauth=") + outcome
+        ).pipe(
           HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
         )
       }),

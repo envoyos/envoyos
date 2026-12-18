@@ -36,6 +36,7 @@ export class ProviderError extends Schema.TaggedError<ProviderError>()("Provider
  * @since 0.0.1
  */
 export interface Credential {
+  readonly oauth?: boolean
   readonly origin: string
   readonly token: Redacted.Redacted<string>
 }

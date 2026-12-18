@@ -14,6 +14,8 @@ import { useEffect, useRef, useState } from "react"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, humanize } from "../../../lib/records.ts"
+import { registrations } from "../../connections/atoms/connections.ts"
+import { accountProviders } from "../../connections/providerName.ts"
 import { hostQuery } from "../../platform/atoms/installations.ts"
 import type { Page } from "../../shell/model/pages.ts"
 import { HostSettings } from "../components/HostSettings.tsx"
@@ -165,7 +167,31 @@ function Inventory({ host, loading = false }: { host?: typeof Agent.Type; loadin
 function LiveInventory() {
   const result = useAtomValue(hostQuery)
   const host = Option.getOrUndefined(AsyncResult.value(result))
-  return <Inventory loading={result._tag === "Initial"} {...host ? { host } : {}} />
+  const clients = useAtomValue(registrations)
+  return (
+    <>
+      <Inventory loading={result._tag === "Initial"} {...host ? { host } : {}} />
+      <section className="grid gap-2">
+        <h3 className="font-medium">Connected account OAuth</h3>
+        {clients._tag === "Failure" && <p role="alert">Couldn’t check provider settings.</p>}
+        {clients._tag === "Success" && (
+          <ul className="divide-y divide-hairline rounded-xl border border-hairline">
+            {clients.value.map((row) => (
+              <li key={row.provider} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                <div className="grid gap-1">
+                  <strong>{accountProviders[row.provider]}</strong>
+                  <code className="select-all text-xs text-fg-muted wrap-anywhere">{row.callback}</code>
+                </div>
+                <span className="text-xs wrap-anywhere">
+                  {row.missing.length ? "Set " + row.missing.join(", ") : "Configured"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  )
 }
 
 /** @internal */

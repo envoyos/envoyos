@@ -10,6 +10,11 @@ import { Atom } from "effect/reactivity"
 
 import { type Projection, rows } from "../../../atoms/context.ts"
 
+/** @internal */
+export const registrations = EnvoyosApiClient.query("integrations", "registrations", {
+  reactivityKeys: queryKeys.connections.list
+})
+
 const integrationsConnectionsAtom = EnvoyosApiClient.query("integrations", "connections", {
   reactivityKeys: queryKeys.connections.list
 })

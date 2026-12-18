@@ -6,7 +6,7 @@ import { vault } from "@envoyos/identity/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
-import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
+import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { executions } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
@@ -68,16 +68,36 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       })
 
       yield* Effect.gen(function*() {
+        const clients = yield* OAuth.inventory("https://api.os.localhost")
+        assert.isEmpty(clients.find((item) => item.provider === "github")?.missing)
+        assert.include(clients.find((item) => item.provider === "vercel")?.missing ?? [], "VERCEL_CLIENT_ID")
+        const consent = new URL(
+          (yield* OAuth.start(owner, session, callback, { label: "GitHub App", provider: "github", operations: [] }))
+            .url
+        )
+        challenges.set("github", consent.searchParams.get("code_challenge") ?? "")
+        const github = yield* Connections.connectOAuth(
+          owner,
+          session,
+          callback,
+          consent.searchParams.get("state") ?? "",
+          "github",
+          "github"
+        )
+        const repositories = yield* Connections.discoverTargets(owner, github.id, "repository")
+        assert.strictEqual(repositories.targets[0]?.id, "123")
+        yield* Connections.disconnect(owner, github.id)
+
         const expired = yield* authorize("expired")
 
         yield* TestClock.adjust("5 minutes")
 
-        const late = Connections.connectGoogle(owner, session, callback, expired, "expired")
+        const late = Connections.connectOAuth(owner, session, callback, expired, "expired")
 
         assert.include(yield* Effect.flip(late), { reason: "Denied" })
 
         const state = yield* authorize("work")
-        const connect = (sessionId: string) => Connections.connectGoogle(owner, sessionId, callback, state, "work")
+        const connect = (sessionId: string) => Connections.connectOAuth(owner, sessionId, callback, state, "work")
 
         assert.include(yield* Effect.flip(connect(randomUUID())), { reason: "Denied" })
 
@@ -86,11 +106,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.include(yield* Effect.flip(connect(session)), { reason: "Denied" })
 
         const replace = yield* authorize("personal", work.id)
-        const wrong = Connections.connectGoogle(owner, session, callback, replace, "personal")
+        const wrong = Connections.connectOAuth(owner, session, callback, replace, "personal")
 
         assert.include(yield* Effect.flip(wrong), { reason: "IdentityChanged" })
 
-        const personal = yield* Connections.connectGoogle(
+        const personal = yield* Connections.connectOAuth(
           owner,
           session,
           callback,
@@ -250,7 +270,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           assert.notInclude(params.get("scope")?.split(" ") ?? [], "https://www.googleapis.com/auth/drive")
           challenges.set(code, params.get("code_challenge") ?? "")
 
-          const account = yield* Connections.connectGoogle(owner, session, callback, params.get("state") ?? "", code)
+          const account = yield* Connections.connectOAuth(owner, session, callback, params.get("state") ?? "", code)
 
           const { targets } = yield* Connections.discoverTargets(owner, account.id, "file")
 

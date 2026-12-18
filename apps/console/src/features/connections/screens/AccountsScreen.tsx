@@ -20,7 +20,16 @@ function health(row: Entry) {
 export function AccountsScreen() {
   const { rows, href } = useScreen()
   const code = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("google") })
-  const google = googleResult(code)
+  const oauth = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("oauth") })
+  const google = googleResult(code) ??
+    (oauth
+      ? {
+        failed: oauth !== "connected",
+        message: oauth === "connected"
+          ? "Account connected."
+          : "Connection failed. Check provider settings and try again."
+      }
+      : undefined)
   const back = google && !google.failed ? sessionStorage.getItem("setupReturn") : null
   const [selection, select] = useState<string>()
   const groups = new Map<string, Array<Entry>>()

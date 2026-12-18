@@ -9,7 +9,7 @@ import { Effect } from "effect"
 
 import type { Operation } from "../../../atoms/operation.ts"
 
-const reconnectGoogleAtom = EnvoyosApiClient.mutation("integrations", "google")
+const reconnectGoogleAtom = EnvoyosApiClient.mutation("integrations", "oauth")
 
 const integrationsRevokeAtom = EnvoyosApiClient.mutation("integrations", "revoke")
 

@@ -29,6 +29,7 @@ import type { PollOperation } from "@envoyos/telemetry/Telemetry"
 import { engine, type Operations } from "@envoyos/workflows/Engine"
 import { expireSteps } from "@envoyos/workflows/Retention"
 import { installRepair } from "@envoyos/workflows/Schedules"
+import { tick as toolFlowTick } from "@envoyos/workflows/ToolRunner"
 import { Config, Duration, Effect, Layer, Metric } from "effect"
 import { FetchHttpClient } from "effect/http"
 
@@ -113,6 +114,7 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
       if (yield* Config.String("BACKUP_REPORTS").pipe(Config.withDefault(""))) {
         yield* poll("Recovery.reports", alertRecovery, 60000)
       }
+      yield* poll("ToolFlows.tick", toolFlowTick(apps), 5000)
       yield* poll("Automations.tick", automations, settings.schedulerPollMs, hints.automations)
       if (yield* Config.String("STORAGE_DIRECTORY").pipe(Config.withDefault(""))) {
         yield* poll("Storage.move", moveBatch, 5000)

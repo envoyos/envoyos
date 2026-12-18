@@ -1,0 +1,127 @@
+/**
+ * Claim durable triggers and advance one step per active run.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { outbox } from "@envoyos/events/Schema"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { context, reject } from "@envoyos/integrations/Authority"
+import { invoke } from "@envoyos/integrations/Executions"
+import { invocation } from "@envoyos/protocol/Integrations"
+import { and, asc, eq, gt, inArray, lte, notExists, or, sql } from "drizzle-orm"
+import { Clock, Effect, Redacted, Schema } from "effect"
+
+import { toolFlows as flows, toolRuns as runs } from "./Schema.ts"
+import { nextTime } from "./ToolFlows.ts"
+
+const enqueue = Effect.fnUntraced(function*(tx: Transaction, now: number) {
+  const due = yield* tx.select().from(flows).where(
+    and(eq(flows.enabled, true), or(lte(flows.nextAt, now), sql`${flows.trigger}->>'kind' = 'event'`))
+  ).for("update", { skipLocked: true })
+  for (const flow of due) {
+    const { trigger } = flow
+    if (trigger.kind === "event") {
+      const events = yield* tx.select({ id: outbox.id }).from(outbox).where(and(
+        eq(outbox.app, trigger.app),
+        eq(outbox.name, trigger.event),
+        gt(outbox.occurred, flow.since),
+        notExists(
+          tx.select().from(runs).where(and(eq(runs.flow, flow.id), eq(runs.key, sql`'event.' || ${outbox.id}::text`)))
+        )
+      )).orderBy(asc(outbox.occurred)).limit(20)
+      for (const event of events) {
+        yield* tx.insert(runs).values({ flow: flow.id, key: "event." + event.id, updated: now }).onConflictDoNothing()
+      }
+    } else {
+      yield* tx.insert(runs).values({ flow: flow.id, key: "schedule." + flow.nextAt, updated: now })
+        .onConflictDoNothing()
+      const nextAt = trigger.kind === "once" ? null : yield* nextTime(trigger, now)
+      yield* tx.update(flows).set({ nextAt }).where(eq(flows.id, flow.id))
+    }
+  }
+})
+
+const active = ["ready", "pending", "running"]
+
+const advance = Effect.fnUntraced(
+  function*(apps: ReadonlyArray<string>, flow: typeof flows.$inferSelect, run: typeof runs.$inferSelect) {
+    const db = yield* Database
+    const actor = { apps, owner: flow.owner, trace: run.id, fresh: false }
+    const step = flow.steps[run.step]
+    const guard = (tx: Transaction) =>
+      tx.select().from(flows).where(and(eq(flows.id, flow.id), eq(flows.enabled, true))).for("share").pipe(
+        Effect.mapError(() => reject("Unavailable")),
+        Effect.flatMap((rows) => rows.length ? Effect.void : reject("Denied"))
+      )
+    const result = yield* Effect.result(Effect.gen(function*() {
+      const creds = yield* Credentials
+      const inputs = yield* db.transaction((tx) => Effect.gen(function*() {
+        yield* guard(tx)
+        return yield* creds.use(
+          yield* context(tx, actor),
+          flow.credential,
+          "tool-flow",
+          flow.id,
+          (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(invocation)))(Redacted.value(value))
+        )
+      }))
+      const call = yield* invoke(
+        actor,
+        step.app,
+        { ...inputs[run.step], key: "flow." + run.id + "." + run.step },
+        "workflow",
+        guard
+      )
+      return call.receipt
+    }))
+    const receipt = result._tag === "Success" ? result.success : null
+    const done = receipt?.state === "completed"
+    const next = done ? run.step + 1 : run.step
+    const status = done
+      ? next === flow.steps.length ? "completed" : "ready"
+      : receipt?.state === "pending" || receipt?.state === "running"
+      ? receipt.state
+      : "failed"
+    const receipts = receipt ? [...run.receipts.slice(0, run.step), receipt.id] : run.receipts
+    const reason = status === "failed"
+      ? receipt?.reason ?? receipt?.state ??
+        (result._tag === "Failure" && result.failure._tag === "IntegrationError"
+          ? result.failure.reason
+          : "Unavailable")
+      : null
+    yield* db.transaction((tx) => Effect.gen(function*() {
+      const [current] = yield* tx.select().from(flows).where(eq(flows.id, flow.id)).for("update")
+      if (!current?.enabled) return
+      const updated = yield* tx.update(runs).set({
+        step: next,
+        status,
+        reason,
+        receipts,
+        updated: yield* Clock.currentTimeMillis
+      }).where(and(eq(runs.id, run.id), eq(runs.step, run.step), eq(runs.status, run.status))).returning()
+      if (updated.length && status === "failed" && (flow.onFailure === "pause" || receipt?.state === "unknown")) {
+        yield* tx.update(flows).set({ enabled: false }).where(eq(flows.id, flow.id))
+      }
+    }))
+  }
+)
+
+/**
+ * Resume the same provider key after restarts, concurrent polls and owner approval.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const tick = Effect.fn("ToolFlows.tick")(function*(apps: ReadonlyArray<string>) {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  yield* db.transaction((tx) => enqueue(tx, now))
+  const work = yield* db.select({ flow: flows, run: runs }).from(runs).innerJoin(flows, eq(flows.id, runs.flow)).where(
+    and(eq(flows.enabled, true), inArray(runs.status, active))
+  ).orderBy(asc(runs.updated)).limit(50)
+  for (const { flow, run } of work) {
+    const installed = flow.steps.map((s) => s.app).filter(Schema.is(Schema.String.check(Schema.isUUID())))
+    yield* advance([...apps, ...installed], flow, run)
+  }
+})

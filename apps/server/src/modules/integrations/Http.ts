@@ -17,6 +17,7 @@ import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import * as Sync from "@envoyos/integrations/Sync"
+import * as Flows from "@envoyos/workflows/ToolFlows"
 import { Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -126,6 +127,10 @@ export const integrationRoutes = (config: ServerConfig) => {
       revoke: ({ params, payload }) =>
         owner((actor) => Bindings.revoke(actor, params.id, payload.revision, payload.operation)),
 
+      flows: () => owner(Flows.list),
+      flowInput: ({ params }) => owner((actor) => Flows.inspect(actor, params.id)),
+      saveFlow: ({ payload }) => owner((actor) => Flows.save(actor, payload)),
+      controlFlow: ({ payload }) => owner((actor) => Flows.control(actor, payload)),
       history: () => owner((actor) => Executions.history(actor.owner)),
       execution: ({ params }) =>
         owner((actor) => Executions.history(actor.owner, params.id).pipe(Effect.flatMap(first))),

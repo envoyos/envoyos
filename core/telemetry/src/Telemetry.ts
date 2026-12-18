@@ -26,6 +26,7 @@ const polls = [
   "Telemetry.pool",
   "Telemetry.collect",
   "Automations.tick",
+  "ToolFlows.tick",
   "Workflows.expire",
   "Workloads.expire",
   "Search.publish",

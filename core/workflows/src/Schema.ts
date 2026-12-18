@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import type { saveFlow } from "@envoyos/protocol/Integrations"
 import type { runStatus } from "@envoyos/protocol/Workflows"
 import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
 
@@ -173,3 +174,39 @@ export const steps = workflowSchema.table("steps", {
   updated: epochMillis().notNull(),
   result: jsonb()
 }, (s) => [primaryKey({ columns: [s.run, s.name] })])
+
+/**
+ * The owner can withdraw background access without touching the app binding.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const toolFlows = workflowSchema.table("tool_flows", {
+  id: uuid().primaryKey(),
+  owner: uuid().notNull(),
+  name: text().notNull(),
+  credential: uuid().notNull(),
+  steps: jsonb().$type<ReadonlyArray<{ app: string; operation: string; account: string; target: string }>>().notNull(),
+  trigger: jsonb().$type<typeof saveFlow.Type.trigger>().notNull(),
+  onFailure: text().notNull(),
+  enabled: boolean().notNull(),
+  since: epochMillis().notNull(),
+  nextAt: epochMillis()
+})
+
+/**
+ * One receipt per step. A unique trigger prevents duplicate delivery.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const toolRuns = workflowSchema.table("tool_runs", {
+  id: generatedId(),
+  flow: uuid().notNull().references(() => toolFlows.id, { onDelete: "cascade" }),
+  key: text().notNull(),
+  step: integer().notNull().default(0),
+  status: text().notNull().default("ready"),
+  reason: text(),
+  receipts: uuid().array().notNull().default([]),
+  updated: epochMillis().notNull()
+}, (r) => [unique().on(r.flow, r.key), index("tool_runs_ready").on(r.status, r.updated)])

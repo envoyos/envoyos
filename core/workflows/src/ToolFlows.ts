@@ -1,0 +1,175 @@
+/**
+ * Owner-controlled sequences of reviewed tool calls.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { installations } from "@envoyos/applications/Schema"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { audit } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { vault } from "@envoyos/identity/Schema"
+import { context, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { resolve } from "@envoyos/integrations/Bindings"
+import { executions } from "@envoyos/integrations/Schema"
+import { type controlFlow, invocation, type saveFlow } from "@envoyos/protocol/Integrations"
+import { and, desc, eq, gt } from "drizzle-orm"
+import { Effect, Redacted, Schema } from "effect"
+
+import { preview } from "./scheduling/Recurrence.ts"
+import { toolFlows, toolRuns } from "./Schema.ts"
+
+type Trigger = typeof saveFlow.Type.trigger
+
+/** @internal */
+export const nextTime = Effect.fnUntraced(function*(trigger: Trigger, now: number) {
+  if (trigger.kind === "event" || trigger.kind === "manual") return null
+  if (trigger.kind === "interval" && trigger.everyMs < 60000) return yield* reject("Invalid")
+  return (yield* preview(trigger, now).pipe(Effect.mapError(() => reject("Invalid"))))[0]
+})
+
+const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: string) {
+  const call = yield* context(tx, actor)
+  const creds = yield* Credentials
+  const [row] = yield* tx.select({ app: executions.app, secret: vault.id }).from(executions).innerJoin(
+    vault,
+    and(
+      eq(vault.owner, actor.owner),
+      eq(vault.service, "tool-input"),
+      eq(vault.purpose, id),
+      gt(vault.createdAt, call.now - 86400000)
+    )
+  ).where(
+    and(
+      eq(executions.id, id),
+      eq(executions.owner, actor.owner),
+      eq(executions.source, "owner"),
+      eq(executions.state, "completed")
+    )
+  )
+  if (!row) return yield* reject("Missing")
+  const request = yield* creds.use(
+    call,
+    row.secret,
+    "tool-input",
+    id,
+    (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
+  )
+  const { binding, account } = yield* resolve(tx, actor, row.app, request.binding, request.revision, request.operation)
+  if (binding.installationRevision !== null) {
+    const [app] = yield* tx.select().from(installations).where(eq(installations.id, row.app))
+    if (
+      !app?.release.manifest.connections?.some((slot) =>
+        slot.scope === "app" &&
+        (slot.slot === binding.slot || slot.multiple && binding.slot === slot.slot + "." + binding.connection)
+      )
+    ) return yield* reject("Denied")
+  }
+  return { app: row.app, account: account.label, target: binding.target, request }
+})
+
+/**
+ * Open an eligible input for review before granting background access.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const inspect = Effect.fn("ToolFlows.inspect")(function*(actor: Principal, id: string) {
+  yield* fresh(actor)
+  const db = yield* Database
+  return yield* db.transaction((tx) => read(tx, actor, id))
+})
+
+/**
+ * Copy only successful owner calls into an encrypted sequence.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, input: typeof saveFlow.Type) {
+  yield* fresh(actor)
+  const { trigger, id } = input
+  if (
+    !input.background ||
+    trigger.kind === "event" &&
+      (trigger.event === "webhook.received" ? trigger.app !== "system" : !actor.apps.includes(trigger.app))
+  ) return yield* reject("Denied")
+  const db = yield* Database
+  const creds = yield* Credentials
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const call = yield* context(tx, actor)
+    const nextAt = yield* nextTime(trigger, call.now)
+    const calls = yield* Effect.forEach(input.receipts, (receipt) => read(tx, actor, receipt))
+    const serialized = JSON.stringify(calls.map((c) => c.request))
+    if (serialized.length > 262144) return yield* reject("Invalid")
+    const credential = yield* creds.store(call, "tool-flow", id, Redacted.make(serialized))
+    yield* tx.insert(toolFlows).values({
+      id,
+      owner: actor.owner,
+      name: input.name,
+      credential,
+      enabled: true,
+      since: call.now,
+      trigger,
+      onFailure: input.onFailure,
+      nextAt,
+      steps: calls.map(({ app, account, target, request }) => ({ app, account, target, operation: request.operation }))
+    })
+    yield* audit(call, "flow.grant", id)
+    return { id }
+  }))
+})
+
+/**
+ * Manual dispatch, suspension, renewal and permanent removal of sealed inputs.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const control = Effect.fn("ToolFlows.control")(
+  function*(actor: Principal, { action, key, id }: typeof controlFlow.Type) {
+    yield* fresh(actor)
+    const db = yield* Database
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const [flow] = yield* tx.select().from(toolFlows).where(
+        and(eq(toolFlows.owner, actor.owner), eq(toolFlows.id, id))
+      ).for("update")
+      if (!flow) return yield* reject("Missing")
+      const call = yield* context(tx, actor)
+      if (action === "delete") {
+        yield* tx.delete(toolFlows).where(eq(toolFlows.id, id))
+        yield* tx.delete(vault).where(and(eq(vault.id, flow.credential), eq(vault.owner, actor.owner)))
+      } else if (action === "run") {
+        if (!flow.enabled) return yield* reject("Denied")
+        yield* tx.insert(toolRuns).values({ flow: id, key: "manual." + key, updated: call.now }).onConflictDoNothing()
+      } else {
+        const enabled = action === "enable"
+        yield* tx.update(toolFlows).set({
+          enabled,
+          since: call.now,
+          nextAt: enabled ? yield* nextTime(flow.trigger, call.now) : null
+        }).where(eq(toolFlows.id, id))
+      }
+      yield* audit(call, "flow." + action, id)
+      return { id }
+    }))
+  }
+)
+
+/**
+ * Return the latest ten runs per automation without opening the vault.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const list = Effect.fn("ToolFlows.list")(function*(actor: Principal) {
+  const db = yield* Database
+  const flows = yield* db.select().from(toolFlows).where(eq(toolFlows.owner, actor.owner)).orderBy(
+    desc(toolFlows.since)
+  )
+  return yield* Effect.forEach(flows, (flow) => Effect.gen(function*() {
+    const runs = yield* db.select().from(toolRuns).where(eq(toolRuns.flow, flow.id)).orderBy(desc(toolRuns.updated))
+      .limit(10)
+    const { id, name, enabled, trigger, nextAt, onFailure, steps } = flow
+    return { id, name, enabled, trigger, nextAt, onFailure, steps, runs }
+  }))
+})

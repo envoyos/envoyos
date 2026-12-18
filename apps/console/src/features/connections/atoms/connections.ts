@@ -33,6 +33,14 @@ const integrationsOperationsAtom = EnvoyosApiClient.query("integrations", "opera
   reactivityKeys: queryKeys.connections.list
 })
 
+/** @internal */
+export const flows = EnvoyosApiClient.query("integrations", "flows", { reactivityKeys: queryKeys.connections.list })
+
+/** @internal */
+export const flowInput = Atom.family((id: string) =>
+  EnvoyosApiClient.query("integrations", "flowInput", { params: { id } }).pipe(Atom.setIdleTTL(0))
+)
+
 const integrationsHistoryAtom = EnvoyosApiClient.query("integrations", "history", {
   reactivityKeys: queryKeys.connections.list
 })

@@ -1,0 +1,493 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "35dd6413-ef9b-430d-8641-d44121321068",
+  "prevIds": [
+    "dba4ebc4-54fa-4543-961d-a51300979dea"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "tool_flows"
+      ],
+      "writes": [
+        "s|tbl|workflows.tool_flows",
+        "n|tbl|workflows.tool_flows",
+        "e|tbl|workflows.tool_flows",
+        "n|rel|workflows.tool_flows",
+        "n|type|workflows.tool_flows",
+        "n|rel|workflows.tool_flows_pkey"
+      ],
+      "reads": [
+        "n|sch|workflows"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "tool_runs"
+      ],
+      "writes": [
+        "s|tbl|workflows.tool_runs",
+        "n|tbl|workflows.tool_runs",
+        "e|tbl|workflows.tool_runs",
+        "n|rel|workflows.tool_runs",
+        "n|type|workflows.tool_runs",
+        "n|rel|workflows.tool_runs_pkey",
+        "n|rel|workflows.tool_runs_flow_key_unique"
+      ],
+      "reads": [
+        "n|sch|workflows"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "tool_runs",
+        "tool_runs_ready"
+      ],
+      "writes": [
+        "s|idx|workflows.tool_runs_ready",
+        "n|idx|workflows.tool_runs_ready",
+        "e|idx|workflows.tool_runs_ready",
+        "n|rel|workflows.tool_runs_ready"
+      ],
+      "reads": [
+        "n|tbl|workflows.tool_runs",
+        "n|sch|workflows",
+        "n|col|workflows.tool_runs.status",
+        "n|col|workflows.tool_runs.updated"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "tool_runs"
+      ],
+      "writes": [
+        "s|fk|workflows.tool_runs.tool_runs_flow_tool_flows_id_fkey",
+        "n|fk|workflows.tool_runs.tool_runs_flow_tool_flows_id_fkey",
+        "e|fk|workflows.tool_runs.tool_runs_flow_tool_flows_id_fkey",
+        "n|con|workflows.tool_runs.tool_runs_flow_tool_flows_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.tool_runs",
+        "n|sch|workflows",
+        "n|tbl|workflows.tool_flows",
+        "n|sch|workflows",
+        "n|col|workflows.tool_runs.flow",
+        "n|col|workflows.tool_flows.id",
+        "e|uniqueness|workflows.tool_flows.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "name": "tool_flows",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "name": "tool_runs",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "credential",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "steps",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "trigger",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "onFailure",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "since",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "nextAt",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "flow",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "step",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ready'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "receipts",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "updated",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "tool_runs_ready",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "updated",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "tool_runs_flow_tool_flows_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "flow"
+        ],
+        "schemaTo": "workflows",
+        "tableTo": "tool_flows",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "tool_flows_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "tool_runs_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_runs",
+        "name": "tool_runs_flow_key_unique",
+        "nameExplicit": false,
+        "columns": [
+          "flow",
+          "key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

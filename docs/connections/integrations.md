@@ -138,3 +138,11 @@ The owner signs in at the provider. The server checks session, callback, state a
 Choose a binding in Tools. Review the generated fields or edit JSON. Check the request, then run it. History shows requests and approval decisions. A write waits for owner review. The encrypted request is retained until dispatch, rejection or expiry. Resume SDK requests with `connections.resume(bindingId, receiptId)`. MCP clients can call `workspace.resume` for their own approved receipts. A repeated original request uses the same key. Never assign a new key to an uncertain write.
 
 Account setup is a separate permission. An agent can return a setup link for a selected slot. An MCP client can use `workspace.connect` with the exact setup name exposed in its tool description. A new binding still needs a new delegation. Console can save named sets of permission IDs in this browser. Applying a set selects only matching revisions and the owner reviews it each time.
+
+## Save a workflow
+
+Run tools from Console with a recently verified session. In execution history, choose **New workflow** and add up to 20 successful calls in order. Core keeps Console inputs encrypted for 24 hours. Review each input, account and target before granting background access. A saved workflow gets its own encrypted copy until you delete it. User-scoped app slots are ineligible.
+
+Choose manual runs, an interval, or an event. The API also accepts a zoned cron rule or a future timestamp. Webhooks match verified deliveries across the workspace. Upload and sync events match the specified app. Events start a run with the saved inputs. Event payloads and earlier responses never become arguments.
+
+Core coalesces missed scheduled occurrences into a single run. Pausing skips new triggers and holds queued work. Each step checks its original binding and needs a separate decision for a write. Approve in execution history within 15 minutes. A failure ends that run. Choose whether to pause future runs or wait for the next trigger. An uncertain outcome always pauses the workflow. Check the provider before starting a new run. Deleting a workflow removes its schedule, sealed inputs and run list. Execution receipts remain in history.

@@ -14,7 +14,7 @@ import type { decision, invocation } from "@envoyos/protocol/Integrations"
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Redacted } from "effect"
 
-import { context, fresh, type Principal, reject } from "./Authority.ts"
+import { context, fresh, type IntegrationError, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { credential } from "./Connections.ts"
 import { dailyRemaining, permittedInput, project } from "./Policy.ts"
@@ -91,92 +91,106 @@ export const preview = Effect.fn("Integrations.preview")(
   }
 )
 
-const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, request: Invocation, source: string) {
-  const db = yield* Database
-  const key = sha256Base64Url(JSON.stringify([source, request.key]))
+type Gate = (tx: Transaction) => Effect.Effect<void, IntegrationError>
 
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const { owner } = principal
-    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"integration:" + owner},0))`)
-    const now = yield* Clock.currentTimeMillis
+const reserve = Effect.fnUntraced(
+  function*(principal: Principal, app: string, request: Invocation, source: string, gate?: Gate) {
+    const db = yield* Database
+    const key = sha256Base64Url(JSON.stringify([source, request.key]))
 
-    const { account, binding, operation } = yield* resolve(
-      tx,
-      principal,
-      app,
-      request.binding,
-      request.revision,
-      request.operation
-    )
-    const input = yield* permittedInput(operation, binding.policy, request.input)
-    const hash = sha256Base64Url(
-      JSON.stringify([
-        owner,
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      if (gate) yield* gate(tx)
+      const { owner } = principal
+      yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"integration:" + owner},0))`)
+      const now = yield* Clock.currentTimeMillis
+
+      const { account, binding, operation } = yield* resolve(
+        tx,
+        principal,
         app,
-        binding.id,
-        binding.revision,
-        binding.environment,
-        account.id,
-        account.revision,
-        binding.target,
-        operation.name,
-        input,
-        request.cursor ?? null
-      ])
-    )
-    const [previous] = yield* tx.select().from(executions).where(actions(owner, app, key)).for("update")
-
-    if (previous && (previous.digest !== hash || previous.source !== source)) return yield* reject("Conflict")
-    if (previous && previous.state !== "approved") {
-      return { row: previous, start: false, connectionRevision: account.revision }
-    }
-
-    const pending = !previous && operation.risk !== "read"
-
-    if (previous && previous.updated + 900000 <= now) return yield* reject("Denied")
-    if (!pending) {
-      yield* admit(tx, account, app, operation.name, now)
-      yield* dailyRemaining(tx, binding, now, true)
-    }
-
-    const [row] = previous
-      ? yield* tx.update(executions).set({ state: "running", updated: now, attempts: previous.attempts + 1 }).where(
-        eq(executions.id, previous.id)
-      ).returning()
-      : yield* tx.insert(executions).values({
-        owner,
-        app,
-        binding: binding.id,
-        revision: binding.revision,
-        connection: account.id,
-        target: binding.target,
-        operation: operation.name,
-        key,
-        digest: hash,
-        state: pending ? "pending" : "running",
-        source,
-        started: now,
-        updated: now,
-        trace: principal.trace,
-        attempts: pending ? 0 : 1
-      }).returning()
-
-    if (previous) {
-      yield* tx.delete(vault).where(
-        and(eq(vault.owner, owner), eq(vault.service, "approval"), eq(vault.purpose, previous.id))
+        request.binding,
+        request.revision,
+        request.operation
       )
-    }
-    if (pending) {
-      const credentials = yield* Credentials
-      const call = yield* context(tx, principal)
+      const input = yield* permittedInput(operation, binding.policy, request.input)
+      const hash = sha256Base64Url(
+        JSON.stringify([
+          owner,
+          app,
+          binding.id,
+          binding.revision,
+          binding.environment,
+          account.id,
+          account.revision,
+          binding.target,
+          operation.name,
+          input,
+          request.cursor ?? null
+        ])
+      )
+      const [previous] = yield* tx.select().from(executions).where(actions(owner, app, key)).for("update")
 
-      yield* credentials.storeManaged(call, "approval", row.id, Redacted.make(JSON.stringify(request)))
-      yield* publish(tx, { name: "integration.approval", app, id: row.id, trace: principal.trace })
-    }
+      if (previous && (previous.digest !== hash || previous.source !== source)) return yield* reject("Conflict")
+      if (previous && previous.state !== "approved") {
+        return { row: previous, start: false, connectionRevision: account.revision }
+      }
 
-    return { row, start: !pending, connectionRevision: account.revision }
-  }))
-})
+      const pending = !previous && operation.risk !== "read"
+
+      if (previous && previous.updated + 900000 <= now) return yield* reject("Denied")
+      if (!pending) {
+        yield* admit(tx, account, app, operation.name, now)
+        yield* dailyRemaining(tx, binding, now, true)
+      }
+
+      const [row] = previous
+        ? yield* tx.update(executions).set({ state: "running", updated: now, attempts: previous.attempts + 1 }).where(
+          eq(executions.id, previous.id)
+        ).returning()
+        : yield* tx.insert(executions).values({
+          owner,
+          app,
+          binding: binding.id,
+          revision: binding.revision,
+          connection: account.id,
+          target: binding.target,
+          operation: operation.name,
+          key,
+          digest: hash,
+          state: pending ? "pending" : "running",
+          source,
+          started: now,
+          updated: now,
+          trace: principal.trace,
+          attempts: pending ? 0 : 1
+        }).returning()
+
+      if (previous) {
+        yield* tx.delete(vault).where(
+          and(eq(vault.owner, owner), eq(vault.service, "approval"), eq(vault.purpose, previous.id))
+        )
+      }
+      if (!previous && source === "owner" && principal.fresh) {
+        const credentials = yield* Credentials
+        yield* credentials.store(
+          yield* context(tx, principal),
+          "tool-input",
+          row.id,
+          Redacted.make(JSON.stringify(request))
+        )
+      }
+      if (pending) {
+        const credentials = yield* Credentials
+        const call = yield* context(tx, principal)
+
+        yield* credentials.storeManaged(call, "approval", row.id, Redacted.make(JSON.stringify(request)))
+        yield* publish(tx, { name: "integration.approval", app, id: row.id, trace: principal.trace })
+      }
+
+      return { row, start: !pending, connectionRevision: account.revision }
+    }))
+  }
+)
 
 const send = Effect.fnUntraced(
   function*(principal: Principal, row: Receipt, request: Invocation, connectionRevision: number) {
@@ -226,9 +240,10 @@ export const invoke = Effect.fn("Integrations.invoke")(
     principal: Principal,
     app: string,
     request: Invocation,
-    source: "app" | "sync" | "owner" | "agent" | "mcp" = "app"
+    source: "app" | "sync" | "owner" | "agent" | "mcp" | "workflow" = "app",
+    gate?: Gate
   ) {
-    const { row, start, connectionRevision } = yield* reserve(principal, app, request, source)
+    const { row, start, connectionRevision } = yield* reserve(principal, app, request, source, gate)
 
     if (!start) return { receipt: row, data: null, next: null }
 
@@ -386,6 +401,7 @@ export const sweep = Effect.gen(function*() {
   const now = yield* Clock.currentTimeMillis
 
   yield* db.transaction((tx) => Effect.gen(function*() {
+    yield* tx.delete(vault).where(and(eq(vault.service, "tool-input"), lt(vault.createdAt, now - 86400000)))
     const expired = yield* tx.update(executions).set({ state: "expired", updated: now }).where(and(
       inArray(executions.state, ["pending", "approved"]),
       lt(executions.updated, now - 900000)

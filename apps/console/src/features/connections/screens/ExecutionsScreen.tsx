@@ -13,6 +13,8 @@ import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
 
+import { ToolFlows } from "../components/ToolFlows.tsx"
+
 const reviewed = Schema.Struct({
   receipt: Schema.Struct({ id: Schema.String, digest: Schema.String }),
   request: Schema.Struct({ input: Schema.JsonObject })
@@ -105,9 +107,10 @@ function Resume({ row }: { row: Entry }) {
 
 /** @internal */
 export function ExecutionsScreen() {
-  const { selected } = useScreen()
+  const { selected, operator } = useScreen()
   return (
     <ResourceList
+      header={!operator.preview && <ToolFlows />}
       inspector={selected?.source === "owner" && selected.state === "approved" ?
         <Resume row={selected} /> :
         selected && (selected.state === "pending" || selected.state === "unknown")

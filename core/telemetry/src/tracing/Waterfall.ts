@@ -138,6 +138,7 @@ const domains = new Set([
 
 const background = new Set([
   "Automations.tick",
+  "ToolFlows.tick",
   "Schedules.tick",
   "Workers.recover",
   "Workflows.tick",

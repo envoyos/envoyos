@@ -48,6 +48,8 @@ export const labels = {
   denySetup: "Deny access",
   assignBinding: "Save access",
   runTool: "Run tool",
+  saveFlow: "Save workflow",
+  controlFlow: "Manage workflow",
   resumeTool: "Resume tool",
   previewOperation: "Preview request",
   reviewOperation: "Inspect pending request",

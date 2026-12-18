@@ -246,6 +246,27 @@ export const integrations = HttpApiGroup.make("integrations").add(
     payload: Schema.Struct({ revision, operation: Schema.optionalKey(Schema.NonEmptyString) }),
     success: changed
   }),
+  HttpApiEndpoint.get("flows", "/system/tool-flows", { error, success: Integrations.flowHistory }),
+  HttpApiEndpoint.post("saveFlow", "/system/tool-flows", {
+    error,
+    payload: Integrations.saveFlow,
+    success: Schema.Struct({ id: Schema.String })
+  }),
+  HttpApiEndpoint.post("controlFlow", "/system/tool-flows/control", {
+    error,
+    payload: Integrations.controlFlow,
+    success: Schema.Struct({ id: Schema.String })
+  }),
+  HttpApiEndpoint.get("flowInput", "/system/tool-flows/input/:id", {
+    error,
+    params: { id: Schema.String.check(Schema.isUUID()) },
+    success: Schema.Struct({
+      app: Schema.String,
+      target: Schema.String,
+      account: Schema.String,
+      request: Integrations.invocation
+    })
+  }),
   HttpApiEndpoint.get("history", "/system/executions", { error, success: Schema.Array(receipt) }),
   HttpApiEndpoint.get("execution", "/system/executions/:id", { error, params, success: receipt }),
   HttpApiEndpoint.get("review", "/system/executions/:id/review", {

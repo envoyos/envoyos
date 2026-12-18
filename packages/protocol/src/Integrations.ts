@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { ScheduleRule } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
 export { Requirement, Setup } from "@envoyos/sdk/Connections"
@@ -182,3 +183,61 @@ export const decision = Schema.Struct({
   digest: Schema.NonEmptyString,
   action: Schema.Literals(["approve", "reject", "confirmed", "absent"])
 })
+
+const trigger = Schema.Union([
+  ScheduleRule,
+  Schema.Struct({ kind: Schema.Literal("manual") }),
+  Schema.Struct({
+    kind: Schema.Literal("event"),
+    app: name,
+    event: Schema.Literals(["webhook.received", "sync.updated", "storage.upload.completed"])
+  })
+])
+
+/**
+ * Owner-approved replay of recent tool calls in the given order.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const saveFlow = Schema.Struct({
+  id,
+  name: label,
+  receipts: Schema.Array(id).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+  trigger,
+  background: Schema.Literal(true),
+  onFailure: Schema.Literals(["pause", "continue"])
+})
+
+/**
+ * Each manual run has its own stable request ID.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const controlFlow = Schema.Struct({ id, key: id, action: Schema.Literals(["run", "pause", "enable", "delete"]) })
+
+/**
+ * Automation history contains references only.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const flowHistory = Schema.Array(Schema.Struct({
+  id,
+  name: label,
+  enabled: Schema.Boolean,
+  trigger,
+  onFailure: Schema.String,
+  nextAt: Schema.NullOr(Schema.Number),
+  steps: Schema.Array(Schema.Struct({ app: name, operation: name, target: Schema.String, account: Schema.String })),
+  runs: Schema.Array(
+    Schema.Struct({
+      id,
+      status: Schema.String,
+      updated: Schema.Number,
+      receipts: Schema.Array(id),
+      reason: Schema.NullOr(Schema.String)
+    })
+  )
+}))

@@ -14,6 +14,8 @@ import * as Inbox from "@envoyos/notifications/Inbox"
 import { save } from "@envoyos/notifications/Preferences"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
+import * as Flows from "@envoyos/workflows/ToolFlows"
+import { tick as advanceFlows } from "@envoyos/workflows/ToolRunner"
 import { and, eq, inArray } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber, Redacted } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -186,6 +188,22 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual(replay.receipt.state, "completed")
         assert.deepStrictEqual(writes, ["work"])
 
+        const call = yield* Executions.invoke(owner, "alpha", invocation(first), "owner")
+        const source = call.receipt.id
+        assert.strictEqual((yield* Flows.inspect(owner, source)).request.binding, first.id)
+        yield* Effect.flip(Flows.inspect({ ...owner, fresh: false }, source))
+        yield* Effect.flip(Flows.inspect(owner, id))
+        const flow = yield* Flows.save(owner, {
+          name: "Calendar",
+          id: randomUUID(),
+          receipts: [source, source],
+          background: true,
+          onFailure: "pause",
+          trigger: { kind: "event", app: "alpha", event: "sync.updated" }
+        })
+        const advance = advanceFlows(owner.apps)
+        const current = Flows.list(owner).pipe(Effect.map((rows) => rows.find((row) => row.id === flow.id)!))
+        yield* TestClock.adjust("1 second")
         const subscribe = Sync.create(owner, "alpha", { ...invocation(first), interval: 60000 })
         const [sync, replacement] = yield* Effect.all([subscribe, subscribe], { concurrency: 2 })
 
@@ -202,6 +220,18 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         assert.deepStrictEqual(yield* snapshot, [{ items: [{ id: "work" }] }, { items: [{ id: "work-2" }] }])
 
+        yield* Effect.all([advance, advance], { concurrency: 2 })
+        yield* advance
+        yield* advance
+        assert.lengthOf((yield* current).runs, 1)
+        assert.strictEqual((yield* current).runs[0].status, "completed")
+        assert.lengthOf((yield* current).runs[0].receipts, 2)
+        const manual = Flows.control(owner, { action: "run", key: randomUUID(), id: flow.id })
+        yield* manual
+        yield* manual
+        yield* Flows.control(owner, { action: "pause", id: flow.id, key: randomUUID() })
+        yield* advance
+        assert.lengthOf((yield* current).runs, 2)
         yield* Connections.discoverTargets(owner, work.id, "account")
 
         const email = yield* Bindings.assign(owner, {
@@ -233,6 +263,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           digest: waiting.receipt.digest
         })
 
+        yield* Flows.control(owner, { action: "enable", id: flow.id, key: randomUUID() })
+        yield* advance
+        assert.isFalse((yield* current).enabled)
+        assert.isTrue((yield* current).runs.some((run) => run.status === "failed" && run.reason === "Denied"))
+        yield* Flows.control(owner, { action: "delete", id: flow.id, key: randomUUID() })
         assert.strictEqual(disconnected.revocation, "confirmed")
         assert.include(yield* Effect.flip(stale), { reason: "Denied" })
         assert.include(yield* Effect.flip(snapshot), { reason: "Denied" })

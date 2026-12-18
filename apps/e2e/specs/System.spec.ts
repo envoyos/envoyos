@@ -619,8 +619,22 @@ test("Console limits Google grants to the selected file's permissions", async ({
   await expect(dialog.getByRole("combobox", { name: "Expiration time" })).toHaveText("2:30 PM")
 })
 
-test("Console selects models from the connection catalog and saves without pricing fields", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/models?preview=workspace")
+test("Console selects models from the connection catalog and saves without pricing fields", async ({ page, baseURL }) => {
+  const origin = baseURL ?? origins.api.replace("api.", "console.")
+  await page.goto(origin + "/models?preview=workspace")
+  await expect(page.getByRole("columnheader")).toHaveText(["Name", "Status", "Provider", "Model", "Actions"])
+
+  const search = page.getByRole("searchbox", { name: "Search profiles" })
+  await search.fill("classification")
+  await expect(page.getByRole("row").filter({ hasText: "tide-draft" })).toHaveCount(0)
+  await expect(page.getByRole("row").filter({ hasText: "tide-small" })).toBeVisible()
+  await search.clear()
+  await page.getByRole("button", { name: "Display options" }).click()
+  const properties = page.getByRole("group", { name: "Display properties" })
+  await properties.getByRole("button", { name: "App roles" }).click()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("columnheader", { name: "App roles" })).toBeVisible()
+
   await page.getByRole("button", { name: "Add profile" }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Profile name").fill("writer")

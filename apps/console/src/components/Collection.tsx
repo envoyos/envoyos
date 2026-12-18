@@ -15,7 +15,16 @@ import RunVolume from "../features/execution/components/RunVolume.tsx"
 import { usd } from "../features/intelligence/model/spend.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import { useCollectionDisplay } from "../hooks/useCollectionDisplay.ts"
-import { activityFields, columns, type Conditions, empty, matchesRules, orderRows, ruleSet } from "../lib/collection.ts"
+import {
+  activityFields,
+  columns,
+  type Conditions,
+  empty,
+  matchesRules,
+  orderRows,
+  raw,
+  ruleSet
+} from "../lib/collection.ts"
 import { type Entry, humanize, keyOf, pageSizes, recordName, title, type View } from "../lib/records.ts"
 import { AiFilter } from "./AiFilter.tsx"
 import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
@@ -172,7 +181,7 @@ export function Collection(
     page === "queues" ?
     ["version", "updated"] :
     page === "models" ?
-    ["revision", ...(matches.some((row) => Array.isArray(row.apps) && row.apps.length) ? [] : ["apps"])] :
+    ["revision", "rates", "context", "maxTokens", "apps", "roles", "modes"] :
     page === "activity" ?
     ["revision", ...activityFields.map(([field]) => field)] :
     page === "events"
@@ -211,6 +220,7 @@ export function Collection(
         row.id,
         row.trace,
         row.provider,
+        ...(page === "models" ? [row.model, raw(row, "apps"), raw(row, "roles")] : []),
         row.section,
         row.kind,
         row.target,

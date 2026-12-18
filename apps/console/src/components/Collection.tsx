@@ -241,7 +241,7 @@ export function Collection(
           <SearchField
             className="mr-auto min-w-32 flex-1 max-w-72"
             value={term}
-            placeholder={page === "mcp" ? "Search MCP clients" : "Search " + name.toLowerCase()}
+            placeholder={page === "mcp" ? "Search MCP" : "Search " + name.toLowerCase()}
             aria-label={"Search " + name}
             onValueChange={setTerm}
           />

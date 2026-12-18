@@ -3,6 +3,7 @@ import type { Page } from "../../features/shell/model/pages.ts"
 import { type Entry, pageSizes, type View } from "../../lib/records.ts"
 import { automationWorld } from "./automations.ts"
 import { previewInstallations } from "./installed.ts"
+import { tideTools } from "./tideTools.ts"
 import { traceSpans } from "./traceSpans.ts"
 
 /**
@@ -441,25 +442,7 @@ export function createWorld(scenario: string) {
       budget: 1000
     }],
     mcp: [
-      {
-        id: "tide_memory_list",
-        revision: 1,
-        kind: "Tool",
-        name: "tide_memory_list",
-        app: "tide",
-        access: "read",
-        section: "Tools"
-      },
-      {
-        id: "tide-chat",
-        revision: 1,
-        kind: "Skill",
-        access: "read",
-        name: "tide-chat",
-        app: "tide",
-        section: "Skills",
-        description: "tide://skills/tide-chat"
-      },
+      ...tideTools,
       { name: "Local editor", id: "editor", section: "Sessions", status: "Connected" }
     ],
     usage: [

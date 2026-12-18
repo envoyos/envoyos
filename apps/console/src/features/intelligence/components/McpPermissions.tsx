@@ -158,9 +158,11 @@ function PermissionGroup({ app, name, choices, selected, change, searching, revi
                 const size = choices.filter((item) => category(item) === section).length
                 if (section === "Connected") {
                   return (
-                    <span key={section} className="truncate">
-                      {choices.slice(0, 2).map((item) => item.title).join(" · ")}
-                      {size > 2 && " +" + (size - 2)}
+                    <span key={section} className={count ? "text-pretty" : "truncate"}>
+                      {count > 0
+                        ? "Includes reports and a summary prompt for selected tools"
+                        : choices.slice(0, 2).map((item) => item.title).join(" · ") +
+                          (size > 2 ? " +" + (size - 2) : "")}
                     </span>
                   )
                 }
@@ -261,7 +263,7 @@ export function McpPermissions({ items, connected, selected, change }: {
   items: ReadonlyArray<AppPermission>
   connected: ReadonlyArray<ConnectedPermission>
   selected: ReadonlySet<string>
-  change: (keys: Array<string>, all?: boolean) => void
+  change: (keys: Array<string>) => void
 }) {
   const [reviewing, setReviewing] = useState(false)
   const [search, setSearch] = useState("")
@@ -320,7 +322,7 @@ export function McpPermissions({ items, connected, selected, change }: {
           size="sm"
           variant="secondary"
           disabled={!!query || reviewing}
-          onClick={() => change(all ? [] : [...items, ...connected].map(({ key }) => key), !all)}
+          onClick={() => change(all ? [] : [...items, ...connected].map(({ key }) => key))}
         >
           <CheckCheckIcon />
           {all ? "Clear all" : "Select all"}

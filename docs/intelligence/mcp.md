@@ -4,13 +4,13 @@ Open **Intelligence → MCP** in Console. Copy the server URL into an OAuth-capa
 
 Sign in as the owner and check the client ID and return address. Start with an empty selection.
 
-- **Select all** includes the current app permissions, connected tools, connected reports and summary prompt. Future permissions require new consent.
+- **Select all** includes the current app permissions and connected tools. Future permissions require new consent.
 - For one app, **Read only** includes read tools, skills, resources and prompts. **All** also includes write tools. Expand the app to adjust a category or an individual item. Search by name or description and expand an item to see its identifier.
-- Open **Connected tools** to review account operations and their targets. A client can access up to 50 apps and 250 connected operations.
+- Open **Connected tools** to review account operations and their targets. Selecting a connected tool includes its authorized reports and the summary prompt. A client can access up to 50 apps and 250 connected operations.
 
-Check **Selected only** before approving. Writes may need another approval when the client calls them. Choose **Stay connected** to let the client renew access. Choose **Allow access** to return to the client.
+Check **Selected only** before approving. Writes may need another approval when the client calls them. Choose **Allow access** to return to the client.
 
-Access tokens last 15 minutes. With ongoing access, each refresh replaces both tokens and restarts a 90-day inactivity period. Store the new pair together and serialize refreshes. Reusing a spent refresh token revokes that connection and closes its sessions. Clients without renewal must sign in again. Revoke a client from its row in Console.
+Access tokens last 15 minutes. Console issues renewable access by default. Each refresh replaces both tokens and restarts a 90-day inactivity period. Store the new pair together and serialize refreshes. Reusing a spent refresh token revokes that connection and closes its sessions. Clients without renewal must sign in again. Revoke a client from its row in Console.
 
 ## Client requirements
 
@@ -49,9 +49,9 @@ Use `mcp.resources` for signed text or Markdown, `mcp.prompts` for templates and
 
 ## Discover and call tools
 
-Run `workspace.search` with an optional query and offset to browse 20 operations per page. Use `workspace.describe` with
-`binding` and `operation` for the input and output schemas. Call the named tool with `binding`, a unique `key`,
-`input` and an optional `cursor`. Alternatively, call `workspace.execute` with the same arguments plus `operation`.
+Connected tools use dynamic discovery. Run `workspace.search` with an optional query and offset to browse 20 operations per page. Use `workspace.describe` with
+`binding` and `operation` for the input and output schemas. Call `workspace.execute` with `binding`, `operation`, a unique `key`,
+`input` and an optional `cursor`.
 EnvoyOS checks the current revision and target. Reuse a key only when retrying the same request with the same client.
 
 When a write needs approval, check `workspace.approvals`. The owner reviews `GET /system/executions/:id/review` and

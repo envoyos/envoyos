@@ -147,7 +147,7 @@ In **Budgets**, usage includes reservations. Expand a budget by name for exact a
 
 In **Model access**, choose an application and a profile for each role. Expand a role to see its budget, choose a fallback and manage processing permissions. Choose **Unassigned** and then **Revoke** to remove access.
 
-In **MCP**, copy the server URL to your [OAuth client](../intelligence/mcp.md). Check its identity and select the items it can use. Select **Stay connected** for automatic renewal.
+In **MCP**, copy the server URL to your [OAuth client](../intelligence/mcp.md). Check its identity and select the items it can use. Clients that support OAuth refresh can renew access automatically.
 
 Agent runs, app storage, accounts, app access, devices, incidents and webhooks have direct links. Keep the full URL when sharing a link to a paginated list. Preview links include the scenario. Status counts reflect the loaded records matching the current search and application or provider filters.
 

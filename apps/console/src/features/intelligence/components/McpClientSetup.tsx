@@ -7,9 +7,7 @@ import { consentLimits, type registration } from "@envoyos/protocol/Mcp"
 import { origins } from "@envoyos/react/Branding"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
-import { Checkbox } from "@envoyos/ui/checkbox"
-import { ViewMenu } from "@envoyos/ui/filter-menu"
-import { KeyRoundIcon, MonitorIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
+import { ArrowUpRightIcon, KeyRoundIcon, MonitorIcon, RefreshCwIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
@@ -71,13 +69,7 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
   })
 
   const form = useForm({
-    defaultValues: {
-      ongoing: false,
-      discovery: "Direct",
-      selected: [] as Array<string>,
-      prompts: false,
-      resources: false
-    },
+    defaultValues: { selected: [] as Array<string> },
     onSubmit: ({ value }) => {
       if (pending._tag !== "Success" || !pending.value.fresh || unavailable || loading || result.waiting) return
 
@@ -89,8 +81,8 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
         value: "",
         row: {
           request,
-          ongoing: value.ongoing,
-          discovery: value.discovery === "Direct" ? "direct" : "dynamic",
+          ongoing: true,
+          discovery: "dynamic",
           scopes: [...apps].map((app) => {
             const permissions = items.filter((item) => item.app === app)
             const tools = permissions.filter((item) => item.kind === "Tool")
@@ -98,8 +90,8 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
 
             return {
               app,
-              resources: value.resources && connected,
-              prompts: value.prompts && connected,
+              resources: connected,
+              prompts: connected,
               ...(permissions.length && {
                 revision: permissions[0].revision,
                 content: permissions.filter((item) => item.kind !== "Tool").map((item) => item.name)
@@ -135,9 +127,8 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
     >
       <form.Subscribe selector={(state) => state.values.selected}>
         {(keys) => {
-          const { selected, grants, items, limit } = selection(keys)
+          const { selected, items, limit } = selection(keys)
           const writes = items.filter((item) => item.write).length
-          const connected = grants.length > 0
 
           return (
             <>
@@ -183,45 +174,36 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
               <div className={"grid min-w-0 gap-5 " + (limit ? "[--review-header:73px]" : "[--review-header:49px]")}>
                 <section
                   aria-label="Client"
-                  className="grid min-w-0 items-center gap-4 rounded-xl border border-hairline bg-panel p-4 wrap-anywhere @min-[780px]:grid-cols-[1fr_1.5fr_1fr]"
+                  className="min-w-0 rounded-xl border border-hairline bg-panel wrap-anywhere"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-hairline bg-bg">
-                      <MonitorIcon size={18} className="text-icon" />
-                    </span>
-                    <div className="grid min-w-0 gap-1">
-                      <h3 className="text-sm font-semibold">
-                        <bdi>{client.name}</bdi>
-                      </h3>
-                      <span className="text-xs text-fg-muted">
-                        Client ID <bdi>{client.clientId}</bdi>
+                  <div className="grid items-center gap-4 p-4 @min-[700px]:grid-cols-[2fr_3fr] @min-[700px]:gap-6">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-solid/10 text-accent">
+                        <MonitorIcon size={22} />
                       </span>
+                      <div className="grid min-w-0 gap-1">
+                        <h3 className="text-base font-semibold tracking-tight">
+                          <bdi>{client.name}</bdi>
+                        </h3>
+                        <span className="text-xs text-fg-muted">
+                          Client ID <bdi dir="ltr" className="ml-1 font-mono text-fg">{client.clientId}</bdi>
+                        </span>
+                      </div>
+                    </div>
+                    <div className="grid min-w-0 gap-1 @min-[700px]:border-l @min-[700px]:border-hairline @min-[700px]:pl-6">
+                      <span className="flex items-center gap-1.5 text-xs text-fg-muted">
+                        <ArrowUpRightIcon size={14} />Return address
+                      </span>
+                      <bdi dir="ltr" className="font-mono">{client.redirect}</bdi>
                     </div>
                   </div>
-                  <div className="grid min-w-0 gap-1 text-xs @min-[780px]:border-x @min-[780px]:border-hairline @min-[780px]:px-5">
-                    <span>
-                      Return to <bdi className="font-medium">{client.redirect}</bdi>
-                    </span>
-                    <p className="text-fg-muted">Continue only if you started this request and trust this address.</p>
+                  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-b-xl border-t border-hairline bg-bg/50 px-4 py-2.5 text-xs text-fg-muted">
+                    <p>Continue only if you started this request and trust the return address.</p>
+                    <p className="flex items-center gap-2">
+                      <RefreshCwIcon size={14} className="shrink-0" />
+                      Access renews until you revoke it or the client is inactive for 90 days.
+                    </p>
                   </div>
-                  <form.Field name="ongoing">
-                    {(field) => (
-                      <label className="flex cursor-pointer items-start gap-2.5">
-                        <Checkbox
-                          checked={field.state.value}
-                          onCheckedChange={(checked) => field.handleChange(checked === true)}
-                        />
-                        <span className="grid gap-1">
-                          Stay connected
-                          <span className="text-xs text-fg-muted">
-                            {field.state.value
-                              ? "Renews until revoked or inactive for 90 days."
-                              : "Access ends after 15 minutes."}
-                          </span>
-                        </span>
-                      </label>
-                    )}
-                  </form.Field>
                 </section>
                 {unavailable ?
                   (
@@ -262,49 +244,9 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
                       items={native}
                       connected={operations}
                       selected={selected}
-                      change={(next, all) => {
-                        form.setFieldValue("selected", next)
-                        if (all && operations.length) {
-                          form.setFieldValue("resources", true)
-                          form.setFieldValue("prompts", true)
-                        } else if (!operations.some(({ key }) => next.includes(key))) {
-                          form.setFieldValue("resources", false)
-                          form.setFieldValue("prompts", false)
-                        }
-                      }}
+                      change={(next) => form.setFieldValue("selected", next)}
                     />
                   )}
-                {!loading && !unavailable && operations.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-fg-muted">
-                    <form.Field name="discovery">
-                      {(field) => (
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          Tool discovery
-                          <ViewMenu
-                            label="Discovery"
-                            value={field.state.value}
-                            options={["Direct", "Dynamic"]}
-                            change={field.handleChange}
-                          />
-                        </div>
-                      )}
-                    </form.Field>
-                    {(["resources", "prompts"] as const).map((name) => (
-                      <form.Field key={name} name={name}>
-                        {(field) => (
-                          <label className="flex cursor-pointer items-center gap-2.5 has-disabled:cursor-default">
-                            <Checkbox
-                              disabled={!connected}
-                              checked={field.state.value}
-                              onCheckedChange={(checked) => field.handleChange(checked === true)}
-                            />
-                            {name === "resources" ? "Connected reports" : "Summary prompt"}
-                          </label>
-                        )}
-                      </form.Field>
-                    ))}
-                  </div>
-                )}
               </div>
             </>
           )

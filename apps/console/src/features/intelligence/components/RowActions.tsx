@@ -7,6 +7,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { actions, labels } from "../../../lib/actions.ts"
 import { type Entry, humanize, title } from "../../../lib/records.ts"
 import { AgentPolicy } from "./AgentPolicy.tsx"
+import { AgentSetup, RevokeAgent } from "./AgentSetup.tsx"
 import { BudgetDialog } from "./BudgetDialog.tsx"
 import { ModelSetup } from "./ModelSetup.tsx"
 import { ProviderSetup } from "./ProviderSetup.tsx"
@@ -15,6 +16,7 @@ import { ProviderSetup } from "./ProviderSetup.tsx"
 export function RowActions({ row }: { row: Entry }) {
   const screen = useScreen()
   const [open, setOpen] = useState(false)
+  const [edit, setEdit] = useState<"edit" | "revoke">()
   const [policy, setPolicy] = useState(false)
   if (screen.view.page === "models") return <ModelSetup row={row} />
   if (screen.view.page === "providers") return <ProviderSetup row={row} />
@@ -58,11 +60,17 @@ export function RowActions({ row }: { row: Entry }) {
               Recent runs
             </DropdownMenuItem>
           )}
+          {agent && row.definition !== undefined && (
+            <DropdownMenuItem onSelect={() => setEdit("edit")}>Edit agent</DropdownMenuItem>
+          )}
+          {agent && <DropdownMenuItem onSelect={() => setEdit("revoke")}>Revoke agent</DropdownMenuItem>}
           {available.map((action) => (
             <DropdownMenuItem key={action} onSelect={() => screen.act(action, row)}>{labels[action]}</DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      {edit === "edit" && <AgentSetup current={row} close={() => setEdit(undefined)} />}
+      {edit === "revoke" && <RevokeAgent row={row} close={() => setEdit(undefined)} />}
       {open && budget && (
         <BudgetDialog initial={screen.rows.find((item) => item.id === row.id)} close={() => setOpen(false)} />
       )}

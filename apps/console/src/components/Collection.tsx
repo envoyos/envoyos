@@ -110,7 +110,7 @@ const emptyGuidance: Partial<Record<Page, string>> = {
   uploads: "Transfers appear when an app starts an upload.",
   models: "Connect a provider, then create a profile for the model you want to use.",
   providers: "Add a provider to make its models available for profiles.",
-  agents: "Agents appear when an app registers them.",
+  agents: "Create an agent or start with an app template.",
   usage: "Token counts and costs appear after the first model request.",
   budgets: "Add a spending limit for an app or share one across applications.",
   accounts: "Connect an account before granting an application access to it.",

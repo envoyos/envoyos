@@ -339,6 +339,7 @@ export function createWorld(scenario: string) {
         revision: 2,
         roles: [
           { app: "tide", role: "classification", allowExternal: true },
+          { app: "drive", role: "tagging", allowExternal: true },
           { app: "system", role: "console-filter" }
         ],
         apps: [],
@@ -371,7 +372,7 @@ export function createWorld(scenario: string) {
     ],
     agents: [
       {
-        id: "research",
+        id: "bdf26002-cfa3-455d-9b20-a7d282e86aca",
         name: "Research assistant",
         app: "tide",
         revision: 3,
@@ -380,25 +381,25 @@ export function createWorld(scenario: string) {
         definition: {
           name: "research",
           instructions: "Summarize recent activity",
-          profile: "tide-draft",
+          profile: "drafting",
           privacy: "internal",
           skills: ["summarize"],
           grants: [{
             binding: "cbd25218-28e0-496d-9ba2-f532a8afc240",
             revision: 1,
             operation: "google.gmail.messages.list",
-            target: "self"
+            target: "me"
           }],
           maxTurns: 12,
           maxTools: 8,
           maxCost: 250000,
-          maxTokens: 8192,
+          maxTokens: 8000,
           timeout: 120000,
           retention: 86400000
         }
       },
       {
-        id: "curator",
+        id: "771c56bd-888a-4cb4-9d6a-34bf54a82aa6",
         name: "Document curator",
         app: "drive",
         revision: 1,
@@ -407,21 +408,21 @@ export function createWorld(scenario: string) {
         definition: {
           name: "curator",
           instructions: "Tag a document",
-          profile: "tide-small",
+          profile: "tagging",
           privacy: "internal",
           skills: [],
           grants: [],
           maxTurns: 4,
           maxTools: 0,
           maxCost: 100000,
-          maxTokens: 4096,
+          maxTokens: 2000,
           timeout: 60000,
           retention: 86400000
         }
       }
     ],
     "agent-runs": [{
-      agent: "research",
+      agent: "bdf26002-cfa3-455d-9b20-a7d282e86aca",
       name: "Summarize weekly activity",
       app: "tide",
       status: "running",
@@ -481,7 +482,7 @@ export function createWorld(scenario: string) {
         title: "tide",
         app: "tide",
         role: "drafting",
-        agent: "research",
+        agent: "bdf26002-cfa3-455d-9b20-a7d282e86aca",
         model: "claude-sonnet-5-5",
         provider: "anthropic",
         started: now - 2 * minute,
@@ -498,7 +499,7 @@ export function createWorld(scenario: string) {
         title: "tide",
         app: "tide",
         role: "drafting",
-        agent: "research",
+        agent: "bdf26002-cfa3-455d-9b20-a7d282e86aca",
         model: "claude-sonnet-5-5",
         provider: "anthropic",
         started: now - 15 * minute,

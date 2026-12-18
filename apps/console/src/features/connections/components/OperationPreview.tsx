@@ -9,10 +9,10 @@ import { Textarea } from "@envoyos/ui/textarea"
 import { Option, Schema } from "effect"
 import { useState } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { accessFailure } from "../../../lib/accessFailure.ts"
 import { type Entry, humanize } from "../../../lib/records.ts"
-import { Choice } from "./Choice.tsx"
 
 const preview = Schema.Struct({
   operation: Schema.String,

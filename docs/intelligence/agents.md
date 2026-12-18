@@ -4,6 +4,14 @@ Sign in as the owner. Start with a [model profile](ai.md) that supports structur
 
 The workflow cluster receives only the run ID and step generation. Workers load encrypted task state from the application database and recheck permissions before each step.
 
+## Create an agent in Console
+
+Open **Intelligence** > **Agents** > **New agent**. Select the app and choose a template or **Create custom agent**. Enter a unique name for your own reference. Review the instructions before sharing any tools.
+
+Choose a role assigned in **Model access**. The model must support structured output and the selected privacy level. Check each tool and destination you want the agent to use. Set the spending cap in USD, then choose **Create agent**. The initial settings allow $0.05 per run, five turns and two minutes. New agents run on request and retain encrypted state for one day after the deadline.
+
+Use the row menu to edit or revoke an agent. Each edit replaces the current revision. A template update never changes a saved policy.
+
 ## Offer a template
 
 Add `agents` to the signed SDK manifest. Request `agents.run` and `intelligence.use`. Request `connections.execute` if you suggest tools.
@@ -18,7 +26,7 @@ agents: ;
 }]
 ```
 
-The owner can see eligible apps and templates at `GET /system/agents/setup`. Installation alone creates no agent. The owner chooses an app, reviews the instructions, selects a model role and sets a spending limit. Each operation needs a separate binding approval. The saved policy is a copy. Updating the app leaves it unchanged.
+The owner can see eligible apps and templates at `GET /system/agents/setup`. Installation alone creates no agent. Each operation needs a separate binding approval.
 
 ## Define a policy
 

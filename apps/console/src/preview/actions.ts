@@ -1,3 +1,4 @@
+import { configure } from "@envoyos/protocol/Agents"
 import { configurationPlan, type ConfigurationRequest } from "@envoyos/protocol/HostProviders"
 import { installation, releaseAction } from "@envoyos/protocol/Installation"
 import { workerStatus } from "@envoyos/protocol/Workflows"
@@ -224,6 +225,27 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       }
 
       return policy
+    }
+    if (action === "saveAgent" && Schema.is(configure)(row)) {
+      const { app, definition, previous } = row
+      const existing = fixtures.agents.find((item) => item.id === previous?.id)
+      const agent = {
+        id: previous?.id ?? crypto.randomUUID(),
+        app,
+        definition,
+        name: definition.name,
+        revision: (previous?.revision ?? 0) + 1,
+        paused: fixtures.agents.some((item) => item.app === app && item.paused),
+        globalPaused: fixtures.agents.some((item) => item.globalPaused)
+      }
+
+      if (existing) Object.assign(existing, agent)
+      else fixtures.agents.push(agent)
+      return
+    }
+    if (action === "revokeAgent") {
+      fixtures.agents = fixtures.agents.filter((agent) => agent.id !== row.id)
+      return
     }
     if (action === "pauseAgents") {
       fixtures.agents = fixtures.agents.map((agent) =>

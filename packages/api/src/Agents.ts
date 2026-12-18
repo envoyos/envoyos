@@ -56,6 +56,20 @@ const cancelled = Schema.Struct({ cancelled: Schema.Int })
 const stop = Schema.Struct({ paused: Schema.Boolean, app: Schema.optionalKey(Schema.NonEmptyString) })
 
 /**
+ * Eligible installation and reviewable templates for the owner editor.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const agentApplication = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  installed: Schema.Boolean,
+  tools: Schema.Boolean,
+  templates: Schema.Array(Template)
+})
+
+/**
  * Owner-only settings, emergency switch and execution history.
  *
  * @stability unstable
@@ -65,13 +79,7 @@ const stop = Schema.Struct({ paused: Schema.Boolean, app: Schema.optionalKey(Sch
 export const agents = HttpApiGroup.make("agents").add(
   HttpApiEndpoint.get("setup", "/system/agents/setup", {
     error,
-    success: Schema.Array(Schema.Struct({
-      id: Schema.String,
-      name: Schema.String,
-      installed: Schema.Boolean,
-      tools: Schema.Boolean,
-      templates: Schema.Array(Template)
-    }))
+    success: Schema.Array(agentApplication)
   }),
   HttpApiEndpoint.get("list", "/system/agents", {
     error,

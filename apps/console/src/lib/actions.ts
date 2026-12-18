@@ -75,6 +75,8 @@ export const labels = {
   consentMcp: "Review MCP access",
   revokeClient: "Revoke client",
   stop: "Cancel agent run",
+  saveAgent: "Save agent",
+  revokeAgent: "Revoke agent",
   pauseAgents: "Update agent access",
   settle: "Reconcile request",
   inviteTelegram: "Connect Telegram",

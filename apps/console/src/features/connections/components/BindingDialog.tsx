@@ -22,12 +22,12 @@ import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Schema } from "effect"
 import { useState } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { accessFailure } from "../../../lib/accessFailure.ts"
 import { type Entry, humanize } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
-import { Choice } from "./Choice.tsx"
 
 const permissions = Schema.Array(Schema.String)
 

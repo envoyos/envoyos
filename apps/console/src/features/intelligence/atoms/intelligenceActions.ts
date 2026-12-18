@@ -5,6 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import { configure } from "@envoyos/protocol/Agents"
 import {
   assignment,
   budget,
@@ -22,6 +23,8 @@ import { Atom } from "effect/reactivity"
 import type { Operation } from "../../../atoms/operation.ts"
 
 const settleAtom = EnvoyosApiClient.mutation("intelligence", "settle")
+const saveAgentAtom = EnvoyosApiClient.mutation("agents", "configure")
+const revokeAgentAtom = EnvoyosApiClient.mutation("agents", "revoke")
 const pauseAgentsAtom = EnvoyosApiClient.mutation("agents", "stop")
 const agentsCancelAtom = EnvoyosApiClient.mutation("agents", "cancel")
 
@@ -48,6 +51,17 @@ const intelligenceBudgetAtom = EnvoyosApiClient.mutation("intelligence", "budget
  * @since 0.0.1
  */
 export const intelligenceCommands = {
+  saveAgent: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(configure)(row)
+
+    return yield* get.setResult(saveAgentAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
+  }),
+  revokeAgent: ({ row, params }, get) => get.setResult(revokeAgentAtom, {
+    reactivityKeys: queryKeys.intelligence.invalidate,
+    params,
+    payload: { revision: Number(row.revision) }
+  }),
+
   pauseAgents: ({ row }, get) => get.setResult(pauseAgentsAtom, {
     reactivityKeys: queryKeys.intelligence.invalidate,
     payload: { paused: row.paused === true, ...(typeof row.app === "string" && { app: row.app }) }

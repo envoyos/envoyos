@@ -89,6 +89,23 @@ export function preview(scenario: string) {
         })).pipe(delay),
     detail: ({ page, id, journalGeneration }) =>
       Effect.sync(() => {
+        if (page === "agents") {
+          return [
+            {
+              id: "tide",
+              name: "Tide",
+              installed: true,
+              tools: true,
+              templates: [{
+                name: "inbox-digest",
+                description: "Summarize unread mail",
+                instructions: "Group unread messages by sender and flag deadlines.",
+                operations: ["google.gmail.messages.list"]
+              }]
+            },
+            { id: "drive", name: "Drive", installed: true, tools: true, templates: [] }
+          ]
+        }
         if (page === "inbox") {
           return [
             { label: "Telegram", state: "sent", reason: "Accepted", at: now - minute },

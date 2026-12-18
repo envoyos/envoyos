@@ -23,11 +23,11 @@ import { Redacted } from "effect"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { accessFailure } from "../../../lib/accessFailure.ts"
 import type { Entry } from "../../../lib/records.ts"
-import { Choice } from "./Choice.tsx"
 
 import { accountProviders } from "../providerName.ts"
 

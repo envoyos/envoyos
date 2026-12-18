@@ -22,7 +22,7 @@ export function bindFileDrop(
   session: string,
   dropId: string,
   message: HTMLElement,
-  submit: (request: Effect.Effect<void, unknown>) => void
+  submit: (pending: string, request: Effect.Effect<void, unknown>) => void
 ) {
   const form = document.querySelector<HTMLFormElement>("#drop")!
   const source = document.querySelector<HTMLInputElement>("#source")!
@@ -50,6 +50,7 @@ export function bindFileDrop(
   form.hidden = false
   discard.addEventListener("click", () =>
     submit(
+      "Discarding upload…",
       Effect.gen(function*() {
         const id = yield* pendingUpload(options)
         const result = yield* abortUpload(options).pipe(
@@ -88,7 +89,9 @@ export function bindFileDrop(
         pause.hidden = true
       })
     })
+
     submit(
+      "Preparing upload…",
       Effect.raceFirst(sendFile(selected, options), paused).pipe(
         Effect.tapError(() =>
           pendingUpload(options).pipe(Effect.map((id) => {

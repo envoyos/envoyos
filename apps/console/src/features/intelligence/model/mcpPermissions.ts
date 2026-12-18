@@ -14,7 +14,7 @@ export function applicationPermissions(rows: ReadonlyArray<Entry>) {
   return rows.flatMap(({ app, name, revision, kind, description, access }) => {
     if (
       typeof app !== "string" || typeof name !== "string" || typeof revision !== "number" ||
-      (kind !== "Tool" && kind !== "Resource" && kind !== "Prompt" && kind !== "Skill") ||
+      (kind !== "Tool" && kind !== "Resource" && kind !== "Prompt" && kind !== "Skill" && kind !== "Setup") ||
       (access !== "read" && access !== "write")
     ) return []
 

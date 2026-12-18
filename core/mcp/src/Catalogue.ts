@@ -167,6 +167,8 @@ export const action = Schema.Struct({
  * @since 0.0.1
  */
 export const helpers = {
+  "workspace.connect": Schema.Struct({ name, status: Schema.optionalKey(selected.binding) }),
+  "workspace.resume": Schema.Struct({ receipt: selected.binding }),
   "workspace.search": Schema.Struct({
     query: Schema.optionalKey(name),
     offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))
@@ -178,6 +180,8 @@ export const helpers = {
 }
 
 const descriptions = {
+  "workspace.connect": "Request a setup link or check its status. Only the owner can grant access.",
+  "workspace.resume": "Resume an approved receipt from this client.",
   "workspace.search": "Search permitted operations in pages of 20.",
   "workspace.describe": "Read input and output schemas for an operation and binding.",
   "workspace.execute": "Run a permitted operation. Resubmit the exact request after owner approval.",
@@ -204,15 +208,24 @@ export const discover = Effect.gen(function*() {
   const client = yield* Current
   const entries = yield* available
   const installed = yield* Installed.discover
-  if (entries.length === 0) return installed
+  const setups = client.scopes.flatMap((scope) => scope.content?.filter((name) => name.includes(".setup.")) ?? [])
+  if (entries.length === 0 && !setups.length) return installed
 
   const names = new Map(entries.map((entry) => [entry.operation, entry]))
   const tools = Object.entries(helpers).filter(([name]) =>
-    name !== "workspace.resources" ||
-    entries.some((entry) => client.scopes.some((s) => s.app === entry.app && s.resources))
+    name === "workspace.connect" ? setups.length > 0 : entries.length > 0 && (
+      name !== "workspace.resources" ||
+      entries.some((entry) => client.scopes.some((s) => s.app === entry.app && s.resources))
+    )
   )
     .map(([name, schema]) =>
-      tool(name, descriptions[name as keyof typeof descriptions], schema, name !== "workspace.execute")
+      tool(
+        name,
+        descriptions[name as keyof typeof descriptions] +
+          (name === "workspace.connect" ? " Available requests: " + setups.join(", ") : ""),
+        schema,
+        !["workspace.execute", "workspace.resume", "workspace.connect"].includes(name)
+      )
     )
 
   tools.push(...installed)

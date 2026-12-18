@@ -69,7 +69,20 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
       }))
     ]
   })
-  return [...tools, ...content]
+  const setup = rows.flatMap(({ id: app, revision, slug, grants, release: { manifest } }) =>
+    grants.includes("connections.execute") && grants.includes("connections.list") ?
+      (manifest.connections ?? []).map((item) => ({
+        app,
+        revision,
+        kind: "Setup" as const,
+        access: "write" as const,
+        name: slug + ".setup." + item.slot,
+        description: "Request owner setup for " + item.provider + ". " + item.purpose,
+        item
+      })) :
+      []
+  )
+  return [...tools, ...content, ...setup]
 })
 
 const permits = (

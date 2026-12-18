@@ -23,6 +23,11 @@ const integrationsBindingsAtom = EnvoyosApiClient.query("integrations", "binding
   reactivityKeys: queryKeys.connections.list
 })
 
+/** @internal */
+export const toolSchema = Atom.family((name: string) =>
+  EnvoyosApiClient.query("integrations", "describe", { params: { name }, reactivityKeys: queryKeys.connections.list })
+)
+
 const integrationsOperationsAtom = EnvoyosApiClient.query("integrations", "operations", {
   query: {},
   reactivityKeys: queryKeys.connections.list

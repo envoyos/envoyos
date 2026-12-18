@@ -16,12 +16,14 @@ import {
   PencilIcon,
   PlugIcon
 } from "@envoyos/ui/icons"
-import { SearchField } from "@envoyos/ui/input"
+import { Input, SearchField } from "@envoyos/ui/input"
+import { Option, Schema } from "effect"
 import { use, useState } from "react"
 
 import type { AppPermission, ConnectedPermission } from "../model/mcpPermissions.ts"
 
 const icons = {
+  Setup: PlugIcon,
   Skill: BookOpenIcon,
   Prompt: MessageSquareIcon,
   Resource: FileTextIcon,
@@ -78,7 +80,11 @@ type Choice = AppPermission | ConnectedPermission
 
 function category(item: Choice) {
   if ("grant" in item) return "Connected"
-  return item.kind === "Tool" ? item.write ? "Write tools" : "Read tools" : item.kind + "s"
+  return item.kind === "Tool"
+    ? item.write ? "Write tools" : "Read tools"
+    : item.kind === "Setup"
+    ? "Account setup"
+    : item.kind + "s"
 }
 
 function matches(item: Choice, query: string) {
@@ -103,8 +109,8 @@ function PermissionGroup({ app, name, choices, selected, change, searching, revi
 }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState("")
-  const sections = ["Read tools", "Write tools", "Skills", "Resources", "Prompts", "Connected"].filter((section) =>
-    choices.some((item) => category(item) === section)
+  const sections = ["Read tools", "Write tools", "Skills", "Resources", "Prompts", "Account setup", "Connected"].filter(
+    (section) => choices.some((item) => category(item) === section)
   )
   const current = sections.includes(tab) ? tab : sections[0]
   const rows = searching ? choices : choices.filter((item) => category(item) === current)
@@ -328,6 +334,11 @@ export function McpPermissions({ items, connected, selected, change }: {
           {all ? "Clear all" : "Select all"}
         </Button>
       </div>
+      <PermissionSets
+        selected={selected}
+        keys={new Set([...items, ...connected].map((item) => item.key))}
+        change={change}
+      />
       <div className="min-w-0 divide-y divide-hairline overflow-hidden rounded-xl border border-hairline">
         {results.map((group) => (
           <PermissionGroup
@@ -346,5 +357,83 @@ export function McpPermissions({ items, connected, selected, change }: {
         )}
       </div>
     </div>
+  )
+}
+
+const presets = Schema.fromJsonString(
+  Schema.Array(Schema.Struct({ name: Schema.String, keys: Schema.Array(Schema.String) }))
+)
+const storage = "envoyos.mcp.permissionSets"
+
+function PermissionSets(
+  { selected, keys, change }: {
+    selected: ReadonlySet<string>
+    keys: ReadonlySet<string>
+    change: (keys: Array<string>) => void
+  }
+) {
+  const [name, setName] = useState("")
+  const [error, setError] = useState("")
+  const [sets, setSets] = useState(() =>
+    Option.getOrElse(Schema.decodeOption(presets)(localStorage.getItem(storage) ?? "[]"), () => [])
+  )
+  function save(next: typeof sets) {
+    try {
+      localStorage.setItem(storage, JSON.stringify(next))
+      setSets(next)
+      setName("")
+      setError("")
+    } catch {
+      setError("Couldn’t save permissions on this browser.")
+    }
+  }
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer text-fg-muted">Saved permission sets ({sets.length})</summary>
+      <div className="mt-2 grid gap-2 rounded-lg border border-hairline p-3">
+        {sets.map((item) => (
+          <div key={item.name} className="flex flex-wrap items-center gap-2">
+            <span className="mr-auto">{item.name}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                const valid = item.keys.filter((key) => keys.has(key))
+                change(valid)
+                setError(
+                  valid.length === item.keys.length
+                    ? ""
+                    : "Some permissions changed. Review this selection before allowing access."
+                )
+              }}
+            >
+              Apply
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => save(sets.filter((row) => row !== item))}>
+              Delete
+            </Button>
+          </div>
+        ))}
+        <div className="flex items-center gap-2">
+          <Input
+            aria-label="Permission set name"
+            maxLength={64}
+            placeholder="Set name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <Button
+            type="button"
+            size="sm"
+            disabled={!selected.size || !name.trim() || sets.some((item) => item.name === name.trim())}
+            onClick={() => save([...sets, { name: name.trim(), keys: [...selected] }])}
+          >
+            Save on this browser
+          </Button>
+        </div>
+        {error && <p role="status">{error}</p>}
+      </div>
+    </details>
   )
 }

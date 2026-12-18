@@ -109,6 +109,7 @@ export class Connections extends Context.Service<Connections, {
   readonly account: (slot: string) => Effect.Effect<ReadonlyArray<typeof Binding.Type>, ServiceError>
   readonly setup: (slot: string) => Effect.Effect<typeof Setup.Type, ServiceError>
   readonly status: (id: string) => Effect.Effect<typeof Setup.Type, ServiceError>
+  readonly resume: (binding: string, receipt: string) => Effect.Effect<typeof Response.Type, ServiceError>
   readonly preview: (input: typeof Invocation.Type) => Effect.Effect<typeof Preview.Type, ServiceError>
   readonly execute: (input: typeof Invocation.Type) => Effect.Effect<typeof Response.Type, ServiceError>
 }>()("@envoyos/sdk/Connections") {}

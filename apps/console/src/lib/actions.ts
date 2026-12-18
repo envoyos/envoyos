@@ -47,6 +47,8 @@ export const labels = {
   setupAccount: "Choose account",
   denySetup: "Deny access",
   assignBinding: "Save access",
+  runTool: "Run tool",
+  resumeTool: "Resume tool",
   previewOperation: "Preview request",
   reviewOperation: "Inspect pending request",
   decideOperation: "Review request",

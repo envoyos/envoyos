@@ -132,3 +132,9 @@ Settings shows the exact callback and missing server variables. Set the provider
 - Cloudflare and US PostHog use space-separated `CLOUDFLARE_CLIENT_SCOPES` and `POSTHOG_CLIENT_SCOPES`. Include profile and discovery access, refresh access and the permissions needed by the app.
 
 The owner signs in at the provider. The server checks session, callback, state and PKCE, then stores the refresh token in the vault. Local disconnect takes effect even if the provider cannot confirm revocation. Revoke unconfirmed grants at the provider.
+
+## Tools and approvals
+
+Choose a binding in Tools. Review the generated fields or edit JSON. Check the request, then run it. History shows requests and approval decisions. A write waits for owner review. The encrypted request is retained until dispatch, rejection or expiry. Resume SDK requests with `connections.resume(bindingId, receiptId)`. MCP clients can call `workspace.resume` for their own approved receipts. A repeated original request uses the same key. Never assign a new key to an uncertain write.
+
+Account setup is a separate permission. An agent can return a setup link for a selected slot. An MCP client can use `workspace.connect` with the exact setup name exposed in its tool description. A new binding still needs a new delegation. Console can save named sets of permission IDs in this browser. Applying a set selects only matching revisions and the owner reviews it each time.

@@ -61,6 +61,7 @@ export const definition = Schema.Struct({
   privacy,
   memory: Schema.optionalKey(Schema.Boolean),
   skills: Schema.Array(name).check(Schema.isMaxLength(24)),
+  setup: Schema.optionalKey(Schema.Array(name).check(Schema.isMaxLength(32))),
   grants: Schema.Array(grant).check(Schema.isMaxLength(32)),
   children: Schema.optionalKey(Schema.Array(delegation).check(Schema.isMaxLength(8))),
   parallelism: Schema.optionalKey(bounded(1, 4)),

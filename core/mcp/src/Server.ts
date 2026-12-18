@@ -9,6 +9,8 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import type { Credentials } from "@envoyos/identity/Credentials"
+import { resume } from "@envoyos/integrations/Executions"
+import { requestSetup } from "@envoyos/integrations/Setup"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer } from "effect/ai"
@@ -33,6 +35,33 @@ const execute = Effect.fnUntraced(
     const { helpers } = Catalogue
 
     switch (name) {
+      case "workspace.connect": {
+        const input = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
+        const scope = client.scopes.find((item) => item.content?.includes(input.name) && item.revision !== undefined)
+        const slot = input.name.split(".setup.")[1]
+        if (!scope || !slot) return yield* denied
+        yield* recheck(client)
+        const ticket = yield* requestSetup(
+          client.principal,
+          scope.app,
+          input.status ? { status: input.status } : { setup: slot }
+        )
+        if (ticket.slot !== slot) return yield* denied
+        return ticket
+      }
+      case "workspace.resume": {
+        const { receipt } = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
+        const row = (yield* Catalogue.approvals).find((r) => r.id === receipt && r.state === "approved")
+        const entry = entries.find((item) =>
+          item.binding === row?.binding && item.operation === row.operation && item.revision === row.revision
+        )
+        if (!entry) return yield* denied
+        yield* recheck(client)
+        const result = yield* resume(client.principal, entry.app, entry.binding, receipt, "mcp")
+        yield* recheck(client)
+        const { id, state, reason } = result.receipt
+        return { receipt: { id, state, reason }, data: result.data, next: result.next }
+      }
       case "workspace.search": {
         const { query, offset = 0 } = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
         const matches = entries.filter((item) =>
@@ -127,7 +156,7 @@ const invoke = Effect.fn("Mcp.invoke")(
       (settle) =>
         Effect.gen(function*() {
           if (installed) return yield* Installed.invoke(installed, payload, settle)
-          if (!entries.length) return yield* denied
+          if (!entries.length && name !== "workspace.connect") return yield* denied
           return yield* execute(name, payload, registry, entries, settle)
         }).pipe(Effect.tap((value) => Catalogue.bounded(value))),
       (value) =>

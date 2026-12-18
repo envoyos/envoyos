@@ -177,7 +177,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.include(yield* Effect.flip(Executions.invoke(owner, "alpha", changed)), { reason: "Conflict" })
 
         const resume = Executions.invoke(owner, "alpha", request)
-        const completed = yield* resume
+        yield* Effect.flip(Executions.resume(owner, "beta", first.id, id, "app"))
+        yield* Effect.flip(Executions.resume(owner, "alpha", first.id, id, "mcp"))
+        const completed = yield* Executions.resume(owner, "alpha", first.id, id, "app")
         const replay = yield* resume
 
         assert.strictEqual(completed.receipt.id, id)

@@ -65,6 +65,9 @@ export const setup = Effect.fnUntraced(function*(call: Call) {
     name: release.manifest.name,
     installed: true,
     tools: grants.includes("connections.execute"),
+    setup: grants.includes("connections.execute") && grants.includes("connections.list")
+      ? release.manifest.connections?.map((item) => item.slot) ?? []
+      : [],
     templates: release.manifest.agents ?? []
   }))
 })

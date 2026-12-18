@@ -86,12 +86,31 @@ function Review({ row }: { row: Entry }) {
   )
 }
 
+function Resume({ row }: { row: Entry }) {
+  const { operator } = useScreen()
+  const { result, submit } = useMutation(operator.command("resumeTool"))
+  return (
+    <>
+      <Button
+        loading={result.waiting}
+        disabled={result.waiting}
+        onClick={() => submit({ row, key: crypto.randomUUID(), value: "" })}
+      >
+        Run approved request
+      </Button>
+      {result._tag === "Failure" && <p role="alert">Refresh history and check access before trying again.</p>}
+    </>
+  )
+}
+
 /** @internal */
 export function ExecutionsScreen() {
   const { selected } = useScreen()
   return (
     <ResourceList
-      inspector={selected && (selected.state === "pending" || selected.state === "unknown")
+      inspector={selected?.source === "owner" && selected.state === "approved" ?
+        <Resume row={selected} /> :
+        selected && (selected.state === "pending" || selected.state === "unknown")
         ? <Review key={String(selected.id)} row={selected} />
         : undefined}
     />

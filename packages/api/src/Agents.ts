@@ -66,6 +66,7 @@ export const agentApplication = Schema.Struct({
   name: Schema.String,
   installed: Schema.Boolean,
   tools: Schema.Boolean,
+  setup: Schema.optionalKey(Schema.Array(Schema.String)),
   templates: Schema.Array(Template)
 })
 

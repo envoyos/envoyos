@@ -67,6 +67,8 @@ export const integrationRoutes = (config: ServerConfig) => {
       operations: ({ query }) => owner(() => Effect.succeed(Catalogue.search(query.q))),
       describe: ({ params }) => owner(() => Catalogue.describe(params.name)),
       previewOperation: ({ params, payload }) => owner((actor) => Executions.preview(actor, params.app, payload)),
+      resumeOperation: ({ params, payload }) =>
+        owner((actor) => Executions.resume(actor, params.app, payload.binding, payload.receipt, "owner")),
       testOperation: ({ params, payload }) => owner((actor) => Executions.invoke(actor, params.app, payload, "owner")),
 
       connections: () => owner((actor) => Connections.list(actor.owner)),

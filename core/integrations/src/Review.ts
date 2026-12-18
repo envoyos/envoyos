@@ -15,7 +15,7 @@ import { context, fresh, type Principal, reject } from "./Authority.ts"
 import { executions } from "./Schema.ts"
 
 /**
- * Shows the exact request while the approval is current. A decision destroys this copy.
+ * Shows the exact request while the approval is current. Only dispatch, rejection or expiry destroys the sealed copy.
  *
  * @stability unstable
  * @category operations
@@ -23,36 +23,49 @@ import { executions } from "./Schema.ts"
  */
 export const review = Effect.fn("Integrations.review")(function*(principal: Principal, id: string) {
   yield* fresh(principal)
-
-  const db = yield* Database
-  const credentials = yield* Credentials
-
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, principal)
-    const [row] = yield* tx.select().from(executions).where(and(
-      eq(executions.owner, principal.owner),
-      eq(executions.id, id),
-      eq(executions.state, "pending")
-    )).for("share")
-
-    if (!row || row.started + 900000 <= call.now) return yield* reject("Missing")
-
-    const [key] = yield* tx.select({ id: vault.id }).from(vault).where(and(
-      eq(vault.owner, principal.owner),
-      eq(vault.service, "approval"),
-      eq(vault.purpose, id)
-    ))
-
-    if (!key) return yield* reject("Missing")
-
-    const request = yield* credentials.use(
-      call,
-      key.id,
-      "approval",
-      id,
-      (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
-    )
-
-    return { receipt: row, request }
-  }))
+  return yield* stored(principal, id)
 })
+
+/** @internal */
+export const stored = Effect.fnUntraced(
+  function*(principal: Principal, id: string, match?: { app: string; binding: string; source: string }) {
+    const db = yield* Database
+    const credentials = yield* Credentials
+
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const call = yield* context(tx, principal)
+      const [row] = yield* tx.select().from(executions).where(and(
+        eq(executions.owner, principal.owner),
+        eq(executions.id, id),
+        eq(executions.state, match ? "approved" : "pending"),
+        match
+          ? and(
+            eq(executions.app, match.app),
+            eq(executions.binding, match.binding),
+            eq(executions.source, match.source)
+          )
+          : undefined
+      )).for("share")
+
+      if (!row || row.updated + 900000 <= call.now) return yield* reject("Missing")
+
+      const [key] = yield* tx.select({ id: vault.id }).from(vault).where(and(
+        eq(vault.owner, principal.owner),
+        eq(vault.service, "approval"),
+        eq(vault.purpose, id)
+      ))
+
+      if (!key) return yield* reject("Missing")
+
+      const request = yield* credentials.use(
+        call,
+        key.id,
+        "approval",
+        id,
+        (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
+      )
+
+      return { receipt: row, request }
+    }))
+  }
+)

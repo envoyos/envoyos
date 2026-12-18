@@ -146,6 +146,12 @@ export const integrations = HttpApiGroup.make("integrations").add(
       dailyRemaining: timestamp
     })
   }),
+  HttpApiEndpoint.post("resumeOperation", "/system/integrations/:app/resume", {
+    error,
+    params: { app: Schema.String },
+    payload: Schema.Struct({ binding: uuid, receipt: uuid }),
+    success: result
+  }),
   HttpApiEndpoint.post("testOperation", "/system/integrations/:app/execute", {
     error,
     params: { app: Schema.String },

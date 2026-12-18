@@ -122,6 +122,7 @@ export const services = Layer.effectContext(Effect.gen(function*() {
       list.pipe(Effect.map((rows) => rows.filter((row) => row.slot === slot || row.slot.startsWith(slot + ".")))),
     setup: (slot) => call(Setup, "connections.list", "bindings", { setup: slot }),
     status: (id) => call(Setup, "connections.list", "bindings", { status: id }),
+    resume: (binding, receipt) => call(Response, "connections.execute", binding, { resume: receipt }),
     preview: (input) => call(Preview, "connections.execute", input.binding, { preview: input }),
     execute: (input) => call(Response, "connections.execute", input.binding, input)
   })

@@ -32,7 +32,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
         app: Schema.String,
         name: Schema.String,
         revision: Schema.Int,
-        kind: Schema.Literals(["Tool", "Prompt", "Resource", "Skill"]),
+        kind: Schema.Literals(["Tool", "Prompt", "Resource", "Skill", "Setup"]),
         access: Schema.Literals(["read", "write"]),
         description: Schema.String
       })

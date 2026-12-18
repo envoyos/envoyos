@@ -11,7 +11,7 @@ import { Current, recheck } from "./Access.ts"
 import { catalogue } from "./Installed.ts"
 import { unavailable } from "./Invocation.ts"
 
-type Entry = Exclude<Effect.Success<ReturnType<typeof catalogue>>[number], { kind: "Tool" }>
+type Entry = Exclude<Effect.Success<ReturnType<typeof catalogue>>[number], { kind: "Tool" | "Setup" }>
 
 function declaration(entry: Entry) {
   const { app, revision, name, description } = entry
@@ -64,7 +64,7 @@ export const contentRegistry = Effect.gen(function*() {
     const registry = yield* Deferred.await(ready)
     const entries = yield* db.transaction(catalogue)
     for (const entry of entries) {
-      if (entry.kind === "Tool") continue
+      if (entry.kind === "Tool" || entry.kind === "Setup") continue
       const { app, revision, name } = entry
       const key = app + "/" + revision + "/" + name
       if (!scopes.some((scope) => scope.app === app && scope.revision === revision && scope.content?.includes(name))) {

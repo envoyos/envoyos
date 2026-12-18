@@ -28,6 +28,8 @@ const setup = EnvoyosApiClient.mutation("integrations", "setupAccount")
 const deny = EnvoyosApiClient.mutation("integrations", "denySetup")
 const assign = EnvoyosApiClient.mutation("integrations", "assign")
 const discover = EnvoyosApiClient.mutation("integrations", "targets")
+const run = EnvoyosApiClient.mutation("integrations", "testOperation").pipe(Atom.setIdleTTL(0))
+const resume = EnvoyosApiClient.mutation("integrations", "resumeOperation").pipe(Atom.setIdleTTL(0))
 const preview = EnvoyosApiClient.mutation("integrations", "previewOperation").pipe(Atom.setIdleTTL(0))
 const review = EnvoyosApiClient.mutation("integrations", "review").pipe(Atom.setIdleTTL(0))
 const decide = EnvoyosApiClient.mutation("integrations", "decide")
@@ -70,6 +72,20 @@ export const grantCommands = {
     const payload = yield* Schema.decodeUnknownEffect(bind)(row)
     return yield* get.setResult(assign, { payload, reactivityKeys: queryKeys.connections.invalidate })
   }),
+  runTool: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(invocation)(row)
+    return yield* get.setResult(run, {
+      params: { app: String(row.app) },
+      payload,
+      reactivityKeys: queryKeys.connections.invalidate
+    })
+  }),
+  resumeTool: ({ row }, get) =>
+    get.setResult(resume, {
+      params: { app: String(row.app) },
+      payload: { receipt: String(row.id), binding: String(row.binding) },
+      reactivityKeys: queryKeys.connections.invalidate
+    }),
   previewOperation: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(invocation)(row)
     return yield* get.setResult(preview, { params: { app: String(row.app) }, payload })

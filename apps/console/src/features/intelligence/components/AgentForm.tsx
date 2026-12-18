@@ -45,6 +45,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
   const [role, setRole] = useState(initial?.profile ?? "")
   const selected = options.find((item) => item.id === role)
   const [privacy, setPrivacy] = useState<string>(initial?.privacy ?? "")
+  const [setup, setSetup] = useState<ReadonlyArray<string>>(initial?.setup ?? [])
   const [grants, setGrants] = useState<ReadonlyArray<Grant>>(initial?.grants ?? [])
   const tools = toolsFor(app, bindings)
   const stale = grants.filter((grant) => !tools.some((item) => sameGrant(grant, item.grant)))
@@ -84,11 +85,16 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
           instructions: value.instructions,
           profile: role,
           privacy,
+          setup,
           grants,
           maxCost: microdollars(value.spend),
           maxTokens: Number(value.tokens),
           maxTurns: Number(value.turns),
-          maxTools: grants.length ? Number(value.calls) : initial && !initial.grants.length ? initial.maxTools : 0,
+          maxTools: grants.length || setup.length
+            ? Number(value.calls)
+            : initial && !initial.grants.length
+            ? initial.maxTools
+            : 0,
           timeout: Math.round(Number(value.seconds) * 1000)
         }
       }
@@ -175,6 +181,14 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
             change={setPrivacy}
           />
         </div>
+        {app.setup?.map((slot) => (
+          <label key={slot} className="flex items-center gap-2">
+            <Checkbox
+              checked={setup.includes(slot)}
+              onCheckedChange={(on) => setSetup(on ? [...setup, slot] : setup.filter((name) => name !== slot))}
+            />Request account setup for {slot}
+          </label>
+        ))}
         {!options.length && (
           <p className="text-xs text-fg-muted">
             Assign a role with structured output in{" "}
@@ -248,7 +262,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
               ["seconds", "Timeout (sec)", 86400],
               ["calls", "Tool calls", 32]
             ] as const).map(([key, label, max]) =>
-              key === "calls" && !grants.length
+              key === "calls" && !grants.length && !setup.length
                 ? null
                 : (
                   <form.Field key={key} name={key}>

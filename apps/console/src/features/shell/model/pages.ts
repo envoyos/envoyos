@@ -55,7 +55,7 @@ export const groups = [
   ["Connections", [
     ["accounts", "Accounts", Icons.UserRound],
     ["bindings", "App access", Icons.LinkIcon],
-    ["integrations", "Operations", Icons.PuzzleIcon],
+    ["integrations", "Tools", Icons.PuzzleIcon],
     ["executions", "Requests", Icons.SendIcon],
     ["webhooks", "Webhooks", Icons.GlobeIcon]
   ]],

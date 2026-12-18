@@ -20,6 +20,7 @@ import { credential } from "./Connections.ts"
 import { dailyRemaining, permittedInput, project } from "./Policy.ts"
 import { execute, registered, validate } from "./providers/Operations.ts"
 import { LocalTools } from "./providers/workspace/Provider.ts"
+import { stored } from "./Review.ts"
 import { connections, executions } from "./Schema.ts"
 
 type Receipt = typeof executions.$inferSelect
@@ -125,7 +126,7 @@ const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, r
     )
     const [previous] = yield* tx.select().from(executions).where(actions(owner, app, key)).for("update")
 
-    if (previous && previous.digest !== hash) return yield* reject("Conflict")
+    if (previous && (previous.digest !== hash || previous.source !== source)) return yield* reject("Conflict")
     if (previous && previous.state !== "approved") {
       return { row: previous, start: false, connectionRevision: account.revision }
     }
@@ -160,6 +161,11 @@ const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, r
         attempts: pending ? 0 : 1
       }).returning()
 
+    if (previous) {
+      yield* tx.delete(vault).where(
+        and(eq(vault.owner, owner), eq(vault.service, "approval"), eq(vault.purpose, previous.id))
+      )
+    }
     if (pending) {
       const credentials = yield* Credentials
       const call = yield* context(tx, principal)
@@ -327,13 +333,28 @@ export const decide = Effect.fn("Integrations.decide")(
       const [updated] = yield* tx.update(executions).set({ state, approvedBy: principal.owner, updated: call.now })
         .where(eq(executions.id, id)).returning()
 
-      yield* tx.delete(vault).where(
-        and(eq(vault.owner, principal.owner), eq(vault.service, "approval"), eq(vault.purpose, id))
-      )
+      if (action !== "approve") {
+        yield* tx.delete(vault).where(
+          and(eq(vault.owner, principal.owner), eq(vault.service, "approval"), eq(vault.purpose, id))
+        )
+      }
       yield* audit(call, "integration." + action, id)
 
       return updated
     }))
+  }
+)
+
+/**
+ * Resume only an approved receipt for the original caller and binding. Reservation rechecks the digest and all live grants.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const resume = Effect.fn("Integrations.resume")(
+  function*(principal: Principal, app: string, binding: string, id: string, source: "app" | "mcp" | "owner") {
+    const { request } = yield* stored(principal, id, { app, binding, source })
+    return yield* invoke(principal, app, request, source)
   }
 )
 

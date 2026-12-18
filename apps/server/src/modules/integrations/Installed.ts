@@ -8,7 +8,7 @@ import { listActive } from "@envoyos/applications/Registry"
 import type { Call } from "@envoyos/identity/Contract"
 import { IntegrationError, type Principal, reject } from "@envoyos/integrations/Authority"
 import { list } from "@envoyos/integrations/Bindings"
-import { invoke, preview } from "@envoyos/integrations/Executions"
+import { invoke, preview, resume } from "@envoyos/integrations/Executions"
 import { requestSetup } from "@envoyos/integrations/Setup"
 import { invocation } from "@envoyos/protocol/Integrations"
 import { Effect, Schema } from "effect"
@@ -60,6 +60,16 @@ export const connections = Effect.fn("Installed.connections")(
 
     if (operation !== "connections.execute") return yield* reject("Denied")
 
+    if (Schema.is(Schema.Struct({ resume: Schema.String.check(Schema.isUUID()) }))(payload)) {
+      const { receipt: { id, state, reason }, data, next } = yield* resume(
+        principal,
+        app,
+        resource,
+        payload.resume,
+        "app"
+      )
+      return { receipt: { id, state, reason }, data, next }
+    }
     if (Schema.is(Schema.Struct({ preview: invocation }))(payload)) {
       if (payload.preview.binding !== resource) return yield* reject("Denied")
       return yield* preview(principal, app, payload.preview)

@@ -149,6 +149,9 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       fixtures.bindings = [grant, ...fixtures.bindings.filter((item) => item !== current)]
       return
     }
+    if (action === "runTool" || action === "resumeTool") {
+      return { receipt: { state: "completed", id: crypto.randomUUID() }, data: { preview: true }, next: null }
+    }
     if (action === "previewOperation") {
       const grant = fixtures.bindings.find((item) => item.id === row.binding)
       return {

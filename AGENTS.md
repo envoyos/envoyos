@@ -20,7 +20,7 @@ If a request would take us off this course, say no to the detour. Explain what i
 
 Until EnvoyOS leaves beta, target fresh installs. Breaking changes are allowed. Squash unpublished schema work and replace earlier beta migrations with a verified baseline when useful. Skip compatibility layers, data backfills for prior betas and upgrade paths that exist only for older beta deployments. Document reset requirements before release. Verify fresh installs, restarts and recovery of the current version.
 
-The owner handles live resets. This policy grants no permission to delete deployments, volumes, provider data, credentials or backups. Revisit it before the first release candidate.
+During development, agents may stop, remove and recreate this project's local development and test containers, clear their Docker volumes and reset or reseed their databases without asking. Verify the Docker context, project and database target first. The owner handles live resets. This permission excludes shared or deployed environments, unrelated Docker resources, provider data, credentials and backups. Revisit it before the first release candidate.
 
 ## Where work belongs
 

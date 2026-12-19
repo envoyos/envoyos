@@ -34,5 +34,8 @@
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@envoyos/testing": "workspace:*"
   }
 }

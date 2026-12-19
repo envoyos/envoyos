@@ -7,6 +7,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { connect } from "@envoyos/cache/Valkey"
 import { ConfigurationRequest } from "@envoyos/protocol/HostProviders"
 import { Console, Effect, Redacted, Schema, Stdio, Stream } from "effect"
+import { FetchHttpClient } from "effect/http"
 
 import { changeProvider } from "./config/ProviderChanges.ts"
 import { providerConfig, readOverlay } from "./config/ProviderOverlay.ts"
@@ -29,7 +30,7 @@ Effect.gen(function*() {
   })(input)
   yield* Console.log(JSON.stringify(yield* changeProvider(request)))
 }).pipe(
-  Effect.provide(NodeServices.layer),
+  Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
   Effect.catchCause(() => Effect.fail("Provider check failed.")),
   NodeRuntime.runMain
 )

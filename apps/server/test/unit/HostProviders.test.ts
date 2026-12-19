@@ -7,15 +7,29 @@ import {
   runtimeDefaults,
   StorageOrigin
 } from "@envoyos/protocol/HostProviders"
-import { Config, ConfigProvider, Effect, FileSystem, Option, Schema } from "effect"
+import { expectFailure } from "@envoyos/testing/Failures"
+import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Schema } from "effect"
+import { HttpClient, type HttpClientRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import { probeAxiom } from "../../src/config/AxiomProbe.ts"
 import { changeProvider as change } from "../../src/config/ProviderChanges.ts"
+import type { ProviderCheckError } from "../../src/config/ProviderCheckError.ts"
 import { encryptOverlay, providerConfig, readOverlay } from "../../src/config/ProviderOverlay.ts"
 
+// Every case here must be refused or accepted before any provider request.
+const offline = Layer.succeed(
+  HttpClient.HttpClient,
+  HttpClient.make((request) => Effect.die("Unexpected request to " + request.url))
+)
+
 const changeProvider = (edit: typeof ConfigurationEdit.Type, approveRestart = true) =>
-  change({ action: "configuration", operation: randomUUID(), edit, approveRestart })
+  change({ action: "configuration", operation: randomUUID(), edit, approveRestart }).pipe(Effect.provide(offline))
+
+const sealed = "Cannot open the encrypted provider configuration. Restore the matching vault."
+
+const refused = (reason: typeof ProviderCheckError.fields.reason.Type) =>
+  expectFailure({ _tag: "ProviderCheckError", reason } as const)
 
 it.effect("seals credentials, rejects stale changes and masks inherited settings until defaults are restored", () =>
   Effect.gen(function*() {
@@ -40,11 +54,11 @@ it.effect("seals credentials, rejects stale changes and masks inherited settings
       assert.deepStrictEqual(yield* configured, Option.some(inherited))
       yield* fs.writeFileString(active, JSON.stringify(next))
       assert.deepStrictEqual(yield* configured, Option.some(token))
-      yield* Effect.flip(changeProvider(request))
+      yield* changeProvider(request).pipe(refused("Stale"))
       const keep = { ...request, mode: "apply", revision: 1, keep: ["token"] } as const
       assert.isTrue(configurationPlan(next.status, keep)?.restart)
       assert.isUndefined(configurationPlan(next.status, { ...keep, fields: { token } }))
-      yield* Effect.flip(changeProvider({ ...request, revision: 1 }, false))
+      yield* changeProvider({ ...request, revision: 1 }, false).pipe(refused("Invalid"))
       const disabled = yield* changeProvider({ ...request, revision: 1 })
       yield* fs.writeFileString(active, JSON.stringify(disabled))
       assert.deepStrictEqual(yield* configured, Option.none())
@@ -63,15 +77,15 @@ it.effect("seals credentials, rejects stale changes and masks inherited settings
       assert.isFalse(live.status.history?.[0]?.restart)
       yield* fs.writeFileString(active, JSON.stringify(live))
       const edit = { action: "runtime", revision: 5, settings: { ...settings, mcp: 241 } } as const
-      yield* Effect.flip(changeProvider(edit, false))
+      yield* changeProvider(edit, false).pipe(refused("Invalid"))
       const applied = yield* changeProvider(edit)
       assert.isTrue(applied.status.history?.[0]?.restart)
       yield* fs.writeFileString(active, JSON.stringify(applied))
       assert.strictEqual(yield* Config.Int("RATE_LIMIT_MCP_RPM").pipe(Effect.provide(providerConfig)), 241)
       yield* fs.writeFileString(active, JSON.stringify({ ...applied, status: { ...applied.status, revision: 7 } }))
-      yield* Effect.flip(readOverlay)
+      yield* readOverlay.pipe(expectFailure(sealed))
       yield* fs.writeFileString(active, JSON.stringify({ ...next, encrypted: "invalid" }))
-      yield* Effect.flip(readOverlay)
+      yield* readOverlay.pipe(expectFailure(sealed))
     }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))
   }).pipe(Effect.provide(NodeServices.layer)))
 
@@ -87,29 +101,29 @@ it.effect("refuses custom probe destinations, injected settings and a new bucket
       STORAGE_BUCKET: "existing",
       STORAGE_ENDPOINT: "https://" + account + ".r2.cloudflarestorage.com"
     })
-    for (
-      const input of [
-        {
-          provider: "axiom",
-          fields: {
-            region: "example.org",
-            logs: "logs",
-            traces: "traces",
-            metrics: "metrics",
-            ingest: secretHex(),
-            read: secretHex()
-          }
-        },
-        { provider: "telegram", fields: { token: "123:" + secretHex(), DATABASE_URL: "invalid" } },
-        { provider: "r2", fields: { account, bucket: "different", access: secretHex(), secret: secretHex() } }
-      ] as const
-    ) {
-      const error = yield* changeProvider({ ...request, ...input }).pipe(
-        Effect.flip,
+    const cases = [
+      [{
+        provider: "axiom",
+        fields: {
+          region: "example.org",
+          logs: "logs",
+          traces: "traces",
+          metrics: "metrics",
+          ingest: secretHex(),
+          read: secretHex()
+        }
+      }, "Invalid"],
+      [{ provider: "telegram", fields: { token: "123:" + secretHex(), DATABASE_URL: "invalid" } }, "Invalid"],
+      [{ provider: "r2", fields: { account, bucket: "different", access: secretHex(), secret: secretHex() } }, "Bucket"]
+    ] as const
+
+    for (const [input, reason] of cases) {
+      yield* changeProvider({ ...request, ...input }).pipe(
+        refused(reason),
         Effect.provideService(ConfigProvider.ConfigProvider, env)
       )
-      assert.strictEqual(error, "Provider check failed.")
     }
+
     assert.isFalse(yield* fs.exists(dir + "/settings.json"))
   }).pipe(Effect.provide(NodeServices.layer)))
 
@@ -160,8 +174,9 @@ it.effect("requires Axiom to return its synthetic trace and reject no data point
     const bodies: Array<string> = []
     let trace: string | undefined
     let reject = false
-    const check = (url: string, init: RequestInit) => {
-      const body = String(init.body)
+    const check = (request: HttpClientRequest.HttpClientRequest) => {
+      const { url } = request
+      const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : ""
       bodies.push(body)
       if (url.endsWith("/logs")) trace = body.match(/"traceId":"([0-9a-f]+)"/)?.[1]
       if (url.includes("/query/")) return Effect.succeed({ tables: [{ columns: [[trace]] }] })
@@ -175,7 +190,7 @@ it.effect("requires Axiom to return its synthetic trace and reject no data point
     assert.notInclude(bodies.join(""), ingest)
     assert.notInclude(bodies.join(""), read)
     reject = true
-    yield* Effect.flip(probe)
+    yield* probe.pipe(refused("Rejected"))
   }))
 
 it.effect("separates backup keys and limits Share to the verified file origin", () =>
@@ -213,13 +228,15 @@ it.effect("separates backup keys and limits Share to the verified file origin", 
       const plan = configurationPlan(status, { ...edit, fields })
       assert.isFalse(plan?.edge)
       assert.notInclude(JSON.stringify(plan), secret)
-      for (const invalid of [
-        fields,
-        { ...fields, bucket, access: secretHex(), secret: secretHex() },
-        { ...fields, region: "example.org", access: secretHex(), secret: secretHex() },
-        { ...fields, retentionDays: "0" }
-      ]) {
-        yield* Effect.flip(changeProvider({ ...edit, fields: invalid }))
+      const cases = [
+        [fields, "Bucket"],
+        [{ ...fields, bucket, access: secretHex(), secret: secretHex() }, "Bucket"],
+        [{ ...fields, region: "example.org", access: secretHex(), secret: secretHex() }, "Invalid"],
+        [{ ...fields, retentionDays: "0" }, "Invalid"]
+      ] as const
+
+      for (const [invalid, reason] of cases) {
+        yield* changeProvider({ ...edit, fields: invalid }).pipe(refused(reason))
       }
       assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(dir + "/settings.json")), file)
     }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))

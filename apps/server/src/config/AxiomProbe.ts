@@ -5,6 +5,9 @@
  */
 import { secretHex } from "@envoyos/crypto/Random"
 import { Clock, Effect, Schedule, Schema } from "effect"
+import { HttpClientRequest } from "effect/http"
+
+import { ProviderCheckError } from "./ProviderCheckError.ts"
 
 const accepted = Schema.Struct({
   partialSuccess: Schema.optionalKey(Schema.Struct({
@@ -18,9 +21,11 @@ const result = Schema.Struct({
   tables: Schema.NonEmptyArray(Schema.Struct({ columns: Schema.Array(Schema.Array(Schema.String)) }))
 })
 
+const rejected = Effect.mapError(() => new ProviderCheckError({ reason: "Rejected" }))
+
 /** @internal */
-export const probeAxiom = Effect.fnUntraced(function*(
-  check: (url: string, init: RequestInit) => Effect.Effect<unknown, unknown>,
+export const probeAxiom = Effect.fnUntraced(function*<R>(
+  check: (request: HttpClientRequest.HttpClientRequest) => Effect.Effect<unknown, ProviderCheckError, R>,
   endpoint: string,
   read: string,
   ingest: string,
@@ -78,30 +83,31 @@ export const probeAxiom = Effect.fnUntraced(function*(
     }
   }
   for (const [kind, dataset] of [["logs", logs], ["traces", traces], ["metrics", metrics]] as const) {
-    const response = yield* check(endpoint + "/v1/" + kind, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + ingest,
-        [kind === "metrics" ? "x-axiom-metrics-dataset" : "x-axiom-dataset"]: dataset
-      },
-      body: JSON.stringify(signal[kind])
-    })
-    yield* Schema.decodeUnknownEffect(accepted)(response)
+    const response = yield* check(
+      HttpClientRequest.post(endpoint + "/v1/" + kind).pipe(
+        HttpClientRequest.setHeaders({
+          Authorization: "Bearer " + ingest,
+          [kind === "metrics" ? "x-axiom-metrics-dataset" : "x-axiom-dataset"]: dataset
+        }),
+        HttpClientRequest.bodyJsonUnsafe(signal[kind])
+      )
+    )
+    yield* Schema.decodeUnknownEffect(accepted)(response).pipe(rejected)
   }
   for (const dataset of [logs, traces]) {
     yield* Effect.gen(function*() {
-      const response = yield* check(endpoint + "/v1/query/_apl?format=tabular", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + read },
-        body: JSON.stringify({
-          apl: "['" + dataset + "'] | where trace_id == '" + traceId + "' | project trace_id | take 1",
-          startTime: new Date(now - 60000).toISOString(),
-          endTime: new Date((yield* Clock.currentTimeMillis) + 1000).toISOString()
-        })
-      })
-      const { tables } = yield* Schema.decodeUnknownEffect(result)(response)
-      if (tables[0].columns[0]?.[0] !== traceId) return yield* Effect.fail("Missing probe")
+      const response = yield* check(
+        HttpClientRequest.post(endpoint + "/v1/query/_apl?format=tabular").pipe(
+          HttpClientRequest.setHeaders({ Authorization: "Bearer " + read }),
+          HttpClientRequest.bodyJsonUnsafe({
+            apl: "['" + dataset + "'] | where trace_id == '" + traceId + "' | project trace_id | take 1",
+            startTime: new Date(now - 60000).toISOString(),
+            endTime: new Date((yield* Clock.currentTimeMillis) + 1000).toISOString()
+          })
+        )
+      )
+      const { tables } = yield* Schema.decodeUnknownEffect(result)(response).pipe(rejected)
+      if (tables[0].columns[0]?.[0] !== traceId) return yield* new ProviderCheckError({ reason: "Rejected" })
     }).pipe(Effect.retry({ schedule: Schedule.spaced("1 second"), times: 7 }))
   }
 })

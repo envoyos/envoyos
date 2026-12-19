@@ -9,9 +9,9 @@ import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Config, ConfigProvider, Effect, Layer, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { ProviderCheckError } from "./ProviderCheckError.ts"
 import type { snapshot } from "./ProviderOverlay.ts"
 
-const invalid = Effect.fail("Provider check failed.")
 const token = Schema.String.check(Schema.isPattern(/^\S{1,4096}$/))
 const credentials = {
   bucket: Schema.String.check(Schema.isPattern(/^(?!xn--)(?!.*-s3alias$)[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)),
@@ -38,13 +38,17 @@ export const checkObject = Effect.fnUntraced(function*(id: "primary" | "recovery
     const result = yield* restore(Effect.gen(function*() {
       yield* store.put(id, key, bytes)
       const digest = yield* store.verify(id, key)
-      if (digest.sha256 !== sha256Hex(bytes) || digest.size !== bytes.length) return yield* invalid
+      if (digest.sha256 !== sha256Hex(bytes) || digest.size !== bytes.length) {
+        return yield* new ProviderCheckError({ reason: "Rejected" })
+      }
     })).pipe(Effect.exit)
     yield* store.remove(id, key).pipe(Effect.timeout("5 seconds"))
     yield* result
   }))
   const head = yield* store.head(id, key).pipe(Effect.result)
-  if (head._tag !== "Failure" || head.failure.reason !== "Missing") return yield* invalid
+  if (head._tag !== "Failure" || head.failure.reason !== "Missing") {
+    return yield* new ProviderCheckError({ reason: "Rejected" })
+  }
 })
 
 /** @internal */
@@ -55,9 +59,11 @@ export const checkDestination = Effect.fnUntraced(function*(
   const backup = request.provider === "backup"
   const { retentionDays, ...input } = request.fields
   if (backup ? !/^[1-9]\d{0,3}$/.test(retentionDays) || Number(retentionDays) > 3650 : retentionDays !== undefined) {
-    return yield* invalid
+    return yield* new ProviderCheckError({ reason: "Invalid" })
   }
-  const target = yield* Schema.decodeUnknownEffect(destination, { onExcessProperty: "error" })(input)
+  const target = yield* Schema.decodeUnknownEffect(destination, { onExcessProperty: "error" })(input).pipe(
+    Effect.mapError(() => new ProviderCheckError({ reason: "Invalid" }))
+  )
   const { bucket, access, secret } = target
   const region = "region" in target ? target.region : "auto"
   const endpoint = "account" in target ?
@@ -75,12 +81,12 @@ export const checkDestination = Effect.fnUntraced(function*(
     secret === current.fields[other + "SECRET_ACCESS_KEY"] ||
     (backup &&
       (access === (yield* value("STORAGE_ACCESS_KEY_ID")) || secret === (yield* value("STORAGE_SECRET_ACCESS_KEY"))))
-  ) return yield* invalid
+  ) return yield* new ProviderCheckError({ reason: "Bucket" })
   if (
     !backup && (yield* value("STORAGE_PROVIDER")) &&
     ((yield* value("STORAGE_ENDPOINT")) !== endpoint || (yield* value("STORAGE_BUCKET")) !== bucket)
   ) {
-    return yield* invalid
+    return yield* new ProviderCheckError({ reason: "Bucket" })
   }
 
   const prefix = backup ? "BACKUP_" : "STORAGE_"
@@ -96,7 +102,12 @@ export const checkDestination = Effect.fnUntraced(function*(
     Effect.provide(
       StorageProvider.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(fields))))
     ),
-    Effect.timeout("20 seconds")
+    Effect.timeout("20 seconds"),
+    Effect.catchTags({
+      ProviderError: ({ reason }) =>
+        new ProviderCheckError({ reason: reason === "Unavailable" ? "Unreachable" : "Rejected" }),
+      TimeoutError: () => new ProviderCheckError({ reason: "Unreachable" })
+    })
   )
 
   // Do not redirect the existing backup writer before a verified recovery point exists.

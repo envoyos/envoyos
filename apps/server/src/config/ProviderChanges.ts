@@ -12,13 +12,14 @@ import {
 } from "@envoyos/protocol/HostProviders"
 import { dataset, domain } from "@envoyos/telemetry/operations/Axiom"
 import { Clock, Config, Effect, Redacted, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { probeAxiom } from "./AxiomProbe.ts"
 import { checkDestination } from "./ObjectDestination.ts"
+import { ProviderCheckError } from "./ProviderCheckError.ts"
 import { defaults, encryptOverlay, keys, readOverlay, type snapshot } from "./ProviderOverlay.ts"
 import { canDetachStorage } from "./StorageGuard.ts"
 
-const invalid = Effect.fail("Provider check failed.")
 const token = Schema.String.check(Schema.isPattern(/^\S{1,4096}$/))
 const telegram = Schema.Struct({ token: Schema.String.check(Schema.isPattern(/^\d+:[a-zA-Z0-9_-]+$/)) })
 const axiom = Schema.Struct({
@@ -30,28 +31,42 @@ const axiom = Schema.Struct({
   ingest: token
 })
 const strict = { onExcessProperty: "error" } as const
-const check = (url: string, init: RequestInit) => Effect.tryPromise(async (signal) => {
-  const result = await fetch(url, { ...init, redirect: "error", signal })
-  if (!result.ok) throw new Error("Provider unavailable")
-  const body = await result.text()
-  return body ? JSON.parse(body) as unknown : {}
+
+const decodeFields = <S extends Schema.Top>(schema: S, input: unknown) =>
+  Schema.decodeUnknownEffect(schema, strict)(input).pipe(
+    Effect.mapError(() => new ProviderCheckError({ reason: "Invalid" }))
+  )
+
+const check = Effect.fnUntraced(function*(request: HttpClientRequest.HttpClientRequest) {
+  const client = yield* HttpClient.HttpClient
+  // A redirect could carry the token to a host the destination checks never saw.
+  const response = yield* client.execute(request).pipe(
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+    Effect.mapError(() => new ProviderCheckError({ reason: "Unreachable" }))
+  )
+  if (response.status < 200 || response.status >= 300) return yield* new ProviderCheckError({ reason: "Rejected" })
+
+  const body = yield* response.text.pipe(Effect.mapError(() => new ProviderCheckError({ reason: "Unreachable" })))
+  if (!body) return {}
+
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(body).pipe(
+    Effect.mapError(() => new ProviderCheckError({ reason: "Rejected" }))
+  )
 })
 
 const probe = Effect.fnUntraced(function*(request: typeof ProviderRequest.Type) {
   switch (request.provider) {
     case "telegram": {
-      const { token } = yield* Schema.decodeUnknownEffect(telegram, strict)(request.fields)
-      const result = yield* check("https://api.telegram.org/bot" + token + "/getMe", {})
+      const { token } = yield* decodeFields(telegram, request.fields)
+      const result = yield* check(HttpClientRequest.get("https://api.telegram.org/bot" + token + "/getMe"))
       const { result: { username } } = yield* Schema.decodeUnknownEffect(Schema.Struct({
         ok: Schema.Literal(true),
         result: Schema.Struct({ is_bot: Schema.Literal(true), username: Schema.NonEmptyString })
-      }))(result)
+      }))(result).pipe(Effect.mapError(() => new ProviderCheckError({ reason: "Rejected" })))
       return { TELEGRAM_BOT_TOKEN: token, TELEGRAM_BOT_USERNAME: username, TELEGRAM_WEBHOOK_SECRET: opaqueToken() }
     }
     case "axiom": {
-      const { region, read, ingest, metrics, logs, traces } = yield* Schema.decodeUnknownEffect(axiom, strict)(
-        request.fields
-      )
+      const { region, read, ingest, metrics, logs, traces } = yield* decodeFields(axiom, request.fields)
       const endpoint = "https://" + region
       yield* probeAxiom(check, endpoint, read, ingest, logs, traces, metrics)
       return {
@@ -73,7 +88,7 @@ const value = (name: string) => Config.String(name).pipe(Config.withDefault(""))
 const prepareProvider = Effect.fnUntraced(
   function*(request: typeof ProviderRequest.Type, current: typeof snapshot.Type) {
     const { provider, revision, mode } = request
-    if (revision !== current.status.revision) return yield* invalid
+    if (revision !== current.status.revision) return yield* new ProviderCheckError({ reason: "Stale" })
     const status: { -readonly [K in keyof typeof current.status]: typeof current.status[K] } = {
       ...current.status,
       revision: revision + 1,
@@ -85,7 +100,7 @@ const prepareProvider = Effect.fnUntraced(
       if (mode === "environment") delete fields[key]
       else fields[key] = ""
     }
-    if (provider === "backup" && mode === "environment") return yield* invalid
+    if (provider === "backup" && mode === "environment") return yield* new ProviderCheckError({ reason: "Conflict" })
     if (provider === "backup" && mode === "disable") delete status.archive
     if (provider === "r2") {
       if (mode === "disable" || mode === "environment") {
@@ -98,16 +113,20 @@ const prepareProvider = Effect.fnUntraced(
         (storage && (mode === "disable" || (storage !== "r2" && storage !== "s3"))) || (yield* value("STORAGE_FILE")) ||
         (yield* value("S3_SECRET"))
       ) {
-        return yield* invalid
+        return yield* new ProviderCheckError({ reason: "Conflict" })
       }
     }
     if (provider === "axiom" && mode !== "environment") {
       if (mode === "disable") fields.TELEMETRY_PROVIDER = "local"
-      if ((yield* value("TELEMETRY_PROVIDER")) === "grafana") return yield* invalid
+      if ((yield* value("TELEMETRY_PROVIDER")) === "grafana") {
+        return yield* new ProviderCheckError({ reason: "Conflict" })
+      }
       // Error ingestion has a separate token and must retain its deployment region.
       if ((yield* value("ERROR_PROVIDER")) === "axiom") {
         if (mode === "disable") delete fields.AXIOM_DOMAIN
-        else if (request.fields.region !== (yield* value("AXIOM_DOMAIN"))) return yield* invalid
+        else if (request.fields.region !== (yield* value("AXIOM_DOMAIN"))) {
+          return yield* new ProviderCheckError({ reason: "Conflict" })
+        }
       }
     }
     if (mode === "apply" || mode === "test") {
@@ -120,7 +139,9 @@ const prepareProvider = Effect.fnUntraced(
         ingest: "AXIOM_DIRECT_TOKEN"
       }
       for (const field of request.keep ?? []) {
-        if (!Object.hasOwn(retained, field) || !current.fields[retained[field]]) return yield* invalid
+        if (!Object.hasOwn(retained, field) || !current.fields[retained[field]]) {
+          return yield* new ProviderCheckError({ reason: "Invalid" })
+        }
         inputs[field] = current.fields[retained[field]]
       }
       if (provider === "r2" || provider === "backup") {
@@ -132,21 +153,27 @@ const prepareProvider = Effect.fnUntraced(
           bucket = status.files.bucket
         }
       } else {
-        Object.assign(fields, yield* probe({ ...request, fields: inputs }).pipe(Effect.timeout("20 seconds")))
+        const probed = yield* probe({ ...request, fields: inputs }).pipe(
+          Effect.timeout("20 seconds"),
+          Effect.catchTag("TimeoutError", () => new ProviderCheckError({ reason: "Unreachable" }))
+        )
+        Object.assign(fields, probed)
       }
-    } else if (Object.keys(request.fields).length) return yield* invalid
+    } else if (Object.keys(request.fields).length) return yield* new ProviderCheckError({ reason: "Invalid" })
     return { fields, bucket, origin, status }
-  },
-  Effect.mapError(() => "Provider check failed.")
+  }
 )
 
 /** @internal */
 export const changeProvider = Effect.fnUntraced(function*(request: typeof ConfigurationRequest.Type) {
   const { previous, ...current } = Redacted.value(yield* readOverlay)
   const { edit, operation } = request
-  const plan = configurationPlan(current.status, edit)
+  if (edit.revision !== current.status.revision) return yield* new ProviderCheckError({ reason: "Stale" })
 
-  if (!plan || edit.action === "reconcile" || (plan.restart && !request.approveRestart)) return yield* invalid
+  const plan = configurationPlan(current.status, edit)
+  if (!plan || edit.action === "reconcile" || (plan.restart && !request.approveRestart)) {
+    return yield* new ProviderCheckError({ reason: "Invalid" })
+  }
 
   const at = yield* Clock.currentTimeMillis
   const fields = { ...current.fields }
@@ -160,7 +187,7 @@ export const changeProvider = Effect.fnUntraced(function*(request: typeof Config
     yield* prepareProvider(edit, current) :
     { ...current, status: { ...current.status, runtime: edit.settings } }
 
-  if (!next) return yield* invalid
+  if (!next) return yield* new ProviderCheckError({ reason: "Invalid" })
   if (
     plan.provider === "r2" && current.status.r2 === "managed" &&
     (next.origin !== current.origin || next.bucket !== current.bucket)
@@ -190,4 +217,4 @@ export const changeProvider = Effect.fnUntraced(function*(request: typeof Config
     status,
     previous: { ...current, status: { ...current.status, history: [] } }
   })
-}, Effect.mapError(() => "Provider check failed."))
+})

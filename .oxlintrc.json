@@ -110,7 +110,6 @@
         "apps/server/test/integration/RecoveryPoint.test.ts",
         "apps/server/test/unit/Agent.test.ts",
         "apps/server/test/unit/Catalog.test.ts",
-        "apps/server/test/unit/HostProviders.test.ts",
         "packages/react-host/test/Preferences.test.ts",
         "packages/runtime/test/Access.test.ts",
         "scripts/test/AppPoints.ts",

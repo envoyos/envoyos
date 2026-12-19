@@ -5,12 +5,12 @@
  * @since 0.0.1
  */
 import { registration, relayEvent, replayAction, signingKey } from "@envoyos/protocol/Webhooks"
+import { Unauthorized } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { payloadTooLarge, uuid, workflowErrors } from "./Contract.ts"
-
-const error = workflowErrors
+import { operationErrors as error, uuid } from "./Contract.ts"
+import { OwnerSession, SignedRelay } from "./Security.ts"
 
 const params = { id: uuid }
 
@@ -62,7 +62,7 @@ const history = Schema.Struct({
 })
 
 /**
- * Only the HMAC-verified relay accepts requests without owner authority.
+ * Owner management of signing keys, delivery history and replays.
  *
  * @stability unstable
  * @category models
@@ -89,9 +89,20 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
     params,
     payload: Schema.Struct({ action: replayAction }),
     success: Schema.Struct({ id: uuid, state: Schema.String })
-  }),
+  })
+).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
+
+/**
+ * The public delivery endpoint for signed webhook relays. It admits no browser credentials, and a signature that
+ * does not verify over the original bytes fails `Unauthorized`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const webhookRelay = HttpApiGroup.make("webhookRelay").add(
   HttpApiEndpoint.post("receive", "/webhooks/:provider/:id", {
-    error: [...error, payloadTooLarge],
+    error: [...error, Unauthorized],
     params: { id: uuid, provider: Schema.NonEmptyString },
     payload: relayEvent,
     success: Schema.Struct({ accepted: Schema.Boolean })
@@ -100,4 +111,4 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
       OpenApi.Description,
       "Signed relay only. Send webhook-id, webhook-timestamp in Unix seconds and webhook-signature over the original bytes. Identical retries return the same response."
     )
-)
+).middleware(SignedRelay)

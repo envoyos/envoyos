@@ -19,7 +19,8 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { createHmac, randomBytes, randomUUID } from "node:crypto"
 
-import { webhookRoutes } from "../../src/modules/webhooks/Http.ts"
+import { webhookRelayRoutes, webhookRoutes } from "../../src/modules/webhooks/Http.ts"
+import { ownerSession, signedRelay } from "../../src/platform/http/Security.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -54,10 +55,14 @@ const sign = (secret: string, id: string, time: string, body: string | Buffer) =
     "base64"
   )
 
-const { group, layer: routes } = webhookRoutes(["alpha"])
+const owner = webhookRoutes(["alpha"])
+const relay = webhookRelayRoutes(["alpha"])
 
 const server = HttpRouter.serve(
-  HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(Layer.provide(routes)),
+  HttpApiBuilder.layer(HttpApi.make("workspace").add(owner.group, relay.group)).pipe(
+    Layer.provide([owner.layer, relay.layer]),
+    Layer.provide([ownerSession(["alpha"]), signedRelay])
+  ),
   { disableListenLog: true, disableLogger: true }
 ).pipe(
   // Ingress gives anonymous bodies a 64 KiB read limit; the route must answer 413 when a read passes it.
@@ -110,9 +115,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         const timestamp = String(Math.floor((yield* Clock.currentTimeMillis) / 1000))
         const body = "{ \"type\": \"calendar.changed\", \"data\": { \"private\": \"demo\" } }"
 
-        const post = (registration: typeof first, content = body, reference: string = id) =>
+        const post = (
+          registration: typeof first,
+          content = body,
+          reference: string = id,
+          browser: Record<string, string> = {}
+        ) =>
           client.post("/webhooks/google/" + registration.endpoint, {
             headers: {
+              ...browser,
               "webhook-id": reference,
               "webhook-timestamp": timestamp,
               "webhook-signature": sign(registration.secret, reference, timestamp, body)
@@ -124,6 +135,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         assert.strictEqual(oversized.status, 413)
         assert.include(yield* oversized.json, { _tag: "PayloadTooLarge" })
+
+        const withCookie = yield* post(first, body, randomUUID(), { cookie: "__Host-system=session" })
+
+        assert.strictEqual(withCookie.status, 403)
+        assert.include(yield* withCookie.json, { _tag: "Forbidden" })
 
         const retries = yield* Effect.all([post(first), post(first)], { concurrency: 2 })
 

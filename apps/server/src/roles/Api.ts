@@ -30,7 +30,7 @@ import { ownerRoutes } from "../modules/system/http.ts"
 import { installationRoutes } from "../modules/system/Installations.ts"
 import { browserTelemetry } from "../modules/telemetry/Browser.ts"
 import { telemetryRoutes } from "../modules/telemetry/Http.ts"
-import { webhookRoutes } from "../modules/webhooks/Http.ts"
+import { webhookRelayRoutes, webhookRoutes } from "../modules/webhooks/Http.ts"
 import type { workerDispatch } from "../modules/workflows/Availability.ts"
 import { management, runRoutes, submissionRoutes } from "../modules/workflows/Http.ts"
 import { workerRoutes } from "../modules/workflows/Installed.ts"
@@ -65,10 +65,11 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     ...ids.map((app) => applicationIntelligence(ids, app)),
     mcpRoutes(config),
     management(),
-    eventRoutes(ids),
+    eventRoutes(),
     integrationRoutes(config),
     ...ids.map((app) => applicationIntegrations(ids, app)),
     webhookRoutes(ids),
+    webhookRelayRoutes(ids),
     notifications(ids),
     ...ids.map((app) => pushRegistration(ids, app)),
     ...[...ids, "system"].map((app) => live(ids, app)),

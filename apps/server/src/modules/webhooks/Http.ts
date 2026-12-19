@@ -1,23 +1,24 @@
 /**
- * Public raw-byte ingestion and authenticated owner routes.
+ * Owner webhook management and the public raw-byte relay.
  *
  * @stability unstable
  * @since 0.0.1
  */
-import { webhooks } from "@envoyos/api/Webhooks"
+import { webhookRelay, webhooks } from "@envoyos/api/Webhooks"
 import { Database } from "@envoyos/database/Database"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { receive } from "@envoyos/integrations/webhooks/Incoming"
+import { Unauthorized } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
-import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { context, session } from "../identity/BrowserSession.ts"
-import { failure } from "../system/Access.ts"
+import { transact } from "../../platform/http/Call.ts"
+import * as Failure from "../../platform/http/Failure.ts"
+import { context } from "../identity/BrowserSession.ts"
 
 /**
- * Verifies raw signatures before JSON parsing. Owner actions use session and CSRF proof.
+ * Mounts owner routes for signing keys, history and replays.
  *
  * @stability unstable
  * @category operations
@@ -25,45 +26,13 @@ import { failure } from "../system/Access.ts"
  */
 export const webhookRoutes = (apps: ReadonlyArray<string>) => {
   const owner = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
-    session(apps, "system", work).pipe(Effect.catch((error) => {
-      if (!(error instanceof Endpoints.WebhookError)) return failure(error)
-
-      const status = error.reason === "Invalid" ? 400 : error.reason === "Missing" ? 404 : 409
-
-      return Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag: error.reason }, { status }))
-    }))
+    transact(apps, work).pipe(Failure.declare(Failure.webhook))
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(webhooks),
     "webhooks",
     (handlers) =>
-      handlers.handleRaw(
-        "receive",
-        Effect.fnUntraced(function*({ params, request }) {
-          const { headers } = request
-
-          if (headers.origin !== undefined || headers.cookie !== undefined || headers.authorization !== undefined) {
-            return yield* denied
-          }
-
-          const db = yield* Database
-          const body = new Uint8Array(yield* request.arrayBuffer)
-
-          const accepted = yield* db.transaction((tx) => Effect.gen(function*() {
-            const call = yield* context(tx, request, apps)
-
-            return yield* receive(call, params.provider, params.id, {
-              body,
-              id: headers["webhook-id"] ?? "",
-              timestamp: headers["webhook-timestamp"] ?? ""
-            }, headers["webhook-signature"] ?? "")
-          }))
-
-          if (!accepted) return yield* denied
-
-          return { accepted }
-        }, Effect.catch(failure))
-      ).handleAll({
+      handlers.handleAll({
         list: () => owner(Endpoints.list),
         create: ({ payload }) => owner((call) => Endpoints.create(call, payload)),
         configure: ({ params, payload }) => owner((call) => Endpoints.change(call, params.id, payload)),
@@ -74,4 +43,51 @@ export const webhookRoutes = (apps: ReadonlyArray<string>) => {
   )
 
   return { group: webhooks, layer }
+}
+
+/**
+ * Verifies the signature over the raw bytes before JSON parsing. `SignedRelay` already refused browser credentials
+ * and bounded the body.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const webhookRelayRoutes = (apps: ReadonlyArray<string>) => {
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(webhookRelay),
+    "webhookRelay",
+    (handlers) =>
+      handlers.handleRaw(
+        "receive",
+        Effect.fnUntraced(
+          function*({ params, request }) {
+            const { headers } = request
+            const db = yield* Database
+            const body = new Uint8Array(yield* request.arrayBuffer)
+
+            const accepted = yield* db.transaction((tx) =>
+              Effect.gen(function*() {
+                const call = yield* context(tx, request, apps)
+
+                return yield* receive(call, params.provider, params.id, {
+                  body,
+                  id: headers["webhook-id"] ?? "",
+                  timestamp: headers["webhook-timestamp"] ?? ""
+                }, headers["webhook-signature"] ?? "")
+              })
+            )
+
+            // A signature that does not verify, like a sender whose account must reconnect, is a bad credential.
+            if (!accepted) return yield* new Unauthorized()
+
+            return { accepted }
+          },
+          Effect.catchTag("Reauthorize", () => Effect.fail(new Unauthorized())),
+          Failure.declare((error) => Failure.tooLarge(error) ?? Failure.webhook(error))
+        )
+      )
+  )
+
+  return { group: webhookRelay, layer }
 }

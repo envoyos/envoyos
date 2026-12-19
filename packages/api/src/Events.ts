@@ -4,13 +4,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Change, Inventory } from "@envoyos/protocol/Automation"
+import { Change, ChangeResult, Inventory } from "@envoyos/protocol/Automation"
 import { control, deliveryState, replay } from "@envoyos/protocol/Events"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
-import { uuid, workflowErrors } from "./Contract.ts"
 
-const error = workflowErrors
+import { operationErrors as error, uuid } from "./Contract.ts"
+import { OwnerSession } from "./Security.ts"
+
 const params = { id: uuid }
 const string = Schema.String
 const integer = Schema.Int
@@ -68,7 +69,7 @@ const contract = Schema.Struct({
 const optional = Schema.optionalKey(Schema.NonEmptyString)
 
 /**
- * Every operation requires the system owner. POST operations require browser CSRF proof.
+ * Every operation requires the system owner session. POST operations require browser CSRF proof.
  *
  * @stability unstable
  * @category models
@@ -76,7 +77,7 @@ const optional = Schema.optionalKey(Schema.NonEmptyString)
  */
 export const events = HttpApiGroup.make("events").add(
   HttpApiEndpoint.get("rules", "/system/automations", { error, success: Inventory }),
-  HttpApiEndpoint.post("changeRule", "/system/automations", { error, payload: Change, success: Schema.JsonObject }),
+  HttpApiEndpoint.post("changeRule", "/system/automations", { error, payload: Change, success: ChangeResult }),
   HttpApiEndpoint.get("list", "/system/events", {
     query: { app: optional, name: optional, before: Schema.optionalKey(uuid) },
     error,
@@ -118,4 +119,7 @@ export const events = HttpApiGroup.make("events").add(
     OpenApi.Description,
     "Set preview to true to inspect selected deliveries. Retry skips all completed effects."
   )
+).middleware(OwnerSession).annotate(
+  OpenApi.Description,
+  "Send the __Host-system session cookie, and x-csrf on POST."
 )

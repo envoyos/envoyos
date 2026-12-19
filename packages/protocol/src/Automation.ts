@@ -46,6 +46,29 @@ export const Change = Schema.Union([
   Schema.TaggedStruct("start", { id, event: id })
 ])
 
+/**
+ * What a reviewed rule would do: the installations it pins, its step kinds in order and its cost ceiling in
+ * microdollars. Nothing is saved.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AutomationPreview = Schema.Struct({
+  recipients: Schema.Array(id),
+  steps: Schema.Array(Schema.Literals(Step.members.map((member) => member.fields._tag.schema.literal))),
+  maxCost: Rule.fields.maxCost
+})
+
+/**
+ * The answer to a rule change: the preview for `preview`, otherwise the ID of the rule or execution it changed.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ChangeResult = Schema.Union([AutomationPreview, Schema.Struct({ id })])
+
 /** @internal */
 export const Inventory = Schema.Struct({
   apps: Schema.Array(Schema.Struct({

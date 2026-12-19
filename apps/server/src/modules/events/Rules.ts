@@ -7,10 +7,10 @@ import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { EventError } from "@envoyos/events/Events"
 import { executions, outbox, rules } from "@envoyos/events/Schema"
-import { denied } from "@envoyos/identity/Contract"
 import { list } from "@envoyos/integrations/Bindings"
 import { describe } from "@envoyos/integrations/Catalogue"
 import type { Change, Rule } from "@envoyos/protocol/Automation"
+import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -79,7 +79,7 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: string
   const apps = yield* catalogue(tx, owner)
   const source = apps.find((a) => a.id === rule.source)
   const event = source?.events.find((e) => e.name === rule.topic && e.version === rule.version)
-  if (!source || !event) return yield* denied
+  if (!source || !event) return yield* new Missing()
 
   const pins: Record<string, number> = { [source.id]: source.revision }
   const fields = new Set(["id", "revision", ...event.fields.map((field) => "event." + field)])
@@ -93,7 +93,7 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: string
     if (step._tag === "job") {
       const app = apps.find((item) => item.id === step.app)
       const job = app?.jobs.find((item) => item.name === step.job && item.version === step.version)
-      if (!app || !job) return yield* denied
+      if (!app || !job) return yield* new Missing()
 
       yield* validateMapping(job.input, step.mapping)
       pins[app.id] = app.revision
@@ -104,29 +104,29 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: string
       const binding = source.connections.find((c) =>
         c.binding === step.binding && c.revision === step.revision && c.operation === step.operation
       )
-      if (!binding) return yield* denied
+      if (!binding) return yield* new Missing()
       yield* validateMapping(binding.input, step.mapping)
     }
     if (step._tag === "scan" || step._tag === "ocr") {
       if (
         rule.topic !== "storage.object.created" || !source.grants.includes("storage.processing.run") ||
         !source.collections.includes(step.collection)
-      ) return yield* denied
+      ) return yield* new Forbidden()
       if (
         step._tag === "ocr" &&
         !["storage.objects.reserve", "storage.objects.write", "storage.objects.publish"].every((g) =>
           source.grants.includes(g)
         )
-      ) return yield* denied
+      ) return yield* new Forbidden()
       if (step._tag === "ocr" && scanned !== step.collection) return yield* new EventError({ reason: "Invalid" })
       if (step._tag === "scan") scanned = step.collection
       else fields.add(index + ".text")
     }
     if (step._tag === "generate") {
-      if (
-        !source.grants.includes("intelligence.use") || !source.roles.includes(step.role) || !fields.has(step.field) ||
-        !rule.maxCost
-      ) return yield* denied
+      if (!source.grants.includes("intelligence.use") || !source.roles.includes(step.role)) {
+        return yield* new Forbidden()
+      }
+      if (!fields.has(step.field) || !rule.maxCost) return yield* new EventError({ reason: "Invalid" })
       fields.add(index + ".text")
     }
   }
@@ -207,7 +207,7 @@ export const change = Effect.fn("Automation.change")(function*(owner: string, co
       ).where(
         and(eq(rules.owner, owner), eq(rules.id, command.id), eq(outbox.id, command.event), eq(rules.paused, false))
       )
-      if (!match) return yield* denied
+      if (!match) return yield* new Missing()
       const [started] = yield* tx.insert(executions).values({ ...match, event: command.event, created: now, due: now })
         .onConflictDoNothing().returning({ id: executions.id })
       if (!started) return yield* new EventError({ reason: "Conflict" })
@@ -225,7 +225,7 @@ export const change = Effect.fn("Automation.change")(function*(owner: string, co
         eq(rules.paused, false)
       )
     ).for("no key update")
-    if (!item) return yield* denied
+    if (!item) return yield* new Missing()
     const { run, rule } = item
     const step = rule.definition.steps[run.step]
     if (command._tag === "decide") {

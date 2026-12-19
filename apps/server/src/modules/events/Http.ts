@@ -5,36 +5,42 @@
  * @since 0.0.1
  */
 import { events } from "@envoyos/api/Events"
+import { CurrentActor } from "@envoyos/api/Security"
 import { catalogue } from "@envoyos/events/Events"
 import * as History from "@envoyos/events/History"
 import { configure, recover } from "@envoyos/events/Replay"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
-import { owner } from "../system/Access.ts"
+
+import * as Failure from "../../platform/http/Failure.ts"
 import { change, overview } from "./Rules.ts"
 
 /**
- * Mounts system-only event routes. The session transaction closes before inspecting history.
+ * Mounts system-only event routes. The session was read before the handler, so history reads run outside it.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const eventRoutes = (apps: ReadonlyArray<string>) => {
-  const authorized = owner(apps)
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(events), "events", (h) => h.handleAll({
-    rules: () => authorized(overview),
-    changeRule: ({ payload }) => authorized((actor) => change(actor, payload)),
-    list: ({ query }) => authorized(() => History.list(query)),
-    inspect: ({ params }) => authorized(() => History.inspect(params.id)),
-    deliveries: ({ params }) => authorized(() => History.deliveryHistory(params.id)),
-    attempts: ({ params }) => authorized(() => History.history(params.id)),
-    failures: () => authorized(() => History.deliveryHistory()),
-    audit: ({ query }) => authorized(() => History.decisions(query.event)),
-    subscribers: () => authorized(() => History.policies()),
-    catalogue: () => authorized(() => Effect.succeed(catalogue)),
-    configure: ({ params, payload }) => authorized((actor) => configure(params.subscriber, actor, payload)),
-    replay: ({ params, payload }) => authorized((actor) => recover(params.id, actor, payload))
-  }))
+export const eventRoutes = () => {
+  const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
+    Effect.flatMap(CurrentActor, (actor) => work(actor.id)).pipe(Failure.declare(Failure.job))
+
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(events), "events", (h) =>
+    h.handleAll({
+      rules: () => owner(overview),
+      changeRule: ({ payload }) => owner((id) => change(id, payload)),
+      list: ({ query }) => owner(() => History.list(query)),
+      inspect: ({ params }) => owner(() => History.inspect(params.id)),
+      deliveries: ({ params }) => owner(() => History.deliveryHistory(params.id)),
+      attempts: ({ params }) => owner(() => History.history(params.id)),
+      failures: () => owner(() => History.deliveryHistory()),
+      audit: ({ query }) => owner(() => History.decisions(query.event)),
+      subscribers: () => owner(() => History.policies()),
+      catalogue: () => Effect.succeed(catalogue),
+      configure: ({ params, payload }) => owner((id) => configure(params.subscriber, id, payload)),
+      replay: ({ params, payload }) => owner((id) => recover(params.id, id, payload))
+    }))
+
   return { group: events, layer }
 }

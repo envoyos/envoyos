@@ -423,6 +423,45 @@ test("owners sign in and reconnect an imported OAuth account", async () => {
   await operator.close()
 })
 
+test("an automation draft survives a failed refresh", async () => {
+  const consoleOrigin = origins.api.replace("api.", "console.")
+  const headers = { "access-control-allow-origin": consoleOrigin, "access-control-allow-credentials": "true" }
+  const inventory = {
+    apps: [{
+      id: randomUUID(),
+      name: "Journal",
+      revision: 1,
+      grants: [],
+      events: [{ name: "entry.created", resource: "entry", version: 1, fields: ["title"] }],
+      jobs: [],
+      connections: [],
+      collections: [],
+      roles: []
+    }],
+    definitions: [],
+    recent: []
+  }
+  const page = await owner.context().newPage()
+  let served = false
+
+  await page.route(origins.api + "/system/automations", (route) => {
+    if (route.request().method() !== "GET") return route.fallback()
+    if (served) return route.fulfill({ status: 503, headers, json: { _tag: "Unavailable" } })
+
+    served = true
+    return route.fulfill({ headers, json: inventory })
+  })
+  await page.goto(consoleOrigin + "/automations")
+  await page.getByRole("button", { name: "New automation" }).click()
+  const name = page.getByLabel("Name")
+  await name.fill("Draft rule")
+  await page.getByRole("button", { name: "Refresh", exact: true }).click()
+
+  await expect(page.getByRole("status").filter({ hasText: "Couldn’t refresh" })).toBeVisible()
+  await expect(name).toHaveValue("Draft rule")
+  await page.close()
+})
+
 test("owner storage and recovery invalidate previous sessions, grants and links", async ({ browser }) => {
   const request = owner.request
   await kitJourney(owner)

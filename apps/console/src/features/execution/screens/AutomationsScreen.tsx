@@ -7,7 +7,8 @@ import { type Change, Inventory, type Rule } from "@envoyos/protocol/Automation"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { HistoryIcon, PauseIcon, PlayIcon, PlusIcon, RefreshCwIcon, Workflow } from "@envoyos/ui/icons"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
@@ -25,10 +26,14 @@ export function AutomationsScreen() {
   const [editor, edit] = useState<typeof Inventory.Type.definitions[number] | "new">()
   const [error, setError] = useState("")
   const [checked, check] = useState<typeof Rule.Type>()
-  const inventory = result._tag === "Success" ? Schema.decodeUnknownOption(Inventory)(result.value[0]) : undefined
+  // A failed refresh keeps the last inventory, so an open editor keeps its draft. The shell reports the failure.
+  const inventory = Option.flatMap(
+    AsyncResult.value(result),
+    (rows) => Schema.decodeUnknownOption(Inventory)(rows[0])
+  )
 
   if (result._tag === "Initial") return <AutomationsSkeleton />
-  if (inventory?._tag !== "Some") {
+  if (Option.isNone(inventory)) {
     return (
       <div className="flex flex-wrap items-center gap-3 p-3 @min-[720px]:p-[22px]" role="alert">
         Couldn’t load automations.

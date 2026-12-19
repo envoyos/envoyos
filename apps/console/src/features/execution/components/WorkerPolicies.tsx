@@ -19,10 +19,12 @@ import {
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useForm } from "@tanstack/react-form"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { AppMark } from "@envoyos/react-host/AppLabel"
+import { RefreshFailed } from "../../../components/RefreshFailed.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -208,10 +210,11 @@ export function WorkerPolicies() {
   const { operator, view } = useScreen()
   const { result, refresh } = useQuery(operator.detail({ ...view, id: "policies" }))
   const [editing, setEditing] = useState<Policy>()
-  const rows = result._tag === "Success" ? result.value.filter(Schema.is(policy)) : []
+  const loaded = AsyncResult.value(result)
+  const rows = Option.match(loaded, { onNone: () => [], onSome: (value) => value.filter(Schema.is(policy)) })
 
   if (result._tag === "Initial") return <WorkerPoliciesSkeleton />
-  if (result._tag === "Failure") {
+  if (Option.isNone(loaded)) {
     return (
       <div
         role="alert"
@@ -227,6 +230,7 @@ export function WorkerPolicies() {
   return (
     <section className="mx-3 mt-4 rounded-lg border border-hairline @min-[720px]:mx-[22px]">
       <h2 className="px-3 py-2 text-xs font-medium text-fg-muted">Application workers</h2>
+      {result._tag === "Failure" && <RefreshFailed retry={refresh} />}
       <Skeleton id="queue-workers">
         {rows.map((item) => (
           <div key={item.app} className={workerRow}>

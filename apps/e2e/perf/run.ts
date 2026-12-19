@@ -25,6 +25,7 @@ type Trial = {
 }
 
 const [name, rounds = "30", ...requested] = process.argv.slice(2)
+if (name === "seed" || name === "session") throw Error("Choose a run name other than seed or session.")
 const cases = [
   "cold",
   "warm",

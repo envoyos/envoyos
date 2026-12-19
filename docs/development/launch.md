@@ -30,7 +30,7 @@ Use `PERF_SERVER`, `PERF_WEB` and `PERF_MAINTENANCE` at setup to select existing
 
 The optional Node preload instruments only these test containers. It checks specific source expressions in the compiled services and PostgreSQL driver. Recheck the hooks after dependency upgrades. Omit `PERF_TIMING` for an uninstrumented control. With `PERF_OUTAGE=1` at setup the export target is a closed loopback port. The default uses local history.
 
-`perf:launch` takes a unique run name, 1–100 rounds and optional scenario names. Each round uses fresh browser contexts. With `PERF_RESTART=1` the runner restarts Tide before each round, waits for readiness, then uses the same owner session. The restart itself is outside the measurements. Otherwise each round gets a distinct synthetic Tide session for the same owner. Use `PERF_INTERVAL=20000` to space round starts by at least 20 seconds on average. Avoid running repeated share tests faster than 30 redemptions per minute. Run builds in alternating order when comparing changes.
+`perf:launch` takes a unique run name, 1–100 rounds and optional scenario names. The fixture reserves `seed` and `session` for browser state. Each round uses fresh browser contexts. With `PERF_RESTART=1` the runner restarts Tide before each round, waits for readiness, then uses the same owner session. The restart itself is outside the measurements. Otherwise each round gets a distinct synthetic Tide session for the same owner. Use `PERF_INTERVAL=20000` to space round starts by at least 20 seconds on average. Avoid running repeated share tests faster than 30 redemptions per minute. Run builds in alternating order when comparing changes.
 
 ## What counts as a launch
 

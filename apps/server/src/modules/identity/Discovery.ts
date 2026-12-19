@@ -11,6 +11,7 @@ import { list } from "@envoyos/integrations/Bindings"
 import { bindings, connections } from "@envoyos/integrations/Schema"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import type { Availability } from "@envoyos/sdk/Capability"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { absurd, Config, Effect, Option, Schema } from "effect"
 
@@ -58,7 +59,7 @@ const connection = Effect.fnUntraced(function*(call: Call, app: string, owner: s
   const active = yield* list({ owner, apps: [app], fresh: false, trace: call.traceId }, app, call.tx)
   if (active.some((row) => resource === undefined || row.id === resource)) return available
   if (!resource) return missing
-  if (!Schema.is(Schema.String.check(Schema.isUUID()))(resource)) return denied
+  if (!Schema.is(Uuid)(resource)) return denied
 
   const [row] = yield* call.tx.select({ state: connections.state, policy: bindings.policy })
     .from(bindings).innerJoin(connections, eq(bindings.connection, connections.id))

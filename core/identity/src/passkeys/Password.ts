@@ -6,6 +6,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
+import { PasswordRequest } from "@envoyos/protocol/Identity"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Schema, Semaphore } from "effect"
 import { argon2, timingSafeEqual } from "node:crypto"
@@ -13,16 +14,6 @@ import { argon2, timingSafeEqual } from "node:crypto"
 import { type Actor, audit, type Call, denied } from "../Contract.ts"
 import { checkRecoveryCode, replaceCodes, resetOwner } from "./Owner.ts"
 import { challenges, owner } from "./Schema.ts"
-
-const name = Schema.String.check(Schema.isMaxLength(64), Schema.isPattern(/^[^\p{Cc}\p{Bidi_Control}]+$/u))
-const Request = Schema.Struct({
-  mode: Schema.Literals(["setup", "login", "change", "recover", "restore"]),
-  username: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/)),
-  password: Schema.String.check(Schema.isMaxLength(128)),
-  workspaceName: Schema.optionalKey(name),
-  displayName: Schema.optionalKey(name),
-  secret: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(512)))
-})
 
 /**
  * The password hasher has no free slot. Callers answer 503 and record no denial, since the password was never checked.
@@ -74,7 +65,7 @@ const fields = {
  * @since 0.0.1
  */
 export interface PasswordProof {
-  readonly request: typeof Request.Type
+  readonly request: typeof PasswordRequest.Type
   readonly before: Readonly<Pick<typeof owner.$inferSelect, keyof typeof fields>>
   readonly nonce: string
   readonly key: Buffer
@@ -91,7 +82,7 @@ export interface PasswordProof {
  * @since 0.0.1
  */
 export const provePassword = Effect.fnUntraced(function*(input: unknown, expect?: Actor["kind"]) {
-  const request = yield* Schema.decodeUnknownEffect(Request)(input).pipe(Effect.catch(() => denied))
+  const request = yield* Schema.decodeUnknownEffect(PasswordRequest)(input).pipe(Effect.catch(() => denied))
   const { mode, password } = request
   if (expect === "guest") return yield* denied
   if (/[\uD800-\uDFFF]/u.test(password) || [...password].length < 12) return yield* denied

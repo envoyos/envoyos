@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { Begin, Finish } from "@envoyos/protocol/Identity"
 import { and, eq, gt, lte } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -20,16 +21,6 @@ const installationFields = {
   bootstrap: owner.bootstrap,
   displayName: owner.displayName
 }
-
-const Begin = Schema.Struct({
-  mode: Schema.Literals(["guest", "recover", "add", "login"]),
-  secret: Schema.optionalKey(Schema.String)
-})
-
-const Finish = Schema.Struct({
-  challenge: Schema.NonEmptyString,
-  credential: Schema.Unknown
-})
 
 const freshOwner = (call: Call, id: string) => call.actor?.kind === "owner" && call.actor.id === id && call.actor.fresh
 

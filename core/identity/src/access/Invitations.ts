@@ -6,6 +6,8 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
+import { Claim, Demo } from "@envoyos/protocol/Identity"
+import { Disable, InvitationTarget, Invite } from "@envoyos/protocol/IdentityInvitations"
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -14,24 +16,6 @@ import { audit, type Call, denied } from "../Contract.ts"
 import { demoItems, guests, invitations } from "./Schema.ts"
 
 import { activate, narrow, permits, revokeWorkspaces } from "./Workspaces.ts"
-
-const Invite = Schema.Struct({
-  label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(100)),
-  app: Schema.NonEmptyString,
-  role: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
-  days: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 365 })),
-  workspace: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,47}$/))),
-  actions: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(64))),
-  redeemHours: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 168 }))
-})
-
-const Claim = Schema.Struct({ invitation: Schema.NonEmptyString.check(Schema.isMaxLength(128)) })
-const Id = Schema.Struct({ id: Schema.String.check(Schema.isUUID()) })
-const Disable = Schema.Struct({ guestId: Schema.String.check(Schema.isUUID()) })
-const Demo = Schema.Struct({
-  app: Schema.NonEmptyString,
-  message: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(256)))
-})
 
 const demoRegistered = (call: Call, app: string) => (app === "alpha" || app === "beta") && call.apps.includes(app)
 
@@ -263,7 +247,7 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
     return guest
   }
 
-  if (!Schema.is(Id)(input)) return yield* denied
+  if (!Schema.is(InvitationTarget)(input)) return yield* denied
   const match = and(owned, eq(invitations.id, input.id))
 
   if (op === "reset") {

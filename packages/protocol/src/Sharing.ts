@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Grant } from "@envoyos/sdk/Sharing"
+import { DocumentView, Grant } from "@envoyos/sdk/Sharing"
 import { Schema } from "effect"
 
 const id = Uuid
@@ -65,4 +65,131 @@ export const ShareGrant = Schema.Struct({
   actions: Schema.Array(ShareAction)
 })
 
-export { DocumentDescriptor, DocumentView } from "@envoyos/sdk/Sharing"
+export { DocumentDescriptor } from "@envoyos/sdk/Sharing"
+export { DocumentView }
+
+/**
+ * Redeems a share fragment, with the passphrase when the owner set one.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareRedeem = Schema.Struct({
+  fragment: Schema.String.check(Schema.isBetweenLength(36, 180)),
+  passphrase: ShareOptions.fields.passphrase
+})
+
+/**
+ * Checks that a redeemed share still admits the viewer, and returns the current file or document revision.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareCheck = Schema.Struct({ check: Schema.Literal(true) })
+
+/**
+ * One action on a redeemed share. `content` is the text to upload or the comment, and `revision` the document
+ * revision a comment refers to.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareRequest = Schema.Struct({
+  action: ShareAction,
+  revision: Schema.optionalKey(DocumentView.fields.revision),
+  content: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, 4096)))
+})
+
+/**
+ * A request on a redeemed share. The share session travels in the `x-share` header, never in the body.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareAccess = Schema.Union([ShareCheck, ShareRequest])
+
+/**
+ * The answer to a share request: a check, a document, a text or an upload receipt.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareAccessResult = Schema.Union([
+  Schema.Struct({
+    valid: Schema.Literal(true),
+    file: Schema.optionalKey(SharedFile),
+    revision: Schema.optionalKey(DocumentView.fields.revision)
+  }),
+  DocumentView,
+  Schema.Struct({ content: Schema.String }),
+  Schema.Struct({ id, uploaded: Schema.Literal(true) })
+])
+
+/**
+ * A new grant. `fragment` goes after `#` in the share link.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareCreated = Schema.Struct({ id, fragment: Schema.String })
+
+/**
+ * Selects one grant.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareTarget = Schema.Struct({ id })
+
+/**
+ * A revoked grant.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareRevoked = Schema.Struct({ id, revoked: Schema.Literal(true) })
+
+/**
+ * One grant as the owner sees it. Times use Unix milliseconds.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareRecord = Schema.Struct({
+  id,
+  app: Schema.String,
+  resourceId: Schema.String,
+  resourceType: ShareResource,
+  indexPublic: Schema.Boolean,
+  maxFiles: Schema.Int,
+  maxBytes: Schema.Number,
+  audience: ShareAudience,
+  guestId: Schema.NullOr(Schema.String),
+  actions: Schema.Array(ShareAction),
+  uses: Schema.Int,
+  expiresAt: Schema.Number,
+  revokedAt: Schema.NullOr(Schema.Number)
+})
+
+/**
+ * Text a viewer uploaded or a comment on a shared document.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareUploadRecord = Schema.Struct({
+  id,
+  shareId: id,
+  revision: Schema.NullOr(Schema.String),
+  content: Schema.String
+})

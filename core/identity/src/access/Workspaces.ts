@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, like, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -11,8 +12,8 @@ import { families, flows } from "../Schema.ts"
 import { guests, invitations, workspaceGrants } from "./Schema.ts"
 
 const Actions = Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(64))
-const Narrow = Schema.Struct({ id: Schema.String.check(Schema.isUUID()), actions: Actions, revision: Schema.Int })
-const Recipient = Schema.Struct({ guestId: Schema.String.check(Schema.isUUID()) })
+const Narrow = Schema.Struct({ id: Uuid, actions: Actions, revision: Schema.Int })
+const Recipient = Schema.Struct({ guestId: Uuid })
 const read = (action: string) => /\.(read|list)$/.test(action)
 
 type App = NonNullable<Call["installed"]>[number]

@@ -6,43 +6,13 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
+import { DeviceTarget, Pair, PairingCode, Poll } from "@envoyos/protocol/IdentityDevices"
 import { and, desc, eq, gt, isNotNull, isNull, lt } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomBytes, randomUUID } from "node:crypto"
 
 import { audit, type Call, denied } from "../Contract.ts"
 import { devices } from "./Schema.ts"
-
-const binding = {
-  label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(80)),
-  app: Schema.NonEmptyString
-}
-
-const Pair = Schema.Union([
-  Schema.Struct({
-    ...binding,
-    kind: Schema.Literal("terminal"),
-    app: Schema.Literal("system"),
-    actions: Schema.Tuple([Schema.Literal("inspect")]),
-    resource: Schema.optionalKey(Schema.Never)
-  }),
-  Schema.Struct({
-    ...binding,
-    kind: Schema.Literals(["device", "service", "agent"]),
-    actions: Schema.Array(Schema.Literals(["create", "read"])).check(Schema.isBetweenLength(1, 2)),
-    resource: Schema.optionalKey(Schema.String.check(Schema.isUUID()))
-  }),
-  Schema.Struct({
-    ...binding,
-    kind: Schema.Literal("worker"),
-    actions: Schema.Tuple([Schema.Literal("execute")]),
-    resource: Schema.optionalKey(Schema.Never)
-  })
-])
-
-const Code = Schema.Struct({ code: Schema.String.check(Schema.isPattern(/^[A-F0-9]{4}(-[A-F0-9]{4}){3}$/)) })
-const Poll = Schema.Struct({ poll: Schema.NonEmptyString.check(Schema.isMaxLength(128)) })
-const Identifier = Schema.Struct({ id: Schema.String.check(Schema.isUUID()) })
 
 const details = {
   id: devices.id,
@@ -137,7 +107,7 @@ export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, 
 
   if (!call.actor.fresh) return yield* denied
   if (op === "inspect" || op === "approve") {
-    if (!Schema.is(Code)(input)) return yield* denied
+    if (!Schema.is(PairingCode)(input)) return yield* denied
 
     const [request] = yield* call.tx.select(details).from(devices).where(and(
       eq(devices.codeDigest, sha256Base64Url(input.code)),
@@ -156,7 +126,7 @@ export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, 
     return request
   }
 
-  if (!Schema.is(Identifier)(input)) return yield* denied
+  if (!Schema.is(DeviceTarget)(input)) return yield* denied
   const active = and(owned, eq(devices.id, input.id), eq(devices.revoked, false))
   if (op === "rotate") {
     const token = opaqueToken()

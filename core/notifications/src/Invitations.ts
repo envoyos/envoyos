@@ -12,7 +12,8 @@ import { invitations } from "@envoyos/identity/access/Schema"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { mailbox, verificationCode } from "@envoyos/protocol/Notifications"
+import { VerifyInvite } from "@envoyos/protocol/IdentityInvitations"
+import { mailbox } from "@envoyos/protocol/Notifications"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, or } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -20,11 +21,6 @@ import { randomUUID } from "node:crypto"
 import { code } from "./Channels.ts"
 import { challenges } from "./Schema.ts"
 import { deliver } from "./Transport.ts"
-
-const request = Schema.Struct({
-  link: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)),
-  code: Schema.optionalKey(verificationCode)
-})
 
 /**
  * Registers an invitation with no usable guest digest until the mailbox challenge succeeds.
@@ -70,7 +66,7 @@ export const invite = Effect.fn("Notifications.invite")(function*(call: Call, in
  * @since 0.0.1
  */
 export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(call: Call, input: unknown) {
-  if (!Schema.is(request)(input)) return yield* denied
+  if (!Schema.is(VerifyInvite)(input)) return yield* denied
 
   const [current] = yield* call.tx.select({ challenge: challenges, grant: invitations }).from(challenges)
     .innerJoin(invitations, eq(invitations.id, challenges.invitation))

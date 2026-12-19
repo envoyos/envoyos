@@ -11,10 +11,14 @@ import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import {
   DocumentDescriptor,
   DocumentView,
-  ShareAction,
+  type ShareAction,
+  ShareCheck,
   SharedFile,
   type ShareGrant,
-  ShareOptions
+  ShareOptions,
+  ShareRedeem,
+  ShareRequest,
+  ShareTarget
 } from "@envoyos/protocol/Sharing"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
@@ -26,19 +30,10 @@ import { shares, shareSessions, shareUploads } from "./Schema.ts"
 
 const id = ShareOptions.fields.resourceId
 const decodeFile = Schema.decodeUnknownEffect(Schema.fromJsonString(SharedFile))
-const revokeInput = Schema.Struct({ id })
-const redeemInput = Schema.Struct({
-  fragment: Schema.String.check(Schema.isBetweenLength(36, 180)),
-  passphrase: ShareOptions.fields.passphrase
-})
-const accessInput = Schema.Struct({
-  session: Schema.String.check(Schema.isBetweenLength(32, 128)),
-  action: ShareAction,
-  revision: Schema.optionalKey(DocumentView.fields.revision),
-  content: Schema.optional(Schema.String.check(Schema.isBetweenLength(1, 4096)))
-})
-
-const checkInput = Schema.Struct({ session: accessInput.fields.session, check: Schema.Literal(true) })
+const revokeInput = ShareTarget
+const session = Schema.String.check(Schema.isBetweenLength(32, 128))
+const accessInput = Schema.Struct({ session, ...ShareRequest.fields })
+const checkInput = Schema.Struct({ session, ...ShareCheck.fields })
 const decodeDocument = Schema.decodeUnknownEffect(Schema.fromJsonString(DocumentView), { onExcessProperty: "error" })
 
 type Share = typeof shares.$inferSelect
@@ -218,7 +213,7 @@ const resource = Effect.fnUntraced(function*(row: Share, resolve: Resolve) {
 })
 
 const redeem = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown, resolve: Resolve) {
-  if (!Schema.is(redeemInput)(input)) return yield* denied
+  if (!Schema.is(ShareRedeem)(input)) return yield* denied
 
   const parts = input.fragment.split(".")
   const shareId = parts[0]

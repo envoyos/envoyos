@@ -841,6 +841,9 @@ importers:
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@envoyos/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk

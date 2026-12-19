@@ -73,8 +73,7 @@
     &:has(#review:not([hidden])) .access-options {
       @apply hidden!;
     }
-    & #login,
-    & #redeem label {
+    & #login {
       @apply mt-3.5;
     }
     & :is(#passkeys, #pairing-options) {
@@ -132,60 +131,8 @@
     & pre:not(:empty) {
       @apply p-4 bg-bg-2 border border-hairline rounded-md text-[0.8125rem] leading-[1.8] whitespace-pre-wrap wrap-anywhere;
     }
-    & #controls:not([hidden]) ~ #unavailable {
-      @apply hidden;
-    }
-    & #controls:has(#redeem:not([hidden]), #file:not([hidden]), #drop:not([hidden])) #shared-title {
-      @apply hidden;
-    }
-    & #shared-title {
-      @apply mb-4;
-    }
-    & #redeem p {
-      @apply text-[0.8125rem] mt-[0.6rem];
-    }
     & #codes {
       @apply text-center select-all;
-    }
-    &:has(#file:not([hidden]), #preview:not(:empty), #controls ul) {
-      @apply w-[min(50rem,_calc(100%_-_2.5rem))];
-    }
-    & #file header {
-      @apply flex gap-3 items-center flex-wrap;
-    }
-    & #name {
-      @apply min-w-0 flex-1 wrap-anywhere text-[1rem] font-[530] tracking-[-0.02em] text-left;
-    }
-    & #save {
-      @apply gap-2 ml-auto text-[0.8125rem] bg-bg-3 py-2 px-3 rounded-[0.5rem];
-    }
-    & :is(video, img, audio) {
-      @apply max-w-full max-h-[65dvh] my-8 mx-auto;
-    }
-    & #preview:not(:empty) {
-      @apply min-h-[32dvh] p-[clamp(1rem,_4vw,_3rem)] [font:inherit] leading-[1.8];
-    }
-    & #media:not(:empty) {
-      @apply text-center mt-5;
-    }
-    & #controls li {
-      @apply min-w-0 p-3.5 border-b border-hairline wrap-anywhere;
-      & a { @apply max-w-full; }
-    }
-    & #source {
-      @apply h-auto py-7 px-4 cursor-pointer border border-dashed border-border-strong bg-bg-2 text-[0.8125rem];
-    }
-    & #source::file-selector-button {
-      @apply mr-2 cursor-pointer font-[580];
-    }
-    & progress {
-      @apply w-full h-2 [appearance:none] rounded-[1rem] overflow-hidden bg-field [accent-color:var(--color-accent)];
-    }
-    & progress::-webkit-progress-bar {
-      @apply bg-field;
-    }
-    & progress::-webkit-progress-value {
-      @apply bg-accent;
     }
   }
 }

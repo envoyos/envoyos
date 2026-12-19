@@ -383,7 +383,6 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   })
 
   const auth = origins.api.replace("api.", "")
-  const share = origins.api.replace("api.", "share.")
 
   await page.goto(home + "/?preview=empty")
   await expect(page.getByRole("link", { name: /No apps installed/ })).toBeVisible()
@@ -409,11 +408,35 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   await expect(page.locator("#login")).toBeVisible()
   await expect(page.getByRole("button", { name: "Preview controls" })).toHaveCount(0)
 
+  expect(requests).toEqual([])
+})
+
+test("Share previews let recipients pause and resume a local file without sending it", async ({ page }) => {
+  const share = origins.api.replace("api.", "share.")
+  const requests: Array<string> = []
+
+  page.on("request", (request) => {
+    if (request.method() !== "GET" || /\/(identity|storage)\//.test(request.url())) requests.push(request.url())
+  })
+
   await page.goto(share + "/?preview")
   await page.getByRole("button", { name: "Open shared item" }).click()
   await expect(page).toHaveURL(share + "/?preview=file")
   await page.reload()
   await expect(page.getByText("Project notes.txt")).toBeVisible()
+
+  await page.goto(share + "/?preview=drop")
+  await page.getByLabel("File to send").setInputFiles({
+    name: "draft.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Private draft")
+  })
+  await expect(page.getByText("draft.txt")).toBeVisible()
+  await page.getByRole("button", { name: "Send file" }).click()
+  await page.getByRole("button", { name: "Pause upload" }).click()
+  await page.getByRole("button", { name: "Resume upload" }).click()
+  await expect(page.getByRole("status")).toHaveText("Preview complete. No file was sent.")
+  await expect(page.getByRole("button", { name: "Send file" })).toBeDisabled()
   expect(requests).toEqual([])
 })
 

@@ -1,4 +1,105 @@
 @import "@envoyos/ui/system.css";
-@import "@envoyos/react-host/access.css";
 
 @source "./";
+@source "../../../packages/react-host/src";
+
+@layer components {
+  .share-page {
+    & [hidden] {
+      @apply hidden!;
+    }
+
+    & > div::before {
+      content: "";
+      @apply pointer-events-none absolute inset-0 -z-10;
+      background:
+        radial-gradient(ellipse 44rem 28rem at 50% 41%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent),
+        radial-gradient(circle, color-mix(in srgb, var(--color-fg) 11%, transparent) 0.7px, transparent 0.9px) center / 18px 18px;
+      mask-image: radial-gradient(ellipse 48rem 34rem at center, black 22%, transparent 94%);
+    }
+  }
+
+  .share-title {
+    @apply text-[22px] leading-7 font-semibold tracking-[-0.035em] text-ink outline-none;
+  }
+
+  .share-card {
+    @apply max-w-lg;
+    box-shadow: 0 1px 3px #0000000a, 0 16px 56px -20px #0002, inset 0 1px #ffffff08;
+
+    &:has(#redeem:not([hidden]), #controls[hidden], #verify:not([hidden])) {
+      @apply max-w-[26rem];
+    }
+
+    &:has(#reader:not([hidden])):not(:has(#verify:not([hidden]))) {
+      @apply max-w-[44rem];
+    }
+
+    &:not(:has(#verify:not([hidden]))) #recheck,
+    &:has(#controls:not([hidden])) #unavailable,
+    &:has(#pause:not([hidden])) #drop > div:last-child,
+    &:has(#reader:not([hidden])) #upload h1,
+    &:has(#controls[hidden]) :is(#verify, #pause) {
+      @apply hidden!;
+    }
+
+    & #reader:not([hidden]) ~ #upload {
+      @apply border-t border-hairline;
+    }
+
+    & #meta:not(:empty) + #version:not(:empty) {
+      @apply border-s border-border-strong ps-2.5;
+    }
+
+    & #media:not(:empty) {
+      @apply grid place-items-center border-t border-hairline bg-bg/60 p-6 text-center text-fg-muted;
+    }
+
+    & #media :is(img, video, audio) {
+      @apply max-h-[65dvh] max-w-full rounded-lg;
+    }
+
+    & #media audio {
+      @apply w-full max-w-md;
+    }
+
+    & progress {
+      @apply h-1.5 w-full appearance-none overflow-hidden rounded-full bg-field-2 accent-accent;
+    }
+
+    & progress::-webkit-progress-bar {
+      @apply bg-field-2;
+    }
+
+    & progress::-webkit-progress-value {
+      @apply rounded-full bg-accent;
+    }
+
+    & progress::-moz-progress-bar {
+      @apply rounded-full bg-accent;
+    }
+  }
+
+  .share-notice {
+    @apply flex flex-wrap items-center gap-3 border-t border-hairline bg-bg-2/60 px-5 py-4 sm:px-7;
+
+    & p {
+      @apply flex-1 basis-24;
+    }
+
+    &:has(#message:empty):not(:has(button:not([hidden]))) {
+      @apply hidden!;
+    }
+  }
+
+  .share-notice:has(#verify:not([hidden])) {
+    @apply flex-col gap-5 border-0 bg-transparent pb-7 text-center text-balance;
+    & p {
+      @apply basis-auto;
+    }
+  }
+
+  #controls[hidden] ~ .share-notice {
+    @apply border-0 bg-transparent px-7 pt-2 pb-8 text-center text-balance text-fg-muted;
+  }
+}

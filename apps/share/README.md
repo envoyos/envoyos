@@ -13,14 +13,14 @@ Run `pnpm preview:share` at the repository root. Open the [sample link](http://l
 ## Review a recipient journey
 
 1. Open the sample link in a new tab. Check the item name and available actions before opening a preview.
-2. Switch to [upload in progress](http://localhost:4003/?preview=uploading). Check the progress label at phone width. Use the preview menu to reset the scenario.
+2. Open the [sample collection](http://localhost:4003/?preview=collection) or [choose a file](http://localhost:4003/?preview=drop). In preview, downloads use sample text. Uploads and comments stay in the browser. Try **Pause upload** and **Resume upload** at phone width.
 3. On a disposable HTTPS installation, issue a real link and open it in a separate browser profile. Verify the allowed action, revoke the grant, and retry in a fresh session.
 
 ## Resume a transfer
 
 If the server no longer recognizes a saved upload, **Discard unfinished upload** clears the local checkpoint. This does not free a server reservation immediately.
 
-Keep the tab open. Pause during transfer, then resume with the same file. Discard releases the unfinished upload. Closing a tab, clearing site storage or losing the grant can prevent resumption. Wait for **File sent** before closing the page.
+Drag one file onto the upload area or choose **browse files**. Check its name and size, then choose **Send file**. Keep the tab open. Pause during transfer, then resume with the same file. Discard releases the unfinished upload. Closing a tab, clearing site storage or losing the grant can prevent resumption. Wait for **File sent** before closing the page.
 
 If a read fails after opening a link, choose **Retry preview**. Share repeats the read with the current grant. Redeeming the original link again can use another allowance.
 

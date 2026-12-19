@@ -19,6 +19,7 @@ import * as Schema from "effect/Schema"
 
 import { bindFileDrop } from "./fileDrop.ts"
 import { mount } from "./mount.tsx"
+import { showCollection, showFileInfo, showMedia } from "./presentation.ts"
 
 let fragment = location.hash.slice(1)
 history.replaceState(null, "", "/")
@@ -48,7 +49,8 @@ const main = Effect.gen(function*() {
   const preview = document.querySelector<HTMLPreElement>("#preview")!
 
   const attachments = document.querySelector<HTMLElement>("#attachments")!
-  const title = document.querySelector<HTMLElement>("#shared-title")!
+  const reader = document.getElementById("reader")!
+  const title = document.getElementById("name")!
   const version = document.querySelector<HTMLElement>("#version")!
   const comment = document.querySelector<HTMLFormElement>("#comment")!
   const feedback = document.querySelector<HTMLTextAreaElement>("#feedback")!
@@ -211,9 +213,11 @@ const main = Effect.gen(function*() {
       signal.addEventListener("abort", () => window.clearTimeout(timer))
     }
 
-    if (!drop && !collectionId) {
-      version.hidden = false
-      version.textContent = live ? "Updates when the owner makes changes" : "Fixed version"
+    if (!drop && !collectionId && (actions.includes("preview") || actions.includes("download"))) {
+      reader.hidden = false
+      version.textContent = live ? "Updates with the owner’s edits" : "Fixed version"
+
+      if (note) title.textContent = "Shared document"
     }
 
     let revision: string | undefined
@@ -244,50 +248,29 @@ const main = Effect.gen(function*() {
       preview.textContent = ""
       retry.hidden = true
       retryPreview = undefined
-      document.querySelector<HTMLElement>("#file")!.hidden = false
-      document.querySelector<HTMLElement>("#name")!.textContent = file.name
+
       const url = "/storage/objects/" + encodeURIComponent(file.id) + "/content"
 
-      if (actions.includes("download")) {
-        const save = document.querySelector<HTMLAnchorElement>("#save")!
-        save.href = url + "?download=1"
-        save.download = file.name
-        save.hidden = false
-      }
+      showFileInfo(file, actions.includes("download") ? url + "?download=1" : undefined)
 
       if (!actions.includes("preview")) return
 
       const textLimit = identity?.defaults?.textPreviewBytes ?? 65536
-      const media = document.querySelector<HTMLElement>("#media")!
+      const media = document.getElementById("media")!
+
       media.replaceChildren()
-      const unavailable = () => {
-        if (currentFile !== file.id) return
-        media.textContent = "Preview unavailable for this file."
-      }
-      if (/^image\/(png|jpeg|gif|webp|avif)$/.test(file.mediaType)) {
-        const image = document.createElement("img")
-        image.alt = file.name
-        image.addEventListener("error", unavailable, { signal })
-        image.src = url
-        media.append(image)
-      } else if (/^(audio|video)\//.test(file.mediaType)) {
-        const player = document.createElement(file.mediaType.startsWith("audio/") ? "audio" : "video")
-        player.controls = true
-        player.addEventListener("error", unavailable, { signal })
-        player.src = url
-        media.append(player)
-      } else if (
-        file.mediaType === "text/plain" && textLimit > 0 && file.bytes <= textLimit
-      ) {
+
+      if (file.mediaType === "text/plain" && textLimit > 0 && file.bytes <= textLimit) {
         yield* loadPreview(Effect.gen(function*() {
           const text = yield* client.get(new URL(url, location.origin)).pipe(
             Effect.flatMap(authorized),
             Effect.flatMap((response) => response.text)
           )
+
           if (currentFile === file.id) preview.textContent = text
         }))
       } else {
-        unavailable()
+        showMedia(media, file, url, signal)
       }
     })
 
@@ -298,6 +281,9 @@ const main = Effect.gen(function*() {
     })
 
     if (collectionId) {
+      reader.hidden = false
+      title.textContent = "Shared collection"
+
       return yield* loadPreview(Effect.gen(function*() {
         const response = yield* client.get(new URL("/storage/collections/" + collectionId, location.origin)).pipe(
           Effect.flatMap(authorized)
@@ -305,17 +291,16 @@ const main = Effect.gen(function*() {
         const entries = yield* Schema.decodeUnknownEffect(
           Schema.Array(Schema.Struct({ id: Schema.String.check(Schema.isUUID()), name: Schema.String }))
         )(yield* response.json)
-        const list = document.createElement("ul")
-        for (const entry of entries) {
-          const item = document.createElement("li")
-          const link = document.createElement("a")
-          link.href = "/storage/objects/" + entry.id + "/content" + (actions.includes("download") ? "?download=1" : "")
-          link.textContent = entry.name
-          item.append(link)
-          list.append(item)
-        }
-        controls.append(list)
-        if (!entries.length) message.textContent = "This collection is empty."
+
+        const download = actions.includes("download")
+
+        showCollection(
+          entries.map((entry) => ({
+            name: entry.name,
+            href: "/storage/objects/" + entry.id + "/content" + (download ? "?download=1" : "")
+          })),
+          download
+        )
       }))
     }
     if (file) return yield* showFile(file)
@@ -362,7 +347,7 @@ const main = Effect.gen(function*() {
             Effect.flatMap(uploaded),
             Effect.match({
               onSuccess: () => {
-                feedback.value = ""
+                comment.reset()
                 message.textContent = "Comment sent."
               },
               onFailure: () => {
@@ -385,7 +370,7 @@ const main = Effect.gen(function*() {
         "Sending text…",
         Effect.gen(function*() {
           yield* post("access", { session, action: "upload", content: content.value }).pipe(Effect.flatMap(uploaded))
-          content.value = ""
+          upload.reset()
           message.textContent = "Text sent."
         }),
         "Couldn’t confirm delivery. Check with the owner before sending the text again."
@@ -405,8 +390,11 @@ const main = Effect.gen(function*() {
     submit(
       "Opening shared item…",
       open.pipe(Effect.tap(() => Effect.sync(() => {
-        const heading = controls.querySelector<HTMLElement>("#file:not([hidden]) h1, #drop:not([hidden]) h1")
-        if (!signal.aborted) (heading ?? title).focus()
+        if (signal.aborted) return
+
+        controls.querySelector<HTMLElement>(
+          "#reader:not([hidden]) h1, #drop:not([hidden]) h1, #upload:not([hidden]) h1"
+        )?.focus()
       }))),
       "Couldn’t open this link. Check the passphrase, sign in if invited, or ask the owner for a new link."
     )

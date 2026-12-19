@@ -41,14 +41,26 @@ export function AccessPanel(
         {title && <h1>{title}</h1>}
         {children}
       </div>
-      {(identity?.privacy || identity?.terms || identity?.support || identity?.contact) && (
-        <footer className="flex flex-wrap justify-center gap-4 px-4 pb-4 text-xs text-fg-muted [&_a:hover]:underline">
-          {identity.support && <a href={identity.support} rel="noreferrer">Support</a>}
-          {identity.contact && <a href={"mailto:" + identity.contact}>Contact</a>}
-          {identity.privacy && <a href={identity.privacy} rel="noreferrer">Privacy</a>}
-          {identity.terms && <a href={identity.terms} rel="noreferrer">Terms</a>}
-        </footer>
-      )}
+      <AccessFooter />
     </Container>
+  )
+}
+
+/**
+ * Public contact and policy links configured by the workspace owner.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
+export function AccessFooter() {
+  if (!identity?.privacy && !identity?.terms && !identity?.support && !identity?.contact) return null
+
+  return (
+    <footer className="flex flex-wrap justify-center gap-4 px-4 pb-4 text-xs text-fg-muted [&_a:hover]:underline [&_a]:focus-ring">
+      {identity.support && <a href={identity.support} rel="noreferrer">Support</a>}
+      {identity.contact && <a href={"mailto:" + identity.contact}>Contact</a>}
+      {identity.privacy && <a href={identity.privacy} rel="noreferrer">Privacy</a>}
+      {identity.terms && <a href={identity.terms} rel="noreferrer">Terms</a>}
+    </footer>
   )
 }

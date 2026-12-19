@@ -61,7 +61,7 @@ export function bindFileDrop(
               : Effect.fail(error))
         )
         discard.hidden = true
-        source.value = ""
+        form.reset()
         label.textContent = "Send file"
         transfer.hidden = true
         message.textContent = result
@@ -81,18 +81,16 @@ export function bindFileDrop(
 
     transfer.max = Math.max(1, selected.size)
 
-    const paused = Effect.callback<"paused">((resume) => {
-      const stop = () => resume(Effect.succeed("paused"))
-      pause.addEventListener("click", stop)
-      return Effect.sync(() => {
-        pause.removeEventListener("click", stop)
-        pause.hidden = true
-      })
+    const paused = Effect.callback<"paused">((resume, signal) => {
+      pause.addEventListener("click", () => resume(Effect.succeed("paused")), { once: true, signal })
     })
 
     submit(
       "Preparing upload…",
       Effect.raceFirst(sendFile(selected, options), paused).pipe(
+        Effect.ensuring(Effect.sync(() => {
+          pause.hidden = true
+        })),
         Effect.tapError(() =>
           pendingUpload(options).pipe(Effect.map((id) => {
             discard.hidden = !id
@@ -109,7 +107,7 @@ export function bindFileDrop(
             label.textContent = "Send file"
             transfer.hidden = true
             discard.hidden = true
-            source.value = ""
+            form.reset()
             message.textContent = "File sent."
           },
           onFailure: (error) => {

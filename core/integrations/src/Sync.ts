@@ -6,6 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
+import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import type { schedule } from "@envoyos/protocol/Integrations"
 import { and, eq, inArray, lte, sql } from "drizzle-orm"
@@ -128,7 +129,8 @@ export const list = Effect.fn("Sync.list")(function*(owner: string) {
 })
 
 /**
- * Requests an immediate refresh or stops a subscription, fencing work already in progress.
+ * Requests an immediate refresh or stops a subscription, fencing work already in progress. Requires a recent owner
+ * verification and records an audit entry.
  *
  * @stability unstable
  * @category operations
@@ -136,18 +138,24 @@ export const list = Effect.fn("Sync.list")(function*(owner: string) {
  */
 export const change = Effect.fn("Sync.change")(
   function*(principal: Principal, id: string, action: "refresh" | "pause") {
+    yield* fresh(principal)
+
     const db = yield* Database
-    const now = yield* Clock.currentTimeMillis
 
-    const [row] = yield* db.update(syncs).set({
-      state: action === "pause" ? "paused" : "ready",
-      due: now,
-      generation: sql`${syncs.generation}+1`
-    }).where(and(eq(syncs.owner, principal.owner), eq(syncs.id, id))).returning()
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const call = yield* context(tx, principal)
+      const [row] = yield* tx.update(syncs).set({
+        state: action === "pause" ? "paused" : "ready",
+        due: call.now,
+        generation: sql`${syncs.generation}+1`
+      }).where(and(eq(syncs.owner, principal.owner), eq(syncs.id, id))).returning()
 
-    if (!row) return yield* reject("Missing")
+      if (!row) return yield* reject("Missing")
 
-    return summary(row)
+      yield* audit(call, "sync." + action, id)
+
+      return summary(row)
+    }))
   }
 )
 

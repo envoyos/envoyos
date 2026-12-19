@@ -404,6 +404,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.deepStrictEqual([first.wait, second.wait], [60000, 120000])
         assert.include(second.row, { state: "ready", reason: "Retry", failures: 2 })
 
+        yield* Sync.change({ ...owner, fresh: false }, sync.id, "pause").pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* Sync.change(owner, sync.id, "pause")
 
         failures.tokenStatus = 429

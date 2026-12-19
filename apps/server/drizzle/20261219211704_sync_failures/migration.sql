@@ -1,0 +1,1 @@
+ALTER TABLE "integrations"."syncs" ADD COLUMN "failures" integer DEFAULT 0 NOT NULL;

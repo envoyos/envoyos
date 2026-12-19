@@ -195,7 +195,8 @@ export const executions = integrations.table(
 )
 
 /**
- * Each page belongs to an immutable binding revision. Inputs and cursors use encrypted references.
+ * Each page belongs to an immutable binding revision. Inputs and cursors use encrypted references. `failures` counts
+ * consecutive failed pages and sets the backoff.
  *
  * @stability unstable
  * @category models
@@ -216,7 +217,8 @@ export const syncs = integrations.table("syncs", {
   pages: integer().notNull().default(0),
   state: text().notNull(),
   lastSuccess: epochMillis("last_success"),
-  reason: text()
+  reason: text(),
+  failures: integer().notNull().default(0)
 }, (t) => [index("sync_due").on(t.state, t.due), uniqueIndex("sync_binding").on(t.binding, t.revision, t.operation)])
 
 /**

@@ -136,7 +136,8 @@ export const ingress = (config: ServerConfig) =>
             }
 
             return yield* Effect.gen(function*() {
-              if (!(yield* acceptsBody(request, app))) {
+              // The wallpaper route checks the session before reading its bounded binary body.
+              if (path !== "/system/wallpapers" && !(yield* acceptsBody(request, app))) {
                 return reject(413, "PayloadTooLarge")
               }
               return yield* route.pipe(

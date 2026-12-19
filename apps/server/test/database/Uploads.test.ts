@@ -31,6 +31,7 @@ import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts
 import { providerContract } from "../fixtures/Provider.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { installedStorage } from "./InstalledStorage.ts"
+import { wallpaperStorage } from "./WallpaperStorage.ts"
 
 const owner = (): Access => ({ app: "alpha", owner: randomUUID(), principal: randomUUID(), check: () => Effect.void })
 const proposal = (bytes: Uint8Array) => ({
@@ -49,6 +50,8 @@ const send = Effect.fnUntraced(function*(url: string, bytes: Uint8Array) {
 }, Effect.provide(NodeHttpClient.layerNodeHttp))
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
+  it.effect("keeps wallpaper packages private and releases their quota on removal", () => wallpaperStorage)
+
   it.effect("scopes installed transfers, follows live shares and quarantines rejected versions", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

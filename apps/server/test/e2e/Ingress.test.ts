@@ -57,6 +57,20 @@ it.effect("limits Home access to its configured origin and selected system route
   assert.strictEqual((yield* preflight("/system/home", "https://os.localhost:8443")).status, 403)
   assert.strictEqual((yield* preflight("/system/home", "https://home.os.localhost")).status, 403)
   assert.strictEqual((yield* preflight("/system/applications", origin)).status, 403)
+
+  for (const path of ["/system/wallpapers", "/system/wallpapers/remove"]) {
+    assert.strictEqual((yield* preflight(path, origin)).status, 204)
+    assert.strictEqual((yield* preflight(path, "https://console.os.localhost:8443")).status, 403)
+    assert.strictEqual((yield* client.post(path, { headers: { host, origin } })).status, 401)
+  }
+
+  const unsigned = yield* client.post("/system/wallpapers", {
+    headers: { host, origin },
+    body: HttpBody.uint8Array(new Uint8Array(65537), "application/zip")
+  })
+
+  assert.strictEqual(unsigned.status, 401)
+  assert.strictEqual((yield* preflight("/system/wallpapers/other", origin)).status, 403)
   assert.strictEqual((yield* preflight("/system/applications", "https://console.os.localhost:8443")).status, 204)
 }))
 

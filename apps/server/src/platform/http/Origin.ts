@@ -82,6 +82,10 @@ export function origins(config: ServerConfig) {
     const endpoint = endpoints.get(path.split("/")[1])
 
     if (host !== api && (!endpoint?.proxy || host !== endpoint.host)) return false
+    if (path === "/system/wallpapers" || path === "/system/wallpapers/remove") {
+      return host === api && origin === addresses.home
+    }
+
     if (origin === undefined) return true
     if (origin === "https://" + host) return true
 

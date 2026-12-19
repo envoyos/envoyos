@@ -24,6 +24,7 @@ import { notifications, pushRegistration } from "../modules/notifications/Http.t
 import { recoveryRoutes } from "../modules/recovery/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { localTransfers } from "../modules/storage/LocalTransfers.ts"
+import { wallpaperTransfers } from "../modules/storage/Wallpapers.ts"
 import { dashboardRoutes } from "../modules/system/Dashboard.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 import { installationRoutes } from "../modules/system/Installations.ts"
@@ -96,6 +97,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
       Layer.provide(HttpApiMiddleware.layerProblemDetails())
     ),
     localTransfers,
+    wallpaperTransfers(ids),
     installedRoutes(config),
     workerRoutes(config, workers),
     ...fixtures.map((a) => reads(a.id)),

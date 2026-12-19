@@ -27,6 +27,10 @@ Saved desktop preferences take precedence. Device settings can also reduce motio
 
 Daily mode rotates the bundled scenes by calendar day. Adaptive mode shows Far orbit in dark mode. See [installation](installation.md) for app names, artwork and sign-in branding.
 
+### Wallpaper storage
+
+Home keeps imported wallpapers on the device until the owner syncs them. Preview and guest sessions cannot sync. Each synced ZIP can contain up to 64 MiB and counts against the owner's `system` storage quota. Backups include these private objects. Removing a synced package frees its quota but leaves earlier backups intact.
+
 ## Console
 
 | Variable                   | Default | Values                    |

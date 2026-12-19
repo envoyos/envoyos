@@ -14,7 +14,7 @@ import { Effect, Option, Schema } from "effect"
 
 import { connections } from "../Schema.ts"
 import { endpoints, receipts } from "./Schema.ts"
-import { type Message, verifies } from "./Signature.ts"
+import { type Message, signingSecret, verifies } from "./Signature.ts"
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(relayEvent))
 
@@ -57,10 +57,15 @@ export const receive = Effect.fn("Webhooks.receive")(
       endpoint.credential,
       "webhooks",
       id,
-      (key) => Effect.succeed(verifies(message, key, signature, now))
+      (key) =>
+        signingSecret(key).pipe(
+          Effect.map((secret) => verifies(message, secret, signature, now) ? "valid" as const : "rejected" as const),
+          Effect.orElseSucceed(() => "malformed" as const)
+        )
     )
 
-    if (!valid) return yield* reject("SignatureOrTime")
+    if (valid === "malformed") return yield* reject("InvalidKey")
+    if (valid === "rejected") return yield* reject("SignatureOrTime")
 
     const content = yield* Effect.try(() => new TextDecoder("utf-8", { fatal: true }).decode(message.body)).pipe(
       Effect.option

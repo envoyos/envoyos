@@ -12,7 +12,7 @@ import { Clock, Effect, Metric, Random } from "effect"
 
 import { authorized } from "../Policy.ts"
 import { attempts, deliveries, endpoints } from "./Schema.ts"
-import { sign } from "./Signature.ts"
+import { sign, signingSecret } from "./Signature.ts"
 import { destination, type Dispatch, type Response, send } from "./Transport.ts"
 
 /**
@@ -133,7 +133,7 @@ const prepare = Effect.fnUntraced(function*(job: Claim, apps: ReadonlyArray<stri
       endpoint.credential,
       "webhooks",
       endpoint.id,
-      (key) => Effect.succeed(sign({ id: job.id, timestamp, body }, key))
+      (key) => signingSecret(key).pipe(Effect.map((secret) => sign({ id: job.id, timestamp, body }, secret)))
     )
 
     return {
@@ -246,7 +246,8 @@ export const deliver = Effect.fn("Webhooks.deliver")(
     yield* Effect.forEach(batch, (job) => Effect.gen(function*() {
       const request = yield* prepare(job, apps).pipe(Effect.catchTags({
         VaultError: () => Effect.succeed(undefined),
-        Unauthorized: () => Effect.succeed(undefined)
+        Unauthorized: () => Effect.succeed(undefined),
+        WebhookError: () => Effect.succeed(undefined)
       }))
 
       // Nothing was sent, so a stale claim is not a failed attempt.

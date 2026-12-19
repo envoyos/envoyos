@@ -4,21 +4,25 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { AIError } from "@envoyos/ai/Errors"
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { type Polling, repeatPoll } from "@envoyos/database/Polling"
 import { attemptSpan } from "@envoyos/database/TraceContext"
-import { deployment, type Principal } from "@envoyos/integrations/Authority"
+import { deployment, type IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import { and, eq, isNotNull } from "drizzle-orm"
-import { Clock, Effect, Layer, Schema } from "effect"
+import { type Cause, Clock, Effect, Layer, Schema } from "effect"
 import { Singleton } from "effect/cluster"
 import { Workflow } from "effect/workflow"
 
-import { claim, commit, join, load } from "./execution/Queue.ts"
+import { claim, commit, join, load, renew } from "./execution/Queue.ts"
 import { dispatch, expire } from "./execution/Triggers.ts"
 import { turn } from "./execution/Turn.ts"
 import { type Run, runs } from "./Schema.ts"
 import { invoke } from "./Tools.ts"
+
+/** Another generation took the run while this worker held a step. */
+class LeaseLost extends Schema.TaggedError<LeaseLost>()("LeaseLost", {}) {}
 
 const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row: Run) {
   const { definition, state } = yield* load(principal, row)
@@ -107,19 +111,31 @@ const execute = Effect.fn("Agents.execute")(function*(apps: ReadonlyArray<string
   if (!row) return
 
   const principal = { owner: row.owner, apps: yield* eligible(apps), fresh: false, trace: row.id }
-  const remaining = Math.min(row.deadline, row.due) - (yield* Clock.currentTimeMillis)
+  const remaining = row.deadline - (yield* Clock.currentTimeMillis)
 
   if (remaining <= 0) return
 
+  // A turn may outlast one lease. Renew it until the step ends, and stop as soon as another generation owns the run.
+  const heartbeat = Effect.gen(function*() {
+    if (!(yield* renew(row))) return yield* new LeaseLost()
+  }).pipe(Effect.delay("30 seconds"), Effect.forever)
+
+  const failed = (error: AIError | IntegrationError | Cause.TimeoutError) =>
+    commit(principal, row, "failure", {
+      meta: { status: "failed", reason: "reason" in error ? error.reason : error._tag }
+    })
+
+  // Only domain failures end the run. Infrastructure errors reach the worker, and a later claim re-admits the step.
   yield* advance(principal, row).pipe(
     Effect.timeout(remaining),
+    Effect.raceFirst(heartbeat),
     attemptSpan("Agents.attempt", row.originatingSpan, row.app, generation, { runId: row.id }),
-    Effect.catch((error) => commit(principal, row, "failure", {
-      meta: {
-        status: "failed",
-        reason: "reason" in error && typeof error.reason === "string" ? error.reason : error._tag
-      }
-    }))
+    Effect.catchTags({
+      AIError: failed,
+      IntegrationError: failed,
+      TimeoutError: failed,
+      LeaseLost: () => Effect.void
+    })
   )
 })
 

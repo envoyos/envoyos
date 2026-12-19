@@ -1,5 +1,6 @@
 import { assert, layer } from "@effect/vitest"
 import * as Definitions from "@envoyos/agents/Definitions"
+import { leaseMs } from "@envoyos/agents/execution/Queue"
 import { dispatch as triggers } from "@envoyos/agents/execution/Triggers"
 import * as Memory from "@envoyos/agents/library/Memory"
 import { tick as dispatch, worker } from "@envoyos/agents/Runner"
@@ -19,7 +20,7 @@ import { connections } from "@envoyos/integrations/Schema"
 import type { definition } from "@envoyos/protocol/Agents"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
-import { ConfigProvider, Effect, Layer } from "effect"
+import { Clock, ConfigProvider, Effect, Fiber, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
@@ -44,6 +45,11 @@ const appointment = { summary: "Planning", start: "2027-01-02T08:00:00Z", end: "
 const model = Effect.gen(function*() {
   const prompts: Array<string> = []
   let limited = false
+  let arrive = () => {}
+  let release = () => {}
+  const arrived = new Promise<void>((resolve) => {
+    arrive = resolve
+  })
   const server = createServer((request, response) => {
     const parts: Array<Buffer> = []
 
@@ -66,11 +72,22 @@ const model = Effect.gen(function*() {
           : { action: "answer", answer: "Done", tool: -1, arguments: "{}" }
       )
 
-      response.writeHead(200, { "content-type": "application/json" })
-      response.end(JSON.stringify({
-        choices: [{ message: { content } }],
-        usage: { prompt_tokens: 8, completion_tokens: 10 }
-      }))
+      const respond = () => {
+        response.writeHead(200, { "content-type": "application/json" })
+        response.end(JSON.stringify({
+          choices: [{ message: { content } }],
+          usage: { prompt_tokens: 8, completion_tokens: 10 }
+        }))
+      }
+
+      // A slow turn answers only when the test releases it, so the test clock decides how long it took.
+      if (prompt.includes("Slow turn")) {
+        release = respond
+        arrive()
+        return
+      }
+
+      respond()
     })
   })
 
@@ -92,7 +109,7 @@ const model = Effect.gen(function*() {
     AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
   }))
 
-  return { prompts, settings }
+  return { prompts, settings, slow: { arrived, release: () => release() } }
 })
 
 const policy: typeof definition.Type = {
@@ -110,8 +127,9 @@ const policy: typeof definition.Type = {
   retention: 60000
 }
 
-const profile = Effect.fnUntraced(function*(owner: Parameters<typeof configure>[0]) {
+const profile = Effect.fnUntraced(function*(owner: Parameters<typeof configure>[0], timeoutMs?: number) {
   yield* configure(owner, {
+    ...timeoutMs !== undefined && { timeoutMs },
     name: "private",
     model: "demo",
     provider: "ollama",
@@ -458,6 +476,96 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
         yield* Runs.inspect(owner, run.id).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
         assert.strictEqual((yield* Runs.inspect(owner, queued.id)).status, "failed")
         assert.lengthOf(prompts, 2)
+      }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
+    }))
+
+  // The two cases below advance the shared test clock, so they stay last.
+  it.effect("renews the step lease while a model turn runs past the lease", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, services } = yield* providerReceiver(callback)
+      const { settings, slow } = yield* model
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+
+        yield* profile(owner, 300000)
+
+        const agent = yield* Definitions.save(owner, { app: "alpha", definition: { ...policy, timeout: 600000 } })
+        const { id } = yield* Runs.submit(owner, "alpha", agent.id, {
+          key: randomUUID(),
+          revision: agent.revision,
+          task: "Slow turn"
+        })
+        const pass = yield* Effect.forkChild(tick(owner.apps))
+
+        yield* Effect.promise(() => slow.arrived)
+
+        // The heartbeat writes on its own fiber. Wait in real time until each renewal lands.
+        const renewed = Effect.fnUntraced(function*() {
+          const now = yield* Clock.currentTimeMillis
+
+          for (let attempt = 0; attempt < 100; attempt++) {
+            const [row] = yield* db.select({ due: runs.due }).from(runs).where(eq(runs.id, id))
+            if (row.due === now + leaseMs) return
+
+            yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 20)))
+          }
+
+          assert.fail("The step lease was not renewed")
+        })
+
+        for (let step = 0; step < 5; step++) {
+          yield* TestClock.adjust("30 seconds")
+          yield* renewed()
+        }
+
+        slow.release()
+        yield* Fiber.join(pass)
+
+        const view = yield* Runs.inspect(owner, id)
+
+        assert.strictEqual(view.status, "completed", view.reason ?? "")
+        assert.strictEqual(view.answer, "Done")
+      }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
+    }))
+
+  it.effect("re-admits a step that hit a database error instead of failing it", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, services } = yield* providerReceiver(callback)
+      const { settings } = yield* model
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+
+        yield* profile(owner)
+
+        // Expire earlier tests' results first, because expiry also reads the vault this case takes away.
+        yield* tick(owner.apps)
+
+        const agent = yield* Definitions.save(owner, {
+          app: "alpha",
+          definition: { ...policy, name: "steady", timeout: 600000 }
+        })
+        const { id } = yield* Runs.submit(owner, "alpha", agent.id, {
+          key: randomUUID(),
+          revision: agent.revision,
+          task: "Answer"
+        })
+
+        // The checkpoint lives in the credential vault, so the step cannot load it. The failure commit never reads it.
+        yield* withoutTable("core.credentials", tick(owner.apps)).pipe(Effect.ignore)
+
+        const [stalled] = yield* db.select().from(runs).where(eq(runs.id, id))
+        assert.strictEqual(stalled.status, "running")
+
+        yield* TestClock.adjust("121 seconds")
+        yield* tick(owner.apps)
+
+        const [resumed] = yield* db.select().from(runs).where(eq(runs.id, id))
+        assert.strictEqual(resumed.status, "completed", resumed.reason ?? "")
+        assert.isAbove(resumed.generation, stalled.generation)
       }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
     }))
 })

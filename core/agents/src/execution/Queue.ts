@@ -15,6 +15,15 @@ import { type Run, runs, steps } from "../Schema.ts"
 import { type Checkpoint, encode, policy, progress, read } from "../State.ts"
 
 /**
+ * How long one claim owns a step, in milliseconds. A worker renews it while the step runs.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const leaseMs = 120_000
+
+/**
  * Claim no more work than the runner can start. Another runner may recover expired leases.
  *
  * @stability unstable
@@ -46,7 +55,7 @@ export const claim = Effect.fnUntraced(function*(batchSize: number) {
 
     return yield* tx.update(runs).set({
       status: "running",
-      due: now + 120000,
+      due: now + leaseMs,
       generation: sql`${runs.generation}+1`,
       updated: now
     }).where(inArray(runs.id, rows.map((row) => row.id))).returning()
@@ -54,6 +63,24 @@ export const claim = Effect.fnUntraced(function*(batchSize: number) {
 })
 
 const leased = (row: Run) => and(eq(runs.id, row.id), eq(runs.generation, row.generation), eq(runs.status, "running"))
+
+/**
+ * Extend the lease of a running step, capped at the run deadline. Returns false when another generation or a
+ * cancellation took the run, so the worker must stop.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const renew = Effect.fnUntraced(function*(row: Run) {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  const renewed = yield* db.update(runs).set({ due: Math.min(row.deadline, now + leaseMs) })
+    .where(leased(row))
+    .returning({ id: runs.id })
+
+  return renewed.length > 0
+})
 
 /**
  * Recheck cancellation, revocation, time and generation immediately before dispatch.

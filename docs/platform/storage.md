@@ -16,7 +16,7 @@ Moves cover managed app files across the installation. Native product keys and w
 
 ## Try it locally
 
-Run `pnpm dev`, [enroll the owner](identity.md), sign in to Alpha and open `/?uploads` on Alpha. Choose a file and start the upload. Pause, reload, select the same file and resume. This is a test surface. The reusable client is `@envoyos/client/Uploads`.
+Run `pnpm dev`, [enroll the owner](identity.md), sign in to Alpha and open `/?uploads` on Alpha. Choose a file and start the upload. Pause, reload, select the same file and resume. This is a test surface. The reusable client is `@envoyos/client/Uploads`. When a saved reservation is gone or has ended, the client forgets it and starts a new one.
 
 SeaweedFS keeps the local bucket in a Docker volume. The local locations `primary` and `archive` use different prefixes in that bucket. Neither is a backup. The HTTPS storage host accepts signed requests from the configured origins. A plain visit returns 403.
 

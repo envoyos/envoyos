@@ -177,28 +177,30 @@ export const forgetUpload = (options: UploadOptions, id: string) =>
     if (localStorage.getItem(key) === id) localStorage.removeItem(key)
   })
 
-/**
- * Uploads and verifies a file. Use a separate slot for each transfer. Interrupt the fiber to pause and reuse the same file and slot to resume.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const upload = Effect.fnUntraced(function*(file: File, options: UploadOptions, destination: Destination = {}) {
-  options.onProgress?.({ phase: "hashing", transferred: 0, verified: 0 })
-  const digest = yield* checksum(file)
-  const saved = yield* pendingUpload(options)
+// The server no longer holds this reservation for the caller: it is missing, foreign or already terminal.
+const gone = (error: UploadError) =>
+  error.reason === "response" &&
+  (error.status === 401 || error.status === 404 || error.status === 410 ||
+    (error.status === 409 && error.code === "Conflict"))
 
-  const session = yield* (saved
-    ? command(options, uploadAttempt, "/" + encodeURIComponent(saved))
-    : command(options, uploadAttempt, "", {
-      ...destination,
-      key: crypto.randomUUID(),
-      name: file.name,
-      mediaType: file.type || "application/octet-stream",
-      bytes: file.size,
-      sha256: digest
-    })).pipe(retry())
+const transfer = Effect.fnUntraced(function*(
+  file: File,
+  options: UploadOptions,
+  digest: string,
+  reserve: () => Effect.Effect<typeof uploadAttempt.Type, UploadError>
+) {
+  const saved = yield* pendingUpload(options)
+  const resumed = saved
+    ? yield* command(options, uploadAttempt, "/" + encodeURIComponent(saved)).pipe(
+      retry(),
+      Effect.catchIf(gone, () => Effect.succeed(undefined))
+    )
+    : undefined
+  const stale = saved !== null &&
+    (resumed === undefined || (resumed.state !== "pending" && resumed.state !== "completed"))
+  if (stale) yield* forgetUpload(options, saved)
+
+  const session = resumed && !stale ? resumed : yield* reserve()
 
   if (session.sha256 !== digest || session.bytes !== file.size) {
     return yield* new UploadError({ reason: "mismatch" })
@@ -250,11 +252,49 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
   })
 
   report("verifying")
-  const result = yield* command(options, completed, path + "/complete", {}).pipe(retry())
+  const result = yield* command(options, completed, path + "/complete", {}).pipe(
+    retry(),
+    Effect.catchIf(gone, () => Effect.succeed("gone" as const))
+  )
 
   yield* forgetUpload(options, id)
+  if (result === "gone") return result
+
   report("complete")
   return result
+})
+
+/**
+ * Uploads and verifies a file. Use a separate slot for each transfer. Interrupt the fiber to pause and reuse the same
+ * file and slot to resume. A saved reservation that is gone or has ended is forgotten, and the upload starts a new
+ * reservation once.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const upload = Effect.fnUntraced(function*(file: File, options: UploadOptions, destination: Destination = {}) {
+  options.onProgress?.({ phase: "hashing", transferred: 0, verified: 0 })
+  const digest = yield* checksum(file)
+
+  // Each reservation gets its own key, which stays the same across the retries of that request.
+  const reserve = () =>
+    command(options, uploadAttempt, "", {
+      ...destination,
+      key: crypto.randomUUID(),
+      name: file.name,
+      mediaType: file.type || "application/octet-stream",
+      bytes: file.size,
+      sha256: digest
+    }).pipe(retry())
+
+  const first = yield* transfer(file, options, digest, reserve)
+  if (first !== "gone") return first
+
+  const second = yield* transfer(file, options, digest, reserve)
+  if (second === "gone") return yield* new UploadError({ reason: "expired" })
+
+  return second
 })
 
 /**

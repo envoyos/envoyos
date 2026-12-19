@@ -1,9 +1,15 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { hostsFor, problem, recordsFor } from "@envoyos/protocol/Domains"
-import { Effect } from "effect"
+import { expectFailure } from "@envoyos/testing/Failures"
+import { ConfigProvider, Effect, FileSystem } from "effect"
+import { randomUUID } from "node:crypto"
+import process from "node:process"
 
+import type { OperatorHost } from "../host/AppOperator.ts"
 import { addressIssue, type DnsEdit, reconcileDns, reviewDns } from "../host/DomainDns.ts"
 import { listener } from "../host/DomainProxy.ts"
+import { runDomain } from "../host/Domains.ts"
 
 const before = {
   domain: "workspace.localhost",
@@ -84,3 +90,49 @@ it.effect("never writes before approval and leaves changed or unrelated DNS reco
     const denial = { ...client, read: () => Effect.fail("denied") }
     assert.strictEqual(yield* Effect.flip(reviewDns(denial, next, [])), "denied")
   }))
+
+it.effect("stores the domain journal as private JSON without a key beside it", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const directory = "research/scratchpad"
+    const cwd = process.cwd()
+
+    yield* fs.makeDirectory(directory, { recursive: true })
+    const root = yield* fs.makeTempDirectoryScoped({ directory, prefix: "domains-" })
+    yield* Effect.acquireRelease(Effect.sync(() => process.chdir(root)), () => Effect.sync(() => process.chdir(cwd)))
+
+    const unexpected = Effect.die("Unexpected host call")
+    const host: OperatorHost = {
+      project: "os-0123456789abcdef",
+      domain: "workspace.localhost",
+      issuer: "https://api.workspace.localhost",
+      managed: true,
+      server: "",
+      backup: unexpected,
+      https: unexpected,
+      edge: unexpected,
+      postgres: unexpected,
+      request: () => Effect.succeed([])
+    }
+
+    // The move fails later at the DNS check. The journal is already written by then.
+    yield* runDomain(host, "owner", {
+      action: "domain",
+      step: "stage",
+      operation: randomUUID(),
+      current: hostsFor(before)[0],
+      address: { ...next, domain: "os.invalid.example.org" },
+      labels: []
+    }).pipe(expectFailure(/^Waiting for DNS for [a-z]+\.os\.invalid\.example\.org\. /))
+
+    const journal = yield* fs.stat("domain.pending")
+    assert.strictEqual(journal.mode & 0o777, 0o600)
+    assert.strictEqual(JSON.parse(yield* fs.readFileString("domain.pending")).status.address.target, next.target)
+    assert.isFalse(yield* fs.exists("domain.key"))
+  }).pipe(
+    Effect.scoped,
+    Effect.provide([
+      NodeServices.layer,
+      ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_DOMAIN: "workspace.localhost" }))
+    ])
+  ))

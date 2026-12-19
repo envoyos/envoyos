@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { seal, unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
 import {
   domainName,
@@ -20,13 +19,13 @@ import { docker, type OperatorHost } from "./AppOperator.ts"
 import { checkDns, cloudflare, DnsEdit, reconcileDns, reviewDns } from "./DomainDns.ts"
 import { certificates, renderRoutes, startConnector, stopConnector } from "./DomainProxy.ts"
 import { AppRoute, discardTrial, inventory, oldKeys, projectDomain, retire, switchRoutes } from "./DomainSwitch.ts"
-import { write, writeText } from "./Installation.ts"
+import { write } from "./Installation.ts"
 import { proveRoutes } from "./RouteProof.ts"
 import { currentAddress } from "./Setup.ts"
 
+// The journal holds provider tokens. File mode is the protection; the recovery kit is encrypted.
 const pending = "domain.pending"
 const latest = "domain.latest"
-const keyPath = "domain.key"
 const journal = Schema.Struct({
   status: DomainStatus,
   apps: Schema.Array(AppRoute),
@@ -38,19 +37,10 @@ const journal = Schema.Struct({
 })
 type Journal = typeof journal.Type
 
-const key = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(keyPath))) yield* writeText(keyPath, secretHex())
-  return yield* fs.readFileString(keyPath)
-})
-
 const read = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   if (!(yield* fs.exists(pending))) return
-  const encrypted = yield* fs.readFileString(pending)
-  const secret = yield* key
-  const text = yield* Effect.try(() => unseal(secret, encrypted))
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(journal))(text)
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(journal))(yield* fs.readFileString(pending))
 })
 
 /** @internal */
@@ -65,7 +55,7 @@ export const domainStatus = Effect.gen(function*() {
 
 const save = Effect.fnUntraced(function*(entry: Journal, update: Partial<DomainStatus> = {}) {
   const next = { ...entry, status: { ...entry.status, ...update, revision: entry.status.revision + 1 } }
-  yield* writeText(pending, seal(yield* key, JSON.stringify(next)))
+  yield* write(pending, next, 0o600)
   return next
 })
 

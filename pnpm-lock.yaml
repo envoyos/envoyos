@@ -1308,6 +1308,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
 
   packages/react:
     dependencies:
@@ -3862,6 +3865,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   framer-motion@15.0.1:
     resolution: {integrity: sha512-lYgjjb9z1kC9HqPf7XXNn8P2XMwONFHOVDR9leT8pFxMi5D2Lu0mGpe2FH8GAz+7vS35zS8GS+IK/+/QOoDcQA==}
@@ -6690,6 +6696,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.4: {}
 
   framer-motion@15.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:

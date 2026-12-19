@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@envoyos/sdk": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "fflate": "0.8.4"
   }
 }

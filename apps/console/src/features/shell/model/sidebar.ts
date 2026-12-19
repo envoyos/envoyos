@@ -22,7 +22,6 @@ export function pageInfo(page: Page) {
 /** @internal */
 export const workspaceLinks = [
   ["settings", "General", Icons.SettingsIcon],
-  ["appearance", "Appearance", Icons.PaletteIcon],
   ["domains", "Domains", Icons.GlobeIcon],
   pageInfo("notifications")
 ] as const
@@ -58,12 +57,12 @@ export function workspaceArea(page: Page, params: URLSearchParams) {
   if (page !== "settings") return page
   const area = params.get("area")
   if (area === "delivery") return "notifications"
-  return area === "appearance" || area === "domains" ? area : page
+  return area === "domains" ? area : page
 }
 
 /** @internal */
 export function destination(key: string, href: (page: Page) => string) {
-  if (key === "appearance" || key === "domains") return href("settings") + "&area=" + key
+  if (key === "domains") return href("settings") + "&area=" + key
   return href(pages.find(([id]) => id === key)![0])
 }
 

@@ -24,7 +24,7 @@ export interface View {
   readonly since: "5m" | "15m" | "1h" | "6h" | "24h"
   readonly id: string
   readonly before: string
-  readonly area?: "appearance" | "domains" | "delivery"
+  readonly area?: "domains" | "delivery"
   readonly inbox?: "unread" | "count" | "alerts"
   readonly journalGeneration?: number
   readonly trace?: string

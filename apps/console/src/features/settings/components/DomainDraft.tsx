@@ -1,0 +1,233 @@
+/**
+ * Review proposed DNS records before collecting provider credentials.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { type Address, type DomainRequest, hostsFor, problem, recordsFor } from "@envoyos/protocol/Domains"
+import { Button } from "@envoyos/ui/button"
+import { Checkbox } from "@envoyos/ui/checkbox"
+import { Input } from "@envoyos/ui/input"
+import { NativeSelect } from "@envoyos/ui/native-select"
+import { useState } from "react"
+
+import { useScreen } from "../../../hooks/useScreen.ts"
+import type { DomainHost } from "../model/domain.ts"
+
+/** @internal */
+export function Records({ address, labels }: { address: Address; labels: ReadonlyArray<string> }) {
+  const names = hostsFor(address, labels)
+  return (
+    <div className="grid gap-2 text-xs">
+      <h4 className="font-medium text-ink">DNS records</h4>
+      <div className="overflow-x-auto rounded-lg border border-hairline">
+        <table className="w-full text-left">
+          <thead className="text-fg-muted">
+            <tr>
+              <th className="p-2">Name</th>
+              <th>Type</th>
+              <th>Target</th>
+            </tr>
+          </thead>
+          <tbody>
+            {recordsFor(address, labels).map((record) => (
+              <tr key={record.name} className="border-t border-hairline">
+                <td className="p-2">{record.name}</td>
+                <td className="pr-3">{record.type}</td>
+                <td className="pr-2">{record.content}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="break-words">
+        HTTPS is required for {names.join(", ")}
+        {address.wildcard ? " and a random wildcard name" : ""}.
+      </p>
+      {address.transport === "managed" ?
+        <p>Allow inbound TCP on 80 and 443. EnvoyOS requests and renews certificates.</p> :
+        (
+          <p>
+            Forward these names to{" "}
+            {address.transport === "tunnel" ? "http://edge:8080" : "the EnvoyOS edge on port 8080"}{" "}
+            and preserve the Host header. Check automatic certificate renewal at your provider.
+          </p>
+        )}
+      <div className="grid gap-1">
+        <span className="font-medium">Google OAuth callback</span>
+        <code className="select-all wrap-anywhere">https://api.{address.domain}/integrations/google/callback</code>
+      </div>
+      <p>Add the callback before switching. Update webhook URLs, MCP clients and app bookmarks after confirmation.</p>
+    </div>
+  )
+}
+
+/** @internal */
+export function DomainDraft(
+  { host, busy, submit }: {
+    host: DomainHost
+    busy: boolean
+    submit: (request: DomainRequest, automatic: boolean) => void
+  }
+) {
+  const { operator } = useScreen()
+  const preview = operator.preview
+
+  const [domain, setDomain] = useState("")
+  const [subdomain, setSubdomain] = useState(false)
+  const [wildcard, setWildcard] = useState(false)
+  const [automatic, setAutomatic] = useState(false)
+  const [target, setTarget] = useState("")
+  const [bind, setBind] = useState("")
+  const [transport, setTransport] = useState<Address["transport"]>(
+    host.setup?.method === "portable" ? "managed" : "proxy"
+  )
+  const [review, setReview] = useState(false)
+
+  const current = host.setup!.hosts[0]!
+  const before = {
+    domain: host.domain,
+    subdomain: current !== host.domain,
+    wildcard: host.setup?.routing === "wildcard",
+    target: "existing",
+    transport
+  }
+
+  const address = {
+    domain: domain.trim().toLowerCase(),
+    target: target.trim().toLowerCase(),
+    transport,
+    subdomain,
+    wildcard,
+    ...(transport === "managed" && bind ? { bind: bind.trim() } : {})
+  }
+
+  const labels = host.managed.map((app) => new URL(app.origin).hostname.split(".")[0]!)
+  const issue = problem(before, address, labels)
+  const cloudflare = automatic && address.domain !== before.domain
+
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (issue || busy) return
+        if (!review) return setReview(true)
+        const form = new FormData(event.currentTarget)
+        const value = (key: string) => String(form.get(key) ?? "").trim()
+        submit({
+          action: "domain",
+          step: "stage",
+          operation: crypto.randomUUID(),
+          address,
+          current,
+          labels,
+          ...(!preview && cloudflare ? { cloudflare: { zone: value("zone"), token: value("token") } } : {}),
+          ...(!preview && transport === "tunnel" ? { connector: value("connector") } : {})
+        }, cloudflare)
+        event.currentTarget.reset()
+        setReview(false)
+      }}
+    >
+      {!review ?
+        (
+          <>
+            <label className="grid gap-1">
+              Domain<Input
+                required
+                placeholder="example.com"
+                value={domain}
+                onChange={(e) => setDomain(e.target.value)}
+              />
+            </label>
+            <label className="flex items-center gap-2">
+              <Checkbox checked={subdomain} onCheckedChange={(checked) => setSubdomain(checked === true)} />{" "}
+              Use home.{domain || "example.com"} instead of the root
+            </label>
+            <label className="grid gap-1">
+              Connection
+              <NativeSelect
+                value={transport}
+                onChange={(event) => {
+                  const value = event.target.value as Address["transport"]
+                  setTransport(value)
+                  if (value === "managed") {
+                    setWildcard(false)
+                  }
+                }}
+              >
+                {host.setup?.method === "portable" && <option value="managed">Managed HTTPS</option>}
+                <option value="proxy">Existing HTTPS proxy</option>
+                <option value="tunnel">Cloudflare Tunnel</option>
+              </NativeSelect>
+            </label>
+            <label className="grid gap-1">
+              {transport === "tunnel" ? "Tunnel DNS target" : "DNS target"}
+              <Input
+                required
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+                placeholder={transport === "tunnel" ? "UUID.cfargotunnel.com" : "Server IP or proxy hostname"}
+              />
+            </label>
+            {transport === "managed" && (
+              <label className="grid gap-1">
+                Server IPv4 if different from the DNS target
+                <Input value={bind} onChange={(e) => setBind(e.target.value)} placeholder="Same as DNS target" />
+              </label>
+            )}
+            {transport !== "managed" && (
+              <label className="flex items-center gap-2">
+                <Checkbox checked={wildcard} onCheckedChange={(checked) => setWildcard(checked === true)} />{" "}
+                Use a wildcard record and certificate
+              </label>
+            )}
+            {address.domain !== before.domain && (
+              <label className="flex items-center gap-2">
+                <Checkbox checked={automatic} onCheckedChange={(checked) => setAutomatic(checked === true)} />{" "}
+                Manage DNS with Cloudflare
+              </label>
+            )}
+            {domain && target && issue && <p role="alert" className="text-warning-fg">{issue}</p>}
+            <Button type="submit" disabled={!!issue || busy}>Review addresses</Button>
+          </>
+        ) :
+        (
+          <>
+            <Records address={address} labels={labels} />
+            {!preview && cloudflare && (
+              <>
+                <p>
+                  Use a token with DNS Edit for this zone only. You’ll review any changes before EnvoyOS writes them.
+                </p>
+                <label>
+                  Zone ID<Input name="zone" required pattern="[a-f0-9]{32}" />
+                </label>
+                <label>
+                  DNS token<Input type="password" name="token" autoComplete="off" required />
+                </label>
+              </>
+            )}
+            {!preview && transport === "tunnel" && (
+              <label>
+                Connector token for your remotely managed tunnel<Input
+                  type="password"
+                  name="connector"
+                  required
+                  autoComplete="off"
+                />
+              </label>
+            )}
+            <p>
+              You can return to Settings during verification. The move expires after 24 hours.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" onClick={() => setReview(false)}>Back</Button>
+              <Button type="submit" disabled={busy || !!issue}>
+                {cloudflare ? "Preview DNS changes" : "Start verification"}
+              </Button>
+            </div>
+          </>
+        )}
+    </form>
+  )
+}

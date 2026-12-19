@@ -21,6 +21,7 @@ import type {
   toolPackages,
   toolSchema
 } from "../features/connections/atoms/connections.ts"
+import type { DomainPreview } from "../features/settings/model/domain.ts"
 import type { Change } from "./actions.ts"
 import type { Entry, View } from "./records.ts"
 import { listView, unreadView } from "./view.ts"
@@ -36,6 +37,7 @@ interface Source {
     registrations: typeof registrations
   }
   settingsPreview?: {
+    domain: DomainPreview
     current: typeof HostProviders.Type
     apply: (request: typeof ConfigurationRequest.Type) => typeof HostProviders.Type | undefined
   }

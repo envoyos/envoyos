@@ -186,7 +186,7 @@ export function Navigation(
               <div className="divide-y divide-hairline">
                 {destinations.map(({ name, links }) => (
                   <section key={name} className="py-3 first:pt-0">
-                    {(settings || name === "Favorites") && (
+                    {((settings && name !== "Workspace") || name === "Favorites") && (
                       <h2 className="px-2 pb-1.5 text-xs font-medium text-fg-muted">{name}</h2>
                     )}
                     {links.map(link)}

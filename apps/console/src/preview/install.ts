@@ -248,7 +248,7 @@ export function preview(scenario: string) {
         }
         return []
       }).pipe(delay),
-    settingsPreview: previewHostSettings(),
+    settingsPreview: previewHostSettings(empty ? [] : fixtures.applications),
     toolPreview: tools,
     write: (action) => (input, get) =>
       (tools.change(action, input.row, input.value, get) ?? actions(action)(input)).pipe(

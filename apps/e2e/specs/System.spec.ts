@@ -1246,8 +1246,10 @@ test("Console repairs the exact blocked restore even when the app inventory is m
   expect(requests).toEqual([{ ...target, action: "repairRestore", confirm: "tide" }])
 })
 
-test("host settings review and restore distinguish live changes and server restarts", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/settings?preview=workspace")
+test("host settings review and restore distinguish live changes and server restarts", async ({ page, baseURL }) => {
+  const origin = baseURL ?? origins.api.replace("api.", "console.")
+
+  await page.goto(origin + "/settings?preview=workspace")
   const refresh = page.getByRole("spinbutton", { name: /Host refresh interval/ })
   await refresh.fill("75")
   await page.getByRole("button", { name: "Review changes" }).press("Enter")
@@ -1266,6 +1268,23 @@ test("host settings review and restore distinguish live changes and server resta
   await expect(page.getByText("Preview revision 3")).toBeVisible()
   await expect(mcp).toHaveValue("120")
   await expect(refresh).toHaveValue("75")
+
+  await page.getByRole("link", { name: "Manage domains" }).click()
+  await page.getByRole("button", { name: "Change domain" }).click()
+  await page.getByPlaceholder("example.com").fill("house.example.org")
+  await page.getByLabel("DNS target", { exact: true }).fill("192.0.2.8")
+  await page.getByRole("button", { name: "Review addresses" }).click()
+
+  await expect(page.getByRole("row").filter({ hasText: "drive.house.example.org" })).toContainText("192.0.2.8")
+
+  await page.getByRole("button", { name: "Start verification" }).click()
+  await page.getByRole("button", { name: "Check again" }).click()
+  await page.getByRole("button", { name: "Check again" }).click()
+  await page.getByRole("button", { name: "Open new Home" }).click()
+  await page.getByRole("button", { name: "Confirm new address" }).click()
+
+  await expect(page.getByRole("button", { name: "Copy console.house.example.org" })).toBeVisible()
+  expect(new URL(page.url()).origin).toBe(origin)
 })
 
 test("Console saves reviewed tool calls and pauses a workflow without live requests", async ({ page, baseURL }) => {

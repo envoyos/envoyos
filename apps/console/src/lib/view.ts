@@ -74,7 +74,7 @@ export function parseRoute(current: string, page: Page) {
   const area = params.get("area")
   const folder = params.get("folder")
   const view: View = {
-    ...(page === "settings" && (area === "appearance" || area === "domains" || area === "delivery") ? { area } : {}),
+    ...(page === "settings" && (area === "domains" || area === "delivery") ? { area } : {}),
     ...(page === "inbox" && (folder === "unread" || folder === "alerts") ? { inbox: folder } : {}),
     page,
     id: collectionOnly.has(page) ? "" : id,

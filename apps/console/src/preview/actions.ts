@@ -1,13 +1,20 @@
+/**
+ * Apply simulated Console actions to the current preview.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { configure } from "@envoyos/protocol/Agents"
 import { configurationPlan, type ConfigurationRequest } from "@envoyos/protocol/HostProviders"
 import { installation, releaseAction } from "@envoyos/protocol/Installation"
 import { workerStatus } from "@envoyos/protocol/Workflows"
 import { Effect, Schema } from "effect"
+
 import { samePolicy } from "../features/intelligence/model/spend.ts"
 import type { Change } from "../lib/actions.ts"
 import type { Entry } from "../lib/records.ts"
 import { rehearse } from "./world/automations.ts"
 import type { createWorld } from "./world/console.ts"
+import { domainPreview } from "./world/domains.ts"
 import { hostDefaults, previewInstallationAction } from "./world/installed.ts"
 
 /**
@@ -301,7 +308,22 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
     }
     if (action === "testModel") return { report: [{ success: true, cost: 0 }] }
     if (action === "checkTelegram") return { state: "unconfigured", checkedAt: Date.now() }
-    if (action === "testNotification") return { id: crypto.randomUUID() }
+
+    if (action === "testNotification") {
+      const id = crypto.randomUUID()
+
+      fixtures.inbox.unshift({
+        id,
+        title: "Test notification",
+        summary: "This sample stayed in your preview inbox.",
+        app: "system",
+        status: "Unread",
+        updated: Date.now()
+      })
+
+      return { id }
+    }
+
     if (action === "inviteTelegram") return { preview: true }
     if (action === "consentMcp") {
       if (row.deny) return { preview: true }
@@ -390,9 +412,10 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
 }
 
 /** @internal */
-export function previewHostSettings() {
+export function previewHostSettings(apps: ReadonlyArray<Entry>) {
   let previous = hostDefaults
   return {
+    domain: domainPreview(apps),
     current: hostDefaults,
     apply({ edit, operation }: typeof ConfigurationRequest.Type) {
       const proposal = configurationPlan(this.current, edit)

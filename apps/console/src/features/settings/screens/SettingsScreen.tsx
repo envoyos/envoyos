@@ -1,11 +1,17 @@
+/**
+ * Workspace settings, addresses and delivery rules.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { rule } from "@envoyos/protocol/Notifications"
+import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
-import { ChevronRightIcon } from "@envoyos/ui/icons"
+import { BellIcon, ChevronRightIcon, PlugIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import { ThemeSwitch } from "@envoyos/ui/theme"
 import { Schema } from "effect"
 import { useState } from "react"
+
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, humanize } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
@@ -14,43 +20,57 @@ import { HostSettings } from "../components/HostSettings.tsx"
 
 /** @stability unstable */
 export function SettingsScreen() {
-  const { view, href } = useScreen()
+  const { view, href, operator } = useScreen()
+
   if (view.area === "delivery") return <DeliveryRules />
 
+  const home = operator.settingsPreview?.domain.host.setup?.hosts[0] ??
+    new URL(identity?.origins.home ?? location.origin).hostname
+  const links = [
+    ["Delivery rules", "Channels and quiet hours", BellIcon, href("settings") + "&area=delivery"],
+    ["Connected services", "Providers and usage limits", PlugIcon, href("services")]
+  ] as const
+
   return (
-    <section className="mx-auto grid max-w-3xl gap-3 p-3 @min-[720px]:px-[22px] @min-[720px]:py-5">
-      {view.area === "appearance" ?
+    <section className="mx-auto grid max-w-[1040px] gap-6 px-4 pt-6 pb-20 @min-[720px]:px-8 @min-[720px]:pt-9">
+      {view.area === "domains" ?
+        <HostSettings /> :
         (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline p-4">
-            <h2 className="font-medium text-ink">Console theme</h2>
-            <ThemeSwitch labels />
-          </div>
-        ) :
-        (
-          <>
+          <div className="grid items-start gap-6 @min-[860px]:grid-cols-[minmax(0,1fr)_17rem]">
             <HostSettings />
-            {!view.area && (
-              <nav
-                aria-label="Workspace settings"
-                className="grid divide-y divide-hairline rounded-lg border border-hairline text-sm"
-              >
-                {[
-                  ["Domains", href("settings") + "&area=domains"],
-                  ["Delivery rules", href("settings") + "&area=delivery"],
-                  ["Connected services", href("services")]
-                ].map(([label, url]) => (
+            <nav aria-label="Workspace settings" className="grid gap-3">
+              <div className="divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-panel/40">
+                <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+                  <span className="mb-1 grid size-14 place-items-center rounded-2xl border border-hairline bg-panel shadow-sm">
+                    <IdentityMark app="home" size={34} />
+                  </span>
+                  <h2 className="text-base font-medium text-ink wrap-anywhere">{identity?.name ?? "EnvoyOS"}</h2>
+                  <code className="text-xs text-fg-muted wrap-anywhere">{home}</code>
                   <a
-                    className="focus-ring flex items-center justify-between px-4 py-3 transition-colors duration-150 hover:bg-hover"
+                    className="focus-ring mt-1 flex items-center gap-1 text-xs text-accent hover:underline"
+                    href={href("settings") + "&area=domains"}
+                  >
+                    Manage domains <ChevronRightIcon size={13} />
+                  </a>
+                </div>
+                {links.map(([label, description, Icon, url]) => (
+                  <a
+                    className="focus-ring flex items-center gap-3 px-4 py-4 hover:bg-hover"
+                    aria-label={label}
                     key={url}
                     href={url}
                   >
-                    {label}
+                    <Icon size={17} className="shrink-0 text-fg-muted" />
+                    <span className="grid flex-1 gap-0.5 font-medium">
+                      {label}
+                      <span className="text-xs font-normal text-fg-muted">{description}</span>
+                    </span>
                     <ChevronRightIcon size={14} className="text-icon-muted" />
                   </a>
                 ))}
-              </nav>
-            )}
-          </>
+              </div>
+            </nav>
+          </div>
         )}
     </section>
   )

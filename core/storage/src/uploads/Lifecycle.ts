@@ -6,7 +6,8 @@
  */
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
+import { Forbidden, Missing } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -14,17 +15,18 @@ import { type Access, event, UploadError } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
 import { type Upload, uploads } from "./Schema.ts"
 
-const identifier = Schema.is(Schema.String.check(Schema.isUUID()))
+const identifier = Schema.is(Uuid)
 
 /**
- * Checks the acting principal's access to the requested upload.
+ * Checks the acting principal's access to the requested upload. Another principal's upload answers `Missing`, and a
+ * blocked storage capability answers `Forbidden` for writes.
  *
  * @stability unstable
  * @category validation
  * @since 0.0.1
  */
 export const authorize = Effect.fnUntraced(function*(access: Access, id: string, write = false) {
-  if (!identifier(id)) return yield* denied
+  if (!identifier(id)) return yield* new Missing()
   const db = yield* Database
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
@@ -32,9 +34,9 @@ export const authorize = Effect.fnUntraced(function*(access: Access, id: string,
     if (
       !row || row.app !== access.app || row.owner !== access.owner ||
       row.principal !== access.principal || row.dropId !== (access.dropId ?? null)
-    ) return yield* denied
+    ) return yield* new Missing()
 
-    if (write && (yield* blocked(tx, "storage", [row.app]))) return yield* denied
+    if (write && (yield* blocked(tx, "storage", [row.app]))) return yield* new Forbidden()
     yield* access.check(tx, "use", row.bytes)
     return row
   }))
@@ -78,7 +80,7 @@ export const terminate = Effect.fnUntraced(
 
     yield* db.transaction((tx) => Effect.gen(function*() {
       const [row] = yield* tx.select().from(uploads).where(eq(uploads.id, id)).for("update")
-      if (!row) return yield* denied
+      if (!row) return yield* new Missing()
       if (row.state !== "pending") {
         if (state !== "expired" && state !== row.state) return yield* new UploadError({ reason: "Conflict" })
         return

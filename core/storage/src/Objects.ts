@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
+import { Missing } from "@envoyos/sdk/Errors"
 import { and, desc, eq, inArray, isNull, notExists, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -142,7 +142,7 @@ export const mutate = Effect.fnUntraced(
       ).for("update")
       if (!row || expiredOnly && (row.expiresAt === null || row.expiresAt > now)) {
         if (expiredOnly) return { ok: false }
-        return yield* denied
+        return yield* new Missing()
       }
 
       if (change === "delete") {

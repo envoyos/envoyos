@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Console, Effect, Layer, Option, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 
@@ -17,7 +18,7 @@ const app = Flag.String("app").pipe(
   Flag.withSchema(
     Schema.Union([
       Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,62}$/)),
-      Schema.String.check(Schema.isUUID())
+      Uuid
     ])
   )
 )
@@ -27,7 +28,7 @@ const days = Flag.Int("older-than-days").pipe(
   Flag.withSchema(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))
 )
 const destination = Flag.String("to")
-const id = Flag.String("move").pipe(Flag.withSchema(Schema.String.check(Schema.isUUID())))
+const id = Flag.String("move").pipe(Flag.withSchema(Uuid))
 const services = Layer.merge(Database.layer, StorageProvider.layer)
 const show = <A, E>(task: Effect.Effect<A, E, Database | StorageProvider>) =>
   task.pipe(

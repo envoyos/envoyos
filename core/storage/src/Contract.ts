@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import type { Unauthorized } from "@envoyos/identity/Contract"
+import type { Forbidden, Missing, QuotaExceeded, Unauthorized } from "@envoyos/sdk/Errors"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -13,7 +13,9 @@ import { randomUUID } from "node:crypto"
 import { events } from "./maintenance/Schema.ts"
 
 /**
- * The storage owner, acting principal and authorization check for each upload or access step.
+ * The storage owner, acting principal and authorization check for each upload or access step. A check fails
+ * `Unauthorized` when the session ended, `Forbidden` when the grant no longer admits the step, `Missing` when the
+ * resource left the grant and `QuotaExceeded` when a share's own limits refuse the bytes.
  *
  * @stability unstable
  * @category models
@@ -28,7 +30,7 @@ export type Access = {
     tx: Transaction,
     mode: "reserve" | "complete" | "use",
     bytes: number
-  ) => Effect.Effect<void, Unauthorized | EffectDrizzleQueryError>
+  ) => Effect.Effect<void, Unauthorized | Forbidden | Missing | QuotaExceeded | EffectDrizzleQueryError>
 }
 
 /**

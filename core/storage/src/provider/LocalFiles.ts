@@ -5,6 +5,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { derivedKey } from "@envoyos/identity/Credentials"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Clock, Config, Effect, FileSystem, Option, type PlatformError, Redacted, Schema, Stream } from "effect"
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
 import { dirname, isAbsolute, join } from "node:path"
@@ -29,7 +30,7 @@ export const localFileKey = (key: string) =>
   key.startsWith("products/") && /^[\w./-]+$/.test(key) &&
     !key.split("/").some((segment) => segment === ".." || segment === "." || !segment)
 
-const directory = Schema.is(Schema.String.check(Schema.isUUID()))
+const directory = Schema.is(Uuid)
 
 /** @internal */
 export const localFiles = Effect.fnUntraced(function*(root: string) {

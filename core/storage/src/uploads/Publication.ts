@@ -7,8 +7,8 @@
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import { capacity } from "@envoyos/limits/Policy"
+import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -25,7 +25,8 @@ const temporaryTtl = Config.schema(
 ).pipe(Config.withDefault(86_400_000))
 
 /**
- * Validates the previous object and determines the root and next version.
+ * Validates the previous object and determines the root and next version. A missing or expired parent answers
+ * `Missing`. A parent that already has a newer version answers `Conflict`.
  *
  * @stability unstable
  * @category validation
@@ -41,7 +42,7 @@ export const ancestry = Effect.fnUntraced(function*(tx: Transaction, row: Upload
     eq(objects.owner, row.owner),
     isNull(objects.deletedAt)
   )).for("update")
-  if (!parent || (parent.expiresAt !== null && parent.expiresAt <= now)) return yield* denied
+  if (!parent || (parent.expiresAt !== null && parent.expiresAt <= now)) return yield* new Missing()
 
   if (row.sourceId) return { rootId: row.objectId, version: 1 }
 
@@ -49,7 +50,7 @@ export const ancestry = Effect.fnUntraced(function*(tx: Transaction, row: Upload
     eq(objects.rootId, parent.rootId),
     eq(objects.version, parent.version + 1)
   ))
-  if (newer) return yield* denied
+  if (newer) return yield* new Conflict()
 
   return { rootId: parent.rootId, version: parent.version + 1 }
 })
@@ -111,12 +112,14 @@ export const publish = Effect.fnUntraced(
 
     const unused = yield* db.transaction((tx) => Effect.gen(function*() {
       const limit = yield* lockQuota(tx, app, owner)
-      if (yield* blocked(tx, "storage", [app])) return yield* denied
+      if (yield* blocked(tx, "storage", [app])) return yield* new Forbidden()
       const [current] = yield* tx.select().from(uploads).where(eq(uploads.id, row.id)).for("update")
       if (current.state === "completed") return staged.map((file) => file.path)
 
       const now = yield* Clock.currentTimeMillis
-      if (current.state !== "pending" || current.candidateKey !== key || current.expiresAt <= now) return yield* denied
+      if (current.state !== "pending" || current.candidateKey !== key || current.expiresAt <= now) {
+        return yield* new Conflict()
+      }
 
       yield* access.check(tx, "complete", row.bytes)
       const lineage = yield* ancestry(tx, row, now)

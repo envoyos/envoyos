@@ -7,8 +7,8 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import { capacity } from "@envoyos/limits/Policy"
+import { Forbidden } from "@envoyos/sdk/Errors"
 import { Upload } from "@envoyos/sdk/Storage"
 import { and, eq, inArray } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
@@ -53,7 +53,9 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
   ) return yield* new UploadError({ reason: "Invalid" })
 
   const { app, owner, principal, dropId } = access
-  if (dropId && (input.previousId || input.sourceId || input.collectionId || input.temporary)) return yield* denied
+  if (dropId && (input.previousId || input.sourceId || input.collectionId || input.temporary)) {
+    return yield* new Forbidden()
+  }
 
   const db = yield* Database
   const provider = yield* StorageProvider
@@ -77,7 +79,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
 
   const reserved = yield* db.transaction((tx) => Effect.gen(function*() {
     const limit = yield* lockQuota(tx, app, owner)
-    if (yield* blocked(tx, "storage", [app])) return yield* denied
+    if (yield* blocked(tx, "storage", [app])) return yield* new Forbidden()
 
     // Only a pending or completed upload holds its key. A retry after success stays idempotent, and a retry after a
     // terminal failure starts again.
@@ -97,7 +99,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
     }
 
     if (existing && !overdue) {
-      if (existing.dropId !== (dropId ?? null)) return yield* denied
+      if (existing.dropId !== (dropId ?? null)) return yield* new Forbidden()
       yield* access.check(tx, "use", bytes)
       if (existing.requestDigest !== requestDigest) return yield* new UploadError({ reason: "Conflict" })
       return { row: existing, expired: undefined }

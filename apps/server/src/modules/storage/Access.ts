@@ -4,22 +4,23 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CurrentActor, CurrentGrant } from "@envoyos/api/Security"
 import { listActive } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { appCookie, resolve } from "@envoyos/identity/Sessions"
+import { Forbidden, Missing, QuotaExceeded, Unauthorized } from "@envoyos/sdk/Errors"
 import { sessionShare } from "@envoyos/sharing/Shares"
 import type { Access } from "@envoyos/storage/Contract"
 import { fingerprint, lookup } from "@envoyos/storage/Objects"
 import { heldReservation } from "@envoyos/storage/uploads/Quota"
 import { objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { and, count, desc, eq, isNull, or, sum } from "drizzle-orm"
-import { Clock, Effect } from "effect"
-import type { HttpServerRequest } from "effect/http"
+import { Clock, Effect, Redacted } from "effect"
+import { HttpServerRequest } from "effect/http"
 
-import { appSession, context } from "../identity/BrowserSession.ts"
+import { context, verifiedSession } from "../identity/BrowserSession.ts"
 
 /**
  * Cookie identifying a redeemed resource grant.
@@ -38,7 +39,6 @@ export const grantCookie = "__Host-resource"
  * @since 0.0.1
  */
 export const dropCookie = "__Host-uploader"
-type Request = HttpServerRequest.HttpServerRequest
 
 /**
  * Returns the current file fingerprint or the collection or drop ID for a grant.
@@ -70,60 +70,82 @@ export const resourceVersion = Effect.fnUntraced(
 )
 
 /**
- * Resolves access and supplies a fresh authorization check for the requested operation.
+ * The storage scope of the owner that `OwnerSession` admitted. Each check resolves the session again inside the
+ * caller's transaction, so a session revoked during a long upload stops it before anything commits.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const authorize = Effect.fnUntraced(
+export const ownerAccess = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, app: string) {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  const actor = yield* CurrentActor
+
+  const check: Access["check"] = Effect.fnUntraced(function*(tx) {
+    const call = yield* context(tx, request, apps)
+    const current = yield* verifiedSession(call, request, app)
+    if (current.actor.id !== actor.id || current.actor.kind !== "owner") return yield* new Unauthorized()
+  })
+
+  return { app, owner: actor.id, principal: actor.id, check } satisfies Access
+})
+
+/**
+ * The storage scope that the redeemed share in `CurrentGrant` allows for `action`, checked again in every
+ * transaction. An object or collection outside the grant answers `Missing`, so a share never reveals what else
+ * exists. An action the grant does not include answers `Forbidden`.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const shareAccess = Effect.fnUntraced(
   function*(
-    request: Request,
     apps: ReadonlyArray<string>,
-    app: string | undefined,
-    action: "upload" | "preview" | "download" | "manage" | "collection",
+    action: "upload" | "preview" | "download" | "collection",
     target?: string
   ) {
     const db = yield* Database
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const { token } = yield* CurrentGrant
+
     const resolveScope = Effect.fnUntraced(function*(tx: Transaction) {
       const call = yield* context(tx, request, apps)
-      if (app) {
-        const { actor } = yield* appSession(call, request, app)
-        if (actor.kind !== "owner") return yield* denied
-        return { app, owner: actor.id, principal: actor.id, grant: undefined }
-      }
-
-      if (action === "manage" || request.method === "POST" && request.headers.origin !== call.origin) {
-        return yield* denied
-      }
-      const token = request.headers["x-share"] ?? request.cookies[grantCookie]
-      if (!token) return yield* denied
       const session = yield* resolve(call, request.cookies[appCookie("share")], "share", request.headers.host)
-      const grant = yield* sessionShare({ ...call, actor: session?.actor, installed: yield* listActive(call) }, token)
+      const grant = yield* sessionShare(
+        { ...call, actor: session?.actor, installed: yield* listActive(call) },
+        Redacted.value(token)
+      )
       const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
-      if (!account) return yield* denied
+      if (!account) return yield* new Missing()
+
       const scope = { app: grant.app, owner: account.id }
       if (action === "collection") {
-        if (grant.resourceType !== "collection" || grant.resourceId !== target) return yield* denied
-      } else if (!grant.actions.includes(action)) return yield* denied
-      else if (action === "upload") {
-        const uploader = request.cookies[dropCookie]
-        if (!uploader || grant.resourceType !== "drop" || !request.headers["x-share"]) return yield* denied
-        return { ...scope, grant, principal: sha256Base64Url(grant.id + ":" + uploader) }
-      } else {
-        if (!target) return yield* denied
-        const file = yield* lookup(tx, scope, target, call.now)
-        if (!file) return yield* denied
-        if (
-          grant.resourceType === "collection"
-            ? file.collectionId !== grant.resourceId
-            : grant.resourceType !== "file" ||
-              (grant.live
-                ? (yield* resourceVersion(tx, grant.app, grant.resourceId, "file", call.now, true)) !==
-                  fingerprint(file)
-                : target !== grant.resourceId || sha256Base64Url(fingerprint(file)) !== grant.version)
-        ) return yield* denied
+        if (grant.resourceType !== "collection" || grant.resourceId !== target) return yield* new Missing()
+
+        return { ...scope, grant, principal: grant.id }
       }
+
+      if (!grant.actions.includes(action)) return yield* new Forbidden()
+
+      if (action === "upload") {
+        const uploader = request.cookies[dropCookie]
+        if (!uploader || grant.resourceType !== "drop" || !request.headers["x-share"]) return yield* new Forbidden()
+
+        return { ...scope, grant, principal: sha256Base64Url(grant.id + ":" + uploader) }
+      }
+
+      const file = target ? yield* lookup(tx, scope, target, call.now) : undefined
+      if (!file) return yield* new Missing()
+
+      const covered = grant.resourceType === "collection"
+        ? file.collectionId === grant.resourceId
+        : grant.resourceType === "file" &&
+          (grant.live
+            ? (yield* resourceVersion(tx, grant.app, grant.resourceId, "file", call.now, true)) === fingerprint(file)
+            : target === grant.resourceId && sha256Base64Url(fingerprint(file)) === grant.version)
+      if (!covered) return yield* new Missing()
+
       return { ...scope, grant, principal: grant.id }
     })
 
@@ -131,23 +153,27 @@ export const authorize = Effect.fnUntraced(
     const check: Access["check"] = Effect.fnUntraced(function*(tx, mode, bytes) {
       const current = yield* resolveScope(tx)
       if (current.principal !== initial.principal || current.owner !== initial.owner || current.app !== initial.app) {
-        return yield* denied
+        return yield* new Forbidden()
       }
+
       const grant = current.grant
-      if (grant?.resourceType === "drop" && mode === "reserve") {
+      if (grant.resourceType === "drop" && mode === "reserve") {
         const now = yield* Clock.currentTimeMillis
         const [totals] = yield* tx.select({ files: count(), bytes: sum(uploads.bytes) }).from(uploads).where(
           and(eq(uploads.dropId, grant.id), or(eq(uploads.state, "completed"), heldReservation(now)))
         )
-        if (totals.files >= grant.maxFiles || Number(totals.bytes) + bytes > grant.maxBytes) return yield* denied
+        if (totals.files >= grant.maxFiles || Number(totals.bytes) + bytes > grant.maxBytes) {
+          return yield* new QuotaExceeded()
+        }
       }
     })
+
     return {
       app: initial.app,
       owner: initial.owner,
       principal: initial.principal,
       check,
-      ...(initial.grant?.resourceType === "drop" ? { dropId: initial.grant.id } : {})
+      ...(initial.grant.resourceType === "drop" ? { dropId: initial.grant.id } : {})
     } satisfies Access
   }
 )

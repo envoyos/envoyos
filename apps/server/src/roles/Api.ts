@@ -26,7 +26,7 @@ import { live, systemLiveRoutes } from "../modules/live/Http.ts"
 import { mcpRoutes } from "../modules/mcp/Http.ts"
 import { notifications, pushRegistration } from "../modules/notifications/Http.ts"
 import { recoveryRoutes } from "../modules/recovery/Http.ts"
-import { library, transfers } from "../modules/storage/http.ts"
+import { library, shareTransfers, transfers } from "../modules/storage/http.ts"
 import { localTransfers } from "../modules/storage/LocalTransfers.ts"
 import { wallpaperTransfers } from "../modules/storage/Wallpapers.ts"
 import { dashboardBootstrapRoutes, dashboardRoutes } from "../modules/system/Dashboard.ts"
@@ -93,7 +93,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     operations(ids),
     directory(ids),
     ...[...ids, "system"].map((app) => workspace(ids, app)),
-    transfers(ids),
+    shareTransfers(ids),
     ...ids.map((id) => transfers(ids, id)),
     ...ids.map(library)
   ]

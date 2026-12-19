@@ -1,8 +1,12 @@
-import { NodeHttpClient, NodeServices } from "@effect/platform-node"
+import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { storageGroup } from "@envoyos/api/Storage"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { families, sessions } from "@envoyos/identity/Schema"
+import { appCookie, proof } from "@envoyos/identity/Sessions"
 import type { Access } from "@envoyos/storage/Contract"
 import { migrate, switchLocation } from "@envoyos/storage/maintenance/Migration"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
@@ -17,7 +21,8 @@ import { abort, complete, expire, sign, start, status } from "@envoyos/storage/u
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer } from "effect"
-import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
+import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
 import { scheduler } from "../fixtures/Scheduler.ts"
 
 import { createHash, randomUUID } from "node:crypto"
@@ -25,10 +30,12 @@ import sharp from "sharp"
 
 import { checkObject } from "../../src/config/ObjectDestination.ts"
 import { applicationStorage, prepareUpload } from "../../src/modules/processing/Uploads.ts"
+import { transfers } from "../../src/modules/storage/http.ts"
 import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 import { infrastructure } from "../../src/modules/workspace/Infrastructure.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
+import { ownerSession } from "../../src/platform/http/Security.ts"
 import { providerContract } from "../fixtures/Provider.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { installedStorage } from "./InstalledStorage.ts"
@@ -518,11 +525,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         yield* start(actor, { ...request, name: "other" }).pipe(
           expectFailure({ _tag: "UploadError", reason: "Conflict" })
         )
-        yield* status({ ...actor, principal: randomUUID() }, attempt.id).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* status({ ...actor, principal: randomUUID() }, attempt.id).pipe(expectFailure({ _tag: "Missing" }))
 
         const drop = { ...actor, dropId: randomUUID() }
-        yield* start(drop, { ...request, collectionId: randomUUID() }).pipe(expectFailure({ _tag: "Unauthorized" }))
-        yield* start(drop, { ...request, previousId: randomUUID() }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* start(drop, { ...request, collectionId: randomUUID() }).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* start(drop, { ...request, previousId: randomUUID() }).pipe(expectFailure({ _tag: "Forbidden" }))
 
         yield* abort(actor, attempt.id)
         yield* abort(actor, attempt.id)
@@ -550,6 +557,60 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         assert.strictEqual(expired.state, "expired")
         assert.isNotNull(expired.cleanedAt)
       }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("answers a wrong digest with a typed rejection and a changed request with a conflict", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const routes = transfers(["alpha"], "alpha")
+      const server = HttpRouter.serve(
+        HttpApiBuilder.layer(HttpApi.make("workspace").add(routes.group)).pipe(
+          Layer.provide(routes.layer),
+          Layer.provide(ownerSession(["alpha"]))
+        ),
+        { disableListenLog: true, disableLogger: true }
+      ).pipe(
+        Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provideMerge(runtime),
+        Layer.provideMerge(Credentials.optionalLayer),
+        Layer.provideMerge(NodeServices.layer)
+      )
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+        const now = yield* Clock.currentTimeMillis
+        const token = randomUUID()
+        const [family] = yield* db.insert(families).values({
+          subject: randomUUID(),
+          digest: randomUUID(),
+          kind: "owner",
+          verified: now,
+          expires: now + 600000
+        }).returning()
+        yield* db.insert(sessions).values({ host, app: "alpha", digest: sha256Base64Url(token), family: family.id })
+
+        const client = yield* HttpApiClient.fromGroup(storageGroup("alpha"), {
+          baseUrl: "http://" + host + "/alpha/storage",
+          transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders({
+            cookie: appCookie("alpha") + "=" + token,
+            origin: "https://alpha.example.test",
+            "x-csrf": proof(token, "alpha")
+          }))
+        }).pipe(Effect.provide(NodeHttpClient.layerNodeHttp))
+        const request = proposal(body)
+        const { id } = yield* client.start({ payload: request })
+        yield* send((yield* client.sign({ params: { id }, payload: { number: 1 } })).url, body.slice().reverse())
+
+        const rejected = yield* Effect.flip(client.complete({ params: { id }, payload: {} }))
+        assert.strictEqual(rejected._tag, "UploadRejected")
+        if (rejected._tag === "UploadRejected") assert.strictEqual(rejected.reason, "Integrity")
+
+        const held = proposal(body)
+        yield* client.start({ payload: held })
+        const conflict = yield* Effect.flip(client.start({ payload: { ...held, name: "other.bin" } }))
+        assert.strictEqual(conflict._tag, "Conflict")
+      }).pipe(Effect.provide(server))
     }))
 
   it.effect("keeps the verified copy through a failed commit and signed staging replays", () => Effect.gen(function*() {
@@ -618,8 +679,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         assert.lengthOf(yield* db.select().from(blobs).where(eq(blobs.owner, actor.owner)), 1)
         assert.notStrictEqual((yield* upload(owner())).blobId, first.blobId)
         assert.notStrictEqual((yield* upload({ ...actor, app: "beta" })).blobId, first.blobId)
-        yield* upload(owner(), { previousId: second.id }).pipe(expectFailure({ _tag: "Unauthorized" }))
-        yield* upload(actor, { previousId: first.id }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* upload(owner(), { previousId: second.id }).pipe(expectFailure({ _tag: "Missing" }))
+        yield* upload(actor, { previousId: first.id }).pipe(expectFailure({ _tag: "Conflict" }))
 
         yield* mutate(actor, second.id, "delete")
         const read = (id: string) => db.transaction((tx) => lookup(tx, actor, id, 0))

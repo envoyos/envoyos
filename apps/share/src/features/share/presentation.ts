@@ -19,7 +19,7 @@ export const scanLimit = 16 * 1024 ** 2
 
 /** @internal */
 export function uploadFailure(code: string | undefined) {
-  if (code === "Unscannable") return "This file is larger than the 16 MiB scan limit."
+  if (code === "PayloadTooLarge") return "This file is larger than the 16 MiB scan limit."
 
   return "Upload failed. Check your link and file, then try again."
 }

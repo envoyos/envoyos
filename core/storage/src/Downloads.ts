@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
+import { Missing } from "@envoyos/sdk/Errors"
 import { Clock, Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
 
@@ -47,7 +47,7 @@ export const download = Effect.fn("Storage.download")(
     const provider = yield* StorageProvider
     const row = yield* db.transaction((tx) => Effect.gen(function*() {
       const file = yield* lookup(tx, access, id, yield* Clock.currentTimeMillis)
-      if (!file) return yield* denied
+      if (!file) return yield* new Missing()
       yield* access.check(tx, "use", 0)
       return file
     }))

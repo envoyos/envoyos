@@ -129,7 +129,7 @@ function bindExample(root: HTMLElement, state: string) {
 
   if (state === "unscannable") {
     target("drop").hidden = false
-    message.textContent = uploadFailure("Unscannable")
+    message.textContent = uploadFailure("PayloadTooLarge")
   }
 
   if (state === "uploading" || state === "drop") {
@@ -172,7 +172,7 @@ function bindExample(root: HTMLElement, state: string) {
         root.querySelector<HTMLFormElement>("#drop")!.reset()
         // The preview scans every file, as an installation with a scanner configured does.
         message.textContent = selected && selected.size > scanLimit
-          ? uploadFailure("Unscannable")
+          ? uploadFailure("PayloadTooLarge")
           : "Preview complete. No file was sent."
       }, 150)
     }, { signal })

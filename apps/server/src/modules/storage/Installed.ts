@@ -7,6 +7,8 @@ import { active, type Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { type Call, denied } from "@envoyos/identity/Contract"
+import { Conflict, Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Job } from "@envoyos/sdk/Processing"
 import { Grant } from "@envoyos/sdk/Sharing"
 import { Collection, Reservation } from "@envoyos/sdk/Storage"
@@ -32,7 +34,7 @@ const usesProvider = (operation: string) =>
   operation === "storage.objects.write" ||
   operation === "storage.objects.publish" || operation === "storage.processing.run"
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 const target = Schema.Struct({ id })
 const part = Schema.Struct({ id, offset: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) })
 const cancel = Schema.Struct({ id, abort: Schema.Literal(true) })
@@ -273,11 +275,23 @@ export const storageAvailability = Effect.fnUntraced(
   }
 )
 
+// The installed route answers 401 for a refusal and 503 for anything else until it carries the typed errors, so the
+// refusals that core storage now names keep the installed channel's answer.
+const refusal = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.catchIf(
+    effect,
+    (error) => error instanceof Missing || error instanceof Forbidden || error instanceof Conflict,
+    () => Effect.fail(new Unauthorized())
+  )
+
 /** Return expected transfer failures as data on the installed application channel only. @internal */
 export const installedStorageOperation = Effect.fnUntraced(
   function*(call: Call, installation: Installation, operation: string, resource: string, payload: Schema.Json) {
-    return yield* storageOperation(call, installation, operation, resource, payload).pipe(
-      Effect.catchTag("UploadError", (error) => Effect.succeed({ storageFailure: error.reason }))
+    const value = yield* storageOperation(call, installation, operation, resource, payload).pipe(
+      Effect.catchTag("UploadError", (error) => Effect.succeed({ storageFailure: error.reason })),
+      refusal
     )
+
+    return Effect.isEffect(value) ? refusal(value) : value
   }
 )

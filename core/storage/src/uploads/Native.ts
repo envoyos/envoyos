@@ -6,8 +6,8 @@
  */
 import { blocked } from "@envoyos/database/Capabilities"
 import type { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import { capacity } from "@envoyos/limits/Policy"
+import { Forbidden } from "@envoyos/sdk/Errors"
 import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -44,7 +44,7 @@ export const charge = Effect.fnUntraced(function*<A, E>(
       return yield* write
     }
 
-    if (yield* blocked(tx, "storage", [app])) return yield* denied
+    if (yield* blocked(tx, "storage", [app])) return yield* new Forbidden()
     const [previous] = yield* tx.select().from(nativeObjects).where(scope)
     const extra = next.bytes - (previous?.bytes ?? 0)
 

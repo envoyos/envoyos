@@ -6,15 +6,18 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { aborted, completed } from "@envoyos/api/Storage"
-import { signedLink, uploadAttempt } from "@envoyos/api/Transfers"
+import { operationErrors } from "@envoyos/api/Contract"
+import { shareStorage, storageGroup } from "@envoyos/api/Storage"
+import type { uploadAttempt } from "@envoyos/api/Transfers"
+import { Forbidden, QuotaExceeded, RateLimited, Unauthorized, UploadRejected } from "@envoyos/sdk/Errors"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import * as Effect from "effect/Effect"
-import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
-import * as Option from "effect/Option"
+import { FetchHttpClient, HttpBody, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
+import { HttpApiClient } from "effect/http-api"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 
 /**
  * Transfer failure with an optional response status and a safe reason. `code` is the server's error tag when the
@@ -29,8 +32,6 @@ export class UploadError extends Schema.TaggedError<UploadError>()("UploadError"
   status: Schema.optionalKey(Schema.Number),
   code: Schema.optionalKey(Schema.String)
 }) {}
-
-const failureTag = Schema.decodeUnknownOption(Schema.Struct({ _tag: Schema.String }))
 
 /**
  * Byte counts distinguish transferred bytes from verified bytes.
@@ -76,56 +77,93 @@ export interface Destination {
   readonly temporary?: boolean
 }
 
-const request = Effect.fnUntraced(
-  function*(message: HttpClientRequest.HttpClientRequest, credentials: "omit" | "include") {
-    // Signed part URLs must never enter tracing or receive application credentials.
-    const response = yield* HttpClient.execute(message).pipe(
-      Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-      Effect.provideService(FetchHttpClient.RequestInit, {
-        credentials,
-        referrerPolicy: "no-referrer",
-        redirect: "error"
-      }),
-      Effect.provide(FetchHttpClient.layer),
-      Effect.mapError(() => new UploadError({ reason: "network" }))
-    )
+const fetchOptions = <A, E, R>(effect: Effect.Effect<A, E, R>, credentials: "omit" | "include") =>
+  effect.pipe(
+    Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+    Effect.provideService(FetchHttpClient.RequestInit, {
+      credentials,
+      referrerPolicy: "no-referrer",
+      redirect: "error"
+    }),
+    Effect.provide(FetchHttpClient.layer)
+  )
 
-    if (response.status === 429) {
-      const seconds = Number(response.headers["retry-after"])
+// Signed part URLs must never enter tracing or receive application credentials.
+const sendPart = Effect.fnUntraced(function*(url: string, body: Blob) {
+  const response = yield* HttpClient.put(url, { body: HttpBody.raw(body) }).pipe(
+    (effect) => fetchOptions(effect, "omit"),
+    Effect.mapError(() => new UploadError({ reason: "network" }))
+  )
 
-      if (seconds > 0 && seconds <= 60) yield* Effect.sleep(seconds * 1000)
-    }
+  if (response.status === 429) {
+    const seconds = Number(response.headers["retry-after"])
 
-    if (response.status < 200 || response.status >= 300) {
-      // Signed part responses come from the object store and carry no tag.
-      const body = yield* response.json.pipe(Effect.timeout("5 seconds"), Effect.option)
-      const code = Option.flatMap(body, failureTag).pipe(Option.map((failure) => failure._tag), Option.getOrUndefined)
-      return yield* new UploadError({ reason: "response", status: response.status, ...(code ? { code } : {}) })
-    }
-
-    return response
+    if (seconds > 0 && seconds <= 60) yield* Effect.sleep(seconds * 1000)
   }
-)
 
-const command = <A>(options: UploadOptions, schema: Schema.Codec<A>, path: string, body?: unknown) => {
+  // The object store answers without a tag.
+  if (response.status < 200 || response.status >= 300) {
+    return yield* new UploadError({ reason: "response", status: response.status })
+  }
+})
+
+const declared = [...operationErrors, Unauthorized, Forbidden, UploadRejected, QuotaExceeded]
+
+const rejected = Effect.fnUntraced(function*(error: unknown) {
+  if (error instanceof RateLimited && error.retryAfter !== undefined && error.retryAfter <= 60) {
+    yield* Effect.sleep(error.retryAfter * 1000)
+  }
+
+  for (const schema of declared) {
+    if (error instanceof schema) {
+      const status = SchemaAST.resolve(schema.ast)?.httpApiStatus
+
+      return yield* new UploadError({
+        reason: "response",
+        code: error._tag,
+        ...(typeof status === "number" ? { status } : {})
+      })
+    }
+  }
+
+  if (HttpClientError.isHttpClientError(error) && error.response !== undefined) {
+    return yield* new UploadError({ reason: "response", status: error.response.status })
+  }
+
+  if (Schema.isSchemaError(error)) return yield* new UploadError({ reason: "response" })
+
+  return yield* new UploadError({ reason: "network" })
+})
+
+const storageClient = (options: UploadOptions) => {
   const auth = options.authorization
-  const url = options.base + "/uploads" + path
-  const message = body === undefined
-    ? HttpClientRequest.get(url)
-    : HttpClientRequest.post(url).pipe(HttpClientRequest.bodyJsonUnsafe(body))
-  const authorized = "csrf" in auth
-    ? HttpClientRequest.setHeader(message, "X-CSRF", auth.csrf)
-    : HttpClientRequest.setHeader(message, "X-Share", auth.share)
+  const transformClient = HttpClient.mapRequest((message: HttpClientRequest.HttpClientRequest) =>
+    "csrf" in auth
+      ? HttpClientRequest.setHeader(message, "x-csrf", auth.csrf)
+      : HttpClientRequest.setHeader(message, "x-share", auth.share)
+  )
 
-  return request(authorized, "include").pipe(
-    Effect.flatMap((response) => response.json),
-    Effect.catchTag("HttpClientError", () => Effect.fail(new UploadError({ reason: "network" }))),
-    Effect.flatMap(Schema.decodeUnknownEffect(schema)),
-    Effect.catchTag("SchemaError", () => Effect.fail(new UploadError({ reason: "response" }))),
-    Effect.timeout(path.endsWith("/complete") ? "1 hour" : "2 minutes"),
+  // Both groups declare the same endpoints. The base URL already names the application or the share host.
+  return HttpApiClient.fromGroup("csrf" in auth ? storageGroup("application") : shareStorage, {
+    baseUrl: options.base,
+    transformClient
+  })
+}
+
+type StorageClient = Effect.Success<ReturnType<typeof storageClient>>
+
+const command = <A, E>(
+  options: UploadOptions,
+  call: (client: StorageClient) => Effect.Effect<A, E, HttpClient.HttpClient>,
+  timeout: "2 minutes" | "1 hour" = "2 minutes"
+) =>
+  storageClient(options).pipe(
+    Effect.flatMap(call),
+    (effect) => fetchOptions(effect, "include"),
+    Effect.catch(rejected),
+    Effect.timeout(timeout),
     Effect.catchTag("TimeoutError", () => Effect.fail(new UploadError({ reason: "network" })))
   )
-}
 
 const retry = (signedPart = false) => <A>(effect: Effect.Effect<A, UploadError>) => Effect.retry(effect, {
   times: 3,
@@ -189,7 +227,7 @@ const transfer = Effect.fnUntraced(function*(
 ) {
   const saved = yield* pendingUpload(options)
   const resumed = saved
-    ? yield* command(options, uploadAttempt, "/" + encodeURIComponent(saved)).pipe(
+    ? yield* command(options, (client) => client.status({ params: { id: saved } })).pipe(
       retry(),
       Effect.catchIf(gone, () => Effect.succeed(undefined))
     )
@@ -216,7 +254,6 @@ const transfer = Effect.fnUntraced(function*(
     return yield* new UploadError({ reason: "expired" })
   }
 
-  const path = "/" + encodeURIComponent(id)
   yield* checkpoint(options, (key) => localStorage.setItem(key, id))
 
   const received = new Set(session.received)
@@ -234,8 +271,8 @@ const transfer = Effect.fnUntraced(function*(
 
   const send = Effect.fnUntraced(function*(number: number) {
     const body = file.slice((number - 1) * partSize, number * partSize)
-    const { url } = yield* command(options, signedLink, path + "/sign", { number })
-    yield* request(HttpClientRequest.put(url, { body: HttpBody.raw(body) }), "omit").pipe(
+    const { url } = yield* command(options, (client) => client.sign({ params: { id }, payload: { number } }))
+    yield* sendPart(url, body).pipe(
       Effect.timeout("5 minutes"),
       Effect.catchTag("TimeoutError", () => Effect.fail(new UploadError({ reason: "network" })))
     )
@@ -250,7 +287,7 @@ const transfer = Effect.fnUntraced(function*(
   })
 
   report("verifying")
-  const result = yield* command(options, completed, path + "/complete", {}).pipe(
+  const result = yield* command(options, (client) => client.complete({ params: { id }, payload: {} }), "1 hour").pipe(
     retry(),
     Effect.catchIf(gone, () => Effect.succeed("gone" as const))
   )
@@ -277,14 +314,17 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
 
   // Each reservation gets its own key, which stays the same across the retries of that request.
   const reserve = () =>
-    command(options, uploadAttempt, "", {
-      ...destination,
-      key: crypto.randomUUID(),
-      name: file.name,
-      mediaType: file.type || "application/octet-stream",
-      bytes: file.size,
-      sha256: digest
-    }).pipe(retry())
+    command(options, (client) =>
+      client.start({
+        payload: {
+          ...destination,
+          key: crypto.randomUUID(),
+          name: file.name,
+          mediaType: file.type || "application/octet-stream",
+          bytes: file.size,
+          sha256: digest
+        }
+      })).pipe(retry())
 
   const first = yield* transfer(file, options, digest, reserve)
   if (first !== "gone") return first
@@ -306,6 +346,6 @@ export const abortUpload = Effect.fnUntraced(function*(options: UploadOptions) {
   const id = yield* pendingUpload(options)
   if (!id) return
 
-  yield* command(options, aborted, "/" + encodeURIComponent(id) + "/abort", {}).pipe(retry())
+  yield* command(options, (client) => client.abort({ params: { id }, payload: {} })).pipe(retry())
   yield* forgetUpload(options, id)
 })

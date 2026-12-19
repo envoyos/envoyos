@@ -86,6 +86,12 @@ const main = Effect.gen(function*() {
     return HttpClientResponse.filterStatusOk(response)
   }
 
+  // Storage answers Missing for an object or collection the share no longer covers.
+  const readable = (response: HttpClientResponse.HttpClientResponse) => {
+    if (response.status === 404) discard()
+    return authorized(response)
+  }
+
   const post = (operation: "access" | "redeem", input: unknown, validate = authorized) =>
     client.post(new URL("/identity/share-" + operation, location.origin), {
       body: HttpBody.jsonUnsafe(input)
@@ -263,7 +269,7 @@ const main = Effect.gen(function*() {
       if (file.mediaType === "text/plain" && textLimit > 0 && file.bytes <= textLimit) {
         yield* loadPreview(Effect.gen(function*() {
           const text = yield* client.get(new URL(url, location.origin)).pipe(
-            Effect.flatMap(authorized),
+            Effect.flatMap(readable),
             Effect.flatMap((response) => response.text)
           )
 
@@ -286,7 +292,7 @@ const main = Effect.gen(function*() {
 
       return yield* loadPreview(Effect.gen(function*() {
         const response = yield* client.get(new URL("/storage/collections/" + collectionId, location.origin)).pipe(
-          Effect.flatMap(authorized)
+          Effect.flatMap(readable)
         )
         const entries = yield* Schema.decodeUnknownEffect(
           Schema.Array(Schema.Struct({ id: Schema.String.check(Schema.isUUID()), name: Schema.String }))

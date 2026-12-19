@@ -1,25 +1,19 @@
 /**
- * Storage operations shared by application and share hosts.
+ * Storage operations for application owners and for redeemed shares on the share host.
  *
  * @stability unstable
  * @since 0.0.1
  */
+import { QuotaExceeded, UploadRejected } from "@envoyos/sdk/Errors"
 import { Upload } from "@envoyos/sdk/Storage"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
-import { invalid, unauthorized, unavailable, uuid } from "./Contract.ts"
+import { operationErrors, uuid } from "./Contract.ts"
+import { OwnerSession, ShareGrant, Surface } from "./Security.ts"
 import { signedLink, uploadAttempt } from "./Transfers.ts"
 
-const error = [
-  invalid,
-  unauthorized,
-  Schema.Struct({ _tag: Schema.Literals(["Conflict", "Incomplete", "Integrity", "Rejected"]) }).annotate({
-    httpApiStatus: 409
-  }),
-  Schema.Struct({ _tag: Schema.Literals(["QuotaExceeded", "Unscannable"]) }).annotate({ httpApiStatus: 413 }),
-  unavailable
-]
+const error = [...operationErrors, UploadRejected, QuotaExceeded]
 const params = { id: uuid }
 const payload = Schema.Struct({})
 const ok = Schema.Struct({ ok: Schema.Boolean })
@@ -59,20 +53,9 @@ const file = Schema.Struct({
 })
 const files = Schema.Array(file)
 
-/**
- * Creates the reservation, upload and verification contract for one access scope.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const storageGroup = <const Id extends string>(id: Id) =>
+const transfers = <const Id extends string>(id: Id) =>
   HttpApiGroup.make(id).add(
-    HttpApiEndpoint.post("start", "/uploads", {
-      payload: Upload,
-      error,
-      success: uploadAttempt
-    }),
+    HttpApiEndpoint.post("start", "/uploads", { payload: Upload, error, success: uploadAttempt }),
     HttpApiEndpoint.get("status", "/uploads/:id", { params, error, success: uploadAttempt }),
     HttpApiEndpoint.post("sign", "/uploads/:id/sign", {
       params,
@@ -81,21 +64,40 @@ export const storageGroup = <const Id extends string>(id: Id) =>
       success: signedLink
     }),
     HttpApiEndpoint.post("abort", "/uploads/:id/abort", { params, payload, error, success: aborted }),
-    HttpApiEndpoint.post("complete", "/uploads/:id/complete", {
+    HttpApiEndpoint.post("complete", "/uploads/:id/complete", { params, payload, error, success: completed }),
+    HttpApiEndpoint.get("content", "/objects/:id/content", {
       params,
-      payload,
       error,
-      success: completed
-    }),
-    HttpApiEndpoint.get("content", "/objects/:id/content", { params, error, success: Schema.Unknown }).annotate(
-      OpenApi.Summary,
-      "Stream one range or the full file. Use ?download=1 for attachments."
-    ),
+      success: HttpApiSchema.StreamUint8Array()
+    }).annotate(OpenApi.Summary, "Stream one range or the full file. Use ?download=1 for attachments."),
     HttpApiEndpoint.get("collection", "/collections/:id", { params, error, success: files })
-  ).annotate(
-    OpenApi.Description,
-    "Send the application session and CSRF proof on mutations. The share host accepts only a current grant for the requested operation."
   )
+
+/**
+ * Creates the reservation, upload and verification contract for one application. Only the owner may call it.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const storageGroup = <const App extends string>(app: App) =>
+  transfers(`storage:${app}`).middleware(OwnerSession).annotate(Surface, app).annotate(
+    OpenApi.Description,
+    `Send the __Host-${app} session cookie, and the CSRF proof as x-csrf on POST.`
+  )
+
+/**
+ * The same transfer contract on the share host, for a redeemed share. A drop link may upload, and a file or
+ * collection link may read what it grants. Any other object answers `Missing`.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const shareStorage = transfers("shareStorage").middleware(ShareGrant).annotate(
+  OpenApi.Description,
+  "Send the share session as x-share, or the __Host-resource cookie. A POST must come from the share origin."
+)
 
 /**
  * Creates the owner library contract for files, versions and derivatives.
@@ -104,8 +106,8 @@ export const storageGroup = <const Id extends string>(id: Id) =>
  * @category operations
  * @since 0.0.1
  */
-export const libraryGroup = <const Id extends string>(id: Id) =>
-  HttpApiGroup.make(id).add(
+export const libraryGroup = <const App extends string>(app: App) =>
+  HttpApiGroup.make(`library:${app}`).add(
     HttpApiEndpoint.get("objects", "/objects", { error, success: files }),
     HttpApiEndpoint.get("usage", "/usage", {
       error,
@@ -131,4 +133,7 @@ export const libraryGroup = <const Id extends string>(id: Id) =>
       success: ok
     }),
     HttpApiEndpoint.post("remove", "/objects/:id/delete", { params, payload, error, success: ok })
+  ).middleware(OwnerSession).annotate(Surface, app).annotate(
+    OpenApi.Description,
+    `Send the __Host-${app} session cookie, and the CSRF proof as x-csrf on POST.`
   )

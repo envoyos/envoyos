@@ -87,7 +87,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         const [installation] = yield* db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
         assert.deepStrictEqual(installation.blocked, ["storage"])
         assert.strictEqual(installation.storage.stored, 50)
-        yield* write.pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* write.pipe(expectFailure({ _tag: "Forbidden" }))
         yield* charge(db, item, null, Effect.void)
         yield* toggle(false)
         yield* write

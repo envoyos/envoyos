@@ -178,7 +178,8 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
                   size="custom"
                   aria-pressed={category === item}
                   className={"flex min-h-8 shrink-0 items-center justify-start gap-2 rounded-lg px-2.5 text-[13px] transition-colors hover:bg-field-2 active:bg-pressed " +
-                    (item === category ? "bg-accent-solid/15 font-medium text-accent" : "") + (i === 3 ? " mt-3" : "")}
+                    (item === category ? "bg-accent-solid/15 font-medium text-accent-700" : "") +
+                    (i === 3 ? " mt-3" : "")}
                   onClick={() => browse(item)}
                 >
                   <Icon size={15} />

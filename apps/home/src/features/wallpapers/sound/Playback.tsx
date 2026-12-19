@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import type { Track } from "@envoyos/protocol/Wallpaper"
-import { Effect, Fiber } from "effect"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { soundtrack } from "../../home/model/soundtrack.ts"
@@ -101,7 +100,7 @@ function Channel({ timeline, track, file, volume, report }: {
     if (!audio || paused || silent) return
 
     let timer: number | undefined
-    let task: Fiber.Fiber<void> | undefined
+    let stopped = false
     audio.loop = loop
     audio.playbackRate = speed
 
@@ -123,14 +122,12 @@ function Channel({ timeline, track, file, volume, report }: {
       player.currentTime = position % player.duration
       if (!player.paused) return
 
-      task = Effect.runFork(
-        Effect.tryPromise(() => player.play()).pipe(
-          Effect.catch(() => Effect.sync(() => {
-            window.clearTimeout(timer)
-            report("Couldn’t play " + label + ". Turn sound off and on to retry.")
-          }))
-        )
-      )
+      player.play().catch(() => {
+        if (stopped) return
+
+        window.clearTimeout(timer)
+        report("Couldn’t play " + label + ". Turn sound off and on to retry.")
+      })
     }
 
     const ready = () => play(audio)
@@ -140,7 +137,7 @@ function Channel({ timeline, track, file, volume, report }: {
     return () => {
       audio.removeEventListener("loadedmetadata", ready)
       window.clearTimeout(timer)
-      if (task) Effect.runFork(Fiber.interrupt(task))
+      stopped = true
       audio.pause()
     }
   }, [file, label, clock, revision, paused, speed, silent, loop, repeat, at, report])

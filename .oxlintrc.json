@@ -28,6 +28,40 @@
         "checkPatterns": [],
         "checkRelativeIndexImports": true
       }
+    ],
+    "node/no-process-env": "error",
+    "eslint/no-restricted-properties": [
+      "error",
+      {
+        "object": "Effect",
+        "property": "runPromise",
+        "message": "Launch a runtime only at an entry point. Return the Effect instead."
+      },
+      {
+        "object": "Effect",
+        "property": "runPromiseExit",
+        "message": "Launch a runtime only at an entry point. Return the Effect instead."
+      },
+      {
+        "object": "Effect",
+        "property": "runFork",
+        "message": "Launch a runtime only at an entry point. Return the Effect instead."
+      },
+      {
+        "object": "Effect",
+        "property": "runSync",
+        "message": "Launch a runtime only at an entry point. Return the Effect instead."
+      },
+      {
+        "object": "Effect",
+        "property": "runSyncExit",
+        "message": "Launch a runtime only at an entry point. Return the Effect instead."
+      },
+      {
+        "object": "Effect",
+        "property": "runCallback",
+        "message": "Launch a runtime only at an entry point. Return the Effect instead."
+      }
     ]
   },
   "overrides": [
@@ -116,6 +150,65 @@
       ],
       "rules": {
         "envoyos/no-unchecked-failure": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/console/src/client.tsx",
+        "apps/share/src/client.tsx",
+        "apps/home/src/features/home/paint/player.ts",
+        "fixtures/apps/*/main.ts",
+        "scripts/perf/*.mjs",
+        "scripts/distribution/Bundle.ts",
+        "apps/e2e/fixtures/Environment.ts",
+        "apps/e2e/perf/run.ts",
+        "apps/e2e/perf/enroll.ts",
+        "apps/server/test/setup/Clusters.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/server/src/Healthcheck.ts"
+      ],
+      "rules": {
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/e2e/perf/fixture.ts",
+        "apps/e2e/perf/run.ts"
+      ],
+      "rules": {
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/home/src/features/account/account.ts",
+        "apps/home/src/features/account/components/OwnerProfile.tsx",
+        "apps/home/src/features/account/components/RecoveryCodes.tsx",
+        "apps/home/src/features/account/screens/AccountDesktop.tsx",
+        "apps/home/src/features/wallpapers/scenes/ScenePlayer.tsx",
+        "apps/home/src/features/wallpapers/hooks/useLibrary.ts",
+        "apps/share/src/features/share/share.ts",
+        "apps/home/src/features/widgets/hooks/useBoard.ts",
+        "apps/home/src/features/wallpapers/hooks/usePacks.ts",
+        "apps/home/src/features/widgets/native/System.tsx",
+        "apps/home/src/features/widgets/native/Media.tsx",
+        "apps/home/src/features/widgets/web/useWebWidgets.ts",
+        "apps/home/src/features/home/screens/GuestHome.tsx",
+        "apps/home/src/features/widgets/builder/Builder.tsx",
+        "apps/uikit/src/pages/components/*.tsx",
+        "apps/uikit/src/docs/clipboard.ts",
+        "apps/console/src/features/data/components/RecoveryKit.tsx",
+        "packages/react-host/src/Owner.tsx"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": "off"
       }
     }
   ]

@@ -1,20 +1,25 @@
 import { run } from "@envoyos/runtime/Worker"
-import { Effect } from "effect"
+import { Config, Effect } from "effect"
 import { FetchHttpClient } from "effect/http"
-const manifest = {
-  id: process.env.SAMPLE_ID,
-  version: process.env.SAMPLE_VERSION,
-  jobs: [{ name: "sample.task", version: 1 }]
-}
+
 await Effect.runPromise(
-  run(
-    manifest,
-    {
-      "sample.task": ({ input }) =>
-        Effect.sleep(input.trigger === "weekly" ? "60 seconds" : "20 millis").pipe(
-          Effect.as({ text: "done", failed: false })
-        )
-    },
-    Number(process.env.SAMPLE_CAPACITY ?? "2")
-  ).pipe(Effect.provide(FetchHttpClient.layer))
+  Effect.gen(function*() {
+    const manifest = {
+      id: yield* Config.String("SAMPLE_ID"),
+      version: yield* Config.String("SAMPLE_VERSION"),
+      jobs: [{ name: "sample.task", version: 1 }]
+    }
+    const capacity = yield* Config.Int("SAMPLE_CAPACITY").pipe(Config.withDefault(2))
+
+    return yield* run(
+      manifest,
+      {
+        "sample.task": ({ input }) =>
+          Effect.sleep(input.trigger === "weekly" ? "60 seconds" : "20 millis").pipe(
+            Effect.as({ text: "done", failed: false })
+          )
+      },
+      capacity
+    )
+  }).pipe(Effect.provide(FetchHttpClient.layer))
 )

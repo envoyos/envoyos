@@ -44,6 +44,7 @@ export function Inspector(
   const { result, refresh } = useQuery(operator.detail(view))
   const related = result._tag === "Success" ? result.value : []
   const trace = String(row.trace ?? related.find((item) => item.trace)?.trace ?? "").split(":")[0]
+  const audit = view.page === "audit"
   const execution = view.page === "workflows" || view.page === "runs" || view.page === "schedules"
   const buttons = actions(view.page, row)
   const exit = useRef<HTMLButtonElement>(null)
@@ -75,7 +76,11 @@ export function Inspector(
           )}
       </header>
       {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
-      <div className="flex flex-wrap items-center justify-between gap-3 mt-3 mb-4">
+      <div
+        className={audit
+          ? "mt-1 mb-3 flex flex-wrap items-center justify-between gap-2"
+          : "flex flex-wrap items-center justify-between gap-3 mt-3 mb-4"}
+      >
         <div className={execution ? "grid min-w-0 gap-1.5" : "flex min-w-0 items-center gap-2"}>
           <h2 className="flex items-center gap-2 min-w-0 text-lg font-[550] tracking-tight wrap-anywhere">
             {view.page === "devices" && <DeviceMark kind={row.kind} />}

@@ -1,8 +1,14 @@
+/**
+ * Display resource properties and links to related records.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { AppIdentities, AppLabel } from "@envoyos/react-host/AppLabel"
 import { ClockIcon, HashIcon, TagIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
 import { use } from "react"
+
 import { accountProviders } from "../features/connections/providerName.ts"
 import { usd } from "../features/intelligence/model/spend.ts"
 import { type Page, pages } from "../features/shell/model/pages.ts"
@@ -11,6 +17,7 @@ import { display, type Entry, fields, humanize, state, title } from "../lib/reco
 import type { Screen } from "../providers/ScreenContext.tsx"
 import { StatusValue } from "./Status.tsx"
 
+/** @internal */
 export const destinations = new Map<string, Page>([
   ["app", "applications"],
   ["run", "runs"],
@@ -38,6 +45,7 @@ const propertyNames = new Map([
 ])
 
 /**
+ * @category components
  * @stability unstable
  * @since 0.0.1
  */
@@ -45,17 +53,20 @@ export function RecordProperties(
   { row, view, href, trace }: Pick<Screen, "view" | "href"> & { row: Entry; trace: string }
 ) {
   const apps = use(AppIdentities)
+  const audit = view.page === "audit"
   const properties = fields(row).filter(([key, value]) =>
     !["failure", "key", "readings"].includes(key) && !(key === "summary" && typeof value === "string") &&
     !(["title", "name", "label"].includes(key) && value === title(row)) &&
     !(["state", "status", "decision", "severity", "outcome"].includes(key) && value === state(row)) &&
     !(view.page === "integrations" && key === "description")
   )
+
   if (trace && !row.trace) properties.push(["trace", trace])
   if (!properties.length) return null
+
   return (
-    <section className="@container my-5">
-      <h3 className="mb-2 text-xs font-medium text-fg-muted">Details</h3>
+    <section className={audit ? "@container mb-4" : "@container my-5"}>
+      <h3 className={audit ? "sr-only" : "mb-2 text-xs font-medium text-fg-muted"}>Details</h3>
       <dl className="grid gap-px overflow-hidden rounded-lg border border-hairline bg-hairline @min-[580px]:grid-cols-2">
         {properties.map(([key, value]) => {
           const resource = key === "resource" && Predicate.isObject(value) && typeof value.id === "string" &&
@@ -70,10 +81,13 @@ export function RecordProperties(
             /at$|updated|started|created|expires|heartbeat|finished|occurred/i.test(key)
           const Icon = destination?.[2] ?? (time ? ClockIcon : key === "id" ? HashIcon : TagIcon)
           const label = propertyNames.get(kind) ?? humanize(kind)
+
           return (
             <div
               key={key}
-              className="flex min-w-0 flex-col justify-center gap-2 bg-bg px-4 py-4 @min-[580px]:last:odd:col-span-2"
+              className={audit
+                ? "grid min-w-0 items-center gap-1.5 bg-bg px-3 py-2.5 @min-[245px]:grid-cols-[4.75rem_minmax(0,1fr)]"
+                : "flex min-w-0 flex-col justify-center gap-2 bg-bg px-4 py-4 @min-[580px]:last:odd:col-span-2"}
             >
               <dt className="flex items-center gap-1.5 text-xs text-fg-muted">
                 <Icon size={13} />

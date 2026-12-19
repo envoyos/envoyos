@@ -740,11 +740,24 @@ test("Uploads filters transfers and processing jobs and opens a retry", async ({
 
 test("Console isolates incomplete provider checks and opens failed traces", async ({ page }) => {
   const origin = origins.api.replace("api.", "console.")
+
   await page.goto(origin + "/services?preview")
+  const search = page.getByPlaceholder("Search services")
+
+  await search.fill("Cloudflare")
+
   await expect(page.getByText("Bucket reachable")).toBeVisible()
+  await expect(page.getByText("Add a Sentry DSN to send error reports.")).toBeHidden()
+
   await page.getByRole("button", { name: /Needs attention/ }).click()
+
+  await expect(page.getByText("No matching services.")).toBeVisible()
+
+  await search.clear()
+
   await expect(page.getByText("Bucket reachable")).toBeHidden()
   await expect(page.getByText("Add a Sentry DSN to send error reports.")).toBeVisible()
+
   await page.goto(origin + "/errors?preview")
   await page.locator("[data-record]").first().click()
   await page.getByRole("button", { name: "Logs", exact: true }).click()

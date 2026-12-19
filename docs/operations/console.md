@@ -15,6 +15,10 @@ The sidebar opens each section. Use the tabs above the content to switch pages. 
 
 Open **Settings** at the bottom of the sidebar for workspace preferences, domains, notifications, access, services, updates and the audit log. Select the back arrow to return to your previous page. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. Press Cmd+B or Ctrl+B to toggle the sidebar.
 
+In **Services**, search by provider, service or app. Select **Needs attention** to see failed checks. **Configured** means the settings are saved and the connection is untested. Select **Service settings** to review changes.
+
+In **Updates**, review the available release and database changes before installing. To schedule it, choose a maintenance hour and time zone. Cancel any scheduled update before rolling back. Select an installed app to check its own release.
+
 Overview shows system health, resources, database, workflows, storage and errors. The cards below show registered apps, AI spend, the last verified backup and open incidents. Open **Activity** for recent changes or **Automations → Runs** for execution history.
 
 Expand **Setup checklist** on Overview to review services and backups or open the setup guide.

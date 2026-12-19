@@ -2,7 +2,7 @@
 
 Import a ZIP containing `index.html` to run a local HTML wallpaper. Include scripts, fonts, stylesheets and images in the archive. The player works offline.
 
-Only install code you trust. The player runs scripts in a sandbox with an opaque origin. It has no Home cookie or storage access. The browser blocks external requests, forms, popups and navigation away from the player. A script can still use CPU and memory. Keep private files and credentials out of the package.
+Only install code you trust. The player runs scripts in a sandbox with an opaque origin. It has no Home cookie or storage access. The browser blocks external requests, forms, popups and WebRTC, and the player removes nested frames as soon as a script adds them. If a package tries to navigate away from the player, the browser blocks the request and Home turns the package off. Only a reinstall turns it back on. A script can still use CPU and memory. Keep private files and credentials out of the package.
 
 ## Create and preview
 

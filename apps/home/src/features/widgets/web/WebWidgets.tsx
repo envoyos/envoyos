@@ -74,8 +74,8 @@ export function WebLibrary({ library, add }: { library: ReturnType<typeof useWeb
           {pending.description && <p>{pending.description}</p>}
           <p className="text-xs text-fg-muted">
             Only install code you trust. This widget runs JavaScript in an isolated frame. It can see its settings and
-            anything you type inside it. Home blocks network requests. Keep passwords and private information out of
-            widgets.
+            anything you type inside it. Home blocks its network requests and turns it off if it tries to leave its
+            frame. Keep passwords and private information out of widgets.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button

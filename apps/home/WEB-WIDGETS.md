@@ -25,4 +25,4 @@ Use `window.widget` or import the default export of `@envoyos/widget` in a modul
 
 Home limits animation frames to 24 fps and pauses animation for reduced motion. Pause your own timers when asked. Hidden widgets can unload and lose temporary state. Gallery previews run no package code.
 
-Install code from trusted sources only. Home runs each widget in a sandbox with an opaque origin and blocks network requests. Widgets can read their own settings and anything you enter into them. Keep secrets out of both. The browser provides no hard CPU or memory limit per widget.
+Install code from trusted sources only. Home runs each widget in a sandbox with an opaque origin. It blocks network requests, forms, popups, WebRTC and nested frames. If a widget tries to navigate its frame, the browser blocks the request and Home turns the widget off. Only a reinstall turns it back on. Widgets can read their own settings and anything you enter into them. Keep secrets out of both. The browser provides no hard CPU or memory limit per widget.

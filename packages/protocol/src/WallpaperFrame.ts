@@ -51,6 +51,10 @@ function installPlayer(options, asset) {
     get speed() {
       return options.speed
     },
+    get size() {
+      return options.size
+    },
+    onResize: subscribe("resize"),
     get fps() {
       return options.fps
     },
@@ -60,7 +64,7 @@ function installPlayer(options, asset) {
     onResume: subscribe("resume"),
     asset
   })
-  Object.defineProperty(window, "wallpaper", { value: wallpaper })
+  Object.defineProperty(window, options.size ? "widget" : "wallpaper", { value: wallpaper })
   Object.freeze(options.settings)
 
   const request = window.requestAnimationFrame.bind(window)
@@ -158,6 +162,7 @@ function installPlayer(options, asset) {
         frame = last = next = 0
         emit(options.paused ? "pause" : "resume")
       }
+      if (previous.size !== options.size) emit("resize", options.size)
       if (previous.dark !== options.dark) emit("theme", wallpaper.theme)
 
       const names = Object.keys(options.settings)
@@ -195,7 +200,8 @@ async function mount({ files, entry, options }, port) {
 
   const scriptUrl = (text) => URL.createObjectURL(new Blob([text], { type: "text/javascript" }))
   const imports = Object.create(null)
-  imports["@envoyos/wallpaper"] = scriptUrl("export const wallpaper = window.wallpaper; export default wallpaper")
+  if (options.size) imports["@envoyos/widget"] = scriptUrl("export const widget = window.widget; export default widget")
+  else imports["@envoyos/wallpaper"] = scriptUrl("export const wallpaper = window.wallpaper; export default wallpaper")
 
   const script = (text, from) =>
     text
@@ -337,25 +343,17 @@ const player = `${shell}<script>
 
 // A sandboxed document can navigate itself. Its parent's frame-src blocks that request.
 // Keep the parent free of package code and never interpolate any package bytes into srcdoc.
-/**
- * Set as srcdoc on an inert iframe sandboxed with allow-scripts alone. Pass a MessagePort
- * and {files, entry, options} after load. The port accepts options and reports ready or error.
- *
- * @stability unstable
- * @category Wallpaper
- * @since 0.0.1
- */
-export const wallpaperFrame: string = `${shell}<script>
+function frameDocument(interactive: boolean) {
+  return `${shell}<script>
 function receive(event) {
   if (event.source !== parent || self.origin !== "null" || !event.ports[0]) return
   window.removeEventListener("message", receive)
 
   const frame = document.createElement("iframe")
   frame.sandbox = "allow-scripts"
-  frame.tabIndex = -1
-  frame.inert = true
+  ${interactive ? "frame.title = \"Widget content\"" : "frame.tabIndex = -1; frame.inert = true"}
   frame.referrerPolicy = "no-referrer"
-  frame.style.cssText = "display:block;width:100%;height:100%;border:0;pointer-events:none"
+  frame.style.cssText = "display:block;width:100%;height:100%;border:0;pointer-events:${interactive ? "auto" : "none"}"
 
   const port = event.ports[0]
   const channel = new MessageChannel()
@@ -372,3 +370,23 @@ function receive(event) {
 }
 window.addEventListener("message", receive)
 </script></body></html>`
+}
+
+/**
+ * Interactive srcdoc for installed widgets. Sandbox the outer iframe with allow-scripts alone.
+ * Pass a MessagePort and the same payload as wallpaperFrame, including the widget size in options.
+ * @stability unstable
+ * @category Widgets
+ * @since 0.0.1
+ */
+export const widgetFrame: string = frameDocument(true)
+
+/**
+ * Set as srcdoc on an inert iframe sandboxed with allow-scripts alone. Pass a MessagePort
+ * and {files, entry, options} after load. The port accepts options and reports ready or error.
+ *
+ * @stability unstable
+ * @category Wallpaper
+ * @since 0.0.1
+ */
+export const wallpaperFrame: string = frameDocument(false)

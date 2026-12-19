@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Values } from "@envoyos/protocol/Wallpaper"
+import type { Manifest, Values } from "@envoyos/protocol/Wallpaper"
 import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
 import { ColorPicker } from "@envoyos/ui/color-picker"
@@ -12,7 +12,7 @@ import { Input } from "@envoyos/ui/input"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { Effect, Schema } from "effect"
-import { useMemo } from "react"
+import { type ReactNode, useMemo } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import type { Preferences } from "../model/catalog.ts"
@@ -56,9 +56,70 @@ export function Properties({ item, library }: { item: Artwork; library: Preferen
         <span className="font-medium">Customize</span>
         <Button size="sm" variant="ghost" onClick={() => save("{}")}>Reset values</Button>
       </div>
+      <PackageControls
+        fields={fields}
+        values={values}
+        save={(key, next) => save(JSON.stringify({ ...values, [key]: next }))}
+        renderImage={(key, label) => (
+          <div key={key} className="flex flex-wrap items-center justify-between gap-2 wrap-anywhere">
+            {label}
+            {item.remote ?
+              <span>Duplicate to change artwork</span> :
+              (
+                <FileInput
+                  className="max-w-full"
+                  aria-label={label}
+                  disabled={library.busy}
+                  accept="image/png,image/jpeg,image/avif,image/webp"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ""
+                    if (!file) return
+
+                    library.run(Effect.gen(function*() {
+                      const bitmap = yield* imagePreview(file)
+                      const path = "overrides/" + key + "-" + crypto.randomUUID() +
+                        (bitmap.type === "image/png" ? ".png" : ".webp")
+                      const files = new Map(item.files)
+                      const replacements = { ...item.replacements }
+                      const old = replacements[key]
+
+                      if (old) {
+                        files.delete(old)
+                      }
+                      files.set(path, bitmap)
+                      replacements[key] = path
+
+                      const settings = { ...fields, [key]: { type: "image" as const, label, default: path } }
+                      const next = { ...item, files, replacements, manifest: { ...item.manifest, settings } }
+
+                      yield* archive(next)
+                      yield* library.store(next)
+                    }))
+                  }}
+                />
+              )}
+          </div>
+        )}
+      />
+    </div>
+  )
+}
+
+/** @internal */
+export function PackageControls({ fields, values, save, renderImage }: {
+  renderImage?: (key: string, label: string) => ReactNode
+  fields: NonNullable<Manifest["settings"]>
+  values: Values
+  save: (key: string, value: string | number | boolean) => void
+}) {
+  return (
+    <>
       {Object.entries(fields).map(([key, field]) => {
         const value = values[key]!
-        const change = (next: number | boolean | string) => save(JSON.stringify({ ...values, [key]: next }))
+        const change = (next: number | boolean | string) => save(key, next)
+
+        if (field.type === "image") return renderImage?.(key, field.label)
 
         if (field.type === "slider") {
           return (
@@ -111,43 +172,9 @@ export function Properties({ item, library }: { item: Artwork; library: Preferen
                 onChange={(event) => change(event.target.value)}
               />
             )}
-            {field.type === "image" && (item.remote ?
-              <span>Duplicate to change artwork</span> :
-              (
-                <FileInput
-                  className="max-w-full"
-                  aria-label={field.label}
-                  disabled={library.busy}
-                  accept="image/png,image/jpeg,image/avif,image/webp"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    event.target.value = ""
-                    if (!file) return
-
-                    library.run(Effect.gen(function*() {
-                      const bitmap = yield* imagePreview(file)
-                      const path = "overrides/" + key + "-" + crypto.randomUUID() +
-                        (bitmap.type === "image/png" ? ".png" : ".webp")
-                      const files = new Map(item.files)
-                      const replacements = { ...item.replacements }
-                      const old = replacements[key]
-
-                      if (old) files.delete(old)
-                      files.set(path, bitmap)
-                      replacements[key] = path
-
-                      const settings = { ...fields, [key]: { ...field, default: path } }
-                      const next = { ...item, files, replacements, manifest: { ...item.manifest, settings } }
-
-                      yield* archive(next)
-                      yield* library.store(next)
-                    }))
-                  }}
-                />
-              ))}
           </div>
         )
       })}
-    </div>
+    </>
   )
 }

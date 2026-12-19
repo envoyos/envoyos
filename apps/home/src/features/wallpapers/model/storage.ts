@@ -18,14 +18,14 @@ export interface Artwork {
   replacements?: Readonly<Record<string, string>>
 }
 
-function transaction<A>(scope: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<A>) {
+function transaction<A>(name: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<A>) {
   return Effect.callback<A, string>((resume) => {
     const fail = () =>
-      resume(Effect.fail("Couldn’t access wallpaper storage. Check this browser’s storage and free space."))
+      resume(Effect.fail("Couldn’t access device storage. Check this browser’s storage and free space."))
     let request: IDBOpenDBRequest
 
     try {
-      request = indexedDB.open("home.wallpapers." + scope, 1)
+      request = indexedDB.open(name, 1)
     } catch {
       return fail()
     }
@@ -51,10 +51,15 @@ function transaction<A>(scope: string, mode: IDBTransactionMode, run: (store: ID
 }
 
 /** @internal */
-export function deviceStorage(scope: string) {
+export function deviceStorage<Item extends { id: string } = Artwork>(
+  scope: string,
+  group: "wallpapers" | "widgets" = "wallpapers"
+) {
+  const name = "home." + group + "." + scope
+
   return {
-    list: transaction(scope, "readonly", (store): IDBRequest<Array<Artwork>> => store.getAll()),
-    save: (item: Artwork) => transaction(scope, "readwrite", (store) => store.put(item)),
-    remove: (id: string) => transaction(scope, "readwrite", (store) => store.delete(id))
+    list: transaction(name, "readonly", (store): IDBRequest<Array<Item>> => store.getAll()),
+    save: (item: Item) => transaction(name, "readwrite", (store) => store.put(item)),
+    remove: (id: string) => transaction(name, "readwrite", (store) => store.delete(id))
   }
 }

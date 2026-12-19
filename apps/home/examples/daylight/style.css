@@ -1,0 +1,20 @@
+button {
+  border: 0;
+  border-radius: 14px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+  width: 100%;
+  gap: 4px;
+  color: #402246;
+  background: linear-gradient(155deg, #ffefd3, #ffb159 65%, #ee8568);
+  cursor: pointer;
+  font: 500 clamp(10px, 4vmin, 15px) system-ui;
+}
+
+button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px }
+button.night { background: linear-gradient(155deg, #142047, #586aa9 72%, #bd83ad); color: #f0edff }
+span { max-width: 85vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+time { font-size: min(15vw, 32vh); letter-spacing: -.04em; font-variant-numeric: tabular-nums }
+svg { width: min(85vw, 120vh) }

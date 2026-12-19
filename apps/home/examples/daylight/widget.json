@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "Daylight",
+  "author": "EnvoyOS",
+  "version": "1.0",
+  "description": "A local clock that follows the light through the day.",
+  "settings": {
+    "location": { "type": "text", "label": "Location", "default": "Local time" },
+    "twentyFour": { "type": "toggle", "label": "24-hour time", "default": true }
+  }
+}

@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { encodePackage, pack, unpack } from "@envoyos/protocol/WallpaperArchive"
+import { unpackWidget, widgetBytes } from "@envoyos/protocol/WidgetArchive"
 
 const encode = (text: string) => new TextEncoder().encode(text)
 
@@ -48,4 +49,38 @@ it("validates package paths, budgets, control defaults and referenced files befo
       ),
     /range/
   )
+})
+
+it("checks desktop widget packages before accepting scripts or custom settings", () => {
+  const files = { "index.html": encode("<main></main>") }
+  const archive = (properties: Record<string, unknown>) =>
+    pack({
+      ...files,
+      "widget.json": encode(JSON.stringify({
+        schemaVersion: 1,
+        name: "Daylight",
+        author: "Studio",
+        version: "1",
+        ...properties
+      }))
+    }, "Daylight")
+
+  assert.equal(unpackWidget(pack(files, "Demo"), "Example").manifest.name, "Example")
+
+  const widget = unpackWidget(
+    archive({ trusted: true, settings: { city: { type: "text", label: "City", default: "Kyoto" } } }),
+    "Demo"
+  )
+
+  assert.equal(widget.manifest.name, "Daylight")
+  assert.equal(widget.manifest.settings?.city?.default, "Kyoto")
+  assert.notProperty(widget.manifest, "trusted")
+  assert.throws(() => unpackWidget(archive({ entry: "remote.html" }), "Demo"), /remote.html/)
+  assert.throws(
+    () => unpackWidget(archive({ settings: { text: { type: "image", label: "Picture", default: "" } } }), "Demo"),
+    /bundled/
+  )
+  const extras = Object.fromEntries(Array.from({ length: 64 }, (_, i) => ["asset-" + i, encode("")]))
+  assert.throws(() => unpackWidget(pack({ ...files, ...extras }, "Demo"), "Demo"), /64 entries/)
+  assert.throws(() => unpackWidget(new Uint8Array(widgetBytes + 1), "Demo"), /4 MiB/)
 })

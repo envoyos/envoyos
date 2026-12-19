@@ -1,11 +1,11 @@
 /**
- * Mount the opaque wallpaper player and deliver only its files and playback preferences.
+ * Mount a package in an opaque frame with only its own files and preferences.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import type { Values } from "@envoyos/protocol/Wallpaper"
-import { wallpaperFrame } from "@envoyos/protocol/WallpaperFrame"
+import { wallpaperFrame, widgetFrame } from "@envoyos/protocol/WallpaperFrame"
 import { useEffect, useEffectEvent, useRef } from "react"
 
 interface Props {
@@ -21,7 +21,12 @@ interface Props {
 }
 
 /** @internal */
-export function WebWallpaper({ files, images, entry, settings, paused, fps, dark, speed, onError }: Props) {
+export function WebWallpaper(
+  { files, images, entry, settings, paused, fps, dark, speed, onError, title, size }: Props & {
+    title?: string
+    size?: string
+  }
+) {
   const host = useRef<HTMLDivElement>(null)
   const bridge = useRef<MessagePort | undefined>(undefined)
   const fail = useEffectEvent(onError)
@@ -31,7 +36,8 @@ export function WebWallpaper({ files, images, entry, settings, paused, fps, dark
     paused,
     fps,
     dark,
-    speed
+    speed,
+    size
   }))
 
   useEffect(() => {
@@ -56,11 +62,17 @@ export function WebWallpaper({ files, images, entry, settings, paused, fps, dark
 
     const timeout = window.setTimeout(fallback, 10000)
     frame.sandbox.add("allow-scripts")
-    frame.inert = true
-    frame.tabIndex = -1
+    if (title) {
+      frame.title = title
+      frame.allow =
+        "camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; autoplay 'none'; fullscreen 'none'"
+    } else {
+      frame.inert = true
+      frame.tabIndex = -1
+    }
     frame.referrerPolicy = "no-referrer"
     frame.className = "block size-full border-0"
-    frame.srcdoc = wallpaperFrame
+    frame.srcdoc = title ? widgetFrame : wallpaperFrame
     frame.onerror = fallback
     frame.onload = () => {
       frame.onload = fallback
@@ -76,11 +88,13 @@ export function WebWallpaper({ files, images, entry, settings, paused, fps, dark
     container.append(frame)
 
     return stop
-  }, [files, entry])
+  }, [files, entry, title])
 
   useEffect(() => {
     bridge.current?.postMessage(options())
-  }, [settings, paused, fps, dark, speed])
+  }, [settings, paused, fps, dark, speed, size])
+
+  if (title) return <div className="size-full overflow-hidden" ref={host} />
 
   return <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden" ref={host} />
 }

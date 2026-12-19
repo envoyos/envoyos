@@ -34,6 +34,11 @@ const types: Record<string, string> = {
 }
 const extension = (path: string) => path.split(".").at(-1)?.toLowerCase() ?? ""
 
+/** @internal */
+export function localAsset(path: string, content: Uint8Array) {
+  return new Blob([content.slice()], { type: types[extension(path)] ?? "application/octet-stream" })
+}
+
 const read = (blob: Blob) =>
   Effect.tryPromise(() => blob.arrayBuffer()).pipe(Effect.map((buffer) => new Uint8Array(buffer)))
 
@@ -50,7 +55,7 @@ export const restore = Effect.fnUntraced(function*(blob: Blob, name: string, id:
 
       for (const [path, content] of Object.entries(entries)) {
         if (path === "wallpaper.json") continue
-        files.set(path, new Blob([content.slice()], { type: types[extension(path)] ?? "application/octet-stream" }))
+        files.set(path, localAsset(path, content))
       }
 
       if (manifest.type === "scene") {

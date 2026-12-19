@@ -84,14 +84,20 @@ export function pack(files: Record<string, Uint8Array>, name: string) {
  * @since 0.0.1
  */
 export function unpack(bytes: Uint8Array, name: string) {
-  if (bytes.length > maxBytes) throw new Error("Keep the archive under 64 MiB.")
+  return checked(readArchive(bytes, maxBytes, maxEntries), name)
+}
+
+/** @internal */
+export function readArchive(bytes: Uint8Array, limit: number, entriesLimit: number) {
+  if (bytes.length > limit) throw new Error("Keep the archive under " + limit / 1048576 + " MiB.")
+
   const sizes = new Map<string, number>()
   let expanded = 0
   let count = 0
 
   const entries = unzipSync(bytes, {
     filter(file) {
-      if (++count > maxEntries) throw new Error("Include at most 256 entries.")
+      if (++count > entriesLimit) throw new Error("Include at most " + entriesLimit + " entries.")
       const directory = file.name.endsWith("/")
       checkPath(directory ? file.name.slice(0, -1) : file.name)
 
@@ -100,8 +106,8 @@ export function unpack(bytes: Uint8Array, name: string) {
       if (sizes.has(file.name)) throw new Error("Duplicate package path: " + file.name)
 
       expanded += Math.max(file.size, file.originalSize)
-      if (expanded > maxBytes || file.originalSize > Math.max(1024 * 1024, file.size * 200)) {
-        throw new Error("The archive expands beyond the wallpaper limit.")
+      if (expanded > limit || file.originalSize > Math.max(1024 * 1024, file.size * 200)) {
+        throw new Error("The archive expands beyond the package limit.")
       }
       sizes.set(file.name, file.originalSize)
       return true
@@ -118,7 +124,7 @@ export function unpack(bytes: Uint8Array, name: string) {
     files[nested ? path.slice(prefix.length) : path] = content
   }
 
-  return checked(files, name)
+  return files
 }
 
 /**

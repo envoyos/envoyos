@@ -7,37 +7,32 @@ import { AccessDenied } from "@envoyos/sdk/Access"
 import { Agents, Preflight, Run, RunStatus } from "@envoyos/sdk/Agents"
 import { Binding, Connections, Preview, Response, Setup } from "@envoyos/sdk/Connections"
 import { AgentRunId } from "@envoyos/sdk/Identifiers"
-import { Chunk, Estimate, Generation, Intelligence, ServiceError, Usage } from "@envoyos/sdk/Intelligence"
+import { Chunk, Estimate, Failure, Generation, Intelligence, ServiceError, Usage } from "@envoyos/sdk/Intelligence"
 import { Context, Effect, Layer, Schema, Stream } from "effect"
 
 import { InstalledSession } from "./Installed.ts"
 
 const accepted = Schema.Struct({ id: AgentRunId, status: RunStatus })
 
-const decode = <A>(schema: Schema.Decoder<A>, value: Schema.Json) => {
-  if (
-    Schema.is(
-      Schema.Struct({
-        failure: ServiceError.fields.reason,
-        constraint: ServiceError.fields.constraint,
-        charge: ServiceError.fields.charge,
-        receipt: ServiceError.fields.receipt
-      })
-    )(value)
-  ) {
-    return Effect.fail(
-      new ServiceError({
-        reason: value.failure,
-        ...(value.charge && { charge: value.charge }),
-        ...(value.receipt && { receipt: value.receipt }),
-        ...(value.constraint ? { constraint: value.constraint } : {})
-      })
+const failure = (
+  fields: Pick<typeof Failure.Type, "charge" | "receipt" | "constraint"> & { readonly reason: ServiceError["reason"] }
+) =>
+  new ServiceError({
+    reason: fields.reason,
+    ...(fields.charge && { charge: fields.charge }),
+    ...(fields.receipt && { receipt: fields.receipt }),
+    ...(fields.constraint && { constraint: fields.constraint })
+  })
+
+const decode = <A>(schema: Schema.Decoder<A>, value: Schema.Json) =>
+  Schema.decodeUnknownEffect(Schema.Union([Failure, schema]))(value).pipe(
+    Effect.mapError(() => new ServiceError({ reason: "Malformed" })),
+    Effect.flatMap((decoded) =>
+      Schema.is(Failure)(decoded)
+        ? Effect.fail(failure({ ...decoded, reason: decoded.failure }))
+        : Effect.succeed(decoded)
     )
-  }
-  return Schema.decodeUnknownEffect(schema)(value).pipe(
-    Effect.mapError(() => new ServiceError({ reason: "Malformed" }))
   )
-}
 
 const unavailable = (error: unknown) =>
   new ServiceError({ reason: error instanceof AccessDenied ? "Denied" : "Unavailable" })
@@ -106,6 +101,7 @@ export const services = Layer.effectContext(Effect.gen(function*() {
             : new ServiceError({ reason: "Interrupted", charge: "unresolved" })
         ),
         Stream.mapEffect((frame) => decode(Chunk, frame)),
+        Stream.mapEffect((frame) => frame.type === "failed" ? Effect.fail(failure(frame)) : Effect.succeed(frame)),
         Stream.tap((frame) =>
           Effect.sync(() => {
             completed = frame.type === "completed"

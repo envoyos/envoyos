@@ -94,6 +94,19 @@ export class ServiceError extends Schema.TaggedError<ServiceError>()("ServiceErr
   ])
 }) {}
 
+/**
+ * The answer to a non-streamed call that failed. It carries the `ServiceError` fields under `failure`.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Failure = Schema.Struct({
+  failure: ServiceError.fields.reason,
+  charge: ServiceError.fields.charge,
+  receipt: ServiceError.fields.receipt,
+  constraint: ServiceError.fields.constraint
+})
+
 const assignment = Schema.Struct({
   profile: modelName,
   revision: Schema.Int.check(Schema.isGreaterThan(0))
@@ -167,7 +180,8 @@ export const Generation = Schema.Struct({
 })
 
 /**
- * Text and proposals are provisional until a completed frame arrives.
+ * Text and proposals are provisional until a completed frame arrives. A stream ends with either `completed` or
+ * `failed`. A `failed` frame carries the `ServiceError` reason, the charge and, for a budget, the constraint.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -176,7 +190,14 @@ export const Chunk = Schema.Union([
   Schema.Struct({ type: Schema.Literal("started"), id: Uuid, profile: modelName }),
   Schema.Struct({ type: Schema.Literal("text"), text: Schema.String }),
   Schema.Struct({ type: Schema.Literal("tool"), proposal: Proposal }),
-  Schema.Struct({ type: Schema.Literal("completed"), result: Generation })
+  Schema.Struct({ type: Schema.Literal("completed"), result: Generation }),
+  Schema.Struct({
+    type: Schema.Literal("failed"),
+    reason: ServiceError.fields.reason,
+    charge: Schema.Literals(["uncharged", "settled", "unresolved"]),
+    receipt: Schema.optionalKey(Uuid),
+    constraint: Schema.optionalKey(Constraint)
+  })
 ])
 
 /**

@@ -21,6 +21,7 @@ import { search } from "@envoyos/integrations/Catalogue"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import { submission } from "@envoyos/protocol/Agents"
 import { fromPrompt, request } from "@envoyos/protocol/AI"
+import type { Chunk, Failure } from "@envoyos/sdk/Intelligence"
 import { and, eq } from "drizzle-orm"
 import { Config, Effect, Schema, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
@@ -81,6 +82,7 @@ export const aiAvailability = Effect.fnUntraced(
     if (exhausted) return { _tag: "QuotaExceeded" } as const
     return disabled ? { _tag: "Disabled" } as const : { _tag: "NotConfigured" } as const
   },
+  Effect.tapCause((cause) => Effect.logWarning("AI availability check failed", cause)),
   Effect.catch(() => Effect.succeed({ _tag: "Unavailable" } as const))
 )
 
@@ -232,21 +234,7 @@ export const serve = Effect.fn("Installed.service")(function*(
     if (input.action === "estimate") return json(yield* Gateway.estimate(principal, app, query, source))
     if (streaming) {
       const context = yield* Effect.context<Database | Credentials>()
-      return frames(
-        Gateway.stream(principal, app, query, source).pipe(
-          Stream.provideContext(context),
-          Stream.map((chunk) =>
-            chunk.type === "failed"
-              ? {
-                failure: chunk.reason,
-                charge: chunk.charge,
-                ...(chunk.receipt && { receipt: chunk.receipt }),
-                ...chunk.constraint && { constraint: chunk.constraint }
-              }
-              : chunk
-          )
-        )
-      )
+      return frames(Gateway.stream(principal, app, query, source).pipe(Stream.provideContext(context)))
     }
     return json(yield* Gateway.generate(principal, app, query, source))
   }).pipe(Effect.catch((error) => {
@@ -255,12 +243,18 @@ export const serve = Effect.fn("Installed.service")(function*(
       error._tag === "SchemaError"
       ? "Invalid"
       : "Unavailable"
-    const value = {
-      failure,
-      ...(error instanceof AIError &&
-        { charge: Gateway.chargeStatus(error), ...(error.receipt && { receipt: error.receipt }) }),
-      ...(error instanceof AIError && error.constraint ? { constraint: error.constraint } : {})
+    const charge = error instanceof AIError ? Gateway.chargeStatus(error) : undefined
+    const details = {
+      ...(error instanceof AIError && error.receipt && { receipt: error.receipt }),
+      ...(error instanceof AIError && error.constraint && { constraint: error.constraint })
     }
-    return Effect.succeed(streaming ? frames(Stream.succeed(value)) : json(value))
+
+    if (streaming) {
+      const chunk: typeof Chunk.Type = { type: "failed", reason: failure, charge: charge ?? "uncharged", ...details }
+      return Effect.succeed(frames(Stream.succeed(chunk)))
+    }
+
+    const value: typeof Failure.Type = { failure, ...(charge && { charge }), ...details }
+    return Effect.succeed(json(value))
   }))
 })

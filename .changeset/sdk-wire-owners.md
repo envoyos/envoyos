@@ -12,6 +12,7 @@ Own each app-facing wire schema once in the SDK. These changes break SDK callers
 - `Access.Operation` checks `installation`, `app` and `actor` as `Key` and `capability` as a capability name.
 - Notification `category`, `dedupe` and `group`, and Telegram `job`, choice `key` and `interaction`, use `Key` instead of `modelName`.
 - `Intelligence.Constraint.kind` and `period` are literals. `Generation` and `Chunk` check UUIDs, the provider list and microdollar ranges, and `Generation` may carry `image`. New `Provider`, `Privacy`, `ImageMediaType`, `Tool`, `Proposal` and `TokenUsage` schemas.
+- `Intelligence.Chunk` adds the `failed` frame that ends a failed stream, and the new `Failure` schema declares the answer to a failed call. A decoder of `Chunk` must handle `failed`. The runtime fails the stream or call with `ServiceError`, including the charge, receipt and constraint.
 - `Storage.Upload` is the full upload request with the host's limits. `Reservation` picks from it. File names reject control characters. `Transfer.partSize` must be positive and `StoredFile.id` is an `ObjectId`.
 - `Jobs.Assignment` no longer carries `installationRevision`, `restoreGeneration`, `operationKey` or `inputDigest`. `Batch` carries `Lease` values, which add the installation revision and restore generation. Worker handlers receive only the `Assignment`. `Result.status` uses the new `JobStatus` literals.
 - `Sharing.Link.id` is a `ShareId`.

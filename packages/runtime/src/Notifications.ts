@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
-import { ServiceError } from "@envoyos/sdk/Intelligence"
+import { Failure, ServiceError } from "@envoyos/sdk/Intelligence"
 import { Notifications, Receipt } from "@envoyos/sdk/Notifications"
 import { Effect, Layer, Schema } from "effect"
 
@@ -29,7 +29,7 @@ export const notifications = Layer.effect(
           )
         )
 
-        if (Schema.is(Schema.Struct({ failure: ServiceError.fields.reason }))(result)) {
+        if (Schema.is(Failure)(result)) {
           return yield* new ServiceError({ reason: result.failure })
         }
 

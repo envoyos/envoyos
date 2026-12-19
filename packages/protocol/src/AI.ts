@@ -329,16 +329,7 @@ export const result = Generation
  * @category schemas
  * @since 0.0.1
  */
-export const chunk = Schema.Union([
-  ...Chunk.members,
-  Schema.Struct({
-    type: Schema.Literal("failed"),
-    reason: Schema.String,
-    constraint: Schema.optionalKey(constraint),
-    charge: Schema.Literals(["uncharged", "settled", "unresolved"]),
-    receipt: Schema.optionalKey(id)
-  })
-])
+export const chunk = Chunk
 
 /**
  * Base prices per million tokens in USD microdollars.

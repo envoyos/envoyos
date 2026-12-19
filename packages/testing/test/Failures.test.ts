@@ -46,6 +46,13 @@ describe("expectFailure", () => {
 
       yield* Effect.fail("Denied").pipe(expectFailure("Denied"))
       yield* mismatch(Effect.fail("Denied.").pipe(expectFailure("Denied")))
+
+      const mixed: Effect.Effect<number, string | Missing> = Effect.fail("Wrong cluster.")
+      const message: string = yield* mixed.pipe(expectFailure("Wrong cluster."))
+
+      assert.strictEqual(message, "Wrong cluster.")
+
+      yield* mismatch(mixed.pipe(expectFailure({ _tag: "Missing" })))
     }))
 
   it.effect("lets defects through unchanged", () =>

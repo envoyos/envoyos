@@ -13,7 +13,7 @@ import { dual } from "effect/Function"
  * @category models
  * @since 0.0.1
  */
-export type FailurePattern<E> = [E] extends [string] ? string | RegExp
+export type FailurePattern<E> = E extends string ? string | RegExp
   : E extends { readonly _tag: string } ?
     { readonly _tag: E["_tag"] } & { readonly [K in Exclude<keyof E, "_tag">]?: E[K] }
   : never
@@ -24,7 +24,8 @@ export type FailurePattern<E> = [E] extends [string] ? string | RegExp
  * @category models
  * @since 0.0.1
  */
-export type Matching<E, P> = P extends { readonly _tag: infer Tag } ? Extract<E, { readonly _tag: Tag }> : E
+export type Matching<E, P> = P extends { readonly _tag: infer Tag } ? Extract<E, { readonly _tag: Tag }>
+  : Extract<E, string>
 
 /**
  * The type a misspelled or impossible pattern produces in place of an effect, so `yield*` on it fails to compile.

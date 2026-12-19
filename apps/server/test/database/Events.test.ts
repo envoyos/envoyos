@@ -127,6 +127,28 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
       }).pipe(Effect.provide(runtime))
     }))
 
+  it.effect("parks an expired claim without a new attempt while its subscriber drains", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2100, 0, 2))
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const id = yield* db.transaction((tx) => publish(tx, { app, name: "storage.object.created", id: randomUUID() }))
+
+        const claim = (yield* reserve("live")).find((item) => item.event.id === id)
+        yield* TestClock.adjust("31 seconds")
+        yield* configure("live", actor, { mode: "draining", reason: "Drain before maintenance" })
+        assert.isEmpty(yield* reserve("live"))
+
+        const live = (yield* deliveryHistory(id)).find((row) => row.subscriber === "live")
+        assert.strictEqual(live?.state, "retry")
+        const outcomes = (yield* history(id)).filter((row) => row.subscriber === "live")
+        assert.deepEqual(outcomes.map((row) => [row.generation, row.outcome]), [[claim?.generation, "expired"]])
+
+        yield* configure("live", actor, { mode: "active", capacity: 4, reason: "Resume after maintenance" })
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("reports only changes across concurrent scheduler starts", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {

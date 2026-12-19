@@ -54,7 +54,7 @@ pnpm events replay "$event" --subscriber search --reason "Restored the provider"
 
 Use `--action rebuild` to reload the current searchable resource through the dedicated `search.rebuild` subscriber. Only use `--action confirmed` or `--action absent` with an explicit subscriber and evidence about an uncertain write. Confirmation records completion. Absence requeues the delivery. No external provider ships in this phase.
 
-Pause blocks claims. Drain lets active work finish and recovers abandoned claims. Both preserve the backlog. Resume restores admission.
+Pause blocks claims. Drain lets active work finish and starts no new attempts. It parks abandoned claims as retries, which run when the subscriber resumes. Both preserve the backlog. Resume restores admission.
 
 ```sh
 pnpm events pause search --reason "Inspect provider"

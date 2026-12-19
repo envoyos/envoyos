@@ -54,26 +54,40 @@ export const reserve = Effect.fn("Events.reserve")(function*(subscriber: string)
     })
     const claims: Array<Claim> = []
     if (!policy || policy.mode === "paused") return claims
+
+    // Draining starts no attempts. It only parks expired claims as retries for when the subscriber resumes.
+    const draining = policy.mode === "draining"
     const [busy] = yield* tx.select({ total: count() }).from(deliveries).where(
       and(eq(deliveries.subscriber, subscriber), eq(deliveries.state, "claimed"), gt(deliveries.due, now))
     )
-    if (busy.total >= policy.capacity) return claims
+    if (!draining && busy.total >= policy.capacity) return claims
+
     const rows = yield* tx.select({ event: outbox, item: deliveries }).from(deliveries).innerJoin(
       outbox,
       eq(deliveries.event, outbox.id)
     ).where(
       and(
         eq(deliveries.subscriber, subscriber),
-        policy.mode === "draining"
-          ? eq(deliveries.state, "claimed")
-          : inArray(deliveries.state, ["pending", "retry", "claimed"]),
+        draining ? eq(deliveries.state, "claimed") : inArray(deliveries.state, ["pending", "retry", "claimed"]),
         lte(deliveries.due, now)
       )
-    ).orderBy(deliveries.due, deliveries.event).limit(policy.capacity - busy.total).for("update", {
-      of: deliveries,
-      skipLocked: true
-    })
+    ).orderBy(deliveries.due, deliveries.event).limit(draining ? policy.capacity : policy.capacity - busy.total).for(
+      "update",
+      { of: deliveries, skipLocked: true }
+    )
     for (const { event, item } of rows) {
+      if (draining) {
+        yield* tx.update(attempts).set({ outcome: "expired" }).where(
+          and(
+            eq(attempts.event, event.id),
+            eq(attempts.subscriber, subscriber),
+            eq(attempts.generation, item.generation)
+          )
+        )
+        yield* tx.update(deliveries).set({ state: "retry", due: now }).where(key(event.id, subscriber))
+        continue
+      }
+
       const generation = item.generation + 1
       if (item.state === "claimed") {
         yield* tx.update(attempts).set({

@@ -235,17 +235,18 @@ const redeem = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown,
   }
 
   if (row.passwordHash) {
-    const failures = row.retryAt > call.now ? row.failures : 0
-    if (failures >= 5) return yield* denied
+    // A locked share refuses before hashing, so waiting attempts cost nothing.
+    if (call.now < row.retryAt) return yield* denied
 
     if (
       !input.passphrase ||
       !timingSafeEqual(yield* hashPassword(input.passphrase, row.id), Buffer.from(row.passwordHash, "hex"))
     ) {
-      yield* call.tx.update(shares).set({
-        failures: failures + 1,
-        retryAt: failures === 0 ? call.now + 60_000 : row.retryAt
-      }).where(eq(shares.id, row.id))
+      // Five free guesses, then a wait that doubles from 1 minute up to 1 day.
+      const failures = row.failures + 1
+      const wait = failures < 5 ? 0 : Math.min(60_000 * 2 ** (failures - 5), 86_400_000)
+
+      yield* call.tx.update(shares).set({ failures, retryAt: call.now + wait }).where(eq(shares.id, row.id))
       yield* audit(call, "share.redeem", row.id, "deny")
 
       // Returning a denial commits the attempt count instead of rolling it back.
@@ -256,7 +257,7 @@ const redeem = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown,
   const fingerprint = yield* resource(row, resolve)
   const session = opaqueToken()
   const expiresAt = Math.min(row.expiresAt, call.now + 15 * 60_000)
-  yield* call.tx.update(shares).set({ uses: row.uses + 1, failures: 0 }).where(eq(shares.id, row.id))
+  yield* call.tx.update(shares).set({ uses: row.uses + 1, failures: 0, retryAt: 0 }).where(eq(shares.id, row.id))
   yield* call.tx.delete(shareSessions).where(lte(shareSessions.expiresAt, call.now))
   yield* call.tx.insert(shareSessions).values({
     digest: sha256Base64Url(session),
@@ -320,7 +321,10 @@ const access = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
       return view
     }
     if (input.action !== "comment" || view.revision !== input.revision) return yield* denied
-  } else if (input.action !== "upload") return { content }
+  } else if (input.action !== "upload") {
+    if (input.action === "preview" || input.action === "download") yield* audit(call, "share." + input.action, row.id)
+    return { content }
+  }
   if (!input.content || (input.action === "comment" && !input.content.trim()) || input.content.includes("\0")) {
     return yield* denied
   }

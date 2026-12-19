@@ -3,11 +3,12 @@ import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
+import { events } from "@envoyos/identity/Schema"
 import { sharing, suspendShares } from "@envoyos/sharing/index"
 import { expireShares } from "@envoyos/sharing/Retention"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -140,6 +141,42 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
           })
         )
         assert.strictEqual((yield* Effect.flip(send(99_999)))._tag, "Unauthorized")
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("doubles the passphrase wait after each failure past five and audits text reads", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const { db, request, create } = yield* example
+        const passphrase = randomUUID()
+        const { id, fragment } = yield* create({ audience: "link", passphrase, expiresAt: 10_000_000 })
+        const attempt = (now: number, guess = randomUUID()) =>
+          request(undefined, "redeem", { fragment, passphrase: guess }, now)
+        const locked = (now: number) => attempt(now, passphrase).pipe(expectFailure({ _tag: "Unauthorized" }))
+
+        for (let failure = 0; failure < 5; failure++) {
+          assert.deepStrictEqual(yield* attempt(0), { denied: true })
+        }
+
+        yield* locked(59_999)
+        assert.deepStrictEqual(yield* attempt(61_000), { denied: true })
+        yield* locked(180_999)
+        assert.deepStrictEqual(yield* attempt(181_000), { denied: true })
+        yield* locked(420_999)
+
+        const { session } = yield* attempt(421_000, passphrase).pipe(Effect.flatMap(redeemed))
+        const [reset] = yield* db.select().from(shares).where(eq(shares.id, id))
+
+        assert.strictEqual(reset.failures, 0)
+        assert.deepStrictEqual(yield* request(undefined, "access", { session, action: "preview" }, 421_000), {
+          content: "private"
+        })
+        assert.lengthOf(
+          yield* db.select().from(events).where(and(eq(events.target, id), eq(events.action, "share.preview"))),
+          1
+        )
       }).pipe(Effect.provide(runtime))
     }))
 

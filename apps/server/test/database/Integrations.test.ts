@@ -746,6 +746,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.deepStrictEqual((yield* call()).data, { title: "Ocean" })
         yield* TestClock.adjust("3541 seconds")
         yield* probe(owner.apps, 8)
+        assert.include((yield* Connections.list(owner.owner, account.id))[0], { health: "healthy" })
         assert.lengthOf(refreshes, 1)
         yield* Connections.credential(owner, account.id)
         assert.lengthOf(refreshes, 1)

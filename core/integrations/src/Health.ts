@@ -34,6 +34,7 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
   if (row.provider === "openapi" && !row.oauthClient) return yield* reject("UnsupportedScope")
   const result = yield* Effect.result(
     credential(principal, id, row.revision).pipe(
+      // Imported APIs have no identity endpoint, so a credential that reads or refreshes is the proof of access.
       Effect.flatMap((access) =>
         row.oauthClient
           ? Effect.succeed({ subject: row.subject })
@@ -48,9 +49,7 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
   const revoked = result._tag === "Success" ?
     !(row.provider === "resend" && row.expires !== null) && result.success.subject !== row.subject :
     result.failure._tag === "ProviderError" && result.failure.reason === "Unauthorized"
-  const health = row.oauthClient && result._tag === "Success"
-    ? "unchecked"
-    : revoked
+  const health = revoked
     ? "consent"
     : result._tag === "Success"
     ? "healthy"
@@ -111,7 +110,7 @@ export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<s
       owner: account.owner,
       fresh: false,
       trace: randomUUID()
-    }, account.id).pipe(Effect.catch(() => Effect.logWarning("Account health check unavailable"))), {
+    }, account.id).pipe(Effect.catch((error) => Effect.logWarning("Account health check unavailable", error))), {
     concurrency,
     discard: true
   })

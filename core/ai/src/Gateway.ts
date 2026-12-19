@@ -8,11 +8,11 @@ import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import type { Principal } from "@envoyos/integrations/Authority"
 import * as AI from "@envoyos/protocol/AI"
-import { Cause, Clock, Effect, Exit, Option, Queue, Schema, Stream } from "effect"
+import { Cause, Clock, Effect, Exit, Option, Queue, Ref, Schema, Stream } from "effect"
 
 import type { Attribution } from "./Budgets.ts"
 import { finish, reserve, uncharged } from "./budgets/Ledger.ts"
-import { estimate as price } from "./budgets/Price.ts"
+import { type Counts, estimate as price } from "./budgets/Price.ts"
 import { AIError, reject } from "./Errors.ts"
 import { validators } from "./generation/Structured.ts"
 import { access, resolve } from "./Models.ts"
@@ -83,6 +83,7 @@ const run = Effect.fn("AI.generate")(function*(
       }
 
       let first: number | null = null
+      const usage = yield* Ref.make<Counts | undefined>(undefined)
 
       const onText = emit ?
         Effect.fnUntraced(function*(text: string) {
@@ -97,7 +98,7 @@ const run = Effect.fn("AI.generate")(function*(
         undefined
 
       const response = yield* Effect.exit(restore(
-        dispatch(prepared.success, input, checks, onText).pipe(
+        dispatch(prepared.success, input, checks, usage, onText).pipe(
           Effect.timeout(profile.timeoutMs ?? 60000),
           Effect.withSpan("AI.dispatch", {
             kind: "client",
@@ -110,19 +111,20 @@ const run = Effect.fn("AI.generate")(function*(
       if (Exit.isFailure(response)) {
         const original = Option.getOrElse(Cause.findErrorOption(response.cause), () => reject("Interrupted"))
         const reason = first !== null && uncharged(original.reason) ? "Unknown" : original.reason
-        const error = new AIError({
-          reason,
-          charge: uncharged(reason) ? "uncharged" : "unresolved",
-          receipt: row.id
-        })
 
-        yield* settle(
+        // A rejected, cut-off or interrupted answer settles at the usage the provider reported before it ended.
+        const cost = yield* settle(
           row.id,
           profile,
           first,
-          uncharged(error.reason) ? { input: 0, output: 0, cached: 0, tools: 0, reasoning: 0 } : undefined,
-          error.reason
+          uncharged(reason) ? { input: 0, output: 0, cached: 0, tools: 0, reasoning: 0 } : yield* Ref.get(usage),
+          reason
         )
+        const error = new AIError({
+          reason,
+          charge: uncharged(reason) ? "uncharged" : cost === null ? "unresolved" : "settled",
+          receipt: row.id
+        })
 
         // Only failures the provider provably did not bill move on. Others could charge twice.
         if (first === null && (error.reason === "Limited" || error.reason === "Unavailable")) {

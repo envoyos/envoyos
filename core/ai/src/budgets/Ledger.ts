@@ -148,7 +148,8 @@ export const uncharged = (reason: AIError["reason"]) =>
   reason === "Limited" || reason === "Denied" || reason === "Invalid" || reason === "Unavailable"
 
 /**
- * A provider timeout or interrupted request retains its full reservation until owner review.
+ * A failed or interrupted request is priced at the usage the provider reported, so it releases its reservation.
+ * Without reported usage it retains the full reservation until owner review.
  *
  * @stability unstable
  * @category operations

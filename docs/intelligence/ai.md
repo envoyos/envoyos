@@ -17,7 +17,7 @@ Installed apps request `intelligence.use` and declare their roles in the manifes
 
 Installed AI accepts only the owner. Guests and testers cannot use a model, including external providers. Every request draws against the signed-in owner’s ceilings and each matching app policy. Discovery reports paused profiles and exhausted windows before submission. The gateway rechecks the grant and reserves the full quote at dispatch.
 
-Read `model` on a generation or completed stream frame for the model selected after fallback. A `settled` charge includes the cost in microdollars. An `unresolved` charge keeps the reservation. A gateway failure can include a `receipt` request ID. Retry only transient failures confirmed `uncharged`. Treat a lost response, interrupted stream or duplicate key as uncertain. Never replay the operation under a fresh key to bypass a conflict.
+Read `model` on a generation or completed stream frame for the model selected after fallback. A `settled` charge includes the cost in microdollars. An `unresolved` charge keeps the reservation. A failure can also be `settled`: the provider billed it, and the gateway charged the usage it reported. A gateway failure can include a `receipt` request ID. Retry only transient failures confirmed `uncharged`. Treat a lost response, interrupted stream or duplicate key as uncertain. Never replay the operation under a fresh key to bypass a conflict.
 
 Use the installed request's SDK service. Generate a unique key per invocation. This example sends text only after the owner has assigned a model.
 
@@ -63,7 +63,7 @@ The server reads the public models.dev catalog for Anthropic, OpenAI, Google Gem
 
 Ollama lists installed models and uses a zero token charge. Only custom OpenAI-compatible connections accept a typed ID. An exact, unique catalog match supplies the rates. Otherwise save the profile disabled until the owner supplies verified pricing through the profiles API.
 
-When a provider returns an unusable response, the gateway returns HTTP 502 with the tag `Malformed`. It omits provider output.
+When a provider returns an unusable response, the gateway returns HTTP 502 with the tag `Malformed`. It omits provider output. The provider still billed the answer, so the attempt settles at the usage it reported.
 
 The ledger applies published input, output, cache read, cache write, reasoning and context tier rates when available. Actual charges depend on the usage fields the provider returns. Discounts, special cache durations and media surcharges can differ from the published rates. The API still accepts explicit pricing for negotiated contracts.
 
@@ -142,7 +142,7 @@ Post `{"period":"month","limit":1000000,"notifyAt":80}` to `/system/ai/budgets` 
 
 Read `GET /system/ai/budgets` for each full spending window. The `usage` field separates settled charges, held reservations and the number of unresolved attempts. Remaining funds exclude both settled and held amounts. Reset times use Unix milliseconds. A policy denial identifies the blocking policy ID, period, constraint and reset time.
 
-Each dispatch reserves the configured context window at conservative rates. Requests with tools also reserve up to 64 proposals. SDK adapters count function proposals and reject provider-hosted tools. Explicit rate rejections and outages before the provider accepts the request release the reservation. Unpriced profiles cannot dispatch. Missing usage, interruptions and uncertain charges retain their reservations. Both `GET /system/ai/usage` and `GET /system/ai/requests` list the latest 500 attempts for the owner in the current environment. Use `GET /system/ai/requests/:id` for a single attempt. Compare provider records before posting `id` and verified `cost` to `/system/ai/settle`. The same charge can be confirmed repeatedly. Changing a settled charge fails. A stale running attempt can be reconciled after 11 minutes.
+Each dispatch reserves the configured context window at conservative rates. Requests with tools also reserve up to 64 proposals. SDK adapters count function proposals and reject provider-hosted tools. Explicit rate rejections and outages before the provider accepts the request release the reservation. Unpriced profiles cannot dispatch. A rejected, cut-off or interrupted answer settles at the usage the provider reported before it ended. Only an attempt with no reported usage, such as a transport failure or an interruption before the first usage event, retains its reservation. Both `GET /system/ai/usage` and `GET /system/ai/requests` list the latest 500 attempts for the owner in the current environment. Use `GET /system/ai/requests/:id` for a single attempt. Compare provider records before posting `id` and verified `cost` to `/system/ai/settle`. The same charge can be confirmed repeatedly. Changing a settled charge fails. A stale running attempt can be reconciled after 11 minutes.
 
 ## Verify without spending
 

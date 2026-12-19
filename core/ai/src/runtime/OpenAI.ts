@@ -96,7 +96,8 @@ export const openAiClient = Effect.fnUntraced(function*(binding: Binding) {
             }
           })),
           Stream.ensuring(
-            Effect.suspend(() => settle(usage ? counts(usage, tools) : undefined, "Interrupted")).pipe(Effect.orDie)
+            Effect.suspend(() => settle(usage ? counts(usage, tools) : undefined, usage ? undefined : "Interrupted"))
+              .pipe(Effect.orDie)
           )
         )
 

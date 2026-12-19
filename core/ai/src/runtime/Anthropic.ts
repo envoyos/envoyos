@@ -11,6 +11,7 @@ import { Effect, Exit, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
 import { authorize, type Binding, failure, unavailable } from "./Authorization.ts"
+import { normalizeUsage, type ReportedUsage } from "./Usage.ts"
 
 type Payload = Parameters<AnthropicClient.Service["createMessageStream"]>[0]["payload"]
 
@@ -28,27 +29,6 @@ const prepare = Effect.fnUntraced(function*(binding: Binding, payload: Payload, 
   const client = yield* AnthropicClient.make({ apiKey })
   return { client, settle }
 })
-
-type Usage = {
-  input_tokens?: number | null
-  output_tokens?: number | null
-  cache_creation_input_tokens?: number | null
-  cache_read_input_tokens?: number | null
-}
-
-const counts = (usage: Usage, tools: number) => {
-  if (usage.input_tokens == null || usage.output_tokens == null) return undefined
-
-  const cached = usage.cache_read_input_tokens ?? 0
-  return {
-    input: (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + cached,
-    output: usage.output_tokens ?? 0,
-    cacheWrite: usage.cache_creation_input_tokens ?? 0,
-    cached,
-    reasoning: 0,
-    tools
-  }
-}
 
 /**
  * Keep the SDK's structured outputs and tool streams while authorizing each attempt against the live profile.
@@ -73,7 +53,10 @@ export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
         }
 
         const [response] = result.value
-        const usage = counts(response.usage, response.content.filter((item) => item.type === "tool_use").length)
+        const usage = normalizeUsage(
+          response.usage,
+          response.content.filter((item) => item.type === "tool_use").length
+        )
 
         yield* settle(usage)
         return yield* result
@@ -89,10 +72,12 @@ export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
         }
 
         const [response, events] = result.value
-        let usage: Usage = {}
+        let usage: ReportedUsage = {}
         let complete = false
         let tools = 0
 
+        // message_start already carries the billed input, so a stream cut off before message_stop still settles at
+        // the usage reported so far.
         const stream = events.pipe(
           Stream.tap((event) => Effect.sync(() => {
             if (event.type === "content_block_start" && event.content_block.type === "tool_use") tools++
@@ -101,7 +86,9 @@ export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
             if (event.type === "message_stop") complete = true
           })),
           Stream.ensuring(
-            Effect.suspend(() => settle(complete ? counts(usage, tools) : undefined, "Interrupted")).pipe(Effect.orDie)
+            Effect.suspend(() => settle(normalizeUsage(usage, tools), complete ? undefined : "Interrupted")).pipe(
+              Effect.orDie
+            )
           )
         )
 

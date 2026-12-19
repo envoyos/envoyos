@@ -8,14 +8,16 @@ import { constraint } from "@envoyos/protocol/AI"
 import { Schema } from "effect"
 
 /**
- * A sanitized failure safe for API callers.
+ * A sanitized failure safe for API callers. `charge` says whether the attempt cost nothing (`uncharged`), was
+ * charged at the usage the provider reported (`settled`), or holds its reservation until the owner reconciles it
+ * (`unresolved`).
  *
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export class AIError extends Schema.TaggedError<AIError>()("AIError", {
-  charge: Schema.optionalKey(Schema.Literals(["uncharged", "unresolved"])),
+  charge: Schema.optionalKey(Schema.Literals(["uncharged", "settled", "unresolved"])),
   receipt: Schema.optionalKey(Schema.String),
   constraint: Schema.optionalKey(constraint),
   reason: Schema.Literals([

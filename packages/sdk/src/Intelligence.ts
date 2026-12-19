@@ -8,13 +8,15 @@ import { Context, Effect, Layer, Schema, Stream } from "effect"
 import { modelName } from "./Identifiers.ts"
 
 /**
- * Safe failure categories. An uncertain operation may already have incurred a charge.
+ * Safe failure categories. An uncertain operation may already have incurred a charge. `charge` is `uncharged` when the
+ * attempt cost nothing, `settled` when it was charged at reported usage and `unresolved` while the charge awaits
+ * owner review.
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export class ServiceError extends Schema.TaggedError<ServiceError>()("ServiceError", {
-  charge: Schema.optionalKey(Schema.Literals(["uncharged", "unresolved"])),
+  charge: Schema.optionalKey(Schema.Literals(["uncharged", "settled", "unresolved"])),
   receipt: Schema.optionalKey(Schema.String),
   constraint: Schema.optionalKey(
     Schema.Struct({ id: Schema.String, kind: Schema.String, period: Schema.String, resetsAt: Schema.Int })

@@ -5,9 +5,10 @@
  * @since 0.0.1
  */
 import * as AI from "@envoyos/protocol/AI"
-import { Config, Effect, Redacted, Schema, Stream } from "effect"
+import { Config, Effect, Redacted, Ref, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 
+import type { Counts } from "../budgets/Price.ts"
 import { AIError, reject } from "../Errors.ts"
 import { collector } from "../generation/Response.ts"
 import type { validators } from "../generation/Structured.ts"
@@ -98,6 +99,7 @@ function bounded<E>(stream: Stream.Stream<Uint8Array, E>) {
 /**
  * Consume one complete JSON response or one ordered stream of SSE records.
  * Fails with `Unavailable` only when the provider provably did no work, so a fallback cannot duplicate a charge.
+ * `usage` holds the billable counts reported so far, also when the response is then rejected or cut off.
  *
  * @stability unstable
  * @category operations
@@ -108,6 +110,7 @@ export const dispatch = Effect.fnUntraced(
     request: HttpClientRequest.HttpClientRequest,
     input: typeof AI.request.Type,
     checks: Effect.Success<ReturnType<typeof validators>>,
+    usage: Ref.Ref<Counts | undefined>,
     onText?: ((text: string) => Effect.Effect<void>) | undefined
   ) {
     const client = HttpClient.withScope(yield* HttpClient.HttpClient)
@@ -123,6 +126,8 @@ export const dispatch = Effect.fnUntraced(
 
     const output = collector(input, checks, Boolean(onText))
     const bytes = bounded(response.stream)
+    const accept = (raw: string) =>
+      output.accept(raw).pipe(Effect.ensuring(Effect.suspend(() => Ref.set(usage, output.usage()))))
 
     if (onText) {
       yield* bytes.pipe(
@@ -131,7 +136,7 @@ export const dispatch = Effect.fnUntraced(
         Stream.runForEach(Effect.fnUntraced(function*(line) {
           if (!line.startsWith("data:")) return
 
-          const delta = yield* output.accept(line.slice(5).trim())
+          const delta = yield* accept(line.slice(5).trim())
 
           if (delta) yield* onText(delta)
         }))
@@ -139,7 +144,7 @@ export const dispatch = Effect.fnUntraced(
     } else {
       const chunks = yield* Stream.runCollect(bytes)
 
-      yield* output.accept(Buffer.concat(chunks).toString())
+      yield* accept(Buffer.concat(chunks).toString())
     }
 
     return yield* output.finish()

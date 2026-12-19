@@ -626,14 +626,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         })
           .pipe(expectFailure({ _tag: "AIError", reason: "Malformed" }))
 
-        assert.strictEqual(malformed.charge, "unresolved")
+        // A rejected answer is still billed. It settles at the usage the provider reported: 6 input and 2 output tokens.
+        assert.strictEqual(malformed.charge, "settled")
 
         const ledger = yield* Budgets.usage(actor)
 
         assert.isFalse(JSON.stringify(ledger).includes("Hello"))
         assert.strictEqual(ledger.find((row) => row.model === "cloud")?.cost, 8)
         assert.deepEqual(ledger.filter((row) => row.reason === "Limited").map((row) => row.cost), [0, 0, 0])
-        assert.isNull(ledger.find((row) => row.reason === "Malformed")?.cost)
+        assert.containsSubset(ledger.find((row) => row.reason === "Malformed"), { state: "failed", cost: 8 })
         assert.strictEqual(malformed.receipt, ledger.find((row) => row.reason === "Malformed")?.id)
       }).pipe(Effect.provide([runtime, services]))
     }))
@@ -661,6 +662,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         const rows = yield* Budgets.usage(actor)
         const cancelled = rows.find((row) => row.model === "partial")
 
+        // No usage arrived before the interruption, so the charge stays for the owner to reconcile.
         assert.strictEqual(cancelled?.state, "cancelled")
         assert.isNull(cancelled?.cost)
 
@@ -675,6 +677,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         yield* Budgets.reconcile(actor, { ...settlement, cost: 8 }).pipe(
           expectFailure({ _tag: "AIError", reason: "Conflict" })
         )
+
+        // Usage that arrived before the interruption settles the charge: 5 input and 1 output tokens.
+        yield* Models.configure(actor, { ...profile, revision: 2, model: "metered" })
+        yield* stream(actor, "alpha", prompt()).pipe(Stream.take(2), Stream.runCollect)
+        assert.containsSubset((yield* Budgets.usage(actor)).find((row) => row.model === "metered"), {
+          state: "cancelled",
+          cost: 6
+        })
+
+        // An answer cut off at the token limit is refused, and still settles at its usage: 4 input and 1 output.
+        yield* Models.configure(actor, { ...profile, revision: 3, model: "truncated" })
+        const truncated = yield* generate(actor, "alpha", prompt()).pipe(
+          expectFailure({ _tag: "AIError", reason: "Malformed" })
+        )
+        assert.strictEqual(truncated.charge, "settled")
+        assert.containsSubset((yield* Budgets.usage(actor)).find((row) => row.model === "truncated"), {
+          state: "failed",
+          cost: 5
+        })
       }).pipe(Effect.provide([runtime, services]))
     }))
 

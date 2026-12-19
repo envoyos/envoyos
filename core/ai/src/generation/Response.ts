@@ -9,6 +9,7 @@ import { Effect, Schema } from "effect"
 
 import type { Counts } from "../budgets/Price.ts"
 import { reject } from "../Errors.ts"
+import { normalizeUsage } from "../runtime/Usage.ts"
 import type { validators } from "./Structured.ts"
 
 const optionalText = Schema.optionalKey(Schema.String)
@@ -17,7 +18,7 @@ const integer = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2147483
 
 const count = Schema.optionalKey(integer)
 
-const usage = Schema.Struct({
+const reportedUsage = Schema.Struct({
   input_tokens: count,
   output_tokens: count,
   cache_read_input_tokens: count,
@@ -55,8 +56,8 @@ const envelope = Schema.fromJsonString(Schema.Struct({
     message: Schema.optionalKey(message),
     finish_reason: Schema.optionalKey(Schema.NullOr(Schema.String))
   }))),
-  usage: Schema.optionalKey(Schema.NullOr(usage)),
-  message: Schema.optionalKey(Schema.Struct({ usage: Schema.optionalKey(usage) })),
+  usage: Schema.optionalKey(Schema.NullOr(reportedUsage)),
+  message: Schema.optionalKey(Schema.Struct({ usage: Schema.optionalKey(reportedUsage) })),
   content: Schema.optionalKey(Schema.Array(block)),
   index: count,
   content_block: Schema.optionalKey(block),
@@ -74,7 +75,8 @@ const parse = Schema.decodeUnknownEffect(envelope)
 type Call = { id: string; name: string; arguments: string; input?: Schema.JsonObject | undefined }
 
 /**
- * Each stream accumulates only its own tool argument fragments and usage counters.
+ * Each stream accumulates only its own tool argument fragments and usage counters. `usage` returns the billable
+ * counts reported so far and stays readable after `accept` or `finish` rejects the response.
  *
  * @stability unstable
  * @category constructors
@@ -89,7 +91,7 @@ export function collector(
   let ended = !streaming
   let vector: ReadonlyArray<number> | undefined
   let image: string | undefined
-  let reported: typeof usage.Type = {}
+  let reported: typeof reportedUsage.Type = {}
   const calls = new Map<number, Call>()
 
   const accept = Effect.fnUntraced(function*(raw: string) {
@@ -105,6 +107,9 @@ export function collector(
     const choice = packet.choices?.[0]
     const message = choice?.delta ?? choice?.message
 
+    // Keep the usage before any rejection. A cut-off or refused answer is still billed.
+    reported = { ...reported, ...packet.message?.usage, ...packet.usage }
+
     if (
       packet.error || packet.type === "error" || choice?.finish_reason === "length" ||
       choice?.finish_reason === "content_filter" || packet.stop_reason === "max_tokens" ||
@@ -113,7 +118,6 @@ export function collector(
 
     if (packet.type === "message_stop") ended = true
 
-    reported = { ...reported, ...packet.message?.usage, ...packet.usage }
     vector = packet.data?.[0]?.embedding ?? vector
     image = packet.data?.[0]?.b64_json ?? image
 
@@ -190,31 +194,15 @@ export function collector(
 
     if (checks.schema && !checks.schema(object)) return yield* reject("Malformed")
 
-    let counts: Counts | undefined
-    const cached = reported.cache_read_input_tokens ?? reported.prompt_tokens_details?.cached_tokens ?? 0
-    const output = reported.output_tokens ?? reported.completion_tokens ?? (input.mode === "embedding" ? 0 : undefined)
-    const tokens = reported.prompt_tokens ?? (reported.input_tokens === undefined ?
-      undefined :
-      reported.input_tokens + cached + (reported.cache_creation_input_tokens ?? 0))
-
-    if (tokens !== undefined && output !== undefined) {
-      if (cached > tokens || tokens > 2147483647) return yield* reject("Malformed")
-
-      counts = {
-        input: tokens,
-        ...(reported.cache_creation_input_tokens && { cacheWrite: reported.cache_creation_input_tokens }),
-        output,
-        cached,
-        tools: tools.length,
-        reasoning: reported.completion_tokens_details?.reasoning_tokens ?? 0
-      }
-    }
-
     return {
       payload: { text, tools, ...vector && { vector }, ...image && { image }, ...object !== undefined && { object } },
-      counts
+      counts: usage()
     }
   })
 
-  return { accept, finish }
+  // Embeddings report no output tokens, so they count as zero.
+  const usage = (): Counts | undefined =>
+    normalizeUsage(input.mode === "embedding" ? { completion_tokens: 0, ...reported } : reported, calls.size)
+
+  return { accept, finish, usage }
 }

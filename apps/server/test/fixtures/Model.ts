@@ -32,9 +32,15 @@ export const receiver = Effect.gen(function*() {
 
       if (stream) {
         response.writeHead(200, { "content-type": "text/event-stream" })
+
+        // A metered stream reports its usage first, as Anthropic's message_start does, and then stops sending.
+        if (model === "metered") {
+          response.write("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":1}}\n\n")
+        }
+
         response.write("data: {\"choices\":[{\"delta\":{\"content\":\"First\"}}]}\n\n")
 
-        if (model === "partial") return
+        if (model === "partial" || model === "metered") return
 
         response.end(
           "data: {\"choices\":[{\"delta\":{\"content\":\" second\"}}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":3}}\n\ndata: [DONE]\n\n"
@@ -43,6 +49,14 @@ export const receiver = Effect.gen(function*() {
       }
 
       response.writeHead(200, { "content-type": "application/json" })
+
+      if (model === "truncated") {
+        response.end(JSON.stringify({
+          choices: [{ message: { content: "Do" }, finish_reason: "length" }],
+          usage: { prompt_tokens: 4, completion_tokens: 1 }
+        }))
+        return
+      }
 
       if (model === "tools") {
         response.end(JSON.stringify({

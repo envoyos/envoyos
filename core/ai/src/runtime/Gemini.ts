@@ -95,7 +95,9 @@ export const geminiClient = Effect.fnUntraced(function*(binding: Binding) {
             }
           })),
           Stream.ensuring(
-            Effect.suspend(() => settle(usage ? counts(usage, tools.size) : undefined, "Interrupted")).pipe(
+            Effect.suspend(() =>
+              settle(usage ? counts(usage, tools.size) : undefined, usage ? undefined : "Interrupted")
+            ).pipe(
               Effect.orDie
             )
           )

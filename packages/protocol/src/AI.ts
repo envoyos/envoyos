@@ -338,7 +338,7 @@ export const chunk = Schema.Union([
     type: Schema.Literal("failed"),
     reason: Schema.String,
     constraint: Schema.optionalKey(constraint),
-    charge: Schema.Literals(["uncharged", "unresolved"]),
+    charge: Schema.Literals(["uncharged", "settled", "unresolved"]),
     receipt: Schema.optionalKey(id)
   })
 ])

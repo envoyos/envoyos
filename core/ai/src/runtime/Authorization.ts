@@ -106,16 +106,17 @@ export const authorize = Effect.fnUntraced(function*(
   const db = yield* Database
   const row = yield* reserve(principal, app, input, profile, 0, {}, streaming, { ...request, vision })
 
-  // Stream finalizers run after dispatch. Bind them to this reservation and its original profile.
-  const settle = (usage: Counts | undefined, missing: ReturnType<typeof failure> = "Unknown") =>
+  // Stream finalizers run after dispatch. Bind them to this reservation and its original profile. A failed or
+  // interrupted attempt records its reason and still settles at the usage the provider reported.
+  const settle = (usage: Counts | undefined, reason?: ReturnType<typeof failure>) =>
     finish(
       row.id,
       profile,
       null,
-      missing === "Limited" || missing === "Denied"
+      reason === "Limited" || reason === "Denied"
         ? { input: 0, output: 0, cached: 0, reasoning: 0, tools: 0 }
         : usage,
-      usage ? undefined : missing
+      reason ?? (usage ? undefined : "Unknown")
     ).pipe(
       Effect.provideService(Database, db),
       Effect.mapError(unavailable)

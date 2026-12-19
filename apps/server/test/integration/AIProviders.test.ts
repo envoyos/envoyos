@@ -1,10 +1,11 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import type { Counts } from "@envoyos/ai/budgets/Price"
 import { validators } from "@envoyos/ai/generation/Structured"
 import type { Profile } from "@envoyos/ai/Models"
 import { discover, dispatch, prepare } from "@envoyos/ai/providers/Transport"
 import type * as AI from "@envoyos/protocol/AI"
-import { ConfigProvider, Effect, Layer, Redacted, Schema } from "effect"
+import { ConfigProvider, Effect, Layer, Redacted, Ref, Schema } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
@@ -134,7 +135,9 @@ const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: 
     Effect.provide(ConfigProvider.layer(settings))
   )
 
-  return yield* dispatch(request, input, checks, stream ? () => Effect.void : undefined).pipe(
+  const usage = yield* Ref.make<Counts | undefined>(undefined)
+
+  return yield* dispatch(request, input, checks, usage, stream ? () => Effect.void : undefined).pipe(
     Effect.provideService(FetchHttpClient.Fetch, forward)
   )
 })

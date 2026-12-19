@@ -171,7 +171,7 @@ export const change = Effect.fn("Schedules.change")(function*(
       yield* policy(tx, current.app)
     }
 
-    const patch = typeof action === "object" ?
+    let patch: Partial<Schedule> = typeof action === "object" ?
       yield* prepare(tx, action)
       : action === "delete"
       ? { deleted: true, paused: true }
@@ -180,6 +180,14 @@ export const change = Effect.fn("Schedules.change")(function*(
       const job = yield* target(tx, current)
       if (current.declared && (!job?.recurring || current.nextAt === null)) {
         return yield* new ScheduleError({ reason: "Invalid" })
+      }
+
+      // A pause says "do not run", so occurrences inside it are skipped, never caught up. Advancing from the
+      // paused cursor keeps an interval's phase. A one-time rule whose time passed resumes with no next run.
+      const now = yield* Clock.currentTimeMillis
+      if (current.nextAt !== null && current.nextAt <= now) {
+        const { nextAt } = yield* due({ ...current, misfire: "skip" }, current.nextAt, now)
+        patch = { ...patch, nextAt, lastSkippedAt: current.nextAt, skipReason: "Paused" }
       }
     }
 

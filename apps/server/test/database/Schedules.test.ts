@@ -35,15 +35,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
         yield* change(id, schedule.id, schedule.revision, "resume")
         yield* tick(submitScheduled, ["beta"])
         assert.isEmpty(yield* history(id, schedule.id))
+
+        // The paused window is not a misfire, so resuming never replays it.
         yield* tickBoth
-        const entries = yield* history(id, schedule.id)
-        assert.lengthOf(entries, 1)
-        assert.strictEqual(entries[0].scheduledAt, times[3])
-        assert.strictEqual((yield* list(id))[0].nextAt, times[4])
+        assert.isEmpty(yield* history(id, schedule.id))
+        assert.containsSubset((yield* list(id))[0], { nextAt: times[4], lastSkippedAt: times[0], skipReason: "Paused" })
 
         yield* TestClock.adjust("1 minute")
         yield* tickBoth
-        assert.lengthOf(yield* history(id, schedule.id), 1)
+        const entries = yield* history(id, schedule.id)
+        assert.lengthOf(entries, 1)
+        assert.strictEqual(entries[0].scheduledAt, times[4])
         yield* cancel(entries[0].run, id)
 
         const key = randomUUID()

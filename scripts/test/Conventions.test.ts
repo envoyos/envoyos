@@ -38,7 +38,8 @@ it("accepts documented, internal, overloaded and re-exported declarations", () =
         exportDoc + "export const a = x\n\n" +
         "/** @internal */\nexport const b = y\n\n" +
         exportDoc + "export function f(a: string): string\nexport function f(a: unknown) {\n  return a\n}\n\n" +
-        "export * from \"./z.ts\"\nexport { c } from \"./c.ts\"\nexport { y }\n"
+        "export * from \"./z.ts\"\nexport { c } from \"./c.ts\"\nexport { y }\n\n" +
+        exportDoc + "const rule = 1\n\nexport default rule\n"
       ]
     ])
   )

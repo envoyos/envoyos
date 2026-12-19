@@ -54,6 +54,7 @@ interface Statement extends Span {
 }
 
 interface Declaration extends Statement {
+  readonly name?: string
   readonly id?: { readonly name?: string } | null
   readonly declarations?: ReadonlyArray<{ readonly id: { readonly name?: string } }>
 }
@@ -109,7 +110,11 @@ function inspectFile(file: string, text: string): Array<Violation> {
   let previous: string | undefined
   for (const statement of body) {
     const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : undefined
-    if (statement.type === "ExportDefaultDeclaration") checkDoc(statement)
+    if (statement.type === "ExportDefaultDeclaration") {
+      // `export default rule` is documented where `rule` is declared.
+      const name = statement.declaration?.type === "Identifier" ? statement.declaration.name : undefined
+      checkDoc((name === undefined ? undefined : local.get(name)) ?? statement)
+    }
     if (declaration && declaration.type !== "TSModuleDeclaration") {
       const [name] = names(declaration)
       // Overloads share the doc of their first signature.

@@ -620,8 +620,7 @@
     "packages/ui/src/toolbar.tsx": 7,
     "packages/ui/src/tooltip.tsx": 6,
     "packages/ui/src/typography.tsx": 16,
-    "packages/ui/src/view-icon.tsx": 2,
-    "scripts/lint/NoUncheckedFailure.ts": 1
+    "packages/ui/src/view-icon.tsx": 2
   },
   "tsdoc-module": {
     "apps/console/src/atoms/runs.ts": 1,

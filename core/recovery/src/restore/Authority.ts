@@ -21,6 +21,25 @@ import { machines } from "@envoyos/workflows/machines/Schema"
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
+// Every vault service, and whether a restore suspends it. Credentials that act for the owner could have been
+// revoked after the checkpoint. Stored owner data and the API clients that reauthorization needs stay usable.
+const restoredServices = {
+  agent: true,
+  ai: true,
+  approval: true,
+  integrations: true,
+  notifications: true,
+  program: true,
+  webhooks: true,
+  "api-client": false,
+  memory: false,
+  sync: false,
+  "tool-flow": false,
+  "tool-input": false
+} satisfies Record<string, boolean>
+
+const suspendedServices = Object.entries(restoredServices).flatMap(([service, suspend]) => suspend ? [service] : [])
+
 /**
  * Require fresh owner enrollment without replacing the principal that owns the restored data.
  *
@@ -88,7 +107,7 @@ export const revokeRestoredAccess = Effect.fnUntraced(function*(call: Call) {
   yield* tx.update(connections).set({ state: "reauthorize" }).where(eq(connections.state, "active"))
 
   yield* tx.update(vault).set({ suspended: true }).where(or(
-    inArray(vault.service, ["integrations", "notifications", "webhooks", "ai", "approval"]),
+    inArray(vault.service, suspendedServices),
     eq(vault.purpose, "integration")
   ))
 })

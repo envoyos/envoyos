@@ -7,6 +7,7 @@ import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/S
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { applyPassword, provePassword } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
+import { vault } from "@envoyos/identity/Schema"
 import { login, resolve } from "@envoyos/identity/Sessions"
 import * as Connections from "@envoyos/integrations/Connections"
 import { create } from "@envoyos/integrations/webhooks/Endpoints"
@@ -26,7 +27,7 @@ import { begin, finish } from "@envoyos/workflows/Attempts"
 import * as Machines from "@envoyos/workflows/Machines"
 import { reserve } from "@envoyos/workflows/Queue"
 import { get, submit } from "@envoyos/workflows/Runs"
-import { eq, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Redacted, Schema } from "effect"
 import { randomBytes, randomUUID } from "node:crypto"
 
@@ -218,7 +219,25 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         })
         yield* db.update(uploads).set({ providerId: "original-bucket" }).where(eq(uploads.id, transfer.id))
 
+        // Agent submissions and program checkpoints hold managed credentials that could have been revoked since.
+        const managed = ["agent", "program"]
+        yield* db.insert(vault).values(managed.map((service) => ({
+          id: randomUUID(),
+          owner: account,
+          service,
+          purpose: randomUUID(),
+          version: "v1",
+          ciphertext: opaqueToken()
+        })))
+
         const result = yield* quarantine()
+
+        assert.deepStrictEqual(
+          yield* db.select({ service: vault.service }).from(vault).where(
+            and(inArray(vault.service, managed), eq(vault.suspended, false))
+          ),
+          []
+        )
         const resumed = yield* Uploads.status(access, transfer.id)
 
         assert.deepStrictEqual(resumed.received, [])

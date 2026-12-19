@@ -18,7 +18,10 @@ export function automationWorld(now: number) {
         id: source,
         name: "Drive",
         revision: 1,
-        events: [{ name: "storage.object.created", version: 1, resource: "file", fields: ["name", "mediaType"] }],
+        events: [
+          { name: "storage.object.created", version: 1, resource: "file", fields: ["name", "mediaType"] },
+          { name: "storage.object.created", version: 2, resource: "file", fields: ["name", "mediaType", "size"] }
+        ],
         jobs: [],
         connections: [],
         collections: ["documents"],

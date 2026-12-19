@@ -46,3 +46,13 @@ export function removeStep(rule: typeof Rule.Type, index: number): typeof Rule.T
 
   return { ...rule, steps }
 }
+
+/**
+ * Identifies a trigger or job choice by its app, name and version, so two versions of one event stay distinct.
+ * @stability unstable
+ * @category rules
+ * @since 0.0.1
+ */
+export function catalogOptionId(app: string, name: string, version: number): string {
+  return app + "/" + name + "@" + version
+}

@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest"
 import type { Rule, Step } from "@envoyos/protocol/Automation"
 
-import { removeStep } from "../src/features/execution/model/ruleSteps.ts"
+import { catalogOptionId, removeStep } from "../src/features/execution/model/ruleSteps.ts"
 
 const ocr: typeof Step.Type = { _tag: "ocr", collection: "documents", consent: false }
 
@@ -42,4 +42,8 @@ it("removing a step drops mappings that read it and keeps event mappings", () =>
   const next = removeStep(rule(ocr, ocr, ocr, job({ body: "2.text", title: "event.title" })), 2)
 
   assert.deepStrictEqual(next, rule(ocr, ocr, job({ title: "event.title" })))
+})
+
+it("a catalog choice names the app, the event or job and its version", () => {
+  assert.strictEqual(catalogOptionId("tide", "entry.created", 2), "tide/entry.created@2")
 })

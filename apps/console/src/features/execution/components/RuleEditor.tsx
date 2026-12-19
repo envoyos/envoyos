@@ -7,8 +7,13 @@ import { Schema } from "effect"
 import { useState } from "react"
 
 import { humanize } from "../../../lib/records.ts"
-import { removeStep } from "../model/ruleSteps.ts"
+import { catalogOptionId, removeStep } from "../model/ruleSteps.ts"
 import { triggerName } from "../model/triggerName.ts"
+
+// A version is named only when the catalog offers more than one of the same event or job.
+function versionLabel(label: string, versions: number, version: number) {
+  return versions > 1 ? label + " version " + version : label
+}
 
 function fieldOption(field: string): [string, string] {
   const step = /^(\d+)\.(.+)$/.exec(field)
@@ -90,13 +95,19 @@ export function RuleEditor(
     }
   }
   for (const job of jobs) {
-    actions.push([job.app.id + job.name, humanize(job.name) + " (" + job.app.name + ")", {
-      _tag: "job",
-      app: job.app.id,
-      job: job.name,
-      version: job.version,
-      mapping: {}
-    }])
+    const versions = jobs.filter((other) => other.app.id === job.app.id && other.name === job.name).length
+
+    actions.push([
+      catalogOptionId(job.app.id, job.name, job.version),
+      versionLabel(humanize(job.name) + " (" + job.app.name + ")", versions, job.version),
+      {
+        _tag: "job",
+        app: job.app.id,
+        job: job.name,
+        version: job.version,
+        mapping: {}
+      }
+    ])
   }
   for (const role of trigger?.app.roles ?? []) {
     actions.push(["model." + role, "Generate with " + humanize(role), {
@@ -145,21 +156,34 @@ export function RuleEditor(
           </span>
           <Choice
             label="Trigger"
-            value={rule.source + rule.topic}
-            options={triggers.map((t) => [t.app.id + t.name, triggerName(t.name, t.app.name)])}
+            value={catalogOptionId(rule.source, rule.topic, rule.version)}
+            options={triggers.map((t) => [
+              catalogOptionId(t.app.id, t.name, t.version),
+              versionLabel(
+                triggerName(t.name, t.app.name),
+                triggers.filter((other) => other.app.id === t.app.id && other.name === t.name).length,
+                t.version
+              )
+            ])}
             select={(id) => {
-              const next = triggers.find((t) => t.app.id + t.name === id)
-              if (next && next !== trigger) {
-                set({
-                  source: next.app.id,
-                  topic: next.name,
-                  version: next.version,
-                  name: rule.name,
-                  daily: rule.daily,
-                  maxCost: rule.maxCost,
-                  steps: []
-                })
+              const next = triggers.find((t) => catalogOptionId(t.app.id, t.name, t.version) === id)
+              if (!next || next === trigger) return
+
+              // Another version of the same event keeps the steps and the condition the owner built.
+              if (next.app.id === rule.source && next.name === rule.topic) {
+                patch({ version: next.version })
+                return
               }
+
+              set({
+                source: next.app.id,
+                topic: next.name,
+                version: next.version,
+                name: rule.name,
+                daily: rule.daily,
+                maxCost: rule.maxCost,
+                steps: []
+              })
             }}
           />
           {!rule.filter ?

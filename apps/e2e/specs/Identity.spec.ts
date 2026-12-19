@@ -462,6 +462,23 @@ test("an automation draft survives a failed refresh", async () => {
   await page.close()
 })
 
+test("a raw Console read that answers 401 signs the owner out", async () => {
+  // Only the host settings read is refused, and it sits outside the record funnel. The session itself stays valid,
+  // so the sign-in screen can only come from the shared HTTP client's 401 rule.
+  const consoleOrigin = origins.api.replace("api.", "console.")
+  const page = await owner.context().newPage()
+
+  await page.route(
+    origins.api + "/system/application-host",
+    (route) => route.fulfill({ status: 401, json: { _tag: "Unauthorized" } })
+  )
+  await page.goto(consoleOrigin + "/settings")
+
+  await expect(page.getByText("Sign in to", { exact: false })).toBeVisible()
+  await expect(page.getByText("Couldn’t load host settings", { exact: false })).toHaveCount(0)
+  await page.close()
+})
+
 test("owner storage and recovery invalidate previous sessions, grants and links", async ({ browser }) => {
   const request = owner.request
   await kitJourney(owner)

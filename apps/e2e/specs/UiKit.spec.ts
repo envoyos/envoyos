@@ -193,3 +193,29 @@ test("Escape in the table clears the search first, then the selection", async ({
   await page.keyboard.press("Escape")
   await expect(row).not.toBeChecked()
 })
+
+test("a data refresh keeps the current page", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+  const bulk = page.getByRole("region", { name: "Bulk" })
+  const current = bulk.getByRole("navigation", { name: "Pagination" }).locator("[aria-current=page]")
+
+  await bulk.getByRole("button", { name: "Next page" }).click()
+  await expect(current).toHaveText("2")
+  await page.getByRole("button", { name: "Reload rows" }).click()
+
+  await expect(current).toHaveText("2")
+  await expect(bulk.getByRole("cell", { name: "INV-1040" })).toBeVisible()
+})
+
+test("a new search returns the table to its first page", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+  const bulk = page.getByRole("region", { name: "Bulk" })
+  const current = bulk.getByRole("navigation", { name: "Pagination" }).locator("[aria-current=page]")
+
+  await bulk.getByRole("button", { name: "Next page" }).click()
+  await expect(current).toHaveText("2")
+  await bulk.getByRole("searchbox").fill("INV")
+
+  await expect(current).toHaveText("1")
+  await expect(bulk.getByRole("cell", { name: "INV-1042" })).toBeVisible()
+})

@@ -368,9 +368,11 @@ export function DataTable<TData extends RowData>({
     data: rows,
     getRowId,
     state,
-    onSortingChange: preferences
-      ? (next) => preferences.sort(typeof next === "function" ? next(sorting) : next)
-      : setSorting,
+    onSortingChange: (next) => {
+      setPage((current) => ({ ...current, pageIndex: 0 }))
+      if (preferences) preferences.sort(typeof next === "function" ? next(sorting) : next)
+      else setSorting(next)
+    },
     onRowSelectionChange: setRowSelection,
     onColumnVisibilityChange: preferences ?
       (next) => {
@@ -379,6 +381,8 @@ export function DataTable<TData extends RowData>({
       } :
       setColumnVisibility,
     onPaginationChange: setPage,
+    // New data, such as a refetch after a mutation, keeps the page. A new search or sort starts over.
+    autoResetPageIndex: false,
     globalFilterFn: "includesString",
     enableRowSelection: selectable
   })
@@ -485,6 +489,7 @@ export function DataTable<TData extends RowData>({
   const onQuery = useCallback((value: string) => {
     setQuery(value)
     setFocused(-1)
+    setPage((current) => ({ ...current, pageIndex: 0 }))
   }, [])
   const clearSelection = useCallback(() => table.resetRowSelection(), [table])
   const onPageChange = useCallback((next: number) => table.setPageIndex(next - 1), [table])
@@ -542,6 +547,12 @@ export function DataTable<TData extends RowData>({
   const hideable = table.getAllLeafColumns().filter((column) => column.getCanHide())
   const titleId = table.getVisibleLeafColumns().find((column) => column.id !== "select")?.id
   const pageCount = table.getPageCount()
+  // Fewer rows after a refresh can leave the page past the end.
+  useEffect(() => {
+    if (page.pageIndex > 0 && page.pageIndex >= pageCount) {
+      setPage((current) => ({ ...current, pageIndex: Math.max(pageCount - 1, 0) }))
+    }
+  }, [page.pageIndex, pageCount])
   const start = page.pageIndex * page.pageSize
   const scrollStyle = useMemo(
     () => (virtual ? { height: virtualHeight } : undefined),

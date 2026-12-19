@@ -20,6 +20,7 @@ function Controls() {
   const [time, setTime] = useState<number | null>(null)
   const [saved, setSaved] = useState("")
   const [release, setRelease] = useState<(() => void) | undefined>()
+  const [invoices, setInvoices] = useState(INVOICES)
 
   return (
     <main>
@@ -63,9 +64,10 @@ function Controls() {
         <DataTable key={label} label={label} data={INVOICES} columns={COLUMNS} getRowId={getRowId} pageSize={2} />
       ))}
       <input aria-label="Notes" />
+      <Button onClick={() => setInvoices([...INVOICES])}>Reload rows</Button>
       <DataTable
         label="Bulk"
-        data={INVOICES}
+        data={invoices}
         columns={COLUMNS}
         getRowId={getRowId}
         pageSize={2}

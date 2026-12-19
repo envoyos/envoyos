@@ -256,6 +256,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         assert.deepStrictEqual(yield* read(), source)
         yield* provider.put(source.location, actor.app + "/staging/" + randomUUID(), body)
         yield* provider.put(source.location, actor.app + "/unmanaged", body)
+        // The object store stamps keys with wall time, so the sweep runs past it, not past the test clock.
         const future = Date.now() + 9 * 86400000
         const clock = yield* Clock.Clock
         const sweep = (apply = false) =>
@@ -367,6 +368,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       assert.strictEqual(first.removed, 0)
       const totals = () => db.transaction((tx) => statistics(tx, actor))
       assert.strictEqual((yield* totals()).reclaimable, body.length)
+      // Physical keys carry the object store's wall-clock time, which the grace period is measured against.
       assert.strictEqual((yield* sweep(Date.now() + 3 * 86400000)).removed, 1)
       assert.strictEqual((yield* totals()).reclaimable, 0)
     }).pipe(Effect.provide(runtime))

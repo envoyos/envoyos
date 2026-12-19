@@ -20,7 +20,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       const { services, actor } = yield* receiver
-      yield* TestClock.setTime(Date.now())
+      yield* TestClock.setTime(Date.UTC(2026, 11, 19, 9))
       yield* Effect.gen(function*() {
         const db = yield* Database
         const id = actor.owner

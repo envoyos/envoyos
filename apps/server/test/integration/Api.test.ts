@@ -4,6 +4,7 @@ import { apiPolicy, referencePolicy } from "@envoyos/protocol/SecurityPolicy"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
 import { ConfigProvider, Effect, FileSystem, Tracer } from "effect"
 import { HttpBody } from "effect/http"
+import { randomUUID } from "node:crypto"
 
 import { installationStatus, requestInstallationChange } from "../../src/modules/workspace/Installation.ts"
 import { domain } from "../fixtures/Applications.ts"
@@ -90,6 +91,17 @@ it.effect("accepts bounded messages without reflecting invalid payloads in error
   assert.strictEqual(rejected.status, 400)
   assert.notInclude(yield* rejected.text, "private")
   assert.match(rejected.headers["x-trace-id"], /^[a-f0-9]{32}$/)
+}))
+
+it.effect("answers a handler defect with 503 and the request ID the response carries", () => Effect.gen(function*() {
+  const client = yield* http("", { create: () => Effect.die(new Error("fixture-private-defect")) })
+  const response = yield* client.post("/alpha/items", {
+    headers: { ...headers, "idempotency-key": "defect" },
+    body: HttpBody.jsonUnsafe({ id: randomUUID(), message: "hello" })
+  })
+
+  assert.strictEqual(response.status, 503)
+  assert.deepStrictEqual(yield* response.json, { _tag: "Unavailable", requestId: response.headers["x-request-id"] })
 }))
 
 it.effect("exports typed failures without nested secrets or request payloads", () => Effect.gen(function*() {

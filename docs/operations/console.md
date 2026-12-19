@@ -29,9 +29,9 @@ Most collections open in Table unless you saved a different layout. In Display o
 
 In **Members**, expand a guest to check permissions or copy their ID. In **Sharing**, filter by status to find links that have reached their visit limit. Open a worker in **Devices** to see its capacity and recent jobs. Search **Credentials** by service, purpose or the name of a linked account.
 
-Use the theme switch in the sidebar to follow your system or choose light or dark mode. Open **Settings → Domains** to copy hostnames or review a change. Preview simulates DNS and HTTPS checks without asking for tokens, opening another site or changing live addresses. Test notifications stay in the preview inbox.
+Use the theme switch in the sidebar to follow your system or choose light or dark mode. Open **Settings → Domains** to copy hostnames or review a change. Without an installation agent, you can still copy workspace and available app addresses. Preview simulates DNS and HTTPS checks without asking for tokens, opening another site or changing live addresses. Test notifications stay in the preview inbox.
 
-For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
+For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or use `?preview=partial` to see settings without an installation agent. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
 
 Home reads a personal summary from `/system/home`. Use Customize to reorder or hide sections. Signed-in preferences follow the owner account. Home keeps pending edits on this browser until the server acknowledges them. If saving fails, choose **Retry** while signed in as the same owner. Returning to Home refreshes the summary.
 

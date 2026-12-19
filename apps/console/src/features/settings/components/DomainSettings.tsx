@@ -207,7 +207,7 @@ export function DomainSettings(
           error && <p role="alert" className="text-warning-fg">{error}</p>}
         {waiting && <p role="status">Waiting for the installation agent…</p>}
       </div>
-      <DomainAddresses setup={host.setup} managed={host.managed} />
+      <DomainAddresses hosts={host.setup.hosts} apps={host.managed.map((app) => new URL(app.origin).hostname)} />
     </section>
   )
 }

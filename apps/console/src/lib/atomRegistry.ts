@@ -37,6 +37,7 @@ interface Source {
     registrations: typeof registrations
   }
   settingsPreview?: {
+    connected: boolean
     domain: DomainPreview
     current: typeof HostProviders.Type
     apply: (request: typeof ConfigurationRequest.Type) => typeof HostProviders.Type | undefined

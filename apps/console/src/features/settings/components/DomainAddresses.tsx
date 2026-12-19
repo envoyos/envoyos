@@ -8,7 +8,6 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import { CodeXmlIcon, CopyIcon, HouseIcon, LayoutDashboardIcon, PlugIcon, Share2Icon } from "@envoyos/ui/icons"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import type { DomainHost } from "../model/domain.ts"
 
 const services = [
   ["Home", HouseIcon],
@@ -20,20 +19,19 @@ const services = [
 
 /** @internal */
 export function DomainAddresses(
-  { setup, managed }: { setup: NonNullable<DomainHost["setup"]>; managed: DomainHost["managed"] }
+  { hosts, apps }: { hosts: ReadonlyArray<string>; apps: ReadonlyArray<string> }
 ) {
   const { notify } = useScreen()
-  const apps = managed.map((app) => new URL(app.origin).hostname)
 
   return (
     <div className="grid items-start gap-5 @min-[820px]:grid-cols-2">
-      {([["Workspace addresses", setup.hosts], ["App addresses", apps]] as const).map(([title, names]) =>
+      {([["Workspace addresses", hosts], ["App addresses", apps]] as const).map(([title, names]) =>
         names.length > 0 && (
-          <section key={title} className="grid min-w-0 gap-3">
+          <section key={title} className="grid min-w-0 gap-3 only:col-span-full">
             <h3 className="text-sm font-medium text-ink">{title}</h3>
             <div className="divide-y divide-hairline rounded-xl border border-hairline">
               {names.map((name, index) => {
-                const service = names === setup.hosts ? services[index] : undefined
+                const service = names === hosts ? services[index] : undefined
                 const Icon = service?.[1]
 
                 return (
@@ -49,7 +47,7 @@ export function DomainAddresses(
                           )
                           : <AppLabel app={name.split(".")[0]!} />}
                       </span>
-                      <code className="select-all pl-[22px] text-xs text-fg-muted">{name}</code>
+                      <code className="select-all pl-[22px] text-xs text-fg-muted wrap-anywhere">{name}</code>
                     </div>
                     <IconButton
                       className="shrink-0"

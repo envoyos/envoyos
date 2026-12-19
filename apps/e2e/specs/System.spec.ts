@@ -1298,6 +1298,11 @@ test("host settings review and restore distinguish live changes and server resta
 
   await expect(page.getByRole("button", { name: "Copy console.house.example.org" })).toBeVisible()
   expect(new URL(page.url()).origin).toBe(origin)
+
+  await page.goto(origin + "/settings?preview=partial&area=domains")
+
+  await expect(page.getByRole("button", { name: "Copy console.example.com" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Change domain" })).toHaveCount(0)
 })
 
 test("Console saves reviewed tool calls and pauses a workflow without live requests", async ({ page, baseURL }) => {

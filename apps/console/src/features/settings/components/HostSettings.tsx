@@ -18,6 +18,7 @@ import { hostQuery } from "../../platform/atoms/installations.ts"
 import { apply, review } from "../atoms/configuration.ts"
 import { DomainSettings, PreviewDomains } from "./DomainSettings.tsx"
 import { HostControls } from "./HostControls.tsx"
+import { ReadOnlySettings } from "./ReadOnlySettings.tsx"
 import { RuntimeFields } from "./RuntimeFields.tsx"
 
 function LiveSettings() {
@@ -89,18 +90,7 @@ function LiveSettings() {
   }
 
   if (!host?.providers || view.area === "domains") {
-    return result._tag === "Failure" ?
-      (
-        <div role="alert" className="flex flex-wrap items-center gap-3">
-          Couldn’t load host settings.
-          <Button variant="secondary" size="sm" onClick={refresh}>Retry</Button>
-        </div>
-      ) :
-      (
-        <p role="status" className="text-fg-muted">
-          Host settings require a connected installation agent.
-        </p>
-      )
+    return <ReadOnlySettings refresh={refresh} failed={result._tag === "Failure"} />
   }
 
   return (
@@ -137,6 +127,7 @@ export function HostSettings() {
 
   if (!operator.preview) return <LiveSettings />
   if (!simulation || !status) return null
+  if (!simulation.connected) return <ReadOnlySettings />
   if (view.area === "domains") return <PreviewDomains simulation={simulation.domain} />
 
   return (

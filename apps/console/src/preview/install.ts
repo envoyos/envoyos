@@ -248,7 +248,10 @@ export function preview(scenario: string) {
         }
         return []
       }).pipe(delay),
-    settingsPreview: previewHostSettings(empty ? [] : fixtures.applications),
+    settingsPreview: {
+      ...previewHostSettings(empty ? [] : fixtures.applications),
+      connected: scenario !== "partial"
+    },
     toolPreview: tools,
     write: (action) => (input, get) =>
       (tools.change(action, input.row, input.value, get) ?? actions(action)(input)).pipe(

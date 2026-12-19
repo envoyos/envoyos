@@ -242,6 +242,8 @@ const send = Effect.fnUntraced(
 /**
  * Resubmitting the same key returns its receipt. Only an approved pending request can resume.
  * A late result updates the receipt but cannot change a replacement connection's health.
+ * `replayed` is true when this call did not reach the provider: the stored receipt answers it, or it waits for
+ * approval. Results stay out of history, so a replayed completed receipt carries no data.
  *
  * @stability unstable
  * @category operations
@@ -257,7 +259,7 @@ export const invoke = Effect.fn("Integrations.invoke")(
   ) {
     const { row, start, connectionRevision } = yield* reserve(principal, app, request, source, gate)
 
-    if (!start) return { receipt: row, data: null, next: null }
+    if (!start) return { receipt: row, data: null, next: null, replayed: true }
 
     const result = yield* Effect.result(send(principal, row, request, connectionRevision))
     const db = yield* Database
@@ -311,14 +313,19 @@ export const invoke = Effect.fn("Integrations.invoke")(
       return updated
     }))
 
-    if (result._tag === "Failure") return { receipt, data: null, next: null }
+    if (result._tag === "Failure") return { receipt, data: null, next: null, replayed: false }
 
     // Preserve the completed receipt even when a concurrent revocation prevents releasing the response.
     const { binding } = yield* db.transaction((tx) =>
       resolve(tx, principal, row.app, row.binding, row.revision, row.operation)
     )
 
-    return { receipt, data: project(result.success.data, binding.policy.outputFields), next: result.success.next }
+    return {
+      receipt,
+      data: project(result.success.data, binding.policy.outputFields),
+      next: result.success.next,
+      replayed: false
+    }
   }
 )
 

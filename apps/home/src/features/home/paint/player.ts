@@ -1,0 +1,147 @@
+/**
+ * Keep the animation clock and draw calls off the Home event loop.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Effect } from "effect"
+
+import carriage from "../../../wallpapers/carriage.png"
+// oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
+import { prepareCrossing } from "../../../wallpapers/crossing.mjs"
+// oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
+import { prepareHorizon } from "../../../wallpapers/horizon.mjs"
+import reference from "../../../wallpapers/horizon.png"
+import street from "../../../wallpapers/kyoto.png"
+import signal from "../../../wallpapers/signal.png"
+import * as alpine from "./alpine.ts"
+import * as orbit from "./orbit.ts"
+
+/** @internal */
+export interface PlaybackOptions {
+  speed: number
+  fps: number
+  muted: string
+  paused: boolean
+}
+
+type Paint = (seconds: number) => void
+
+interface Illustration {
+  assets: ReadonlyArray<string>
+  prepare: (
+    images: ReadonlyArray<ImageBitmap>
+  ) => (context: OffscreenCanvasRenderingContext2D, seconds: number, disabled: ReadonlySet<string>) => void
+}
+
+const illustrations: Record<string, Illustration> = {
+  alpine,
+  orbit,
+  garden: { assets: [street, carriage, signal], prepare: prepareCrossing },
+  horizon: { assets: [reference], prepare: prepareHorizon }
+}
+
+const decode = Effect.fnUntraced(function*(url: string) {
+  const response = yield* Effect.tryPromise((signal) => fetch(url, { signal }))
+
+  if (!response.ok) return yield* Effect.fail("Missing artwork")
+
+  const blob = yield* Effect.tryPromise(() => response.blob())
+
+  return yield* Effect.tryPromise(() => createImageBitmap(blob))
+})
+
+let canvas: OffscreenCanvas
+let options: PlaybackOptions
+let disabled = new Set<string>()
+let draw: Paint | undefined
+let pending = 0
+let scene = ""
+let elapsed = 0
+let last = 0
+let next = 0
+
+const initialize = Effect.fnUntraced(function*(id: string) {
+  const artwork = illustrations[id]
+  const context = canvas.getContext("2d", { alpha: false })
+
+  if (!context || !artwork) return yield* Effect.fail("Canvas unavailable")
+
+  const images = yield* Effect.forEach(artwork.assets, decode, { concurrency: 4 })
+  const paint = artwork.prepare(images)
+
+  return (seconds: number) => {
+    context.save()
+    context.scale(canvas.width / 1600, canvas.height / 900)
+    paint(context, seconds, disabled)
+    context.restore()
+  }
+})
+
+function tick(now: number) {
+  if (now + 1 >= next) {
+    // Between crossings the only continuous change is the light under the trees.
+    const quiet = scene === "garden" && (disabled.has("Train") || elapsed % 180 > 22) &&
+      (disabled.has("Birds") || (elapsed + 19) % 41 > 4)
+    const interval = quiet ? 125 : 1000 / options.fps
+    elapsed += (now - last) * options.speed / 100000
+    last = now
+    next = now > next + interval ? now + interval : next + interval
+    draw?.(elapsed)
+  }
+
+  pending = requestAnimationFrame(tick)
+}
+
+function resume() {
+  if (pending) cancelAnimationFrame(pending)
+  pending = 0
+  if (!draw || options.paused) return
+
+  self.postMessage(elapsed)
+  last = performance.now()
+  next = last + 1000 / options.fps
+  pending = requestAnimationFrame(tick)
+}
+
+self.onmessage = (
+  { data }: MessageEvent<
+    { canvas?: OffscreenCanvas; id: string; width: number; height: number; options: PlaybackOptions }
+  >
+) => {
+  if (data.canvas) {
+    canvas = data.canvas
+    scene = data.id
+  }
+  const resized = canvas.width !== data.width || canvas.height !== data.height
+  const changed = !options || options.muted !== data.options.muted
+
+  if (resized) {
+    canvas.width = data.width
+    canvas.height = data.height
+  }
+  options = data.options
+
+  if (changed) {
+    disabled = new Set(options.muted.split(","))
+  }
+
+  if (data.canvas) {
+    Effect.runFork(
+      initialize(data.id).pipe(
+        Effect.matchCause({
+          onFailure: () => self.postMessage("unavailable"),
+          onSuccess: (paint) => {
+            draw = paint
+            paint(elapsed)
+            self.postMessage("ready")
+            resume()
+          }
+        })
+      )
+    )
+    return
+  }
+
+  if (resized || changed) draw?.(elapsed)
+  resume()
+}

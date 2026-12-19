@@ -96,6 +96,11 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
               const id = existing && !existing.remote ? existing.id : "wall-" + crypto.randomUUID()
               const path = "poster-" + crypto.randomUUID() + (poster.type === "image/png" ? ".png" : ".webp")
               const files = new Map(assets)
+              const soundtrack = existing?.manifest.soundtrack
+              for (const { entry } of soundtrack ?? []) {
+                const file = existing?.files.get(entry)
+                if (file) files.set(entry, file)
+              }
               files.set(path, poster)
               files.set("scene.json", new Blob([JSON.stringify(scene)], { type: "application/json" }))
 
@@ -112,6 +117,7 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                   type: "scene",
                   entry: "scene.json",
                   poster: path,
+                  ...soundtrack ? { soundtrack } : {},
                   preview: path
                 }
               }

@@ -1,5 +1,5 @@
 /**
- * Serialize Home’s vector scenes with their timelines, poster and local assets for offline playback.
+ * Serialize Home’s scenes with their timelines, poster and local assets for offline playback.
  * @stability unstable
  * @since 0.0.1
  */
@@ -8,8 +8,56 @@ import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 
 import alpine from "../../../wallpapers/alpine-full.webp"
+import carriage from "../../../wallpapers/carriage.png"
+import reference from "../../../wallpapers/horizon.png"
+import street from "../../../wallpapers/kyoto.png"
+import signal from "../../../wallpapers/signal.png"
 import type { Wallpaper } from "../../home/model/gallery.ts"
+import { soundtrack } from "../../home/model/soundtrack.ts"
 import type { Artwork } from "./storage.ts"
+
+// Ship the same browser modules that the worker runs, without a second renderer.
+const sources = import.meta.glob<string>("../../../wallpapers/*.mjs", { eager: true, query: "?raw", import: "default" })
+
+function canvasPage(scene: Wallpaper) {
+  const kyoto = scene.id === "garden"
+  const paths = kyoto ? ["street.png", "carriage.png", "signal.png"] : ["horizon.png"]
+  const anchor = kyoto ? "50%" : "35.65%"
+
+  return `<!doctype html>
+<style>canvas{position:absolute;top:${anchor};left:${scene.focus}%;translate:-${scene.focus}% -${anchor};width:max(100vw,177.778vh);aspect-ratio:16/9}</style>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+import { wallpaper } from "@envoyos/wallpaper"
+import { ${kyoto ? "prepareCrossing" : "prepareHorizon"} } from "./${kyoto ? "crossing" : "horizon"}.mjs"
+const context = document.querySelector("canvas").getContext("2d", { alpha: false })
+context.scale(1.2,1.2)
+const images = ${JSON.stringify(paths)}.map(path => {
+  const img = new Image()
+  img.src = wallpaper.asset(path)
+  return img
+})
+await Promise.all(images.map(image => image.decode()))
+const paint = ${kyoto ? "prepareCrossing" : "prepareHorizon"}(images)
+let disabled
+let elapsed = 0
+
+function update() {
+  disabled = new Set(Object.keys(wallpaper.settings).filter(key => !wallpaper.settings[key]))
+  paint(context,elapsed,disabled)
+}
+
+function animate(time) {
+  elapsed = time / 1000
+  if (disabled.size < ${scene.layers.length}) paint(context,elapsed,disabled)
+  requestAnimationFrame(animate)
+}
+
+update()
+wallpaper.onSettingsChange(update)
+requestAnimationFrame(animate)
+</script>`
+}
 
 const controls = `<script type="module">
 import { wallpaper } from "@envoyos/wallpaper"
@@ -65,7 +113,7 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
   const id = "wall-" + crypto.randomUUID()
   const poster = yield* asset(scene.thumbnail)
 
-  if (!scene.art) {
+  if (!scene.id) {
     return {
       id,
       manifest: {
@@ -84,6 +132,7 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
   const settings = Object.fromEntries(
     scene.layers.map((label) => [label, { type: "toggle" as const, label, default: enabled.includes(label) }])
   )
+  const tracks = soundtrack(scene.id)
   const manifest = {
     schemaVersion: 1,
     id: "envoyos." + scene.id,
@@ -94,11 +143,33 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
     type: "web",
     preview: "preview.webp",
     poster: "preview.webp",
+    ...(tracks.length ? { soundtrack: tracks.map((track, i) => ({ ...track, entry: "sound-" + i + ".mp3" })) } : {}),
     settings
   } as const
-  const files = new Map([["preview.webp", poster], ["index.html", new Blob([render(scene)], { type: "text/html" })]])
+  const files = new Map([
+    ["preview.webp", poster],
+    ["index.html", new Blob([scene.art ? render(scene) : canvasPage(scene)], { type: "text/html" })]
+  ])
+
+  const modules = scene.id === "garden"
+    ? ["crossing.mjs"]
+    : scene.id === "horizon"
+    ? ["horizon.mjs"]
+    : []
+  for (const name of modules) {
+    const script = sources["../../../wallpapers/" + name]!
+    files.set(name, new Blob([script], { type: "text/javascript" }))
+  }
 
   if (scene.id === "alpine") files.set("landscape.webp", yield* asset(alpine))
+
+  if (scene.id === "horizon") files.set("horizon.png", yield* asset(reference))
+  if (scene.id === "garden") {
+    files.set("street.png", yield* asset(street))
+    files.set("carriage.png", yield* asset(carriage))
+    files.set("signal.png", yield* asset(signal))
+    for (const [index, track] of tracks.entries()) files.set("sound-" + index + ".mp3", yield* asset(track.entry))
+  }
 
   return { id, manifest, files, trusted: true } satisfies Artwork
 })

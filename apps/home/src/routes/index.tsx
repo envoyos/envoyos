@@ -26,6 +26,8 @@ export const Route = createFileRoute("/")({ component: HomeRoute })
 const scenarios = {
   home: "Workspace",
   wallpapers: "Wallpapers",
+  horizon: "Event horizon",
+  kyoto: "Kyoto crossing",
   launcher: "Launcher",
   activity: "Activity",
   empty: "No installed apps",

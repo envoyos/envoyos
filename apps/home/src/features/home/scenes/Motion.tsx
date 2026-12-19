@@ -1,24 +1,23 @@
+/**
+ * Omit muted SVG timelines from the running scene and mark the rest for export.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createContext, type SVGAttributes, use } from "react"
+
 import type { SceneLayer } from "../model/gallery.ts"
 
 /** @internal */
-export const Playback = createContext({ speed: 100, disabled: new Set<string>() })
+export const Playback = createContext<ReadonlySet<string>>(new Set())
 
 /** @internal */
-export function Motion({ layer, as: Animation, dur, begin = "0s", ...props }: SVGAttributes<SVGElement> & {
+export function Motion({ layer, as: Animation, ...props }: SVGAttributes<SVGElement> & {
   layer: SceneLayer
   as: "animate" | "animateTransform" | "animateMotion"
   dur: string
   begin?: string
 }) {
-  const { speed, disabled } = use(Playback)
-  if (disabled.has(layer)) return null
-  return (
-    <Animation
-      data-motion={layer}
-      {...props}
-      begin={parseFloat(begin) * 100 / speed + "s"}
-      dur={parseFloat(dur) * 100 / speed + "s"}
-    />
-  )
+  const disabled = use(Playback)
+
+  return disabled.has(layer) ? null : <Animation data-motion={layer} {...props} />
 }

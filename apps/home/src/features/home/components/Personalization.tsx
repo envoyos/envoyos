@@ -17,6 +17,8 @@ import { useState } from "react"
 
 import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
 import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
+import { useSound } from "../../wallpapers/sound/Playback.tsx"
+import { Volume } from "../../wallpapers/sound/Volume.tsx"
 import { picture } from "../model/artwork.ts"
 import { gallery } from "../model/gallery.ts"
 import type { Widget } from "../model/widgets.ts"
@@ -30,17 +32,32 @@ const iconSizes = ["Small", "Medium", "Large"]
 
 const defaults = installation?.defaults
 
+function migrateScene(name: string) {
+  return name === "Moss garden" ? gallery[1].name : name
+}
+
 const initialWallpaper = gallery.find((scene) => scene.id === defaults?.wallpaper)?.name ?? gallery[0].name
 
 /** @internal */
-export function usePersonalization(preview: boolean) {
+export function usePersonalization(preview: boolean, scenario?: string | null) {
   const scope = useHomeScope()
-  const [wall, choose] = usePreference("home.background", initialWallpaper)
+  const [savedWall, choose] = usePreference("home.background", initialWallpaper)
   const [photo, setPhoto] = useState(() => picture("background", preview, scope))
-  const [mode, setMode] = usePreference(
+  const [savedMode, saveMode] = usePreference(
     "home.wallpaperMode",
     wallpaperModes.find((value) => value.toLowerCase() === defaults?.wallpaperMode) ?? "Fixed"
   )
+  const [sample, setSample] = useState(
+    scenario === "horizon" ? gallery[3].name : scenario === "kyoto" ? gallery[1].name : undefined
+  )
+  const wall = sample ?? migrateScene(savedWall)
+  const mode = sample ? "Fixed" : savedMode
+
+  function setMode(next: string) {
+    setSample(undefined)
+    saveMode(next)
+  }
+
   const [fit, setFit] = usePreference("home.fit", "Fill")
   const [edge, setEdge] = usePreference("home.edge", defaults?.dockPosition ?? "bottom")
   const [size, setSize] = usePreference(
@@ -49,6 +66,7 @@ export function usePersonalization(preview: boolean) {
   )
   const [auto, setAuto] = usePreference("home.autoHide", defaults?.dockAutoHide ? "on" : "off")
   const [icons, setIcons] = usePreference("home.shortcuts", defaults?.shortcuts === false ? "off" : "on")
+  const [showSampleWidgets, toggleSampleWidgets] = useState(false)
   const [widgets, setWidgets] = usePreference("home.widgets", defaults?.widgets === false ? "off" : "on")
   const [dim, setDim] = usePreference("home.dim", "0")
   const [blur, setBlur] = usePreference("home.blur", "0")
@@ -59,7 +77,12 @@ export function usePersonalization(preview: boolean) {
   const [rotationValue, saveRotation] = usePreference("home.rotation", "{}", "json")
   const decoded = decodeRotation(rotationValue)
   const rotation = decoded._tag === "Some"
-    ? decoded.value
+    ? {
+      ...decoded.value,
+      dark: migrateScene(decoded.value.dark),
+      playlist: decoded.value.playlist.map(migrateScene),
+      schedule: decoded.value.schedule.map((slot) => ({ ...slot, entry: migrateScene(slot.entry) }))
+    }
     : { playlist: [], schedule: [], dark: gallery[2].name, random: false, interval: 30, start: 0 }
   const dark = resolved === "dark"
   const bundled = photo
@@ -88,10 +111,12 @@ export function usePersonalization(preview: boolean) {
   const [rate, setRate] = usePreference("home.wallpaperRate", "30")
   const fps = rate === "15" || rate === "60" ? Number(rate) : 30
 
+  const sound = useSound()
   const motion = useMotion(scene)
   const position: "left" | "right" | "bottom" = edge === "left" || edge === "right" ? edge : "bottom"
   return {
     scene,
+    sound,
     library,
     artwork,
     active,
@@ -121,8 +146,8 @@ export function usePersonalization(preview: boolean) {
     setAuto,
     icons: icons === "on",
     toggleIcons: () => setIcons(icons === "on" ? "off" : "on"),
-    widgets: widgets === "on",
-    toggleWidgets: () => setWidgets(widgets === "on" ? "off" : "on"),
+    widgets: sample ? showSampleWidgets : widgets === "on",
+    toggleWidgets: () => sample ? toggleSampleWidgets(!showSampleWidgets) : setWidgets(widgets === "on" ? "off" : "on"),
     dim: Number(dim) || 0,
     blur: Number(blur) || 0,
     setDim,
@@ -195,6 +220,9 @@ export function Personalization(
             )}
           </div>
           <WallpaperPicker prefs={p} />
+          <div className="my-4 border-y border-hairline py-4">
+            <Volume prefs={p} />
+          </div>
           <div className={row}>
             Change<Choices
               name="Change wallpaper"

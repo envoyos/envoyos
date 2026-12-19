@@ -17,6 +17,7 @@ import { Landscape } from "../../home/components/Wallpaper.tsx"
 import { useMotion } from "../../home/components/WallpaperPicker.tsx"
 import type { Card, Preferences } from "../model/catalog.ts"
 import type { Artwork } from "../model/storage.ts"
+import { SoundEditor } from "../sound/SoundEditor.tsx"
 import { Properties } from "../web/Properties.tsx"
 import { Player } from "./Media.tsx"
 import { Sharing } from "./Sharing.tsx"
@@ -40,7 +41,8 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
   const [confirm, ask] = useState(false)
   const [name, rename] = useState(card.name)
   const locked = item?.manifest.type === "web" && !item.trusted
-  const animated = original?.layers.length || item && ["web", "video", "scene"].includes(item.manifest.type)
+  const animated = original?.layers.length || item?.manifest.soundtrack?.length ||
+    item && ["web", "video", "scene"].includes(item.manifest.type)
   const applied = p.active === id && p.mode === "Fixed"
 
   function saveName() {
@@ -56,7 +58,9 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
           <Landscape
             scene={original}
             fit="Fit"
-            paused={motion.paused || p.power === "Low"}
+            fps={p.fps}
+            lowPower={p.power === "Low"}
+            paused={motion.paused}
             speed={motion.speed}
             muted={motion.disabled.join(",")}
           />
@@ -165,6 +169,7 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
           </div>
         ) :
         null}
+      {!locked && <SoundEditor card={card} prefs={p} />}
       {item?.scene && (
         <Button className="w-full" onClick={() => edit(item)}>{item.remote ? "Edit a copy" : "Edit scene"}</Button>
       )}

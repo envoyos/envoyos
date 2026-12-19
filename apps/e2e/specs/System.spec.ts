@@ -16,7 +16,7 @@ test("signed-out Home restores browser preferences and supports keyboard app sea
   await expect(page.locator("time")).toBeVisible()
   await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Settings" }).click()
   const settings = page.getByRole("dialog", { name: "Personalization" })
-  const garden = settings.getByRole("button", { name: "Moss garden" })
+  const garden = settings.getByRole("button", { name: "Kyoto crossing" })
   await garden.click()
   await page.reload()
   await expect(garden).toHaveAttribute("aria-pressed", "true")
@@ -136,7 +136,7 @@ test("Home keeps imported images private, restores favorites and switches to a t
   await library.getByRole("button", { name: "Rotation", exact: true }).click()
   await library.getByRole("button", { name: "Schedule", exact: true }).click()
   await library.getByRole("combobox", { name: "Scheduled wallpaper" }).click()
-  await page.getByRole("option", { name: "Moss garden" }).click()
+  await page.getByRole("option", { name: "Kyoto crossing" }).click()
   await library.getByRole("combobox", { name: "Local time minute" }).click()
   await page.getByRole("option", { name: "07", exact: true }).click()
   await library.getByRole("button", { name: "Set time" }).click()
@@ -145,7 +145,7 @@ test("Home keeps imported images private, restores favorites and switches to a t
 
   await library.getByRole("button", { name: "Start schedule" }).click()
 
-  await expect(page.locator("svg[data-scene='Moss garden']")).toBeAttached()
+  await expect(page.locator("[data-scene='Kyoto crossing'] canvas[data-ready]")).toBeAttached()
 })
 
 test("Home restores desktop preferences and launches registered actions", async ({ page }) => {
@@ -154,18 +154,29 @@ test("Home restores desktop preferences and launches registered actions", async 
   await dock.getByRole("button", { name: "Settings" }).click()
   const settings = page.getByRole("dialog", { name: "Personalization" })
   const smoke = settings.getByRole("button", { name: "Smoke" })
-  const plume = page.locator("[data-layer=\"Smoke\"] animateMotion")
-  await expect(plume.first()).toBeAttached()
+  await expect(smoke).toHaveAttribute("aria-pressed", "true")
   await smoke.click()
-  await expect(plume).toHaveCount(0)
+  await expect(smoke).toHaveAttribute("aria-pressed", "false")
+
   await settings.getByRole("button", { name: "Far orbit" }).click()
-  const space = page.locator("svg[data-scene=\"Far orbit\"]")
+  const space = page.locator("[data-scene=\"Far orbit\"] canvas[data-ready]")
+  const snapshot = () => space.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL("image/webp", 0.3))
+
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await expect.poll(() => space.evaluate((svg: SVGSVGElement) => svg.animationsPaused())).toBe(true)
+  await expect.poll(async () => {
+    const start = await snapshot()
+    await space.evaluate(() => new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    }))
+
+    return await snapshot() === start
+  }).toBe(true)
+
+  const frozen = await snapshot()
   await page.emulateMedia({ reducedMotion: "no-preference" })
-  await expect.poll(() => space.evaluate((svg: SVGSVGElement) => svg.animationsPaused())).toBe(false)
-  await settings.getByRole("button", { name: "Moss garden" }).click()
-  await expect(settings.getByRole("button", { name: "Koi", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect.poll(async () => await snapshot() !== frozen).toBe(true)
+  await settings.getByRole("button", { name: "Kyoto crossing" }).click()
+  await expect(settings.getByRole("button", { name: "Train", exact: true })).toHaveAttribute("aria-pressed", "true")
   await settings.getByText("Widgets", { exact: true }).click()
   await settings.getByLabel("Show Journal Writing").click()
   await settings.getByLabel("Show Journal Quick links").click()
@@ -175,7 +186,7 @@ test("Home restores desktop preferences and launches registered actions", async 
   await editor.getByLabel("Note", { exact: true }).fill("Pack hiking gear")
   await editor.getByRole("button", { name: "Add widget" }).click()
   await page.reload()
-  await expect(settings.getByRole("button", { name: "Moss garden" })).toHaveAttribute("aria-pressed", "true")
+  await expect(settings.getByRole("button", { name: "Kyoto crossing" })).toHaveAttribute("aria-pressed", "true")
   await settings.getByRole("button", { name: "Alpine glow" }).click()
   await expect(smoke).toHaveAttribute("aria-pressed", "false")
   await settings.getByRole("button", { name: "Close window" }).click()

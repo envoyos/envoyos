@@ -19,6 +19,7 @@ import { lazy, Suspense, useEffect, useState } from "react"
 import { homeAtom, signedOut } from "../../../atoms/home.ts"
 import { resumeHome } from "../../../lib/homeGrant.ts"
 import { example } from "../../../preview/home.ts"
+import { Soundtrack, useTimeline } from "../../wallpapers/sound/Playback.tsx"
 import Personal from "../components/Activity.tsx"
 import { DesktopBar } from "../components/DesktopBar.tsx"
 import { DesktopDock } from "../components/DesktopDock.tsx"
@@ -105,7 +106,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     ...installation?.support ? [{ name: "Support", icon: UserRound, href: installation.support }] : []
   ]
 
-  const personal = usePersonalization(preview)
+  const personal = usePersonalization(preview, scenario)
   const desktop = useDesktop(
     preview,
     apps.map(({ id, name, href }) => {
@@ -158,6 +159,9 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
       ? editing.id === "new:folder" ? "New folder" : editing.id === "new:link" ? "New shortcut" : "Rename"
       : w.title
   }))
+  const covered = visible.some((panel) => panel.id === "wallpapers")
+  const timeline = useTimeline(personal, covered)
+
   return (
     <AppIdentities value={identities}>
       <main
@@ -175,7 +179,8 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
         className="relative isolate h-dvh overflow-clip bg-[#172138] text-[13px] text-fg [&_a]:focus-ring [&_button]:focus-ring"
       >
         <h1 className="sr-only">{home?.title ?? home?.name ?? "Home"}</h1>
-        <Wallpaper prefs={personal} />
+        <Wallpaper prefs={personal} covered={covered} onTimeline={timeline.sync} />
+        <Soundtrack prefs={personal} timeline={timeline} />
         <div className={front ? "max-sm:hidden" : ""}>
           <DesktopBar
             calendar={calendar}

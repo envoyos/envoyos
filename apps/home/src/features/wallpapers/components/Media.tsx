@@ -6,6 +6,7 @@
 import { ImageIcon } from "@envoyos/ui/icons"
 import { lazy, useEffect, useRef, useState } from "react"
 
+import { useSuspended } from "../hooks/useSuspended.ts"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { frame } from "../model/rotation.ts"
 import type { Artwork } from "../model/storage.ts"
@@ -114,8 +115,7 @@ export function Player(
   const { manifest, files } = item
   const [failed, setFailed] = useState(false)
   const [fail] = useState(() => () => setFailed(true))
-  const [hidden, setHidden] = useState(document.hidden)
-  const [reduced, reduce] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches)
+  const suspended = useSuspended()
   const { values } = useControls(item)
   const path = frame(manifest, prefs.dark, prefs.now)
   const source = useSource(files.get(path))
@@ -123,23 +123,7 @@ export function Player(
   const poster = useSource(fallback?.type.startsWith("image/") ? fallback : undefined)
   const fit = "size-full " +
     (prefs.fit === "Fit" ? "object-contain" : prefs.fit === "Center" ? "object-none" : "object-cover")
-  const stopped = paused || reduced || hidden || prefs.power === "Low"
-
-  useEffect(() => {
-    const motion = matchMedia("(prefers-reduced-motion: reduce)")
-    const update = () => {
-      setHidden(document.hidden)
-      reduce(motion.matches)
-    }
-
-    document.addEventListener("visibilitychange", update)
-    motion.addEventListener("change", update)
-
-    return () => {
-      document.removeEventListener("visibilitychange", update)
-      motion.removeEventListener("change", update)
-    }
-  }, [])
+  const stopped = paused || suspended || prefs.power === "Low"
 
   if (!failed) {
     if (item.scene) {

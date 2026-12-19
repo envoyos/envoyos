@@ -11,7 +11,7 @@ import { TimelineStep } from "../features/execution/components/TimelineStep.tsx"
 import { display, type Entry, fields, humanize, state, title } from "../lib/records.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import { ApplicationPanel } from "./ApplicationPanel.tsx"
-import { Status } from "./Status.tsx"
+import { Status, statusLabel } from "./Status.tsx"
 
 /**
  * Link historical attempts, bindings and scheduled submissions to their original records.
@@ -39,7 +39,7 @@ export function RecordHistory(
       <ApplicationPanel title="Activity" icon={HistoryIcon}>
         <ol className="p-4">
           {history.map((item, index) => {
-            const outcome = humanize(state(item))
+            const outcome = statusLabel(state(item))
             const name = item.detail ?? item.name ?? (item.machine ? "Attempt " + item.generation : outcome)
             return (
               <TimelineStep

@@ -101,7 +101,9 @@ function Steps({ row, journal, pending = false }: {
       </ol>
       {uncertain && (
         <div className="mt-3 border-t border-hairline pt-3">
-          <p className="font-medium text-warning-fg">Check whether the provider completed {uncertain.name}.</p>
+          <p className="font-medium text-warning-fg">
+            Check whether the provider finished the {humanize(uncertain.name)} step.
+          </p>
           <p className="mt-1 text-xs text-fg-muted">
             {journal.canResume
               ? "If you can’t verify the outcome, leave the run paused. Recovery requires a recent sign-in."

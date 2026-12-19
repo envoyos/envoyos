@@ -514,6 +514,15 @@ previewTest(
   }
 )
 
+previewTest("Console shows a reconciling run as waiting for the owner", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/runs/run-8235?preview=workspace")
+
+  const main = page.getByRole("main")
+
+  await expect(main.getByText("Needs your check").first()).toBeVisible()
+  await expect(main).toContainText("Check whether the provider finished the Deliver step.")
+})
+
 previewTest("run cards let you copy an ID and follow a trace independently", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")

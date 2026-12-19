@@ -8,7 +8,7 @@ import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import type { Call } from "@envoyos/identity/Contract"
 import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
-import { blobs, objects, uploads } from "@envoyos/storage/uploads/Schema"
+import { blobs, nativeObjects, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -404,8 +404,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
 
         const retained = yield* file(first.id, actor.id)
         const peer = yield* file(second.id, actor.id)
-        const otherOwner = yield* file(first.id, randomUUID())
+        const guest = randomUUID()
+        const guestFile = yield* file(first.id, guest)
         const transfer = randomUUID()
+
+        yield* db.insert(nativeObjects).values([
+          { app: first.id, owner: guest, key: "notes/1", bytes: 4 },
+          { app: second.id, owner: actor.id, key: "notes/1", bytes: 4 }
+        ])
 
         yield* db.insert(uploads).values({
           id: transfer,
@@ -452,11 +458,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         yield* run({ action: "purge", id: first.id, slug: "journal", revision: 9 })
         const [upload] = yield* db.select().from(uploads).where(eq(uploads.id, transfer))
         const retired = yield* db.select({ owner: blobs.owner }).from(blobs).where(eq(blobs.deletedAt, 1234))
+        const native = yield* db.select({ app: nativeObjects.app }).from(nativeObjects)
 
         assert.isUndefined(yield* retained)
+        assert.isUndefined(yield* guestFile)
         assert.isDefined(yield* peer)
-        assert.isDefined(yield* otherOwner)
-        assert.deepStrictEqual(retired, [{ owner: actor.id }])
+        assert.sameMembers(retired.map(({ owner }) => owner), [actor.id, guest])
+        assert.deepStrictEqual(native, [{ app: second.id }])
         assert.strictEqual(upload.state, "aborted")
 
         yield* run(first.apply).pipe(expectFailure({ _tag: "Conflict" }))

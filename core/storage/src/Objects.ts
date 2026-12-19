@@ -12,7 +12,7 @@ import { Clock, Effect } from "effect"
 import { type Access, event } from "./Contract.ts"
 import { checkCollection } from "./uploads/Collections.ts"
 import { liveObject, lockQuota, usage } from "./uploads/Quota.ts"
-import { blobs, collections, objects, processingJobs, quotas, uploads } from "./uploads/Schema.ts"
+import { blobs, collections, nativeObjects, objects, processingJobs, quotas, uploads } from "./uploads/Schema.ts"
 
 type Scope = Pick<Access, "app" | "owner">
 const live = ({ app, owner }: Scope, now: number) =>
@@ -187,31 +187,28 @@ export const mutate = Effect.fnUntraced(
 )
 
 /**
- * Retire one owner's files and uploads in the installation purge transaction.
+ * Retire every owner's files, uploads and native keys in the installation purge transaction.
  * Reconciliation handles provider cleanup after retention and backup checks.
  *
  * @stability unstable
  * @category mutations
  * @since 0.0.1
  */
-export const retireStorage = Effect.fnUntraced(function*(tx: Transaction, { app, owner }: Scope, now: number) {
-  // Acquire the same row lock as an upload before releasing the allocation.
-  yield* tx.delete(quotas).where(and(eq(quotas.app, app), eq(quotas.owner, owner)))
+export const retireStorage = Effect.fnUntraced(function*(tx: Transaction, { app }: { app: string }, now: number) {
+  // Acquire the same row locks as an upload before releasing the allocations.
+  yield* tx.delete(quotas).where(eq(quotas.app, app))
 
-  yield* tx.update(uploads).set({ state: "aborted" }).where(
-    and(eq(uploads.app, app), eq(uploads.owner, owner), eq(uploads.state, "pending"))
-  )
-  yield* tx.update(objects).set({ deletedAt: now }).where(
-    and(eq(objects.app, app), eq(objects.owner, owner), isNull(objects.deletedAt))
-  )
+  yield* tx.update(uploads).set({ state: "aborted" }).where(and(eq(uploads.app, app), eq(uploads.state, "pending")))
+  yield* tx.update(objects).set({ deletedAt: now }).where(and(eq(objects.app, app), isNull(objects.deletedAt)))
 
   const references = tx.select({ id: objects.id }).from(objects).where(
     and(eq(objects.blobId, blobs.id), isNull(objects.deletedAt))
   )
   yield* tx.update(blobs).set({ deletedAt: now }).where(
-    and(eq(blobs.app, app), eq(blobs.owner, owner), isNull(blobs.deletedAt), notExists(references))
+    and(eq(blobs.app, app), isNull(blobs.deletedAt), notExists(references))
   )
 
-  yield* tx.delete(processingJobs).where(and(eq(processingJobs.app, app), eq(processingJobs.owner, owner)))
-  yield* tx.delete(collections).where(and(eq(collections.app, app), eq(collections.owner, owner)))
+  yield* tx.delete(nativeObjects).where(eq(nativeObjects.app, app))
+  yield* tx.delete(processingJobs).where(eq(processingJobs.app, app))
+  yield* tx.delete(collections).where(eq(collections.app, app))
 })

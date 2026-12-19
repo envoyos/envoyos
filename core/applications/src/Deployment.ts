@@ -158,7 +158,7 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   domain: string,
   body: unknown,
   pendingRemoval: (tx: Call["tx"], app: string) => Effect.Effect<boolean, E>,
-  retireStorage: (tx: Call["tx"], scope: { app: string; owner: string }, now: number) => Effect.Effect<void, E>
+  retireStorage: (tx: Call["tx"], scope: { app: string }, now: number) => Effect.Effect<void, E>
 ) {
   if (call.origin !== "local" || call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
   const input = yield* Schema.decodeUnknownEffect(command)(body, { onExcessProperty: "error" }).pipe(
@@ -202,7 +202,7 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
       if (row.status !== "removed" || input.id !== row.id) return yield* new Conflict()
       // The delete trigger removes delivery evidence as well as the local documents.
       if (yield* pendingRemoval(call.tx, row.id)) return yield* new Conflict()
-      yield* retireStorage(call.tx, { app: row.id, owner: call.actor.id }, call.now)
+      yield* retireStorage(call.tx, { app: row.id }, call.now)
       yield* record(call, row, "purge", row.revision)
       yield* call.tx.delete(installations).where(eq(installations.id, row.id))
       return describe(row)

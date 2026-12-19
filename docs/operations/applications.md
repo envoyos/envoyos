@@ -109,7 +109,7 @@ envoyos app remove notes
 envoyos app purge notes --confirm "$INSTALLATION_UUID"
 ```
 
-Omit the name to unlock editing. Disable revokes access. The managed host service checks active origins, reports availability and stops disabled workloads. It skips pending deployments. Run `envoyos app sync` to reconcile immediately. Stop and start manual deployments in their own environment. Remove retains the data. Purge permanently deletes the managed database and local state. Delete external databases and services separately.
+Omit the name to unlock editing. Disable revokes access. The managed host service checks active origins, reports availability and stops disabled workloads. It skips pending deployments. Run `envoyos app sync` to reconcile immediately. Stop and start manual deployments in their own environment. Remove retains the data. Purge permanently deletes the managed database and local state. It retires the files and storage keys of every owner of the app. Delete external databases and services separately.
 
 ## Review access
 

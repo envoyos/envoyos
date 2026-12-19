@@ -19,5 +19,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "usehooks-ts": "3.1.1"
+  },
+  "devDependencies": {
+    "@envoyos/testing": "workspace:*"
   }
 }

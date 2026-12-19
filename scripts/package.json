@@ -25,6 +25,7 @@
     "vite": "catalog:"
   },
   "devDependencies": {
+    "@envoyos/testing": "workspace:*",
     "@oxlint/plugins": "1.97.0"
   }
 }

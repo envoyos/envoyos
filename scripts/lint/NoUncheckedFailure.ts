@@ -1,3 +1,8 @@
+/**
+ * Lint rule that rejects test assertions which pass for any failure.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { CreateRule, ESTree, Visitor } from "@oxlint/plugins"
 
 const message = "Assert the expected failure with expectFailure from @envoyos/testing/Failures."
@@ -33,7 +38,13 @@ const isAnyFailure = (node: ESTree.Node | undefined) => {
   return value?.type === "CallExpression" && isMember(value.callee, ["Effect", "Exit", "Result"], "isFailure")
 }
 
-/** Rejects test assertions that pass for any failure instead of the expected one. */
+/**
+ * Rejects a discarded `Effect.flip` and a truth assertion over `isFailure`, which pass for any failure instead of the
+ * expected one.
+ * @stability unstable
+ * @category rules
+ * @since 0.0.1
+ */
 const rule: CreateRule = {
   meta: {
     type: "problem",

@@ -8,6 +8,8 @@ pnpm check
 pnpm build
 ```
 
+`pnpm check` includes `pnpm conventions`, which counts missing module and export TSDoc and missing blank lines around import groups in non-test source. Each file may have at most the count in `scripts/ci/conventions.baseline.json`. A new break fails the check. A fix also fails until you run `pnpm conventions --update`, which only lowers counts, and commit the smaller baseline with it.
+
 Run `pnpm test:consumer` with Docker to verify the [standalone starter](standalone.md) against isolated package archives. CI runs it in a separate job.
 
 Run `pnpm test:database` and `pnpm db:rehearse` with Docker. Follow [CI](../../.github/workflows/ci.yml) for the disposable Chromium setup. It uses Valkey, a fresh owner bootstrap secret and a loopback model to test private links, recovery, event permissions, live updates, model spending and agent execution. Keep this stack separate from an enrolled workspace.

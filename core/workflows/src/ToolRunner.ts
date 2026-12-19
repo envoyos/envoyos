@@ -9,6 +9,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { context, reject } from "@envoyos/integrations/Authority"
 import { invoke } from "@envoyos/integrations/Executions"
 import { invocation } from "@envoyos/protocol/Integrations"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, gt, inArray, lte, notExists, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
@@ -125,7 +126,7 @@ export const tick = Effect.fn("ToolFlows.tick")(function*(apps: ReadonlyArray<st
     and(eq(flows.enabled, true), inArray(runs.status, active))
   ).orderBy(asc(runs.updated)).limit(50)
   for (const { flow, run } of work) {
-    const installed = flow.steps.map((s) => s.app).filter(Schema.is(Schema.String.check(Schema.isUUID())))
+    const installed = flow.steps.map((s) => s.app).filter(Schema.is(Uuid))
     yield* advance([...apps, ...installed], flow, run)
   }
 })

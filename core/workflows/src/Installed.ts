@@ -8,6 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
 import { and, count, eq, isNull, notInArray } from "drizzle-orm"
 import { Clock, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
@@ -22,14 +23,14 @@ import { policy } from "./WorkerPolicies.ts"
 
 /** @internal */
 export const ScheduleProof = Schema.Struct({
-  schedule: Schema.String.check(Schema.isUUID()),
+  schedule: Uuid,
   revision: Schema.Int,
   scheduledAt: Schema.NullOr(Schema.Int)
 })
 
 /** @internal */
 export const TelegramProof = Schema.Struct({
-  link: Schema.String.check(Schema.isUUID()),
+  link: Uuid,
   photo: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(512)))
 })
 
@@ -52,7 +53,7 @@ export const validatePayload = (contract: Schema.JsonObject, value: unknown) =>
 
 /** @internal */
 export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, job: string) {
-  if (!Schema.is(Schema.String.check(Schema.isUUID()))(app)) return yield* denied
+  if (!Schema.is(Uuid)(app)) return yield* denied
 
   const [installation] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
   if (
@@ -177,7 +178,7 @@ export const submit = Effect.fn("Jobs.submit")(
 
 /** @internal */
 export const inspectIn = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
-  if (!Schema.is(Schema.String.check(Schema.isUUID()))(id)) return yield* invalid
+  if (!Schema.is(Uuid)(id)) return yield* invalid
 
   const row = yield* locked(tx, id)
   if (row.app !== app || row.principal !== principal || row.installationRevision === null) return yield* denied

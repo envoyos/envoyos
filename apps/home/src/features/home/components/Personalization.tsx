@@ -33,7 +33,7 @@ const iconSizes = ["Small", "Medium", "Large"]
 const defaults = installation?.defaults
 
 function migrateScene(name: string) {
-  return name === "Moss garden" ? gallery[1].name : name
+  return name === "Moss garden" || name === "Kyoto crossing" ? gallery[1].name : name
 }
 
 const initialWallpaper = gallery.find((scene) => scene.id === defaults?.wallpaper)?.name ?? gallery[0].name
@@ -48,7 +48,7 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
     wallpaperModes.find((value) => value.toLowerCase() === defaults?.wallpaperMode) ?? "Fixed"
   )
   const [sample, setSample] = useState(
-    scenario === "horizon" ? gallery[3].name : scenario === "kyoto" ? gallery[1].name : undefined
+    scenario === "horizon" ? gallery[3].name : scenario === "kamakura" ? gallery[1].name : undefined
   )
   const wall = sample ?? migrateScene(savedWall)
   const mode = sample ? "Fixed" : savedMode

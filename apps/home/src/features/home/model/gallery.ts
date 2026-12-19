@@ -2,7 +2,7 @@ import type { ComponentType } from "react"
 import alpine from "../../../wallpapers/alpine.webp"
 import reference from "../../../wallpapers/horizon.png"
 import horizon from "../../../wallpapers/horizon.webp"
-import japan from "../../../wallpapers/kyoto.webp"
+import crossing from "../../../wallpapers/kamakura.webp"
 import space from "../../../wallpapers/space.webp"
 import { Alpine } from "../scenes/Alpine.tsx"
 import { Space } from "../scenes/Space.tsx"
@@ -30,10 +30,10 @@ export const gallery = [
   },
   {
     id: "garden",
-    name: "Kyoto crossing",
-    thumbnail: japan,
-    focus: 50,
-    layers: ["Train", "Birds", "Sunlight"]
+    name: "Kamakura crossing",
+    thumbnail: crossing,
+    focus: 70,
+    layers: ["Train", "Traffic", "Boats", "Birds", "Breeze", "Sunlight"]
   },
   {
     id: "orbit",

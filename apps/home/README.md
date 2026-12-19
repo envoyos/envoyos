@@ -16,7 +16,7 @@ Activity shows your inbox, approvals and recent runs. During temporary outages, 
 
 ## Personalize Home
 
-Open **Wallpaper** to select Alpine glow, Kyoto crossing, Far orbit or Event horizon. The [wallpaper library](WALLPAPERS.md) supports custom files, scenes, playlists, schedules and optional sound. For local previews, use `?preview=wallpapers`, `?preview=kyoto` or `?preview=horizon`.
+Open **Wallpaper** to select Alpine glow, Kamakura crossing, Far orbit or Event horizon. The [wallpaper library](WALLPAPERS.md) supports custom files, scenes, playlists, schedules and optional sound. For local previews, use `?preview=wallpapers`, `?preview=kamakura` or `?preview=horizon`.
 
 Select the clock in the desktop bar to open the calendar. Browse months, jump to today or press Escape to close it.
 

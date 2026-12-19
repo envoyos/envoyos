@@ -27,7 +27,7 @@ const scenarios = {
   home: "Workspace",
   wallpapers: "Wallpapers",
   horizon: "Event horizon",
-  kyoto: "Kyoto crossing",
+  kamakura: "Kamakura crossing",
   launcher: "Launcher",
   activity: "Activity",
   empty: "No installed apps",
@@ -63,7 +63,8 @@ function HomeEntry({ fallback }: { fallback?: ReactNode }) {
 }
 
 function HomeRoute() {
-  const scenario = previewState("home", scenarios)
+  const selected = previewState("home", { ...scenarios, kyoto: scenarios.kamakura })
+  const scenario = selected === "kyoto" ? "kamakura" : selected
 
   return (
     !scenario && import.meta.env.DEV && location.hostname === "localhost" ?

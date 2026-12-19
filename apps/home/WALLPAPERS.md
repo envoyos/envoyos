@@ -7,11 +7,11 @@ Use **Rotation** for a playlist, shuffle or a schedule. Schedule times follow th
 ## Built-in scenes
 
 - **Alpine glow** animates an illustrated mountain lake, cabin lights, smoke, birds and trout.
-- **Kyoto crossing** replaces Moss garden. A bell sounds before the barriers lower. A local train passes every three minutes at normal speed. The neighborhood ambience and birds continue between trains. Raise the Music slider for an optional instrumental loop.
+- **Kamakura crossing** looks downhill over Sagami Bay on a summer morning. Two alternating bell tones follow the flashing lights before the barriers lower. A local train passes every three minutes, changing direction each time. You can switch off the train, coastal traffic, boats, birds, breeze and sunlight separately. Raise the Music slider for an optional instrumental loop.
 - **Far orbit** draws its stars, planets, rings, meteors and explorer from the original space illustration.
 - **Event horizon** preserves the supplied 1920 × 1080 image. Gas rotates faster near the black hole. Stars and moon glow move independently. Fill anchors the black hole near the upper right. Fit keeps the entire frame visible.
 
-Home paints the selected scene in a worker at up to 1920 × 1080 pixels by area. Choose 15, 30 or 60 FPS in the library. The desktop pauses behind the library, in hidden tabs, with reduced motion or in low power mode. Without worker canvas support, Alpine glow and Far orbit use their SVG versions. Kyoto crossing and Event horizon show stills.
+Home paints the selected scene in a worker at up to 1920 × 1080 pixels by area. Choose 15, 30 or 60 FPS in the library. The desktop pauses behind the library, in hidden tabs, with reduced motion or in low power mode. Without worker canvas support, Alpine glow and Far orbit use their SVG versions. Kamakura crossing and Event horizon show stills.
 
 ## Sound
 

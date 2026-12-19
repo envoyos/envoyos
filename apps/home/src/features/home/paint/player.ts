@@ -7,12 +7,13 @@ import { Effect } from "effect"
 
 import carriage from "../../../wallpapers/carriage.png"
 // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
-import { prepareCrossing } from "../../../wallpapers/crossing.mjs"
+import { prepareCrossing, quietCrossing } from "../../../wallpapers/crossing.mjs"
 // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
 import { prepareHorizon } from "../../../wallpapers/horizon.mjs"
 import reference from "../../../wallpapers/horizon.png"
-import street from "../../../wallpapers/kyoto.png"
+import coast from "../../../wallpapers/kamakura.png"
 import signal from "../../../wallpapers/signal.png"
+import traffic from "../../../wallpapers/traffic.png"
 import * as alpine from "./alpine.ts"
 import * as orbit from "./orbit.ts"
 
@@ -36,7 +37,7 @@ interface Illustration {
 const illustrations: Record<string, Illustration> = {
   alpine,
   orbit,
-  garden: { assets: [street, carriage, signal], prepare: prepareCrossing },
+  garden: { assets: [coast, carriage, signal, traffic], prepare: prepareCrossing },
   horizon: { assets: [reference], prepare: prepareHorizon }
 }
 
@@ -79,9 +80,7 @@ const initialize = Effect.fnUntraced(function*(id: string) {
 
 function tick(now: number) {
   if (now + 1 >= next) {
-    // Between crossings the only continuous change is the light under the trees.
-    const quiet = scene === "garden" && (disabled.has("Train") || elapsed % 180 > 22) &&
-      (disabled.has("Birds") || (elapsed + 19) % 41 > 4)
+    const quiet = scene === "garden" && quietCrossing(elapsed, disabled)
     const interval = quiet ? 125 : 1000 / options.fps
     elapsed += (now - last) * options.speed / 100000
     last = now

@@ -10,8 +10,9 @@ import { createRoot } from "react-dom/client"
 import alpine from "../../../wallpapers/alpine-full.webp"
 import carriage from "../../../wallpapers/carriage.png"
 import reference from "../../../wallpapers/horizon.png"
-import street from "../../../wallpapers/kyoto.png"
+import coast from "../../../wallpapers/kamakura.png"
 import signal from "../../../wallpapers/signal.png"
+import traffic from "../../../wallpapers/traffic.png"
 import type { Wallpaper } from "../../home/model/gallery.ts"
 import { soundtrack } from "../../home/model/soundtrack.ts"
 import type { Artwork } from "./storage.ts"
@@ -20,16 +21,16 @@ import type { Artwork } from "./storage.ts"
 const sources = import.meta.glob<string>("../../../wallpapers/*.mjs", { eager: true, query: "?raw", import: "default" })
 
 function canvasPage(scene: Wallpaper) {
-  const kyoto = scene.id === "garden"
-  const paths = kyoto ? ["street.png", "carriage.png", "signal.png"] : ["horizon.png"]
-  const anchor = kyoto ? "50%" : "35.65%"
+  const kamakura = scene.id === "garden"
+  const paths = kamakura ? ["kamakura.png", "carriage.png", "signal.png", "traffic.png"] : ["horizon.png"]
+  const anchor = kamakura ? "50%" : "35.65%"
 
   return `<!doctype html>
 <style>canvas{position:absolute;top:${anchor};left:${scene.focus}%;translate:-${scene.focus}% -${anchor};width:max(100vw,177.778vh);aspect-ratio:16/9}</style>
 <canvas width="1920" height="1080"></canvas>
 <script type="module">
 import { wallpaper } from "@envoyos/wallpaper"
-import { ${kyoto ? "prepareCrossing" : "prepareHorizon"} } from "./${kyoto ? "crossing" : "horizon"}.mjs"
+import { ${kamakura ? "prepareCrossing" : "prepareHorizon"} } from "./${kamakura ? "crossing" : "horizon"}.mjs"
 const context = document.querySelector("canvas").getContext("2d", { alpha: false })
 context.scale(1.2,1.2)
 const images = ${JSON.stringify(paths)}.map(path => {
@@ -38,7 +39,7 @@ const images = ${JSON.stringify(paths)}.map(path => {
   return img
 })
 await Promise.all(images.map(image => image.decode()))
-const paint = ${kyoto ? "prepareCrossing" : "prepareHorizon"}(images)
+const paint = ${kamakura ? "prepareCrossing" : "prepareHorizon"}(images)
 let disabled
 let elapsed = 0
 
@@ -152,7 +153,7 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
   ])
 
   const modules = scene.id === "garden"
-    ? ["crossing.mjs"]
+    ? ["crossing.mjs", "coast.mjs"]
     : scene.id === "horizon"
     ? ["horizon.mjs"]
     : []
@@ -165,9 +166,10 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
 
   if (scene.id === "horizon") files.set("horizon.png", yield* asset(reference))
   if (scene.id === "garden") {
-    files.set("street.png", yield* asset(street))
+    files.set("kamakura.png", yield* asset(coast))
     files.set("carriage.png", yield* asset(carriage))
     files.set("signal.png", yield* asset(signal))
+    files.set("traffic.png", yield* asset(traffic))
     for (const [index, track] of tracks.entries()) files.set("sound-" + index + ".mp3", yield* asset(track.entry))
   }
 

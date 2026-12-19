@@ -1,301 +1,349 @@
 /**
- * Residential level crossing. The near and far barriers frame the single track.
+ * Morning on the Enoden line. All distances are in the 1600 × 900 stage.
  * @stability unstable
  * @since 0.0.1
  */
-const crossingPeriod = 180
+// oxlint-disable-next-line effect/no-js-extension-imports -- Portable wallpapers run browser modules.
+import { coastRoad, onRoad, street } from "./coast.mjs"
 
-function circle(ctx, x, y, r, color) {
-  ctx.fillStyle = color
+const ink = "#16263e"
+const rail = 699
+const wheel = 710
+const scale = .424
+const wire = rail - (wheel - 24) * scale
+const period = 180
+
+function disc(ctx, x, y, r, fill) {
+  ctx.fillStyle = fill
   ctx.beginPath()
   ctx.arc(x, y, r, 0, Math.PI * 2)
   ctx.fill()
 }
 
-function metal(ctx, x, width, colors) {
-  const paint = ctx.createLinearGradient(x, 0, x + width, 0)
-  colors.forEach((color, i) => paint.addColorStop(i / (colors.length - 1), color))
-  return paint
+function glow(ctx, x, y, r, color) {
+  const halo = ctx.createRadialGradient(x, y, 0, x, y, r)
+  halo.addColorStop(0, color)
+  halo.addColorStop(1, color.slice(0, 7) + "00")
+  ctx.fillStyle = halo
+  ctx.fillRect(x - r, y - r, 2 * r, 2 * r)
 }
 
-function signal(ctx, post, warning, t) {
-  ctx.drawImage(post, -256, -768, 512, 768)
-  if (!warning) return
-
-  const x = Math.floor(t / .45) % 2 === 0 ? -99 : 100
-  const y = -471
-  const glow = ctx.createRadialGradient(x, y, 2, x, y, 89)
-  glow.addColorStop(0, "#ff371db0")
-  glow.addColorStop(.4, "#ff1d0a72")
-  glow.addColorStop(1, "#ff361800")
-  ctx.fillStyle = glow
-  ctx.fillRect(x - 90, y - 90, 180, 180)
-  circle(ctx, x, y, 30, "#ff331c9e")
-  for (let j = -6; j <= 6; j++) {
-    for (let k = -6; k <= 6; k++) {
-      if (j * j + k * k < 46) circle(ctx, x + j * 4, y + k * 4, 1.4, "#ffa565")
-    }
-  }
+function line(ctx, color, width, path) {
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.stroke(new Path2D(path))
 }
 
-// Weather both parts once, so the chips in the paint move with the barrier.
-function weather(ctx, width, height) {
-  const surface = ctx.getImageData(0, 0, width, height)
-  const pixels = surface.data
-  let seed = 142
-  for (let i = 0; i < pixels.length; i += 4) {
-    if (!pixels[i + 3]) continue
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const wear = seed / 4294967296
-    const delta = wear < .011 ? -46 : wear > .991 ? 51 : (wear - .5) * 24
-    for (let c = 0; c < 3; c++) pixels[i + c] += delta
-  }
-
-  ctx.putImageData(surface, 0, 0)
-}
-
-function housing(mirrored) {
-  const box = new OffscreenCanvas(140, 232)
-  const ctx = box.getContext("2d")
-  ctx.translate(70, 222)
-  ctx.fillStyle = "#292926"
-  ctx.fillRect(-63, -209, 117, 213)
-  ctx.fillStyle = metal(ctx, 29, 22, ["#705230", "#98713a", "#6a4926", "#4c3828"])
-  ctx.fillRect(-60, -204, 111, 181)
-  ctx.fillStyle = metal(ctx, -60, 89, ["#83562c", "#c78a36", "#d9a445", "#c89443", "#ac7834", "#d69d38"])
-  ctx.fillRect(-60, -204, 89, 181)
-  ctx.fillStyle = "#725129"
-  for (let j = 0; j < 5; j++) ctx.fillRect(-48, -116 + j * 8, 54, 4)
-  ctx.fillRect(-61, -186, 90, 3)
-  ctx.fillStyle = "#34291f"
-  ctx.fillRect(-52, -53, 72, 36)
-  ctx.fillStyle = "#d6c7ac"
-  ctx.fillRect(-49, -50, 66, 30)
-  ctx.fillStyle = "#473c32"
+function overhead(ctx) {
   ctx.save()
-  if (mirrored) {
-    ctx.translate(-32, 0)
-    ctx.scale(-1, 1)
+  line(ctx, "#19304bcc", 2, "M285 357 Q873 409 1457 360")
+  line(ctx, "#1b3049", 1.6, "M285 " + wire + " H1457")
+  line(ctx, ink, 2.4, "M1458 358 L1374 " + wire + " H1458")
+  for (const x of [360, 650, 940, 1230]) {
+    const t = (x - 285) / 1172
+    const y = 357 + 104 * t - 101 * t * t
+    line(ctx, "#344967", 1.1, "M" + x + " " + y + " V" + wire)
+    ctx.fillStyle = ink
+    ctx.fillRect(x - 3, wire - 2, 6, 3)
   }
-  ctx.font = "bold 13px sans-serif"
-  ctx.textAlign = "center"
-  ctx.fillText("踏切注意", -16, -30)
   ctx.restore()
-  ctx.fillStyle = "#393a32"
-  ctx.fillRect(-65, -213, 122, 12)
-  ctx.fillStyle = "#bcb699"
-  ctx.fillRect(-65, -213, 122, 3)
-
-  const shade = ctx.createLinearGradient(0, -210, 0, 4)
-  shade.addColorStop(0, "#2a1913d9")
-  shade.addColorStop(.1, "#321f160f")
-  shade.addColorStop(.56, "#ffe7aa20")
-  shade.addColorStop(.88, "#4629147a")
-  shade.addColorStop(1, "#130d0bd9")
-  ctx.fillStyle = shade
-  ctx.fillRect(-63, -210, 117, 214)
-  for (const y of [-182, -54, -16]) {
-    ctx.fillStyle = "#442915c2"
-    ctx.fillRect(-60, y, 89, 2)
-    ctx.fillStyle = "#ffeeb788"
-    ctx.fillRect(-60, y + 2, 89, 1)
-  }
-  for (const x of [-54, 23]) {
-    for (const y of [-195, -30]) {
-      circle(ctx, x, y, 3.3, "#342015")
-      circle(ctx, x, y - 1, 2.4, "#967c56")
-      circle(ctx, x, y - 2, 1.1, "#ffefbc")
-    }
-  }
-
-  weather(ctx, box.width, box.height)
-  return box
 }
 
-function barrier() {
-  const arm = new OffscreenCanvas(1200, 56)
-  const ctx = arm.getContext("2d")
-  ctx.translate(65, 28)
-  ctx.fillStyle = "#292b27"
-  ctx.fillRect(-64, -11, 1198, 22)
-  ctx.fillStyle = "#dcae4f"
-  for (let i = 0; i < 12; i++) ctx.fillRect(24 + i * 94, -11, 46, 22)
-  ctx.fillStyle = "#fff9cd60"
-  ctx.fillRect(-54, -9, 1188, 4)
-  ctx.fillStyle = "#231d1b70"
-  ctx.fillRect(-54, 5, 1188, 6)
-  ctx.fillStyle = "#bf4932"
-  for (const pos of [287, 757, 1117]) ctx.fillRect(pos, -12, 17, 24)
-  const shade = ctx.createLinearGradient(0, -11, 0, 11)
-  shade.addColorStop(0, "#25170dc7")
-  shade.addColorStop(.24, "#ffedd444")
-  shade.addColorStop(.52, "#19130e12")
-  shade.addColorStop(1, "#1b100cbc")
-  ctx.fillStyle = shade
-  ctx.fillRect(-64, -11, 1198, 22)
-  for (const radius of [26, 21, 15, 9]) {
-    ctx.fillStyle = metal(ctx, -radius, radius * 2, ["#33291e", "#9b825b", "#514535", "#2a221f"])
-    ctx.beginPath()
-    ctx.arc(0, 0, radius, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = "#1d1715"
-    ctx.stroke()
-  }
-  for (let i = 0; i < 6; i++) {
-    const x = Math.cos(i * Math.PI / 3) * 18
-    const y = Math.sin(i * Math.PI / 3) * 18
-    circle(ctx, x, y, 2.3, "#221c18")
-    circle(ctx, x, y - 1, 1.4, "#ceba95")
-  }
-
-  weather(ctx, arm.width, arm.height)
-  return arm
-}
-
-function gate(ctx, post, box, arm, x, y, scale, t) {
+function signal(ctx, post, x, y, size, flash) {
   ctx.save()
   ctx.translate(x, y)
-  ctx.scale(scale, Math.abs(scale))
-  const warning = t >= 2 && t < 18
-  const lowered = Math.max(0, Math.min(1, (t - 5) / 4, (22 - t) / 4))
-  const angle = -1.485 * (.5 + .5 * Math.cos(Math.PI * lowered))
-
-  ctx.fillStyle = "#28201e63"
+  ctx.scale(size, size)
+  ctx.fillStyle = "#33233c77"
   ctx.beginPath()
-  ctx.ellipse(-54, 2, 154, 18, -.08, 0, 7)
+  ctx.ellipse(12, 0, 183, 24, -.06, 0, Math.PI * 2)
   ctx.fill()
-  for (const center of [0, 142]) {
-    ctx.save()
-    ctx.translate(center, 2)
-    ctx.scale(1, .19)
-    const contact = ctx.createRadialGradient(0, 0, 16, 0, 0, 107)
-    contact.addColorStop(0, "#130d0ad9")
-    contact.addColorStop(.56, "#2819099e")
-    contact.addColorStop(1, "#28190900")
-    ctx.fillStyle = contact
-    ctx.fillRect(-108, -108, 216, 216)
-    ctx.restore()
+  ctx.drawImage(post, -362, -2150)
+  if (flash !== 0) {
+    ctx.translate(138 * flash, -1640)
+    glow(ctx, 0, 0, 203, "#ff3826cd")
+    disc(ctx, 0, 0, 61, "#ed302d")
+    disc(ctx, 1, -2, 51, "#ff5142")
+    disc(ctx, 1, -5, 36, "#ff8470")
+    glow(ctx, 0, -8, 38, "#ffe4a6e5")
+    disc(ctx, -22, -32, 8, "#ffe1be")
   }
-  signal(ctx, post, warning, t)
-  ctx.translate(142, 0)
-  ctx.drawImage(box, -70, -222)
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(-63, -210, 117, 214)
-  ctx.clip()
-  ctx.translate(-5, -162)
-  ctx.rotate(angle)
-  ctx.fillStyle = "#1c100b85"
-  ctx.fillRect(-64, -12, 190, 24)
-  circle(ctx, 0, 0, 27, "#27180f80")
-  ctx.restore()
-  ctx.translate(0, -169)
-  ctx.rotate(angle)
-  ctx.drawImage(arm, -65, -28)
   ctx.restore()
 }
 
-function train(ctx, car, t) {
-  const width = 2050
-  const front = (t - 10) * (1600 + width * 3) / 7
-  if (front < -150 || front > 1750 + width * 3) return
-
-  const shadow = metal(ctx, front - width * 3 - 66, width * 3 + 132, [
-    "#1e191700",
-    "#1e191780",
-    "#1e191780",
-    "#1e191700"
-  ])
-  ctx.fillStyle = shadow
-  ctx.fillRect(front - width * 3 - 66, 581, width * 3 + 132, 108)
-  ctx.fillStyle = "#211e1b"
-  ctx.fillRect(front - width * 3 + 120, 565, width * 3 - 240, 36)
-  for (let i = 0; i < 3; i++) {
-    const x = front - (i + 1) * width
-    if (x > 1600 || x + width < 0) continue
-    ctx.save()
-    ctx.translate(i === 2 ? x + width : x, 685)
-    if (i === 2) ctx.scale(-1, 1)
-    ctx.drawImage(car, 0, -width / 3, width, width / 3)
-    // Keep the operator plate legible on the rear, oppositely facing cab.
-    if (i === 2) {
-      ctx.translate(2 * width * .881, 0)
-      ctx.scale(-1, 1)
-      ctx.drawImage(
-        car,
-        1862,
-        467,
-        102,
-        46,
-        width * 1862 / car.width,
-        -width / 3 + width * 467 / car.width,
-        width * 102 / car.width,
-        width * 46 / car.width
-      )
+function gate(ctx, x, y, size, progress) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(size, Math.abs(size))
+  ctx.fillStyle = "#2920358c"
+  ctx.beginPath()
+  ctx.ellipse(-42, 1, 113, 8, -.055, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = ink
+  ctx.fillRect(-39, -158, 79, 161)
+  ctx.fillStyle = "#83542b"
+  ctx.fillRect(-36, -154, 60, 133)
+  ctx.fillStyle = "#e4971b"
+  ctx.fillRect(-31, -154, 54, 107)
+  ctx.fillStyle = "#35415b"
+  ctx.fillRect(26, -154, 11, 132)
+  ctx.fillStyle = "#ffcc39"
+  ctx.beginPath()
+  ctx.moveTo(-31, -152)
+  ctx.lineTo(23, -152)
+  ctx.lineTo(23, -100)
+  ctx.lineTo(-31, -73)
+  ctx.fill()
+  ctx.fillStyle = "#54314b93"
+  ctx.fillRect(-36, -151, 59, 6)
+  ctx.fillRect(-36, -56, 59, 2)
+  ctx.fillStyle = "#efb375"
+  ctx.fillRect(-36, -54, 59, 1)
+  for (const x of [-29, 16]) {
+    for (const y of [-142, -25]) {
+      disc(ctx, x, y, 2.3, "#553245")
+      disc(ctx, x - .4, y - 1, 1.1, "#fbc685")
     }
-    ctx.restore()
   }
+  ctx.fillStyle = ink
+  ctx.fillRect(-20, -47, 32, 19)
+  ctx.fillStyle = "#ecd4ad"
+  ctx.fillRect(-19, -46, 30, 17)
+  ctx.fillStyle = "#823736"
+  ctx.fillRect(-18, -45, 28, 5)
+  ctx.fillStyle = "#54404a"
+  for (let i = 0; i < 3; i++) ctx.fillRect(-16, -38 + i * 3, 23 - 3 * i, 1.5)
+  ctx.fillStyle = "#48334a"
+  for (let y = -84; y < -61; y += 6) ctx.fillRect(-23, y, 34, 3)
+  ctx.fillRect(-42, -160, 85, 9)
+  ctx.fillStyle = "#ffbd78"
+  ctx.fillRect(-42, -160, 85, 2)
+  ctx.fillRect(-36, -151, 3, 91)
+  ctx.fillStyle = "#3c3244"
+  ctx.fillRect(-46, -17, 92, 18)
+  ctx.fillStyle = "#8f6770"
+  ctx.fillRect(-46, -17, 92, 4)
+  ctx.translate(0, -121)
+  // The motor slows at both ends of its travel.
+  ctx.rotate(-1.51 * (.5 + .5 * Math.cos(Math.PI * progress)))
+  ctx.fillStyle = ink
+  ctx.fillRect(-41, -9, 1220, 18)
+  for (let i = 0; i < 17; i++) {
+    ctx.fillStyle = i % 4 === 3 ? "#c34a40" : "#f7c130"
+    ctx.fillRect(9 + 69 * i, -8, 35, 15)
+  }
+  ctx.fillStyle = "#ffddb396"
+  ctx.fillRect(-40, -8, 1218, 3)
+  ctx.fillStyle = "#231e377d"
+  ctx.fillRect(-40, 3, 1218, 5)
+  for (const x of [218, 510, 802, 1094]) {
+    ctx.fillStyle = "#463448"
+    ctx.fillRect(x, -10, 7, 21)
+    ctx.fillStyle = "#fac18a"
+    ctx.fillRect(x, -10, 2, 13)
+  }
+  disc(ctx, 1, 3, 21, "#341e336a")
+  disc(ctx, 0, 0, 19, ink)
+  disc(ctx, -1, -1, 15, "#9b675a")
+  disc(ctx, 0, 1, 13, "#443149")
+  for (let i = 0; i < 6; i++) disc(ctx, Math.cos(i * 1.047) * 10, Math.sin(i * 1.047) * 10, 1.4, "#cf9173")
+  disc(ctx, 0, 0, 6, "#825665")
+  disc(ctx, 0, -1, 4, ink)
+  ctx.restore()
 }
 
-function afternoon(ctx, seconds) {
+function breeze(ctx, seconds) {
   ctx.save()
-  ctx.globalCompositeOperation = "soft-light"
-  const sunlight = ctx.createLinearGradient(0, 0, 1350, 900)
-  sunlight.addColorStop(0, "#ffe5ad83")
-  sunlight.addColorStop(.65, "#ffd29144")
-  sunlight.addColorStop(1, "#645f594a")
-  ctx.globalAlpha = .76 + .18 * Math.cos(seconds * .24)
-  ctx.fillStyle = sunlight
-  ctx.fillRect(0, 0, 1600, 900)
-
-  // Light through a tree canopy shifts slowly on the pavement.
-  for (let i = 0; i < 36; i++) {
-    const x = 139 + i * 263 % 1380 + Math.sin(seconds * .59 + i) * 10
-    const y = 723 + i * 67 % 173 + Math.sin(seconds * .42 + i) * 5
-    const light = ctx.createRadialGradient(x, y, 2, x, y, 66)
-    light.addColorStop(0, "#fff5d36b")
-    light.addColorStop(1, "#fce9c000")
-    ctx.globalAlpha = .46 + .35 * Math.cos(i + seconds * .91)
-    ctx.fillStyle = light
-    ctx.fillRect(x - 66, y - 66, 132, 132)
+  // Flecks of moving light on the shaded lane follow the same gust as the canopy.
+  const gust = Math.sin(seconds * 1.4) + .5 * Math.sin(seconds * 3.15)
+  for (let i = 0; i < 62; i++) {
+    const x = 196 + i * 103 % 535
+    const y = 807 + i * 31 % 91
+    ctx.globalAlpha = .08 + .075 * Math.sin(i + seconds * 2.7)
+    ctx.fillStyle = "#effaff"
+    ctx.beginPath()
+    ctx.ellipse(x + gust * 6, y + Math.sin(i + seconds) * 3, 6 + i % 11, 2 + i % 3, -.3, 0, 7)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+  for (let i = 0; i < 70; i++) {
+    const x = i * 131 % 635
+    const y = 28 + (1 - x / 640) * 94 * Math.abs(Math.sin(i * 9.6))
+    const sway = gust * .18 + Math.sin(seconds * 2.8 + i) * .12
+    ctx.fillStyle = ["#86bf28", "#61a531", "#326b39", "#c2dc36", "#146544"][i % 5]
+    ctx.beginPath()
+    ctx.ellipse(x + 5 * sway, y + 3 * sway, 4 + i % 6, 1.5 + i % 3, Math.sin(i * 47) + sway, 0, 7)
+    ctx.fill()
+  }
+  // A few windblown leaves travel in arcs, catching sunlight as they tumble.
+  for (let i = 0; i < 6; i++) {
+    const t = (seconds + i * 5.67) % 37
+    if (t > 12) continue
+    const x = 33 + 171 * i % 534 + t * 69 + 38 * Math.sin(t * 2 + i)
+    const y = 32 + t * 77 + 14 * Math.cos(t * 3 + i)
+    const tilt = t * 4 + i
+    ctx.fillStyle = Math.cos(tilt) > 0 ? "#aed34f" : "#408236"
+    ctx.beginPath()
+    ctx.ellipse(x, y, 6, 3 * Math.abs(Math.cos(tilt)), tilt * .68, 0, 7)
+    ctx.fill()
   }
   ctx.restore()
 }
 
-function swallows(ctx, seconds) {
+function gulls(ctx, seconds) {
   const t = (seconds + 19) % 41
-  if (t > 4) return
+  if (t > 14) return
   ctx.save()
-  ctx.strokeStyle = "#383434"
-  ctx.beginPath()
-  ctx.rect(677, 0, 213, 77)
-  ctx.clip()
-  for (let i = 0; i < 3; i++) {
-    const x = 615 + t * 125 - i * 31
-    const y = 25 + 8 * Math.sin(t * 2) + i * 9
-    const wing = 4 * Math.sin(t * 19 + i)
+  ctx.clip(new Path2D("M211 200 L442 136 H1490 L1450 340 H292 Z"))
+  ctx.strokeStyle = "#365475"
+  ctx.lineCap = "round"
+  for (let i = 0; i < 5; i++) {
+    const x = 1780 - t * 154 + i * 79
+    const y = 310 - i * 18 + Math.sin(t * .7 + i * 7) * 33
+    const wing = 3 + Math.sin(t * 8 + i * 2) * 6 * Math.max(0, Math.sin(t * 1.4 + i))
+    const span = 11 - i * .95
+    ctx.lineWidth = 2.6 - i * .32
     ctx.beginPath()
-    ctx.moveTo(x - 6, y - wing)
-    ctx.quadraticCurveTo(x - 3, y - wing - 2, x, y)
-    ctx.quadraticCurveTo(x + 3, y - wing - 2, x + 6, y - wing)
+    ctx.moveTo(x - span, y - wing)
+    ctx.quadraticCurveTo(x - span * .38, y - wing - 2, x, y)
+    ctx.quadraticCurveTo(x + span * .31, y - wing - 2, x + span, y - wing - 2)
     ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function carriageCel(car) {
+  const cel = new OffscreenCanvas(car.width, car.height)
+  const ctx = cel.getContext("2d")
+  ctx.drawImage(car, 0, 0)
+
+  // Let the real horizon show through the glass, keeping the passengers and ink lines opaque.
+  const glass = new Path2D()
+  const windows = ctx.getImageData(0, 328, car.width, 121)
+  const pixels = windows.data
+
+  for (const [x, end] of [
+    [365, 412],
+    [453, 497],
+    [575, 729],
+    [767, 888],
+    [926, 1005],
+    [1138, 1224],
+    [1262, 1409],
+    [1448, 1574],
+    [1616, 1765],
+    [1860, 1902],
+    [1949, 1998],
+    [2037, 2087]
+  ]) {
+    glass.roundRect(x, 328, end - x, 121, 7)
+    for (let y = 0; y < windows.height; y++) {
+      for (let column = x; column < end; column++) {
+        const i = (y * windows.width + column) * 4
+        const light = Math.max(0, pixels[i + 2] - 129)
+        pixels[i + 3] *= 1 - Math.min(.8, light * .011)
+      }
+    }
+  }
+  ctx.putImageData(windows, 0, 328)
+
+  return { cel, glass }
+}
+
+function train(ctx, car, t, reverse) {
+  if (t < 10 || t > 17) return
+  const width = car.cel.width * scale
+  const front = 1460 - (t - 10) * (1320 + width * 2) / 7
+  ctx.save()
+  if (reverse) {
+    ctx.translate(1600, 0)
+    ctx.scale(-1, 1)
+  }
+  ctx.translate(front, rail)
+  // The passing cars cast a shadow across the yellow track panels.
+  ctx.fillStyle = "#122e5366"
+  ctx.beginPath()
+  ctx.moveTo(12, -15)
+  ctx.lineTo(2 * width - 15, -15)
+  ctx.lineTo(2 * width + (reverse ? -80 : 80), 33)
+  ctx.lineTo(reverse ? -80 : 80, 33)
+  ctx.fill()
+  ctx.fillStyle = "#2e203bc9"
+  ctx.fillRect(28, -24, width * 2 - 56, 34)
+  ctx.fillStyle = "#30233c70"
+  ctx.fillRect(54, 10, width * 2 - 108, 10)
+  ctx.fillStyle = ink
+  ctx.fillRect(width - 17, -168, 34, 134)
+  ctx.fillStyle = "#48546a"
+  for (let dx = -9; dx <= 9; dx += 3) ctx.fillRect(width + dx, -164, 1, 118)
+
+  for (let i = 0; i < 2; i++) {
+    const rear = i === 1
+    const x = rear ? width * 2 : 0
+    ctx.save()
+    ctx.translate(x, 0)
+    ctx.scale(rear ? -scale : scale, scale)
+    ctx.translate(0, -wheel)
+    ctx.drawImage(car.cel, 0, 0)
+    if (rear !== reverse) {
+      ctx.save()
+      ctx.translate(316, 0)
+      ctx.scale(-1, 1)
+      ctx.drawImage(car.cel, 128, 483, 60, 33, 128, 483, 60, 33)
+      ctx.restore()
+    }
+    if (rear) {
+      for (const lamp of [44, 68]) {
+        ctx.fillStyle = "#dd3c34"
+        ctx.beginPath()
+        ctx.ellipse(lamp, 522, 7, 17, 0, 0, Math.PI * 2)
+        ctx.fill()
+        glow(ctx, lamp, 522, 38, "#f24631ad")
+      }
+    } else {
+      glow(ctx, 54, 520, 94, "#fff8d69a")
+    }
+    // Sun glints stay fixed to the bay as successive windows cross the light.
+    ctx.clip(car.glass)
+    const sunlight = ((reverse ? 943 : 657) - front - x) / (rear ? -scale : scale)
+    glow(ctx, sunlight, 404, 225, "#ecffffc9")
+    ctx.fillStyle = "#f2ffff47"
+    ctx.transform(1, 0, -.4, 1, 152, 0)
+    ctx.fillRect(sunlight - 32, 320, 14, 140)
+    ctx.fillRect(sunlight - 11, 320, 55, 140)
+    ctx.restore()
   }
   ctx.restore()
 }
 
 /** @internal */
-export function prepareCrossing([street, carriage, post]) {
-  const near = housing(false)
-  const far = housing(true)
-  const arm = barrier()
+export function quietCrossing(seconds, disabled) {
+  return (disabled.has("Train") || seconds % period > 22) &&
+    (disabled.has("Birds") || (seconds + 19) % 41 > 14) &&
+    (disabled.has("Traffic") || !onRoad(seconds))
+}
+
+/** @internal */
+export function prepareCrossing([coast, carriage, post, sheet]) {
+  const car = carriageCel(carriage)
 
   return (ctx, seconds, disabled) => {
-    const t = disabled.has("Train") ? 0 : seconds % crossingPeriod
-    ctx.drawImage(street, 0, 0, 1600, 900)
-    if (!disabled.has("Birds")) swallows(ctx, seconds)
-    gate(ctx, post, far, arm, 1218, 527, -.62, t)
-    train(ctx, carriage, t)
-    gate(ctx, post, near, arm, 158, 812, 1, t)
-    if (!disabled.has("Sunlight")) afternoon(ctx, seconds)
+    const t = disabled.has("Train") ? 0 : seconds % period
+    const flash = t >= 2 && t < 18 ? (Math.floor((t - 2) / .45) % 2 ? 1 : -1) : 0
+    const lowered = Math.max(0, Math.min(1, (t - 5) / 4, (22 - t) / 4))
+
+    ctx.drawImage(coast, 0, 0, 1600, 900)
+    if (!disabled.has("Birds")) gulls(ctx, seconds)
+    ctx.save()
+    ctx.clip(street)
+    coastRoad(ctx, sheet, seconds, disabled)
+    gate(ctx, 536, 672, .455, lowered)
+    train(ctx, car, t, Math.floor(seconds / period) % 2 === 1)
+    ctx.restore()
+
+    overhead(ctx)
+    signal(ctx, post, 465, 713, .155, flash)
+    signal(ctx, post, 1160, 713, .155, flash)
+    gate(ctx, 1106, 716, -.535, lowered)
+    if (!disabled.has("Breeze")) breeze(ctx, seconds)
   }
 }

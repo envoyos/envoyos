@@ -52,7 +52,7 @@ export const destination = Effect.fnUntraced(function*(url: URL) {
   }
   const result = yield* publicAddress(url.hostname)
   if (!result.address) return yield* new ProviderError({ reason: "Denied" })
-  return { address: result.address, port: "443", local: false }
+  return { address: result.address, port: url.port || "443", local: false }
 }, Effect.catchTag("ConfigError", () => Effect.fail(new ProviderError({ reason: "Denied" }))))
 
 /** @internal */

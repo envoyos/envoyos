@@ -30,7 +30,7 @@ Use `PERF_SERVER`, `PERF_WEB` and `PERF_MAINTENANCE` at setup to select existing
 
 The optional Node preload instruments only these test containers. It checks specific source expressions in the compiled services and PostgreSQL driver. Recheck the hooks after dependency upgrades. Omit `PERF_TIMING` for an uninstrumented control. With `PERF_OUTAGE=1` at setup the export target is a closed loopback port. The default uses local history.
 
-`perf:launch` takes a unique run name, 1–100 rounds and optional scenario names. The fixture reserves `seed` and `session` for browser state. Each round uses fresh browser contexts. With `PERF_RESTART=1` the runner restarts Tide before each round, waits for readiness, then uses the same owner session. The restart itself is outside the measurements. Otherwise each round gets a distinct synthetic Tide session for the same owner. Use `PERF_INTERVAL=20000` to space round starts by at least 20 seconds on average. Avoid running repeated share tests faster than 30 redemptions per minute. Run builds in alternating order when comparing changes.
+`perf:launch` takes a run name, 1–100 rounds and optional scenario names. Each round uses fresh browser contexts. With `PERF_RESTART=1` the runner restarts Tide before each round, waits for readiness, then uses the same owner session. The restart itself is outside the measurements. Otherwise each round gets a distinct synthetic Tide session for the same owner. Use `PERF_INTERVAL=20000` to space round starts by at least 20 seconds on average. Avoid running repeated share tests faster than 30 redemptions per minute. Run builds in alternating order when comparing changes.
 
 ## What counts as a launch
 
@@ -65,7 +65,6 @@ Repeat with fresh projects and setup counts 0, 1 and 10. Zero counts installed a
 export PERF_PROJECT=eosperf202 PERF_PORT=43202
 bash scripts/perf/stack.sh setup 10
 bash scripts/perf/sample.sh idle 600
-pnpm perf:idle "$PERF_PROJECT" idle
 bash scripts/perf/stack.sh clean
 ```
 
@@ -81,7 +80,6 @@ bash scripts/perf/upload.sh & upload=$!
 PERF_INTERVAL=19500 pnpm perf:launch loaded 30 burst cold warm warmhome console
 wait "$upload"
 wait "$sampler"
-pnpm perf:idle "$PERF_PROJECT" loaded
 bash scripts/perf/stack.sh clean
 ```
 
@@ -89,7 +87,9 @@ CPU is a percentage of one logical CPU from cgroup counters. RSS and schedule co
 
 ## Evidence and cleanup
 
-Look in `research/scratchpad/115/$PERF_PROJECT/` for manifests, response observations and sample summaries. Keep the directory private. Only share the sanitized run manifest and JSONL or the aggregate resource report. Never share the entire folder. The env file, key, browser state and seed contain disposable credentials.
+Every script reads its settings through Effect Config. `PERF_PROJECT` must be `eosperf` followed by digits. `PERF_DIR` defaults to `research/scratchpad/perf/$PERF_PROJECT`. `PERF_INTERVAL` takes 0–60,000 ms. `PERF_SEED` defaults to a random integer and is recorded in the run manifest.
+
+Each launch run writes `runs/<UTC time>-<revision>-<name>/` under `PERF_DIR` with `run.json`, `trials.jsonl` and, when it finishes, `trials.sha256`. Each idle sample writes `samples/<UTC time>-<revision>-<name>/` with the raw counters and `summary.json`. Run `pnpm perf:idle <sample directory>` to rebuild a summary. A run never reuses a directory. Keep the directory private. Only share the sanitized run manifest and JSONL or the aggregate resource report. Never share the entire folder. The env file, key, browser state and seed contain disposable credentials.
 
 After a failed run, use the same project ID and run `bash scripts/perf/stack.sh clean`. This removes that project's containers, volumes and credentials while preserving measurements. Use a new name for the next run. No benchmark changes the shipped server or Tide image.
 

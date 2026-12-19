@@ -1005,7 +1005,6 @@
     "packages/ui/src/toolbar.tsx": 1,
     "packages/ui/src/tooltip.tsx": 1,
     "packages/ui/src/typography.tsx": 1,
-    "packages/ui/src/view-icon.tsx": 1,
-    "scripts/perf/report.ts": 1
+    "packages/ui/src/view-icon.tsx": 1
   }
 }

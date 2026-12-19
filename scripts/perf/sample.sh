@@ -5,7 +5,9 @@ cd "$(dirname "$0")/../.."
 source scripts/perf/local.sh
 [[ $1 =~ ^[a-z0-9-]+$ && $2 =~ ^[1-9][0-9]{0,4}$ ]] || exit 2
 test -f "$dir/env"
-out="$dir/$1"
+# Each sample gets a new directory. mkdir without -p refuses an existing one.
+mkdir -p "$dir/samples"
+out="$dir/samples/$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short=8 HEAD)-$1"
 mkdir "$out"
 containers=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.Names}}'
 docker ps --filter "label=envoyos.perf=$project" --format '{{.Names}}')
@@ -45,4 +47,5 @@ while (( $(date +%s) < start + $2 ));do
 done
 wait "$listener"
 trap - EXIT
-node scripts/perf/report.ts "$project" "$1" > "$out/summary.json"
+node scripts/perf/report.ts "$out"
+echo "$out"

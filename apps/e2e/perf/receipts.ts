@@ -1,7 +1,17 @@
+import { NodeServices } from "@effect/platform-node"
 import { expect } from "@playwright/test"
+import { Effect } from "effect"
 import assert from "node:assert/strict"
 
-import { dir, launch, origin, sql } from "./fixture.ts"
+import { launch, origin, requireFixture, sql as query } from "./fixture.ts"
+import { loadSettings } from "./Settings.ts"
+
+const fixture = await loadSettings.pipe(
+  Effect.flatMap(requireFixture),
+  Effect.provide(NodeServices.layer),
+  Effect.runPromise
+)
+const sql = (db: string, q: string) => query(fixture, db, q)
 
 const id = sql("workspace", "SELECT id FROM workflows.runs WHERE job='sample.rebuild'")
 assert.match(id, /^[a-f0-9-]{36}$/)
@@ -16,9 +26,9 @@ const verify = () => {
 
 await expect.poll(status, { timeout: 120000 }).toBe("reconciling")
 verify()
-const browser = await launch()
+const browser = await launch(fixture)
 try {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, storageState: dir + "/session.json" })
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, storageState: fixture.dir + "/session.json" })
   const page = await context.newPage()
   await page.goto(origin("console") + "/runs/" + id)
   const name = "Mark delivered"

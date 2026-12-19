@@ -357,6 +357,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0

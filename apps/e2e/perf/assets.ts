@@ -4,14 +4,23 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { NodeServices } from "@effect/platform-node"
+import { Effect } from "effect"
 import assert from "node:assert/strict"
 import { existsSync, readFileSync } from "node:fs"
-import { dir, launch, origin, seed } from "./fixture.ts"
 
-const browser = await launch()
+import { launch, origin, requireFixture, seed } from "./fixture.ts"
+import { loadSettings } from "./Settings.ts"
+
+const fixture = await loadSettings.pipe(
+  Effect.flatMap(requireFixture),
+  Effect.provide(NodeServices.layer),
+  Effect.runPromise
+)
+const browser = await launch(fixture)
 try {
-  if (!existsSync(dir + "/seed.json")) await seed(browser)
-  const { state } = JSON.parse(readFileSync(dir + "/seed.json", "utf8"))
+  if (!existsSync(fixture.dir + "/seed.json")) await seed(fixture, browser)
+  const { state } = JSON.parse(readFileSync(fixture.dir + "/seed.json", "utf8"))
   for (const colorScheme of ["light", "dark"] as const) {
     const context = await browser.newContext({
       colorScheme,

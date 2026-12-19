@@ -7,7 +7,8 @@ context=$(docker context show)
   echo "Use a local Docker socket" >&2
   exit 2
 }
-dir="$PWD/research/scratchpad/115/$project"
+dir=${PERF_DIR:-research/scratchpad/perf/$project}
+[[ $dir == /* ]] || dir=$PWD/$dir
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   test -f "$dir/env"
   test "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$project-postgres-1")" = "$project"

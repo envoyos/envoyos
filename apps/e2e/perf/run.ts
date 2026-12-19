@@ -1,9 +1,13 @@
+import { NodeServices } from "@effect/platform-node"
 import type { BrowserContext, Locator, Page } from "@playwright/test"
+import { Effect } from "effect"
 import { execFileSync } from "node:child_process"
 import { createHash, randomBytes } from "node:crypto"
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { setTimeout as pause } from "node:timers/promises"
-import { dir, launch, origin, project, seed, sql } from "./fixture.ts"
+
+import { launch, origin, requireFixture, seed, sql as query } from "./fixture.ts"
+import { loadSettings } from "./Settings.ts"
 import { record, summary } from "./trace.ts"
 
 type State = Awaited<ReturnType<BrowserContext["storageState"]>>
@@ -25,7 +29,6 @@ type Trial = {
 }
 
 const [name, rounds = "30", ...requested] = process.argv.slice(2)
-if (name === "seed" || name === "session") throw Error("Choose a run name other than seed or session.")
 const cases = [
   "cold",
   "warm",
@@ -48,12 +51,23 @@ if (
   new Set(requested).size !== requested.length ||
   !Number.isInteger(+rounds) || +rounds < 1 || +rounds > 100 || requested.some((x) => !cases.includes(x))
 ) throw Error("Expected run name, rounds (1-100) and optional scenarios")
-const interval = Number(process.env.PERF_INTERVAL ?? 0)
-if (!Number.isSafeInteger(interval) || interval < 0 || interval > 60000) throw Error("Interval must be 0–60000 ms")
+const { settings, fixture } = await loadSettings.pipe(
+  Effect.flatMap((settings) => Effect.map(requireFixture(settings), (fixture) => ({ settings, fixture }))),
+  Effect.provide(NodeServices.layer),
+  Effect.runPromise
+)
+const { dir, project } = fixture
+const sql = (db: string, q: string) => query(fixture, db, q)
 const scenarios = requested.length ? requested : cases
-const file = dir + "/" + name
-const browser = await launch()
 const read = (cmd: string, args: Array<string>) => execFileSync(cmd, args, { encoding: "utf8" }).trim()
+const revision = read("git", ["rev-parse", "HEAD"])
+// Each run gets a new directory. mkdir without recursion refuses an existing one.
+const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z")
+const run = dir + "/runs/" + stamp + "-" + revision.slice(0, 8) + "-" + name
+mkdirSync(dir + "/runs", { recursive: true })
+mkdirSync(run)
+const trials = run + "/trials.jsonl"
+const browser = await launch(fixture)
 const role = (p: Page, type: Parameters<Page["getByRole"]>[0], name: string) =>
   p.getByRole(type, { name, exact: true }).first()
 const hash = (s: string | Buffer) => createHash("sha256").update(s).digest("base64url")
@@ -231,7 +245,7 @@ async function trial(scenario: string, state: State, share: string, round: numbe
   } finally {
     await ctx.close()
   }
-  appendFileSync(file + ".jsonl", JSON.stringify(row) + "\n")
+  appendFileSync(trials, JSON.stringify(row) + "\n")
   if (!row.ok) process.stderr.write(JSON.stringify({ scenario, round, failure: row.failure }) + "\n")
   return row
 }
@@ -242,16 +256,17 @@ try {
     )
   )
   writeFileSync(
-    file + ".json",
+    run + "/run.json",
     JSON.stringify(
       {
         images,
         browser: browser.version(),
-        revision: read("git", ["rev-parse", "HEAD"]),
+        revision,
         docker: read("docker", ["info", "--format", "{{.NCPU}} {{.MemTotal}}"]),
         scenarios,
         rounds: +rounds,
-        intervalMs: interval,
+        intervalMs: settings.interval,
+        seed: settings.seed,
         profiles: {
           desktop: [1440, 900],
           mobile: [390, 844],
@@ -260,7 +275,7 @@ try {
           mobileDownload: 1250000,
           mobileUpload: 250000
         },
-        seed: "one-owner-one-account-v1",
+        fixture: "one-owner-one-account-v1",
         limits: { coreCpu: 2, coreMiB: 1024, tideCpu: 1, tideMiB: 512 },
         timing: read("docker", [
           "inspect",
@@ -269,7 +284,7 @@ try {
           project + "-tide"
         ]) === "on",
         outage: readFileSync(dir + "/env", "utf8").includes("TELEMETRY_PROVIDER=grafana"),
-        restart: process.env.PERF_RESTART === "1",
+        restart: settings.restart,
         region: "local",
         date: new Date().toISOString()
       },
@@ -278,18 +293,18 @@ try {
     ),
     { flag: "wx" }
   )
-  if (!existsSync(dir + "/seed.json")) await seed(browser)
+  if (!existsSync(dir + "/seed.json")) await seed(fixture, browser)
   const { state, share }: { state: State; share: string } = JSON.parse(readFileSync(dir + "/seed.json", "utf8"))
   const expired = session(state, true)
   const begin = Date.now()
   const results: Array<Pick<Trial, "scenario" | "action" | "ok">> = []
   for (let n = 1; n <= +rounds; n++) {
-    await pause(Math.max(0, begin + (n - 1) * interval - Date.now()))
-    const owner = process.env.PERF_RESTART === "1" ? state : session(state, false)
+    await pause(Math.max(0, begin + (n - 1) * settings.interval - Date.now()))
+    const owner = settings.restart ? state : session(state, false)
     const sessions = scenarios.includes("burst")
       ? [owner, ...Array.from({ length: 3 }, () => session(state, false))]
       : []
-    if (process.env.PERF_RESTART === "1") {
+    if (settings.restart) {
       read("docker", ["restart", "-t", "3", project + "-tide"])
       read("docker", ["exec", project + "-tide", "node", "/ready.mjs"])
     }
@@ -308,4 +323,12 @@ try {
   if (results.some((r) => !r.ok)) process.exitCode = 1
 } finally {
   await browser.close()
+  if (existsSync(trials)) {
+    writeFileSync(
+      run + "/trials.sha256",
+      createHash("sha256").update(readFileSync(trials)).digest("hex") + "  trials.jsonl\n",
+      { flag: "wx" }
+    )
+  }
+  process.stderr.write(run + "\n")
 }

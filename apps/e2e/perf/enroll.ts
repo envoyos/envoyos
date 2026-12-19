@@ -1,6 +1,16 @@
+import { NodeServices } from "@effect/platform-node"
+import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
-import { dir, launch } from "./fixture.ts"
-const browser = await launch()
+
+import { launch, requireFixture } from "./fixture.ts"
+import { loadSettings } from "./Settings.ts"
+
+const fixture = await loadSettings.pipe(
+  Effect.flatMap(requireFixture),
+  Effect.provide(NodeServices.layer),
+  Effect.runPromise
+)
+const browser = await launch(fixture)
 const ctx = await browser.newContext({ ignoreHTTPSErrors: true })
 const page = await ctx.newPage()
 page.setDefaultTimeout(13000)
@@ -16,7 +26,7 @@ try {
   await page.locator("#codes").waitFor()
   await page.locator("#continue").click()
   await page.waitForURL("https://console.example.test/**")
-  await ctx.storageState({ path: dir + "/session.json" })
+  await ctx.storageState({ path: fixture.dir + "/session.json" })
 } finally {
   await browser.close()
 }

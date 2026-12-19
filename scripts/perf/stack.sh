@@ -43,6 +43,7 @@ CONFIG
   compose exec -T postgres psql -U postgres -d workspace -v ON_ERROR_STOP=1 -c "CREATE EXTENSION pg_stat_statements"
   node apps/e2e/perf/enroll.ts
   if [[ ${2:-1} != 0 ]]; then bash scripts/perf/apps.sh "${2:-1}"; fi
+  echo "Fixture ready. Data directory: $dir"
   ;;
  clean)
   test -f "$dir/env"

@@ -153,6 +153,8 @@
         "apps/e2e/fixtures/Environment.ts",
         "apps/e2e/perf/run.ts",
         "apps/e2e/perf/enroll.ts",
+        "apps/e2e/perf/assets.ts",
+        "apps/e2e/perf/receipts.ts",
         "apps/server/test/setup/Clusters.ts"
       ],
       "rules": {
@@ -163,16 +165,6 @@
       // The container healthcheck spawns this file. It must not load Effect, so it reads the environment directly.
       "files": [
         "apps/server/src/Healthcheck.ts"
-      ],
-      "rules": {
-        "node/no-process-env": "off"
-      }
-    },
-    {
-      // The perf harness reads its settings through Config after phase 01.9. Remove this override then.
-      "files": [
-        "apps/e2e/perf/fixture.ts",
-        "apps/e2e/perf/run.ts"
       ],
       "rules": {
         "node/no-process-env": "off"

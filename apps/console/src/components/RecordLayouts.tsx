@@ -11,12 +11,13 @@ import { ApplicationIdentity } from "../features/platform/components/Application
 import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
 import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
-import { type Entry, humanize, keyedRows, keyOf, recordName, title } from "../lib/records.ts"
+import { type Entry, humanize, keyedRows, keyOf, recordName, state, title } from "../lib/records.ts"
 import { collectionOnly } from "../lib/view.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import type { Settings } from "./DisplayOptions.tsx"
 import { AppLink, RecordId } from "./RecordLinks.tsx"
 import { RecordTimeline } from "./RecordTimeline.tsx"
+import { statusKind } from "./Status.tsx"
 import { FilterValue } from "./ViewMenu.tsx"
 
 const MetricTrend = lazy(() => import("./MetricTrend.tsx").then(({ MetricTrend }) => ({ default: MetricTrend })))
@@ -110,9 +111,12 @@ function Property({ row, column }: { row: Entry; column: Column }) {
     return <Identifier value={value} />
   }
   if (column.field === "progress" && typeof row.progress === "number") {
+    const kind = statusKind(state(row))
+    const tone = kind === "failed" ? "danger" : kind === "canceled" ? "neutral" : undefined
+
     return (
       <span className="inline-flex items-center gap-2">
-        <Progress className="w-16" aria-label="Progress" size="sm" value={row.progress} />
+        <Progress className="w-16" aria-label="Progress" size="sm" value={row.progress} tone={tone} />
         {value}
       </span>
     )

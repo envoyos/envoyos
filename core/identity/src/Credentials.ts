@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
+import { Missing, Reauthorize } from "@envoyos/sdk/Errors"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
@@ -12,6 +13,16 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } f
 
 import { audit, type Call, denied } from "./Contract.ts"
 import { events, vault } from "./Schema.ts"
+
+/**
+ * The failures of `Credentials.use` besides `Unauthorized`, re-exported so packages that only depend on identity can
+ * name them in inferred types.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export { Missing, Reauthorize } from "@envoyos/sdk/Errors"
 
 /**
  * Read last use from the audit log. Credential reads can share a lock without upgrading it to a write.
@@ -249,16 +260,13 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
       if (call.actor?.kind !== "owner") return yield* denied
 
       const [row] = yield* call.tx.select().from(vault).where(
-        and(
-          eq(vault.id, id),
-          eq(vault.owner, call.actor.id),
-          eq(vault.service, service),
-          eq(vault.purpose, purpose),
-          eq(vault.suspended, false)
-        )
+        and(eq(vault.id, id), eq(vault.owner, call.actor.id), eq(vault.service, service), eq(vault.purpose, purpose))
       ).for("share")
 
-      if (!row) return yield* denied
+      // Neither case means the session is gone, so neither may answer 401 and sign the browser out. Restore suspends
+      // every vault record until the owner reconnects the account that uses it.
+      if (!row) return yield* new Missing()
+      if (row.suspended) return yield* new Reauthorize()
 
       yield* audit(call, "credential.use", id)
 

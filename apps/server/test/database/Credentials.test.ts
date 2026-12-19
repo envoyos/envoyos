@@ -73,4 +73,31 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
         assert.strictEqual((yield* Effect.flip(read.pipe(Effect.provide(ring("b", { b })))))._tag, "VaultError")
       }).pipe(Effect.provide(runtime))
     }))
+
+  it.effect("asks to reconnect a suspended credential and reports a missing one, never as a lost session", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
+      const call = (tx: Transaction) => ({
+        tx,
+        actor,
+        apps: [],
+        now: 0,
+        origin: "https://os.localhost",
+        traceId: "use"
+      })
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const service = yield* Credentials
+        const id = yield* db.transaction((tx) => service.store(call(tx), "integrations", "fixture", Redacted.make("k")))
+        const use = (id: string) =>
+          db.transaction((tx) => service.use(call(tx), id, "integrations", "fixture", () => Effect.void))
+
+        yield* db.update(vault).set({ suspended: true }).where(eq(vault.id, id))
+
+        assert.strictEqual((yield* Effect.flip(use(id)))._tag, "Reauthorize")
+        assert.strictEqual((yield* Effect.flip(use(randomUUID())))._tag, "Missing")
+      }).pipe(Effect.provide([ring("a", { a: secretHex() }), runtime]))
+    }))
 })

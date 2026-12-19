@@ -257,7 +257,7 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
                         p.changeRotation({
                           playlist: p.rotation.playlist.filter((value) => value !== id),
                           schedule: p.rotation.schedule.filter((slot) => slot.entry !== id),
-                          dark: p.rotation.dark === id ? "Far orbit" : p.rotation.dark
+                          dark: p.rotation.dark === id ? "Orbital Dawn" : p.rotation.dark
                         })
                       })))
                     )}

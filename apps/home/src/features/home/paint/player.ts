@@ -5,6 +5,8 @@
  */
 import { Effect } from "effect"
 
+import detailedCities from "../../../wallpapers/black-marble-hd.webp"
+import cities from "../../../wallpapers/black-marble.webp"
 import carriage from "../../../wallpapers/carriage.png"
 // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
 import { prepareCrossing, quietCrossing } from "../../../wallpapers/crossing.mjs"
@@ -15,7 +17,8 @@ import signal from "../../../wallpapers/signal.png"
 import traffic from "../../../wallpapers/traffic.png"
 // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
 import { prepareValley } from "../../../wallpapers/valley.mjs"
-import * as orbit from "./orbit.ts"
+import detailedClouds from "../../../wallpapers/weather-hd.webp"
+import clouds from "../../../wallpapers/weather.webp"
 
 /** @internal */
 export interface PlaybackOptions {
@@ -36,7 +39,6 @@ interface Illustration {
 
 const illustrations: Record<string, Illustration> = {
   alpine: { assets: [valley, pasture], prepare: prepareValley },
-  orbit,
   garden: { assets: [coast, carriage, signal, traffic], prepare: prepareCrossing }
 }
 
@@ -61,24 +63,45 @@ let last = 0
 let next = 0
 
 const initialize = Effect.fnUntraced(function*(id: string) {
-  if (id === "horizon") {
-    const { prepareGargantua } = yield* Effect.tryPromise(() =>
-      // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
-      import("../../../wallpapers/gargantua.mjs")
-    )
-
+  if (id === "horizon" || id === "orbit") {
     if (!navigator.gpu) return yield* Effect.fail("WebGPU unavailable")
 
     const adapter = yield* Effect.tryPromise(() => navigator.gpu.requestAdapter({ powerPreference: "low-power" }))
 
     if (!adapter) return yield* Effect.fail("WebGPU unavailable")
 
-    const device = yield* Effect.tryPromise(() => adapter.requestDevice())
+    const device = yield* Effect.tryPromise(() =>
+      adapter.requestDevice({ requiredLimits: { maxTextureDimension2D: adapter.limits.maxTextureDimension2D } })
+    )
     const unavailable = () => self.postMessage("unavailable")
 
     device.addEventListener("uncapturederror", unavailable)
     yield* Effect.forkDetach(Effect.promise(() => device.lost).pipe(Effect.tap(() => Effect.sync(unavailable))))
 
+    if (id === "orbit") {
+      const { dawnMaps, prepareDawn } = yield* Effect.tryPromise(() =>
+        // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
+        import("../../../wallpapers/orbital-dawn.mjs")
+      )
+      const maps: Record<string, string> = {
+        "black-marble.webp": cities,
+        "weather.webp": clouds,
+        "black-marble-hd.webp": detailedCities,
+        "weather-hd.webp": detailedClouds
+      }
+      const paths = dawnMaps(canvas.width, device.limits.maxTextureDimension2D)
+      const images = yield* Effect.forEach(paths, (path) => decode(maps[path]!), { concurrency: 2 })
+      const render = prepareDawn(canvas, device, images)
+
+      for (const image of images) image.close()
+
+      return (seconds: number) => render(seconds, disabled, options.fps)
+    }
+
+    const { prepareGargantua } = yield* Effect.tryPromise(() =>
+      // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
+      import("../../../wallpapers/gargantua.mjs")
+    )
     const render = prepareGargantua(canvas, device)
 
     return (seconds: number) => render(seconds, disabled, options.fps)

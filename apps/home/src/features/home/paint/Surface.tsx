@@ -45,7 +45,8 @@ export function Surface({ id, fallback, paused, fps, speed, muted, onTimeline }:
       const height = canvas.clientHeight
       if (!width || !height) return
 
-      const scale = Math.min(devicePixelRatio, Math.sqrt(2073600 / (width * height)))
+      const maxWidth = id === "orbit" || id === "horizon" ? 15360 : 1920
+      const scale = Math.min(devicePixelRatio, maxWidth / width)
       worker.postMessage({
         canvas: surface,
         width: Math.max(1, Math.round(width * scale)),
@@ -70,7 +71,9 @@ export function Surface({ id, fallback, paused, fps, speed, muted, onTimeline }:
     }
 
     const observer = new ResizeObserver(send)
-    observer.observe(container)
+    observer.observe(container, {
+      box: "devicePixelContentBoxSize" in ResizeObserverEntry.prototype ? "device-pixel-content-box" : "content-box"
+    })
     update.current = send
 
     return () => {

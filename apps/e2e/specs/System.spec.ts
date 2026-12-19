@@ -158,14 +158,19 @@ test("Home restores desktop preferences and launches registered actions", async 
   await smoke.click()
   await expect(smoke).toHaveAttribute("aria-pressed", "false")
 
-  await settings.getByRole("button", { name: "Far orbit" }).click()
-  const space = page.locator("[data-scene=\"Far orbit\"] canvas[data-ready]")
-  const snapshot = () => space.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL("image/webp", 0.3))
+  await settings.getByRole("button", { name: "Orbital Dawn" }).click()
+  await expect(settings.getByRole("button", { name: "Sunrise", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.locator("[data-scene='Orbital Dawn'] img")).toBeVisible()
+
+  // Exercise the animation clock even on browser runners without WebGPU.
+  await settings.getByRole("button", { name: "Kamakura crossing" }).click()
+  const crossing = page.locator("[data-scene=\"Kamakura crossing\"] canvas[data-ready]")
+  const snapshot = () => crossing.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL("image/webp", 0.3))
 
   await page.emulateMedia({ reducedMotion: "reduce" })
   await expect.poll(async () => {
     const start = await snapshot()
-    await space.evaluate(() => new Promise<void>((resolve) => {
+    await crossing.evaluate(() => new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     }))
 
@@ -175,7 +180,6 @@ test("Home restores desktop preferences and launches registered actions", async 
   const frozen = await snapshot()
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await expect.poll(async () => await snapshot() !== frozen).toBe(true)
-  await settings.getByRole("button", { name: "Kamakura crossing" }).click()
   await expect(settings.getByRole("button", { name: "Train", exact: true })).toHaveAttribute("aria-pressed", "true")
   await settings.getByText("Widgets", { exact: true }).click()
   await settings.getByLabel("Show Journal Writing").click()

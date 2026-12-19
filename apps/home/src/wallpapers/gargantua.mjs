@@ -7,6 +7,8 @@ import * as THREE from "three"
 
 // oxlint-disable-next-line effect/no-js-extension-imports -- The portable package imports browser modules.
 import { sky } from "./accretion.mjs"
+// oxlint-disable-next-line effect/no-js-extension-imports -- The portable package imports browser modules.
+import { resolution } from "./webgpu.mjs"
 
 const samples = 1536
 const steps = 384
@@ -99,38 +101,6 @@ function texture(device, width, height, format, values) {
   return target.createView()
 }
 
-// A sustained miss matters more than a slow first shader compile or a suspended tab.
-function resolution(canvas) {
-  let last
-  let frames = 0
-  let duration = 0
-
-  return (fps) => {
-    const now = performance.now()
-    const interval = last === undefined ? 0 : now - last
-    last = now
-
-    if (!fps || !interval || interval > 500) {
-      frames = 0
-      duration = 0
-      return
-    }
-
-    duration += interval
-    frames++
-    if (frames < 20) return
-
-    const load = duration * fps / (1000 * frames)
-    duration = 0
-    frames = 0
-    if (load < 1.27 || canvas.width <= 832) return
-
-    const width = Math.max(832, Math.round(canvas.width / Math.sqrt(load)))
-    canvas.width = width
-    canvas.height = Math.round(width * 9 / 16)
-  }
-}
-
 /** @internal */
 export function prepareGargantua(canvas, device) {
   const context = canvas.getContext("webgpu")
@@ -183,7 +153,7 @@ export function prepareGargantua(canvas, device) {
       }
     ]
   })
-  const adjust = resolution(canvas)
+  const adjust = resolution(canvas, device.limits.maxTextureDimension2D)
 
   camera.projectionMatrix.toArray(frame)
   heavens.updateMatrixWorld()

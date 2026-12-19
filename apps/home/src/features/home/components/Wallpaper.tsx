@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { lazy, memo, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { lazy, memo, Suspense, useMemo, useState } from "react"
 
 import { useSuspended } from "../../wallpapers/hooks/useSuspended.ts"
 import type { Wallpaper as Scene } from "../model/gallery.ts"
 import { Surface } from "../paint/Surface.tsx"
-import { Playback } from "../scenes/Motion.tsx"
 import type { usePersonalization } from "./Personalization.tsx"
 
 interface Props {
@@ -29,42 +28,9 @@ export const Landscape = memo(
     const disabled = useMemo(() => new Set(muted.split(",")), [muted])
     const stopped = paused || suspended || !!lowPower || scene.layers.every((layer) => disabled.has(layer))
     const [fallback, fail] = useState(false)
-    const elapsed = useRef(0)
-    const root = useRef<SVGSVGElement>(null)
+    const gpu = scene.id === "horizon" || scene.id === "orbit"
 
-    useLayoutEffect(() => {
-      const svg = root.current
-
-      if (!svg) return
-
-      // The browser otherwise advances SMIL on every display refresh, even on 144 Hz panels.
-      svg.pauseAnimations()
-      svg.setCurrentTime(elapsed.current)
-
-      if (stopped) return
-
-      const start = performance.now()
-      const from = elapsed.current
-      const interval = 1000 / fps
-      let next = start + interval
-      let frame = requestAnimationFrame(tick)
-
-      function tick(now: number) {
-        if (!svg) return
-
-        if (now + 1 >= next) {
-          elapsed.current = from + (now - start) * speed / 100000
-          svg.setCurrentTime(elapsed.current)
-          next += interval * Math.max(1, Math.floor((now + 1 - next) / interval) + 1)
-        }
-
-        frame = requestAnimationFrame(tick)
-      }
-
-      return () => cancelAnimationFrame(frame)
-    }, [stopped, speed, muted, fps, scene, fallback])
-
-    if (scene.id && (!fallback || scene.id === "horizon")) {
+    if (scene.id) {
       const width = fit === "Fit"
         ? "min(100cqw, 177.778cqh)"
         : fit === "Center"
@@ -80,7 +46,7 @@ export const Landscape = memo(
             style={{ width, left: focus, top, translate: "-" + focus + " -" + top }}
           >
             <img alt="" src={scene.thumbnail} className="size-full object-cover object-[80%_center]" />
-            {!fallback && !(lowPower && scene.id === "horizon") && (
+            {!fallback && !(lowPower && gpu) && (
               <Surface
                 id={scene.id}
                 onTimeline={onTimeline}
@@ -96,40 +62,16 @@ export const Landscape = memo(
       )
     }
 
-    if (!scene.art) {
-      return (
-        <img
-          alt=""
-          src={scene.thumbnail}
-          className="size-full"
-          style={{
-            objectPosition: fit === "Fill" ? (scene.focus ?? 50) + "% 50%" : "center",
-            objectFit: fit === "Center" ? "none" : fit === "Fit" ? "contain" : "cover"
-          }}
-        />
-      )
-    }
-
-    const focus = (scene.focus ?? 50) + "%"
-
     return (
-      <svg
-        key={muted}
-        ref={root}
-        data-scene={scene.name}
-        className={fit === "Center"
-          ? "absolute top-1/2 left-1/2 h-[900px] w-[1600px] -translate-x-1/2 -translate-y-1/2"
-          : fit === "Fill"
-          ? "absolute h-full w-full min-w-[177.778dvh]"
-          : "size-full"}
-        style={fit === "Fill" ? { left: focus, translate: "-" + focus } : undefined}
-        viewBox="0 0 1600 900"
-        preserveAspectRatio={fit === "Fill" ? "xMidYMid slice" : "xMidYMid meet"}
-      >
-        <Playback value={disabled}>
-          <scene.art />
-        </Playback>
-      </svg>
+      <img
+        alt=""
+        src={scene.thumbnail}
+        className="size-full"
+        style={{
+          objectPosition: fit === "Fill" ? (scene.focus ?? 50) + "% 50%" : "center",
+          objectFit: fit === "Center" ? "none" : fit === "Fit" ? "contain" : "cover"
+        }}
+      />
     )
   }
 )

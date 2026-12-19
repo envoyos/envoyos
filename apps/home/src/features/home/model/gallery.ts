@@ -1,16 +1,13 @@
-import type { ComponentType } from "react"
 import alpine from "../../../wallpapers/alpine.webp"
 import gargantua from "../../../wallpapers/gargantua.webp"
 import crossing from "../../../wallpapers/kamakura.webp"
 import space from "../../../wallpapers/space.webp"
-import { Space } from "../scenes/Space.tsx"
 
 /** @internal */
 export interface Wallpaper {
   id?: string
   name: string
   thumbnail: string
-  art?: ComponentType
   focus?: number
   layers: ReadonlyArray<string>
 }
@@ -33,11 +30,10 @@ export const gallery = [
   },
   {
     id: "orbit",
-    name: "Far orbit",
+    name: "Orbital Dawn",
     thumbnail: space,
-    art: Space,
-    focus: 56,
-    layers: ["Starlight", "Atmosphere", "Orbit", "Explorer", "Rings", "Meteors"]
+    focus: 62,
+    layers: ["Orbit", "Sunrise", "Clouds", "Lightning", "Starlight"]
   },
   {
     id: "horizon",
@@ -49,10 +45,8 @@ export const gallery = [
 ] as const satisfies ReadonlyArray<Wallpaper>
 
 /** @internal */
-export type SceneLayer = (typeof gallery)[number]["layers"][number]
-
-/** @internal */
 export function migrateScene(name: string) {
+  if (name === "Far orbit") return gallery[2].name
   if (name === "Event horizon") return gallery[3].name
 
   return name === "Moss garden" || name === "Kyoto crossing" ? gallery[1].name : name

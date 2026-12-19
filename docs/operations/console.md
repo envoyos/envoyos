@@ -10,7 +10,8 @@ The sidebar opens each section. Use the tabs above the content to switch pages. 
 - **Intelligence** opens Providers when the list is empty. Otherwise it opens Usage. In Profiles, search by model ID, app or role. Use Display options to show pricing, token limits, assignments and modes. Open Model access under Profiles and agent runs under Agents. MCP has its own tab.
 - **Data** opens PostgreSQL. Select a managed app to see its database size. Connection counts describe the shared server. In **Uploads**, search by file, app or processor. Select **Needs attention** to see retries, failures and rejected jobs.
 - **Connections** includes accounts, app access, operations, requests and webhooks.
-- **Observability** opens Logs. Logs, Traces, Metrics and Errors share the application filter and time range. Select a bar in Logs or Traces to narrow the list by local time. Errors groups failed traces by operation. Alerts shows active incidents. Open Incidents to include silenced and resolved ones.
+- **Observability** opens Logs. Logs, Traces, Metrics and Errors share the application filter and time range. Select a bar in Logs or Traces to narrow the list by local time. Filter failed traces by operation in **Errors**. **Alerts** lists active incidents. Open **Incidents** to include silenced and resolved ones.
+- In **Metrics**, choose **Workspace** for overall traffic, background jobs and monitoring delivery. Choose **System** or an app for its traffic and sampled activity. The application filter can compare several apps. [App panels](../development/applications.md#dashboard-panels) appear when you choose one app.
 
 Open **Settings** at the bottom of the sidebar for workspace preferences, domains, notifications, access, services, updates and the audit log. Select the back arrow to return to your previous page. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. Press Cmd+B or Ctrl+B to toggle the sidebar.
 

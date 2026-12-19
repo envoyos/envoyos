@@ -40,9 +40,10 @@ function counts(buckets: ReadonlyArray<ReadonlyArray<Entry>>, field: "outcome" |
   return series
 }
 
-function charts(records: ReadonlyArray<Entry>, unit: "traces" | "logs"): Array<MetricChart> {
+/** @internal */
+export function intervals(records: ReadonlyArray<Entry>) {
   const samples = records.filter((row) => typeof row.at === "number" && row.at > 0)
-  if (!samples.length) return []
+  if (!samples.length) return undefined
 
   const times = samples.map((row) => Number(row.at))
   const first = Math.min(...times)
@@ -51,9 +52,16 @@ function charts(records: ReadonlyArray<Entry>, unit: "traces" | "logs"): Array<M
   const buckets = Array.from({ length: Math.ceil(span / width) }, (): Array<Entry> => [])
   for (const row of samples) buckets[Math.floor((Number(row.at) - first) / width)]!.push(row)
 
+  return { buckets, samples, times: buckets.map((_, index) => first + index * width) }
+}
+
+function charts(records: ReadonlyArray<Entry>, unit: "traces" | "logs"): Array<MetricChart> {
+  const range = intervals(records)
+  if (!range) return []
+  const { samples, buckets, times } = range
   const base = {
     source: String(samples[0]!.source ?? "preview"),
-    times: buckets.map((_, index) => first + index * width),
+    times,
     count: samples.length,
     unit
   }

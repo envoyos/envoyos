@@ -95,6 +95,10 @@ it("rejects infrastructure and grants outside the selected profile", () => {
 
   Application.make(utility)
   Application.make(data)
+  const panel = { name: "Search time", metric: "p95", operation: "search", display: "chart" } as const
+  Application.make({ ...data, dashboard: [panel] })
+  assert.throws(() => Application.make({ ...data, dashboard: [panel, panel] }))
+  assert.throws(() => Application.make({ ...data, dashboard: [{ ...panel, app: "other" }] }))
   assert.throws(() => Application.make({ ...utility, database }))
   assert.throws(() => Application.make({ ...utility, capabilities: { required: [], optional: ["jobs.run"] } }))
   assert.throws(() => Application.make({ ...utility, callback: "https://other.test/callback" }))

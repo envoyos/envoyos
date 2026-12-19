@@ -60,6 +60,7 @@ function publisher(slug: string, background = false) {
         version,
         surfaces: ["web", "api"],
         desktop,
+        dashboard: [{ name: "Entry reads", display: "counter", metric: "traces", operation: "read" }],
         resources: [{ name: "entry", label: "Entry" }],
         connections: [{
           slot: "inbox",
@@ -253,6 +254,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         }))
         const rows = yield* transaction(inventory)
         assert.strictEqual(rows.find((r) => r.id === first.id)?.lastUsed, 1234)
+        assert.deepStrictEqual(rows.find((r) => r.id === first.id)?.dashboard, [
+          { name: "Entry reads", display: "counter", metric: "traces", operation: "read" }
+        ])
         const options = yield* transaction(setup)
         assert.deepStrictEqual(options.find((item) => item.id === first.id)?.templates, [
           { name: "assistant", description: "Draft a summary", instructions: "Summarize the task" }

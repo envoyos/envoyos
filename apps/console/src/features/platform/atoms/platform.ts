@@ -11,7 +11,10 @@ import { Atom } from "effect/reactivity"
 import type { Projection } from "../../../atoms/context.ts"
 import { installationRow } from "../model/installation.ts"
 
-const installationsAtom = EnvoyosApiClient.query("installations", "list", { reactivityKeys: queryKeys.platform.list })
+/** @internal */
+export const installationsAtom = EnvoyosApiClient.query("installations", "list", {
+  reactivityKeys: queryKeys.platform.list
+})
   .pipe(Atom.refreshOnWindowFocus)
 const systemApplicationsAtom = EnvoyosApiClient.query("system", "applications", {
   reactivityKeys: queryKeys.platform.list

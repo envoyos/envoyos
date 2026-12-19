@@ -17,8 +17,7 @@ const clock = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
-  hourCycle: "h23",
-  timeZone: "UTC"
+  hourCycle: "h23"
 })
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
@@ -33,7 +32,7 @@ export function MetricGrid({ charts }: { charts: ReadonlyArray<MetricChart> }) {
   const [cursor, setCursor] = useState<{ signal: string; index: number }>()
 
   return (
-    <div className="grid gap-3 empty:hidden @min-[780px]:grid-cols-2">
+    <div className="grid gap-3 empty:hidden @min-[780px]:grid-cols-2 @min-[780px]:[&>article:only-child]:col-span-2">
       {charts.map((chart) => {
         const signal = chart.unit === "logs" ? "logs" : "traces"
 
@@ -85,9 +84,9 @@ export function MetricPlot({ chart, aligned, inspect }: {
   if (!times.length) return null
 
   return (
-    <article className="@container min-w-0 rounded-lg border border-hairline bg-panel/50 px-4 py-3 text-xs tabular-nums">
+    <article className="@container min-w-0 rounded-xl border border-hairline bg-panel/40 px-4 py-3 text-xs tabular-nums">
       <header className="flex flex-wrap justify-between items-center gap-2">
-        <h3 className="text-[13px] font-medium">{chart.name}</h3>
+        <h3 className="min-w-0 wrap-anywhere text-[13px] font-medium">{chart.name}</h3>
         <span className="text-fg-muted">{chart.count} {chart.count === 1 ? "sample" : "samples"}</span>
       </header>
       <div
@@ -98,7 +97,7 @@ export function MetricPlot({ chart, aligned, inspect }: {
         aria-valuemax={times.length - 1}
         aria-valuenow={selected}
         aria-valuetext={[
-          clock.format(times[selected]) + " UTC",
+          clock.format(times[selected]),
           ...visible.map((item) =>
             item.name + " " +
             (item.values[selected] == null ? "unavailable" : number.format(item.values[selected]) + " " + unit)
@@ -187,7 +186,7 @@ export function MetricPlot({ chart, aligned, inspect }: {
       </div>
       <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline pt-2 text-[11px]">
         <time className="font-mono text-fg-muted" title={new Date(times[selected]).toISOString()}>
-          {clock.format(times[selected])} UTC
+          {clock.format(times[selected])}
         </time>
         {series.map(({ name }, i) => (
           <button

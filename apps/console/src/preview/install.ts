@@ -7,11 +7,13 @@ import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import { toolPreview } from "./world/toolPreview.ts"
 
+import { appMetrics } from "../features/observability/model/dashboard.ts"
 import { metricCharts } from "../features/observability/model/metrics.ts"
 import { bind } from "../lib/atomRegistry.ts"
 import { pageSizes } from "../lib/records.ts"
 import { previewActions, previewHostSettings } from "./actions.ts"
 import { createWorld } from "./world/console.ts"
+import { dashboards } from "./world/installed.ts"
 
 /**
  * Independent sample records for one preview tab.
@@ -60,15 +62,36 @@ export function preview(scenario: string) {
           }
           if (view.page !== "metrics") return items
 
-          const traces = records({ ...view, page: "traces" })
+          const traces = records({ ...view, page: "traces", mode: "all" })
           const logs = records({ ...view, page: "logs" })
-          if (view.app) return metricCharts(traces, logs)
+          const minutes = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[view.since]
+          const requests = Math.round(18324 * minutes / 60)
+          const errors = Math.ceil(3 * minutes / 60)
+          if (view.app) {
+            const values: Record<string, number> = {}
+            const traffic = [
+              ["system", .25, 0],
+              ["drive", .25, 1],
+              ["tide", .25, 2],
+              ["photos", .125, 0],
+              ["analytics", .125, 0]
+            ] as const
+            for (const [app, share, failed] of traffic) {
+              values[app + ".requests"] = Math.round(requests * share)
+              values[app + ".errors"] = Math.round(errors * failed / 3)
+            }
+            return appMetrics(view.app, traces, scenario === "partial" ? undefined : logs, {
+              scope: "axiom",
+              freshness: scenario === "stale" ? "stale" : "current",
+              values
+            }, Object.hasOwn(dashboards, view.app) ? dashboards[view.app] : undefined)
+          }
           const metrics = Object.entries({
-            requests: 18324,
-            server_errors: 3,
+            requests,
+            server_errors: errors,
             p95_seconds: 0.084,
-            Throughput: 0.212,
-            "Error ratio": 0.016,
+            Throughput: requests / (minutes * 60),
+            "Error ratio": errors * 100 / requests,
             workflows_queued: 1,
             workflows_oldest_seconds: 12,
             machines_stale: 0,
@@ -79,6 +102,7 @@ export function preview(scenario: string) {
           }).map(([name, value], i) => ({
             name,
             value,
+            scope: "axiom",
             freshness: scenario === "stale" ? "stale" : scenario === "partial" && i % 2 ? "unavailable" : "current"
           }))
           return [...metrics, {

@@ -23,6 +23,26 @@ import { Tools } from "./Tools.ts"
  * @since 0.0.1
  */
 export const displayName = Schema.NonEmptyString.check(Schema.isMaxLength(128), Schema.isPattern(/\S/))
+
+/**
+ * Panels use only the selected app's sampled operations. Console owns all queries.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Dashboard = Schema.Array(Schema.Struct({
+  name: displayName,
+  display: Schema.Literals(["counter", "chart"]),
+  metric: Schema.Literals(["traces", "failures", "p50", "p95", "logs", "warnings", "errors"]),
+  operation: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(256)))
+})).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(12),
+  Schema.makeFilter((items) =>
+    new Set(items.map((item) => item.name)).size === items.length || "Duplicate dashboard panel"
+  )
+)
+
 const names = Schema.Array(capability)
 
 const desktopLink = Schema.Struct({
@@ -176,6 +196,7 @@ export const Manifest = Schema.Struct({
   icon: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/))),
   surfaces: Schema.optionalKey(Schema.Array(Schema.Literals(["web", "worker", "api"]))),
   desktop: Schema.optionalKey(Desktop),
+  dashboard: Schema.optionalKey(Dashboard),
   settings: Schema.optionalKey(Schema.Array(Setting).check(Schema.isMaxLength(32))),
   resources: Schema.optionalKey(
     Schema.Array(

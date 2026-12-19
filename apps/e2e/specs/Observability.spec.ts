@@ -24,6 +24,20 @@ test("metrics compare the same trace bucket and retain at least one series", asy
   await page.getByRole("button", { name: "P95", exact: true }).click()
   await expect(page.getByRole("button", { name: "P99", exact: true })).toBeDisabled()
   await expect(latency).not.toHaveAttribute("aria-valuetext", /P50/)
+
+  const dashboards = page.getByRole("navigation", { name: "Dashboards" })
+  await dashboards.getByRole("link", { name: "Tide" }).click()
+  const app = page.getByRole("region", { name: "App dashboard" })
+  await expect(app.getByRole("slider", { name: "Account sync time" })).toBeVisible()
+  await expect(app.getByText("Account syncs").locator("..")).toContainText("5")
+  await expect(page.getByText("Worker slots")).toHaveCount(0)
+  await dashboards.getByRole("link", { name: "Drive" }).click()
+  await expect(app.getByRole("slider", { name: "Indexing time" })).toBeVisible()
+  await expect(app.getByText("Account syncs")).toHaveCount(0)
+  await dashboards.getByRole("link", { name: "System" }).click()
+  await expect(app.getByRole("slider", { name: "Warning activity" })).toBeVisible()
+  await dashboards.getByRole("link", { name: "Workspace" }).click()
+  await expect(page.getByText("Worker slots")).toBeVisible()
 })
 
 test("the inspector counts overlapping children once and filters database fields", async ({ page, baseURL }) => {

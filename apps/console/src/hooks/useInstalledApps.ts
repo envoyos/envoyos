@@ -26,5 +26,5 @@ export function useInstalledApps(operator: ReturnType<typeof bind>) {
       return [[app.slug, identity] as const, [app.id, identity] as const]
     })
   )
-  return { installed, available, identities }
+  return { applications, available, identities }
 }

@@ -12,6 +12,8 @@ import { sampleAtom } from "../../../atoms/samples.ts"
 
 import { type Projection, rows } from "../../../atoms/context.ts"
 import type { Entry, View } from "../../../lib/records.ts"
+import { installationsAtom } from "../../platform/atoms/platform.ts"
+import { appMetrics } from "../model/dashboard.ts"
 import { logRows } from "../model/logRows.ts"
 import { metricCharts } from "../model/metrics.ts"
 
@@ -132,23 +134,24 @@ export const telemetryQueries = {
     ]
   }),
   "metrics": Effect.fnUntraced(function*(view, get) {
-    // Process-wide counters have no application dimension.
     if (view.app) {
-      const [traces, logs] = yield* Effect.all([
+      const [traces, logs, totals, apps] = yield* Effect.all([
         tracesProjection({ ...view, page: "traces", mode: "all" }, get).pipe(Effect.result),
-        tracesProjection({ ...view, page: "logs" }, get).pipe(Effect.result)
-      ], { concurrency: 2 })
-      if (traces._tag === "Failure" && logs._tag === "Failure") return yield* Effect.fail(traces.failure)
+        tracesProjection({ ...view, page: "logs" }, get).pipe(Effect.result),
+        get.result(sampleAtom("applications", view.since)).pipe(Effect.result),
+        get.result(installationsAtom).pipe(Effect.result)
+      ], { concurrency: 4 })
+      if (traces._tag === "Failure" && logs._tag === "Failure" && totals._tag === "Failure") {
+        return yield* Effect.fail(traces.failure)
+      }
 
-      const charts = metricCharts(
-        traces._tag === "Success" ? traces.success : [],
-        logs._tag === "Success" ? logs.success : []
+      return appMetrics(
+        view.app,
+        traces._tag === "Success" ? traces.success : undefined,
+        logs._tag === "Success" ? logs.success : undefined,
+        totals._tag === "Success" ? totals.success : undefined,
+        apps._tag === "Success" ? apps.success.find((item) => item.slug === view.app)?.dashboard : undefined
       )
-      return [
-        ...charts,
-        ...(traces._tag === "Failure" ? [{ name: "Traces", freshness: "unavailable" }] : []),
-        ...(logs._tag === "Failure" ? [{ name: "Logs", freshness: "unavailable" }] : [])
-      ]
     }
 
     const { since } = view

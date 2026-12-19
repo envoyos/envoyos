@@ -3,7 +3,7 @@ import { assert, it } from "@effect/vitest"
 import { verify } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
+import { Config, Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
@@ -238,11 +238,12 @@ const serviceFixture = Effect.fnUntraced(function*(failMigration = true) {
     })
   )
 
+  const inherited = yield* Config.String("PATH")
   const cli = (...args: Array<string>) => spawner.exitCode(ChildProcess.make(process.execPath, [
     "--conditions=workspace-source",
     path.resolve("apps/cli/src/Main.ts"),
     ...args
-  ], { cwd, stdin: "ignore", env: { PATH: bin + ":" + process.env.PATH }, extendEnv: true }))
+  ], { cwd, stdin: "ignore", env: { PATH: bin + ":" + inherited }, extendEnv: true }))
   const status = fs.readFileString(path.join(cwd, "control/status.json"))
 
   const checked = path.join(cwd, "checked.json")

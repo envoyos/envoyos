@@ -14,10 +14,12 @@ import { MenuIcon, PanelLeftIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
-import { Predicate } from "effect"
+import { Option, Predicate } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { useMachineRows } from "../../platform/components/MachineIdentity.tsx"
 
+import { RefreshFailed } from "../../../components/RefreshFailed.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { type Change, receipts } from "../../../lib/actions.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
@@ -77,7 +79,8 @@ export function Workspace(
   const unread = inbox._tag === "Success" ? Number(inbox.value[0]?.count ?? 0) : 0
   const intelligence = providers._tag === "Success" && !providers.value.length ? "providers" : "usage"
   const { available, identities } = useInstalledApps(operator)
-  const records = result._tag === "Success" ? result.value : []
+  const loaded = AsyncResult.value(result)
+  const records = Option.getOrElse(loaded, () => [])
   const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
   const rows = page === "machines" ? machines : records
   const selected = id && page !== "traces" ? rows.find((row) => keyOf(row) === id) : undefined
@@ -286,10 +289,11 @@ export function Workspace(
               >
                 {result._tag === "Initial" && page !== "overview" ?
                   <PageSkeleton detail={detailRoute} /> :
-                  result._tag === "Failure" ?
+                  result._tag === "Failure" && Option.isNone(loaded) ?
                   <LoadFailure name={name} offline={scenario === "offline" || !navigator.onLine} retry={refresh} /> :
                   (
                     <>
+                      {result._tag === "Failure" && <RefreshFailed retry={refresh} />}
                       {id && !selected && page !== "traces" && (
                         <div className="bg-panel px-[22px] py-2 text-xs text-fg-muted [&_a]:underline">
                           This item isn’t in the current results. <a href={href(page)}>Back to results</a>

@@ -32,6 +32,7 @@ const scenarios = {
   denied: "Access denied",
   partial: "Partial",
   stale: "Stale",
+  refresh: "Refresh fails",
   large: "Large list"
 }
 const setupLink = /^\/applications\/[a-z0-9-]+$/.test(location.pathname) &&

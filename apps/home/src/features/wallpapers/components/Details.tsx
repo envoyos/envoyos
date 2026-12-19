@@ -14,16 +14,18 @@ import { Landscape } from "../../home/components/Wallpaper.tsx"
 import { useMotion } from "../../home/components/WallpaperPicker.tsx"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { archive } from "../model/packages.ts"
+import type { Artwork } from "../model/storage.ts"
 import { Properties } from "../web/Properties.tsx"
 import { Player } from "./Media.tsx"
 
 const row = "flex items-center justify-between gap-3 text-xs"
 
 /** @internal */
-export function Details({ card, prefs: p, apply, favorite, toggle, collection, collect }: {
+export function Details({ card, prefs: p, apply, edit, favorite, toggle, collection, collect }: {
   card: Card
   prefs: Preferences
   apply: () => void
+  edit: (item: Artwork) => void
   favorite: boolean
   toggle: () => void
   collection: string
@@ -156,6 +158,9 @@ export function Details({ card, prefs: p, apply, favorite, toggle, collection, c
           </div>
         ) :
         null}
+      {item?.scene && (
+        <Button className="w-full" onClick={() => edit(item)}>{item.remote ? "Edit a copy" : "Edit scene"}</Button>
+      )}
       {item?.trusted && <Properties item={item} library={p.library} />}
       <div className="space-y-3 border-t border-hairline pt-4">
         <label className={row}>

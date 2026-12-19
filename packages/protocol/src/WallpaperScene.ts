@@ -5,10 +5,12 @@
  */
 import * as Schema from "effect/Schema"
 
+import { imagePath } from "./Wallpaper.ts"
+
 const percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }))
 const size = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))
 const color = Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/i))
-const artwork = Schema.NonEmptyString.check(Schema.isMaxLength(256), Schema.isPattern(/\.(?:png|jpe?g|webp|avif)$/i))
+const artwork = Schema.NonEmptyString.check(Schema.isMaxLength(256), Schema.isPattern(imagePath))
 
 const placement = {
   x: percent,

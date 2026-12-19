@@ -5,14 +5,19 @@
  */
 import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
-import { CheckIcon, ClockIcon, FolderIcon, SearchIcon, StarIcon, UploadIcon } from "@envoyos/ui/icons"
-import { Schema } from "effect"
-import { useRef, useState } from "react"
+import { CheckIcon, ClockIcon, FolderIcon, LayersIcon, SearchIcon, StarIcon, UploadIcon } from "@envoyos/ui/icons"
+import { Effect, Schema } from "effect"
+import { lazy, useRef, useState } from "react"
 
 import { Details } from "../components/Details.tsx"
 import { Thumbnail } from "../components/Media.tsx"
 import { Rotation } from "../components/Rotation.tsx"
 import { type Card, catalog, type Preferences } from "../model/catalog.ts"
+
+import { archive } from "../model/packages.ts"
+import type { Artwork } from "../model/storage.ts"
+
+const Editor = lazy(() => import("../scenes/SceneEditor.tsx").then((module) => ({ default: module.SceneEditor })))
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)))
 const sections = ["All", "Built-in", "My wallpapers", "Favorites", "Recently used", "Collections"]
@@ -20,6 +25,7 @@ const sections = ["All", "Built-in", "My wallpapers", "Favorites", "Recently use
 /** @internal */
 export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
   const { library } = p
+  const [editing, edit] = useState<Artwork | "new">()
   const [section, view] = useState("All")
   const [query, search] = useState("")
   const [group, filter] = useState("")
@@ -70,6 +76,59 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
     </div>
   )
 
+  if (editing) {
+    const existing = editing === "new" ? undefined : editing
+    const initial = existing?.scene
+      ? { initial: { name: existing.manifest.name, files: existing.files, scene: existing.scene } }
+      : {}
+
+    return (
+      <div className="flex h-full flex-col">
+        {error}
+        <div className="min-h-0 flex-1">
+          <Editor
+            {...initial}
+            busy={library.busy}
+            cancel={() => edit(undefined)}
+            save={(name, scene, assets, poster) => {
+              const id = existing && !existing.remote ? existing.id : "wall-" + crypto.randomUUID()
+              const path = "poster-" + crypto.randomUUID() + (poster.type === "image/png" ? ".png" : ".webp")
+              const files = new Map(assets)
+              files.set(path, poster)
+              files.set("scene.json", new Blob([JSON.stringify(scene)], { type: "application/json" }))
+
+              const item: Artwork = {
+                id,
+                files,
+                scene,
+                manifest: {
+                  schemaVersion: 1,
+                  id,
+                  name,
+                  author: "You",
+                  version: "1.0.0",
+                  type: "scene",
+                  entry: "scene.json",
+                  poster: path,
+                  preview: path
+                }
+              }
+
+              library.run(Effect.gen(function*() {
+                yield* archive(item)
+                yield* library.store(item)
+
+                edit(undefined)
+                view("All")
+                search("")
+              }))
+            }}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="@container flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-3">
@@ -91,6 +150,9 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
         >
           <ClockIcon />
           {section === "Rotation" ? "Library" : "Rotation"}
+        </Button>
+        <Button variant="secondary" size="lg" disabled={library.busy} onClick={() => edit("new")}>
+          <LayersIcon />New scene
         </Button>
         <Button variant="primary" size="lg" disabled={library.busy} onClick={() => uploads.current?.click()}>
           <UploadIcon />
@@ -215,6 +277,7 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                 card={selected}
                 prefs={p}
                 apply={apply}
+                edit={edit}
                 favorite={starred.includes(selected.id)}
                 toggle={() =>
                   favorite((starred.includes(selected.id)

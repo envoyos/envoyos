@@ -4,13 +4,15 @@
  * @since 0.0.1
  */
 import { ImageIcon } from "@envoyos/ui/icons"
-import { useEffect, useRef, useState } from "react"
+import { lazy, useEffect, useRef, useState } from "react"
 
 import type { Card, Preferences } from "../model/catalog.ts"
 import { frame } from "../model/rotation.ts"
 import type { Artwork } from "../model/storage.ts"
 import { useControls } from "../web/Properties.tsx"
 import { WebWallpaper } from "../web/WebWallpaper.tsx"
+
+const ScenePlayer = lazy(() => import("../scenes/ScenePlayer.tsx").then((module) => ({ default: module.ScenePlayer })))
 
 function useSource(file: Blob | undefined) {
   const [source, set] = useState("")
@@ -140,6 +142,21 @@ export function Player(
   }, [])
 
   if (!failed) {
+    if (item.scene) {
+      return (
+        <ScenePlayer
+          scene={item.scene}
+          files={files}
+          fit={prefs.fit}
+          speed={speed / 100}
+          dark={prefs.dark}
+          paused={stopped}
+          fps={prefs.fps}
+          onError={fail}
+        />
+      )
+    }
+
     if (manifest.type === "web" && item.trusted && !(prefs.power === "Low" && poster)) {
       return (
         <WebWallpaper

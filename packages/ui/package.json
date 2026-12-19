@@ -98,6 +98,11 @@
       "types": "./dist/collapsible.d.ts",
       "default": "./dist/collapsible.js"
     },
+    "./color-picker": {
+      "workspace-source": "./src/color-picker.tsx",
+      "types": "./dist/color-picker.d.ts",
+      "default": "./dist/color-picker.js"
+    },
     "./combobox": {
       "workspace-source": "./src/combobox.tsx",
       "types": "./dist/combobox.d.ts",
@@ -157,6 +162,11 @@
       "workspace-source": "./src/field.tsx",
       "types": "./dist/field.d.ts",
       "default": "./dist/field.js"
+    },
+    "./file-input": {
+      "workspace-source": "./src/file-input.tsx",
+      "types": "./dist/file-input.d.ts",
+      "default": "./dist/file-input.js"
     },
     "./filter-menu": {
       "workspace-source": "./src/filter-menu.tsx",

@@ -19,6 +19,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
+        unstyled: "",
         primary:
           "border-[0.5px] border-transparent tracking-normal shadow-control bg-accent-solid text-white dark:text-[lch(100%_5_288.421)] not-data-disabled:hover:bg-accent-solid-hover not-data-disabled:active:shadow-none",
         secondary: "surface-control text-fg",
@@ -37,6 +38,7 @@ export const buttonVariants = cva(
           "h-auto! rounded-xs! px-0! text-accent underline-offset-4 decoration-accent/40 not-data-disabled:hover:underline active:scale-100!"
       },
       size: {
+        custom: "",
         xs: "h-5 px-1.5 text-[11px] [&_svg]:size-3",
         sm: "h-6 px-2 text-xs [&_svg]:size-3.5",
         md: "h-7 px-2.5 text-xs [&_svg]:size-3.5",
@@ -108,6 +110,21 @@ export function Button({
     },
     [haptic, loading, onClick, trigger]
   )
+  // A desktop tile or other custom surface owns the layout of its direct children.
+  if (variant === "unstyled") {
+    return (
+      <ButtonPrimitive
+        {...props}
+        className={cn("focus-ring disabled:opacity-45", className)}
+        aria-busy={loading || props["aria-busy"]}
+        aria-disabled={loading || props["aria-disabled"]}
+        onClick={press}
+      >
+        {children}
+      </ButtonPrimitive>
+    )
+  }
+
   return (
     <ButtonPrimitive
       {...props}

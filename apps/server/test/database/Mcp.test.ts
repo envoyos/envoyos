@@ -14,6 +14,7 @@ import * as Sync from "@envoyos/integrations/Sync"
 import { authorizationRoutes } from "@envoyos/mcp/Authorization"
 import * as Clients from "@envoyos/mcp/Clients"
 import { server } from "@envoyos/mcp/Server"
+import { expectFailure } from "@envoyos/testing/Failures"
 
 import { eq } from "drizzle-orm"
 import { Effect, Layer, Redacted, Schema } from "effect"
@@ -195,7 +196,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
           ["completed", "failed"]
         )
         yield* db.insert(blockedCapabilities).values({ app: "alpha", capability: "mcp" })
-        assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
+        const blocked = yield* client.readResource({ uri }).pipe(expectFailure({ _tag: "McpClientError" }))
+        assert.containsSubset(blocked.reason, { _tag: "HttpError", status: 403 })
         yield* db.delete(blockedCapabilities).where(eq(blockedCapabilities.app, "alpha"))
 
         const renewed = yield* tokens(yield* post({ grant_type: "refresh_token", refresh_token: issued.refresh }))
@@ -212,7 +214,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
           400
         )
 
-        assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
+        const revoked = yield* client.readResource({ uri }).pipe(expectFailure({ _tag: "McpClientError" }))
+        assert.containsSubset(revoked.reason, { _tag: "HttpError", status: 401 })
         assert.isTrue(
           (yield* Clients.history(owner.owner)).some((item) => item.operation === "access" && item.state === "denied")
         )
@@ -299,9 +302,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         assert.lengthOf(yield* client.listSkills(), 1)
         assert.include(JSON.stringify(yield* client.readResource({ uri: skill + "references/info.md" })), "For review")
         yield* db.update(installations).set({ revision: 2 }).where(eq(installations.id, app))
-        assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
-        assert.isTrue(yield* Effect.isFailure(client.getSkill({ uri: skill + "SKILL.md" })))
-        assert.isTrue(yield* Effect.isFailure(client.listPrompts()))
+
+        const staleResource = yield* client.readResource({ uri }).pipe(expectFailure({ _tag: "McpClientError" }))
+        assert.containsSubset(staleResource.reason, { _tag: "HttpError", status: 403 })
+
+        const staleSkill = yield* client.getSkill({ uri: skill + "SKILL.md" }).pipe(
+          expectFailure({ _tag: "McpClientError" })
+        )
+        assert.containsSubset(staleSkill.reason, { _tag: "HttpError", status: 403 })
+
+        const stalePrompts = yield* client.listPrompts().pipe(expectFailure({ _tag: "McpClientError" }))
+        assert.containsSubset(stalePrompts.reason, { _tag: "HttpError", status: 403 })
       }).pipe(Effect.provide(readLayer))
       yield* db.update(installations).set({ revision: 1 }).where(eq(installations.id, app))
       const second = yield* bind("22", "beta")
@@ -326,17 +337,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         "alpha",
         "beta"
       ])
-      assert.isTrue(
-        yield* Effect.isFailure(connect({ ...multi, scopes: multi.scopes.slice(1) }))
+      yield* connect({ ...multi, scopes: multi.scopes.slice(1) }).pipe(
+        expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
       )
-      assert.isTrue(
-        yield* Effect.isFailure(
-          connect({
-            ...multi,
-            grants: multi.grants.map((g) => ({ ...g, app: g.app === "alpha" ? "beta" : "alpha" }))
-          })
-        )
-      )
+      yield* connect({
+        ...multi,
+        grants: multi.grants.map((g) => ({ ...g, app: g.app === "alpha" ? "beta" : "alpha" }))
+      }).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
       const author = yield* connect({
         discovery: "direct",
         scopes: [{ app: "alpha", prompts: false, resources: false }],
@@ -360,8 +367,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         if (!tool) return yield* Effect.die("Missing dashboard action")
 
         assert.isEmpty(yield* client.listResources())
-        assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
-        assert.isTrue(yield* Effect.isFailure(client.readResource({ uri: skill + "references/info.md" })))
+        const hiddenResource = yield* client.readResource({ uri }).pipe(expectFailure({ _tag: "McpClientError" }))
+        assert.containsSubset(hiddenResource.reason, { _tag: "ProtocolError", code: -32602 })
+        const hiddenSkill = yield* client.readResource({ uri: skill + "references/info.md" }).pipe(
+          expectFailure({ _tag: "McpClientError" })
+        )
+        assert.containsSubset(hiddenSkill.reason, { _tag: "ProtocolError", code: -32602 })
         assert.isEmpty(yield* client.listPrompts())
         assert.isFalse(tools.some((item) => item.name === "workspace.resources"))
 
@@ -400,7 +411,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         yield* Executions.decide(owner, receipt.id, { digest: approval.receipt.digest, action: "approve" })
         yield* Clients.revoke(owner, author.client.id, "client")
 
-        assert.isTrue(yield* Effect.isFailure(client.callTool(request)))
+        const revokedCall = yield* client.callTool(request).pipe(expectFailure({ _tag: "McpClientError" }))
+
+        assert.containsSubset(revokedCall.reason, { _tag: "HttpError", status: 401 })
         assert.strictEqual((yield* Executions.history(owner.owner, receipt.id))[0]?.attempts, 0)
       }).pipe(Effect.provide(modern))
     }).pipe(Effect.provide(api))

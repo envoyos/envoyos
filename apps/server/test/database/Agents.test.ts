@@ -17,6 +17,7 @@ import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { connections } from "@envoyos/integrations/Schema"
 import type { definition } from "@envoyos/protocol/Agents"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
@@ -170,7 +171,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       yield* Runs.stop(owner, true, "alpha")
       assert.isTrue((yield* Runs.list(owner))[0].paused)
       assert.isFalse((yield* Runs.list(owner))[0].globalPaused)
-      assert.containsSubset(yield* Effect.flip(Runs.submit(owner, "alpha", agent.id, pending)), { reason: "Denied" })
+      yield* Runs.submit(owner, "alpha", agent.id, pending).pipe(
+        expectFailure({ _tag: "IntegrationError", reason: "Denied" })
+      )
 
       yield* Runs.stop(owner, false, "alpha")
       assert.strictEqual((yield* Runs.inspect(owner, beforePause.id)).status, "cancelled")
@@ -180,7 +183,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
         const { id } = yield* Runs.submit(owner, "alpha", agent.id, input)
 
         assert.strictEqual((yield* Runs.submit(owner, "alpha", agent.id, input)).id, id)
-        assert.isTrue(yield* Effect.isFailure(Runs.inspect(owner, id, "beta")))
+        yield* Runs.inspect(owner, id, "beta").pipe(expectFailure({ _tag: "IntegrationError", reason: "Missing" }))
 
         yield* tick(owner.apps)
         yield* tick(owner.apps)
@@ -223,7 +226,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
 
       assert.deepStrictEqual(writes, ["work"])
       assert.strictEqual((yield* Runs.inspect(owner, stale)).status, "failed")
-      assert.isTrue(yield* Effect.isFailure(Runs.inspect(owner, first)))
+      yield* Runs.inspect(owner, first).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
 
       const db = yield* Database
       const automatic = {
@@ -288,7 +291,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
           schedule: { kind: "once" as const, at: 1000 }
         }
 
-        assert.isTrue(yield* Effect.isFailure(Definitions.save(owner, { app: "alpha", definition: parent })))
+        yield* Definitions.save(owner, { app: "alpha", definition: parent }).pipe(
+          expectFailure({ _tag: "IntegrationError", reason: "Limited" })
+        )
 
         const root = yield* Definitions.save(owner, { app: "alpha", definition: { ...parent, maxCost: 150000 } })
 
@@ -384,12 +389,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
           automaticTask: "Describe the event"
         }
 
-        assert.isTrue(
-          yield* Effect.isFailure(Definitions.save(owner, {
-            app: "alpha",
-            definition: { ...definition, privacy: "internal" }
-          }))
-        )
+        yield* Definitions.save(owner, {
+          app: "alpha",
+          definition: { ...definition, privacy: "internal" }
+        }).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
 
         const agent = yield* Definitions.save(owner, { app: "alpha", definition })
 
@@ -431,7 +434,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
         yield* Memory.change(owner, memory.id, { revision: memory.revision, action: "delete" })
         yield* tick(owner.apps)
 
-        assert.isTrue(yield* Effect.isFailure(Runs.inspect(owner, run.id)))
+        yield* Runs.inspect(owner, run.id).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
         assert.strictEqual((yield* Runs.inspect(owner, queued.id)).status, "failed")
         assert.lengthOf(prompts, 2)
       }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))

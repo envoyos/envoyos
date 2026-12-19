@@ -7,6 +7,7 @@ import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { passwordAccess } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { initializeSetup, reopenSetup } from "@envoyos/identity/passkeys/Setup"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
 import { enrollment } from "../fixtures/Attestations.ts"
@@ -36,16 +37,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       const command = (op: string, input: unknown, actor?: Actor, home = origin) =>
         db.transaction((tx) => passkeys({ tx, now, origin: home, actor, traceId: "passkeys", apps: [] }, op, input))
 
-      assert.isTrue(yield* Effect.isFailure(access(setup)))
+      yield* access(setup).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* reopenSetup
-      assert.isTrue(yield* Effect.isFailure(access({ ...setup, password: "short" })))
-      assert.isTrue(yield* Effect.isFailure(access({ ...setup, username: "bad name" })))
-      assert.isTrue(yield* Effect.isFailure(command("begin", { mode: "bootstrap" })))
+      yield* access({ ...setup, password: "short" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* access({ ...setup, username: "bad name" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* command("begin", { mode: "bootstrap" }).pipe(expectFailure({ _tag: "Unauthorized" }))
 
       const stale = Redacted.value(yield* issueBootstrap)
       const secret = Redacted.value(yield* issueBootstrap)
-      assert.isTrue(yield* Effect.isFailure(access(setup)))
-      assert.isTrue(yield* Effect.isFailure(access({ ...setup, secret: stale })))
+      yield* access(setup).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* access({ ...setup, secret: stale }).pipe(expectFailure({ _tag: "Unauthorized" }))
 
       const claim = access({ ...setup, secret }).pipe(Effect.result)
       const outcomes = yield* Effect.all([claim, claim], { concurrency: 2 })
@@ -61,34 +62,34 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       assert.strictEqual(enrolled.username, "casey")
       assert.notInclude(enrolled.passwordHash!, password)
       assert.isNull(enrolled.bootstrap)
-      assert.isTrue(yield* Effect.isFailure(reopenSetup))
-      assert.isTrue(yield* Effect.isFailure(issueBootstrap))
-      assert.isTrue(yield* Effect.isFailure(access({ ...setup, secret })))
+      yield* reopenSetup.pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* issueBootstrap.pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* access({ ...setup, secret }).pipe(expectFailure({ _tag: "Unauthorized" }))
 
       const signIn = { mode: "login", username: "casey", password }
-      assert.isTrue(yield* Effect.isFailure(access({ ...signIn, password: opaqueToken() })))
-      assert.isTrue(yield* Effect.isFailure(access({ ...signIn, username: "someone" })))
+      yield* access({ ...signIn, password: opaqueToken() }).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* access({ ...signIn, username: "someone" }).pipe(expectFailure({ _tag: "Unauthorized" }))
       assert.deepStrictEqual((yield* access(signIn)).login, login)
 
       const add = { mode: "add" }
-      assert.isTrue(yield* Effect.isFailure(command("begin", add)))
-      assert.isTrue(yield* Effect.isFailure(command("begin", add, login, "https://workspace.localhost")))
+      yield* command("begin", add).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* command("begin", add, login, "https://workspace.localhost").pipe(expectFailure({ _tag: "Unauthorized" }))
       const first = yield* command("begin", add, login).pipe(Effect.flatMap(challenge))
       yield* command("finish", enrollment(0, first.result.challenge, origin), login)
       assert.lengthOf(yield* db.select().from(credentials), 1)
 
       const change = { ...signIn, mode: "change", password: opaqueToken() }
-      assert.isTrue(yield* Effect.isFailure(access(change, { ...login, fresh: false })))
-      assert.isTrue(yield* Effect.isFailure(access(change, { ...login, kind: "guest" })))
+      yield* access(change, { ...login, fresh: false }).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* access(change, { ...login, kind: "guest" }).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* access(change, login)
-      assert.isTrue(yield* Effect.isFailure(access(signIn)))
+      yield* access(signIn).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* access({ ...change, mode: "login" })
       assert.lengthOf(yield* db.select().from(credentials), 1)
 
       const recover = { ...signIn, mode: "recover", secret: result.codes![0] }
       const recovered = yield* access(recover)
       assert.notDeepEqual(recovered.result.codes, result.codes)
-      assert.isTrue(yield* Effect.isFailure(access(recover)))
+      yield* access(recover).pipe(expectFailure({ _tag: "Unauthorized" }))
       assert.lengthOf(yield* db.select().from(credentials), 0)
       assert.deepStrictEqual((yield* access(signIn)).login, login)
       const [reset] = yield* db.select().from(owner)

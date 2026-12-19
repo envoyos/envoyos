@@ -6,6 +6,7 @@ import { Database } from "@envoyos/database/Database"
 import { events, families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import type { DomainStatus } from "@envoyos/protocol/Domains"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
@@ -146,10 +147,10 @@ export const exerciseConfiguration = Effect.gen(function*() {
         link.proof
       )
     )
-    assert.isTrue(yield* Effect.isFailure(consume("console.new.test")))
-    assert.isTrue(yield* Effect.isFailure(consume(link.host, change.expires)))
+    yield* consume("console.new.test").pipe(expectFailure({ _tag: "Unauthorized" }))
+    yield* consume(link.host, change.expires).pipe(expectFailure({ _tag: "Unauthorized" }))
     yield* consume(link.host)
-    assert.isTrue(yield* Effect.isFailure(consume(link.host)))
+    yield* consume(link.host).pipe(expectFailure({ _tag: "Unauthorized" }))
 
     yield* db.delete(families).where(eq(families.id, family.id))
     assert.strictEqual((yield* post("/plan", edit)).status, 401)

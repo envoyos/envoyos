@@ -9,6 +9,7 @@ import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
 import * as Registry from "@envoyos/telemetry/incidents/Registry"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import { read } from "@envoyos/telemetry/operations/Summaries"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { ConfigProvider, Effect, Layer, Metric } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -36,7 +37,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
       yield* TestClock.setTime(started)
 
       yield* Effect.gen(function*() {
-        assert.isTrue(yield* Effect.isFailure(Registry.receive("Bearer invalid", { alerts: [firing] })))
+        yield* Registry.receive("Bearer invalid", { alerts: [firing] }).pipe(expectFailure({ _tag: "Unauthorized" }))
         assert.isEmpty(yield* Registry.list())
 
         yield* Effect.all([deliver, deliver], { concurrency: 2 })
@@ -47,7 +48,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
 
         const { id } = history[0]
 
-        assert.isTrue(yield* Effect.isFailure(Registry.change({ ...actor, fresh: false }, id, { kind: "resolve" })))
+        yield* Registry.change({ ...actor, fresh: false }, id, { kind: "resolve" }).pipe(
+          expectFailure({ _tag: "Unauthorized" })
+        )
 
         yield* Registry.change(actor, id, { kind: "note", body: "Checking worker" })
         yield* Registry.change(actor, id, { kind: "acknowledge" })
@@ -72,7 +75,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         assert.strictEqual(incident.acknowledged, started)
         assert.strictEqual(incident.resolved, started + 60000)
         assert.strictEqual(notes[0].body, "Checking worker")
-        assert.isTrue(yield* Effect.isFailure(Registry.change(actor, id, { kind: "silence", minutes: 1 })))
+        yield* Registry.change(actor, id, { kind: "silence", minutes: 1 }).pipe(
+          expectFailure({ _tag: "IntegrationError", reason: "Conflict" })
+        )
       }).pipe(
         Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({ ALERT_TOKEN: token }))])
       )
@@ -218,10 +223,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
 
         yield* dispatch(consumers(apps, { publish: () => Effect.void }))
         // The spending panel rejects an unknown environment. The later events panel must still refresh.
-        yield* collect(apps).pipe(
+        const failures = yield* collect(apps).pipe(
           Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVIRONMENT: "invalid" }))),
           Effect.flip
         )
+        assert.deepStrictEqual(failures.map((failure) => failure._tag), ["ConfigError", "ConfigError"])
         assert.strictEqual((yield* Metric.value(Metric.gauge("platform_events_pending"))).value, 0)
         assert.strictEqual(
           (yield* Metric.value(Metric.withAttributes(

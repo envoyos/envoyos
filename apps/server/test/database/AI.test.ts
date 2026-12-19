@@ -18,6 +18,7 @@ import type * as AI from "@envoyos/protocol/AI"
 import { evaluation } from "@envoyos/protocol/Knowledge"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import { HttpClient, HttpClientResponse } from "effect/http"
@@ -57,13 +58,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       const input = { secret, profiles: [{ ...config, name: "draft" }, { ...config, name: "small" }] }
 
       yield* Effect.gen(function*() {
-        assert.isTrue(yield* Effect.isFailure(Models.install({ ...actor, fresh: false }, input)))
+        yield* Models.install({ ...actor, fresh: false }, input).pipe(
+          expectFailure({ _tag: "AIError", reason: "Denied" })
+        )
         const result = yield* Models.install(actor, input)
         assert.strictEqual(result[0].connection, result[1].connection)
         assert.notInclude(JSON.stringify(result), token)
 
         const stale = { secret, profiles: [{ ...config, name: "draft", revision: 1 }, { ...config, name: "small" }] }
-        assert.isTrue(yield* Effect.isFailure(Models.install(actor, stale)))
+        yield* Models.install(actor, stale).pipe(expectFailure({ _tag: "AIError", reason: "Conflict" }))
         assert.deepStrictEqual((yield* Models.list(actor)).map((item) => item.revision), [1, 1])
       }).pipe(Effect.provide([runtime, services]))
     }))
@@ -102,7 +105,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         const discover = Connections.test(actor, id, provider)
 
-        assert.isTrue(yield* Effect.isFailure(discover))
+        yield* discover.pipe(expectFailure({ _tag: "AIError", reason: "Unavailable" }))
         yield* Connections.update(actor, id, { provider, key: Redacted.make(token) })
         assert.deepEqual(yield* discover, ["cloud"])
         assert.isFalse(Schema.is(evaluation)({ ...probe, consent: false }))
@@ -237,7 +240,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         ])
 
         reply = "busy"
-        assert.isTrue(yield* Effect.isFailure(sdk.createResponse(payload)))
+        const busy = yield* sdk.createResponse(payload).pipe(expectFailure({ _tag: "AiError" }))
+        assert.strictEqual(busy.reason._tag, "RateLimitError")
 
         reply = "partial"
         const [, events] = yield* sdk.createResponseStream(payload)
@@ -297,7 +301,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(usage.cost, 11)
 
         yield* Models.configure(actor, { ...selected, roles: [] })
-        assert.isTrue(yield* Effect.isFailure(call))
+        const revoked = yield* call.pipe(expectFailure({ _tag: "AiError" }))
+        assert.strictEqual(revoked.reason._tag, "InvalidRequestError")
         assert.strictEqual(calls, 1)
       }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
     }))
@@ -315,26 +320,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         const run = () => generate(actor, "alpha", { ...prompt(), profile: grant.role })
         yield* Models.assign(actor, { ...grant, previous: null, profile: "first" })
         assert.strictEqual((yield* run()).profile, "first")
-        assert.strictEqual(
-          (yield* Effect.flip(generate(actor, "alpha", { ...prompt(), profile: "first" }))).reason,
-          "Denied"
+        yield* generate(actor, "alpha", { ...prompt(), profile: "first" }).pipe(
+          expectFailure({ _tag: "AIError", reason: "Denied" })
         )
         const policy = yield* Budgets.configure(actor, { ...grant, period: "day", limit: 10000000, requests: 1 })
         yield* Models.assign(actor, { ...grant, previous: "first", profile: "second" })
         const stale = yield* Effect.flip(Models.assign(actor, { ...grant, previous: "first", profile: null }))
         assert.strictEqual(stale._tag === "AIError" && stale.reason, "Conflict")
-        assert.strictEqual((yield* Effect.flip(run())).reason, "Budget")
+        yield* run().pipe(expectFailure({ _tag: "AIError", reason: "Budget" }))
         yield* Budgets.remove(actor, policy.id)
         const cap = { period: "month", model: "second", limit: 1 } as const
         yield* Budgets.configure(actor, cap)
-        assert.strictEqual((yield* Effect.flip(run())).reason, "Budget")
+        yield* run().pipe(expectFailure({ _tag: "AIError", reason: "Budget" }))
         yield* Budgets.configure(actor, { ...cap, notifyOnly: true })
         assert.strictEqual((yield* run()).profile, "second")
         const totals = yield* costs(actor)
         assert.strictEqual(totals.length, 2)
         assert.isTrue(totals.every((item) => item.role === grant.role && item.day % 86400000 === 0 && item.cost === 8))
         yield* Models.assign(actor, { ...grant, previous: "second", profile: null })
-        assert.strictEqual((yield* Effect.flip(run())).reason, "Denied")
+        yield* run().pipe(expectFailure({ _tag: "AIError", reason: "Denied" }))
         assert.strictEqual(calls.length, 2)
       }).pipe(Effect.provide([runtime, services]))
     }))
@@ -372,13 +376,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(budget.usage.remaining, 10000)
         assert.strictEqual(budget.usage.held, 0)
         assert.strictEqual(budget.usage.warning, true)
-        assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", winner))).reason, "Conflict")
+        yield* generate(actor, "alpha", winner).pipe(expectFailure({ _tag: "AIError", reason: "Conflict" }))
 
         yield* Budgets.configure(actor, { period: "day", limit: 80000 })
         yield* Budgets.configure(actor, { period: "week", app: "alpha", limit: 4000 })
 
-        assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", prompt()))).reason, "Budget")
-        assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", prompt()))).reason, "Budget")
+        yield* generate(actor, "alpha", prompt()).pipe(expectFailure({ _tag: "AIError", reason: "Budget" }))
+        yield* generate(actor, "alpha", prompt()).pipe(expectFailure({ _tag: "AIError", reason: "Budget" }))
         assert.strictEqual(calls.length, 1)
 
         // The concurrent loser hit the day limit. Both later denials share one weekly alert.
@@ -406,10 +410,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         yield* Models.configure(actor, { ...profile, name: "backup", revision: 1, enabled: false })
 
-        assert.containsSubset(yield* Effect.flip(generate(actor, "alpha", prompt())), {
-          reason: "Unavailable",
-          charge: "uncharged"
-        })
+        yield* generate(actor, "alpha", prompt()).pipe(
+          expectFailure({ _tag: "AIError", reason: "Unavailable", charge: "uncharged" })
+        )
         assert.deepEqual(calls, ["down", "test", "down"])
 
         const outages = (yield* Budgets.usage(actor)).filter((row) => row.model === "down")
@@ -465,9 +468,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(inaccessible._tag === "AIError" && inaccessible.reason, "Denied")
 
         yield* install(4, 30000)
-        const rejected = yield* Effect.flip(run("classification"))
+        const rejected = yield* run("classification").pipe(expectFailure({ _tag: "AIError", reason: "Budget" }))
 
-        assert.strictEqual(rejected.reason, "Budget")
         assert.isDefined(rejected.constraint)
         assert.strictEqual(rejected.constraint.id, cap.id)
         assert.strictEqual(rejected.constraint.kind, "spend")
@@ -485,8 +487,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         yield* install(5, 0, start + 86400000)
 
-        assert.strictEqual((yield* Effect.flip(run("drafting"))).reason, "Unpriced")
-        assert.strictEqual((yield* Effect.flip(run("fast"))).reason, "Denied")
+        yield* run("drafting").pipe(expectFailure({ _tag: "AIError", reason: "Unpriced" }))
+        yield* run("fast").pipe(expectFailure({ _tag: "AIError", reason: "Denied" }))
         assert.strictEqual(calls.length, 4)
       }).pipe(Effect.provide([runtime, services]), Effect.ensuring(TestClock.setTime(start)))
     }))
@@ -522,9 +524,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
       yield* Effect.gen(function*() {
         const request = { key: randomUUID(), question: "Show unread mail" }
-        const denied = yield* Effect.flip(designWidget(actor, request))
-
-        assert.strictEqual(denied._tag, "AIError")
+        yield* designWidget(actor, request).pipe(expectFailure({ _tag: "AIError", reason: "Denied" }))
 
         yield* Models.configure(
           { ...actor, apps: ["system"] },
@@ -564,14 +564,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
           connection: id
         })
 
-        const denied = yield* Effect.flip(generate(actor, "alpha", { ...prompt(), privacy: "private" }))
-
-        assert.strictEqual(denied.reason, "Limited")
+        yield* generate(actor, "alpha", { ...prompt(), privacy: "private" }).pipe(
+          expectFailure({ _tag: "AIError", reason: "Limited" })
+        )
         assert.deepEqual(calls, ["busy"])
 
-        const alias = yield* Effect.flip(generate(actor, "alpha", prompt()))
-
-        assert.strictEqual(alias.reason, "Limited")
+        yield* generate(actor, "alpha", prompt()).pipe(expectFailure({ _tag: "AIError", reason: "Limited" }))
         assert.deepEqual(calls, ["busy", "busy"])
 
         const binding = {
@@ -621,11 +619,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.deepEqual(response.object, { count: 7 })
         assert.strictEqual(response.usage?.input, 6)
 
-        const malformed = yield* Effect.flip(
-          generate(actor, "alpha", { ...prompt(), mode: "structured", schema: { type: "string" } })
-        )
+        const malformed = yield* generate(actor, "alpha", {
+          ...prompt(),
+          mode: "structured",
+          schema: { type: "string" }
+        })
+          .pipe(expectFailure({ _tag: "AIError", reason: "Malformed" }))
 
-        assert.strictEqual(malformed.reason, "Malformed")
         assert.strictEqual(malformed.charge, "unresolved")
 
         const ledger = yield* Budgets.usage(actor)
@@ -672,7 +672,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         yield* Budgets.reconcile(actor, settlement)
 
         assert.strictEqual((yield* Budgets.usage(actor)).length, 2)
-        assert.isTrue(yield* Effect.isFailure(Budgets.reconcile(actor, { ...settlement, cost: 8 })))
+        yield* Budgets.reconcile(actor, { ...settlement, cost: 8 }).pipe(
+          expectFailure({ _tag: "AIError", reason: "Conflict" })
+        )
       }).pipe(Effect.provide([runtime, services]))
     }))
 
@@ -781,8 +783,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
       yield* Library.publish(owner, entry)
 
-      assert.isTrue(yield* Effect.isFailure(Library.publish(owner, entry)))
-      assert.isTrue(yield* Effect.isFailure(Library.snapshot(owner, "beta", "assistant", ["brief"])))
+      yield* Library.publish(owner, entry).pipe(expectFailure({ _tag: "IntegrationError", reason: "Conflict" }))
+      yield* Library.snapshot(owner, "beta", "assistant", ["brief"]).pipe(
+        expectFailure({ _tag: "IntegrationError", reason: "Missing" })
+      )
 
       const pinned = yield* Library.snapshot(owner, "alpha", "assistant", ["brief"], { profile: "local" })
 

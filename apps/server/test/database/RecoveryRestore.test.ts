@@ -20,6 +20,7 @@ import { sharing } from "@envoyos/sharing/Shares"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import * as Uploads from "@envoyos/storage/uploads/Uploads"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { signal } from "@envoyos/workflows/Approvals"
 import { begin, finish } from "@envoyos/workflows/Attempts"
 import * as Machines from "@envoyos/workflows/Machines"
@@ -193,19 +194,19 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         assert.deepStrictEqual(received, [sent.key])
         assert.strictEqual((yield* get(sent.id)).status, "running")
         assert.isTrue(yield* Effect.isSuccess(redeem))
-        assert.include(yield* Effect.flip(quarantine()), { reason: "NotIsolated" })
+        yield* quarantine().pipe(expectFailure({ _tag: "QuarantineError", reason: "NotIsolated" }))
 
         yield* admit(false)
-        assert.isTrue(yield* Effect.isFailure(admit(true)))
+        yield* admit(true).pipe(expectFailure({ _tag: "RecoveryError", reason: "Isolation" }))
 
         yield* db.execute(sql`set workspace.restored_from = 'prior-restore'`)
-        assert.isTrue(yield* Effect.isFailure(admit(false)))
+        yield* admit(false).pipe(expectFailure({ _tag: "RecoveryError", reason: "Isolation" }))
 
         yield* db.execute(sql`set workspace.isolated_restore = 'on'`)
         yield* db.insert(isolation).values({ id: "installation", phase: "sealed", point: randomUUID(), changed: now })
 
-        assert.isTrue(yield* Effect.isFailure(admit(false)))
-        assert.isTrue(yield* Effect.isFailure(admit(true)))
+        yield* admit(false).pipe(expectFailure({ _tag: "RecoveryError", reason: "Isolation" }))
+        yield* admit(true).pipe(expectFailure({ _tag: "RecoveryError", reason: "Isolation" }))
 
         const access = { app: "alpha", owner: account, principal: account, check: () => Effect.void }
         const transfer = yield* Uploads.start(access, {
@@ -233,8 +234,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         assert.isUndefined(yield* db.transaction((tx) => resolve(call(tx), cookie)))
         assert.isTrue((yield* db.select().from(workspaceGrants).where(eq(workspaceGrants.id, id)))[0]?.revoked)
         assert.isTrue((yield* db.select().from(guests).where(eq(guests.id, guest)))[0]?.disabled)
-        assert.isTrue(yield* Effect.isFailure(redeem))
-        assert.isTrue(yield* Effect.isFailure(reviewConnection(work.id)))
+        yield* redeem.pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* reviewConnection(work.id).pipe(expectFailure({ _tag: "QuarantineError", reason: "WrongPhase" }))
         assert.isFalse((yield* inspect()).ownerEnrolled)
 
         const [quarantined] = yield* db.select().from(owner)
@@ -244,15 +245,15 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         yield* db.update(isolation).set({ phase: "restored" })
 
         yield* admit(true)
-        assert.isTrue(yield* Effect.isFailure(admit(false)))
-        assert.isTrue(yield* Effect.isFailure(release(result.point, 4)))
+        yield* admit(false).pipe(expectFailure({ _tag: "RecoveryError", reason: "Isolation" }))
+        yield* release(result.point, 4).pipe(expectFailure({ _tag: "RecoveryError", reason: "Review" }))
 
         const restore = { mode: "restore", username: "restored", password: opaqueToken(), secret }
         const enroll = (input: unknown) => db.transaction((tx) => passwordAccess(call(tx), input))
-        assert.isTrue(yield* Effect.isFailure(enroll({ ...restore, secret: opaqueToken() })))
-        assert.isTrue(yield* Effect.isFailure(enroll({ ...restore, mode: "setup", workspaceName: "New" })))
+        yield* enroll({ ...restore, secret: opaqueToken() }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* enroll({ ...restore, mode: "setup", workspaceName: "New" }).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* enroll(restore)
-        assert.isTrue(yield* Effect.isFailure(enroll(restore)))
+        yield* enroll(restore).pipe(expectFailure({ _tag: "Unauthorized" }))
         const report = yield* inspect()
         assert.isTrue(report.ownerEnrolled)
 
@@ -264,12 +265,18 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         yield* reviewConnection(work.id)
         yield* Connections.discoverTargets(provider.owner, work.id, "project")
 
-        assert.isTrue(yield* Effect.isFailure(Connections.discoverTargets(provider.owner, personal.id, "project")))
+        yield* Connections.discoverTargets(provider.owner, personal.id, "project").pipe(
+          expectFailure({ _tag: "IntegrationError", reason: "Denied" })
+        )
 
         const held = yield* get(uncertain.id)
 
-        assert.isTrue(yield* Effect.isFailure(signal(held.id, account, held.generation, "absent")))
-        assert.isTrue(yield* Effect.isFailure(reconcile(sent.id, held.key, "accepted", "other receipt")))
+        yield* signal(held.id, account, held.generation, "absent").pipe(
+          expectFailure({ _tag: "JobError", reason: "Conflict" })
+        )
+        yield* reconcile(sent.id, held.key, "accepted", "other receipt").pipe(
+          expectFailure({ _tag: "QuarantineError", reason: "Conflict" })
+        )
 
         const receipt = randomUUID()
         const confirm = reconcile(sent.id, received[0], "accepted", receipt)
@@ -277,7 +284,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
 
         assert.strictEqual(decision.status, "completed")
         assert.deepStrictEqual(yield* confirm, decision)
-        assert.isTrue(yield* Effect.isFailure(reconcile(sent.id, sent.key, "absent", receipt)))
+        yield* reconcile(sent.id, sent.key, "absent", receipt).pipe(
+          expectFailure({ _tag: "QuarantineError", reason: "Conflict" })
+        )
 
         yield* finish(sent.id, sent.generation, { kind: "uncertain" }, apps)
         yield* reconcile(absent.id, absent.key, "absent", randomUUID())
@@ -308,17 +317,15 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         yield* release(result.point, (yield* inspect()).counts.workflows)
         const snapshot = sha256Hex(opaqueToken())
         const replacement = Redacted.make({ snapshot, username: "newowner", password: opaqueToken() })
-        assert.isTrue(yield* Effect.isFailure(replaceOwner(replacement)))
+        assert.strictEqual(yield* Effect.flip(replaceOwner(replacement)), "Wrong replacement cluster.")
         yield* db.execute(sql`select set_config('workspace.restored_from', ${snapshot}, false)`)
         yield* replaceOwner(replacement)
-        assert.isTrue(
-          yield* Effect.isFailure(enroll({ mode: "login", username: restore.username, password: restore.password }))
+        yield* enroll({ mode: "login", username: restore.username, password: restore.password }).pipe(
+          expectFailure({ _tag: "Unauthorized" })
         )
         yield* replaceOwner(replacement)
-        assert.isTrue(
-          yield* Effect.isFailure(
-            replaceOwner(Redacted.make({ ...Redacted.value(replacement), password: opaqueToken() }))
-          )
+        yield* replaceOwner(Redacted.make({ ...Redacted.value(replacement), password: opaqueToken() })).pipe(
+          expectFailure({ _tag: "Unauthorized" })
         )
       }).pipe(Effect.provideService(StorageProvider, storage), Effect.provide([backup, provider.services]))
     }))

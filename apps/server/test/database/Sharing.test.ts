@@ -6,6 +6,7 @@ import type { Actor } from "@envoyos/identity/Contract"
 import { sharing, suspendShares } from "@envoyos/sharing/index"
 import { expireShares } from "@envoyos/sharing/Retention"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http"
@@ -210,19 +211,21 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const open = (fragment: string) => recipient("redeem", { fragment }).pipe(Effect.flatMap(redeemed))
         const expiresAt = now + 60000
         tamper = true
-        yield* Effect.flip(publish({ expiresAt }))
+        yield* publish({ expiresAt }).pipe(expectFailure({ _tag: "Unauthorized" }))
         tamper = false
-        yield* Effect.flip(publish({ expiresAt }, view("Wrong").revision))
-        yield* Effect.flip(publish({ expiresAt, actions: ["comment"] }))
+        yield* publish({ expiresAt }, view("Wrong").revision).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* publish({ expiresAt, actions: ["comment"] }).pipe(expectFailure({ _tag: "Unauthorized" }))
         const pinned = yield* publish({ expiresAt })
         const live = yield* publish({ expiresAt, live: true, actions: ["preview", "comment"] })
         const fixed = yield* open(pinned.token)
         const viewer = yield* open(live.token)
         const read = { ...fixed, action: "preview" }
         assert.deepStrictEqual(yield* recipient("access", read), first)
-        yield* Effect.flip(recipient("access", { ...fixed, action: "download" }))
-        yield* Effect.flip(recipient("access", read, []))
-        yield* Effect.flip(recipient("access", read, [{ ...app, revision: app.revision + 1 }]))
+        yield* recipient("access", { ...fixed, action: "download" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* recipient("access", read, []).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* recipient("access", read, [{ ...app, revision: app.revision + 1 }]).pipe(
+          expectFailure({ _tag: "Unauthorized" })
+        )
         const comment = { ...viewer, action: "comment", content: "Review", revision: first.revision }
         yield* recipient("access", comment)
         assert.containsSubset(yield* manage({ action: "list", id }), [{ id: live.id, comments: ["Review"] }])
@@ -232,42 +235,44 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const tagged = yield* Effect.promise(() => image.clone().withMetadata().toBuffer())
         for (const invalid of ["/9j/AA==", "/9j/AP/Z", tagged.toString("base64")]) {
           current = view(first.content, [invalid])
-          yield* Effect.flip(publish({ expiresAt }, current.revision))
+          yield* publish({ expiresAt }, current.revision).pipe(expectFailure({ _tag: "Unauthorized" }))
         }
 
         // A preview changes the reviewed revision even when the text stays the same.
         const jpeg = yield* Effect.promise(() => image.toBuffer())
         const illustrated = view(first.content, [jpeg.toString("base64")])
         current = { ...illustrated, revision: first.revision }
-        yield* Effect.flip(publish({ expiresAt }))
+        yield* publish({ expiresAt }).pipe(expectFailure({ _tag: "Unauthorized" }))
 
         current = illustrated
-        yield* Effect.flip(recipient("access", comment))
+        yield* recipient("access", comment).pipe(expectFailure({ _tag: "Unauthorized" }))
         assert.deepStrictEqual(yield* recipient("access", { ...viewer, action: "preview" }), illustrated)
         const copy = yield* open((yield* publish({ expiresAt }, illustrated.revision)).token)
 
         current = view("Updated")
         assert.deepStrictEqual(yield* recipient("access", { ...copy, action: "preview" }), illustrated)
-        yield* Effect.flip(recipient("access", { ...copy, action: "download" }))
-        yield* Effect.flip(recipient("access", comment))
+        yield* recipient("access", { ...copy, action: "download" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* recipient("access", comment).pipe(expectFailure({ _tag: "Unauthorized" }))
         assert.deepStrictEqual(yield* recipient("access", read), first)
         assert.deepStrictEqual(yield* recipient("access", { ...viewer, action: "preview" }), current)
         assert.deepStrictEqual(yield* recipient("access", { ...viewer, check: true }), {
           valid: true,
           revision: current.revision
         })
-        yield* Effect.flip(manage({ action: "revoke", id: randomUUID(), shareId: live.id }))
+        yield* manage({ action: "revoke", id: randomUUID(), shareId: live.id }).pipe(
+          expectFailure({ _tag: "Unauthorized" })
+        )
         yield* manage({ action: "revoke", id, shareId: live.id })
-        yield* Effect.flip(recipient("access", { ...viewer, check: true }))
+        yield* recipient("access", { ...viewer, check: true }).pipe(expectFailure({ _tag: "Unauthorized" }))
         const incompatible = yield* publish({ expiresAt }, current.revision)
         const oldReader = yield* open(incompatible.token)
         yield* db.update(shares).set({ version: "unsupported" }).where(eq(shares.id, incompatible.id))
-        yield* Effect.flip(recipient("access", { ...oldReader, check: true }))
-        yield* Effect.flip(open(incompatible.token))
+        yield* recipient("access", { ...oldReader, check: true }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* open(incompatible.token).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* manage({ action: "revoke", id, shareId: incompatible.id })
         current = undefined
-        yield* Effect.flip(recipient("access", read))
-        yield* Effect.flip(open(pinned.token))
+        yield* recipient("access", read).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* open(pinned.token).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* db.update(shares).set({ expiresAt: now }).where(eq(shares.id, pinned.id))
         yield* expireShares
         const [expired] = yield* db.select().from(shares).where(eq(shares.id, pinned.id))

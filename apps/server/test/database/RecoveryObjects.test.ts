@@ -14,6 +14,7 @@ import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
 import { mutate } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { complete, sign, start } from "@envoyos/storage/uploads/Uploads"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { eq, sql } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect"
 import { HttpBody, HttpClient } from "effect/http"
@@ -64,12 +65,14 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
           BEGIN RAISE EXCEPTION 'Interrupted commit'; END $$`)
         yield* db.execute(sql`CREATE CONSTRAINT TRIGGER interrupted AFTER UPDATE ON recovery.points
           DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION recovery.abort_publication()`)
-        assert.isTrue(yield* Effect.isFailure(finish(id, evidence)))
+        yield* finish(id, evidence).pipe(expectFailure({ _tag: "SqlError" }))
         yield* db.execute(sql`DROP TRIGGER interrupted ON recovery.points`)
         yield* db.execute(sql`DROP FUNCTION recovery.abort_publication()`)
         assert.strictEqual((yield* db.select().from(points).where(eq(points.id, id)))[0].state, "Pending")
         const published = yield* Repository.read(id)
-        assert.isTrue(yield* Effect.isFailure(finish(id, { ...evidence, lsn: "0/3" })))
+        yield* finish(id, { ...evidence, lsn: "0/3" }).pipe(
+          expectFailure({ _tag: "RecoveryError", reason: "Conflict" })
+        )
         yield* fs.remove(root + "/sign")
         assert.deepStrictEqual(yield* finish(id, evidence), published)
         assert.deepStrictEqual(yield* finish(id, evidence), published)
@@ -89,7 +92,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
         assert.strictEqual(report.backup_drill_healthy, 1)
         assert.strictEqual(report.backup_drill_duration_ms, 1500)
         yield* fs.writeFileString(root + "/" + id + ".json", "{}")
-        assert.isTrue(yield* Effect.isFailure(finish(id, evidence)))
+        yield* finish(id, evidence).pipe(expectFailure({ _tag: "RecoveryError", reason: "Signature" }))
       }).pipe(Effect.provide(Layer.fresh(backup)), Effect.provide([settings, runtime]))
     }).pipe(Effect.provide(NodeServices.layer)))
 
@@ -154,9 +157,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
             })
           )
 
-          const failure = yield* Effect.flip(interrupted)
-
-          assert.strictEqual(failure._tag, "ProviderError")
+          yield* interrupted.pipe(expectFailure({ _tag: "ProviderError", reason: "Denied" }))
 
           const saved = yield* checkpoint(Effect.fnUntraced(function*(snapshot) {
             assert.isTrue(Schema.is(inventory)(snapshot))
@@ -196,10 +197,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
 
           yield* provider.remove("archive", key)
 
-          const error = yield* Effect.flip(transfer(saved, "archive", "verify"))
+          const error = yield* transfer(saved, "archive", "verify").pipe(
+            expectFailure({ _tag: "InventoryError", reason: "Missing" })
+          )
 
-          assert.strictEqual(error._tag, "InventoryError")
-          if (error._tag === "InventoryError") assert.deepStrictEqual(error.ids, [original.id])
+          assert.deepStrictEqual(error.ids, [original.id])
         }).pipe(Effect.provide([runtime, NodeHttpClient.layerNodeHttp]))
       }),
     30000
@@ -247,9 +249,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
           assert.strictEqual((yield* tide.get(key)).body[bytes.length - 1], 77)
 
           yield* tide.put(key, new Uint8Array([0]), "image/png")
-          const conflict = yield* Effect.flip(transfer(snapshot, "recovery", "restore"))
+          yield* transfer(snapshot, "recovery", "restore").pipe(
+            expectFailure({ _tag: "InventoryError", reason: "Integrity" })
+          )
 
-          assert.strictEqual(conflict.reason, "Integrity")
           assert.strictEqual((yield* tide.head(key)).bytes, 1)
         }).pipe(Effect.provide(storage))
       }).pipe(Effect.provide(NodeServices.layer)),

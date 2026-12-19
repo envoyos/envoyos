@@ -21,6 +21,7 @@ import type { Command } from "@envoyos/sdk/Jobs"
 import { readPhoto } from "@envoyos/telegram/Photo"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { verifyBot } from "@envoyos/telegram/Verification"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
@@ -423,7 +424,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
           choices: [{ label: "Save", key: "opaque.action" }, { label: "Later", key: "opaque.later" }]
         }
       }
-      assert.strictEqual((yield* Effect.flip(notify(account, journal, "review", response)))._tag, "ServiceError")
+      yield* notify(account, journal, "review", response).pipe(
+        expectFailure({ _tag: "ServiceError", reason: "Denied" })
+      )
       yield* db.transaction((tx) => save(tx, account, {
         app: "*",
         category: "*",
@@ -445,7 +448,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       const later = reply.reply_markup.inline_keyboard[1][0].callback_data.split("\u001f")[1]
 
       assert.strictEqual(yield* route({ ...message, text: "", token: later, raw: { update_id: 10 } }), "expired")
-      assert.isTrue(yield* Effect.isFailure(notify(account, tasks, "review", { ...alert, platform: true })))
+      const platform = yield* notify(account, tasks, "review", { ...alert, platform: true }).pipe(
+        expectFailure({ _tag: "SchemaError" })
+      )
+      assert.include(platform.message, "[\"platform\"]")
 
       const revoked = yield* notify(account, tasks, "review", { ...alert, dedupe: "revoked" })
       yield* db.update(installations).set({ grants: ["jobs.run"] }).where(eq(installations.id, tasks.id))
@@ -538,7 +544,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         }
         assert.strictEqual(yield* poll(request), true)
         yield* Pairing.unlink(account)
-        yield* Effect.flip(poll(request))
+        yield* poll(request).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
       }).pipe(
         Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEGRAM_BOT_TOKEN: "333:test" }))])
       )
@@ -609,7 +615,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         if (!("invitation" in result) || !result.invitation) return yield* Effect.die("Missing enrollment token")
 
         assert.isTrue(yield* db.transaction((tx) => invitationValid(call(tx), sha256Base64Url(result.invitation))))
-        assert.isTrue(yield* Effect.isFailure(verify(proof(mail[3]))))
+        yield* verify(proof(mail[3])).pipe(expectFailure({ _tag: "Unauthorized" }))
 
         yield* db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: invitation.id }))
 
@@ -620,7 +626,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
 
         yield* db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: revoked.id }))
 
-        assert.isTrue(yield* Effect.isFailure(db.transaction((tx) => verifyInvite(call(tx), { link: revokedLink }))))
+        yield* db.transaction((tx) => verifyInvite(call(tx), { link: revokedLink })).pipe(
+          expectFailure({ _tag: "Unauthorized" })
+        )
         assert.lengthOf(mail, 5)
 
         yield* TestClock.setTime(now + 3600000)

@@ -1,5 +1,5 @@
 /**
- * Exercise an installed release before the restored cluster leaves isolation.
+ * Exercise every installed release before the restored cluster leaves isolation.
  * @stability unstable
  * @since 0.0.1
  */
@@ -133,9 +133,10 @@ export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, s
   )
   const [point, rows] = result.split("\n")
   if (point !== snapshot) return yield* Effect.fail("Expected the selected isolated recovery point.")
-  for (const row of yield* Schema.decodeUnknownEffect(registrations)(rows)) {
+
+  const verifyOne = Effect.fnUntraced(function*(row: typeof registrations.Type[number]) {
     const current = yield* active(directory + "/" + row.id)
-    if (!current) continue
+    if (!current) return
     const { dir, app } = current
     const { release, digest, publisher } = yield* readSigned(dir + "/release.json")
     if (
@@ -145,6 +146,9 @@ export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, s
     ) {
       return yield* Effect.fail("Application release mismatch. Restore the matching kit.")
     }
-    return yield* (app.static ? staticProbe(app.image) : probe(postgres, dir, app, network))
-  }
+    yield* (app.static ? staticProbe(app.image) : probe(postgres, dir, app, network))
+  })
+
+  // Sequential, because the probes share the restored cluster's connection budget.
+  yield* Effect.forEach(yield* Schema.decodeUnknownEffect(registrations)(rows), verifyOne, { discard: true })
 })

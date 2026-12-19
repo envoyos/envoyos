@@ -1,11 +1,15 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Effect, FileSystem, Path } from "effect"
+import { Effect, FileSystem, Layer, Path } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
+import { generateKeyPairSync, randomUUID } from "node:crypto"
 import process from "node:process"
 
+import { signRelease } from "../host/AppRelease.ts"
 import type { State } from "../host/Installation.ts"
+import { verifyRecoveredApp } from "../host/RecoveredApp.ts"
 import { snapshot } from "../host/Recovery.ts"
 import type { Runtime } from "../host/Runtime.ts"
 
@@ -72,4 +76,101 @@ it.effect("removes partial backups older than an hour and keeps a recent one", (
       "cluster.tar",
       "state.json"
     ])
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+
+// Route every docker call to a script that answers like an isolated recovered cluster.
+const fakeDocker = (script: string) =>
+  Layer.effect(
+    ChildProcessSpawner.ChildProcessSpawner,
+    Effect.gen(function*() {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+
+      return ChildProcessSpawner.make((command) =>
+        spawner.spawn(
+          command._tag === "StandardCommand" && command.command === "docker"
+            ? ChildProcess.make(script, command.args, command.options)
+            : command
+        )
+      )
+    })
+  ).pipe(Layer.provideMerge(NodeServices.layer))
+
+it.effect("checks the release of every active app, not only the first", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const project = "os-0123456789abcdef"
+    const recovered = "c".repeat(64)
+    const key = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }).toString()
+
+    yield* installation
+
+    const install = Effect.fnUntraced(function*(slug: string) {
+      const id = randomUUID()
+      const image = "ghcr.io/author/" + slug + "@sha256:" + "f".repeat(64)
+      const manifest = {
+        format: 1,
+        id: slug,
+        profile: "static",
+        name: slug,
+        description: "Test utility",
+        version: "1.0.0",
+        surfaces: ["web"],
+        capabilities: { required: [], optional: [] }
+      } as const
+      const { signed, digest, publisher } = yield* signRelease(manifest, image, 1, 1, key)
+      const dir = path.join("state/managed/state/applications", project, id, digest)
+
+      yield* fs.makeDirectory(dir, { recursive: true })
+      yield* fs.writeFileString(path.join(dir, "..", "active"), digest)
+      yield* fs.writeFileString(path.join(dir, "release.json"), JSON.stringify(signed))
+      yield* fs.writeFileString(
+        path.join(dir, "deployment.json"),
+        JSON.stringify({
+          id,
+          project,
+          slug,
+          version: "1.0.0",
+          origin: "https://" + slug + ".example.test",
+          issuer: "https://api.example.test",
+          image,
+          manual: false,
+          static: true,
+          port: 4100
+        })
+      )
+
+      return { id, digest, publisher }
+    })
+    const first = yield* install("clock")
+    const second = yield* install("timer")
+
+    yield* fs.writeFileString(
+      "docker",
+      [
+        "#!/bin/sh",
+        "case \"$1\" in",
+        "  network) echo true ;;",
+        "  ps) echo 0123456789ab ;;",
+        "  exec) cat >/dev/null; cat \"$(dirname \"$0\")/query\" ;;",
+        "  create) echo probe ;;",
+        "  cp) printf '<!doctype html><title>Tool</title>' >\"$3/index.html\"; echo cp >>\"$(dirname \"$0\")/probes\" ;;",
+        "  rm) ;;",
+        "  *) exit 1 ;;",
+        "esac",
+        ""
+      ].join("\n"),
+      { mode: 0o755 }
+    )
+    const verify = Effect.fnUntraced(function*(rows: Array<{ id: string; digest: string; publisher: string }>) {
+      yield* fs.writeFileString("query", recovered + "\n" + JSON.stringify(rows) + "\n")
+      yield* verifyRecoveredApp(project, recovered)
+    }, Effect.provide(fakeDocker(path.resolve("docker"))))
+
+    yield* verify([first, second])
+    assert.strictEqual(yield* fs.readFileString("probes"), "cp\ncp\n")
+
+    yield* verify([first, { ...second, digest: "0".repeat(64) }]).pipe(
+      expectFailure("Application release mismatch. Restore the matching kit.")
+    )
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

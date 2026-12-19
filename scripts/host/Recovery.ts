@@ -44,10 +44,12 @@ export const capacity = Effect.fnUntraced(function*(db: Runtime) {
   )
 })
 
-const archive = Effect.fnUntraced(function*(db: Runtime, id: string, restore: boolean) {
-  if (!/^\d{13}-[a-f0-9]{8}$/.test(id)) return yield* Effect.fail("Invalid backup identifier.")
+const archive = Effect.fnUntraced(function*(db: Runtime, directory: string, restore: boolean) {
+  if (!/^(\d{13}-[a-f0-9]{8}|\.\d{13}-[a-f0-9]{8}\.partial)$/.test(directory)) {
+    return yield* Effect.fail("Invalid backup identifier.")
+  }
   const path = yield* Path.Path
-  const mount = path.resolve("backups", id)
+  const mount = path.resolve("backups", directory)
   // The same pinned PostgreSQL image supplies tar, sha256sum and the correct numeric database owner.
   yield* db.compose(
     "run",
@@ -69,10 +71,27 @@ const archive = Effect.fnUntraced(function*(db: Runtime, id: string, restore: bo
 /** @internal */
 export const snapshot = Effect.fnUntraced(function*(db: Runtime, state: State, keep?: string) {
   const fs = yield* FileSystem.FileSystem
-  const id = String(yield* Clock.currentTimeMillis) + "-" + randomBytes(4).toString("hex")
-  yield* fs.makeDirectory("backups/" + id, { mode: 0o700 })
-  yield* archive(db, id, false)
-  yield* write("backups/" + id + "/state.json", state)
+  const now = yield* Clock.currentTimeMillis
+
+  // A killed run leaves its partial folder behind. The age check spares a folder another run may still be writing.
+  for (const name of yield* fs.readDirectory("backups")) {
+    const started = /^\.(\d{13})-[a-f0-9]{8}\.partial$/.exec(name)?.[1]
+    if (started && now - Number(started) > 3600000) {
+      yield* fs.remove("backups/" + name, { recursive: true, force: true })
+    }
+  }
+
+  const id = String(now) + "-" + randomBytes(4).toString("hex")
+  const partial = "." + id + ".partial"
+
+  // Retention only recognizes complete folders, so build under a name it ignores and remove it on failure.
+  yield* fs.makeDirectory("backups/" + partial, { mode: 0o700 })
+  yield* Effect.gen(function*() {
+    yield* archive(db, partial, false)
+    yield* write("backups/" + partial + "/state.json", state)
+    yield* fs.rename("backups/" + partial, "backups/" + id)
+  }).pipe(Effect.onError(() => fs.remove("backups/" + partial, { recursive: true, force: true }).pipe(Effect.orDie)))
+
   // A verified cold archive is the rollback path. Keep its predecessor within the local budget.
   let retained = Number((yield* fs.stat("backups/" + id + "/cluster.tar")).size)
   let copies = 1

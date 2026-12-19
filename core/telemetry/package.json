@@ -21,6 +21,7 @@
     "@envoyos/mcp": "workspace:*",
     "@envoyos/notifications": "workspace:*",
     "@envoyos/protocol": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
     "@envoyos/storage": "workspace:*",
     "@envoyos/workflows": "workspace:*",
     "@types/node": "catalog:",

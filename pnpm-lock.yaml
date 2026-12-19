@@ -1234,6 +1234,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/storage':
         specifier: workspace:*
         version: link:../storage

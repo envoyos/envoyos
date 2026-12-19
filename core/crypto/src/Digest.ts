@@ -21,3 +21,14 @@ export function sha256Hex(input: string | Uint8Array) {
 export function sha256Base64Url(input: string | Uint8Array) {
   return createHash("sha256").update(input).digest("base64url")
 }
+
+/**
+ * Padded standard base64 SHA-256, the encoding Content-Security-Policy hash sources require.
+ *
+ * @category encoding
+ * @stability unstable
+ * @since 0.0.1
+ */
+export function sha256Base64(input: string | Uint8Array) {
+  return createHash("sha256").update(input).digest("base64")
+}

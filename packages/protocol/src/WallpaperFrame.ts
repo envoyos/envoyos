@@ -4,7 +4,16 @@
  * @stability unstable
  * @since 0.0.1
  */
-const policy = [
+
+/**
+ * Content-Security-Policy for the frame document and the player inside it. Package code may run inline
+ * and from blob URLs, and may reach nothing outside the frame. The edge adds `frame-ancestors`.
+ *
+ * @stability unstable
+ * @category Wallpaper
+ * @since 0.0.1
+ */
+export const framePolicy: string = [
   "default-src 'none'",
   "script-src 'unsafe-inline' blob:",
   "frame-src 'none'",
@@ -19,7 +28,7 @@ const policy = [
 ].join("; ")
 
 const shell = `<!doctype html><html><head>
-<meta http-equiv="Content-Security-Policy" content="${policy}">
+<meta http-equiv="Content-Security-Policy" content="${framePolicy}">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <style>html,body{height:100%;width:100%;margin:0;overflow:hidden;background:transparent}</style>

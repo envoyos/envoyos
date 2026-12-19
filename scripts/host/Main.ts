@@ -16,7 +16,7 @@ import { authorCommands } from "./AppRelease.ts"
 import { readKit, streamKit } from "./BrowserKit.ts"
 import { example } from "./Configuration.ts"
 import { resumeCore } from "./CoreRelease.ts"
-import { exclusive } from "./HostLock.ts"
+import { exclusive, unlock } from "./HostLock.ts"
 import { initializeCommand } from "./Init.ts"
 import { installation } from "./Installation.ts"
 import { type Action, operate, tick } from "./Lifecycle.ts"
@@ -243,7 +243,18 @@ export const hostCommands = [
   simple("backup", "Create a cold PostgreSQL backup"),
   restore.pipe(Command.withDescription("Restore a backup into a new database volume")),
   simple("rollback", "Return to the previous schema-compatible release"),
-  service.pipe(Command.withDescription("Process Console requests and monitor the update channel"))
+  service.pipe(Command.withDescription("Process Console requests and monitor the update channel")),
+  Command.make(
+    "unlock",
+    { force: Flag.Boolean("force").pipe(Flag.withDefault(false)) },
+    Effect.fnUntraced(function*({ force }) {
+      if (!force) {
+        return yield* Effect.fail("Check that no other envoyos command is running on this host, then pass --force.")
+      }
+
+      yield* unlock
+    })
+  ).pipe(Command.withDescription("Remove a host lock that a crashed command left behind"))
 ] as const
 
 const target = {

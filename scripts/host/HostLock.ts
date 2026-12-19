@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect, FileSystem } from "effect"
+import { Console, Effect, FileSystem } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { randomUUID } from "node:crypto"
 
@@ -77,3 +77,17 @@ export const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped
 
   return yield* job
 }))
+
+/**
+ * Remove the host lock without checking its owner, after printing what it held. For locks the owner check cannot
+ * decide, such as one with unexpected entries. The caller confirms no other host command is running.
+ * @internal
+ */
+export const unlock = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists(lock))) return yield* Console.log("No host lock.")
+
+  const entries = yield* fs.readDirectory(lock)
+  yield* Console.log("Removing the host lock. It held:", entries.length ? entries.join(", ") : "nothing")
+  yield* fs.remove(lock, { recursive: true })
+})

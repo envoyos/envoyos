@@ -69,9 +69,9 @@
   --color-accent-700: #4349a5;
   --color-accent-800: #32377c;
   --color-accent-fg: #ffffff;
-  /* Accent fills that carry white text (buttons, chips). */
-  --color-accent-solid: lch(53% 52.26 286.91);
-  --color-accent-solid-hover: lch(47% 50.26 286.91);
+  /* Accent fills that carry white text (buttons, chips). Both keep white labels above 4.5:1 (5.25 and 6.30). */
+  --color-accent-solid: lch(45% 54 287);
+  --color-accent-solid-hover: lch(40% 55 287);
 
   --color-valid: #34c759;
   --color-valid-fg: #166a2e;

@@ -60,7 +60,8 @@
   --color-accent-800: #dee0ff;
   --color-accent-fg: #10111a;
   --color-accent-solid: lch(47.918% 59.303 288.421);
-  --color-accent-solid-hover: lch(52.418% 61.103 288.421);
+  /* Hover darkens: a lighter fill at this hue drops the label under 4.5:1. */
+  --color-accent-solid-hover: lch(43% 59.303 288.421);
 
   --color-valid: #32d15f;
   --color-valid-fg: #c2e4c3;

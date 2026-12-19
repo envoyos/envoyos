@@ -81,7 +81,7 @@ function DateCard({ small }: { small: boolean }) {
           {day}
         </span>
         <span className="min-w-0 text-xs">
-          <span className="block truncate font-semibold text-accent">
+          <span className="block truncate font-semibold text-accent-700">
             {now.toLocaleDateString(locale, { ...zone, weekday: "long" })}
           </span>
           <span className="block truncate text-fg-muted">

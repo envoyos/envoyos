@@ -225,9 +225,12 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   await form.getByRole("button", { name: "Restore defaults" }).click()
   await expect(operator.getByRole("heading", { name: "All categories for all applications" }))
     .toHaveCount(0)
+
   await operator.goto(home)
-  await operator.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Activity" }).click()
-  await expect(operator.getByRole("region", { name: "Activity" })).toBeVisible()
+  const widgets = operator.getByRole("region", { name: "Widgets" })
+  await expect(widgets.getByText("Unread", { exact: true })).toBeVisible()
+  await expect(widgets.getByText("Approvals", { exact: true })).toBeVisible()
+  await expect(widgets.getByText("Recent runs", { exact: true })).toBeVisible()
   await operator.close()
 
   const pair = await command("pair", { kind: "device", app: "alpha", label: "Reader", actions: ["read"], resource: id })

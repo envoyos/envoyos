@@ -379,17 +379,29 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   const requests: Array<string> = []
 
   page.on("request", (request) => {
-    if (request.method() !== "GET" || request.url().includes("/identity/")) requests.push(request.url())
+    const url = request.url()
+    if (request.method() !== "GET" || url.startsWith(origins.api + "/") || url.includes("/identity/")) {
+      requests.push(url)
+    }
   })
 
-  const auth = origins.api.replace("api.", "")
+  const widgets = page.getByRole("region", { name: "Widgets" })
+  const journal = page.getByRole("navigation", { name: "Dock" }).getByRole("link", { name: "Journal" })
 
   await page.goto(home + "/?preview=empty")
-  await expect(page.getByRole("link", { name: /No apps installed/ })).toBeVisible()
+  await expect(widgets).toContainText(/Unread\s*0\s*Approvals\s*0\s*Recent runs\s*0\b/, { useInnerText: true })
+  await expect(journal).toHaveCount(0)
+
   await page.goto(home + "/?preview=offline")
-  await page.getByRole("button", { name: "Retry" }).click()
-  await expect(page.getByRole("region", { name: "Activity" })).toBeVisible()
-  await page.goto(auth + "/auth?preview")
+  await expect(widgets.getByRole("button", { name: "Open Calendar" })).toBeVisible()
+  await expect(widgets.getByText("Unread")).toHaveCount(0)
+
+  await page.keyboard.press("Control+.")
+  await page.getByRole("link", { name: "Workspace" }).click()
+  await expect(journal).toBeVisible()
+  await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent runs\s*1\b/, { useInnerText: true })
+
+  await page.goto(home + "/auth?preview")
   await expect(page.getByText("Manage owner access")).toBeHidden()
   await expect(page.getByRole("radiogroup", { name: "Theme" })).toHaveCount(0)
   await expect(page.locator("#welcome [name=username]")).toBeVisible()
@@ -399,12 +411,12 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   await page.keyboard.press("Control+.")
   await page.getByRole("link", { name: "Recovery codes" }).click()
   await expect(page.locator("#codes")).not.toBeEmpty()
-  await page.goto(auth + "/auth")
+  await page.goto(home + "/auth")
   await expect(page.locator("#codes")).not.toBeEmpty()
   await page.route("**/public/owner.json", (route) => route.fulfill({
     json: { setup: "complete", name: null, image: null }
   }))
-  await page.goto(auth + "/auth?preview=off")
+  await page.goto(home + "/auth?preview=off")
   await expect(page.locator("#login")).toBeVisible()
   await expect(page.getByRole("button", { name: "Preview controls" })).toHaveCount(0)
 

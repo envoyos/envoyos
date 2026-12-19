@@ -66,6 +66,7 @@ export function brandingKeys(): ReadonlyArray<string> {
     "HOME_DEFAULT_APP",
     ...Object.keys(browserSettings),
     "OS_DEVELOPER_TOOLS",
+    "OS_PASSKEYS",
     "AUTH_PASSKEY_NAME",
     ...["os", ...Object.keys(builtins)].flatMap((id) => fields.map((field) => prefix(id) + "_" + field)),
     ...Object.keys(builtins).map((id) => prefix(id) + "_TITLE")
@@ -132,6 +133,8 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
   if (contact && !/^[\w.+-]+@[a-z0-9.-]+$/i.test(contact)) throw new Error("Invalid OS_CONTACT_EMAIL")
   const dev = text("OS_DEVELOPER_TOOLS") ?? "false"
   if (!["true", "false"].includes(dev)) throw new Error("Invalid OS_DEVELOPER_TOOLS")
+  const passkeys = text("OS_PASSKEYS") ?? "on"
+  if (passkeys !== "on" && passkeys !== "off") throw new Error("Invalid OS_PASSKEYS")
   const defaultApp = text("HOME_DEFAULT_APP")
   if (defaultApp && defaultApp !== "console") Schema.decodeUnknownSync(applicationId)(defaultApp)
   const defaults: Record<string, unknown> = {}
@@ -187,6 +190,7 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
     ...(Object.keys(defaults).length ? { defaults: Schema.decodeUnknownSync(BrowserDefaults)(defaults) } : {}),
     customName: Boolean(text("OS_NAME")),
     developerTools: dev === "true",
+    passkeys: passkeys === "on",
     docs: url("OS_DOCUMENTATION_URL"),
     support: url("OS_SUPPORT_URL"),
     privacy: url("OS_PRIVACY_URL"),

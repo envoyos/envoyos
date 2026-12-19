@@ -84,7 +84,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
 
       const add = { mode: "add" }
       yield* command("begin", add).pipe(expectFailure({ _tag: "Unauthorized" }))
-      yield* command("begin", add, login, "https://workspace.localhost").pipe(expectFailure({ _tag: "Unauthorized" }))
       const first = yield* command("begin", add, login).pipe(Effect.flatMap(challenge))
       yield* command("finish", enrollment(0, first.result.challenge, origin), login)
       assert.lengthOf(yield* db.select().from(credentials), 1)
@@ -152,6 +151,21 @@ layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Ide
         assert.strictEqual(saturated.headers["retry-after"], "1")
         assert.deepStrictEqual(yield* saturated.json, { _tag: "Unavailable" })
         assert.lengthOf(yield* denials, before)
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("refuses passkey ceremonies when the installation turns passkeys off", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const on = yield* identityCommands()
+      const off = yield* identityCommands({ OS_PASSKEYS: "off" })
+
+      yield* Effect.gen(function*() {
+        yield* enrollOwner(on)
+
+        assert.strictEqual((yield* on("begin", { mode: "login" })).status, 200)
+        assert.strictEqual((yield* off("begin", { mode: "login" })).status, 401)
+        assert.strictEqual((yield* off("finish", { challenge: "unused", credential: {} })).status, 401)
       }).pipe(Effect.provide(runtime))
     }))
 

@@ -124,6 +124,12 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
   assert.include(manifest.icons[0].src, "/public/branding/logo.png")
 })
 
+it("reads passkey availability from installation settings", () => {
+  assert.isTrue(resolveBranding({}).passkeys)
+  assert.isFalse(resolveBranding({ OS_PASSKEYS: "off" }).passkeys)
+  assert.throws(() => resolveBranding({ OS_PASSKEYS: "false" }), "Invalid OS_PASSKEYS")
+})
+
 it.effect("delivers validated display defaults through the public installation document", () =>
   Effect.gen(function*() {
     assert.isUndefined(resolveBranding({}).defaults)

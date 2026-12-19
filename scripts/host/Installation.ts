@@ -86,7 +86,10 @@ export const initialize = Effect.fnUntraced(
     }
     if (httpsApps && !/^[a-z0-9,-]+$/.test(httpsApps)) return yield* Effect.fail("Invalid app labels.")
     const environment = initialEnvironment(config, name) + (homeSubdomain ? "OS_HOME_SUBDOMAIN=home\n" : "") +
-      (https ? "OS_HTTPS=managed\n" : "") + (httpsApps ? "OS_HTTPS_APPS=" + httpsApps + "\n" : "") +
+      (https ? "OS_HTTPS=managed\n" : "") +
+      // The private installer address has no stable relying party, so passkeys stay off there.
+      (config.domain === "workspace.localhost" ? "OS_PASSKEYS=off\n" : "") +
+      (httpsApps ? "OS_HTTPS_APPS=" + httpsApps + "\n" : "") +
       (protectedSetup ? "OWNER_SETUP_MODE=protected\n" : "") +
       "OS_ROUTING=" + (routing ?? "explicit") + "\n" +
       (storage ? Redacted.value(storage) : "") + (backup ? Redacted.value(backup) : "")

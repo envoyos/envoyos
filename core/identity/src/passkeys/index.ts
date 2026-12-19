@@ -149,7 +149,6 @@ const finish = Effect.fnUntraced(
  */
 export const passkeys = Effect.fn("Passkeys.command")(
   function*(call: Call, op: string, input: unknown, expect?: Actor["kind"]) {
-    if (op !== "codes" && call.origin === "https://workspace.localhost") return yield* denied
     if (op === "begin") return yield* begin(call, input, expect)
     if (op !== "finish" && op !== "codes") return yield* denied
 

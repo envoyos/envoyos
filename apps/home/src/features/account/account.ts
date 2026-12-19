@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { post } from "@envoyos/protocol/Consent"
-import { origins } from "@envoyos/react/Branding"
+import { installation, origins } from "@envoyos/react/Branding"
 import { Effect, Fiber, Schema } from "effect"
 
 import { renewOnReturn } from "../../lib/homeGrant.ts"
@@ -34,7 +34,7 @@ export function bindAccount(
   if (setupProof) {
     field.closest("label")!.hidden = true
   }
-  const passkeys = location.hostname !== "workspace.localhost" &&
+  const passkeys = installation?.passkeys !== false &&
     typeof window.PublicKeyCredential?.parseCreationOptionsFromJSON === "function" &&
     typeof window.PublicKeyCredential?.parseRequestOptionsFromJSON === "function" &&
     typeof navigator.credentials?.create === "function" && typeof navigator.credentials.get === "function"

@@ -193,8 +193,16 @@ export const providerConfig = ConfigProvider.layer(Effect.gen(function*() {
   const active = path && (yield* fs.exists(path)) ?
     yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Address))(yield* fs.readFileString(path)) :
     undefined
+  const installed = yield* Config.option(Config.String("DOMAIN"))
+  // The installer turns passkeys off on its private address. A move to another address restores the default.
+  const moved = active !== undefined && Option.isSome(installed) && active.domain !== installed.value
   const routing = active
-    ? { DOMAIN: active.domain, OS_DOMAIN: active.domain, OS_HOME_SUBDOMAIN: active.subdomain ? "home" : "" }
+    ? {
+      DOMAIN: active.domain,
+      OS_DOMAIN: active.domain,
+      OS_HOME_SUBDOMAIN: active.subdomain ? "home" : "",
+      ...(moved ? { OS_PASSKEYS: "on" } : {})
+    }
     : {}
   const budgets = status.runtime ?
     {

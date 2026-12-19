@@ -76,6 +76,7 @@ export const Branding = Schema.Struct({
   theme: Schema.Literals(["light", "dark", "system"]),
   customName: Schema.Boolean,
   developerTools: Schema.Boolean,
+  passkeys: Schema.Boolean,
   defaultApp: Schema.optional(Schema.String),
   defaults: Schema.optional(BrowserDefaults),
   docs: Schema.optional(Schema.String),

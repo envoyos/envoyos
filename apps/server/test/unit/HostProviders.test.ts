@@ -89,6 +89,36 @@ it.effect("seals credentials, rejects stale changes and masks inherited settings
     }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))
   }).pipe(Effect.provide(NodeServices.layer)))
 
+it.effect("turns passkeys back on after the installation moves off its install address", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const dir = yield* fs.makeTempDirectoryScoped()
+    const vault = dir + "/vault"
+    yield* fs.writeFileString(vault, JSON.stringify({ current: "v1", keys: { v1: secretHex() } }))
+    const env = ConfigProvider.fromEnvRecord({
+      OS_PROVIDER_DIR: dir,
+      VAULT_FILE: vault,
+      DOMAIN: "workspace.localhost",
+      OS_PASSKEYS: "off"
+    })
+    const address = (domain: string) =>
+      fs.writeFileString(
+        dir + "/domain.json",
+        JSON.stringify({ domain, subdomain: false, wildcard: false, target: "edge.test", transport: "proxy" })
+      )
+
+    yield* Effect.gen(function*() {
+      const passkeys = Config.String("OS_PASSKEYS").pipe(Effect.provide(providerConfig))
+      assert.strictEqual(yield* passkeys, "off")
+
+      yield* address("example.org")
+      assert.strictEqual(yield* passkeys, "on")
+
+      yield* address("workspace.localhost")
+      assert.strictEqual(yield* passkeys, "off")
+    }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))
+  }).pipe(Effect.provide(NodeServices.layer)))
+
 it.effect("refuses custom probe destinations, injected settings and a new bucket on rotation", () =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem

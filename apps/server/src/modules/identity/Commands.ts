@@ -89,6 +89,7 @@ export const commands = (config: ServerConfig) =>
             )
           }
           if (!share && origin !== config.branding.origins.home) return reject
+          if ((op === "begin" || op === "finish") && !config.branding.passkeys) return reject
 
           const retry = yield* retryAfter(op).pipe(Effect.catch(() => Effect.succeed(-1)))
           if (retry < 0) return HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })

@@ -30,7 +30,7 @@ const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row:
     return yield* commit(principal, row, kind, result)
   }
 
-  const { receipt, data, next } = yield* invoke(principal, row.app, row.grants, pending, "agent")
+  const { receipt, data, next, replayed } = yield* invoke(principal, row.app, row.grants, pending, "agent")
   const reference = receipt.id
   const operation = pending.operation
 
@@ -47,6 +47,16 @@ const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row:
       reference,
       operation,
       meta: { status: "failed", receipt: reference, reason: receipt.reason ?? receipt.state }
+    })
+  }
+
+  // An earlier generation completed this call and stopped before recording it. Results stay out of history and
+  // the call may have been a write, so the step fails instead of replaying it or feeding the model an empty result.
+  if (replayed) {
+    return yield* commit(principal, row, "tool", {
+      reference,
+      operation,
+      meta: { status: "failed", receipt: reference, reason: "ResultLost" }
     })
   }
 

@@ -4,7 +4,7 @@ import { dispatch as triggers } from "@envoyos/agents/execution/Triggers"
 import * as Memory from "@envoyos/agents/library/Memory"
 import { tick as dispatch, worker } from "@envoyos/agents/Runner"
 import * as Runs from "@envoyos/agents/Runs"
-import { pendingEvents } from "@envoyos/agents/Schema"
+import { pendingEvents, runs } from "@envoyos/agents/Schema"
 import { usage } from "@envoyos/ai/Budgets"
 import { configure } from "@envoyos/ai/Models"
 import { Database } from "@envoyos/database/Database"
@@ -26,6 +26,7 @@ import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { withoutTable } from "../fixtures/TableOutage.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 // Each pass starts a new engine so only the durable checkpoint can carry work across approval.
@@ -130,7 +131,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
   it.effect("rechecks tool authority after approval and fences cancelled and stale runs", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     const { owner, session, services, challenges, writes } = yield* providerReceiver(callback)
-    const { settings } = yield* model
+    const { prompts, settings } = yield* model
 
     yield* Effect.gen(function*() {
       yield* profile(owner)
@@ -178,11 +179,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       yield* Runs.stop(owner, false, "alpha")
       assert.strictEqual((yield* Runs.inspect(owner, beforePause.id)).status, "cancelled")
 
-      const approved = Effect.fnUntraced(function*() {
-        const input = { task: "Schedule", key: randomUUID(), revision: agent.revision }
-        const { id } = yield* Runs.submit(owner, "alpha", agent.id, input)
+      const approved = Effect.fnUntraced(function*(target = agent) {
+        const input = { task: "Schedule", key: randomUUID(), revision: target.revision }
+        const { id } = yield* Runs.submit(owner, "alpha", target.id, input)
 
-        assert.strictEqual((yield* Runs.submit(owner, "alpha", agent.id, input)).id, id)
+        assert.strictEqual((yield* Runs.submit(owner, "alpha", target.id, input)).id, id)
         yield* Runs.inspect(owner, id, "beta").pipe(expectFailure({ _tag: "IntegrationError", reason: "Missing" }))
 
         yield* tick(owner.apps)
@@ -219,12 +220,32 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       assert.deepStrictEqual(writes, ["work"])
       assert.strictEqual((yield* Runs.inspect(owner, first)).answer, "Done")
 
+      // The worker completes the write and stops before it records the result. History keeps no result to replay.
+      const recorder = yield* Definitions.save(owner, {
+        app: "alpha",
+        definition: { ...definition, name: "recorder", timeout: 600000 }
+      })
+      const lost = yield* approved(recorder)
+
+      yield* withoutTable("agents.steps", tick(owner.apps)).pipe(Effect.ignore)
+      assert.deepStrictEqual(writes, ["work", "work"])
+      assert.strictEqual((yield* Runs.inspect(owner, lost)).status, "running")
+
+      // Later tests read the shared clock, so expire the lease in place instead of advancing time.
+      yield* (yield* Database).update(runs).set({ due: 0 }).where(eq(runs.id, lost))
+      yield* tick(owner.apps)
+      yield* tick(owner.apps)
+
+      assert.containsSubset(yield* Runs.inspect(owner, lost), { status: "failed", reason: "ResultLost" })
+      assert.deepStrictEqual(writes, ["work", "work"])
+      assert.isFalse(prompts.some((prompt) => /data\\*":null/.test(prompt)))
+
       const stale = yield* approved()
 
       yield* Definitions.revoke(owner, agent.id, agent.revision)
       yield* tick(owner.apps)
 
-      assert.deepStrictEqual(writes, ["work"])
+      assert.deepStrictEqual(writes, ["work", "work"])
       assert.strictEqual((yield* Runs.inspect(owner, stale)).status, "failed")
       yield* Runs.inspect(owner, first).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
 

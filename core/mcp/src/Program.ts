@@ -146,7 +146,7 @@ export const runProgram = Effect.fn("Mcp.program")(
       receipts.push(id)
       if (state !== "completed") return { receipt: { id, state, reason }, receipts, data: null }
       // A crash after dispatch but before sealing a result cannot authorize replay of a write.
-      if (result.data === null) return yield* reject("Unknown")
+      if (result.replayed) return yield* reject("Unknown")
       const value = yield* reduce(item, result.data)
       if (!sized(value, 65536)) return yield* reject("Limited")
       yield* db.transaction((tx) => Effect.gen(function*() {

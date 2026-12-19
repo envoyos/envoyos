@@ -34,7 +34,8 @@ const safe =
   /^(?:image\/(?:png|jpeg|gif|webp|avif)|audio\/(?:mpeg|ogg|wav|mp4|webm)|video\/(?:mp4|webm|ogg)|text\/plain)$/
 
 /**
- * Checks current access before issuing a signed URL or streaming a preview or attachment.
+ * Checks current access before issuing a signed URL or streaming a preview or attachment. A single byte range
+ * returns 206, or 416 when it cannot be satisfied. Any other range header is ignored and the whole file is sent.
  *
  * @stability unstable
  * @category running
@@ -53,8 +54,10 @@ export const download = Effect.fn("Storage.download")(
     const { key, location, name, mediaType, bytes } = row
     if (mode === "direct") return HttpServerResponse.jsonUnsafe({ url: yield* provider.signRead(location, key, name) })
 
-    const range = header === undefined ? undefined : byteRange(header, bytes)
-    if (header !== undefined && !range) {
+    // RFC 9110 lets a server ignore a range it does not support, such as several ranges, and send the whole body.
+    const single = header !== undefined && /^bytes=\d*-\d*$/.test(header)
+    const range = single ? byteRange(header, bytes) : undefined
+    if (single && !range) {
       return HttpServerResponse.empty({ status: 416, headers: { "content-range": "bytes */" + bytes } })
     }
     const inline = mode === "preview" && safe.test(mediaType)
@@ -66,6 +69,7 @@ export const download = Effect.fn("Storage.download")(
         "content-security-policy": "default-src 'none'; sandbox",
         "accept-ranges": "bytes",
         "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
         "content-length": String(range ? range.end - range.start + 1 : bytes),
         ...(range ? { "content-range": "bytes " + range.start + "-" + range.end + "/" + bytes } : {})
       }

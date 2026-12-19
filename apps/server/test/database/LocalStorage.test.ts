@@ -2,6 +2,7 @@ import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { download } from "@envoyos/storage/Downloads"
 import { moveBatch, placementStatus, releaseStorage, requestPlacement } from "@envoyos/storage/maintenance/Placement"
 import { moves } from "@envoyos/storage/maintenance/Schema"
 import { verifyFiles } from "@envoyos/storage/maintenance/Verification"
@@ -57,6 +58,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         const second = yield* sign(actor, upload.id, 2)
         assert.strictEqual((yield* put(second.url, body.subarray(upload.partSize))).status, 200)
         yield* complete(actor, upload.id)
+        const ranges = yield* download(actor, upload.objectId, "download", "bytes=0-1,4-5")
+        assert.strictEqual(ranges.status, 200)
+        assert.strictEqual(ranges.headers["content-length"], String(body.length))
+        assert.strictEqual(ranges.headers["x-content-type-options"], "nosniff")
+        assert.strictEqual((yield* download(actor, upload.objectId, "download", "bytes=0-1")).status, 206)
         const [row] = yield* db.select().from(blobs)
         assert.strictEqual(row.location, "local")
         const url = yield* provider.signRead("local", row.key, "download.bin")

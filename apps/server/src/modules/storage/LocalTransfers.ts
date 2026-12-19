@@ -30,6 +30,7 @@ const transfer = Effect.gen(function*() {
     headers: {
       "content-disposition": contentDisposition("attachment", grant.name),
       "content-type": "application/octet-stream",
+      "x-content-type-options": "nosniff",
       "content-length": String(size)
     }
   })

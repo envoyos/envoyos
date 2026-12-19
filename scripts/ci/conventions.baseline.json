@@ -149,7 +149,6 @@
     "apps/server/src/modules/ai/Http.ts": 1,
     "apps/server/src/modules/events/Dispatch.ts": 1,
     "apps/server/src/modules/events/Http.ts": 1,
-    "apps/server/src/modules/identity/Discovery.ts": 1,
     "apps/server/src/modules/processing/Jobs.ts": 1,
     "apps/server/src/modules/storage/Installed.ts": 1,
     "apps/server/src/modules/system/Installations.ts": 1,

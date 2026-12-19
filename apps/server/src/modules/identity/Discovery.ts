@@ -12,7 +12,8 @@ import { bindings, connections } from "@envoyos/integrations/Schema"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import type { Availability } from "@envoyos/sdk/Capability"
 import { and, eq } from "drizzle-orm"
-import { Config, Effect, Option, Schema } from "effect"
+import { absurd, Config, Effect, Option, Schema } from "effect"
+
 import { storageAvailability } from "../storage/Installed.ts"
 import { aiAvailability } from "./Services.ts"
 
@@ -20,6 +21,38 @@ const available: Availability = { _tag: "Available" } as const
 const missing = { _tag: "NotConfigured" } as const
 const denied = { _tag: "Denied" } as const
 const disabled = { _tag: "Disabled" } as const
+
+// Capabilities the platform implements. Other names in these namespaces do not exist.
+const platform = Schema.Literals([
+  "storage.objects.read",
+  "storage.objects.write",
+  "storage.objects.reserve",
+  "storage.objects.publish",
+  "storage.objects.delete",
+  "storage.objects.share",
+  "storage.objects.configure",
+  "storage.processing.run",
+  "sharing.documents",
+  "intelligence.use",
+  "connections.execute",
+  "connections.list",
+  "telegram.commands",
+  "search.index",
+  "search.content",
+  "search.semantic",
+  "mcp.resources",
+  "mcp.prompts",
+  "mcp.skills",
+  "mcp.tools",
+  "notifications.send",
+  "events.publish",
+  "agents.run",
+  "jobs.run",
+  "telemetry.emit",
+  "services.background"
+])
+
+const namespaces = new Set(platform.literals.map((name) => name.split(".")[0]))
 
 const connection = Effect.fnUntraced(function*(call: Call, app: string, owner: string, resource?: string) {
   const active = yield* list({ owner, apps: [app], fresh: false, trace: call.traceId }, app, call.tx)
@@ -56,12 +89,22 @@ export const availability = Effect.fn("Installed.discovery")(function*(
   const access = yield* decide(call, client, { operation, resource: resource ?? "*" }, true)
   if (access.decision !== "allow") return denied
 
+  // An app-defined operation is a permission the app enforces itself, so the grant decision is its availability.
+  if (!Schema.is(platform)(operation)) return namespaces.has(operation.split(".")[0]) ? denied : available
+
   const manifest = client.release.manifest
   const owner = call.actor?.kind === "owner" ? call.actor.id : undefined
-  if (operation.startsWith("storage.")) {
-    return owner ? yield* storageAvailability(call, client, resource, operation) : denied
-  }
+
   switch (operation) {
+    case "storage.objects.read":
+    case "storage.objects.write":
+    case "storage.objects.reserve":
+    case "storage.objects.publish":
+    case "storage.objects.delete":
+    case "storage.objects.share":
+    case "storage.objects.configure":
+    case "storage.processing.run":
+      return owner ? yield* storageAvailability(call, client, resource, operation) : denied
     case "sharing.documents":
       return owner && manifest.resources?.some((item) => !resource || item.name === resource) ? available : denied
     case "intelligence.use":
@@ -94,6 +137,6 @@ export const availability = Effect.fn("Installed.discovery")(function*(
     case "services.background":
       return owner ? available : denied
     default:
-      return available
+      return absurd(operation)
   }
 })

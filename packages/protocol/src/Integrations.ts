@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Invocation } from "@envoyos/sdk/Connections"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { ScheduleRule } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
@@ -149,14 +150,7 @@ export const bind = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const invocation = Schema.Struct({
-  binding: id,
-  revision: positive,
-  operation: name,
-  input: Schema.Record(Schema.String, Schema.Json),
-  key: name,
-  cursor: Schema.optionalKey(text)
-})
+export const invocation = Invocation
 
 /**
  * Scheduled reads have their own cursor and encrypted input.

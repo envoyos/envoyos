@@ -5,7 +5,6 @@
  */
 import { Console, Effect, FileSystem, Option, Redacted, Schedule, Terminal } from "effect"
 import { Argument, Command, Flag, Prompt } from "effect/cli"
-import { randomUUID } from "node:crypto"
 
 import { appArchive } from "./AppArchive.ts"
 import { deployApplication } from "./AppLifecycle.ts"
@@ -17,6 +16,7 @@ import { authorCommands } from "./AppRelease.ts"
 import { readKit, streamKit } from "./BrowserKit.ts"
 import { example } from "./Configuration.ts"
 import { resumeCore } from "./CoreRelease.ts"
+import { exclusive } from "./HostLock.ts"
 import { initializeCommand } from "./Init.ts"
 import { installation } from "./Installation.ts"
 import { type Action, operate, tick } from "./Lifecycle.ts"
@@ -27,45 +27,6 @@ import { recoverBrowser } from "./ReplacementBrowser.ts"
 import { runtime } from "./Runtime.ts"
 
 export { staticFiles } from "./StaticBundle.ts"
-
-const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped(Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  const boot = process.platform === "linux"
-    ? (yield* fs.readFileString("/proc/sys/kernel/random/boot_id")).trim()
-    : "host"
-  const lock = ".operation"
-  const staging = yield* fs.makeTempDirectoryScoped({ directory: ".", prefix: ".lock-" })
-
-  // Rename publishes a populated directory atomically. Contenders can only remove a dead owner's unique marker.
-  yield* fs.writeFileString(staging + "/" + process.pid + "." + boot + "." + randomUUID(), "")
-  if (yield* fs.exists(lock)) {
-    const owners = yield* fs.readDirectory(lock)
-    const owner = owners[0]
-    const match = owner?.match(/^(\d+)\.([a-z0-9-]+)\.[a-f0-9-]+$/)
-
-    if (owners.length === 1 && owner && match) {
-      const alive = match[2] === boot && (yield* Effect.try({
-        try: () => process.kill(Number(match[1]), 0),
-        catch: (error) => error instanceof Error && "code" in error && error.code === "ESRCH"
-      }).pipe(Effect.catch((missing) =>
-        missing
-          ? Effect.succeed(false)
-          : Effect.fail("Cannot verify the host lock owner.")
-      )))
-
-      if (!alive) yield* fs.remove(lock + "/" + owner)
-    }
-  }
-
-  yield* Effect.acquireRelease(
-    fs.rename(staging, lock).pipe(
-      Effect.mapError(() => "Host is busy or the installation directory is not writable.")
-    ),
-    () => fs.rename(lock, staging).pipe(Effect.orDie)
-  )
-
-  return yield* job
-}))
 
 /**
  * Forward arguments to the trusted operator command in the installed server.

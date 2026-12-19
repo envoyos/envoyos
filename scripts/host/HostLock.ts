@@ -1,0 +1,79 @@
+/**
+ * One host command at a time. The lock names its owner by process, boot and start time, so a dead owner's lock can
+ * be reclaimed even after the kernel reuses its PID.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Effect, FileSystem } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { randomUUID } from "node:crypto"
+
+const lock = ".operation"
+
+/**
+ * When the process started, as a number that is stable for the process's lifetime. Undefined when no process has
+ * this PID. Linux reports clock ticks since boot and other platforms milliseconds since the epoch.
+ * @internal
+ */
+export const processStart = Effect.fnUntraced(function*(pid: number) {
+  const fs = yield* FileSystem.FileSystem
+
+  if (process.platform === "linux") {
+    const file = "/proc/" + pid + "/stat"
+    if (!(yield* fs.exists(file))) return
+
+    // The command name may contain spaces and parentheses, so count fields from its closing parenthesis.
+    const stat = yield* fs.readFileString(file)
+    const start = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]
+    if (!start || !/^\d+$/.test(start)) return yield* Effect.fail("Cannot verify the host lock owner.")
+
+    return start
+  }
+
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const started = (yield* spawner.string(ChildProcess.make("ps", ["-o", "lstart=", "-p", String(pid)]))).trim()
+  if (!started) return
+
+  const time = Date.parse(started)
+  if (!Number.isSafeInteger(time)) return yield* Effect.fail("Cannot verify the host lock owner.")
+
+  return String(time)
+})
+
+/**
+ * Run the job while holding the host lock in the current installation directory.
+ * @internal
+ */
+export const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped(Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const boot = process.platform === "linux"
+    ? (yield* fs.readFileString("/proc/sys/kernel/random/boot_id")).trim()
+    : "host"
+  const start = yield* processStart(process.pid)
+  if (!start) return yield* Effect.fail("Cannot verify the host lock owner.")
+  const staging = yield* fs.makeTempDirectoryScoped({ directory: ".", prefix: ".lock-" })
+
+  // Rename publishes a populated directory atomically. Contenders can only remove a dead owner's unique marker.
+  yield* fs.writeFileString(staging + "/" + process.pid + "." + boot + "." + start + "." + randomUUID(), "")
+  if (yield* fs.exists(lock)) {
+    const owners = yield* fs.readDirectory(lock)
+    const owner = owners[0]
+    const match = owner?.match(/^(\d+)\.([a-z0-9-]+)\.(\d+)\.[a-f0-9-]+$/)
+
+    // The owner is live only while a process with its PID and start time runs on the same boot.
+    if (owners.length === 1 && owner && match) {
+      const alive = match[2] === boot && (yield* processStart(Number(match[1]))) === match[3]
+
+      if (!alive) yield* fs.remove(lock + "/" + owner)
+    }
+  }
+
+  yield* Effect.acquireRelease(
+    fs.rename(staging, lock).pipe(
+      Effect.mapError(() => "Host is busy or the installation directory is not writable.")
+    ),
+    () => fs.rename(lock, staging).pipe(Effect.orDie)
+  )
+
+  return yield* job
+}))

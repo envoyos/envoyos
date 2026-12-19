@@ -200,8 +200,9 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
       if (input.owner) yield* enrollRecovery(db, input.snapshot, input.owner.username, input.owner.password)
       yield* write("state.json", { current, previous: null })
     }).pipe(Effect.onExit((exit) =>
-      // The blank-host check above excludes every pre-existing volume in this namespace.
-      db.compose("down", ...input.owner && exit._tag === "Failure" ? ["--volumes"] : []).pipe(Effect.orDie)
+      // The blank-host check above excludes every pre-existing volume in this namespace, so a failed run removes
+      // only what it created and the retry starts from a blank host again.
+      db.compose("down", ...exit._tag === "Failure" ? ["--volumes"] : []).pipe(Effect.orDie)
     ))
   }))
   for (const name of (yield* fs.readDirectory(work)).filter((name) => name !== "state.json").concat("state.json")) {

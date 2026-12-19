@@ -40,7 +40,8 @@ cleanup() {
     [ -n "$name" ] || continue
     label="label=com.docker.compose.project=$name"
     docker ps -aq --filter "$label" | while read -r id; do docker rm -f "$id"; done
-    docker volume ls -q --filter "$label" | while read -r id; do docker volume rm "$id"; done
+    # Recovery mounts the files volume by name, so it carries no Compose label.
+    docker volume ls -q | grep -E "^${name}[_-]" | while read -r id; do docker volume rm "$id"; done
     docker network ls -q --filter "$label" | while read -r id; do docker network rm "$id"; done
   done
   rm -rf "$work"
@@ -156,6 +157,15 @@ expect eof
 if {[lindex [wait] 3] != 0} {exit 5}
 cd ../target
 set kit [lindex [glob ../source/backups/recovery*.age] 0]
+# A failed recovery must leave nothing that blocks its own retry on the same host.
+spawn node --conditions=workspace-source $env(CLI) recover --kit $kit --manifest ../manifest --key ../key.pem --snapshot [string repeat 0 64] --archive ../archive --fenced
+expect {
+  -re "Enter passphrase.*:" {send "$pass\r"}
+  timeout {exit 14}
+  eof {exit 15}
+}
+expect eof
+if {[lindex [wait] 3] == 0} {exit 16}
 spawn node --conditions=workspace-source $env(CLI) recover --kit $kit --manifest ../manifest --key ../key.pem --snapshot $env(SNAPSHOT) --archive ../archive --fenced
 expect {
   -re "Enter passphrase.*:" {send "$pass\r"}

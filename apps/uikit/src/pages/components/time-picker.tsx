@@ -64,7 +64,13 @@ function OfficeHours() {
 const PROPS = [
   { name: "value", type: "number | null", description: "Minutes after midnight; null before one is chosen." },
   { name: "onValueChange", type: "(minutes) => void", description: "Runs with the minutes after midnight chosen." },
-  { name: "step", type: "number", default: "15", description: "Minutes between the times offered." },
+  {
+    name: "step",
+    type: "number",
+    default: "15",
+    description:
+      "Minutes between choices. A one-minute step uses separate hour and minute fields unless times have restrictions or shading."
+  },
   {
     name: "isDisabled",
     type: "(minutes) => boolean",

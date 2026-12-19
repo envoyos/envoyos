@@ -4,6 +4,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/Schema"
+import { VaultService } from "@envoyos/identity/Credentials"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { applyPassword, provePassword } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
@@ -219,13 +220,13 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         })
         yield* db.update(uploads).set({ providerId: "original-bucket" }).where(eq(uploads.id, transfer.id))
 
-        // Agent submissions and program checkpoints hold managed credentials that could have been revoked since.
-        const managed = ["agent", "program"]
-        yield* db.insert(vault).values(managed.map((service) => ({
+        // Every vault service stays suspended until the owner reviews the restore, and so does an app's own key.
+        const stored = [...VaultService.literals, "alpha"]
+        yield* db.insert(vault).values(stored.map((service) => ({
           id: randomUUID(),
           owner: account,
           service,
-          purpose: randomUUID(),
+          purpose: service === "alpha" ? "integration" : randomUUID(),
           version: "v1",
           ciphertext: opaqueToken()
         })))
@@ -234,7 +235,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
 
         assert.deepStrictEqual(
           yield* db.select({ service: vault.service }).from(vault).where(
-            and(inArray(vault.service, managed), eq(vault.suspended, false))
+            and(inArray(vault.service, stored), eq(vault.suspended, false))
           ),
           []
         )

@@ -23,6 +23,39 @@ import { events, vault } from "./Schema.ts"
 export const lastUsedAt = sql<number | null>`(select max(${events.at}) from ${events}
   where ${events.target} = ${vault.id}::text and ${events.action} = 'credential.use')`.mapWith(Number)
 
+/**
+ * Every platform service that keeps records in the vault. An installed app's own key is stored under its app ID
+ * with purpose `integration` instead. Restore decides per service whether a record stays usable, so adding a
+ * service here fails to compile until that decision is made in `@envoyos/recovery/restore/Authority`.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const VaultService = Schema.Literals([
+  "agent",
+  "ai",
+  "api-client",
+  "approval",
+  "integrations",
+  "memory",
+  "notifications",
+  "program",
+  "sync",
+  "tool-flow",
+  "tool-input",
+  "webhooks"
+])
+
+/**
+ * A platform service that keeps records in the vault.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type VaultService = typeof VaultService.Type
+
 const version = Schema.String.check(Schema.isPattern(/^[a-z0-9_-]{1,32}$/))
 
 const keys = Schema.fromJsonString(Schema.Struct({
@@ -180,7 +213,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
   })
 
   const save = Effect.fn("Credentials.store")(
-    function*(call: Call, service: string, purpose: string, value: Redacted.Redacted<string>) {
+    function*(call: Call, service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
       if (call.actor?.kind !== "owner") return yield* denied
 
       const row = { id: randomUUID(), owner: call.actor.id, service, purpose, version: current }
@@ -192,12 +225,12 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     }
   )
 
-  const store = (call: Call, service: string, purpose: string, value: Redacted.Redacted<string>) =>
+  const store = (call: Call, service: VaultService, purpose: string, value: Redacted.Redacted<string>) =>
     call.actor?.fresh ? save(call, service, purpose, value) : denied
 
   const storeManaged = (
     call: Call,
-    service: "agent" | "approval" | "program",
+    service: Extract<VaultService, "agent" | "approval" | "program">,
     purpose: string,
     value: Redacted.Redacted<string>
   ) =>
@@ -209,7 +242,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     function*<A, E, R>(
       call: Call,
       id: string,
-      service: string,
+      service: VaultService,
       purpose: string,
       operation: (value: Redacted.Redacted<string>) => Effect.Effect<A, E, R>
     ) {
@@ -252,7 +285,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
   const replace = Effect.fn("Credentials.replace")(function*(
     call: Call,
     id: string,
-    service: string,
+    service: VaultService,
     purpose: string,
     value: Redacted.Redacted<string>
   ) {

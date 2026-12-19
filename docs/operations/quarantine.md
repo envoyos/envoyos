@@ -12,6 +12,7 @@ Quarantine locks the installation row and moves it from `sealed` to `quarantined
 - Devices, machine grants, MCP clients, guest access and invitations remain revoked. Pair trusted devices again. Issue fresh invitations after reviewing recipients.
 - Shares lose their secrets and listing permissions. Reports lose publication status. Review each resource before issuing a new link.
 - Schedules and syncs are paused. Agent definitions are inactive and interrupted runs are cancelled. Inspect missed-run policies in the [scheduling guide](../execution/scheduling.md) before resuming.
+- Every vault record is suspended. That covers the `agent`, `ai`, `api-client`, `approval`, `integrations`, `memory`, `notifications`, `program`, `sync`, `tool-flow`, `tool-input` and `webhooks` services and each app's own keys. Resume a reviewed record with `vault-resume`, as in [key rotation](../platform/identity.md#recover-and-rotate-keys). Resume an `api-client` record before reconnecting its OAuth account. `program` and `tool-input` records expire after 30 minutes and 24 hours, so a fresh run usually replaces them.
 - Notification channels and webhook endpoints are disabled. Rotate signing keys, revalidate destinations and check provider receipts before allowing delivery. Replace restored AI keys. Reconcile unresolved charges against the provider ledger.
 
 ## Check accounts and receipts

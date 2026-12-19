@@ -9,6 +9,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { suspendAccess } from "@envoyos/identity/access/index"
 import type { Call } from "@envoyos/identity/Contract"
+import type { VaultService } from "@envoyos/identity/Credentials"
 import { challenges, credentials, owner, recoveryCodes } from "@envoyos/identity/passkeys/Schema"
 import { families, flows, vault } from "@envoyos/identity/Schema"
 import { authorizations, bindings, connections, grants } from "@envoyos/integrations/Schema"
@@ -21,22 +22,23 @@ import { machines } from "@envoyos/workflows/machines/Schema"
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
-// Every vault service, and whether a restore suspends it. Credentials that act for the owner could have been
-// revoked after the checkpoint. Stored owner data and the API clients that reauthorization needs stay usable.
+// Whether a restore suspends each vault service. Any record could have been revoked, replaced or deleted after the
+// checkpoint, so every service stays suspended until the owner reviews the restore and resumes each record with
+// `vault-resume`. A new service must be added here before it compiles.
 const restoredServices = {
   agent: true,
   ai: true,
+  "api-client": true,
   approval: true,
   integrations: true,
+  memory: true,
   notifications: true,
   program: true,
-  webhooks: true,
-  "api-client": false,
-  memory: false,
-  sync: false,
-  "tool-flow": false,
-  "tool-input": false
-} satisfies Record<string, boolean>
+  sync: true,
+  "tool-flow": true,
+  "tool-input": true,
+  webhooks: true
+} satisfies Record<VaultService, boolean>
 
 const suspendedServices = Object.entries(restoredServices).flatMap(([service, suspend]) => suspend ? [service] : [])
 
@@ -106,6 +108,7 @@ export const revokeRestoredAccess = Effect.fnUntraced(function*(call: Call) {
 
   yield* tx.update(connections).set({ state: "reauthorize" }).where(eq(connections.state, "active"))
 
+  // An installed app's own key is stored under its app ID with purpose `integration`.
   yield* tx.update(vault).set({ suspended: true }).where(or(
     inArray(vault.service, suspendedServices),
     eq(vault.purpose, "integration")

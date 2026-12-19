@@ -123,7 +123,7 @@ The vault reads `VAULT_FILE` by default. [Vault and AWS KMS](infrastructure.md) 
 
 1. Add a fresh 32-byte random key as 64 lowercase hex characters under a new key ID in `keys`. Set `current` to that ID. Preserve old versions. Encrypt the updated file and verify offline decryption before replacing the deployed secret.
 2. Remount the updated file and recreate the server container. Call `vault-rotate` repeatedly. Each request commits one record. Resume after interruption until `complete` is true.
-3. Inspect `vault` for old versions and suspended records. Use `vault-resume` with one reviewed record ID after recovery. Retain old keys in offline escrow as long as any retained backup needs them.
+3. Inspect `vault` for old versions and suspended records. Use `vault-resume` with one reviewed record ID after recovery or a restore. A restore suspends every vault service, as the [quarantine checklist](../operations/quarantine.md#verify-the-quarantine) lists. Retain old keys in offline escrow as long as any retained backup needs them.
 
 ## Verify on disposable data
 

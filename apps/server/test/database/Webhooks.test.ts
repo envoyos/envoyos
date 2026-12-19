@@ -81,7 +81,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
           const secret = key()
 
           return yield* db.transaction((tx) => Effect.gen(function*() {
-            const credential = yield* credentials.store(call(tx), "google", "oauth", Redacted.make(randomUUID()))
+            const credential = yield* credentials.store(call(tx), "integrations", "oauth", Redacted.make(randomUUID()))
             const [account] = yield* tx.insert(connections).values({
               owner: actor.id,
               provider: "google",

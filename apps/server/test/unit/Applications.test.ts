@@ -97,6 +97,7 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
   assert.strictEqual(scoped.origins.home, "https://home.example.org:8443")
   assert.strictEqual(scoped.apps.auth!.origin, "https://home.example.org:8443/auth")
   assert.strictEqual(scoped.origins.api, "https://api.example.org:8443")
+  assert.strictEqual(scoped.origins.uikit, "https://ui.example.org:8443")
   assert.throws(() => resolveBranding({ OS_HOME_SUBDOMAIN: "console" }))
   assert.strictEqual(installation.defaultApp, "studio")
   assert.isUndefined(installation.apps.studio)

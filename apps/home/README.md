@@ -28,7 +28,7 @@ Sign-in uses the last built-in wallpaper shown in this browser. Preview choices 
 
 ## Run locally
 
-Run `pnpm preview:home` at the repository root. Open the [sample desktop](http://localhost:4001/?preview) or [sign-in preview](http://localhost:4001/auth?preview). Run `pnpm --filter @envoyos/home build` for the static output in `dist/web`.
+Run `pnpm preview:home` at the repository root. Open the [sample desktop](http://localhost:4001/?preview) or [sign-in preview](http://localhost:4001/auth?preview). Run `pnpm --filter @envoyos/home build` for the static output in `dist/web`. The standalone preview has no installation settings, so the Console and UI kit launchers point at `console.` and `ui.` hosts beside the preview, which nothing serves. Open those previews from their own commands.
 
 The edge forwards `/auth/authorize` and `/identity/*` to the [server](../server/README.md). Keep the [passkey origin](../../docs/platform/identity.md) stable across upgrades.
 

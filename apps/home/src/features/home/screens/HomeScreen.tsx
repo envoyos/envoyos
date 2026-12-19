@@ -54,11 +54,10 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     if (!preview) resumeHome(scope === "local")
   }, [preview, scope])
   const owner = useOwner(preview || scope === "local", "home")
-  const local = location.hostname === "localhost"
   const home = installation?.apps.home
-  const kit = local ? "http://localhost:4000/" : hosts.console.replace("https://console.", "https://ui.") + "/"
-  const developer = installation?.developerTools ?? (local || location.hostname.endsWith(".localhost"))
-  const consoleUrl = local ? "http://localhost:4004/" : hosts.console + "/"
+  const kit = hosts.uikit + "/"
+  const developer = installation?.developerTools ?? /(^|\.)localhost$/.test(location.hostname)
+  const consoleUrl = hosts.console + "/"
   const suffix = preview ? "?preview" : ""
   const query = scenario ? example(scenario) : scope === "local" ? signedOut : homeAtom
   const dashboard = useAtomValue(query)
@@ -92,7 +91,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
       id: "auth",
       name: installation?.apps.auth?.name ?? "Account",
       icon: UserRound,
-      href: (local ? "/auth" : hosts.account) + suffix
+      href: hosts.account + suffix
     }
   ]
   const customMark = (id: string) => installation?.apps[id]?.icon || installation?.apps[id]?.logo

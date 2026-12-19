@@ -30,7 +30,8 @@ export function launcher(allowed: ReadonlyArray<string>, identity: Branding | un
 }
 
 /**
- * Static builds use the first host label as the application subdomain.
+ * Static builds use the first host label as the application subdomain. Without installation data, origins keep the
+ * page's scheme, so a standalone preview on plain HTTP links to itself.
  * @stability unstable
  * @category navigation
  * @since 0.0.1
@@ -39,10 +40,12 @@ export function origins(surface: "home" | "app") {
   if (installation) return installation.origins
 
   const host = surface === "home" ? location.host : location.host.replace(/^[^.]+\./, "")
+  const scheme = location.protocol + "//"
   return {
-    api: "https://api." + host,
-    home: "https://" + host,
-    account: "https://" + host + "/auth",
-    console: "https://console." + host
+    api: scheme + "api." + host,
+    home: scheme + host,
+    account: scheme + host + "/auth",
+    console: scheme + "console." + host,
+    uikit: scheme + "ui." + host
   }
 }

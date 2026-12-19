@@ -90,7 +90,8 @@ export const Branding = Schema.Struct({
     console: Schema.String,
     api: Schema.String,
     share: Schema.String,
-    mcp: Schema.String
+    mcp: Schema.String,
+    uikit: Schema.String
   }),
   apps: Schema.Record(Schema.String, Brand)
 })

@@ -100,7 +100,8 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
     console: origin("console"),
     api: origin("api"),
     share: origin("share"),
-    mcp: origin("mcp")
+    mcp: origin("mcp"),
+    uikit: origin("ui")
   }
   const revisions = values.OS_ASSET_REVISION ?? ""
   const url = (key: string, asset = false) => {

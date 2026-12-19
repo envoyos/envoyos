@@ -147,6 +147,20 @@ const prepare = Effect.fnUntraced(function*(job: Claim, apps: ReadonlyArray<stri
   }))
 })
 
+// About 16 hours in total, after Standard Webhooks. The tenth failure is final.
+const retryDelays = [5_000, 30_000, 120_000, 600_000, 1_800_000, 3_600_000, 7_200_000, 14_400_000, 28_800_000]
+
+// `Retry-After` in seconds or as an HTTP date. It can raise the delay up to the longest scheduled one.
+function requestedDelay(retryAfter: string | undefined, now: number) {
+  if (!retryAfter) return 0
+
+  const at = /^\d+$/.test(retryAfter) ? now + Number(retryAfter) * 1000 : Date.parse(retryAfter)
+
+  if (!Number.isSafeInteger(at) || at <= now) return 0
+
+  return Math.min(at - now, retryDelays[retryDelays.length - 1])
+}
+
 function disposition(response: Response | undefined) {
   if (!response) return "failed"
 
@@ -172,14 +186,11 @@ const complete = Effect.fnUntraced(function*(job: Claim, response: Response | un
   const reason = response ? ("failure" in response ? response.failure : null) : "ConfigurationChanged"
   const result = disposition(response)
   const failures = job.failures + Number(result === "retry")
-  const state = failures >= 5 && result === "retry" ? "failed" : result
+  const state = failures > retryDelays.length && result === "retry" ? "failed" : result
 
   const retryAfter = response && "retryAfter" in response ? response.retryAfter : undefined
-  const minimum = retryAfter && /^\d+$/.test(retryAfter)
-    ? now + Number(retryAfter) * 1000
-    : Date.parse(retryAfter ?? "")
-  const backoff = state === "retry" ? Math.floor(1000 * 2 ** failures * (1 + (yield* Random.next))) : 0
-  const due = state === "retry" ? Math.max(now + backoff, Number.isSafeInteger(minimum) ? minimum : 0) : now
+  const backoff = state === "retry" ? retryDelays[failures - 1] * (yield* Random.nextBetween(1, 1.1)) : 0
+  const due = state === "retry" ? now + Math.floor(Math.max(backoff, requestedDelay(retryAfter, now))) : now
 
   yield* db.transaction((tx) => Effect.gen(function*() {
     const changed = yield* tx.update(deliveries).set({ state, failures, due }).where(
@@ -201,6 +212,8 @@ const complete = Effect.fnUntraced(function*(job: Claim, response: Response | un
 
 /**
  * Claims a bounded batch and records results outside network calls. Failed connections never share a transaction.
+ * A retryable failure waits from 5 seconds up to 8 hours. After the tenth attempt the delivery is `failed`, and the
+ * owner can retry it.
  *
  * @stability unstable
  * @category operations

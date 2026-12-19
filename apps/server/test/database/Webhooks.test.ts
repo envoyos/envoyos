@@ -10,6 +10,7 @@ import * as Connections from "@envoyos/integrations/Connections"
 import { connections } from "@envoyos/integrations/Schema"
 import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { deliver, enqueue } from "@envoyos/integrations/webhooks/Outgoing"
+import { deliveries as outgoing } from "@envoyos/integrations/webhooks/Schema"
 import type { Dispatch, Response } from "@envoyos/integrations/webhooks/Transport"
 import { and, eq } from "drizzle-orm"
 import { ByteSize, Clock, ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
@@ -276,7 +277,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         assert.strictEqual((yield* history).outgoing[0].state, "retry")
 
-        yield* TestClock.adjust("5 seconds")
+        yield* TestClock.adjust("6 seconds")
         yield* deliver(() => Effect.succeed({ failure: "Uncertain" }), ["alpha"])
 
         const current = (yield* history).outgoing[0]
@@ -305,6 +306,89 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         assert.lengthOf(seen, 4)
         assert.notStrictEqual(seen[2], seen[3])
+      }).pipe(
+        Effect.provide([runtime, secrets]),
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ WEBHOOK_DESTINATIONS: target })))
+      )
+    }))
+
+  it.effect("retries a failing destination for about sixteen hours and honours a bounded Retry-After", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2026, 0, 1))
+
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const endpoint = yield* db.transaction((tx) =>
+          Endpoints.create(call(tx), {
+            direction: "outgoing",
+            destination: target,
+            app: "alpha",
+            events: ["settings.updated"],
+            key: key(),
+            label: "Retries"
+          })
+        )
+        const push = Effect.fnUntraced(function*() {
+          const id = yield* db.transaction((tx) =>
+            publish(tx, { app: "alpha", name: "settings.updated", id: randomUUID() })
+          )
+          const event = yield* inspect(id)
+
+          yield* db.transaction((tx) => enqueue(tx, event))
+
+          const [delivery] = yield* db.select().from(outgoing).where(
+            and(eq(outgoing.event, id), eq(outgoing.endpoint, endpoint.id))
+          )
+
+          return delivery.id
+        })
+        const read = (id: string) =>
+          db.select().from(outgoing).where(eq(outgoing.id, id)).pipe(Effect.map((rows) => rows[0]))
+        const answer = (status: number, retryAfter?: string) => () => Effect.succeed({ status, retryAfter })
+
+        const failing = yield* push()
+
+        for (let attempt = 1; attempt <= 10; attempt++) {
+          yield* deliver(answer(503), ["alpha"])
+
+          const delivery = yield* read(failing)
+
+          assert.strictEqual(delivery.state, attempt < 10 ? "retry" : "failed", "attempt " + attempt)
+          assert.strictEqual(delivery.failures, attempt)
+
+          if (attempt < 10) yield* TestClock.setTime(delivery.due)
+        }
+
+        const limited = yield* push()
+        const now = yield* Clock.currentTimeMillis
+
+        yield* deliver(answer(429, "999999999"), ["alpha"])
+
+        const parked = yield* read(limited)
+
+        assert.strictEqual(parked.state, "retry")
+        assert.isAtMost(parked.due, now + 8 * 3600000)
+        assert.isAtLeast(parked.due, now + 5000)
+
+        yield* TestClock.setTime(parked.due)
+        yield* deliver(answer(202), ["alpha"])
+
+        const restarting = yield* push()
+        const outage = (yield* Clock.currentTimeMillis) + 10 * 60000
+
+        for (let pass = 0; pass < 20; pass++) {
+          yield* deliver(answer((yield* Clock.currentTimeMillis) < outage ? 503 : 200), ["alpha"])
+
+          const delivery = yield* read(restarting)
+
+          if (delivery.state !== "retry") break
+
+          yield* TestClock.setTime(delivery.due)
+        }
+
+        assert.strictEqual((yield* read(restarting)).state, "accepted")
       }).pipe(
         Effect.provide([runtime, secrets]),
         Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ WEBHOOK_DESTINATIONS: target })))

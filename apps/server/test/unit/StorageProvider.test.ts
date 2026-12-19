@@ -1,10 +1,11 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { filesystemArchive } from "@envoyos/storage/provider/FilesystemArchive"
+import { localFiles } from "@envoyos/storage/provider/LocalFiles"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { ConfigProvider, Effect, FileSystem, Layer, Stream } from "effect"
-import { randomUUID } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 
 const endpoint = "https://test.r2.cloudflarestorage.com"
 const location = {
@@ -104,4 +105,20 @@ it.effect("reports a second publication of an archived key as Exists", () =>
     yield* archive.publish("blobs/digest", body)
     yield* archive.publish("blobs/digest", body).pipe(expectFailure({ _tag: "ProviderError", reason: "Exists" }))
     assert.deepStrictEqual(yield* archive.head("blobs/digest"), { size: 8 })
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+
+it.effect("verifies a local transfer grant in another process built from the same vault key", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    const ring = JSON.stringify({ current: "one", keys: { one: randomBytes(32).toString("hex") } })
+    yield* fs.writeFileString(root + "/vault.json", ring)
+    const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({ VAULT_FILE: root + "/vault.json" }))
+
+    const signer = yield* localFiles(root + "/files").pipe(Effect.provide(settings))
+    const verifier = yield* localFiles(root + "/files").pipe(Effect.provide(settings))
+    const url = new URL(yield* signer.sign("alpha/staging/upload", 7))
+
+    const grant = yield* verifier.authorize(url.searchParams.get("grant")!, "PUT")
+    assert.deepInclude(grant, { method: "PUT", key: "alpha/staging/upload", size: 7 })
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

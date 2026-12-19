@@ -6,7 +6,7 @@ For a deployment, [choose a provider](#choose-a-provider) and [test recovery](..
 
 ## Move files from Console
 
-Portable installs keep files in a private volume mounted at `STORAGE_DIRECTORY`. The API signs transfers for up to five minutes. After a restart, request a fresh link and resume the same upload. Keep this volume with the database and include it in your recovery plan.
+Portable installs keep files in a private volume mounted at `STORAGE_DIRECTORY`. The API signs transfers for up to five minutes. Every server role derives the signing key from the vault key, so a link signed by one role works on another and survives a restart until it expires. Without a vault key, links expire on restart. Request a fresh link and resume the same upload. Keep this volume with the database and include it in your recovery plan.
 
 1. Open **Services** and connect a private R2 or S3 bucket. Check the endpoint and bucket, then verify the credentials. The file prefix is `primary/`. Configure backups separately with their own credentials and bucket.
 2. In **Storage**, select **Move to bucket**. New uploads use the bucket immediately. Existing uploads finish where they started. The scheduler verifies each file’s size and SHA-256 before switching reads. The move continues when you close Console and resumes on restart. After a failure, check available disk space and credentials, then select **Retry move**.

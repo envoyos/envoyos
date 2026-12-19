@@ -8,7 +8,7 @@ import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } from "node:crypto"
 
 import { audit, type Call, denied } from "./Contract.ts"
 import { events, vault } from "./Schema.ts"
@@ -92,6 +92,45 @@ const fileSource = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
 
   return Redacted.make(yield* fs.readFileString(file))
+})
+
+// The key ring when one is configured: an external secrets provider, `VAULT_FILE` or the development fixture key.
+const optionalSource = Effect.gen(function*() {
+  const file = yield* Config.option(Config.String("VAULT_FILE"))
+
+  if ((yield* provider) !== "database" || Option.isSome(file)) return Option.some(yield* fileSource)
+
+  const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
+  const key = fixtures ? yield* Config.option(Config.Redacted("DEV_VAULT_KEY")) : Option.none()
+
+  if (Option.isSome(key) && Redacted.value(key.value)) {
+    return Option.some(Redacted.make(JSON.stringify({ current: "dev", keys: { dev: Redacted.value(key.value) } })))
+  }
+
+  return Option.none<Redacted.Redacted<string>>()
+})
+
+/**
+ * Derives a 32-byte key for one purpose from the vault's current key with HKDF-SHA256. Every process that loads the
+ * same key ring derives the same key. Returns `None` when no key ring is configured. Rotating the current key
+ * changes the derived key.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const derivedKey = Effect.fnUntraced(function*(info: string) {
+  const source = yield* optionalSource
+  if (Option.isNone(source)) return Option.none<Redacted.Redacted<Buffer>>()
+
+  const ring = yield* Schema.decodeUnknownEffect(keys)(Redacted.value(source.value)).pipe(
+    Effect.mapError(() => new VaultError())
+  )
+  const key = ring.keys[ring.current]
+  if (!key) return yield* new VaultError()
+
+  const derived = hkdfSync("sha256", Buffer.from(key, "hex"), Buffer.alloc(0), info, 32)
+  return Option.some(Redacted.make(Buffer.from(derived)))
 })
 
 const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
@@ -252,21 +291,9 @@ export class Credentials
   static readonly layer = Layer.effect(Credentials, Effect.flatMap(fileSource, make))
 
   static readonly optionalLayer = Layer.unwrap(Effect.gen(function*() {
-    const file = yield* Config.option(Config.String("VAULT_FILE"))
+    const source = yield* optionalSource
 
-    if ((yield* provider) !== "database" || Option.isSome(file)) return Credentials.layer
-
-    const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
-
-    if (fixtures) {
-      const key = yield* Config.option(Config.Redacted("DEV_VAULT_KEY"))
-
-      if (Option.isSome(key) && Redacted.value(key.value)) {
-        const ring = Redacted.make(JSON.stringify({ current: "dev", keys: { dev: Redacted.value(key.value) } }))
-
-        return Layer.effect(Credentials, make(ring))
-      }
-    }
+    if (Option.isSome(source)) return Layer.effect(Credentials, make(source.value))
 
     const unavailable = () => Effect.fail(new VaultError())
 

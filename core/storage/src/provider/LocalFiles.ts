@@ -4,7 +4,8 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Clock, Config, Effect, FileSystem, Option, type PlatformError, Schema, Stream } from "effect"
+import { derivedKey } from "@envoyos/identity/Credentials"
+import { Clock, Config, Effect, FileSystem, Option, type PlatformError, Redacted, Schema, Stream } from "effect"
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
 import { dirname, isAbsolute, join } from "node:path"
 
@@ -47,8 +48,12 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
   )
   const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
   const origin = "https://api." + domain + (port === 443 ? "" : ":" + port)
-  // Short-lived transfer grants expire on restart. Upload reservations and received parts survive.
-  const secret = randomBytes(32)
+  // Every role derives the same grant key from the vault, so a grant signed by one role verifies in another.
+  // Without a vault, grants are signed with a per-process key and expire on restart.
+  const derived = yield* derivedKey("envoyos/storage/local-grant/v1").pipe(
+    Effect.mapError((error) => error._tag === "PlatformError" ? failure(error) : error)
+  )
+  const secret = Option.match(derived, { onNone: () => randomBytes(32), onSome: Redacted.value })
   const sign = Effect.fnUntraced(function*(key: string, value: number | string, seconds = expiry) {
     if (!localFileKey(key)) return yield* invalid
     const expires = (yield* Clock.currentTimeMillis) + Math.min(expiry, seconds) * 1000

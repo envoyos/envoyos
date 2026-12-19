@@ -20,8 +20,7 @@ import { Postgres } from "../setup/Postgres.ts"
 export const exerciseConfiguration = Effect.gen(function*() {
   const { runtime } = yield* Postgres
   const fs = yield* FileSystem.FileSystem
-  yield* fs.makeDirectory("research/scratchpad", { recursive: true })
-  const root = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad" })
+  const root = yield* fs.makeTempDirectoryScoped()
   const now = yield* Clock.currentTimeMillis
 
   yield* fs.makeDirectory(root + "/in")

@@ -7,6 +7,7 @@ import { Schema } from "effect"
 import { useState } from "react"
 
 import { humanize } from "../../../lib/records.ts"
+import { removeStep } from "../model/ruleSteps.ts"
 import { triggerName } from "../model/triggerName.ts"
 
 function fieldOption(field: string): [string, string] {
@@ -225,7 +226,7 @@ export function RuleEditor(
                   variant="ghost"
                   size="icon-sm"
                   aria-label={"Remove step " + (i + 1)}
-                  onClick={() => patch({ steps: rule.steps.filter((_, n) => n !== i) })}
+                  onClick={() => set(removeStep(rule, i))}
                 >
                   <Trash2Icon />
                 </Button>

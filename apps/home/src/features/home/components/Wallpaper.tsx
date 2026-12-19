@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from "react"
+import { lazy, memo, Suspense, useLayoutEffect, useRef } from "react"
 import type { Wallpaper as Scene } from "../model/gallery.ts"
 import { Playback } from "../scenes/Motion.tsx"
 import type { usePersonalization } from "./Personalization.tsx"
@@ -65,6 +65,10 @@ export const Landscape = memo(function Landscape({ scene, fit, paused, speed, mu
   )
 })
 
+const Player = lazy(() =>
+  import("../../wallpapers/components/Media.tsx").then((module) => ({ default: module.Player }))
+)
+
 /** @internal */
 export function Wallpaper({ prefs: p }: { prefs: ReturnType<typeof usePersonalization> }) {
   return (
@@ -73,14 +77,22 @@ export function Wallpaper({ prefs: p }: { prefs: ReturnType<typeof usePersonaliz
       className="absolute inset-0 -z-10 pointer-events-none select-none overflow-hidden"
       style={{ filter: p.dim || p.blur ? "brightness(" + (100 - p.dim) + "%) blur(" + p.blur + "px)" : undefined }}
     >
-      <Landscape
-        key={p.scene.name}
-        scene={p.scene}
-        fit={p.fit}
-        paused={p.motion.paused || !p.motion.layers.length}
-        speed={p.motion.speed}
-        muted={p.motion.disabled.join(",")}
-      />
+      {p.artwork ?
+        (
+          <Suspense fallback={null}>
+            <Player key={p.artwork.id} item={p.artwork} prefs={p} paused={p.motion.paused} speed={p.motion.speed} />
+          </Suspense>
+        ) :
+        (
+          <Landscape
+            key={p.scene.name}
+            scene={p.scene}
+            fit={p.fit}
+            paused={p.power === "Low" || p.motion.paused || !p.motion.layers.length}
+            speed={p.motion.speed}
+            muted={p.motion.disabled.join(",")}
+          />
+        )}
     </div>
   )
 }

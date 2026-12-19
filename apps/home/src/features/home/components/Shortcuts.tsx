@@ -117,7 +117,7 @@ export function Shortcuts(
           <ContextMenuItem value="new:link">New shortcut</ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem value="sort">Sort by name</ContextMenuItem>
-          <ContextMenuItem value="settings">Change wallpaper…</ContextMenuItem>
+          <ContextMenuItem value="wallpapers">Change wallpaper…</ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
       {visible && (

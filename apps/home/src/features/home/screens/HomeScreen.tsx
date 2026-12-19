@@ -19,7 +19,7 @@ import { homeAtom, signedOut } from "../../../atoms/home.ts"
 import { example } from "../../../preview/home.ts"
 
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { resumeHome } from "../../../lib/homeGrant.ts"
 import { DesktopBar } from "../components/DesktopBar.tsx"
 import { DesktopDock } from "../components/DesktopDock.tsx"
@@ -35,6 +35,8 @@ import { installationWidgets } from "../model/widgets.ts"
 import Personal from "../components/Activity.tsx"
 
 const hosts = origins("home")
+
+const WallpaperLibrary = lazy(() => import("../../wallpapers/screens/WallpaperLibrary.tsx"))
 
 /**
  * The preview routes to local examples without requesting an operator session.
@@ -162,6 +164,16 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     <AppIdentities value={identities}>
       <main
         data-desktop=""
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) event.preventDefault()
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.files.length || event.defaultPrevented) return
+
+          event.preventDefault()
+          show("wallpapers")
+          personal.library.importFiles(event.dataTransfer.files)
+        }}
         className="relative isolate h-dvh overflow-clip bg-[#172138] text-[13px] text-fg [&_a]:focus-ring [&_button]:focus-ring"
       >
         <h1 className="sr-only">{home?.title ?? home?.name ?? "Home"}</h1>
@@ -235,7 +247,19 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             onClose={() => close(id)}
             onMinimize={() => panels.minimize(id)}
           >
-            {id === "settings" && <Personalization prefs={personal} items={items} preview={preview} />}
+            {id === "settings" && (
+              <Personalization
+                openLibrary={() => show("wallpapers")}
+                prefs={personal}
+                items={items}
+                preview={preview}
+              />
+            )}
+            {id === "wallpapers" && (
+              <Suspense fallback={<div className="p-5">Opening library…</div>}>
+                <WallpaperLibrary prefs={personal} />
+              </Suspense>
+            )}
             {(id === "launcher" || id === "folder") && (
               <Library
                 desktop={desktop}

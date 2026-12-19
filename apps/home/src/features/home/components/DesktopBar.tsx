@@ -131,6 +131,7 @@ export function DesktopBar(
           <MenubarContent align="start">
             {desktopItems}
             <MenubarSeparator />
+            <MenubarItem value="wallpapers" icon={<MonitorIcon />}>Wallpapers…</MenubarItem>
             <MenubarItem value="settings" icon={<SlidersHorizontalIcon />}>Personalization…</MenubarItem>
           </MenubarContent>
         </MenubarMenu>

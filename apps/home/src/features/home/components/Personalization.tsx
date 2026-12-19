@@ -7,6 +7,8 @@ import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { ThemeSwitch, useTheme } from "@envoyos/ui/theme"
 import { useState } from "react"
+import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
+import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
 import { picture } from "../model/artwork.ts"
 import { gallery } from "../model/gallery.ts"
 import type { Widget } from "../model/widgets.ts"
@@ -41,19 +43,55 @@ export function usePersonalization(preview: boolean) {
   const [blur, setBlur] = usePreference("home.blur", "0")
   const [accent, setAccent] = usePreference("accent", "blue")
   const { resolved } = useTheme()
-  const now = useNow(60000)
+  const now = useNow(mode === "Schedule" || mode === "Playlist" ? 1000 : 15000)
+  const library = useLibrary(scope)
+  const [rotationValue, saveRotation] = usePreference("home.rotation", "{}", "json")
+  const decoded = decodeRotation(rotationValue)
+  const rotation = decoded._tag === "Some"
+    ? decoded.value
+    : { playlist: [], schedule: [], dark: gallery[2].name, random: false, interval: 30, start: 0 }
+  const dark = resolved === "dark"
   const bundled = photo
     ? [{ name: "Photo", thumbnail: photo, layers: [] }, ...gallery]
     : gallery
-  const scene = mode === "Daily"
-    ? gallery[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % gallery.length]
-    : mode === "Adaptive" && resolved === "dark"
-    ? gallery[2]
-    : bundled.find((item) => item.name === wall) ?? gallery[0]
+  const available = [
+    ...bundled.map((item) => item.name),
+    ...library.items.filter((item) => item.manifest.type !== "web" || item.trusted).map((item) => item.id)
+  ]
+  const playlist = rotation.playlist.filter((id) => available.includes(id))
+  const step = Math.max(0, Math.floor((now.getTime() - rotation.start) / (rotation.interval * 60000)))
+  const active = mode === "Schedule" ?
+    scheduled(rotation.schedule, now) ?? wall
+    : mode === "Playlist" && playlist.length ?
+    playlistEntry(playlist, step, rotation.random, rotation.start) ?? wall
+    : mode === "Daily" ?
+    available[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % available.length]!
+    : mode === "Adaptive" && dark
+    ? rotation.dark
+    : wall
+  const artwork = library.items.find((item) => item.id === active)
+  const scene = artwork
+    ? { name: artwork.id, thumbnail: "", layers: [] }
+    : bundled.find((item) => item.name === active) ?? gallery[0]
+  const [power, setPower] = usePreference("home.wallpaperPower", "Normal")
+  const [rate, setRate] = usePreference("home.wallpaperRate", "30")
+  const fps = rate === "15" || rate === "60" ? Number(rate) : 30
+
   const motion = useMotion(scene)
   const position: "left" | "right" | "bottom" = edge === "left" || edge === "right" ? edge : "bottom"
   return {
     scene,
+    library,
+    artwork,
+    active,
+    dark,
+    now,
+    rotation,
+    changeRotation: (patch: Partial<typeof rotation>) => saveRotation(JSON.stringify({ ...rotation, ...patch })),
+    power,
+    setPower,
+    fps,
+    setRate,
     motion,
     bundled,
     photo,
@@ -108,10 +146,11 @@ function Choices(
 const row = "flex flex-wrap items-center justify-between gap-2 py-2"
 /** @internal */
 export function Personalization(
-  { prefs: p, preview, items }: {
+  { prefs: p, preview, items, openLibrary }: {
     prefs: ReturnType<typeof usePersonalization>
     preview: boolean
     items: ReadonlyArray<Widget>
+    openLibrary: () => void
   }
 ) {
   const [section, setSection] = useState("Wallpaper")
@@ -129,15 +168,20 @@ export function Personalization(
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold">Background</span>
-            <Picture
-              id="background"
-              preview={preview}
-              change={(url) => {
-                p.setPhoto(url)
-                p.choose(url ? "Photo" : initialWallpaper)
-                p.setMode("Fixed")
-              }}
-            />
+            <button className="rounded-full surface-control px-3 py-1.5 text-xs font-medium" onClick={openLibrary}>
+              Open wallpaper library
+            </button>
+            {p.photo && (
+              <Picture
+                id="background"
+                preview={preview}
+                change={(url) => {
+                  p.setPhoto(url)
+                  p.choose(url ? "Photo" : initialWallpaper)
+                  p.setMode("Fixed")
+                }}
+              />
+            )}
           </div>
           <WallpaperPicker prefs={p} />
           <div className={row}>
@@ -148,7 +192,12 @@ export function Personalization(
               change={p.setMode}
             />
           </div>
-          {p.mode === "Adaptive" && <p className="text-xs text-fg-muted">Switches to Far orbit in dark mode.</p>}
+          {p.mode === "Adaptive" && (
+            <p className="text-xs text-fg-muted">
+              Dark wallpaper:{" "}
+              {p.library.items.find((item) => item.id === p.rotation.dark)?.manifest.name ?? p.rotation.dark}
+            </p>
+          )}
           <div className={row}>
             Image fit<Choices name="Image fit" options={["Fill", "Fit", "Center"]} value={p.fit} change={p.setFit} />
           </div>
@@ -161,7 +210,7 @@ export function Personalization(
               onValueChange={(n) => p.setDim(String(n))}
             />Blur<Slider thumbLabels={["Blur"]} value={p.blur} max={24} onValueChange={(n) => p.setBlur(String(n))} />
           </div>
-          <p className="mt-4 text-xs text-fg-muted">Uploaded pictures stay in this browser.</p>
+          <p className="mt-4 text-xs text-fg-muted">Import pictures, videos and packages in the wallpaper library.</p>
         </>
       )}
       {section === "Desktop" && (

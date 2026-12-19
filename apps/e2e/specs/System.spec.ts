@@ -117,6 +117,31 @@ test("Home drops shortcuts into the visible scrolled column", async ({ page }) =
   await expect.poll(() => source.evaluate((node) => [node.style.gridColumn, node.style.gridRow])).toEqual(destination)
 })
 
+test("Home keeps imported images private, restores favorites and switches to a timed wallpaper", async ({ page }) => {
+  await page.goto(home + "/?preview=wallpapers")
+  const library = page.getByRole("dialog", { name: "Wallpapers" })
+  const wallpaper = library.getByRole("button", { name: "Preview space", exact: true })
+
+  await library.getByLabel("Import wallpapers").setInputFiles(
+    new URL("../../home/src/wallpapers/space.webp", import.meta.url).pathname
+  )
+  await expect(wallpaper).toHaveAttribute("aria-pressed", "true")
+  await expect(library.getByText("Stored on this device")).toBeVisible()
+  await library.getByRole("button", { name: "Set wallpaper" }).click()
+  await library.getByRole("button", { name: "Favorite", exact: true }).click()
+  await page.reload()
+
+  await expect(wallpaper).toHaveAttribute("aria-pressed", "true")
+  await expect(library.getByRole("button", { name: "Favorite", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await library.getByRole("button", { name: "Rotation", exact: true }).click()
+  await library.getByRole("button", { name: "Schedule", exact: true }).click()
+  await library.getByLabel("Scheduled wallpaper").selectOption("Moss garden")
+  await library.getByRole("button", { name: "Set time" }).click()
+  await library.getByRole("button", { name: "Start schedule" }).click()
+
+  await expect(page.locator("svg[data-scene='Moss garden']")).toBeAttached()
+})
+
 test("Home restores desktop preferences and launches registered actions", async ({ page }) => {
   await page.goto(home + "/?preview")
   const dock = page.getByRole("navigation", { name: "Dock" })

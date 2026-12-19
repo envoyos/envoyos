@@ -26,15 +26,14 @@ export const project = Effect.fn("Installed.project")(
     ) return yield* denied
     const { tx } = call
     if (yield* blocked(tx, "search", [row.id])) return false
-    const { active } = yield* lockIndex(tx)
+    const { active, models } = yield* lockIndex(tx)
     const { id, revision, title, text, deleted, path } = payload
     const content = row.grants.includes("search.content")
     const changed = yield* write(
       tx,
       { app: row.id, kind },
       { id, revision, title, text: content ? text : "", deleted, owner: call.actor.id },
-      active,
-      undefined,
+      models,
       { path: deleted ? "" : path, semantic: content && row.grants.includes("search.semantic") }
     )
     if (changed) yield* advance(tx, active)

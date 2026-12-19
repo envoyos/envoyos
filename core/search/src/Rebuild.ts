@@ -131,13 +131,9 @@ const checkpoint = (job: Job) =>
 const step = Effect.fnUntraced(function*(providers: ReadonlyArray<Provider>, job: Job, batch: number) {
   const db = yield* Database
   const provider = providers[job.provider]
-  const [before] = yield* db.select().from(state).where(eq(state.id, 1))
-  const source = provider ? yield* provider.enumerate(job.cursor ?? undefined, batch) : []
-  if (source.length > batch || source.some((r, i) => r.id <= (i ? source[i - 1].id : job.cursor ?? ""))) {
-    return yield* new SearchError({ reason: "InvalidPage" })
-  }
 
-  // Merge two bounded pages so a missing source row becomes a permanent deletion marker.
+  // Merge two bounded pages so a missing source row becomes a permanent deletion marker. The index page is read
+  // first, so a document a live write adds before the provider page is read cannot become a marker.
   const stored = provider ?
     yield* db.select({ id: documents.id, revision: documents.revision, owner: documents.owner }).from(documents).where(
       and(
@@ -148,14 +144,20 @@ const step = Effect.fnUntraced(function*(providers: ReadonlyArray<Provider>, job
       )
     ).orderBy(sql`${documents.id} collate "C"`).limit(batch) :
     []
+  const source = provider ? yield* provider.enumerate(job.cursor ?? undefined, batch) : []
+  if (source.length > batch || source.some((r, i) => r.id <= (i ? source[i - 1].id : job.cursor ?? ""))) {
+    return yield* new SearchError({ reason: "InvalidPage" })
+  }
+
   const merged = new Map<string, RecordInput>()
   for (const previous of stored) merged.set(previous.id, { ...previous, title: "", text: "", deleted: true })
   for (const row of source) merged.set(row.id, row)
   const keys = Array.from(merged.keys()).sort().slice(0, batch)
   const rows = keys.map((id) => merged.get(id)!)
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const { active, generation } = yield* lockIndex(tx)
-    if (generation !== before.generation) return yield* new SearchError({ reason: "Busy" })
+    // The checkpoint predicate fences concurrent steps. The revision guard in `write` keeps rows read before the
+    // lock from overwriting newer documents.
+    const { active, models } = yield* lockIndex(tx)
     const index = job.provider + Number(rows.length < batch)
     const next: Job = {
       ...job,
@@ -168,7 +170,7 @@ const step = Effect.fnUntraced(function*(providers: ReadonlyArray<Provider>, job
     }
     const [won] = yield* tx.update(rebuilds).set(next).where(checkpoint(job)).returning({ model: rebuilds.model })
     if (!won) return yield* new SearchError({ reason: "Busy" })
-    for (const row of rows) yield* write(tx, provider, row, active, job.model)
+    for (const row of rows) yield* write(tx, provider, row, models)
     if (rows.length) yield* advance(tx, active)
     return next
   }))

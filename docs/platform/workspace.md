@@ -55,7 +55,7 @@ pnpm run search rebuild --model fixture-v2
 pnpm run search activate --model fixture-v2
 ```
 
-Repeat a running rebuild with the same model to resume. Use `--restart` to discard its checkpoint if the provider registry changed. Check failed records, index age, active model and coverage. Activation requires a completed rebuild with coverage for every live indexed document. To switch back, rebuild the previous model and activate it.
+Repeat a running rebuild with the same model to resume. Changes indexed during a rebuild embed every model with a saved rebuild, so live writes never undo its progress. Use `--restart` to discard its checkpoint if the provider registry changed. Check failed records, index age, active model and coverage. Activation requires a completed rebuild with coverage for every live indexed document. To switch back, rebuild the previous model and activate it.
 
 The corresponding owner routes are `GET /system/search/status`, `POST /system/search/rebuild` and `POST /system/search/activate`. Send `{"model":"fixture-v2"}` to both POST routes. Rebuild also accepts `batch` (1–100), `steps` (1–20) and `restart`.
 

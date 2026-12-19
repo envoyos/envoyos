@@ -30,14 +30,14 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
       const { app, resource, resourceId: id } = claim.event
       const provider = sources.find((source) => source.app === app && source.kind === resource)
       if (!provider?.load) return yield* Effect.fail("UnavailableProvider")
-      const { active } = yield* lockIndex(tx)
+      const { active, models } = yield* lockIndex(tx)
       const [current] = yield* provider.load(id)
       const [stored] = yield* tx.select().from(documents).where(
         and(eq(documents.app, app), eq(documents.kind, resource), eq(documents.id, id))
       )
       if (!current && (!stored || stored.deleted)) return
       const row = current ?? { id, owner: stored.owner, title: "", text: "", revision: stored.revision, deleted: true }
-      if (yield* write(tx, provider, row, active, claim.subscriber === "search.rebuild" ? active : undefined)) {
+      if (yield* write(tx, provider, row, models)) {
         yield* advance(tx, active)
       }
     })).pipe(Effect.as("completed" as const))

@@ -147,6 +147,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
     }).pipe(Effect.provide([runtime, local]))
   }))
 
+  it.effect("keeps a rebuild target's vectors when a live write lands behind its cursor", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* db.execute(sql`delete from search.documents`)
+        yield* db.execute(sql`delete from search.rebuilds`)
+
+        const corpus = provider("ledger", [file("1", "Invoice"), file("2", "Bill"), file("3", "Novel")])
+        yield* rebuild([corpus])
+
+        yield* rebuild([corpus], "fixture-v2", 1, 1, true)
+        assert.isTrue(yield* upsert(corpus, { ...file("1", "Invoice paid"), revision: 2 }))
+        const finished = yield* rebuild([corpus], "fixture-v2", 1, 10)
+        assert.strictEqual(finished.phase, "complete")
+
+        const active = yield* activate("fixture-v2")
+        assert.strictEqual(active.activeModel, "fixture-v2")
+        assert.strictEqual(active.covered, active.documents)
+
+        yield* activate("fixture-v1")
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
   it.effect("replaces an externally delivered document when its app loses search grants", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

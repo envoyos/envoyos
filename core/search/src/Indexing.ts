@@ -10,10 +10,23 @@ import { Clock, Effect, Schema } from "effect"
 
 import { embed, initialModel } from "./Embeddings.ts"
 import { fingerprint, type Provider, RecordInput, registered, SearchError } from "./Providers.ts"
-import { documents, embeddings, state } from "./Schema.ts"
+import { documents, embeddings, rebuilds, state } from "./Schema.ts"
 
 /**
- * Initializes and locks the index state for the caller's transaction.
+ * Lists every model a write must embed: the active model and each model with a saved rebuild. A failed rebuild
+ * stays tracked because it resumes from its cursor, and rows behind that cursor must keep their vectors.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const trackedModels = Effect.fnUntraced(function*(tx: Transaction, active: string) {
+  const rows = yield* tx.select({ model: rebuilds.model }).from(rebuilds)
+  return Array.from(new Set([active, ...rows.map((row) => row.model)]))
+})
+
+/**
+ * Initializes and locks the index state for the caller's transaction, and reads the models its writes embed.
  *
  * @stability unstable
  * @category resource management
@@ -22,7 +35,9 @@ import { documents, embeddings, state } from "./Schema.ts"
 export const lockIndex = Effect.fnUntraced(function*(tx: Transaction) {
   yield* tx.insert(state).values({ id: 1, active: initialModel, generation: 0 }).onConflictDoNothing()
   const [current] = yield* tx.select().from(state).where(eq(state.id, 1)).for("update")
-  return current
+  const models = yield* trackedModels(tx, current.active)
+
+  return { ...current, models }
 })
 
 /**
@@ -37,7 +52,9 @@ export const advance = Effect.fnUntraced(function*(tx: Transaction, active: stri
 })
 
 /**
- * Applies a record under the index lock and preserves deletion markers against older revisions.
+ * Applies a record under the index lock and preserves deletion markers against older revisions. Every write embeds
+ * each model in `models`, so a live change never drops the vectors a running rebuild already wrote. An unchanged
+ * record only fills in missing vectors.
  *
  * @stability unstable
  * @category mutations
@@ -48,8 +65,7 @@ export const write = Effect.fnUntraced(
     tx: Transaction,
     provider: Pick<Provider, "app" | "kind">,
     row: RecordInput,
-    active: string,
-    target?: string,
+    models: ReadonlyArray<string>,
     local?: { path: string; semantic: boolean }
   ) {
     if (!Schema.is(RecordInput)(row)) return yield* new SearchError({ reason: "InvalidRecord" })
@@ -76,7 +92,6 @@ export const write = Effect.fnUntraced(
         (deleted && !stored.deleted) ||
         (local !== undefined && stored.localPath === "withdrawn")
       ))
-    if (!changed && !target) return false
     const current = changed ? incoming : stored
 
     if (changed) {
@@ -89,13 +104,11 @@ export const write = Effect.fnUntraced(
       )
     }
     if (!current.deleted && current.semantic) {
-      for (const model of new Set([active, target ?? active])) {
+      // A change deletes every vector above, so any vector left belongs to the current digest.
+      for (const model of models) {
         const embedding = embed(model, current.title + " " + current.body)
         const values = { ...key, model, digest: current.digest, dimension: embedding.length, embedding }
-        yield* tx.insert(embeddings).values(values).onConflictDoUpdate({
-          target: [embeddings.model, embeddings.app, embeddings.kind, embeddings.id],
-          set: values
-        })
+        yield* tx.insert(embeddings).values(values).onConflictDoNothing()
       }
     }
     return changed
@@ -113,8 +126,8 @@ export const upsert = Effect.fn("Search.upsert")(function*(provider: Provider, r
   if (!registered([provider])) return yield* new SearchError({ reason: "InvalidProvider" })
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const { active } = yield* lockIndex(tx)
-    const changed = yield* write(tx, provider, row, active)
+    const { active, models } = yield* lockIndex(tx)
+    const changed = yield* write(tx, provider, row, models)
     if (changed) yield* advance(tx, active)
     return changed
   }))

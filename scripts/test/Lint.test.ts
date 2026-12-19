@@ -1,6 +1,8 @@
 import { describe, it } from "@effect/vitest"
 import { RuleTester } from "oxlint/plugins-dev"
 
+import noAsyncFunction from "../lint/NoAsyncFunction.ts"
+import noDecorativeSeparator from "../lint/NoDecorativeSeparator.ts"
 import noUncheckedFailure from "../lint/NoUncheckedFailure.ts"
 
 // RuleTester only accepts its test runner through these static setters.
@@ -26,5 +28,23 @@ new RuleTester().run("no-unchecked-failure", noUncheckedFailure, {
     { code: "function* f() { assert.ok(yield* Effect.isFailure(run())) }", errors: unchecked },
     { code: "assert.isTrue(Exit.isFailure(exit))", errors: unchecked },
     { code: "assertTrue(Result.isFailure(result))", errors: unchecked }
+  ]
+})
+
+new RuleTester().run("no-async-function", noAsyncFunction, {
+  valid: ["function load() { return library.fetch() }", "const load = () => library.fetch()"],
+  invalid: [
+    { code: "async function f() {}", errors: [{ messageId: "async" }] },
+    { code: "const f = async () => {}", errors: [{ messageId: "async" }] },
+    { code: "const o = { async m() {} }", errors: [{ messageId: "async" }] }
+  ]
+})
+
+new RuleTester().run("no-decorative-separator", noDecorativeSeparator, {
+  valid: ["const a = \"a, b\"", "const a = \"a - b\"", "const a = `${b} and ${c}`"],
+  invalid: [
+    { code: "const a = \"a \u00b7 b\"", errors: [{ messageId: "separator" }] },
+    { code: "const a = `${b} \u2022 ${c}`", errors: [{ messageId: "separator" }] },
+    { code: "const a = <span>A &middot; B</span>", filename: "Label.tsx", errors: [{ messageId: "separator" }] }
   ]
 })

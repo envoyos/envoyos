@@ -154,6 +154,37 @@
     },
     {
       "files": [
+        "apps/*/src/**",
+        "core/*/src/**",
+        "packages/*/src/**",
+        "fixtures/apps/**",
+        "scripts/**"
+      ],
+      "rules": {
+        "envoyos/no-async-function": "error"
+      }
+    },
+    {
+      "files": [
+        "scripts/test/**"
+      ],
+      "rules": {
+        "envoyos/no-async-function": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/{console,home,share,uikit}/src/**",
+        "packages/{ui,react,react-host}/src/**",
+        "core/{notifications,telegram}/src/**",
+        "fixtures/apps/**"
+      ],
+      "rules": {
+        "envoyos/no-decorative-separator": "error"
+      }
+    },
+    {
+      "files": [
         "apps/console/src/client.tsx",
         "apps/share/src/client.tsx",
         "apps/home/src/features/home/paint/player.ts",
@@ -209,6 +240,21 @@
       ],
       "rules": {
         "eslint/no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/uikit/src/pages/components/*.tsx",
+        "apps/uikit/src/docs/sidebar-demo.tsx",
+        "packages/ui/src/form.tsx",
+        "packages/runtime/src/Storage.ts",
+        "packages/runtime/src/Readiness.ts",
+        "scripts/host/AppCompose.ts",
+        "scripts/host/RouteProof.ts",
+        "apps/cli/src/Remote.ts"
+      ],
+      "rules": {
+        "envoyos/no-async-function": "off"
       }
     }
   ]

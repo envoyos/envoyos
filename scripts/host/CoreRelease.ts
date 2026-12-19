@@ -104,6 +104,7 @@ export const requestFile = "control/request.json"
 
 // Keep the queue occupied until completion and inspect the same inode we read.
 /** @internal */
+// oxlint-disable-next-line envoyos/no-async-function -- adapts node:fs/promises, since FileSystem cannot open with O_NOFOLLOW
 export const readRequest = Effect.tryPromise(async () => {
   const fd = await open(requestFile, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {

@@ -4,13 +4,11 @@ import { CheckIcon, CopyIcon } from "./icons.tsx"
 
 export function Identifier({ value, href }: { value: string; href?: string | undefined }) {
   const [feedback, setFeedback] = useState("")
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value)
-      setFeedback("Copied")
-    } catch {
-      setFeedback("Couldn’t copy. Select the ID to copy it manually.")
-    }
+  function copy() {
+    navigator.clipboard.writeText(value).then(
+      () => setFeedback("Copied"),
+      () => setFeedback("Couldn’t copy. Select the ID to copy it manually.")
+    )
   }
   return (
     <span className="relative inline-flex max-w-full items-center gap-1 align-middle">

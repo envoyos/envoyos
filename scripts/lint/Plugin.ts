@@ -3,6 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import noAsyncFunction from "./NoAsyncFunction.ts"
+import noDecorativeSeparator from "./NoDecorativeSeparator.ts"
 import noUncheckedFailure from "./NoUncheckedFailure.ts"
 
 /**
@@ -14,6 +16,8 @@ import noUncheckedFailure from "./NoUncheckedFailure.ts"
 export default {
   meta: { name: "envoyos" },
   rules: {
+    "no-async-function": noAsyncFunction,
+    "no-decorative-separator": noDecorativeSeparator,
     "no-unchecked-failure": noUncheckedFailure
   }
 }

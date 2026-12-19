@@ -93,7 +93,15 @@ const diagnostics = Schema.Struct({
   rebuilds: Schema.Array(progress)
 })
 const bytes = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
-const capabilityControl = Schema.Struct({
+
+/**
+ * Blocks or allows one capability for an installed app. The same shape is the request and the confirmed result.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const CapabilityControl = Schema.Struct({
   app: Schema.NonEmptyString,
   capability: Schema.Literals(["storage", "mcp", "search"]),
   blocked: Schema.Boolean
@@ -159,8 +167,8 @@ export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
   }),
   HttpApiEndpoint.post("capability", "/system/workloads/capability", {
     error,
-    payload: capabilityControl,
-    success: capabilityControl
+    payload: CapabilityControl,
+    success: CapabilityControl
   }),
   HttpApiEndpoint.post("schedule", "/system/workloads/schedule", {
     error,

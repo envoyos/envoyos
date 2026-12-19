@@ -3,8 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CapabilityControl } from "@envoyos/api/Workspace"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import { Effect, Schema } from "effect"
 
 import type { Projection } from "../../../atoms/context.ts"
 import type { Operation } from "../../../atoms/operation.ts"
@@ -45,11 +47,11 @@ export const setSchedule: Operation = ({ row }, get) => get.setResult(schedule, 
 const capability = EnvoyosApiClient.mutation("workspaceMaintenance", "capability")
 
 /** @internal */
-export const setCapability: Operation = ({ row }, get) => {
-  const key = row.capability
-  if (key !== "storage" && key !== "search" && key !== "mcp") throw new Error("Unknown application capability")
-  return get.setResult(capability, {
+export const setCapability: Operation = Effect.fnUntraced(function*({ row }, get) {
+  const payload = yield* Schema.decodeUnknownEffect(CapabilityControl)(row)
+
+  return yield* get.setResult(capability, {
     reactivityKeys: [...queryKeys.platform.invalidate, ...queryKeys.inventory.invalidate],
-    payload: { app: String(row.app), capability: key, blocked: Boolean(row.blocked) }
+    payload
   })
-}
+})

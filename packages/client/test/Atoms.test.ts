@@ -1,0 +1,41 @@
+import { assert, it } from "@effect/vitest"
+import { expectFailure } from "@envoyos/testing/Failures"
+import { Effect, Layer } from "effect"
+import { FetchHttpClient } from "effect/http"
+import { Atom, AtomRegistry } from "effect/reactivity"
+
+import { apiConnectionAtom, EnvoyosApiClient } from "../src/Atoms.ts"
+
+// The atom runtime builds its own client, so a global layer is the only way to answer its requests.
+let answer = { status: 200, body: {} as unknown }
+
+Atom.runtime.addGlobalLayer(
+  Layer.succeed(FetchHttpClient.Fetch, () => Promise.resolve(Response.json(answer.body, { status: answer.status })))
+)
+
+const readHost = (onUnauthorized: () => void) => {
+  const registry = AtomRegistry.make()
+  registry.set(apiConnectionAtom, { origin: "https://api.example.test", csrf: "x", onUnauthorized })
+
+  return AtomRegistry.getResult(registry, EnvoyosApiClient.query("installations", "agent", {}))
+}
+
+it.effect("signs out when the API answers 401", () =>
+  Effect.gen(function*() {
+    let signedOut = 0
+    answer = { status: 401, body: { _tag: "Unauthorized" } }
+
+    yield* readHost(() => signedOut++).pipe(expectFailure({ _tag: "Unauthorized" }))
+
+    assert.strictEqual(signedOut, 1)
+  }))
+
+it.effect("keeps the session when the API answers 403", () =>
+  Effect.gen(function*() {
+    let signedOut = 0
+    answer = { status: 403, body: { _tag: "Forbidden" } }
+
+    yield* Effect.exit(readHost(() => signedOut++))
+
+    assert.strictEqual(signedOut, 0)
+  }))

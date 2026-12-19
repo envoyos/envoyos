@@ -1318,6 +1318,10 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+    devDependencies:
+      '@envoyos/testing':
+        specifier: workspace:*
+        version: link:../testing
 
   packages/protocol:
     dependencies:

@@ -1,5 +1,6 @@
 /**
- * Typed operator client for the central API host.
+ * Typed operator client for the central API host. Every request shares one transport per registry, so the rule that
+ * a 401 ends the session lives here instead of in each query.
  * @stability unstable
  * @since 0.0.1
  */
@@ -46,14 +47,20 @@ const api = HttpApi.make("workspace").add(
 )
 
 /**
- * Set once on the browser registry before mounting any protected queries.
+ * Set once on the browser registry before mounting any protected queries. `onUnauthorized` runs once for each 401
+ * response, before the typed failure reaches the caller. Console passes the grant's revoke. Without it a 401 stays
+ * an ordinary typed failure.
  * @stability unstable
  * @category configuration
  * @since 0.0.1
  */
-export const apiConnectionAtom = Atom.make<{ readonly origin: string; readonly csrf?: string } | null>(null).pipe(
-  Atom.keepAlive
-)
+export const apiConnectionAtom = Atom.make<
+  {
+    readonly origin: string
+    readonly csrf?: string
+    readonly onUnauthorized?: () => void
+  } | null
+>(null).pipe(Atom.keepAlive)
 
 /**
  * The API definition is shared. The origin and session proof belong to one registry.
@@ -66,14 +73,19 @@ export class EnvoyosApiClient extends AtomHttpApi.Service<EnvoyosApiClient>()("@
   httpClient: (get) => {
     const connection = get(apiConnectionAtom)
     if (!connection) return Layer.effect(HttpClient.HttpClient, Effect.die("Missing API connection"))
+
     const authenticate = connection.csrf ? authenticated(connection.csrf) : credentials
+    const { onUnauthorized } = connection
 
     return Layer.effect(
       HttpClient.HttpClient,
-      Effect.map(
-        HttpClient.HttpClient,
-        (client) => authenticate(client).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl(connection.origin)))
-      )
+      Effect.map(HttpClient.HttpClient, (client) =>
+        authenticate(client).pipe(
+          HttpClient.mapRequest(HttpClientRequest.prependUrl(connection.origin)),
+          HttpClient.tap((response) =>
+            response.status === 401 && onUnauthorized ? Effect.sync(onUnauthorized) : Effect.void
+          )
+        ))
     ).pipe(Layer.provide(FetchHttpClient.layer))
   }
 }) {}

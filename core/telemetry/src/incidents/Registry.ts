@@ -4,14 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { audit, denied } from "@envoyos/identity/Contract"
-import { context, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { audit } from "@envoyos/identity/Contract"
+import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
+import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { and, desc, eq, isNull, lte, or, sql } from "drizzle-orm"
-import { Clock, Config, DateTime, Effect, Option, Redacted, Schema } from "effect"
-import { timingSafeEqual } from "node:crypto"
+import { Clock, DateTime, Effect, Option, Schema } from "effect"
 
 import { incidents, notes } from "./Schema.ts"
 
@@ -22,29 +21,14 @@ const publicFields = (
 const timestamp = (value: string) => Option.getOrUndefined(Option.map(DateTime.make(value), DateTime.toEpochMillis))
 
 /**
- * A resolved notification may arrive first. Retain it to suppress late firing retries.
+ * A resolved notification may arrive first. Retain it to suppress late firing retries. The caller authenticates
+ * the sender: the HTTP route admits only the internal host with the alert token.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const receive = Effect.fn("Incidents.receive")(function*(
-  authorization: string | undefined,
-  payload: typeof Telemetry.notification.Type
-) {
-  const secret = yield* Config.option(Config.Redacted("ALERT_TOKEN"))
-
-  if (!authorization || Option.isNone(secret)) return yield* denied
-
-  const token = Redacted.value(secret.value)
-
-  if (
-    token.length < 32 ||
-    !timingSafeEqual(Buffer.from(sha256Base64Url(authorization)), Buffer.from(sha256Base64Url("Bearer " + token)))
-  ) {
-    return yield* denied
-  }
-
+export const receive = Effect.fn("Incidents.receive")(function*(payload: typeof Telemetry.notification.Type) {
   const db = yield* Database
   const detected = yield* Clock.currentTimeMillis
   const environment = yield* deployment
@@ -133,14 +117,15 @@ type Action = { kind: "acknowledge" | "resolve" } | { kind: "note"; body: string
 }
 
 /**
- * Serialize operator decisions with webhook recovery. Repeating a transition preserves the original time.
+ * Serialize operator decisions with webhook recovery. Repeating a transition preserves the original time. An owner
+ * whose last verification is not recent fails `FreshSignInRequired`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const change = Effect.fn("Incidents.change")(function*(actor: Principal, id: string, action: Action) {
-  yield* fresh(actor)
+  if (!actor.fresh) return yield* new FreshSignInRequired()
 
   const db = yield* Database
   const environment = yield* deployment

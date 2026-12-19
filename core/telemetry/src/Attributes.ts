@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Cause, Option, Schema } from "effect"
 
 const codes = new Set([
@@ -86,7 +87,7 @@ export const references = [
   "attemptId"
 ]
 
-const validId = Schema.is(Schema.String.check(Schema.isUUID()))
+const validId = Schema.is(Uuid)
 
 const counters = new Set([
   "measuredMs",

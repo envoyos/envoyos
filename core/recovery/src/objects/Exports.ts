@@ -10,11 +10,12 @@ import type { Transaction } from "@envoyos/database/Database"
 import { preferences } from "@envoyos/notifications/Schema"
 import { instruction } from "@envoyos/protocol/Library"
 import { rule } from "@envoyos/protocol/Notifications"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 const application = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
+  id: Uuid,
   slug: Schema.NonEmptyString,
   origin: Schema.NonEmptyString,
   publisher: Schema.NonEmptyString,
@@ -22,8 +23,6 @@ const application = Schema.Struct({
   image: Schema.NonEmptyString,
   version: Schema.NonEmptyString
 })
-
-const owner = Schema.String.check(Schema.isUUID())
 
 /**
  * Include only portable owner data. New sections must have an explicit schema and projection.
@@ -35,13 +34,13 @@ const owner = Schema.String.check(Schema.isUUID())
 export const records = Schema.Struct({
   applications: Schema.Array(application),
   notificationRules: Schema.Array(Schema.Struct({
-    owner,
+    owner: Uuid,
     app: Schema.String,
     category: Schema.String,
     rule
   })),
   instructions: Schema.Array(Schema.Struct({
-    owner,
+    owner: Uuid,
     environment: Schema.String,
     definition: instruction
   }))

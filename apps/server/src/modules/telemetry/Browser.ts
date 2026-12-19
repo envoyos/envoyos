@@ -6,12 +6,10 @@
  */
 import { browserGroup } from "@envoyos/api/BrowserTelemetry"
 import type { observation } from "@envoyos/protocol/BrowserTelemetry"
+import { Conflict, RateLimited } from "@envoyos/sdk/Errors"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
 import { Clock, Effect, Metric, Option } from "effect"
-import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
-
-import { access } from "../system/Access.ts"
 
 const observe = Effect.fnUntraced(function*(app: string, event: typeof observation.Type) {
   if (event._tag === "duration") {
@@ -77,33 +75,38 @@ const observe = Effect.fnUntraced(function*(app: string, event: typeof observati
  * @category layers
  * @since 0.0.1
  */
-export const browserTelemetry = (apps: ReadonlyArray<string>, app: string, revision: string) => {
-  const id = "browser:" + app
-  const group = browserGroup(id).prefix(`/${app}`)
-  const authorized = access(apps, app)
+export const browserTelemetry = (app: string, revision: string) => {
+  const group = browserGroup(app).prefix(`/${app}`)
   let reset = 0
   let remaining = 0
 
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
-    report: ({ payload }) => authorized(() => Effect.gen(function*() {
-      if (payload.revision !== revision) return HttpServerResponse.jsonUnsafe({ _tag: "Conflict" }, { status: 409 })
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(group),
+    group.identifier,
+    (handlers) =>
+      handlers.handleAll({
+        report: Effect.fnUntraced(function*({ payload }) {
+          if (payload.revision !== revision) return yield* new Conflict()
 
-      const now = yield* Clock.currentTimeMillis
+          const now = yield* Clock.currentTimeMillis
 
-      if (now >= reset) {
-        remaining = 240
-        reset = now + 60000
-      }
+          if (now >= reset) {
+            remaining = 240
+            reset = now + 60000
+          }
 
-      if (payload.events.length > remaining) return HttpServerResponse.jsonUnsafe({ _tag: "Limited" }, { status: 429 })
+          if (payload.events.length > remaining) {
+            return yield* new RateLimited({ retryAfter: Math.ceil((reset - now) / 1000) })
+          }
 
-      remaining -= payload.events.length
+          remaining -= payload.events.length
 
-      yield* Effect.forEach(payload.events, (event) => observe(app, event), { discard: true })
+          yield* Effect.forEach(payload.events, (event) => observe(app, event), { discard: true })
 
-      return { accepted: payload.events.length }
-    }))
-  }))
+          return { accepted: payload.events.length }
+        })
+      })
+  )
 
   return { group, layer }
 }

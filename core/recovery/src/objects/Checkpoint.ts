@@ -6,6 +6,7 @@
  */
 import { operations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { pins } from "@envoyos/storage/maintenance/Schema"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { eq, lte, sql } from "drizzle-orm"
@@ -13,8 +14,6 @@ import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { exportRecords, records } from "./Exports.ts"
-
-const identifier = Schema.String.check(Schema.isUUID())
 
 /**
  * Lowercase SHA-256 for immutable object and inventory identities.
@@ -26,21 +25,21 @@ const identifier = Schema.String.check(Schema.isUUID())
 export const digest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
 
 const file = Schema.Struct({
-  id: identifier,
+  id: Uuid,
   app: Schema.NonEmptyString,
   owner: Schema.NonEmptyString,
   name: Schema.NonEmptyString,
   mediaType: Schema.NonEmptyString,
-  rootId: identifier,
+  rootId: Uuid,
   version: Schema.Int,
-  previousId: Schema.NullOr(identifier),
-  sourceId: Schema.NullOr(identifier),
+  previousId: Schema.NullOr(Uuid),
+  sourceId: Schema.NullOr(Uuid),
   variant: Schema.NullOr(Schema.String),
-  collectionId: Schema.NullOr(identifier),
+  collectionId: Schema.NullOr(Uuid),
   createdAt: Schema.Int,
   expiresAt: Schema.NullOr(Schema.Int),
   deletedAt: Schema.NullOr(Schema.Int),
-  blobId: identifier,
+  blobId: Uuid,
   location: Schema.NonEmptyString,
   key: Schema.NonEmptyString,
   sha256: digest,
@@ -79,7 +78,7 @@ export const inventory = Schema.Struct({
  */
 export class InventoryError extends Schema.TaggedError<InventoryError>()("InventoryError", {
   reason: Schema.Literals(["Invalid", "Mismatch", "Missing", "Integrity", "Conflict"]),
-  ids: Schema.Array(identifier)
+  ids: Schema.Array(Uuid)
 }) {}
 
 /**

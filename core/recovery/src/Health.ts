@@ -5,10 +5,10 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import { Missing } from "@envoyos/sdk/Errors"
 import { desc, eq, lt } from "drizzle-orm"
 import { Clock, Effect, Metric, Schema } from "effect"
 
-import { RecoveryError } from "./RecoveryPoint.ts"
 import { checks, points } from "./Schema.ts"
 
 const optionalDate = Schema.NullOr(
@@ -90,7 +90,7 @@ export const list = Effect.gen(function*() {
 })
 
 /**
- * Return a single operational record without exposing the signed archive.
+ * Return a single operational record without exposing the signed archive. An unknown checkpoint fails `Missing`.
  *
  * @stability unstable
  * @category queries
@@ -100,7 +100,7 @@ export const inspect = Effect.fnUntraced(function*(id: string) {
   const db = yield* Database
   const [point] = yield* db.select().from(points).where(eq(points.id, id))
 
-  if (!point) return yield* new RecoveryError({ reason: "Invalid" })
+  if (!point) return yield* new Missing()
 
   return point
 })

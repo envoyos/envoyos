@@ -6,25 +6,25 @@
  */
 import { batch } from "@envoyos/protocol/BrowserTelemetry"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { conflict, limited, unauthorized, unavailable } from "./Contract.ts"
+import { operationErrors } from "./Contract.ts"
+import { MemberSession, Surface } from "./Security.ts"
 
 /**
- * Browser observations use the same session and CSRF proof as other app writes.
+ * Browser observations use the same session and CSRF proof as other app writes. A batch from another release fails
+ * `Conflict`, and a batch over the per-minute budget fails `RateLimited`. The group is named `browser:<app>`.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
-export const browserGroup = <const Name extends string>(name: Name) =>
-  HttpApiGroup.make(name).add(HttpApiEndpoint.post("report", "/telemetry/browser", {
+export const browserGroup = <const App extends string>(app: App) =>
+  HttpApiGroup.make(`browser:${app}`).add(HttpApiEndpoint.post("report", "/telemetry/browser", {
     payload: batch,
     success: Schema.Struct({ accepted: Schema.Int }),
-    error: [
-      unauthorized,
-      unavailable,
-      limited,
-      conflict
-    ]
-  }))
+    error: operationErrors
+  })).middleware(MemberSession).annotate(Surface, app).annotate(
+    OpenApi.Description,
+    "Send the __Host-" + app + " session cookie, and x-csrf on POST."
+  )

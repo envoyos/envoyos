@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Data, Schema } from "effect"
 
 import { digest, inventory } from "./objects/Checkpoint.ts"
@@ -26,7 +27,7 @@ export class RecoveryError extends Data.TaggedError("RecoveryError")<{
  * @category schemas
  * @since 0.0.1
  */
-export const identifier = Schema.String.check(Schema.isUUID())
+export const identifier = Uuid
 
 const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 

@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Clock, Config, Effect, FileSystem, Schema } from "effect"
 import { join } from "node:path"
 
@@ -25,7 +26,7 @@ const inventory = Schema.fromJsonString(Schema.Struct({
   at: Schema.Int,
   bytes: count,
   boundary: Schema.optionalKey(count),
-  generation: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
+  generation: Schema.optionalKey(Uuid),
   snapshot: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
   points: Schema.optionalKey(count),
   expected: Schema.optionalKey(count),

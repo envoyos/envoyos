@@ -23,10 +23,17 @@ const trackVariants = cva("relative w-full overflow-hidden rounded-full bg-field
 })
 
 const indicatorVariants = cva(
-  "absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ease-snappy data-complete:bg-valid motion-reduce:transition-none",
+  "absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ease-snappy motion-reduce:transition-none",
   {
     variants: {
-      tone: { ink: "bg-ink", accent: "bg-accent", valid: "bg-valid" }
+      // Only the running tones turn green at 100%: a failed or canceled task never reads as done.
+      tone: {
+        ink: "bg-ink data-complete:bg-valid",
+        accent: "bg-accent data-complete:bg-valid",
+        valid: "bg-valid",
+        danger: "bg-danger",
+        neutral: "bg-fg-faint"
+      }
     },
     defaultVariants: { tone: "accent" }
   }
@@ -42,7 +49,11 @@ export type ProgressProps =
     readonly showValue?: boolean
   }
 
-/** `value={null}` is indeterminate: a short bar sweeps the track until a number arrives. */
+/**
+ * `value={null}` is indeterminate: a short bar sweeps the track until a number arrives. `tone` sets the fill:
+ * `accent` (default) and `ink` for a running task, which turn green when complete; `valid` for done;
+ * `danger` for a failed task and `neutral` for a canceled one, which keep their colour at 100%.
+ */
 export function Progress({
   label,
   showValue = false,

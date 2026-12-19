@@ -185,9 +185,9 @@ const PROPS = [
   },
   {
     name: "tone",
-    type: "\"ink\" | \"accent\" | \"valid\"",
+    type: "\"ink\" | \"accent\" | \"valid\" | \"danger\" | \"neutral\"",
     default: "\"accent\"",
-    description: "Progress: fill colour while running."
+    description: "Progress: fill colour. Ink and accent turn green when complete; danger and neutral keep theirs."
   },
   {
     name: "steps",
@@ -222,6 +222,8 @@ export default function ProgressPage() {
             <Progress value={82} size="lg" tone="valid" aria-label="Large, valid" />
             <Progress value={100} label="Upload complete" showValue />
             <Progress value={0} label="Not started" showValue />
+            <Progress value={100} tone="danger" label="Sync failed" showValue />
+            <Progress value={60} tone="neutral" label="Import canceled" showValue />
           </div>
         </Preview>
       </Section>

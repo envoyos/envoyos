@@ -9,52 +9,16 @@ import { randomUUID } from "node:crypto"
 
 import { migrate } from "../../../../packages/runtime/src/Database.ts"
 import * as Outbox from "../../../../packages/runtime/src/Outbox.ts"
-import { databaseName, docker, provision } from "../../../../scripts/host/AppOperator.ts"
+import { databaseName, provision } from "../../../../scripts/host/AppOperator.ts"
+import { workerCluster } from "../setup/Postgres.ts"
 
 const database = Layer.unwrap(Effect.gen(function*() {
-  const pg = yield* Effect.acquireRelease(
-    docker([
-      "run",
-      "--rm",
-      "-d",
-      "-p",
-      "127.0.0.1::5432",
-      "-e",
-      "POSTGRES_PASSWORD=" + secretHex(),
-      "pgvector/pgvector:1.0.0-pg19-trixie"
-    ]),
-    (id) => docker(["rm", "-fv", id]).pipe(Effect.orDie)
-  )
-  yield* docker([
-    "exec",
-    pg,
-    "sh",
-    "-ec",
-    "for i in $(seq 1 40); do pg_isready -h 127.0.0.1 -U postgres && exit 0; sleep 1; done; exit 1"
-  ])
-  yield* docker(
-    [
-      "exec",
-      "-i",
-      pg,
-      "psql",
-      "-XwqAt",
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-U",
-      "postgres"
-    ],
-    `CREATE DATABASE workspace;
-      REVOKE CONNECT ON DATABASE workspace, postgres, template1 FROM PUBLIC;`
-  )
-
+  const { address, container } = yield* workerCluster
   const id = randomUUID()
   const name = databaseName(id)
   const password = secretHex()
   const migrator = secretHex()
-  yield* provision(pg, id, password, migrator)
-  const address = yield* docker(["port", pg, "5432"])
-  if (!/^127\.0\.0\.1:\d+$/.test(address)) return yield* Effect.fail("Expected a loopback database")
+  yield* provision(container, id, password, migrator, undefined, "workspace")
 
   const pool = (role: string, secret: string) => PgClient.layer({
     url: Redacted.make("postgresql://" + role + ":" + secret + "@" + address + "/" + name),

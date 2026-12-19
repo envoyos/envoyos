@@ -34,4 +34,4 @@ CI parses the deployment recipes, the private telemetry overlays and the indepen
 
 The Compose check covers the backup-enabled project, retention job and isolated recovery profiles. Run `sh infrastructure/backup/postgres/rehearse.sh` on a Docker host for the encrypted archive outage and point-in-time restore drill. The separate [joint recovery rehearsal](../operations/recovery.md#rehearse-on-another-machine) needs the independent reader credentials.
 
-The database suite limits concurrent test files to four or the available CPU count, whichever is lower. Each file owns a PostgreSQL cluster. Tests retain their normal timeouts.
+The database suite limits concurrent test files to four or the available CPU count, whichever is lower. A global setup starts one PostgreSQL cluster per worker and migrates it once. Each file then gets a fresh `workspace` database cloned from that template, and storage files also get a fresh object store. A killed run leaves `envoyos-test-<pid>-<n>` Compose projects behind; the next run removes them. Tests retain their normal timeouts.

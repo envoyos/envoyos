@@ -1,86 +1,69 @@
 import { NodeServices } from "@effect/platform-node"
-import * as PgClient from "@effect/sql-pg/PgClient"
-import { developmentPassword } from "@envoyos/crypto/Random"
+import { inject } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
-import { runMigrations } from "@envoyos/database/migrations/Runner"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { ConfigProvider, Context, Effect, Layer, Redacted, Stream } from "effect"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { randomUUID } from "node:crypto"
+import { Config, ConfigProvider, Context, Effect, FileSystem, Layer } from "effect"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
+import { command, compose, DatabaseSetupError, loopback, superuser } from "./Compose.ts"
 
-const start = Effect.fnUntraced(function*(storage: boolean) {
-  const project = "workspace-test-" + randomUUID()
-  const env = {
-    PG_PORT: "0",
-    HTTPS_PORT: "0",
-    S3_PORT: "0",
-    VALKEY_PORT: "0",
-    PG_PASSWORD: developmentPassword(),
-    RUNTIME_PASSWORD: developmentPassword(),
-    MIGRATOR_PASSWORD: developmentPassword(),
-    ENGINE_PASSWORD: developmentPassword(),
-    S3_SECRET: developmentPassword(),
-    VALKEY_PASSWORD: developmentPassword()
+/** The cluster that the global setup started for the current Vitest worker. */
+export const workerCluster = Effect.gen(function*() {
+  const pool = yield* Config.Int("VITEST_POOL_ID")
+  const cluster = inject("databaseClusters")[pool - 1]
+  if (cluster === undefined) {
+    return yield* new DatabaseSetupError({ step: "cluster", exitCode: 0, stderr: "No cluster for worker " + pool })
   }
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
 
-  const compose = Effect.fnUntraced(function*(args: ReadonlyArray<string>) {
-    const child = yield* spawner.spawn(ChildProcess.make("docker", [
-      "compose",
-      "-p",
-      project,
-      "--env-file",
-      "/dev/null",
-      "-f",
-      "infrastructure/compose.dev.yaml",
-      ...args
-    ], { env, extendEnv: true, stderr: "inherit" }))
+  return cluster
+})
 
-    const output = yield* child.stdout.pipe(Stream.decodeText(), Stream.mkString)
-    if ((yield* child.exitCode) !== 0) return yield* Effect.fail("PostgreSQL test setup failed: " + args[0])
-    return output.trim()
-  }, Effect.scoped)
+// Vitest runs one file at a time per worker, so each file may replace its worker's `workspace` database.
+const start = Effect.fnUntraced(function*(storage: boolean) {
+  const cluster = yield* workerCluster
 
-  yield* Effect.addFinalizer(() => compose(["down", "-v"]).pipe(Effect.orDie))
-  yield* compose(["up", "-d", "--wait", "postgres", ...(storage ? ["seaweedfs"] : [])])
-  yield* compose(["run", "--rm", "-T", "--no-deps", "provision"])
-  const address = yield* compose(["port", "postgres", "5432"])
-  if (!/^127\.0\.0\.1:\d+$/.test(address)) return yield* Effect.fail("Expected loopback database")
+  // A template copy keeps objects and grants but not database ACLs or per-database role settings.
+  const provision = yield* (yield* FileSystem.FileSystem).readFileString("infrastructure/postgres/provision.sql")
+  yield* superuser(
+    cluster,
+    "reset",
+    `DROP DATABASE IF EXISTS workspace WITH (FORCE);
+CREATE DATABASE workspace TEMPLATE workspace_template;
+\\connect workspace
+${provision}`
+  )
 
-  const migrator = PgClient.layer({
-    url: Redacted.make("postgresql://migrator:" + env.MIGRATOR_PASSWORD + "@" + address + "/workspace"),
-    maxConnections: 2
-  })
-  const migrate = runMigrations("migrate", true)
-  const reports = yield* Effect.all([migrate, migrate], { concurrency: 2 }).pipe(Effect.provide(migrator))
-
-  const endpoint = storage ? yield* compose(["port", "seaweedfs", "8333"]) : undefined
-  if (endpoint && !/^127\.0\.0\.1:\d+$/.test(endpoint)) return yield* Effect.fail("Expected loopback storage")
-
+  const endpoint = storage ? yield* resetStorage(cluster) : undefined
+  const { address, env } = cluster
   const connection = {
     ...(endpoint ? { S3_PORT: endpoint.split(":")[1], S3_SECRET: env.S3_SECRET } : {}),
     DATABASE_URL: "postgresql://runtime:" + env.RUNTIME_PASSWORD + "@" + address + "/workspace"
   }
-  const settings = ConfigProvider.fromUnknown(connection)
   const runtime = Layer.merge(Items.layer, StorageProvider.layer).pipe(
     Layer.provideMerge(Database.layer),
-    Layer.provide([ConfigProvider.layer(settings), NodeServices.layer])
+    Layer.provide([ConfigProvider.layer(ConfigProvider.fromUnknown(connection)), NodeServices.layer])
   )
 
   const backup = Database.layer.pipe(
     Layer.provide([
       ConfigProvider.layer(ConfigProvider.fromUnknown({
         DATABASE_POOL_MAX: "1",
-        DATABASE_URL: "postgresql://migrator:" + env.MIGRATOR_PASSWORD + "@" + address +
-          "/workspace"
+        DATABASE_URL: "postgresql://migrator:" + env.MIGRATOR_PASSWORD + "@" + address + "/workspace"
       })),
       NodeServices.layer
     ])
   )
 
-  return { reports, runtime, backup, connection }
+  return { reports: cluster.reports, runtime, backup, connection }
+})
+
+// Recreate the object store and its volume so no file sees another file's objects.
+const resetStorage = Effect.fnUntraced(function*(cluster: Parameters<typeof compose>[0]) {
+  yield* compose(cluster, "storage rm", ["rm", "-sfv", "seaweedfs"])
+  yield* command("storage volume", "docker", ["volume", "rm", "-f", cluster.project + "_objects"])
+  yield* compose(cluster, "storage up", ["up", "-d", "--wait", "seaweedfs"])
+
+  return yield* loopback(cluster, "seaweedfs", "8333")
 })
 
 export class Postgres extends Context.Service<Postgres, Effect.Success<ReturnType<typeof start>>>()("test/Postgres") {

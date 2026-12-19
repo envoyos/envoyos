@@ -11,7 +11,7 @@ import { TimePicker } from "@envoyos/ui/time-picker"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
-import type { Card, Preferences } from "../model/catalog.ts"
+import { type Card, needsDownload, type Preferences } from "../model/catalog.ts"
 import { Thumbnail } from "./Media.tsx"
 
 const intervals = [1, 5, 15, 30, 60, 180, 360, 1440].map((minutes) => ({
@@ -24,12 +24,18 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
   const { rotation: r, changeRotation: change } = p
   const [minutes, setMinutes] = useState(8 * 60)
   const time = String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0")
-  const [entry, setEntry] = useState(cards[0]!.id)
-  const choices = cards.filter((card) => card.custom?.manifest.type !== "web" || card.custom.trusted)
+  const choices = cards.filter((card) =>
+    !needsDownload(card.original) && (card.custom?.manifest.type !== "web" || card.custom.trusted)
+  )
+  const [entry, setEntry] = useState(choices[0]!.id)
   const options = choices.map((card) => ({ value: card.id, label: card.name }))
   const [mode, setMode] = useState(["Playlist", "Schedule", "Adaptive", "Daily"].includes(p.mode) ? p.mode : "Playlist")
   const playlist = r.playlist.filter((id) => choices.some((card) => card.id === id))
-  const valid = mode === "Playlist" ? playlist.length > 0 : mode === "Schedule" ? r.schedule.length > 0 : true
+  const valid = mode === "Playlist" ?
+    playlist.length > 0 :
+    mode === "Schedule"
+    ? r.schedule.some((slot) => choices.some((card) => card.id === slot.entry))
+    : true
 
   return (
     <div className="space-y-4 p-4 @3xl:p-5">
@@ -149,7 +155,7 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
               <ClockIcon />
               {slot.at}
               <span className="flex-1 truncate">
-                {cards.find((card) => card.id === slot.entry)?.name ?? "Unavailable"}
+                {choices.find((card) => card.id === slot.entry)?.name ?? "Unavailable"}
               </span>
               <Button
                 variant="ghost"
@@ -165,7 +171,7 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
           </p>
         </>
       )}
-      {mode === "Daily" && <p>Rotate through your library at midnight each day.</p>}
+      {mode === "Daily" && <p>Rotate through wallpapers on this device at midnight each day.</p>}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-hairline pt-4">
         {p.mode !== "Fixed" && (
           <Button

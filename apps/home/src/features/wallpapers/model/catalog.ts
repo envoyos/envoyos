@@ -14,6 +14,11 @@ export type Preferences = ReturnType<typeof usePersonalization>
 export type Card = { id: string; name: string; type: string; custom?: Artwork; original?: Wallpaper }
 
 /** @internal */
+export function needsDownload(scene?: Wallpaper) {
+  return !!scene?.layers.length && !scene.files
+}
+
+/** @internal */
 export function catalog(prefs: Preferences): ReadonlyArray<Card> {
   return [
     ...prefs.bundled.map((original) => ({

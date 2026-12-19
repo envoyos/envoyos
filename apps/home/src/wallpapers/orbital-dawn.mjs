@@ -8,16 +8,6 @@ import { earth } from "./atmosphere.mjs"
 // oxlint-disable-next-line effect/no-js-extension-imports -- Exported modules run directly in browsers.
 import { resolution, upload } from "./webgpu.mjs"
 
-// Only decode the large satellite tiles when the display can resolve them.
-/** @internal */
-export function dawnMaps(width, limit) {
-  const detailed = width >= 2560
-  return [
-    width >= 3840 && limit >= 6720 ? "black-marble-hd.webp" : "black-marble.webp",
-    detailed && limit >= 8192 ? "weather-hd.webp" : "weather.webp"
-  ]
-}
-
 /** @internal */
 export function prepareDawn(canvas, device, [cities, clouds]) {
   const context = canvas.getContext("webgpu")

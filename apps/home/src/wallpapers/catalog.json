@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "offers": [
+    {
+      "id": "garden",
+      "quality": "standard",
+      "version": "1.0.0",
+      "bytes": 9693120,
+      "sha256": "df73e741ad9cab20675ec6a2eec2444c9c2500311d80abad677bfc952183c26e"
+    },
+    {
+      "id": "orbit",
+      "quality": "standard",
+      "version": "1.0.0",
+      "bytes": 6425361,
+      "sha256": "5fa9a0f024fc78cb7ba6d1294869ea2a24ce51f44f73d8dcc63f3dc35646bcfe"
+    },
+    {
+      "id": "orbit",
+      "quality": "ultra",
+      "version": "1.0.0",
+      "bytes": 19184105,
+      "sha256": "8cec2f81b06c9c879ef1e27e663c24b32d6bb2365defab4d6b6688c8519d4afd"
+    },
+    {
+      "id": "horizon",
+      "quality": "standard",
+      "version": "1.0.0",
+      "bytes": 3361635,
+      "sha256": "a150eebad045dcd68ba3843daa05bef9b50cfbaf839a5e9662b31be792a30b01"
+    }
+  ]
+}

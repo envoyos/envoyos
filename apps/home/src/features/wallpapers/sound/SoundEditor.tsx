@@ -179,7 +179,7 @@ export function SoundEditor({ card, prefs: p }: { card: Card; prefs: Preferences
   const tracks = item ? item.manifest.soundtrack ?? [] : soundtrack(card.original?.id)
   const { sound } = p
 
-  if (!item && !tracks.length) return null
+  if (!item && (!card.original?.files || !tracks.length)) return null
 
   return (
     <section className="space-y-3 border-t border-hairline pt-4 text-xs">

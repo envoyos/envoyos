@@ -12,15 +12,30 @@ test("signed-out Home restores browser preferences and opens apps from the dock"
   await page.route("**/public/owner.json", (route) => route.fulfill({
     json: { setup: "complete", name: null, image: null }
   }))
+  const downloads: Array<string> = []
+  page.on("request", (request) => {
+    if (request.url().endsWith(".zip")) downloads.push(request.url())
+  })
+
   await page.goto(home)
   await expect(page.locator("time")).toBeVisible()
   await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Settings" }).click()
   const settings = page.getByRole("dialog", { name: "Personalization" })
   const gargantua = settings.getByRole("button", { name: "Gargantua" })
 
-  await expect(settings.getByRole("button", { name: "Kamakura crossing" })).toHaveAttribute("aria-pressed", "true")
+  await expect(settings.getByRole("button", { name: "Dusk" })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.locator("[data-scene] canvas")).toHaveCount(0)
 
   await gargantua.click()
+  const library = page.getByRole("dialog", { name: "Wallpapers" })
+  const download = library.getByRole("button", { name: "Download", exact: true })
+
+  await expect(download).toBeVisible()
+  expect(downloads).toHaveLength(0)
+
+  await download.click()
+  await library.getByRole("button", { name: "Set wallpaper" }).click()
+  await library.getByRole("button", { name: "Close window" }).click()
   await page.reload()
 
   await expect(gargantua).toHaveAttribute("aria-pressed", "true")
@@ -35,8 +50,10 @@ test("signed-out Home restores browser preferences and opens apps from the dock"
   await page.goto(home + "/auth")
   await expect(page.locator("[data-scene='Gargantua'] img")).toBeVisible()
 
+  expect(downloads).toHaveLength(1)
+
   await page.goto(home + "/auth?preview")
-  await expect(page.locator("[data-scene='Kamakura crossing'] img")).toBeVisible()
+  await expect(page.locator("[data-scene='Dusk'] img")).toBeVisible()
 })
 
 test("Home preserves codes across failed requests and offers passkey verification before revoking", async ({ page }) => {
@@ -177,6 +194,10 @@ test("Home keeps imported images private, restores favorites and switches to a t
   const library = page.getByRole("dialog", { name: "Wallpapers" })
   const wallpaper = library.getByRole("button", { name: "Preview space", exact: true })
 
+  await library.getByRole("button", { name: "Preview Kamakura crossing" }).click()
+  await library.getByRole("button", { name: "Download", exact: true }).click()
+  await expect(library.getByRole("button", { name: "Set wallpaper" })).toBeVisible()
+
   await library.getByLabel("Import wallpapers").setInputFiles(
     new URL("../../home/src/wallpapers/space.webp", import.meta.url).pathname
   )
@@ -210,13 +231,23 @@ test("Home restores desktop preferences and launches registered actions", async 
   const settings = page.getByRole("dialog", { name: "Personalization" })
   const traffic = settings.getByRole("button", { name: "Traffic", exact: true })
 
+  const wallpapers = page.getByRole("dialog", { name: "Wallpapers" })
+
+  async function install(name: string) {
+    await settings.getByRole("button", { name }).click()
+    await wallpapers.getByRole("button", { name: "Download", exact: true }).click()
+    await wallpapers.getByRole("button", { name: "Set wallpaper" }).click()
+    await wallpapers.getByRole("button", { name: "Close window" }).click()
+  }
+
+  await install("Kamakura crossing")
   await expect(traffic).toHaveAttribute("aria-pressed", "true")
 
   await traffic.click()
 
   await expect(traffic).toHaveAttribute("aria-pressed", "false")
 
-  await settings.getByRole("button", { name: "Orbital Dawn" }).click()
+  await install("Orbital Dawn")
   await expect(settings.getByRole("button", { name: "Sunrise", exact: true })).toHaveAttribute("aria-pressed", "true")
   await expect(page.locator("[data-scene='Orbital Dawn'] img")).toBeVisible()
 

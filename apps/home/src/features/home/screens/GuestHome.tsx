@@ -15,7 +15,6 @@ import { Choice } from "../../../components/Choice.tsx"
 import { renewOnReturn } from "../../../lib/homeGrant.ts"
 import { usePersonalization } from "../components/Personalization.tsx"
 import { Wallpaper } from "../components/Wallpaper.tsx"
-import { gallery } from "../model/gallery.ts"
 
 /** Guest sessions never mount the owner's dashboard or subscribe to its activity. @internal */
 export function GuestHome() {
@@ -109,9 +108,11 @@ export function GuestHome() {
             Wallpaper
             <Choice
               label="Wallpaper"
-              value={personal.wall}
+              value={personal.active}
               onValueChange={personal.choose}
-              options={gallery.map(({ name }) => ({ value: name, label: name }))}
+              options={personal.bundled.filter((item) => !!item.id && (!item.layers.length || item.files)).map((
+                { name }
+              ) => ({ value: name, label: name }))}
             />
           </div>
           <div className="flex items-center gap-2">

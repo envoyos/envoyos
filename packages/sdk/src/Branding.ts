@@ -45,7 +45,7 @@ export type Brand = typeof Brand.Type
  * @since 0.0.1
  */
 export const BrowserDefaults = Schema.Struct({
-  wallpaper: Schema.optional(Schema.Literals(["garden", "orbit", "horizon"])),
+  wallpaper: Schema.optional(Schema.Literals(["still", "garden", "orbit", "horizon"])),
   wallpaperMode: Schema.optional(Schema.Literals(["fixed", "daily", "adaptive"])),
   wallpaperMotion: Schema.optional(Schema.Boolean),
   dockPosition: Schema.optional(Schema.Literals(["bottom", "left", "right"])),

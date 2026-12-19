@@ -70,6 +70,7 @@ export const overlay = Effect.fn("Dev.overlay")(
 
     for (const site of system) {
       services["vite-" + site] = yield* vite(project + "-vite", path.resolve("."), "/workspace", "apps/" + site, [
+        ...(site === "home" ? ["apps/home/dist/wallpapers"] : []),
         "packages/ui/src",
         "packages/ui/styles",
         "packages/react/src",

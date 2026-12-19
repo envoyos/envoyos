@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Schema } from "effect"
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate"
 
 import { type Manifest, validateManifest } from "./Wallpaper.ts"
@@ -13,6 +14,23 @@ export const maxBytes = 64 * 1024 * 1024
 
 /** @internal */
 export const maxEntries = 256
+
+/**
+ * Official releases describe immutable archives by their byte count and digest.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const WallpaperCatalog = Schema.Struct({
+  schemaVersion: Schema.Literal(1),
+  offers: Schema.Array(Schema.Struct({
+    id: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,47}$/)),
+    quality: Schema.Literals(["standard", "ultra"]),
+    version: Schema.String.check(Schema.isPattern(/^\d{1,6}\.\d{1,6}\.\d{1,6}$/)),
+    bytes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxBytes })),
+    sha256: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
+  })).check(Schema.isMinLength(1), Schema.isMaxLength(128))
+})
 
 /** @internal */
 export function checkPath(path: string) {
@@ -71,7 +89,11 @@ export function pack(files: Record<string, Uint8Array>, name: string) {
   }
 
   const { manifest } = checked(files, name)
-  const zip = zipSync({ ...files, "wallpaper.json": strToU8(JSON.stringify(manifest, null, 2)) }, { level: 0 })
+  // A release built on another machine must have the same digest, including the local ZIP timestamp.
+  const zip = zipSync(
+    { ...files, "wallpaper.json": strToU8(JSON.stringify(manifest, null, 2)) },
+    { level: 0, mtime: new Date(2000, 0, 1) }
+  )
   if (zip.length > maxBytes) throw new Error("Keep the archive under 64 MiB.")
 
   return zip

@@ -6,6 +6,7 @@
 import { ImageIcon } from "@envoyos/ui/icons"
 import { lazy, useEffect, useRef, useState } from "react"
 
+import { useSource } from "../hooks/useSource.ts"
 import { useSuspended } from "../hooks/useSuspended.ts"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { frame } from "../model/rotation.ts"
@@ -14,21 +15,6 @@ import { useControls } from "../web/Properties.tsx"
 import { WebWallpaper } from "../web/WebWallpaper.tsx"
 
 const ScenePlayer = lazy(() => import("../scenes/ScenePlayer.tsx").then((module) => ({ default: module.ScenePlayer })))
-
-function useSource(file: Blob | undefined) {
-  const [source, set] = useState("")
-
-  useEffect(() => {
-    const url = file ? URL.createObjectURL(file) : ""
-    set(url)
-
-    return () => {
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [file])
-
-  return source
-}
 
 function still(item: Artwork) {
   const { manifest, files } = item

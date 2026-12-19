@@ -1,0 +1,115 @@
+name: Release wallpapers
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build the packs and test signing with a temporary key
+        type: boolean
+        default: true
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-wallpapers
+  cancel-in-progress: false
+
+env:
+  PACKS: apps/home/dist/wallpapers
+
+jobs:
+  build:
+    if: github.repository == 'envoyos/envoyos' && github.ref == 'refs/heads/main' && (inputs.dry_run || vars.RELEASE_ENABLED == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm wallpapers:build
+      - name: Exercise the signer without release credentials
+        if: inputs.dry_run
+        run: |
+          set -euo pipefail
+          RELEASE_SIGNING_KEY=$(openssl genpkey -algorithm ED25519)
+          RELEASE_PUBLIC_KEY=$(openssl pkey -pubout <<< "$RELEASE_SIGNING_KEY")
+          export RELEASE_SIGNING_KEY RELEASE_PUBLIC_KEY
+          node --conditions=workspace-source scripts/distribution/Wallpapers.ts
+          cd "$PACKS"
+          jq -r .payload signed.json | base64 -d | cmp - catalog.json
+          openssl pkeyutl -verify -rawin -pubin -inkey <(echo "$RELEASE_PUBLIC_KEY") \
+            -in catalog.json -sigfile <(jq -r .signature signed.json | base64 -d)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !inputs.dry_run }}
+        with:
+          name: wallpaper-packs
+          path: ${{ env.PACKS }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  publish:
+    needs: build
+    if: ${{ !inputs.dry_run }}
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: wallpaper-packs
+          path: ${{ env.PACKS }}
+      - name: Sign the reviewed catalog
+        env:
+          RELEASE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          node --conditions=workspace-source scripts/distribution/Wallpapers.ts
+      - name: Publish the release and advance browser downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$PACKS"
+          version=$(jq -er '.offers[0].version' catalog.json)
+          tag="wallpapers-$version"
+          files=(signed.json)
+          while read -r digest; do files+=("$digest.zip"); done < <(jq -r '.offers[].sha256' catalog.json | sort -u)
+          gh auth setup-git --hostname github.com
+          mirror="$RUNNER_TEMP/mirror"
+          git init -q -b wallpaper-assets "$mirror"
+          git -C "$mirror" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          branch=$(git -C "$mirror" ls-remote --heads origin refs/heads/wallpaper-assets)
+          if [[ -n "$branch" ]]; then
+            # Retain old archives in the index without downloading them again.
+            git -C "$mirror" fetch --depth=1 --filter=blob:none origin refs/heads/wallpaper-assets
+            git -C "$mirror" reset --mixed FETCH_HEAD
+            prior=$(git -C "$mirror" show HEAD:signed.json | jq -er '.payload | @base64d | fromjson | .offers[0].version')
+            printf '%s\n' "$prior" "$version" | sort -V -C
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # A retry may finish a failed mirror push, but cannot replace a release.
+            gh release download "$tag" --dir "$RUNNER_TEMP/released"
+            for file in "${files[@]}"; do cmp "$file" "$RUNNER_TEMP/released/$file"; done
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Wallpaper packs $version" \
+              --notes "Signed wallpaper catalog and downloadable art packs." --latest=false "${files[@]}"
+          fi
+          cp "${files[@]}" "$mirror"
+          git -C "$mirror" add -- "${files[@]}"
+          if ! git -C "$mirror" diff --cached --quiet; then
+            git -C "$mirror" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "chore(wallpapers): publish $version"
+            git -C "$mirror" push origin HEAD:refs/heads/wallpaper-assets
+          fi

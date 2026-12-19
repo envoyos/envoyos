@@ -21,6 +21,7 @@
     "prepare": "effect-tsgo patch && node -e \"if (require('node:fs').existsSync('.git')) require('node:child_process').execFileSync('lefthook', ['install'], {stdio:'inherit'})\"",
     "dev": "node --conditions=workspace-source scripts/bin.ts dev",
     "preview:console": "pnpm --filter @envoyos/console dev",
+    "wallpapers:build": "node --conditions=workspace-source scripts/web/BuildWallpapers.ts",
     "preview:home": "pnpm --filter @envoyos/home dev",
     "preview:share": "pnpm --filter @envoyos/share dev",
     "dev:stop": "node --conditions=workspace-source scripts/bin.ts dev stop",

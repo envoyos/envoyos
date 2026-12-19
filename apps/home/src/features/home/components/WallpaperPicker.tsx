@@ -1,17 +1,19 @@
 /**
- * Bundled wallpapers and motion settings for the selected scene.
+ * Installed and downloadable wallpapers and motion settings for the selected scene.
  * @stability unstable
  * @since 0.0.1
  */
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
+import { DownloadIcon } from "@envoyos/ui/icons"
 import { Label } from "@envoyos/ui/label"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { Toggle } from "@envoyos/ui/toggle"
 import { Schema } from "effect"
 
+import { needsDownload } from "../../wallpapers/model/catalog.ts"
 import type { Wallpaper } from "../model/gallery.ts"
 import type { usePersonalization } from "./Personalization.tsx"
 
@@ -42,12 +44,15 @@ export function useMotion(scene: Wallpaper) {
 }
 
 /** @internal */
-export function WallpaperPicker({ prefs: p }: { prefs: ReturnType<typeof usePersonalization> }) {
+export function WallpaperPicker({ prefs: p, openLibrary }: {
+  prefs: ReturnType<typeof usePersonalization>
+  openLibrary: () => void
+}) {
   const { scene, motion } = p
 
   return (
     <>
-      <div className={p.photo ? "grid grid-cols-2 gap-3 sm:grid-cols-4" : "grid grid-cols-3 gap-3"}>
+      <div className="grid grid-cols-2 gap-3 @min-[510px]:grid-cols-4">
         {p.bundled.map((item) => (
           <Button
             variant="unstyled"
@@ -55,19 +60,33 @@ export function WallpaperPicker({ prefs: p }: { prefs: ReturnType<typeof usePers
             key={item.name}
             aria-label={item.name}
             aria-pressed={scene.name === item.name}
-            className="relative grid gap-1 text-xs text-fg-muted hover:text-ink aria-pressed:text-ink aria-pressed:[&_img]:ring-2 aria-pressed:[&_img]:ring-accent-solid"
+            aria-description={needsDownload(item) ? "Open in the library to download" : undefined}
+            className="group grid min-w-0 content-start gap-1.5 rounded-lg text-xs text-fg-muted transition-colors hover:text-ink aria-pressed:text-ink aria-pressed:[&_img]:ring-2 aria-pressed:[&_img]:ring-accent-solid"
             onClick={() => {
+              if (needsDownload(item)) {
+                p.library.select(item.name)
+                openLibrary()
+                return
+              }
+
               p.choose(item.name)
               p.setMode("Fixed")
             }}
           >
-            <img
-              loading="lazy"
-              alt=""
-              src={item.thumbnail}
-              className="aspect-video w-full rounded-lg object-cover ring-offset-2 ring-offset-panel"
-            />
-            {item.name}
+            <span className="relative">
+              <img
+                loading="lazy"
+                alt=""
+                src={item.thumbnail}
+                className="aspect-video w-full rounded-lg object-cover ring-offset-2 ring-offset-panel transition-[filter] group-hover:brightness-110 group-active:brightness-90"
+              />
+              {needsDownload(item) && (
+                <span className="absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-white backdrop-blur-md">
+                  <DownloadIcon size={14} />
+                </span>
+              )}
+            </span>
+            <span className="truncate">{item.name}</span>
           </Button>
         ))}
       </div>

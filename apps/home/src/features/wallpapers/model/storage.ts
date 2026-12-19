@@ -53,11 +53,12 @@ function transaction<A>(name: string, mode: IDBTransactionMode, run: (store: IDB
 /** @internal */
 export function deviceStorage<Item extends { id: string } = Artwork>(
   scope: string,
-  group: "wallpapers" | "widgets" = "wallpapers"
+  group: "wallpapers" | "widgets" | "packs" = "wallpapers"
 ) {
   const name = "home." + group + "." + scope
 
   return {
+    get: (id: string) => transaction(name, "readonly", (store): IDBRequest<Item | undefined> => store.get(id)),
     list: transaction(name, "readonly", (store): IDBRequest<Array<Item>> => store.getAll()),
     save: (item: Item) => transaction(name, "readwrite", (store) => store.put(item)),
     remove: (id: string) => transaction(name, "readwrite", (store) => store.delete(id))

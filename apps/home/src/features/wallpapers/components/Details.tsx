@@ -15,12 +15,13 @@ import { useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { Landscape } from "../../home/components/Wallpaper.tsx"
 import { useMotion } from "../../home/components/WallpaperPicker.tsx"
-import { gallery } from "../../home/model/gallery.ts"
-import type { Card, Preferences } from "../model/catalog.ts"
+import { defaultScene } from "../../home/model/gallery.ts"
+import { type Card, needsDownload, type Preferences } from "../model/catalog.ts"
 import type { Artwork } from "../model/storage.ts"
 import { SoundEditor } from "../sound/SoundEditor.tsx"
 import { Properties } from "../web/Properties.tsx"
 import { Player } from "./Media.tsx"
+import { PackControls } from "./PackControls.tsx"
 import { Sharing } from "./Sharing.tsx"
 
 const row = "flex items-center justify-between gap-3 text-xs"
@@ -41,8 +42,11 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
   const motion = useMotion(original ?? { name: id, thumbnail: "", layers: [] })
   const [confirm, ask] = useState(false)
   const [name, rename] = useState(card.name)
+  const packId = original?.layers.length ? original.id : undefined
+  const installed = packId ? p.packs.installed.get(packId) : undefined
+  const missing = needsDownload(original)
   const locked = item?.manifest.type === "web" && !item.trusted
-  const animated = original?.layers.length || item?.manifest.soundtrack?.length ||
+  const animated = !!original?.layers.length && !missing || item?.manifest.soundtrack?.length ||
     item && ["web", "video", "scene"].includes(item.manifest.type)
   const applied = p.active === id && p.mode === "Fixed"
 
@@ -57,6 +61,7 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
       <div className="relative aspect-video overflow-hidden rounded-xl bg-[#172138] shadow-hairline">
         {original && (
           <Landscape
+            key={original.name}
             scene={original}
             fit="Fit"
             fps={p.fps}
@@ -101,8 +106,10 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
           <p className="mt-0.5 truncate text-xs text-fg-muted">
             {item
               ? item.manifest.author + "  v" + item.manifest.version
+              : installed
+              ? "EnvoyOS  v" + installed.version
               : original?.id
-              ? "EnvoyOS  v1.0.0"
+              ? "EnvoyOS"
               : "On this device"}
           </p>
         </div>
@@ -110,7 +117,8 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
           <StarIcon className={favorite ? "fill-current text-amber-500" : ""} />
         </Button>
       </div>
-      {locked ?
+      {packId && <PackControls id={packId} packs={p.packs} />}
+      {missing ? null : locked ?
         (
           <div className="space-y-2 text-xs">
             <p>This package runs scripts in an isolated frame. Only enable creators you trust.</p>
@@ -170,7 +178,7 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
           </div>
         ) :
         null}
-      {!locked && <SoundEditor card={card} prefs={p} />}
+      {!missing && !locked && <SoundEditor card={card} prefs={p} />}
       {item?.scene && (
         <Button className="w-full" onClick={() => edit(item)}>{item.remote ? "Edit a copy" : "Edit scene"}</Button>
       )}
@@ -226,51 +234,53 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
           )
           : <p className="text-xs text-fg-muted">{item.remote ? "Synced copy" : "Stored on this device"}</p>)}
       </div>
-      <div className="flex flex-wrap items-center gap-1 border-t border-hairline pt-3">
-        <Sharing card={card} library={p.library} motion={motion} />
-        {item && (
-          <>
-            <Button
-              variant="ghost"
-              className="ml-auto text-danger"
-              aria-label="Delete wallpaper"
-              disabled={busy}
-              onClick={() => ask(true)}
-            >
-              <Trash2Icon />
-            </Button>
-            {confirm && (
-              <div className="w-full space-y-2 pt-2 text-xs">
-                <p>
-                  {item.remote
-                    ? "Delete this wallpaper from all synced devices?"
-                    : "Delete this wallpaper from this device?"}
-                </p>
-                <Button
-                  variant="danger"
-                  disabled={busy}
-                  onClick={() =>
-                    run(
-                      remove(item).pipe(Effect.tap(() => Effect.sync(() => {
-                        if (p.wall === id) p.choose(gallery[0].name)
-                        if (favorite) toggle()
-                        collect("")
-                        p.changeRotation({
-                          playlist: p.rotation.playlist.filter((value) => value !== id),
-                          schedule: p.rotation.schedule.filter((slot) => slot.entry !== id),
-                          dark: p.rotation.dark === id ? gallery[1].name : p.rotation.dark
-                        })
-                      })))
-                    )}
-                >
-                  Delete
-                </Button>{" "}
-                <Button variant="ghost" onClick={() => ask(false)}>Cancel</Button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
+      {!missing && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-hairline pt-3">
+          <Sharing card={card} library={p.library} motion={motion} />
+          {item && (
+            <>
+              <Button
+                variant="ghost"
+                className="ml-auto text-danger"
+                aria-label="Delete wallpaper"
+                disabled={busy}
+                onClick={() => ask(true)}
+              >
+                <Trash2Icon />
+              </Button>
+              {confirm && (
+                <div className="w-full space-y-2 pt-2 text-xs">
+                  <p>
+                    {item.remote
+                      ? "Delete this wallpaper from all synced devices?"
+                      : "Delete this wallpaper from this device?"}
+                  </p>
+                  <Button
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        remove(item).pipe(Effect.tap(() => Effect.sync(() => {
+                          if (p.wall === id) p.choose(defaultScene.name)
+                          if (favorite) toggle()
+                          collect("")
+                          p.changeRotation({
+                            playlist: p.rotation.playlist.filter((value) => value !== id),
+                            schedule: p.rotation.schedule.filter((slot) => slot.entry !== id),
+                            dark: p.rotation.dark === id ? defaultScene.name : p.rotation.dark
+                          })
+                        })))
+                      )}
+                  >
+                    Delete
+                  </Button>{" "}
+                  <Button variant="ghost" onClick={() => ask(false)}>Cancel</Button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </section>
   )
 }

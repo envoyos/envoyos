@@ -64,17 +64,17 @@ type Timeline = ReturnType<typeof useTimeline>
 function Channel({ timeline, track, file, volume, report }: {
   timeline: Timeline
   track: Track
-  file: Blob | undefined
+  file: Blob
   volume: number
   report: (message: string) => void
 }) {
   const ref = useRef<HTMLAudioElement | null>(null)
   const { clock, paused, revision, speed } = timeline
-  const { entry, label, loop, repeat, at } = track
+  const { label, loop, repeat, at } = track
 
   useEffect(() => {
     const audio = new Audio()
-    const url = file ? URL.createObjectURL(file) : entry
+    const url = URL.createObjectURL(file)
     ref.current = audio
     audio.preload = "metadata"
     audio.onerror = () => report("Couldn’t load " + label + ". Check the audio format.")
@@ -86,13 +86,13 @@ function Channel({ timeline, track, file, volume, report }: {
       audio.removeAttribute("src")
       audio.load()
       ref.current = null
-      if (file) URL.revokeObjectURL(url)
+      URL.revokeObjectURL(url)
     }
-  }, [entry, file, label, report])
+  }, [file, label, report])
 
   useEffect(() => {
     if (ref.current) ref.current.volume = volume
-  }, [entry, file, label, volume])
+  }, [file, label, volume])
 
   const silent = volume === 0
 
@@ -143,7 +143,7 @@ function Channel({ timeline, track, file, volume, report }: {
       if (task) Effect.runFork(Fiber.interrupt(task))
       audio.pause()
     }
-  }, [entry, file, label, clock, revision, paused, speed, silent, loop, repeat, at, report])
+  }, [file, label, clock, revision, paused, speed, silent, loop, repeat, at, report])
 
   return null
 }
@@ -152,17 +152,18 @@ function Channel({ timeline, track, file, volume, report }: {
 export function Soundtrack({ prefs: p, timeline }: { prefs: Preferences; timeline: Timeline }) {
   const { artwork, scene, sound } = p
   const builtIn = "id" in scene ? scene.id : undefined
+  const files = artwork?.files ?? ("files" in scene ? scene.files : undefined)
 
   useEffect(() => {
     sound.report("")
   }, [p.active, artwork, sound.enabled, sound.report])
 
-  if (!sound.enabled || (artwork?.manifest.type === "web" && !artwork.trusted)) return null
+  if (!files || !sound.enabled || (artwork?.manifest.type === "web" && !artwork.trusted)) return null
   const tracks = artwork ? artwork.manifest.soundtrack ?? [] : soundtrack(builtIn)
 
   return tracks.map((track, index) => {
-    const file = artwork?.files.get(track.entry)
-    if (artwork && !file) return null
+    const file = files.get(track.entry)
+    if (!file) return null
 
     const layer = track.label === "Crossing bell" ? "Train" : track.label
     if (builtIn && p.motion.disabled.includes(layer)) return null

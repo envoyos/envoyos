@@ -20,7 +20,7 @@ import {
 import { Effect, Fiber } from "effect"
 import { useEffect, useRef, useState } from "react"
 
-import coast from "../../../wallpapers/kamakura.webp"
+import coast from "../../../wallpapers/thumb/kamakura.webp"
 import { bounded, type NativeProps } from "./types.ts"
 
 function mediaStore<A>(scope: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<A>) {

@@ -5,16 +5,18 @@
  */
 import { useEffect, useEffectEvent, useRef } from "react"
 
+import { illustration } from "./illustration.ts"
 import type { PlaybackOptions } from "./player.ts"
 
 interface Props extends PlaybackOptions {
   id: string
+  files: ReadonlyMap<string, Blob>
   fallback: () => void
   onTimeline?: ((seconds: number) => void) | undefined
 }
 
 /** @internal */
-export function Surface({ id, fallback, paused, fps, speed, muted, onTimeline }: Props) {
+export function Surface({ id, files, fallback, paused, fps, speed, muted, onTimeline }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const update = useRef<(() => void) | undefined>(undefined)
   const timeline = useEffectEvent((elapsed: number) => onTimeline?.(elapsed))
@@ -24,6 +26,13 @@ export function Surface({ id, fallback, paused, fps, speed, muted, onTimeline }:
   useEffect(() => {
     const container = host.current
     if (!container) return
+
+    const images = illustration(id, files)?.images.map((name) => files.get(name))
+
+    if (!images || images.some((file) => !file)) {
+      fail()
+      return
+    }
 
     const canvas = document.createElement("canvas")
     let worker: Worker
@@ -49,6 +58,7 @@ export function Surface({ id, fallback, paused, fps, speed, muted, onTimeline }:
       const scale = Math.min(devicePixelRatio, maxWidth / width)
       worker.postMessage({
         canvas: surface,
+        images: surface ? images : undefined,
         width: Math.max(1, Math.round(width * scale)),
         height: Math.max(1, Math.round(height * scale)),
         id,
@@ -82,7 +92,7 @@ export function Surface({ id, fallback, paused, fps, speed, muted, onTimeline }:
       worker.terminate()
       canvas.remove()
     }
-  }, [id])
+  }, [id, files])
 
   useEffect(() => {
     update.current?.()

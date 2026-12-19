@@ -4,9 +4,6 @@
  * @since 0.0.1
  */
 /** @internal */
-export function dawnMaps(width: number, limit: number): ReadonlyArray<string>
-
-/** @internal */
 export function prepareDawn(
   canvas: OffscreenCanvas,
   device: GPUDevice,

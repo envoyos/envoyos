@@ -5,6 +5,7 @@
  */
 import { lazy, memo, Suspense, useMemo, useState } from "react"
 
+import { useSource } from "../../wallpapers/hooks/useSource.ts"
 import { useSuspended } from "../../wallpapers/hooks/useSuspended.ts"
 import type { Wallpaper as Scene } from "../model/gallery.ts"
 import { Surface } from "../paint/Surface.tsx"
@@ -27,7 +28,8 @@ export const Landscape = memo(
     const suspended = useSuspended()
     const disabled = useMemo(() => new Set(muted.split(",")), [muted])
     const stopped = paused || suspended || !!lowPower || scene.layers.every((layer) => disabled.has(layer))
-    const [fallback, fail] = useState(false)
+    const [unavailable, fail] = useState<ReadonlyMap<string, Blob>>()
+    const poster = useSource(scene.files?.get("preview.webp"))
     const gpu = scene.id === "horizon" || scene.id === "orbit"
 
     if (scene.id) {
@@ -45,16 +47,17 @@ export const Landscape = memo(
             className="absolute aspect-video"
             style={{ width, left: focus, top, translate: "-" + focus + " -" + top }}
           >
-            <img alt="" src={scene.thumbnail} className="size-full object-cover object-[80%_center]" />
-            {!fallback && !(lowPower && gpu) && (
+            <img alt="" src={poster || scene.thumbnail} className="size-full object-cover object-[80%_center]" />
+            {scene.files && scene.files !== unavailable && !(lowPower && gpu) && (
               <Surface
                 id={scene.id}
+                files={scene.files}
                 onTimeline={onTimeline}
                 speed={speed}
                 fps={fps}
                 muted={muted}
                 paused={stopped}
-                fallback={() => fail(true)}
+                fallback={() => fail(scene.files)}
               />
             )}
           </div>

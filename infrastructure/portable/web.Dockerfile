@@ -15,6 +15,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --froze
 
 FROM development AS build
 RUN node scripts/web/BundleEdge.ts
+ARG RELEASE_PUBLIC_KEY
 RUN node --conditions=workspace-source scripts/web/Build.ts
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS caddy

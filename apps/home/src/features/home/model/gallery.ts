@@ -3,20 +3,24 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installation } from "@envoyos/react/Branding"
-
-import gargantua from "../../../wallpapers/gargantua.webp"
-import crossing from "../../../wallpapers/kamakura.webp"
-import space from "../../../wallpapers/space.webp"
+import dusk from "../../../wallpapers/thumb/dusk.webp"
+import gargantua from "../../../wallpapers/thumb/gargantua.webp"
+import crossing from "../../../wallpapers/thumb/kamakura.webp"
+import space from "../../../wallpapers/thumb/space.webp"
 
 /** @internal */
 export interface Wallpaper {
+  files?: ReadonlyMap<string, Blob> | undefined
+  version?: string | undefined
   id?: string
   name: string
   thumbnail: string
   focus?: number
   layers: ReadonlyArray<string>
 }
+
+/** @internal */
+export const defaultScene = { id: "still", name: "Dusk", thumbnail: dusk, layers: [] } as const
 
 /** @internal */
 export const gallery = [
@@ -40,11 +44,9 @@ export const gallery = [
     thumbnail: gargantua,
     focus: 87.7,
     layers: ["Disk", "Stars", "Glow", "Moon"]
-  }
+  },
+  defaultScene
 ] as const satisfies ReadonlyArray<Wallpaper>
-
-/** @internal */
-export const defaultScene = gallery.find((scene) => scene.id === installation?.defaults?.wallpaper) ?? gallery[0]
 
 const signInKey = "home.signInScene"
 

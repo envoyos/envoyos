@@ -10,3 +10,7 @@
 **/*.tsbuildinfo
 **/.envoyos
 **/.personal-os/
+# Official media ships separately from the Home image.
+apps/home/src/wallpapers/*.png
+apps/home/src/wallpapers/*.mp3
+apps/home/src/wallpapers/*.webp

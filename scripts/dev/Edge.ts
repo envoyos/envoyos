@@ -9,6 +9,7 @@ import { verifiedAssets } from "@envoyos/runtime/Server"
 import { Config, Effect, FileSystem } from "effect"
 import { createHash } from "node:crypto"
 
+import { buildWallpapers } from "../web/WallpaperPacks.ts"
 import type { LocalApp } from "./Applications.ts"
 import { liveRoutes } from "./Live.ts"
 
@@ -23,6 +24,8 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
   const fs = yield* FileSystem.FileSystem
   const disabled = (yield* Config.String("DISABLED").pipe(Config.withDefault(""))).split(",")
   const apps = fixtureApplications("os.localhost").filter((app) => !disabled.includes(app.id))
+
+  yield* buildWallpapers()
 
   const sites = apps.map(({ id, host, proxy }) => {
     const route = proxy ?
@@ -76,6 +79,10 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
   @account path /auth/authorize /identity/* /public/owner.png /public/owner.json
   handle @account {
     reverse_proxy {$API_UPSTREAM}
+  }
+  handle_path /dist/wallpapers/* {
+    root * /srv/wallpapers
+    file_server
   }
   import home-assets
   import static home

@@ -16,12 +16,13 @@ import { ThemeSwitch, useTheme } from "@envoyos/ui/theme"
 import { useLayoutEffect, useState } from "react"
 
 import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
+import { usePacks } from "../../wallpapers/hooks/usePacks.ts"
 import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
 import { useSound } from "../../wallpapers/sound/Playback.tsx"
 import { Volume } from "../../wallpapers/sound/Volume.tsx"
 import type { DesktopBoard } from "../../widgets/hooks/useBoard.ts"
 import { picture } from "../model/artwork.ts"
-import { defaultScene, gallery, migrateScene, rememberScene } from "../model/gallery.ts"
+import { defaultScene, gallery, migrateScene, rememberScene, type Wallpaper } from "../model/gallery.ts"
 import { Picture } from "./Picture.tsx"
 import { useMotion, WallpaperPicker } from "./WallpaperPicker.tsx"
 import { WidgetSettings } from "./WidgetSettings.tsx"
@@ -35,7 +36,8 @@ const defaults = installation?.defaults
 /** @internal */
 export function usePersonalization(preview: boolean, scenario?: string | null) {
   const scope = useHomeScope()
-  const [savedWall, choose] = usePreference("home.background", defaultScene.name)
+  const initial = gallery.find((entry) => entry.id === defaults?.wallpaper) ?? defaultScene
+  const [savedWall, choose] = usePreference("home.background", initial.name)
   const [photo, setPhoto] = useState(() => picture("background", preview, scope))
   const [savedMode, saveMode] = usePreference(
     "home.wallpaperMode",
@@ -67,6 +69,13 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   const { resolved } = useTheme()
   const now = useNow(mode === "Schedule" || mode === "Playlist" ? 1000 : 15000)
   const library = useLibrary(scope)
+  const packs = usePacks(preview, (id) => {
+    const name = gallery.find((entry) => entry.id === id)?.name
+    if (wall === name) {
+      setSample(undefined)
+      choose(defaultScene.name)
+    }
+  })
   const [rotationValue, saveRotation] = usePreference("home.rotation", "{}", "json")
   const decoded = decodeRotation(rotationValue)
   const rotation = decoded._tag === "Some"
@@ -78,16 +87,23 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
     }
     : { playlist: [], schedule: [], dark: gallery[1].name, random: false, interval: 30, start: 0 }
   const dark = resolved === "dark"
-  const bundled = photo
-    ? [{ name: "Photo", thumbnail: photo, layers: [] }, ...gallery]
-    : gallery
+  const bundled: ReadonlyArray<Wallpaper> = [
+    ...photo ? [{ name: "Photo", thumbnail: photo, layers: [] }] : [],
+    ...gallery.map((entry) => {
+      const installed = packs.installed.get(entry.id)
+
+      return { ...entry, files: installed?.files, version: installed?.version }
+    })
+  ]
   const available = [
-    ...bundled.map((item) => item.name),
+    ...bundled.filter((item) => !item.layers.length || item.files).map((item) => item.name),
     ...library.items.filter((item) => item.manifest.type !== "web" || item.trusted).map((item) => item.id)
   ]
+  if (!available.includes(rotation.dark)) rotation.dark = defaultScene.name
+
   const playlist = rotation.playlist.filter((id) => available.includes(id))
   const step = Math.max(0, Math.floor((now.getTime() - rotation.start) / (rotation.interval * 60000)))
-  const active = mode === "Schedule" ?
+  const requested = mode === "Schedule" ?
     scheduled(rotation.schedule, now) ?? wall
     : mode === "Playlist" && playlist.length ?
     playlistEntry(playlist, step, rotation.random, rotation.start) ?? wall
@@ -96,10 +112,11 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
     : mode === "Adaptive" && dark
     ? rotation.dark
     : wall
+  const active = available.includes(requested) ? requested : defaultScene.name
   const artwork = library.items.find((item) => item.id === active)
-  const scenePending = library.loading &&
-    (mode === "Daily" || mode === "Playlist" || (!artwork && active.startsWith("wall-")))
-  const scene = artwork
+  const scenePending = packs.loading || library.loading &&
+      (mode === "Daily" || mode === "Playlist" || (!artwork && requested.startsWith("wall-")))
+  const scene: Wallpaper = artwork
     ? { name: artwork.id, thumbnail: "", layers: [] }
     : bundled.find((item) => item.name === active) ?? defaultScene
   const [power, setPower] = usePreference("home.wallpaperPower", "Normal")
@@ -116,6 +133,7 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   return {
     scene,
     scenePending,
+    packs,
     sound,
     library,
     artwork,
@@ -222,7 +240,7 @@ export function Personalization(
               />
             )}
           </div>
-          <WallpaperPicker prefs={p} />
+          <WallpaperPicker prefs={p} openLibrary={openLibrary} />
           <div className="my-4 border-y border-hairline py-4">
             <Volume prefs={p} />
           </div>

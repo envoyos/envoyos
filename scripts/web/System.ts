@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { assetDelivery } from "@envoyos/runtime/Server"
-import { Effect } from "effect"
+import { Config, Effect } from "effect"
 import { gzipSync } from "node:zlib"
 import { build } from "vite"
 
@@ -21,7 +21,9 @@ export const buildKit = Effect.tryPromise(() => build({
  * @since 0.0.1
  */
 export const buildSystem = Effect.forEach(["home", "share", "console", "uikit"], (name) => Effect.gen(function*() {
+  const releaseKey = yield* Config.String("RELEASE_PUBLIC_KEY").pipe(Config.withDefault(""))
   const result = yield* Effect.tryPromise(() => build({
+    define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(releaseKey) } : {},
     plugins: name === "uikit" ? [] : [assetDelivery()],
     root: "apps/" + name,
     configFile: "apps/" + name + "/vite.config.ts"

@@ -123,7 +123,7 @@ jobs:
           build maintenance infrastructure/maintenance/Dockerfile .
           build agent infrastructure/agent.Dockerfile .
           build collector infrastructure/maintenance/collector.Dockerfile .
-          build web infrastructure/portable/web.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
+          build web infrastructure/portable/web.Dockerfile . --build-arg "REVISION=$GITHUB_SHA" --build-arg RELEASE_PUBLIC_KEY
       - name: Verify provider-free setup and recovery on the native runner
         run: sh scripts/test/Installation.sh
 

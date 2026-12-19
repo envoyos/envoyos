@@ -6,28 +6,54 @@
 import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
 import { FileInput } from "@envoyos/ui/file-input"
-import { CheckIcon, ChevronLeftIcon, ClockIcon, FolderIcon, LayersIcon, StarIcon, UploadIcon } from "@envoyos/ui/icons"
+import { IconButton } from "@envoyos/ui/icon-button"
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ClockIcon,
+  DownloadIcon,
+  FolderIcon,
+  LayersIcon,
+  RefreshCwIcon,
+  StarIcon,
+  UploadIcon
+} from "@envoyos/ui/icons"
 import { SearchField } from "@envoyos/ui/input"
 import { Effect, Schema } from "effect"
-import { lazy, useRef, useState } from "react"
+import { lazy, useLayoutEffect, useRef, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { migrateScene } from "../../home/model/gallery.ts"
 import { Details } from "../components/Details.tsx"
 import { Thumbnail } from "../components/Media.tsx"
+import { downloadSize, PackStatus } from "../components/PackControls.tsx"
 import { Rotation } from "../components/Rotation.tsx"
-import { type Card, catalog, type Preferences } from "../model/catalog.ts"
+import { type Card, catalog, needsDownload, type Preferences } from "../model/catalog.ts"
 import { archive } from "../model/packages.ts"
 import type { Artwork } from "../model/storage.ts"
 
 const Editor = lazy(() => import("../scenes/SceneEditor.tsx").then((module) => ({ default: module.SceneEditor })))
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)))
-const sections = ["All", "Built-in", "My wallpapers", "Favorites", "Recently used", "Collections"]
+const sections = ["All", "Official", "My wallpapers", "Favorites", "Recently used", "Collections"]
+
+function caption(card: Card, packs: Preferences["packs"], collection?: string) {
+  const id = card.original?.id
+  if (!id || !card.original?.layers.length) return collection || card.type
+  if (packs.transfer?.id === id) return "Downloading…"
+
+  const installed = packs.installed.get(id)
+  const offer = packs.offers.find((entry) => entry.id === id && entry.quality === (installed?.quality ?? "standard"))
+
+  if (!installed) return offer ? downloadSize(offer.bytes) : "Download required"
+  if (offer && offer.version !== installed.version) return "Update available"
+
+  return collection || (installed.quality === "ultra" ? "Ultra HD" : "Downloaded")
+}
 
 /** @internal */
 export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
-  const { library } = p
+  const { library, packs } = p
   const [editing, edit] = useState<Artwork | "new">()
   const [section, view] = useState("All")
   const [query, search] = useState("")
@@ -51,7 +77,7 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
       ![card.name, card.type, card.custom?.manifest.author].join(" ").toLowerCase().includes(query.trim().toLowerCase())
     ) return false
 
-    if (section === "Built-in") return !!card.original?.id
+    if (section === "Official") return !!card.original?.id
     if (section === "Favorites") return starred.includes(card.id)
     if (section === "Recently used") return history.includes(card.id)
     if (section === "My wallpapers") return !card.original?.id
@@ -62,9 +88,21 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
 
   if (section === "Recently used") visible.sort((a, b) => history.indexOf(a.id) - history.indexOf(b.id))
 
+  function showDetails() {
+    const panel = inspector.current
+    if (!panel) return
+
+    panel.scrollTop = 0
+    panel.scrollIntoView({ block: "start" })
+  }
+
+  useLayoutEffect(() => {
+    if (library.selected) showDetails()
+  }, [library.selected])
+
   function choose(card: Card) {
-    library.select(card.id)
-    inspector.current?.scrollIntoView({ block: "nearest" })
+    if (library.selected === card.id) showDetails()
+    else library.select(card.id)
   }
 
   function apply() {
@@ -142,15 +180,26 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
 
   return (
     <div className="@container flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-3 @max-sm:[&>button_svg]:hidden">
         {section !== "Rotation" && (
-          <SearchField
-            className="min-w-40 flex-1 @max-xl:basis-full @2xl:max-w-60"
-            aria-label="Search wallpapers"
-            placeholder="Search wallpapers"
-            value={query}
-            onChange={(event) => search(event.target.value)}
-          />
+          <div className="flex min-w-40 flex-1 items-center gap-2 @max-xl:basis-full">
+            <SearchField
+              className="min-w-0 flex-1 @2xl:max-w-60"
+              aria-label="Search wallpapers"
+              placeholder="Search wallpapers"
+              value={query}
+              onChange={(event) => search(event.target.value)}
+            />
+            <IconButton
+              className="size-8 shrink-0"
+              aria-label="Check for updates"
+              disabled={packs.checking || !!packs.transfer}
+              aria-busy={packs.checking}
+              onClick={packs.refresh}
+            >
+              <RefreshCwIcon size={16} className={packs.checking ? "motion-safe:animate-spin" : ""} />
+            </IconButton>
+          </div>
         )}
         <Button
           className={section === "Rotation" ? "mr-auto" : "ml-auto"}
@@ -194,6 +243,7 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
         />
       </div>
       {error}
+      <PackStatus prefs={p} />
       {section === "Rotation" ?
         (
           <div className="overflow-auto">
@@ -258,8 +308,9 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                       )}
                     </div>
                     <div className="mt-2.5 truncate font-medium">{card.name}</div>
-                    <div className="mt-0.5 truncate text-xs capitalize text-fg-muted">
-                      {collections[card.id] || card.type}
+                    <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-fg-muted">
+                      {needsDownload(card.original) && <DownloadIcon size={13} className="shrink-0" />}
+                      <span className="truncate">{caption(card, packs, collections[card.id])}</span>
                     </div>
                   </Button>
                 ))}

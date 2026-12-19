@@ -22,7 +22,7 @@ done < <({
 } | sort -u | while read -r name _; do docker inspect --format '{{.Name}} {{.Id}}' "$name"; done)
 chmod 777 "$out"
 compose --profile sampler run -d --rm --no-deps --name "$sampler" -v "$out:/out" sampler > /dev/null
-trap 'docker rm -f "$sampler" > /dev/null 2>&1 || true; kill "${listener:-}" 2> /dev/null || true' EXIT
+trap 'docker rm -fv "$sampler" > /dev/null 2>&1 || true; kill "${listener:-}" 2> /dev/null || true' EXIT
 core=$(docker inspect --format '{{.Id}}' "$project-server-1")
 usage() { docker exec "$sampler" sh /Sampler.sh usage "$core"; }
 
@@ -42,7 +42,7 @@ docker events --since "$start" --until "$((start + $2))" --filter event=exec_sta
 listener=$!
 docker exec "$sampler" sh /Sampler.sh watch "$2" "${targets[@]}"
 wait "$listener"
-docker rm -f "$sampler" > /dev/null
+docker rm -fv "$sampler" > /dev/null
 chmod 700 "$out"
 node scripts/perf/report.ts "$out"
 echo "$out"

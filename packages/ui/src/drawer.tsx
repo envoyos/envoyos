@@ -71,6 +71,10 @@ export type DrawerTriggerProps =
   & ButtonLook
   & { readonly className?: string }
 
+/**
+ * Opens the drawer. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
+ * and `block` apply only without it.
+ */
 export function DrawerTrigger({
   className,
   variant = "secondary",
@@ -82,7 +86,7 @@ export function DrawerTrigger({
   return (
     <DrawerTriggerPrimitive
       {...props}
-      className={cn(buttonVariants({ variant, size, shape, block }), className)}
+      className={cn(!props.render && buttonVariants({ variant, size, shape, block }), className)}
     />
   )
 }
@@ -237,6 +241,10 @@ export type DrawerCloseProps =
   & ButtonLook
   & { readonly className?: string }
 
+/**
+ * Closes the drawer. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
+ * and `block` apply only without it.
+ */
 export function DrawerClose({
   className,
   variant = "secondary",
@@ -248,7 +256,7 @@ export function DrawerClose({
   return (
     <DrawerClosePrimitive
       {...props}
-      className={cn(buttonVariants({ variant, size, shape, block }), className)}
+      className={cn(!props.render && buttonVariants({ variant, size, shape, block }), className)}
     />
   )
 }

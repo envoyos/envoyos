@@ -37,6 +37,10 @@ export type PopoverTriggerProps =
     readonly bare?: boolean
   }
 
+/**
+ * Opens the popover. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
+ * and `block` apply only without it.
+ */
 export function PopoverTrigger({
   className,
   variant = "secondary",
@@ -50,7 +54,7 @@ export function PopoverTrigger({
     <PopoverTriggerPrimitive
       {...props}
       className={cn(
-        bare ? "outline-none focus-ring" : buttonVariants({ variant, size, shape, block }),
+        bare ? "outline-none focus-ring" : !props.render && buttonVariants({ variant, size, shape, block }),
         className
       )}
     />
@@ -160,6 +164,10 @@ export type PopoverCloseProps =
   & ButtonLook
   & { readonly className?: string }
 
+/**
+ * Closes the popover. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
+ * and `block` apply only without it.
+ */
 export function PopoverClose({
   className,
   variant = "secondary",
@@ -171,7 +179,7 @@ export function PopoverClose({
   return (
     <PopoverClosePrimitive
       {...props}
-      className={cn(buttonVariants({ variant, size, shape, block }), className)}
+      className={cn(!props.render && buttonVariants({ variant, size, shape, block }), className)}
     />
   )
 }

@@ -5,6 +5,7 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { DataTable } from "@envoyos/ui/data-table"
+import { Dialog, DialogTrigger } from "@envoyos/ui/dialog"
 import { FieldLabel } from "@envoyos/ui/field"
 import { Form, FormField, FormFieldError, type FormIssues, FormSubmit } from "@envoyos/ui/form"
 import { Input } from "@envoyos/ui/input"
@@ -83,6 +84,10 @@ function Controls() {
       {["First", "Second"].map((label) => (
         <DataTable key={label} label={label} data={INVOICES} columns={COLUMNS} getRowId={getRowId} pageSize={2} />
       ))}
+      <Button variant="secondary">Plain secondary</Button>
+      <Dialog>
+        <DialogTrigger render={<Button variant="secondary" />}>Rendered secondary</DialogTrigger>
+      </Dialog>
       <input aria-label="Notes" />
       <Button onClick={() => setInvoices([...INVOICES])}>Reload rows</Button>
       <DataTable

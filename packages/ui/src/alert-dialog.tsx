@@ -39,6 +39,10 @@ export type AlertDialogTriggerProps =
   & ButtonLook
   & { readonly className?: string }
 
+/**
+ * Opens the alert dialog. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
+ * and `block` apply only without it.
+ */
 export function AlertDialogTrigger({
   className,
   variant = "danger-soft",
@@ -50,7 +54,7 @@ export function AlertDialogTrigger({
   return (
     <AlertDialogTriggerPrimitive
       {...props}
-      className={cn(buttonVariants({ variant, size, shape, block }), className)}
+      className={cn(!props.render && buttonVariants({ variant, size, shape, block }), className)}
     />
   )
 }
@@ -155,6 +159,10 @@ export type AlertDialogCloseProps =
   & ButtonLook
   & { readonly className?: string }
 
+/**
+ * The declining answer. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
+ * and `block` apply only without it.
+ */
 export function AlertDialogCancel({
   className,
   variant = "secondary",
@@ -166,12 +174,15 @@ export function AlertDialogCancel({
   return (
     <AlertDialogClosePrimitive
       {...props}
-      className={cn(buttonVariants({ variant, size, shape, block }), className)}
+      className={cn(!props.render && buttonVariants({ variant, size, shape, block }), className)}
     />
   )
 }
 
-/** The agreeing answer. Its `value` is "confirm", which `createConfirm()` resolves `true` for. */
+/**
+ * The agreeing answer. Its `value` is "confirm", which `createConfirm()` resolves `true` for. With `render`,
+ * the rendered element keeps its own look; `variant`, `size`, `shape` and `block` apply only without it.
+ */
 export function AlertDialogAction({
   className,
   variant = "danger",
@@ -189,7 +200,7 @@ export function AlertDialogAction({
       value={value}
       onPointerDown={press}
       className={cn(
-        buttonVariants({ variant, size, shape, block }),
+        !props.render && buttonVariants({ variant, size, shape, block }),
         "data-pending:opacity-70",
         className
       )}

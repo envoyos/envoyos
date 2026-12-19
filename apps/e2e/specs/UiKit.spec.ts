@@ -232,3 +232,16 @@ test("a server error that arrives after an edit is still shown", async ({ page }
   await expect(page.getByText("That handle is taken.")).toBeVisible()
   await expect(handle).toHaveAttribute("aria-invalid", "true")
 })
+
+test("a trigger rendered as a secondary button looks like one", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+  const look = (element: Element) => {
+    const style = getComputedStyle(element)
+    return [style.color, style.backgroundColor]
+  }
+
+  const plain = await page.getByRole("button", { name: "Plain secondary" }).evaluate(look)
+  const rendered = await page.getByRole("button", { name: "Rendered secondary" }).evaluate(look)
+
+  expect(rendered).toEqual(plain)
+})

@@ -31,6 +31,10 @@ export type DialogTriggerProps =
   & ButtonLook
   & { readonly className?: string }
 
+/**
+ * Opens the dialog. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
+ * and `block` apply only without it.
+ */
 export function DialogTrigger({
   className,
   variant,
@@ -42,7 +46,7 @@ export function DialogTrigger({
   return (
     <DialogTriggerPrimitive
       {...props}
-      className={cn(buttonVariants({ variant, size, shape, block }), className)}
+      className={cn(!props.render && buttonVariants({ variant, size, shape, block }), className)}
     />
   )
 }
@@ -177,6 +181,10 @@ export type DialogCloseProps =
   & ButtonLook
   & { readonly className?: string }
 
+/**
+ * Closes the dialog. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
+ * and `block` apply only without it.
+ */
 export function DialogClose({
   className,
   variant = "secondary",
@@ -189,7 +197,7 @@ export function DialogClose({
     <DialogClosePrimitive
       {...props}
       className={cn(
-        buttonVariants({ variant, size, shape, block }),
+        !props.render && buttonVariants({ variant, size, shape, block }),
         "data-pending:opacity-70",
         className
       )}

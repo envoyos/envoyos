@@ -11,7 +11,7 @@ import { HttpServerRequest } from "effect/http"
 
 import { applications } from "../../src/config/Applications.ts"
 import { publicPng } from "../../src/modules/identity/BrandAssets.ts"
-import { acceptsBody } from "../../src/platform/http/Body.ts"
+import { bodyAdmission } from "../../src/platform/http/Body.ts"
 
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
 
@@ -162,20 +162,22 @@ it.effect("delivers validated display defaults through the public installation d
     })) assert.throws(() => resolveBranding({ [key]: value }), "Invalid " + key)
   }))
 
-it.effect("admits image requests only on installed service endpoints and rejects oversized bodies", () =>
-  Effect.gen(function*() {
-    const accepts = (path: string, size: number) =>
-      acceptsBody(HttpServerRequest.fromWeb(new Request("https://api.example.org" + path, {
-        method: "POST",
-        body: new Uint8Array(size)
-      })))
+it("admits large bodies only on installed service endpoints that present a bearer token", () => {
+  const bearer = { authorization: "Bearer " + "a".repeat(32) }
+  const admission = (path: string, size: number, headers: Record<string, string> = bearer) =>
+    bodyAdmission(HttpServerRequest.fromWeb(new Request("https://api.example.org" + path, {
+      method: "POST",
+      headers: { ...headers, "content-length": String(size) }
+    })))
 
-    const limit = 8 * 1024 * 1024
-    assert.isTrue(yield* accepts("/installed/session", limit))
-    assert.isTrue(yield* accepts("/installed/worker", limit))
-    assert.isFalse(yield* accepts("/installed/worker", limit + 1))
-    assert.isFalse(yield* accepts("/installed/worker/other", 65537))
-  }))
+  const limit = 8 * 1024 * 1024
+  assert.deepStrictEqual(admission("/installed/session", limit), { limit, reserve: limit })
+  assert.deepStrictEqual(admission("/installed/worker", limit), { limit, reserve: limit })
+  assert.strictEqual(admission("/installed/worker", limit + 1), "TooLarge")
+  assert.strictEqual(admission("/installed/worker", 65537, {}), "TooLarge")
+  assert.strictEqual(admission("/installed/worker", 65537, { ...bearer, cookie: "__Host-system=a" }), "TooLarge")
+  assert.strictEqual(admission("/installed/worker/other", 65537), "TooLarge")
+})
 
 it("revalidates old artwork and keeps conditional responses bodyless", () => {
   const image = { png: new Uint8Array([1]), etag: "\"abc\"" }
@@ -189,31 +191,32 @@ it("revalidates old artwork and keeps conditional responses bodyless", () => {
   assert.strictEqual(publicPng(image, undefined, 0).headers["cache-control"], "public, no-cache")
 })
 
-it.effect("admits full UTF-8 preference documents only at matching UI write endpoints", () =>
-  Effect.gen(function*() {
-    const schema = preferenceDefinition("system", "ui.home")!.schema
-    const capacity = 256 * 1024 - Buffer.byteLength(JSON.stringify({ note: "" }))
-    const text = "界".repeat(Math.floor(capacity / 3)) + "a".repeat(capacity % 3)
-    const value = { version: 1, values: { note: text } }
-    assert.strictEqual(Buffer.byteLength(JSON.stringify(value.values)), 256 * 1024)
-    assert.isTrue(Schema.is(schema)(value))
-    assert.isFalse(Schema.is(schema)({ ...value, values: { note: text + "b" } }))
+it("admits full UTF-8 preference documents only at matching UI write endpoints", () => {
+  const schema = preferenceDefinition("system", "ui.home")!.schema
+  const capacity = 256 * 1024 - Buffer.byteLength(JSON.stringify({ note: "" }))
+  const text = "界".repeat(Math.floor(capacity / 3)) + "a".repeat(capacity % 3)
+  const value = { version: 1, values: { note: text } }
+  assert.strictEqual(Buffer.byteLength(JSON.stringify(value.values)), 256 * 1024)
+  assert.isTrue(Schema.is(schema)(value))
+  assert.isFalse(Schema.is(schema)({ ...value, values: { note: text + "b" } }))
 
-    const body = JSON.stringify({ scope: "owner", revision: 7, value })
-    const accepts = (path: string, app = "system", payload = body) =>
-      acceptsBody(
-        HttpServerRequest.fromWeb(new Request("https://api.example.org" + path, {
-          method: "POST",
-          body: payload
-        })),
-        app
-      )
-    assert.isTrue(yield* accepts("/system/settings/ui.home"))
-    assert.isTrue(yield* accepts("/system/settings/ui.console"))
-    assert.isTrue(yield* accepts("/alpha/settings/ui.alpha", "alpha"))
-    assert.isFalse(yield* accepts("/system/settings/ui.home/reset"))
-    assert.isFalse(yield* accepts("/system/settings/ui.home.extra"))
-    assert.isFalse(yield* accepts("/alpha/settings/ui.beta", "alpha"))
-    assert.isFalse(yield* accepts("/unregistered/settings/ui.unregistered"))
-    assert.isFalse(yield* accepts("/system/settings/ui.home", "system", "a".repeat(257 * 1024 + 1)))
-  }))
+  const body = JSON.stringify({ scope: "owner", revision: 7, value })
+  const accepts = (path: string, app = "system", payload = body, cookie = "__Host-" + app + "=a") =>
+    bodyAdmission(
+      HttpServerRequest.fromWeb(new Request("https://api.example.org" + path, {
+        method: "POST",
+        headers: { cookie, "content-length": String(Buffer.byteLength(payload)) }
+      })),
+      app
+    ) !== "TooLarge"
+
+  assert.isTrue(accepts("/system/settings/ui.home"))
+  assert.isTrue(accepts("/system/settings/ui.console"))
+  assert.isTrue(accepts("/alpha/settings/ui.alpha", "alpha"))
+  assert.isFalse(accepts("/system/settings/ui.home", "system", body, ""))
+  assert.isFalse(accepts("/system/settings/ui.home/reset"))
+  assert.isFalse(accepts("/system/settings/ui.home.extra"))
+  assert.isFalse(accepts("/alpha/settings/ui.beta", "alpha"))
+  assert.isFalse(accepts("/unregistered/settings/ui.unregistered"))
+  assert.isFalse(accepts("/system/settings/ui.home", "system", "a".repeat(257 * 1024 + 1)))
+})

@@ -42,7 +42,12 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
           mediaType: "application/octet-stream"
         })
         const put = (url: string, bytes: Buffer<ArrayBuffer>) =>
-          Effect.promise(() => api.handler(new Request(url, { method: "PUT", body: bytes }), context))
+          Effect.promise(() =>
+            api.handler(
+              new Request(url, { method: "PUT", headers: { "content-length": String(bytes.length) }, body: bytes }),
+              context
+            )
+          )
         const first = yield* sign(actor, upload.id, 1)
         assert.strictEqual(new URL(first.url).origin, "https://api.workspace.example")
         assert.strictEqual((yield* put(first.url, body)).status, 403)

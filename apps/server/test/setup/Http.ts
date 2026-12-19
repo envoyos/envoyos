@@ -26,6 +26,7 @@ export const http = Effect.fnUntraced(
       RATE_LIMIT_CLIENT?: string
       RATE_LIMIT_WEBHOOKS_RPM?: string
       RATE_LIMIT_SECURITY_RPM?: string
+      HTTP_BODY_BUDGET_BYTES?: string
     } = {}
   ) {
     const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({

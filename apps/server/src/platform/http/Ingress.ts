@@ -8,14 +8,14 @@ import { fixtureApplications } from "@envoyos/protocol/Application"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { httpLog } from "@envoyos/telemetry/LogPolicy"
 import { observeHttp } from "@envoyos/telemetry/Telemetry"
-import { Cause, Clock, Config, Effect, Option, Schema, Semaphore } from "effect"
-import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { ByteSize, Cause, Clock, Config, Effect, Option, Ref, Schema, Semaphore } from "effect"
+import { HttpIncomingMessage, HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { admissionLayer, clientKey } from "../ratelimit/Admission.ts"
 import { RateClient } from "../ratelimit/Sensitive.ts"
-import { acceptsBody } from "./Body.ts"
+import { bodyAdmission } from "./Body.ts"
 import { origins } from "./Origin.ts"
 import { RequestId } from "./RequestId.ts"
 
@@ -36,9 +36,15 @@ export const ingress = (config: ServerConfig) =>
         Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4096 })),
         "HTTP_MAX_CONCURRENCY"
       ).pipe(Config.withDefault(64))
+      const bodyBudget = yield* Config.schema(
+        Schema.Int.check(Schema.isBetween({ minimum: 1024 * 1024, maximum: 1024 * 1024 * 1024 })),
+        "HTTP_BODY_BUDGET_BYTES"
+      ).pipe(Config.withDefault(64 * 1024 * 1024))
       // Parked installed workers cannot consume the owner's interactive admission budget.
       const workers = yield* Semaphore.make(128)
       const permits = yield* Semaphore.make(concurrency)
+      // Bytes that admitted request bodies may occupy at once, across every route.
+      const bodies = yield* Semaphore.make(bodyBudget)
       const identify = yield* clientKey
       const localDevelopment = config.fixtures && config.domain.endsWith(".localhost")
       const admit = yield* admissionLayer(localDevelopment)
@@ -137,14 +143,32 @@ export const ingress = (config: ServerConfig) =>
               return reject(405, "MethodNotAllowed")
             }
 
+            const admission = bodyAdmission(request, app)
+            if (admission === "TooLarge") return reject(413, "PayloadTooLarge")
+
+            const handle = route.pipe(
+              Effect.provideService(RequestId, requestId),
+              Effect.provideService(RateClient, client),
+              Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(admission.limit))
+            )
+
             return yield* Effect.gen(function*() {
-              // The wallpaper route checks the session before reading its bounded binary body.
-              if (path !== "/system/wallpapers" && !(yield* acceptsBody(request, app))) {
-                return reject(413, "PayloadTooLarge")
-              }
-              return yield* route.pipe(
-                Effect.provideService(RequestId, requestId),
-                Effect.provideService(RateClient, client)
+              if (admission.reserve === 0) return yield* handle
+
+              // A body waits at most one second for room. withPermits releases on exit, so a losing waiter leaks nothing.
+              const admitted = yield* Ref.make(false)
+              const busy = Effect.sleep("1 second").pipe(
+                Effect.andThen(Ref.get(admitted)),
+                Effect.flatMap((held) =>
+                  held
+                    ? Effect.never
+                    : Effect.succeed(HttpServerResponse.setHeader(reject(503, "Unavailable"), "retry-after", "1"))
+                )
+              )
+
+              return yield* Effect.raceFirst(
+                bodies.withPermits(admission.reserve)(Ref.set(admitted, true).pipe(Effect.andThen(handle))),
+                busy
               )
             }).pipe(
               (path === "/installed/worker" ? workers : permits).withPermitsIfAvailable(1),

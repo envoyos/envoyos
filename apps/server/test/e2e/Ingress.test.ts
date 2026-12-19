@@ -1,6 +1,10 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
-import { Effect } from "effect"
-import { HttpBody, HttpClientRequest } from "effect/http"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { ConfigProvider, Effect, FileSystem, Layer, Stream } from "effect"
+import { HttpBody, HttpClientRequest, HttpRouter } from "effect/http"
+
+import { localTransfers } from "../../src/modules/storage/LocalTransfers.ts"
 
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
 import { http } from "../setup/Http.ts"
@@ -90,7 +94,7 @@ it.effect("limits Home access to its configured origin and selected system route
     body: HttpBody.uint8Array(new Uint8Array(65537), "application/zip")
   })
 
-  assert.strictEqual(unsigned.status, 401)
+  assert.strictEqual(unsigned.status, 413)
   assert.strictEqual((yield* preflight("/system/wallpapers/other", origin)).status, 403)
   assert.strictEqual((yield* preflight("/system/applications", "https://console.os.localhost:8443")).status, 204)
 }))
@@ -138,3 +142,73 @@ it.effect("separates trusted visitors and keeps webhook traffic out of sign-in a
     assert.strictEqual((yield* login("192.0.2.1", "password")).status, 429)
     assert.notStrictEqual((yield* login("192.0.2.2")).status, 429)
   }))
+
+it.effect("refuses a large anonymous worker body before reading it", () =>
+  Effect.gen(function*() {
+    const client = yield* http()
+    const result = yield* client.post("/installed/worker", {
+      headers: { host: api },
+      body: HttpBody.uint8Array(new Uint8Array(1024 * 1024), "application/octet-stream")
+    })
+
+    assert.strictEqual(result.status, 413)
+    assert.strictEqual((yield* result.json as Effect.Effect<{ _tag: string }>)._tag, "PayloadTooLarge")
+  }))
+
+it.live("answers Unavailable while the body budget is held by another upload", () =>
+  Effect.gen(function*() {
+    const client = yield* http("", undefined, "all", { HTTP_BODY_BUDGET_BYTES: String(1024 * 1024) })
+    const stalled = Stream.concat(Stream.make(new Uint8Array(1024)), Stream.never)
+
+    yield* client.post("/alpha/ai/generate", {
+      headers: { host: api, authorization: "Bearer " + "a".repeat(32) },
+      body: HttpBody.stream(stalled, "application/json", 1024 * 1024)
+    }).pipe(Effect.forkChild)
+    yield* Effect.sleep("200 millis")
+
+    const second = yield* client.post("/alpha/example", {
+      headers: { host: api, origin },
+      body: HttpBody.text(JSON.stringify({ message: "ok" }), "application/json")
+    })
+
+    assert.strictEqual(second.status, 503)
+    assert.strictEqual((yield* second.json as Effect.Effect<{ _tag: string }>)._tag, "Unavailable")
+  }))
+
+it.effect("refuses a local upload whose declared size differs from its grant without reading it", () =>
+  Effect.gen(function*() {
+    const provider = yield* StorageProvider
+    const context = yield* Effect.context<StorageProvider>()
+    const api = HttpRouter.toWebHandler(localTransfers, { disableLogger: true })
+    yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
+
+    const url = yield* provider.signWrite("local", "uploads/one", 8)
+    let pulled = false
+    const put = (headers: Record<string, string>) =>
+      Effect.promise(() =>
+        api.handler(
+          new Request(url, {
+            method: "PUT",
+            headers,
+            duplex: "half",
+            body: new ReadableStream({ pull: () => void (pulled = true) }, { highWaterMark: 0 })
+          } as RequestInit),
+          context
+        )
+      )
+
+    assert.strictEqual((yield* put({ "content-length": "9" })).status, 403)
+    assert.strictEqual((yield* put({})).status, 403)
+    assert.isFalse(pulled)
+  }).pipe(
+    Effect.provide(
+      Layer.unwrap(Effect.gen(function*() {
+        const fs = yield* FileSystem.FileSystem
+        const root = yield* fs.makeTempDirectoryScoped()
+
+        return StorageProvider.layer.pipe(
+          Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ STORAGE_DIRECTORY: root, DOMAIN: domain })))
+        )
+      })).pipe(Layer.provide(NodeServices.layer))
+    )
+  ))

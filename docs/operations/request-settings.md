@@ -28,19 +28,22 @@ For full Axiom windowed request totals use `HTTP_LOG_MODE=all` and `TELEMETRY_LO
 
 ## Bound work and memory
 
-| Setting                     | Default | Accepted range                                                                |
-| --------------------------- | ------: | ----------------------------------------------------------------------------- |
-| TELEMETRY_HISTORY_SIZE      |    2048 | 100–50000 entries per local history                                           |
-| TELEMETRY_EXPORT_PER_MINUTE |   60000 | 1–1000000 logs, spans and metric points combined per process per UTC minute   |
-| TELEMETRY_BATCH_SIZE        |     512 | 1–4096 buffered logs or spans per signal                                      |
-| TELEMETRY_FLUSH_MS          |    1000 | 100–60000                                                                     |
-| TELEMETRY_METRICS_MS        |   15000 | 1000–600000                                                                   |
-| HTTP_MAX_CONCURRENCY        |      64 | 1–4096 concurrent requests per API process                                    |
-| HTTP_REQUEST_TIMEOUT_MS     |   15000 | 100–600000 for receiving a request                                            |
-| HTTP_HEADERS_TIMEOUT_MS     |   10000 | 100 through the request timeout. The default is capped at the request timeout |
-| HTTP_IDLE_TIMEOUT_MS        |   30000 | 100–600000 for idle sockets                                                   |
-| HTTP_DRAIN_TIMEOUT_MS       |    5000 | 100–600000 for graceful shutdown                                              |
-| HTTP_READY_TIMEOUT_MS       |    1000 | 100–600000 for the database probe                                             |
+| Setting                     |  Default | Accepted range                                                                |
+| --------------------------- | -------: | ----------------------------------------------------------------------------- |
+| TELEMETRY_HISTORY_SIZE      |     2048 | 100–50000 entries per local history                                           |
+| TELEMETRY_EXPORT_PER_MINUTE |    60000 | 1–1000000 logs, spans and metric points combined per process per UTC minute   |
+| TELEMETRY_BATCH_SIZE        |      512 | 1–4096 buffered logs or spans per signal                                      |
+| TELEMETRY_FLUSH_MS          |     1000 | 100–60000                                                                     |
+| TELEMETRY_METRICS_MS        |    15000 | 1000–600000                                                                   |
+| HTTP_MAX_CONCURRENCY        |       64 | 1–4096 concurrent requests per API process                                    |
+| HTTP_BODY_BUDGET_BYTES      | 67108864 | 1048576–1073741824 request body bytes held at once per API process            |
+| HTTP_REQUEST_TIMEOUT_MS     |    15000 | 100–600000 for receiving a request                                            |
+| HTTP_HEADERS_TIMEOUT_MS     |    10000 | 100 through the request timeout. The default is capped at the request timeout |
+| HTTP_IDLE_TIMEOUT_MS        |    30000 | 100–600000 for idle sockets                                                   |
+| HTTP_DRAIN_TIMEOUT_MS       |     5000 | 100–600000 for graceful shutdown                                              |
+| HTTP_READY_TIMEOUT_MS       |     1000 | 100–600000 for the database probe                                             |
+
+A route reads a large body only when the request carries its credential form, such as a bearer token, a session cookie or a signed grant. Other requests may send 64 KiB. A larger declared body gets 413 before it is read. An admitted body takes its declared size from `HTTP_BODY_BUDGET_BYTES`. A request that cannot get room within 1 second gets 503 with `retry-after: 1`.
 
 Remote exporter settings apply only when exporting. Larger batches use more memory. A full queue drops observations. Longer metric intervals can make dashboards stale. Keep the drain timeout below the container shutdown grace period and the probe timeout below the health check timeout.
 

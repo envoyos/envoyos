@@ -16,6 +16,9 @@ const transfer = Effect.gen(function*() {
   if (!token) return forbidden
   const grant = yield* local.authorize(token, request.method)
   if (grant.method === "PUT") {
+    // Compare the declared size first so a mismatched upload is refused before any byte is read.
+    if (request.headers["content-length"] !== String(grant.size)) return forbidden
+
     const body = new Uint8Array(yield* request.arrayBuffer)
     if (body.byteLength !== grant.size) return forbidden
     yield* local.publish(grant.key, Stream.succeed(body))

@@ -13,8 +13,6 @@ import { Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { acceptsBody } from "../../platform/http/Body.ts"
-import { RequestId } from "../../platform/http/RequestId.ts"
 import { context, session } from "../identity/BrowserSession.ts"
 import { failure } from "../system/Access.ts"
 
@@ -46,13 +44,6 @@ export const webhookRoutes = (apps: ReadonlyArray<string>) => {
 
           if (headers.origin !== undefined || headers.cookie !== undefined || headers.authorization !== undefined) {
             return yield* denied
-          }
-
-          if (!(yield* acceptsBody(request))) {
-            return HttpServerResponse.jsonUnsafe(
-              { _tag: "PayloadTooLarge", requestId: yield* RequestId },
-              { status: 413 }
-            )
           }
 
           const db = yield* Database

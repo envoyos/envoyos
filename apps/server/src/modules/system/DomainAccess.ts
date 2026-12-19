@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
-import { passwordAccess } from "@envoyos/identity/passkeys/Password"
+import { applyPassword, provePassword } from "@envoyos/identity/passkeys/Password"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, flows, sessions } from "@envoyos/identity/Schema"
 import { appCookie } from "@envoyos/identity/Sessions"
@@ -111,16 +111,17 @@ export const domainAccess = Effect.fnUntraced(function*(payload: Record<string, 
   if (host !== home && host !== consoleHost) return yield* denied
   if (yield* retryAfter("password")) return HttpServerResponse.empty({ status: 429 })
 
+  // Hash before the transaction so a slow KDF never holds a pooled connection.
+  const password = host === home
+    ? yield* provePassword({ mode: "login", username: payload.username, password: payload.password })
+    : undefined
+
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const call = yield* context(tx, request, [])
     yield* consumeDomainProof(call, change, proof)
-    if (host === home) {
-      const result = yield* passwordAccess(call, {
-        mode: "login",
-        username: payload.username,
-        password: payload.password
-      })
+    if (password) {
+      const result = yield* applyPassword(call, password)
       if (result.login.id !== change.owner) return yield* denied
       return HttpServerResponse.jsonUnsafe(yield* issue(call, change, consoleHost!))
     }

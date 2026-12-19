@@ -4,14 +4,17 @@ import { Database } from "@envoyos/database/Database"
 import type { Actor } from "@envoyos/identity/Contract"
 import { passkeys } from "@envoyos/identity/passkeys/index"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
-import { passwordAccess } from "@envoyos/identity/passkeys/Password"
+import { applyPassword, passwordSlots, provePassword } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { initializeSetup, reopenSetup } from "@envoyos/identity/passkeys/Setup"
+import { events } from "@envoyos/identity/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Clock, Effect, Redacted, Schema } from "effect"
+import { eq } from "drizzle-orm"
+import { Clock, Effect, Redacted, Schema, Semaphore } from "effect"
 
 import { enrollment } from "../fixtures/Attestations.ts"
 import { Postgres } from "../setup/Postgres.ts"
+import { identityCommands } from "./IdentityCommands.ts"
 
 const challenge = Schema.decodeUnknownEffect(Schema.Struct({ result: Schema.Struct({ challenge: Schema.String }) }))
 const origin = "https://os.localhost"
@@ -33,7 +36,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       const password = opaqueToken()
       const setup = { mode: "setup", username: "Casey", password, workspaceName: "Studio", displayName: "Casey" }
       const access = (input: unknown, actor?: Actor) =>
-        db.transaction((tx) => passwordAccess({ tx, now, origin, actor, traceId: "owner", apps: [] }, input))
+        provePassword(input).pipe(
+          Effect.flatMap((proof) =>
+            db.transaction((tx) => applyPassword({ tx, now, origin, actor, traceId: "owner", apps: [] }, proof))
+          )
+        )
       const command = (op: string, input: unknown, actor?: Actor, home = origin) =>
         db.transaction((tx) => passkeys({ tx, now, origin: home, actor, traceId: "passkeys", apps: [] }, op, input))
 
@@ -96,4 +103,44 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       assert.notStrictEqual(enrolled.passwordHash, reset.passwordHash)
     }).pipe(Effect.provide(runtime))
   }))
+})
+
+// The hasher's 2 second slot wait runs on the server's clock, so this group uses live services.
+layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Password hashing", (it) => {
+  it.effect("signs in concurrent passwords and answers a saturated hasher without a denial", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const post = yield* identityCommands()
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* db.delete(owner)
+        const secret = Redacted.value(yield* issueBootstrap)
+        const password = opaqueToken()
+        const setup = { mode: "setup", username: "casey", password, workspaceName: "Studio", secret }
+
+        const denials = db.select().from(events).where(eq(events.decision, "deny"))
+
+        assert.strictEqual((yield* post("password", setup)).status, 200)
+        const before = (yield* denials).length
+
+        const logins = yield* Effect.all(
+          Array.from({ length: 4 }, () => post("password", { mode: "login", username: "casey", password })),
+          { concurrency: "unbounded" }
+        )
+
+        assert.deepStrictEqual(logins.map((response) => response.status), [200, 200, 200, 200])
+        assert.lengthOf(yield* denials, before)
+
+        yield* Semaphore.take(passwordSlots, 2)
+        const saturated = yield* post("password", { mode: "login", username: "casey", password }).pipe(
+          Effect.ensuring(Semaphore.release(passwordSlots, 2))
+        )
+
+        assert.strictEqual(saturated.status, 503)
+        assert.strictEqual(saturated.headers["retry-after"], "1")
+        assert.deepStrictEqual(yield* saturated.json, { _tag: "Unavailable" })
+        assert.lengthOf(yield* denials, before)
+      }).pipe(Effect.provide(runtime))
+    }))
 })

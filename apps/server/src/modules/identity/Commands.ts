@@ -10,9 +10,9 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { databaseReason } from "@envoyos/database/DatabaseError"
 import { access, suspendAccess } from "@envoyos/identity/access/index"
-import { audit, Unauthorized } from "@envoyos/identity/Contract"
+import { audit, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { passkeys } from "@envoyos/identity/passkeys/index"
-import { passwordAccess } from "@envoyos/identity/passkeys/Password"
+import { applyPassword, PasswordBusy, provePassword } from "@envoyos/identity/passkeys/Password"
 import { families, flows, vault } from "@envoyos/identity/Schema"
 import { appCookie, familyCookie, login, resolve } from "@envoyos/identity/Sessions"
 import * as Bindings from "@envoyos/integrations/Bindings"
@@ -49,6 +49,7 @@ const admin = new Set([
   "passkey-remove"
 ])
 const reject = HttpServerResponse.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })
+const busy = HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503, headers: { "retry-after": "1" } })
 
 /**
  * Applies sensitive operation limits before processing authenticated commands.
@@ -81,7 +82,11 @@ export const commands = (config: ServerConfig) =>
           ) return reject
           if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return reject
 
-          if (op === "domain") return yield* domainAccess(payload).pipe(Effect.catch(() => Effect.succeed(reject)))
+          if (op === "domain") {
+            return yield* domainAccess(payload).pipe(
+              Effect.catch((error) => Effect.succeed(error instanceof PasswordBusy ? busy : reject))
+            )
+          }
           if (!share && origin !== config.branding.origins.home) return reject
 
           const retry = yield* retryAfter(op).pipe(Effect.catch(() => Effect.succeed(-1)))
@@ -96,6 +101,25 @@ export const commands = (config: ServerConfig) =>
           const db = yield* Database
           const previous = request.cookies[share ? appCookie("share") : familyCookie]
           const apps = config.apps.map((a) => a.id)
+          const refuse = Effect.fnUntraced(function*(error: { readonly _tag: string; readonly cause?: unknown }) {
+            if (error instanceof PasswordBusy) return busy
+            if (error instanceof Unauthorized) {
+              yield* db.transaction((tx) => Effect.gen(function*() {
+                const call = yield* context(tx, request, apps)
+                const session = share ? yield* resolve(call, previous, "share", host) : yield* resolve(call, previous)
+                yield* audit({ ...call, actor: session?.actor }, op, "identity", "deny")
+              })).pipe(Effect.orDie)
+              return reject
+            }
+            yield* Effect.logError("identity-command-failed").pipe(
+              Effect.annotateLogs({ op, reason: databaseReason(error) })
+            )
+            return HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
+          })
+
+          // Hash before the transaction so a slow KDF never holds a pooled connection.
+          const proved = op === "password" ? yield* Effect.result(provePassword(payload)) : undefined
+          if (proved?._tag === "Failure") return yield* refuse(proved.failure)
 
           return yield* db.transaction((tx) => Effect.gen(function*() {
             const base = yield* context(tx, request, apps)
@@ -124,9 +148,11 @@ export const commands = (config: ServerConfig) =>
             const call = { ...base, actor: session?.actor, installed }
 
             if (op === "password" || op === "begin" || op === "finish" || op === "codes") {
-              const result = op === "password"
-                ? yield* passwordAccess(call, payload)
-                : yield* passkeys(call, op, payload)
+              const result = op !== "password"
+                ? yield* passkeys(call, op, payload)
+                : proved
+                ? yield* applyPassword(call, proved.success)
+                : yield* denied
               const response = HttpServerResponse.jsonUnsafe(result.result, {
                 headers: { "cache-control": "no-store" }
               })
@@ -201,20 +227,7 @@ export const commands = (config: ServerConfig) =>
               return response
             }
             return HttpServerResponse.jsonUnsafe(yield* access(call, op, payload))
-          })).pipe(Effect.catch((error) => Effect.gen(function*() {
-            if (error instanceof Unauthorized) {
-              yield* db.transaction((tx) => Effect.gen(function*() {
-                const call = yield* context(tx, request, apps)
-                const session = share ? yield* resolve(call, previous, "share", host) : yield* resolve(call, previous)
-                yield* audit({ ...call, actor: session?.actor }, op, "identity", "deny")
-              })).pipe(Effect.orDie)
-              return reject
-            }
-            yield* Effect.logError("identity-command-failed").pipe(
-              Effect.annotateLogs({ op, reason: databaseReason(error) })
-            )
-            return HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
-          })))
+          })).pipe(Effect.catch(refuse))
         })
       )
   )

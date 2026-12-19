@@ -6,7 +6,7 @@
 import { Database } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
-import { passwordAccess } from "@envoyos/identity/passkeys/Password"
+import { applyPassword, provePassword } from "@envoyos/identity/passkeys/Password"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { release } from "@envoyos/recovery/restore/Isolation"
 import { inspect, quarantine } from "@envoyos/recovery/restore/Quarantine"
@@ -60,15 +60,20 @@ export const replaceOwner = Effect.fnUntraced(function*(request: Redacted.Redact
   // An interrupted cutover must verify the same login before the private cluster can open.
   const enrolled = (yield* inspect()).ownerEnrolled
   const secret = enrolled ? undefined : Redacted.value(yield* issueBootstrap)
-  yield* db.transaction((tx) => Effect.gen(function*() {
-    const call: Call = { tx, actor: undefined, now, origin: "recovery", traceId: randomUUID(), apps: [] }
-    if (secret) {
-      // A first-start snapshot may predate creation of the singleton owner row.
-      yield* tx.update(owner).set({ setupMode: "recovery" })
-      yield* passwordAccess(call, { mode: "restore", username, password, secret })
-    }
-    yield* passwordAccess(call, { mode: "login", username, password })
-  }))
+  // Each proof hashes outside its transaction. The login proof reads the hash that the restore step wrote.
+  const enroll = (input: unknown) =>
+    provePassword(input).pipe(Effect.flatMap((proof) =>
+      db.transaction((tx) => {
+        const call: Call = { tx, actor: undefined, now, origin: "recovery", traceId: randomUUID(), apps: [] }
+        return applyPassword(call, proof)
+      })
+    ))
+  if (secret) {
+    // A first-start snapshot may predate creation of the singleton owner row.
+    yield* db.update(owner).set({ setupMode: "recovery" })
+    yield* enroll({ mode: "restore", username, password, secret })
+  }
+  yield* enroll({ mode: "login", username, password })
 
   const report = yield* inspect()
   if (prior?.point !== point || prior.phase !== "released") yield* release(point, report.counts.workflows)

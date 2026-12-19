@@ -5,7 +5,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/Schema"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
-import { passwordAccess } from "@envoyos/identity/passkeys/Password"
+import { applyPassword, provePassword } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { login, resolve } from "@envoyos/identity/Sessions"
 import * as Connections from "@envoyos/integrations/Connections"
@@ -249,7 +249,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         yield* release(result.point, 4).pipe(expectFailure({ _tag: "RecoveryError", reason: "Review" }))
 
         const restore = { mode: "restore", username: "restored", password: opaqueToken(), secret }
-        const enroll = (input: unknown) => db.transaction((tx) => passwordAccess(call(tx), input))
+        const enroll = (input: unknown) =>
+          provePassword(input).pipe(Effect.flatMap((proof) => db.transaction((tx) => applyPassword(call(tx), proof))))
         yield* enroll({ ...restore, secret: opaqueToken() }).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* enroll({ ...restore, mode: "setup", workspaceName: "New" }).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* enroll(restore)

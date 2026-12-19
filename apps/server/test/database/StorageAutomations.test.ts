@@ -8,6 +8,7 @@ import { allowedTool } from "@envoyos/mcp/Installed"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { type Command, make } from "@envoyos/sdk/Jobs"
 import { processingJobs } from "@envoyos/storage/uploads/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { exchange } from "@envoyos/workflows/Leases"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Schema } from "effect"
@@ -139,18 +140,18 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
               { _tag: "notify", title: "Receipt recorded" }
             ]
           } as const
-          yield* Effect.flip(change(actor.id, {
+          yield* change(actor.id, {
             _tag: "preview",
             definition: {
               ...definition,
               steps: [definition.steps[0], { ...definition.steps[2], collection: "draft" }]
             }
-          }))
+          }).pipe(expectFailure({ _tag: "EventError", reason: "Invalid" }))
           const scope = eq(installations.id, installation.id)
           yield* db.update(installations).set({
             grants: installation.grants.filter((grant) => grant !== "storage.objects.write")
           }).where(scope)
-          yield* Effect.flip(change(actor.id, { _tag: "preview", definition }))
+          yield* change(actor.id, { _tag: "preview", definition }).pipe(expectFailure({ _tag: "Unauthorized" }))
           yield* db.update(installations).set({ grants: installation.grants }).where(scope)
           yield* change(actor.id, { _tag: "save", definition, revision: 0 })
           const image = yield* Effect.promise(() =>
@@ -223,7 +224,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
             generation: claim.generation,
             output: { id: randomUUID() }
           } as const
-          yield* Effect.flip(poll({ ...complete, generation: claim.generation + 1 }))
+          yield* poll({ ...complete, generation: claim.generation + 1 }).pipe(
+            expectFailure({ _tag: "JobError", reason: "Conflict" })
+          )
           assert.strictEqual(yield* poll(complete), true)
           yield* TestClock.adjust("4 seconds")
           yield* step

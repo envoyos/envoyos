@@ -7,6 +7,7 @@ import { type RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
 import type { Assignment, Command, Submission, Timer } from "@envoyos/sdk/Jobs"
 import { shares } from "@envoyos/sharing/Schema"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { submit } from "@envoyos/workflows/Installed"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
 import { recoverInstalled } from "@envoyos/workflows/Leases"
@@ -39,19 +40,23 @@ export const exerciseTimers = Effect.fnUntraced(function*<E, R, F, S>(
     misfire: "catch_up_once"
   }
   const unsafe = { ...request, rule: timer.rule }
-  yield* Effect.flip(jobs(app, account, request.job, { _tag: "Register", timer: unsafe }))
+  yield* jobs(app, account, request.job, { _tag: "Register", timer: unsafe }).pipe(
+    expectFailure({ _tag: "SchemaError" })
+  )
   const register = jobs(app, account, request.job, { _tag: "Register", timer })
   const created = yield* register
   assert.containsSubset(created, { revision: 1, nextAt: instant })
   assert.deepEqual(yield* register, created)
-  yield* Effect.flip(jobs(app, randomUUID(), timer.key, { _tag: "InspectTimer", key: timer.key }))
+  yield* jobs(app, randomUUID(), timer.key, { _tag: "InspectTimer", key: timer.key }).pipe(
+    expectFailure({ _tag: "ServiceError", reason: "Denied" })
+  )
   const move = jobs(app, account, request.job, {
     _tag: "Replace",
     timer: { ...timer, rule: { kind: "once", at: instant + 10000 } },
     revision: 1
   })
   assert.containsSubset(yield* move, { revision: 2, nextAt: instant + 10000 })
-  assert.containsSubset(yield* Effect.flip(move), { reason: "Conflict" })
+  yield* move.pipe(expectFailure({ _tag: "ServiceError", reason: "Conflict" }))
   yield* TestClock.adjust("11 seconds")
   yield* tick(submitScheduled)
   assert.isNull(yield* claim)
@@ -60,7 +65,11 @@ export const exerciseTimers = Effect.fnUntraced(function*<E, R, F, S>(
   const reminder = yield* claim
   if (!reminder || reminder === true) return assert.fail("Expected one reminder")
   assert.containsSubset(reminder.schedule!, { revision: 2, scheduledAt: instant + 10000 })
-  yield* Effect.flip(trigger(account, reminder.schedule!.id, randomUUID(), submitScheduled))
+  // The dispatch callback fails with unknown, so expectFailure cannot type a pattern for trigger.
+  assert.include(yield* Effect.flip(trigger(account, reminder.schedule!.id, randomUUID(), submitScheduled)), {
+    _tag: "ScheduleError",
+    reason: "Conflict"
+  })
   const cleanup = { ...timer, key: "cleanup", rule: { kind: "interval", everyMs: 60000 } }
   const registered = yield* post({
     _tag: "Service",
@@ -74,9 +83,17 @@ export const exerciseTimers = Effect.fnUntraced(function*<E, R, F, S>(
   assert.containsSubset(yield* Effect.promise(() => registered.json()), { value: { revision: 1 } })
   const stop = (key: string, revision: number) => jobs(app, account, key, { _tag: "CancelTimer", key, revision })
   yield* stop(timer.key, 2)
-  yield* Effect.flip(poll({ _tag: "Renew", id: reminder.id, generation: reminder.generation }))
-  yield* Effect.flip(
-    poll({ _tag: "Complete", output: { id: "cancelled" }, id: reminder.id, generation: reminder.generation })
+  // poll is generic over its failure, so expectFailure cannot type its pattern here.
+  const conflict = { _tag: "JobError", reason: "Conflict" }
+  assert.containsSubset(
+    yield* Effect.flip(poll({ _tag: "Renew", id: reminder.id, generation: reminder.generation })),
+    conflict
+  )
+  assert.containsSubset(
+    yield* Effect.flip(
+      poll({ _tag: "Complete", output: { id: "cancelled" }, id: reminder.id, generation: reminder.generation })
+    ),
+    conflict
   )
   yield* recoverInstalled()
   yield* TestClock.adjust("7 days")
@@ -193,7 +210,7 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   const token = randomUUID()
   const target = { receipt, digest: before.digest, credential: sha256Base64Url(token) }
   const freeze = { ...target, action: "freezeRestore" as const }
-  yield* Effect.flip(operator(freeze, false))
+  yield* operator(freeze, false).pipe(expectFailure({ _tag: "Unauthorized" }))
   const link = randomUUID()
   yield* db.insert(shares).values({
     id: link,
@@ -210,7 +227,9 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   })
   yield* operator(freeze)
   yield* operator(freeze)
-  yield* Effect.flip(operator({ ...freeze, receipt: { ...receipt, ticket: randomUUID() } }))
+  yield* operator({ ...freeze, receipt: { ...receipt, ticket: randomUUID() } }).pipe(
+    expectFailure({ _tag: "Conflict" })
+  )
   assert.strictEqual((yield* post({ _tag: "Claim" })).status, 401)
   rotate(token)
 
@@ -227,8 +246,12 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
     })).status,
     503
   )
-  yield* Effect.flip(submit(app, account, { ...request, key: randomUUID() }))
-  yield* Effect.flip(jobs(app, account, request.job, { _tag: "Register", timer: future }))
+  yield* submit(app, account, { ...request, key: randomUUID() }).pipe(
+    expectFailure({ _tag: "JobError", reason: "Denied" })
+  )
+  yield* jobs(app, account, request.job, { _tag: "Register", timer: future }).pipe(
+    expectFailure({ _tag: "ServiceError", reason: "Denied" })
+  )
   assert.containsSubset(yield* inspectJournal(account, run.id), { status: "reconciling", canResume: false })
   assert.containsSubset(yield* inspectJournal(account, queued.id), { status: "cancelled" })
 
@@ -294,12 +317,17 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   assert.isNotNull(withdrawn.revokedAt)
   assert.isNull(withdrawn.snapshot)
 
-  yield* Effect.flip(poll({ _tag: "Complete", ...late, output: { id: "late" } }))
-  yield* Effect.flip(
-    poll({ _tag: "Service", ...late, capability: "notifications.send", resource: "notice", payload: {} })
+  // poll is generic over its failure, so expectFailure cannot type its pattern here.
+  const conflict = { _tag: "JobError", reason: "Conflict" }
+  assert.containsSubset(yield* Effect.flip(poll({ _tag: "Complete", ...late, output: { id: "late" } })), conflict)
+  assert.containsSubset(
+    yield* Effect.flip(
+      poll({ _tag: "Service", ...late, capability: "notifications.send", resource: "notice", payload: {} })
+    ),
+    conflict
   )
-  yield* Effect.flip(retry(queued.id, randomUUID()))
-  yield* Effect.flip(resolveJournal(account, run.id, 1, "retry"))
+  yield* retry(queued.id, randomUUID()).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
+  yield* resolveJournal(account, run.id, 1, "retry").pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
   yield* resolveJournal(account, run.id, 1, "cancel")
   assert.containsSubset(yield* read("edited"), { paused: true, nextAt: now + 30000 })
   assert.containsSubset(yield* read("missing"), { paused: true, skipReason: "Review after restore" })

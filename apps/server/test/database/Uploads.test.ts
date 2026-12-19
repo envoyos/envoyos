@@ -14,6 +14,7 @@ import { usage } from "@envoyos/storage/uploads/Quota"
 import { reserve } from "@envoyos/storage/uploads/Reservation"
 import { blobs, objects, quotas, uploadParts, uploads } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
@@ -126,10 +127,13 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         const marker = randomUUID()
         const probe = checkObject("primary", marker)
         yield* probe
-        yield* Effect.flip(probe.pipe(Effect.provideService(StorageProvider, {
-          ...store,
-          verify: () => Effect.succeed({ size: 36, sha256: "incorrect" })
-        })))
+        yield* probe.pipe(
+          Effect.provideService(StorageProvider, {
+            ...store,
+            verify: () => Effect.succeed({ size: 36, sha256: "incorrect" })
+          }),
+          expectFailure({ _tag: "ProviderCheckError", reason: "Rejected" })
+        )
         assert.deepStrictEqual((yield* store.list("primary", "envoyos-probe/")).items, [])
       }).pipe(Effect.provide([runtime, NodeServices.layer]))
     }))
@@ -157,13 +161,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         const access = owner()
         const provider = yield* StorageProvider
         const before = yield* db.$count(uploads)
-        const unavailable = yield* Effect.flip(
-          reserve(access, proposal(body)).pipe(
-            Effect.provideService(StorageProvider, { ...provider, locations: ["recovery"] })
-          )
+        yield* reserve(access, proposal(body)).pipe(
+          Effect.provideService(StorageProvider, { ...provider, locations: ["recovery"] }),
+          expectFailure({ _tag: "ProviderError", reason: "Unavailable" })
         )
 
-        assert.include(unavailable, { reason: "Unavailable" })
         assert.strictEqual(yield* db.$count(uploads), before)
 
         const actor = { ...access, principal: access.owner }
@@ -188,22 +190,22 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         const blocked = native.put("image", image, "image/jpeg").pipe(
           Effect.provideService(FetchHttpClient.Fetch, () => Promise.resolve(Response.json({ clean: false })))
         )
-        assert.include(yield* Effect.flip(blocked), { reason: "Denied" })
-        assert.include(yield* Effect.flip(native.head("image")), { reason: "Missing" })
+        yield* blocked.pipe(expectFailure({ _tag: "ProviderError", reason: "Denied" }))
+        yield* native.head("image").pipe(expectFailure({ _tag: "ProviderError", reason: "Missing" }))
 
         const unsafe = yield* stage()
 
-        assert.include(yield* Effect.flip(finish(unsafe, {})), { reason: "Unavailable" })
+        yield* finish(unsafe, {}).pipe(expectFailure({ _tag: "ProviderError", reason: "Unavailable" }))
         assert.strictEqual((yield* status(actor, unsafe)).state, "pending")
         assert.isEmpty(yield* files)
-        assert.include(yield* Effect.flip(finish(unsafe, { clean: false })), { reason: "Rejected" })
+        yield* finish(unsafe, { clean: false }).pipe(expectFailure({ _tag: "UploadError", reason: "Rejected" }))
         assert.strictEqual((yield* status(actor, unsafe)).state, "failed")
         assert.isEmpty(yield* files)
 
         const limit = (limitBytes: number) => db.update(quotas).set({ limitBytes }).where(eq(quotas.owner, actor.owner))
         const attempt = yield* stage()
         yield* limit(image.length)
-        assert.include(yield* Effect.flip(finish(attempt, { clean: true })), { reason: "QuotaExceeded" })
+        yield* finish(attempt, { clean: true }).pipe(expectFailure({ _tag: "UploadError", reason: "QuotaExceeded" }))
         assert.isEmpty(yield* files)
 
         yield* limit(1000000)
@@ -243,7 +245,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           ...provider,
           verify: () => Effect.fail(new ProviderError({ reason: "Unavailable" }))
         }))
-        assert.strictEqual((yield* Effect.flip(interrupted))._tag, "ProviderError")
+        yield* interrupted.pipe(expectFailure({ _tag: "ProviderError", reason: "Unavailable" }))
         assert.deepStrictEqual(yield* read(), source)
         const [result] = yield* migrate(actor.app, "archive", 0, true)
         const archived = yield* read()
@@ -284,11 +286,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           assert.isFalse(JSON.stringify(corrupt).includes(source.key))
         }
         yield* provider.put(source.location, source.key, new Uint8Array([1]))
-        const short = yield* Effect.flip(verify)
-        assert.isTrue(short._tag === "VerificationError" && short.reason === "Length")
+        yield* verify.pipe(expectFailure({ _tag: "VerificationError", reason: "Length" }))
         yield* provider.remove(source.location, source.key)
-        const missing = yield* Effect.flip(verify)
-        assert.isTrue(missing._tag === "VerificationError" && missing.reason === "Missing")
+        yield* verify.pipe(expectFailure({ _tag: "VerificationError", reason: "Missing" }))
         assert.deepStrictEqual((yield* sweep()).missingIds, [result.blob])
       }).pipe(Effect.provide(runtime))
     }))
@@ -417,30 +417,23 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           db.transaction((tx) =>
             changeQuota({ ...operator, tx, actor: { ...operator.actor, fresh } }, { app, previous, limit })
           )
-        assert.strictEqual((yield* Effect.flip(resize(1, body.length)))._tag, "QuotaConflict")
-        assert.strictEqual((yield* Effect.flip(resize(20, body.length, false)))._tag, "Unauthorized")
+        yield* resize(1, body.length).pipe(expectFailure({ _tag: "QuotaConflict" }))
+        yield* resize(20, body.length, false).pipe(expectFailure({ _tag: "Unauthorized" }))
         assert.strictEqual((yield* resize(10, body.length)).limit, 10)
-        assert.strictEqual((yield* Effect.flip(resize(20, body.length)))._tag, "QuotaConflict")
+        yield* resize(20, body.length).pipe(expectFailure({ _tag: "QuotaConflict" }))
         assert.strictEqual((yield* inspect)[0].storage.limit, 10)
 
         const request = requests[winner]
         const attempt = yield* start(actor, request)
         assert.deepStrictEqual(attempt, outcomes[winner])
-        assert.strictEqual((yield* Effect.flip(start(actor, { ...request, name: "other" })))._tag, "UploadError")
-        assert.strictEqual(
-          (yield* Effect.flip(status({ ...actor, principal: randomUUID() }, attempt.id)))._tag,
-          "Unauthorized"
+        yield* start(actor, { ...request, name: "other" }).pipe(
+          expectFailure({ _tag: "UploadError", reason: "Conflict" })
         )
+        yield* status({ ...actor, principal: randomUUID() }, attempt.id).pipe(expectFailure({ _tag: "Unauthorized" }))
 
         const drop = { ...actor, dropId: randomUUID() }
-        assert.strictEqual(
-          (yield* Effect.flip(start(drop, { ...request, collectionId: randomUUID() })))._tag,
-          "Unauthorized"
-        )
-        assert.strictEqual(
-          (yield* Effect.flip(start(drop, { ...request, previousId: randomUUID() })))._tag,
-          "Unauthorized"
-        )
+        yield* start(drop, { ...request, collectionId: randomUUID() }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* start(drop, { ...request, previousId: randomUUID() }).pipe(expectFailure({ _tag: "Unauthorized" }))
 
         yield* abort(actor, attempt.id)
         yield* abort(actor, attempt.id)
@@ -476,7 +469,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       yield* send(url, body)
 
       const revoked: Access = { ...actor, check: (_, mode) => mode === "complete" ? denied : Effect.void }
-      assert.strictEqual((yield* Effect.flip(complete(revoked, id)))._tag, "Unauthorized")
+      yield* complete(revoked, id).pipe(expectFailure({ _tag: "Unauthorized" }))
       assert.lengthOf(yield* db.select().from(objects).where(eq(objects.id, objectId)), 0)
       yield* send(url, body.slice().reverse())
       assert.deepStrictEqual(yield* complete(actor, id), { id: objectId })
@@ -493,7 +486,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
 
       const bad = yield* start(actor, proposal(body))
       yield* send((yield* sign(actor, bad.id, 1)).url, body.slice().reverse())
-      assert.strictEqual((yield* Effect.flip(complete(actor, bad.id)))._tag, "UploadError")
+      yield* complete(actor, bad.id).pipe(expectFailure({ _tag: "UploadError", reason: "Integrity" }))
       assert.strictEqual((yield* status(actor, bad.id)).state, "failed")
       assert.lengthOf(yield* db.select().from(objects).where(eq(objects.id, bad.objectId)), 0)
     }).pipe(Effect.provide(runtime))
@@ -529,8 +522,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         assert.lengthOf(yield* db.select().from(blobs).where(eq(blobs.owner, actor.owner)), 1)
         assert.notStrictEqual((yield* upload(owner())).blobId, first.blobId)
         assert.notStrictEqual((yield* upload({ ...actor, app: "beta" })).blobId, first.blobId)
-        assert.strictEqual((yield* Effect.flip(upload(owner(), { previousId: second.id })))._tag, "Unauthorized")
-        assert.strictEqual((yield* Effect.flip(upload(actor, { previousId: first.id })))._tag, "Unauthorized")
+        yield* upload(owner(), { previousId: second.id }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* upload(actor, { previousId: first.id }).pipe(expectFailure({ _tag: "Unauthorized" }))
 
         yield* mutate(actor, second.id, "delete")
         const read = (id: string) => db.transaction((tx) => lookup(tx, actor, id, 0))
@@ -560,8 +553,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         yield* Effect.all([write(3), write(1)], { concurrency: 2 })
         assert.deepStrictEqual((yield* status(actor, id)).received, [1, 3])
         assert.lengthOf(yield* db.select().from(uploadParts).where(eq(uploadParts.uploadId, id)), 2)
-        assert.strictEqual((yield* Effect.flip(complete(actor, id)))._tag, "UploadError")
-        assert.strictEqual((yield* Effect.flip(sign(actor, id, 4)))._tag, "UploadError")
+        yield* complete(actor, id).pipe(expectFailure({ _tag: "UploadError", reason: "Incomplete" }))
+        yield* sign(actor, id, 4).pipe(expectFailure({ _tag: "UploadError", reason: "Invalid" }))
         yield* write(2)
 
         const interrupted = complete(actor, id).pipe(Effect.provideService(StorageProvider, {
@@ -569,7 +562,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           complete: (...args) =>
             provider.complete(...args).pipe(Effect.andThen(Effect.fail(new ProviderError({ reason: "Unavailable" }))))
         }))
-        assert.strictEqual((yield* Effect.flip(interrupted))._tag, "ProviderError")
+        yield* interrupted.pipe(expectFailure({ _tag: "ProviderError", reason: "Unavailable" }))
         assert.deepStrictEqual((yield* status(actor, id)).received, [1, 2, 3])
         assert.deepStrictEqual(yield* complete(actor, id), { id: objectId })
 
@@ -580,7 +573,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           yield* send(url, bytes.subarray((number - 1) * partSize, number * partSize))
         }
         const revoked: Access = { ...drop, check: (_, mode) => mode === "complete" ? denied : Effect.void }
-        assert.strictEqual((yield* Effect.flip(complete(revoked, deniedUpload.id)))._tag, "Unauthorized")
+        yield* complete(revoked, deniedUpload.id).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* expire(deniedUpload.id, deniedUpload.expiresAt)
         assert.isUndefined(yield* db.transaction((tx) => lookup(tx, actor, deniedUpload.objectId, 0)))
         assert.strictEqual((yield* db.transaction((tx) => usage(tx, actor.app, actor.owner))).reserved, 0)

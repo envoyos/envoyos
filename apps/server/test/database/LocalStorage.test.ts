@@ -8,6 +8,7 @@ import { verifyFiles } from "@envoyos/storage/maintenance/Verification"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs } from "@envoyos/storage/uploads/Schema"
 import { complete, sign, start, status } from "@envoyos/storage/uploads/Uploads"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, ConfigProvider, Effect, FileSystem, Layer, PlatformError } from "effect"
 import { HttpBody, HttpClient, HttpRouter } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -60,7 +61,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         yield* native.put("entries/one.txt", Buffer.from("one"), "text/plain")
         assert.deepStrictEqual(yield* native.head("entries/one.txt"), { bytes: 3, contentType: "text/plain" })
         assert.strictEqual((yield* native.list("entries/"))[0].key, "entries/one.txt")
-        assert.strictEqual((yield* Effect.flip(native.get("../escape"))).reason, "Invalid")
+        yield* native.get("../escape").pipe(expectFailure({ _tag: "ProviderError", reason: "Invalid" }))
         const now = yield* Clock.currentTimeMillis
         const report = db.transaction((tx) => placementStatus(tx, now))
         const move = (target: "local" | "primary") =>
@@ -78,7 +79,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         assert.strictEqual((yield* report).state, "failed")
         assert.strictEqual((yield* report).files[0].location, "local")
         const guard = db.transaction((tx) => releaseStorage(tx, now))
-        yield* Effect.flip(guard)
+        yield* guard.pipe(expectFailure({ _tag: "StorageMigrationError", reason: "Conflict" }))
         yield* move("primary")
         yield* moveBatch
         assert.strictEqual((yield* report).files[0].location, "primary")
@@ -120,7 +121,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         yield* moveBatch.pipe(Effect.provide(full))
         assert.strictEqual((yield* report).state, "failed")
         yield* verifyFiles()
-        yield* Effect.flip(guard)
+        yield* guard.pipe(expectFailure({ _tag: "StorageMigrationError", reason: "Conflict" }))
         yield* move("local")
         yield* moveBatch
         const disk = yield* report
@@ -128,10 +129,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         assert.strictEqual(disk.retained, 2)
         assert.strictEqual(disk.files[0].files, 2)
         yield* verifyFiles()
-        yield* Effect.flip(guard)
+        yield* guard.pipe(expectFailure({ _tag: "StorageMigrationError", reason: "Conflict" }))
         yield* db.transaction((tx) => releaseStorage(tx, now, disk.revision))
         yield* guard
-        yield* Effect.flip(move("primary"))
+        yield* move("primary").pipe(expectFailure({ _tag: "StorageMigrationError", reason: "Conflict" }))
       }).pipe(Effect.provide(services))
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
 })

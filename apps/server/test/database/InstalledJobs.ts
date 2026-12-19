@@ -8,6 +8,7 @@ import { clients } from "@envoyos/mcp/Schema"
 import { Batch, type Command, make } from "@envoyos/sdk/Jobs"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { expectFailure } from "@envoyos/testing/Failures"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { cancel, inspect, submit } from "@envoyos/workflows/Installed"
 import { exchange, recoverInstalled } from "@envoyos/workflows/Leases"
@@ -16,7 +17,7 @@ import { change as revise, create, history, list, tick, trigger } from "@envoyos
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
 import { change, inspect as workerStatus } from "@envoyos/workflows/WorkerPolicies"
 import { eq } from "drizzle-orm"
-import { Clock, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
+import { Clock, Deferred, Effect, Fiber, FileSystem, Layer, Schema, type Scope } from "effect"
 import { HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -27,7 +28,7 @@ import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
 import { exerciseJournal } from "./InstalledJournal.ts"
 import { exerciseRestore, exerciseTimers } from "./InstalledTimers.ts"
 
-export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
+const exercise = Effect.fnUntraced(function*(account: string) {
   const db = yield* Database
   const app = randomUUID()
   let token: string = randomUUID()
@@ -132,8 +133,8 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
         }
       )
     )
-  yield* Effect.flip(goal("document.create"))
-  yield* Effect.flip(goal("complete", 2))
+  yield* goal("document.create").pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* goal("complete", 2).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
   assert.isNull(yield* goal("complete"))
   assert.isNull(yield* goal("complete"))
   const widgetJob = yield* claim
@@ -146,9 +147,13 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   const request = { job: contract.name, version: 1, input: { title: "First" }, key: randomUUID() }
   const row = yield* submit(app, account, request).pipe(Effect.withSpan("Notes.create"))
 
-  yield* Effect.flip(poll({ _tag: "Claim" }, randomUUID()))
-  yield* Effect.flip(submit(app, account, { ...request, input: { title: 0 } }))
-  yield* Effect.flip(submit(app, account, { ...request, input: { title: "Different" } }))
+  yield* poll({ _tag: "Claim" }, randomUUID()).pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* submit(app, account, { ...request, input: { title: 0 } }).pipe(
+    expectFailure({ _tag: "JobError", reason: "Invalid" })
+  )
+  yield* submit(app, account, { ...request, input: { title: "Different" } }).pipe(
+    expectFailure({ _tag: "JobError", reason: "Conflict" })
+  )
 
   const policy = { capacity: 2, state: "paused" as const, revision: 0, startMinute: 0, endMinute: 1440, concurrency: 2 }
   yield* change(account, app, policy)
@@ -182,7 +187,7 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
     generation: 1
   }
   assert.strictEqual(yield* poll(service), true)
-  yield* Effect.flip(poll({ ...service, capability: "events.publish" }))
+  yield* poll({ ...service, capability: "events.publish" }).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
 
   const routes = workerRoutes({ domain: "example.org", suffix: "" }).pipe(
     Layer.provideMerge(Credentials.optionalLayer.pipe(Layer.provide(FileSystem.layerNoop({}))))
@@ -211,17 +216,17 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   assert.strictEqual((yield* post({ _tag: "Renew", id: row.id, generation: 1 })).status, 200)
 
   yield* TestClock.adjust("46 seconds")
-  yield* Effect.flip(poll(service))
+  yield* poll(service).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
   yield* recoverInstalled()
   yield* TestClock.adjust("6 seconds")
   assert.lengthOf(yield* apply(), 0)
-  yield* Effect.flip(poll(service))
+  yield* poll(service).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
   assert.strictEqual(yield* poll({ ...service, generation: 2 }), true)
   const complete = { _tag: "Complete" as const, id: row.id, output: { id: row.id }, generation: 2 }
-  yield* Effect.flip(poll({ ...complete, generation: 1 }))
-  yield* Effect.flip(poll({ ...complete, output: { id: 0 } }))
+  yield* poll({ ...complete, generation: 1 }).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
+  yield* poll({ ...complete, output: { id: 0 } }).pipe(expectFailure({ _tag: "JobError", reason: "Invalid" }))
   assert.strictEqual(yield* poll(complete), true)
-  yield* Effect.flip(poll({ ...service, generation: 2 }))
+  yield* poll({ ...service, generation: 2 }).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
   assert.strictEqual((yield* submit(app, account, request)).status, "completed")
 
   // Output that breaks the job schema fails the run at once instead of retrying after the lease expires.
@@ -276,7 +281,9 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   const scheduledId = occurrences[0].run
   assert.containsSubset(yield* claim, { id: scheduledId })
   yield* cancel(app, account, scheduledId)
-  yield* Effect.flip(poll({ ...complete, id: scheduledId, generation: 1 }))
+  yield* poll({ ...complete, id: scheduledId, generation: 1 }).pipe(
+    expectFailure({ _tag: "JobError", reason: "Conflict" })
+  )
   yield* recoverInstalled()
   assert.strictEqual((yield* inspect(app, account, scheduledId)).status, "cancelled")
 
@@ -310,7 +317,7 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   yield* Approvals.decide(approval.id, account, approval.digest, "approve")
   assert.containsSubset(yield* claim, { id: tool.id, generation: 2, owner: account, tool: proof })
   yield* db.update(clients).set({ revoked: true }).where(eq(clients.id, proof.client))
-  yield* Effect.flip(poll({ ...complete, id: tool.id }))
+  yield* poll({ ...complete, id: tool.id }).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
   yield* cancel(app, account, tool.id)
   yield* recoverInstalled()
 
@@ -339,18 +346,19 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
     }
   }).where(eq(installations.id, app))
   assert.throws(() => make({ ...periodic, input: Schema.Struct({ required: Schema.String }), output: Schema.Boolean }))
-  yield* Effect.flip(submit(app, account, { job: periodic.name, version: 1, input: {}, key: randomUUID() }))
+  yield* submit(app, account, { job: periodic.name, version: 1, input: {}, key: randomUUID() }).pipe(
+    expectFailure({ _tag: "JobError", reason: "Denied" })
+  )
   const invalidSchedule = {
     app,
     job: periodic.name,
     input: {},
     rule: { kind: "interval" as const, everyMs: 60000 }
   }
-  assert.include(yield* Effect.flip(create(account, invalidSchedule)), { _tag: "ScheduleError", reason: "Invalid" })
-  assert.include(yield* Effect.flip(revise(account, scheduled.id, scheduled.revision, invalidSchedule)), {
-    _tag: "ScheduleError",
-    reason: "Invalid"
-  })
+  yield* create(account, invalidSchedule).pipe(expectFailure({ _tag: "ScheduleError", reason: "Invalid" }))
+  yield* revise(account, scheduled.id, scheduled.revision, invalidSchedule).pipe(
+    expectFailure({ _tag: "ScheduleError", reason: "Invalid" })
+  )
 
   // Simulate a schedule accepted before periodic jobs were excluded from owner schedules.
   const now = yield* Clock.currentTimeMillis
@@ -382,7 +390,9 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   assert.strictEqual(first.job, periodic.name)
   const use = { ...service, id: first.id, generation: first.generation }
   assert.strictEqual(yield* poll(use), true)
-  yield* Effect.flip(poll({ ...use, capability: "telegram.commands", resource: "link", payload: null }))
+  yield* poll({ ...use, capability: "telegram.commands", resource: "link", payload: null }).pipe(
+    expectFailure({ _tag: "JobError", reason: "Denied" })
+  )
   assert.strictEqual(yield* poll({ _tag: "Complete", id: first.id, generation: first.generation, output: true }), true)
   // A new recovery generation must not reissue this interval or stall the next claim.
   yield* db.update(installations).set({ restoreGeneration: first.restoreGeneration + 1 }).where(
@@ -450,9 +460,14 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   yield* TestClock.adjust("1 minute")
   assert.isFalse(yield* tick(submitScheduled))
   assert.isEmpty(yield* history(account, pinned.id))
-  yield* Effect.flip(claim)
-  yield* Effect.flip(submit(app, account, request))
+  yield* claim.pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
+  yield* submit(app, account, request).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
   yield* recoverInstalled()
   assert.strictEqual((yield* db.select().from(alphaItems).where(eq(alphaItems.id, row.id))).length, 1)
-  yield* Effect.flip(inspect(app, account, pending.id))
+  yield* inspect(app, account, pending.id).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
 })
+
+// Leases keeps its Restoring failure private, so the inferred failure union cannot be named in this export.
+export const exerciseWorker: (
+  account: string
+) => Effect.Effect<void, unknown, Database | Scope.Scope | StorageProvider> = exercise

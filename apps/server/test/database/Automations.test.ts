@@ -3,6 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -64,9 +65,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
           steps: [{ _tag: "approval", minutes: 1 }, { _tag: "notify", title: "Created" }]
         } as const
         const save = change(id, { _tag: "save", revision: 0, definition })
-        yield* Effect.flip(
-          change(id, { _tag: "preview", definition: { ...definition, filter: { field: "event.secret", equals: "x" } } })
-        )
+        yield* change(id, {
+          _tag: "preview",
+          definition: { ...definition, filter: { field: "event.secret", equals: "x" } }
+        }).pipe(expectFailure({ _tag: "EventError", reason: "Invalid" }))
         yield* save
         const publish = (key = randomUUID(), fields: Record<string, string> = { title: "first" }) =>
           publishInstalled(actor, app, "entry.created", {
@@ -97,8 +99,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
         const key = randomUUID()
         const event = yield* publish(key)
         assert.equal(yield* publish(key), event)
-        yield* Effect.flip(publish(key, { title: "other" }))
-        yield* Effect.flip(publish(randomUUID(), { secret: "private" }))
+        yield* publish(key, { title: "other" }).pipe(expectFailure({ _tag: "ServiceError", reason: "Conflict" }))
+        yield* publish(randomUUID(), { secret: "private" }).pipe(
+          expectFailure({ _tag: "ServiceError", reason: "Denied" })
+        )
         const find = (event: string) =>
           overview(id).pipe(Effect.map(({ recent }) => recent.find((r) => r.event === event)!))
         yield* TestClock.setTime(Math.max(yield* Clock.currentTimeMillis, (yield* find(event)).due) + 2000)
@@ -121,7 +125,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
         yield* approve((yield* find(third)).id)
         const fourth = yield* publish()
         yield* db.update(installations).set({ revision: 2, grants: [] }).where(eq(installations.id, app.id))
-        yield* Effect.flip(publish())
+        yield* publish().pipe(expectFailure({ _tag: "ServiceError", reason: "Denied" }))
         yield* tick
         assert.equal((yield* find(third)).state, "denied")
         assert.equal((yield* find(fourth)).state, "limited")

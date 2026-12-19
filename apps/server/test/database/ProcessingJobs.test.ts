@@ -4,6 +4,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -105,7 +106,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
             })
           )
 
-        yield* Effect.flip(ocr(false))
+        yield* ocr(false).pipe(expectFailure({ _tag: "Unauthorized" }))
         assert.isEmpty(recognized)
 
         const { output } = yield* Schema.decodeUnknownEffect(Schema.Struct({ output: Schema.String }))(yield* ocr(true))

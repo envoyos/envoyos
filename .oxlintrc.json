@@ -112,24 +112,6 @@
     },
     {
       "files": [
-        "apps/server/test/database/Automations.test.ts",
-        "apps/server/test/database/InstalledJobs.ts",
-        "apps/server/test/database/InstalledStorage.ts",
-        "apps/server/test/database/InstalledTimers.ts",
-        "apps/server/test/database/LocalStorage.test.ts",
-        "apps/server/test/database/Outbox.test.ts",
-        "apps/server/test/database/ProcessingJobs.test.ts",
-        "apps/server/test/database/Schedules.test.ts",
-        "apps/server/test/database/StorageAutomations.test.ts",
-        "apps/server/test/database/Uploads.test.ts",
-        "apps/server/test/database/Workflows.test.ts"
-      ],
-      "rules": {
-        "envoyos/no-unchecked-failure": "off"
-      }
-    },
-    {
-      "files": [
         "apps/*/src/**",
         "core/*/src/**",
         "packages/*/src/**",

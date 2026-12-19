@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { secretHex } from "@envoyos/crypto/Random"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Deferred, Effect, Fiber, Layer, Redacted, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
@@ -53,10 +54,13 @@ layer(database, { timeout: "90 seconds" })("Installed app outbox", (it) => {
         yield* sql`INSERT INTO notes VALUES ('draft')`
         yield* Outbox.enqueue(item)
       })
-      yield* Effect.flip(sql.withTransaction(save.pipe(Effect.andThen(Effect.fail("rollback")))))
+      assert.strictEqual(
+        yield* Effect.flip(sql.withTransaction(save.pipe(Effect.andThen(Effect.fail("rollback"))))),
+        "rollback"
+      )
       assert.isNull(yield* Outbox.inspect(item))
       assert.isEmpty(yield* sql`SELECT * FROM notes WHERE title='draft'`)
-      assert.containsSubset(yield* Effect.flip(Outbox.enqueue(item)), { reason: "Invalid" })
+      yield* Outbox.enqueue(item).pipe(expectFailure({ _tag: "OutboxError", reason: "Invalid" }))
 
       yield* sql.withTransaction(save)
       assert.strictEqual(yield* Outbox.dispatch(randomUUID(), () => Effect.die("wrong app")), 0)
@@ -83,7 +87,9 @@ layer(database, { timeout: "90 seconds" })("Installed app outbox", (it) => {
 
       yield* sql.withTransaction(Outbox.enqueue(item))
       const different = { ...item, request: { ...item.request, input: { noteId: "2" } } }
-      assert.containsSubset(yield* Effect.flip(sql.withTransaction(Outbox.enqueue(different))), { reason: "Conflict" })
+      yield* sql.withTransaction(Outbox.enqueue(different)).pipe(
+        expectFailure({ _tag: "OutboxError", reason: "Conflict" })
+      )
     }))
 
   it.effect("waits after a transient failure and preserves a refusal until an explicit retry", () =>
@@ -110,7 +116,7 @@ layer(database, { timeout: "90 seconds" })("Installed app outbox", (it) => {
       const ack = Outbox.dispatch(item.installation, () => Effect.succeed(randomUUID()))
       assert.strictEqual(yield* ack, 1)
       assert.containsSubset(yield* Outbox.inspect(item), { status: "acknowledged" })
-      assert.containsSubset(yield* Effect.flip(Outbox.retry(item)), { reason: "Conflict" })
+      yield* Outbox.retry(item).pipe(expectFailure({ _tag: "OutboxError", reason: "Conflict" }))
 
       yield* TestClock.adjust("31 days")
       yield* Outbox.prune()
@@ -125,17 +131,19 @@ layer(database, { timeout: "90 seconds" })("Installed app outbox", (it) => {
       const write = sql`INSERT INTO notes VALUES ('batch')`.pipe(Effect.as("done"))
       const apply = Outbox.once(key, Schema.String, write)
 
-      yield* Effect.flip(sql.withTransaction(apply.pipe(Effect.andThen(Effect.fail("rollback")))))
+      assert.strictEqual(
+        yield* Effect.flip(sql.withTransaction(apply.pipe(Effect.andThen(Effect.fail("rollback"))))),
+        "rollback"
+      )
       assert.isEmpty(yield* sql`SELECT * FROM notes WHERE title='batch'`)
       assert.deepStrictEqual(yield* Effect.all([apply, apply], { concurrency: 2 }), ["done", "done"])
-      assert.containsSubset(
-        yield* Effect.flip(Outbox.once({ ...key, digest: "changed" }, Schema.String, write)),
-        { reason: "Conflict" }
+      yield* Outbox.once({ ...key, digest: "changed" }, Schema.String, write).pipe(
+        expectFailure({ _tag: "OutboxError", reason: "Conflict" })
       )
       yield* Outbox.prune()
       assert.strictEqual(yield* apply, "done")
       yield* TestClock.adjust("1 minute")
-      assert.containsSubset(yield* Effect.flip(apply), { reason: "Denied" })
+      yield* apply.pipe(expectFailure({ _tag: "OutboxError", reason: "Denied" }))
       assert.lengthOf(yield* sql`SELECT * FROM notes WHERE title='batch'`, 1)
     }))
 })

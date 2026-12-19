@@ -10,6 +10,7 @@ import { families, sessions, vault } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { charge } from "@envoyos/storage/uploads/Native"
+import { expectFailure } from "@envoyos/testing/Failures"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { begin, finish, recover } from "@envoyos/workflows/Attempts"
 import { reserve, sweep } from "@envoyos/workflows/Queue"
@@ -74,13 +75,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         const write = charge(db, item, { bytes: 50 }, Effect.void)
 
         yield* write
-        assert.strictEqual((yield* Effect.flip(toggle(true, false)))._tag, "Unauthorized")
-        yield* Effect.flip(charge(db, item, { bytes: 1 }, Effect.fail("interrupted")))
+        yield* toggle(true, false).pipe(expectFailure({ _tag: "Unauthorized" }))
+        assert.strictEqual(
+          yield* Effect.flip(charge(db, item, { bytes: 1 }, Effect.fail("interrupted"))),
+          "interrupted"
+        )
         yield* toggle(true)
         const [installation] = yield* db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
         assert.deepStrictEqual(installation.blocked, ["storage"])
         assert.strictEqual(installation.storage.stored, 50)
-        assert.strictEqual((yield* Effect.flip(write))._tag, "Unauthorized")
+        yield* write.pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* charge(db, item, null, Effect.void)
         yield* toggle(false)
         yield* write
@@ -109,7 +113,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
           )
         )
         const inspect = db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
-        assert.strictEqual((yield* Effect.flip(pause(true, false)))._tag, "Unauthorized")
+        yield* pause(true, false).pipe(expectFailure({ _tag: "Unauthorized" }))
 
         yield* pause(true)
         yield* scheduled(app, name, Effect.die("paused schedule executed"))
@@ -120,7 +124,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         yield* pause(false)
         yield* scheduled(app, name, Effect.void)
         yield* TestClock.adjust("1 second")
-        yield* Effect.flip(recordAttempt(app, "sample.ParseCapture", "workflow", Effect.fail("private failure")))
+        assert.strictEqual(
+          yield* Effect.flip(recordAttempt(app, "sample.ParseCapture", "workflow", Effect.fail("private failure"))),
+          "private failure"
+        )
         const [resumed] = yield* inspect
         assert.deepStrictEqual(resumed.runs.map(({ name, status, kind }) => [name, status, kind]), [
           ["sample.ParseCapture", "failed", "workflow"],
@@ -155,7 +162,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       const command = echo()
       const [one, two] = yield* Effect.all([submit(command), submit(command)], { concurrency: 2 })
       assert.strictEqual(one.id, two.id)
-      assert.strictEqual((yield* Effect.flip(submit({ ...command, input: { message: "Other" } })))._tag, "JobError")
+      yield* submit({ ...command, input: { message: "Other" } }).pipe(
+        expectFailure({ _tag: "JobError", reason: "Conflict" })
+      )
       yield* reserve(apps)
       assert.strictEqual((yield* reserve(apps))[0].id, one.id)
       yield* TestClock.adjust("61 seconds")
@@ -198,9 +207,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       yield* finish(run.id, 1, { kind: "approval", checkpoint: { draft: true } }, apps)
       const [decision] = yield* Approvals.list(account)
       yield* TestClock.adjust("16 minutes")
-      assert.strictEqual(
-        (yield* Effect.flip(Approvals.decide(decision.id, account, decision.digest, "approve")))._tag,
-        "JobError"
+      yield* Approvals.decide(decision.id, account, decision.digest, "approve").pipe(
+        expectFailure({ _tag: "JobError", reason: "Expired" })
       )
       yield* sweep()
       const result = yield* inspect(run.id)
@@ -282,11 +290,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         yield* begin(row.id, 1, "primary", apps)
         yield* finish(row.id, 1, { kind: "uncertain" }, apps)
         assert.strictEqual((yield* get(row.id)).status, "reconciling")
-        yield* Effect.flip(retry(row.id, randomUUID()))
+        yield* retry(row.id, randomUUID()).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
         const done = yield* Approvals.signal(row.id, account, 1, "confirmed")
         assert.strictEqual(done.status, "completed")
-        yield* Effect.flip(Approvals.signal(row.id, account, 1, "absent"))
-        yield* Effect.flip(retry(row.id, randomUUID()))
+        yield* Approvals.signal(row.id, account, 1, "absent").pipe(
+          expectFailure({ _tag: "JobError", reason: "Conflict" })
+        )
+        yield* retry(row.id, randomUUID()).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
       }).pipe(Effect.provide(runtime))
     }))
 

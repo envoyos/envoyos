@@ -1,6 +1,7 @@
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { cancel, submitScheduled } from "@envoyos/workflows/Runs"
 import { change, create, history, installRepair, list, tick, trigger } from "@envoyos/workflows/Schedules"
 import { preview } from "@envoyos/workflows/scheduling/Recurrence"
@@ -49,7 +50,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
         const manual = yield* trigger(id, schedule.id, key, submitScheduled)
         assert.strictEqual(yield* trigger(id, schedule.id, key, submitScheduled), manual)
         assert.lengthOf(yield* (yield* Database).select().from(runs), 2)
-        assert.include(yield* Effect.flip(change(id, schedule.id, schedule.revision, "delete")), { reason: "Conflict" })
+        yield* change(id, schedule.id, schedule.revision, "delete").pipe(
+          expectFailure({ _tag: "ScheduleError", reason: "Conflict" })
+        )
         yield* change(id, schedule.id, schedule.revision + 1, "delete")
         assert.isEmpty(yield* list(id))
         assert.lengthOf(yield* history(id, schedule.id), 2)
@@ -111,8 +114,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
           rule: { kind: "once", at: now + 6000 }
         })
         yield* TestClock.adjust("7 seconds")
-        yield* Effect.flip(
-          tick((tx, request) => request.app === "alpha" ? Effect.fail("offline") : submitScheduled(tx, request))
+        assert.strictEqual(
+          yield* Effect.flip(
+            tick((tx, request) => request.app === "alpha" ? Effect.fail("offline") : submitScheduled(tx, request))
+          ),
+          "offline"
         )
         assert.isEmpty(yield* history(id, blocked[0].id))
         assert.lengthOf(yield* history(id, ready.id), 1)
@@ -129,8 +135,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
         const [schedule] = yield* list(principal)
         assert.isNotNull(schedule.nextAt)
         yield* TestClock.setTime(schedule.nextAt!)
-        yield* Effect.flip(
-          tick((tx, request) => submitScheduled(tx, request).pipe(Effect.andThen(Effect.fail("stopped"))))
+        assert.strictEqual(
+          yield* Effect.flip(
+            tick((tx, request) => submitScheduled(tx, request).pipe(Effect.andThen(Effect.fail("stopped"))))
+          ),
+          "stopped"
         )
         assert.isEmpty(yield* history(principal, schedule.id))
         assert.strictEqual((yield* list(principal))[0].nextAt, schedule.nextAt)

@@ -9,6 +9,7 @@ import { configure, prune, recover } from "@envoyos/events/Replay"
 import { deliveries, outbox, subscribers } from "@envoyos/events/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { documents } from "@envoyos/search/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { submit } from "@envoyos/workflows/Runs"
 import { reports } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
@@ -146,6 +147,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         assert.deepEqual(outcomes.map((row) => [row.generation, row.outcome]), [[claim?.generation, "expired"]])
 
         yield* configure("live", actor, { mode: "active", capacity: 4, reason: "Resume after maintenance" })
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("reports a rebuild blocked by an unfinished delivery as a conflict", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2100, 0, 3))
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const id = yield* db.transaction((tx) => publish(tx, { app, name: "storage.object.created", id: randomUUID() }))
+        const request = { action: "rebuild", preview: false, reason: "Refresh the projection" } as const
+
+        assert.deepEqual(yield* recover(id, actor, request), ["search.rebuild"])
+        const rebuilding = (yield* reserve("search.rebuild")).find((item) => item.event.id === id)
+        assert.isDefined(rebuilding)
+        assert.isTrue(yield* acknowledge(rebuilding!, "retry"))
+        yield* recover(id, actor, request).pipe(expectFailure({ _tag: "EventError", reason: "Conflict" }))
       }).pipe(Effect.provide(runtime))
     }))
 

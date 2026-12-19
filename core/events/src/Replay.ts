@@ -12,7 +12,9 @@ import { deliveryPolicy, EventError, supports } from "./Events.ts"
 import { audit, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
 /**
- * Locks the event to serialize replays. Rebuilding search can never reissue live or remote effects.
+ * Locks the event to serialize replays. Rebuilding search can never reissue live or remote effects. A rebuild
+ * fails `Conflict` while the previous rebuild delivery is still pending, claimed, retrying, uncertain or
+ * quarantined.
  *
  * @stability unstable
  * @category operations
@@ -35,7 +37,9 @@ export const recover = Effect.fn("Events.recover")(
           return yield* new EventError({ reason: "Invalid" })
         }
         const previous = rows.find((row) => row.subscriber === subscriber)
-        if (previous && previous.state !== "completed" && previous.state !== "failed") return selected
+        if (previous && previous.state !== "completed" && previous.state !== "failed") {
+          return yield* new EventError({ reason: "Conflict" })
+        }
         selected.push(subscriber)
         if (!preview) {
           yield* tx.delete(receipts).where(and(eq(receipts.event, event), eq(receipts.subscriber, subscriber)))

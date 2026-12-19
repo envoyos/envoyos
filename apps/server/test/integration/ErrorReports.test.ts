@@ -28,12 +28,8 @@ it.effect("sends grouped defects and private mapped coordinates without credenti
     ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
 
     const fs = yield* FileSystem.FileSystem
-    const directory = "research/scratchpad"
     const marker = randomUUID()
-
-    yield* fs.makeDirectory(directory, { recursive: true })
-
-    const root = yield* fs.makeTempDirectoryScoped({ directory, prefix: "private-maps-" })
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "private-maps-" })
 
     yield* fs.makeDirectory(root + "/release/alpha", { recursive: true })
     yield* fs.writeFileString(

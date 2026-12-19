@@ -12,8 +12,7 @@ import { queue, reviewConfiguration } from "../../src/modules/system/Agent.ts"
 it.effect("queues only a fresh owner's request and refuses replacement or tampering", () =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    yield* fs.makeDirectory("research/scratchpad", { recursive: true })
-    const root = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad" })
+    const root = yield* fs.makeTempDirectoryScoped()
     yield* fs.makeDirectory(root + "/out")
     yield* fs.makeDirectory(root + "/in")
     const key = secretHex()

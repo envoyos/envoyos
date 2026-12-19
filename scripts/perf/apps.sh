@@ -5,7 +5,9 @@ source scripts/perf/local.sh
 [[ $1 =~ ^(1|10)$ ]] || exit 2
 test -f "$dir/session.json"
 chmod 644 "$dir/tls.crt"
-catalog=scripts/catalog/tide.json
+catalog=${PERF_CATALOG:-scripts/catalog/tide.json}
+extension=$(jq -r '.descriptor|fromjson|.manifest.settings[]?|select(.key=="TIDE_EXTENSION_ORIGIN")|.extensionId' "$catalog")
+[[ -z $extension || $extension =~ ^[a-p]{32}$ ]] || exit 2
 image=$(jq -r '.descriptor|fromjson|.image' "$catalog")
 image=${PERF_TIDE_IMAGE:-$image}
 limit=${PERF_CONNECTIONS:-12}
@@ -22,7 +24,12 @@ for ((i=0;i<$1;i++));do
   id=$(uuidgen | tr '[:upper:]' '[:lower:]')
   credential=$(openssl rand -hex 24)
   hash=$(printf %s "$credential" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
-  release=$(jq -cr --arg slug "$slug" '.descriptor|fromjson|if $slug=="tide" then . else .manifest.id=$slug|.manifest.name=("Worker "+$slug)|.manifest.jobs=[.manifest.jobs[0] | .name="sample.task"|.capabilities=[]] end|@base64' "$catalog")
+  release=$(jq -cr --arg slug "$slug" '.descriptor|fromjson|if $slug=="tide" then . else
+    .manifest={format:1,id:$slug,name:("Worker "+$slug),description:"Sample worker",version:.version,
+      profile:"background",surfaces:["api","worker"],database:.manifest.database,
+      capabilities:{required:["jobs.run"],optional:[]},
+      jobs:[{name:"sample.task",version:1,timeout:60000,attempts:1,concurrency:1,capabilities:[],
+        input:{type:"object"},output:{type:"object"}}]} end|@base64' "$catalog")
   sql workspace <<SQL
 INSERT INTO core.installations(id,slug,origin,publisher,digest,release,credential,revision,status,grants,healthy)
 SELECT '$id','$slug','https://$slug.example.test','sample',r->>'manifestDigest',r,'$hash',1,'active',r->'manifest'->'capabilities'->'required',true
@@ -33,6 +40,8 @@ SQL
     docker run -d "${args[@]}" -e SAMPLE_CAPACITY="$capacity" -e SAMPLE_ID="$slug" -e SAMPLE_VERSION="$version" -v "$PWD/scripts/perf/worker.mjs:/app/server/worker.mjs:ro" "$image" node server/worker.mjs
     continue
   fi
+  if [[ -n $extension ]]; then args+=(-e "TIDE_EXTENSION_ORIGIN=chrome-extension://$extension"); fi
+  args+=(-e "TIDE_AUDIT_IP_SALT=$(openssl rand -hex 32)")
   db=app_${id//-/}
   migration=$(openssl rand -hex 24)
   password=$(openssl rand -hex 24)

@@ -7,7 +7,7 @@ page.setDefaultTimeout(13000)
 try {
   await page.goto("https://console.example.test/")
   await page.waitForURL("https://home.example.test/auth?setup&destination=console")
-  await page.getByLabel("Workspace name").fill("Studio")
+  await page.getByRole("textbox", { name: "Workspace name", exact: true }).fill("Studio")
   if (await page.locator("#secret").isVisible()) throw Error("Unexpected protected enrollment")
   await page.locator("#setup-options [name=username]").fill("casey")
   await page.locator("#setup-options [name=password]").fill(randomUUID())

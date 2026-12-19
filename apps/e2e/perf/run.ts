@@ -153,7 +153,7 @@ async function trial(scenario: string, state: State, share: string, round: numbe
     }
     if (scenario === "home" || scenario === "warmhome") {
       await navigate("home")
-      const open = role(p, "button", "Open app search")
+      const open = role(p, "button", "Applications")
       await visible(open, "nav")
       await visible(dock, "content")
       await open.click()
@@ -163,7 +163,7 @@ async function trial(scenario: string, state: State, share: string, round: numbe
         ? p.waitForRequest("**/system/telemetry/errors**")
         : undefined
       await navigate("console")
-      const inbox = role(p, "link", "Inbox")
+      const inbox = p.getByRole("link", { name: /^Inbox(?: \d+ unread messages?)?$/ })
       await visible(inbox, "nav")
       await visible(role(p, "region", "System health"), "content")
       if (diagnostics) await diagnostics

@@ -24,6 +24,8 @@ bash scripts/perf/stack.sh clean
 
 Setup enrolls a synthetic owner with a virtual passkey. It seeds Core's installation registry, creates a restricted Tide database in the shared PostgreSQL instance and runs the catalog image's migrations. The first browser run signs in to Tide and seeds one account with no captures and a single shared text item. This bypasses the installer. The proof covers real browser authentication, grants, SQL and application actions. The guest link lasts one hour.
 
+Set `PERF_CATALOG` to a locally signed Tide release file and `PERF_TIDE_IMAGE` to its matching image to test an unpublished candidate. The fixture uses the declared extension ID and creates a disposable audit salt.
+
 Use `PERF_SERVER`, `PERF_WEB` and `PERF_MAINTENANCE` at setup to select existing image tags. Record the source revision of those images separately when it differs from the checkout. Image IDs in the manifest identify the exact builds. The server has two CPUs and 1 GiB, each app one CPU and 512 MiB. The other containers share the Docker host. The lab raises Core read and installed request limits to 6,000 per minute.
 
 The optional Node preload instruments only these test containers. It checks specific source expressions in the compiled services and PostgreSQL driver. Recheck the hooks after dependency upgrades. Omit `PERF_TIMING` for an uninstrumented control. With `PERF_OUTAGE=1` at setup the export target is a closed loopback port. The default uses local history.
@@ -37,7 +39,7 @@ Times are milliseconds from navigation or the Home dock click. Paint is Chromium
 | Scenarios                     | Starting state and completion                                                                                                                                               |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | cold, warm, reload            | Tide in an empty browser cache, reopened in the same context, or reloaded with cache disabled. Wait for the account, click its waiting count and verify the People heading. |
-| home, warmhome                | Fresh or primed Home. Wait for Tide in the dock and find it in app search.                                                                                                  |
+| home, warmhome                | Fresh or primed Home. Wait for Tide in the dock and find it in Applications.                                                                                                |
 | dock                          | Click Tide from an authenticated Home desktop and open People.                                                                                                              |
 | console, intercepted, delayed | Wait for System health and open Inbox. The last two open diagnostics first and intercept the errors request with zero or 2,000 ms added delay.                              |
 | mobile                        | Cold Tide with 390 × 844 touch emulation, 4× CPU slowdown, 70 ms latency, 10 Mbps down and 2 Mbps up. Desktop is 1440 × 900 on local HTTPS.                                 |

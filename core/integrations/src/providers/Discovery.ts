@@ -36,11 +36,17 @@ export const discover = (provider: Operation["provider"], credential: Credential
     : adapters[provider].discover(credential, kind, cursor)
 
 /**
- * Discards remote URLs and returns only a validated pagination cursor.
+ * Discards remote URLs and returns only a validated pagination cursor. A provider without a cursor parser cannot page,
+ * so it fails `Invalid`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const nextPage = (provider: Operation["provider"], response: Schema.JsonObject, previous?: string | null) =>
-  provider === "google" ? adapters.google.nextPage(response) : adapters.posthog.nextPage(response, previous)
+export const nextPage = (provider: Operation["provider"], response: Schema.JsonObject, previous?: string | null) => {
+  const adapter = provider === "openapi" ? undefined : adapters[provider]
+
+  return adapter && "nextPage" in adapter
+    ? adapter.nextPage(response, previous)
+    : Effect.fail(new ProviderError({ reason: "Invalid" }))
+}

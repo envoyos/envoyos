@@ -51,6 +51,16 @@ const receiver = HttpRouter.serve(
           return reply({ teams: [{ id: team, slug: "team" }], pagination: { next: second ? null : 100 } })
         }
 
+        if (pathname === "/v10/projects" && !searchParams.get("teamId")) {
+          return reply({
+            projects: [
+              { id: "prj_Own", name: "own", accountId: "user_1" },
+              { id: "prj_App", name: "web", accountId: "team_A" }
+            ],
+            pagination: { next: null }
+          })
+        }
+
         if (pathname === "/v10/projects") {
           return reply({
             projects: [{ id: "prj_App", name: "web", accountId: searchParams.get("teamId"), env: ["not public"] }],
@@ -125,23 +135,28 @@ layer(receiver)("Developer accounts", (it) => {
       }).pipe(Effect.provide(services))
     }))
 
-  it.effect("keeps Vercel team and project selection across team pages", () => Effect.gen(function*() {
-    const credential = { origin: "https://api.vercel.com", token: Redacted.make("vercel-test") }
-    const services = yield* environment
+  it.effect("keeps Vercel team and project selection across team pages and lists personal projects last", () =>
+    Effect.gen(function*() {
+      const credential = { origin: "https://api.vercel.com", token: Redacted.make("vercel-test") }
+      const services = yield* environment
 
-    yield* Effect.gen(function*() {
-      const first = yield* discover("vercel", credential, "vercelProject")
-      const second = yield* discover("vercel", credential, "vercelProject", first.next ?? undefined)
+      yield* Effect.gen(function*() {
+        const first = yield* discover("vercel", credential, "vercelProject")
+        const second = yield* discover("vercel", credential, "vercelProject", first.next ?? undefined)
 
-      assert.strictEqual(first.targets[0].id, "team_A~prj_App")
-      assert.deepEqual(second.targets, [{ kind: "vercelProject", id: "team_B~prj_App", label: "team/web" }])
-      assert.isNull(second.next)
+        assert.strictEqual(first.targets[0].id, "team_A~prj_App")
+        assert.deepEqual(second.targets, [{ kind: "vercelProject", id: "team_B~prj_App", label: "team/web" }])
 
-      const list = operation("vercel.deployments.list")
-      const result = yield* execute(list, { ...credential, target: second.targets[0].id, input: { branch: "dev" } })
+        const personal = yield* discover("vercel", credential, "vercelProject", second.next ?? undefined)
 
-      assert.deepEqual(result.data, { query: { branch: "dev", projectId: "prj_App", teamId: "team_B" } })
-      assert.strictEqual((yield* Effect.flip(validate(list, { teamId: "team_A" }))).reason, "Invalid")
-    }).pipe(Effect.provide(services))
-  }))
+        assert.deepEqual(personal.targets, [{ kind: "vercelProject", id: "prj_Own", label: "own" }])
+        assert.isNull(personal.next)
+
+        const list = operation("vercel.deployments.list")
+        const result = yield* execute(list, { ...credential, target: second.targets[0].id, input: { branch: "dev" } })
+
+        assert.deepEqual(result.data, { query: { branch: "dev", projectId: "prj_App", teamId: "team_B" } })
+        assert.strictEqual((yield* Effect.flip(validate(list, { teamId: "team_A" }))).reason, "Invalid")
+      }).pipe(Effect.provide(services))
+    }))
 })

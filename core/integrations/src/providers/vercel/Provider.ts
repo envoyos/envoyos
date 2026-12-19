@@ -71,19 +71,20 @@ const projects = Schema.Array(Schema.Struct({
 const teams = Schema.Array(Schema.Struct({ id: teamId, slug: Schema.NonEmptyString }))
 
 /**
- * Walk one team at a time and retain the project continuation within that team.
+ * Walk one team at a time and retain the project continuation within that team, then list personal projects.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const discover = Effect.fn("Vercel.discover")(function*(credential: Credential, kind: string, cursor = "0:") {
-  if (kind !== "vercelProject" || !/^\d{1,15}:[a-zA-Z0-9=_-]{0,1900}$/.test(cursor)) {
+  if (kind !== "vercelProject" || !/^(?:\d{1,15}|personal):[a-zA-Z0-9=_-]{0,1900}$/.test(cursor)) {
     return yield* new ProviderError({ reason: "Invalid" })
   }
 
   const [until, from] = cursor.split(":")
-  const membership = yield* send("vercel", credential, origin, {
+  const personal = until === "personal"
+  const membership = personal ? { teams: [], pagination: {} } : yield* send("vercel", credential, origin, {
     path: "/v2/teams",
     query: { limit: 1, until: until === "0" ? undefined : until }
   })
@@ -118,12 +119,26 @@ export const discover = Effect.fn("Vercel.discover")(function*(credential: Crede
   for (const project of response.projects) {
     if (team && project.accountId !== team.id) return yield* new ProviderError({ reason: "Rejected" })
 
-    const scope = Schema.is(teamId)(project.accountId) ? project.accountId + "~" : ""
+    const scoped = Schema.is(teamId)(project.accountId)
 
-    targets.push({ id: scope + project.id, kind, label: team ? team.slug + "/" + project.name : project.name })
+    // The team stages already listed team projects that the personal scope may repeat.
+    if (personal && scoped) continue
+
+    targets.push({
+      id: (scoped ? project.accountId + "~" : "") + project.id,
+      kind,
+      label: team ? team.slug + "/" + project.name : project.name
+    })
   }
 
-  const next = continuation ? until + ":" + String(continuation) : nextTeam ? String(nextTeam) + ":" : null
+  // After the last team, one personal stage lists projects owned by the user.
+  const next = continuation
+    ? until + ":" + String(continuation)
+    : nextTeam
+    ? String(nextTeam) + ":"
+    : team
+    ? "personal:"
+    : null
 
   return { targets, next }
 })

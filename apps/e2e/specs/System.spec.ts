@@ -16,10 +16,14 @@ test("signed-out Home restores browser preferences and supports keyboard app sea
   await expect(page.locator("time")).toBeVisible()
   await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Settings" }).click()
   const settings = page.getByRole("dialog", { name: "Personalization" })
-  const crossing = settings.getByRole("button", { name: "Kamakura crossing" })
-  await crossing.click()
+  const gargantua = settings.getByRole("button", { name: "Gargantua" })
+
+  await expect(settings.getByRole("button", { name: "Kamakura crossing" })).toHaveAttribute("aria-pressed", "true")
+
+  await gargantua.click()
   await page.reload()
-  await expect(crossing).toHaveAttribute("aria-pressed", "true")
+
+  await expect(gargantua).toHaveAttribute("aria-pressed", "true")
   await settings.getByRole("button", { name: "Close window" }).click()
   await page.getByRole("button", { name: "Open app search", exact: true }).click()
   await page.keyboard.press("ArrowDown")
@@ -153,10 +157,13 @@ test("Home restores desktop preferences and launches registered actions", async 
   const dock = page.getByRole("navigation", { name: "Dock" })
   await dock.getByRole("button", { name: "Settings" }).click()
   const settings = page.getByRole("dialog", { name: "Personalization" })
-  const smoke = settings.getByRole("button", { name: "Smoke" })
-  await expect(smoke).toHaveAttribute("aria-pressed", "true")
-  await smoke.click()
-  await expect(smoke).toHaveAttribute("aria-pressed", "false")
+  const traffic = settings.getByRole("button", { name: "Traffic", exact: true })
+
+  await expect(traffic).toHaveAttribute("aria-pressed", "true")
+
+  await traffic.click()
+
+  await expect(traffic).toHaveAttribute("aria-pressed", "false")
 
   await settings.getByRole("button", { name: "Orbital Dawn" }).click()
   await expect(settings.getByRole("button", { name: "Sunrise", exact: true })).toHaveAttribute("aria-pressed", "true")
@@ -191,8 +198,7 @@ test("Home restores desktop preferences and launches registered actions", async 
   await editor.getByRole("button", { name: "Add widget" }).click()
   await page.reload()
   await expect(settings.getByRole("button", { name: "Kamakura crossing" })).toHaveAttribute("aria-pressed", "true")
-  await settings.getByRole("button", { name: "Alpine glow" }).click()
-  await expect(smoke).toHaveAttribute("aria-pressed", "false")
+  await expect(traffic).toHaveAttribute("aria-pressed", "false")
   await settings.getByRole("button", { name: "Close window" }).click()
   const rail = page.getByRole("region", { name: "Widgets" })
   await expect(rail.getByText("Pack hiking gear")).toBeVisible()

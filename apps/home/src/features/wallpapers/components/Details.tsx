@@ -15,6 +15,7 @@ import { useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { Landscape } from "../../home/components/Wallpaper.tsx"
 import { useMotion } from "../../home/components/WallpaperPicker.tsx"
+import { gallery } from "../../home/model/gallery.ts"
 import type { Card, Preferences } from "../model/catalog.ts"
 import type { Artwork } from "../model/storage.ts"
 import { SoundEditor } from "../sound/SoundEditor.tsx"
@@ -251,13 +252,13 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
                   onClick={() =>
                     run(
                       remove(item).pipe(Effect.tap(() => Effect.sync(() => {
-                        if (p.wall === id) p.choose("Alpine glow")
+                        if (p.wall === id) p.choose(gallery[0].name)
                         if (favorite) toggle()
                         collect("")
                         p.changeRotation({
                           playlist: p.rotation.playlist.filter((value) => value !== id),
                           schedule: p.rotation.schedule.filter((slot) => slot.entry !== id),
-                          dark: p.rotation.dark === id ? "Orbital Dawn" : p.rotation.dark
+                          dark: p.rotation.dark === id ? gallery[1].name : p.rotation.dark
                         })
                       })))
                     )}

@@ -1,4 +1,3 @@
-import alpine from "../../../wallpapers/alpine.webp"
 import gargantua from "../../../wallpapers/gargantua.webp"
 import crossing from "../../../wallpapers/kamakura.webp"
 import space from "../../../wallpapers/space.webp"
@@ -14,13 +13,6 @@ export interface Wallpaper {
 
 /** @internal */
 export const gallery = [
-  {
-    id: "alpine",
-    name: "Alpine glow",
-    thumbnail: alpine,
-    focus: 83,
-    layers: ["Waterfall", "Stream", "Paragliders", "Flag", "Cows", "Birds", "Breeze", "Butterflies", "Smoke"]
-  },
   {
     id: "garden",
     name: "Kamakura crossing",
@@ -46,8 +38,12 @@ export const gallery = [
 
 /** @internal */
 export function migrateScene(name: string) {
-  if (name === "Far orbit") return gallery[2].name
-  if (name === "Event horizon") return gallery[3].name
+  if (name === "Far orbit") return gallery[1].name
+  if (name === "Event horizon") return gallery[2].name
 
-  return name === "Moss garden" || name === "Kyoto crossing" ? gallery[1].name : name
+  if (name === "Alpine glow" || name === "Alpine Reverie" || name === "Moss garden" || name === "Kyoto crossing") {
+    return gallery[0].name
+  }
+
+  return name
 }

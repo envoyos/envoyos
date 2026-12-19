@@ -14,16 +14,16 @@ HOME_DEFAULT_WALLPAPER_MOTION=false
 
 Saved desktop preferences take precedence. Device settings can also reduce motion.
 
-| Variable                      | Default | Values                         |
-| ----------------------------- | ------- | ------------------------------ |
-| HOME_DEFAULT_WALLPAPER        | alpine  | alpine, garden, orbit, horizon |
-| HOME_DEFAULT_WALLPAPER_MODE   | fixed   | fixed, daily, adaptive         |
-| HOME_DEFAULT_WALLPAPER_MOTION | true    | true, false                    |
-| HOME_DEFAULT_DOCK_POSITION    | bottom  | bottom, left, right            |
-| HOME_DEFAULT_DOCK_AUTO_HIDE   | false   | true, false                    |
-| HOME_DEFAULT_ICON_SIZE        | medium  | small, medium, large           |
-| HOME_DEFAULT_SHORTCUTS        | true    | true, false                    |
-| HOME_DEFAULT_WIDGETS          | true    | true, false                    |
+| Variable                      | Default | Values                 |
+| ----------------------------- | ------- | ---------------------- |
+| HOME_DEFAULT_WALLPAPER        | garden  | garden, orbit, horizon |
+| HOME_DEFAULT_WALLPAPER_MODE   | fixed   | fixed, daily, adaptive |
+| HOME_DEFAULT_WALLPAPER_MOTION | true    | true, false            |
+| HOME_DEFAULT_DOCK_POSITION    | bottom  | bottom, left, right    |
+| HOME_DEFAULT_DOCK_AUTO_HIDE   | false   | true, false            |
+| HOME_DEFAULT_ICON_SIZE        | medium  | small, medium, large   |
+| HOME_DEFAULT_SHORTCUTS        | true    | true, false            |
+| HOME_DEFAULT_WIDGETS          | true    | true, false            |
 
 The `garden` setting selects Kamakura crossing. The `orbit` setting selects Orbital Dawn. The `horizon` setting selects Gargantua. Daily mode rotates available wallpapers by calendar day. Adaptive mode uses Orbital Dawn in dark mode until the owner chooses another wallpaper. See [installation](installation.md) for app names, artwork and sign-in branding.
 

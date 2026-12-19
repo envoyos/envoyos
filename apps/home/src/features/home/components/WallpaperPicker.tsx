@@ -47,7 +47,7 @@ export function WallpaperPicker({ prefs: p }: { prefs: ReturnType<typeof usePers
 
   return (
     <>
-      <div className={p.photo ? "grid grid-cols-3 gap-3 sm:grid-cols-5" : "grid grid-cols-2 gap-3 sm:grid-cols-4"}>
+      <div className={p.photo ? "grid grid-cols-2 gap-3 sm:grid-cols-4" : "grid grid-cols-3 gap-3"}>
         {p.bundled.map((item) => (
           <Button
             variant="unstyled"

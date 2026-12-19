@@ -78,7 +78,7 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
       playlist: decoded.value.playlist.map(migrateScene),
       schedule: decoded.value.schedule.map((slot) => ({ ...slot, entry: migrateScene(slot.entry) }))
     }
-    : { playlist: [], schedule: [], dark: gallery[2].name, random: false, interval: 30, start: 0 }
+    : { playlist: [], schedule: [], dark: gallery[1].name, random: false, interval: 30, start: 0 }
   const dark = resolved === "dark"
   const bundled = photo
     ? [{ name: "Photo", thumbnail: photo, layers: [] }, ...gallery]

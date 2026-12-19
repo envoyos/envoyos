@@ -12,12 +12,8 @@ import carriage from "../../../wallpapers/carriage.png"
 import { prepareCrossing, quietCrossing } from "../../../wallpapers/crossing.mjs"
 import reference from "../../../wallpapers/gargantua.png"
 import coast from "../../../wallpapers/kamakura.png"
-import valley from "../../../wallpapers/lauterbrunnen.png"
-import pasture from "../../../wallpapers/pasture.png"
 import signal from "../../../wallpapers/signal.png"
 import traffic from "../../../wallpapers/traffic.png"
-// oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
-import { prepareValley } from "../../../wallpapers/valley.mjs"
 import detailedClouds from "../../../wallpapers/weather-hd.webp"
 import clouds from "../../../wallpapers/weather.webp"
 
@@ -30,18 +26,6 @@ export interface PlaybackOptions {
 }
 
 type Paint = (seconds: number) => void
-
-interface Illustration {
-  assets: ReadonlyArray<string>
-  prepare: (
-    images: ReadonlyArray<ImageBitmap>
-  ) => (context: OffscreenCanvasRenderingContext2D, seconds: number, disabled: ReadonlySet<string>) => void
-}
-
-const illustrations: Record<string, Illustration> = {
-  alpine: { assets: [valley, pasture], prepare: prepareValley },
-  garden: { assets: [coast, carriage, signal, traffic], prepare: prepareCrossing }
-}
 
 const decode = Effect.fnUntraced(function*(url: string) {
   const response = yield* Effect.tryPromise((signal) => fetch(url, { signal }))
@@ -110,13 +94,12 @@ const initialize = Effect.fnUntraced(function*(id: string) {
     return (seconds: number) => render(seconds, disabled, options.fps)
   }
 
-  const artwork = illustrations[id]
   const context = canvas.getContext("2d", { alpha: false })
 
-  if (!context || !artwork) return yield* Effect.fail("Canvas unavailable")
+  if (!context || id !== "garden") return yield* Effect.fail("Canvas unavailable")
 
-  const images = yield* Effect.forEach(artwork.assets, decode, { concurrency: 4 })
-  const paint = artwork.prepare(images)
+  const images = yield* Effect.forEach([coast, carriage, signal, traffic], decode, { concurrency: 4 })
+  const paint = prepareCrossing(images)
 
   return (seconds: number) => {
     context.save()

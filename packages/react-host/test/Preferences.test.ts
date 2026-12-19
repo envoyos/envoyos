@@ -74,16 +74,16 @@ it.effect("a sidebar change preserves a concurrent appearance update after a rev
 it("restores unsent desktop changes only for their owner and preserves newer edits during a save", () => {
   try {
     const editor = homeChanges("alice", sessionStorage)
-    editor.stage("home.background", "Alpine glow")
+    editor.stage("home.background", "Kamakura crossing")
     editor.stage("home.v2.layout", { cells: { console: 4 }, dock: ["console"] })
     const sent = editor.read()
     assert.deepStrictEqual(homeChanges("bob", sessionStorage).read(), {})
     assert.deepStrictEqual(homeChanges("local", sessionStorage).read(), {})
     const restored = homeChanges("alice", sessionStorage)
     assert.deepStrictEqual(restored.read(), sent)
-    restored.stage("home.background", "Moss garden")
+    restored.stage("home.background", "Orbital Dawn")
     editor.acknowledge(sent)
-    assert.deepStrictEqual(restored.read(), { "home.background": "Moss garden" })
+    assert.deepStrictEqual(restored.read(), { "home.background": "Orbital Dawn" })
     restored.acknowledge(restored.read())
     assert.deepStrictEqual(restored.read(), {})
   } finally {
@@ -117,7 +117,7 @@ it.effect("writes Home settings with a system session and reads the desktop back
 it.effect("Home retains a desktop on 502 but cannot restore it after a revoked session", () =>
   Effect.gen(function*() {
     let status = 200
-    const desktop = { "home.background": "Moss garden" }
+    const desktop = { "home.background": "Orbital Dawn" }
     const read = preferenceRequest("home", { origin: "https://api.example.org", csrf: "proof" }).pipe(
       Effect.provideService(FetchHttpClient.Fetch, async () => {
         if (status === 502) return new Response("Bad gateway", { status })

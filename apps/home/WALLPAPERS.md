@@ -6,12 +6,11 @@ Use **Rotation** for a playlist, shuffle or a schedule. Schedule times follow th
 
 ## Built-in scenes
 
-- **Alpine glow** looks across Lauterbrunnen toward Staubbach Falls. Paragliders bank over the village as cows graze above the brook. Toggle the waterfall, stream, paragliders, flag, cows, birds, breeze, butterflies and chimney smoke separately. Turn on sound for running water, cowbells and birdsong.
 - **Kamakura crossing** looks downhill over Sagami Bay on a summer morning. Two alternating bell tones follow the flashing lights before the barriers lower. A local train passes every three minutes, changing direction each time. You can switch off the train, coastal traffic, boats, birds, breeze and sunlight separately. Raise the Music slider for an optional instrumental loop.
 - **Orbital Dawn** follows sunrise over the Mediterranean. Toggle orbit, sunrise, clouds, lightning and starlight separately. Night lights come from [NASA Earth Observatory’s Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). The cloud layers use [NASA Worldview](https://worldview.earthdata.nasa.gov/) Terra MODIS imagery over the North Atlantic on June 3, 2024. The weather is simulated.
 - **Gargantua** renders orbiting gas and a crescent moon with Three.js and WebGPU. Light bends around a non-rotating black hole. The disk follows a reference image. Its bright filaments move across the foreground and around the lensed arcs above and below the shadow. Toggle the disk, stars, glow and moon separately. Fill keeps the black hole near the upper right. Fit shows the entire scene.
 
-Home paints the selected scene in a worker. Illustrated scenes render at up to 1920 × 1080. WebGPU scenes use the display’s pixel density up to 15360 × 8640 within GPU limits. Orbital Dawn loads more detailed maps on larger displays. Choose 15, 30 or 60 FPS in the library. The desktop pauses behind the library, in hidden tabs, with reduced motion or in low power mode. Without worker canvas support, Home shows stills. Orbital Dawn and Gargantua reduce resolution if playback falls behind. Both show a still in low power mode or without WebGPU.
+Home paints the selected scene in a worker. Kamakura crossing renders at up to 1920 × 1080. WebGPU scenes use the display’s pixel density up to 15360 × 8640 within GPU limits. Orbital Dawn loads more detailed maps on larger displays. Choose 15, 30 or 60 FPS in the library. The desktop pauses behind the library, in hidden tabs, with reduced motion or in low power mode. Without worker canvas support, Home shows stills. Orbital Dawn and Gargantua reduce resolution if playback falls behind. Both show a still in low power mode or without WebGPU.
 
 ## Sound
 

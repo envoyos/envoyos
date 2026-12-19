@@ -10,8 +10,6 @@ import cities from "../../../wallpapers/black-marble.webp"
 import carriage from "../../../wallpapers/carriage.png"
 import reference from "../../../wallpapers/gargantua.png"
 import coast from "../../../wallpapers/kamakura.png"
-import valley from "../../../wallpapers/lauterbrunnen.png"
-import pasture from "../../../wallpapers/pasture.png"
 import signal from "../../../wallpapers/signal.png"
 import traffic from "../../../wallpapers/traffic.png"
 import detailedClouds from "../../../wallpapers/weather-hd.webp"
@@ -30,11 +28,6 @@ interface CanvasScene {
 }
 
 const illustrations: Record<string, CanvasScene> = {
-  alpine: {
-    renderer: "prepareValley",
-    modules: ["valley.mjs", "alpine-water.mjs"],
-    images: { "lauterbrunnen.png": valley, "pasture.png": pasture }
-  },
   garden: {
     renderer: "prepareCrossing",
     modules: ["crossing.mjs", "coast.mjs"],

@@ -16,7 +16,7 @@ Activity shows your inbox, approvals and recent runs. During temporary outages, 
 
 ## Personalize Home
 
-Open **Wallpaper** to select Alpine glow, Kamakura crossing, Orbital Dawn or Gargantua. The [wallpaper library](WALLPAPERS.md) supports custom files, scenes, playlists, schedules and optional sound. For local previews, use `?preview=wallpapers`, `?preview=alpine`, `?preview=kamakura`, `?preview=orbit` or `?preview=gargantua`.
+Open **Wallpaper** to select Kamakura crossing, Orbital Dawn or Gargantua. The [wallpaper library](WALLPAPERS.md) supports custom files, scenes, playlists, schedules and optional sound. For local previews, use `?preview=wallpapers`, `?preview=kamakura`, `?preview=orbit` or `?preview=gargantua`.
 
 Select the clock in the desktop bar to open the calendar. Browse months, jump to today or press Escape to close it.
 

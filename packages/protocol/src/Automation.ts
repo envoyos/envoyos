@@ -3,9 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 const label = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 const topic = Schema.NonEmptyString.check(Schema.isMaxLength(160))
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))

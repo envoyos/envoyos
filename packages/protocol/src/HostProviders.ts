@@ -3,11 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 const mode = Schema.Literals(["environment", "managed", "disabled"])
 const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 const provider = Schema.Literals(["r2", "backup", "telegram", "axiom"])
 const rpm = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000000 }))
 

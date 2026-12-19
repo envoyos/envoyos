@@ -4,15 +4,15 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Template } from "@envoyos/sdk/Agents"
-import { modelName } from "@envoyos/sdk/Identifiers"
+import { RunStatus, Submission, Template } from "@envoyos/sdk/Agents"
+import { modelName, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { privacy } from "./AI.ts"
 import { invocation } from "./Integrations.ts"
 import { scheduleRule } from "./Workflows.ts"
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 
 const name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/))
 
@@ -97,9 +97,7 @@ export const configure = Schema.Struct({
  * @since 0.0.1
  */
 export const submission = Schema.Struct({
-  key: name,
-  task: text,
-  revision: invocation.fields.revision,
+  ...Submission.fields,
   grants: Schema.optionalKey(Schema.Array(grant).check(Schema.isMaxLength(32)))
 })
 
@@ -110,13 +108,4 @@ export const submission = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const status = Schema.Literals([
-  "queued",
-  "waiting_children",
-  "running",
-  "waiting_approval",
-  "completed",
-  "failed",
-  "cancelled",
-  "timed_out"
-])
+export const status = RunStatus

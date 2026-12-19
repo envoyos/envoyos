@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { applicationId } from "@envoyos/sdk/Identifiers"
+import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 const mode = Schema.Literals(["manual", "patch", "stable", "beta", "pinned"])
@@ -32,7 +32,7 @@ export const UpdateRequest = Schema.Union([
 /** @internal */
 export const Candidate = Schema.Struct({
   slug: applicationId,
-  id: Schema.String.check(Schema.isUUID()),
+  id: Uuid,
   revision: Schema.Int,
   current: Schema.String,
   version: Schema.String,

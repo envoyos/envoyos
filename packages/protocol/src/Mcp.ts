@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { grant } from "./Agents.ts"
@@ -25,7 +26,7 @@ export const consentLimits = { apps: 50, operations: 250 } as const
 
 const policies = Schema.Array(scope).check(Schema.isMinLength(1), Schema.isMaxLength(consentLimits.apps))
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 
 /**
  * The owner approves a pending authorization request and chooses whether it can renew.

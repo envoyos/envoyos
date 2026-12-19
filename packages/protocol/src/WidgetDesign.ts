@@ -3,11 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 /** @internal */
 export const designRequest = Schema.Struct({
-  key: Schema.String.check(Schema.isUUID()),
+  key: Uuid,
   question: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(600))
 })
 

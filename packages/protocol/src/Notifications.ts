@@ -4,12 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Key, Uuid } from "@envoyos/sdk/Identifiers"
 import { Interaction } from "@envoyos/sdk/Telegram"
 import { DateTime, Option, Schema } from "effect"
 
 const text = (limit: number) => Schema.NonEmptyString.check(Schema.isMaxLength(limit), Schema.isTrimmed())
 
-const key = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_.:-]{1,128}$/))
+const key = Key
 
 const minute = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 }))
 
@@ -30,10 +31,10 @@ export const notification = Schema.Struct({
   dedupe: key,
   group: Schema.optionalKey(key),
   interaction: Schema.optionalKey(Interaction),
-  addressedLink: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
+  addressedLink: Schema.optionalKey(Uuid),
   resource: Schema.optionalKey(Schema.Struct({
     type: Schema.Literals(["run", "approval", "execution"]),
-    id: Schema.String.check(Schema.isUUID())
+    id: Uuid
   }))
 })
 

@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Setting } from "@envoyos/sdk/Application"
-import { applicationId } from "@envoyos/sdk/Identifiers"
+import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { PointRequest, Points, RestoreReceipt } from "./AppPoints.ts"
 import { DiagnosticsHost, ResourceRequest } from "./DiagnosticsHost.ts"
@@ -13,7 +13,7 @@ import { ConfigurationRequest, HostProviders } from "./HostProviders.ts"
 import { KitRequest } from "./RecoveryKit.ts"
 import { UpdateRequest, Updates } from "./Updates.ts"
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
 const settings = Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(4096)))
 const target = { id, slug: applicationId, revision: Schema.Int }

@@ -4,13 +4,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { traceId } from "./BrowserTelemetry.ts"
 
 export { traceId }
 
-const uuid = Schema.String.check(Schema.isUUID())
+const uuid = Uuid
 
 const time = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 

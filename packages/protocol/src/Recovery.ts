@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 /**
@@ -14,7 +15,7 @@ import { Schema } from "effect"
  * @since 0.0.1
  */
 export const point = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
+  id: Uuid,
   started: Schema.Int,
   state: Schema.Literals(["Pending", "Verified", "Unusable"]),
   target: Schema.NullOr(Schema.Int),

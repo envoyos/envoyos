@@ -4,10 +4,22 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
+import {
+  Chunk,
+  Constraint,
+  Generation,
+  ImageMediaType,
+  Privacy,
+  type Prompt,
+  Provider,
+  Tool
+} from "@envoyos/sdk/Intelligence"
 import { Schema } from "effect"
-import { modelName as name } from "./Identifiers.ts"
 
-const id = Schema.String.check(Schema.isUUID())
+import { modelName } from "./Identifiers.ts"
+
+const id = Uuid
 
 const count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000000000000 }))
 
@@ -20,15 +32,7 @@ const positive = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100000
  * @category schemas
  * @since 0.0.1
  */
-export const providers = Schema.Literals([
-  "openai",
-  "anthropic",
-  "google",
-  "openrouter",
-  "cloudflare",
-  "ollama",
-  "compatible"
-])
+export const providers = Provider
 
 /**
  * Maximum disclosure authorized by the caller.
@@ -37,7 +41,7 @@ export const providers = Schema.Literals([
  * @category schemas
  * @since 0.0.1
  */
-export const privacy = Schema.Literals(["public", "internal", "confidential", "private", "restricted"])
+export const privacy = Privacy
 
 /**
  * The requested operation selects a capability before provider routing.
@@ -76,9 +80,9 @@ export const pricing = Schema.Struct({
 })
 
 const binding = {
-  app: name,
-  role: name,
-  fallback: Schema.optionalKey(name),
+  app: modelName,
+  role: modelName,
+  fallback: Schema.optionalKey(modelName),
   allowExternal: Schema.optionalKey(Schema.Boolean),
   allowCrossProvider: Schema.optionalKey(Schema.Boolean)
 }
@@ -91,14 +95,14 @@ const binding = {
  * @since 0.0.1
  */
 export const profile = Schema.Struct({
-  name,
+  name: modelName,
   model: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9@][a-zA-Z0-9._:/@~-]{0,190}$/)),
   provider: providers,
   connection: Schema.optionalKey(id),
   integration: Schema.optionalKey(id),
-  apps: Schema.Array(name),
+  apps: Schema.Array(modelName),
   roles: Schema.optionalKey(Schema.Array(Schema.Struct(binding))),
-  aliases: Schema.Array(name),
+  aliases: Schema.Array(modelName),
   modes: Schema.Array(mode),
   enabled: Schema.Boolean,
   privacy: Schema.Array(privacy),
@@ -214,8 +218,8 @@ export function supports(config: typeof profile.Type, app: string, role: string)
  */
 export const assignment = Schema.Struct({
   ...binding,
-  previous: Schema.NullOr(name),
-  profile: Schema.NullOr(name)
+  previous: Schema.NullOr(modelName),
+  profile: Schema.NullOr(modelName)
 })
 
 /**
@@ -227,9 +231,9 @@ export const assignment = Schema.Struct({
  */
 export const budget = Schema.Struct({
   period: Schema.Literals(["day", "week", "month"]),
-  app: Schema.optionalKey(name),
-  agent: Schema.optionalKey(name),
-  role: Schema.optionalKey(name),
+  app: Schema.optionalKey(modelName),
+  agent: Schema.optionalKey(modelName),
+  role: Schema.optionalKey(modelName),
   model: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(191))),
   notifyOnly: Schema.optionalKey(Schema.Boolean),
   provider: Schema.optionalKey(providers),
@@ -247,12 +251,7 @@ export const budget = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const constraint = Schema.Struct({
-  id,
-  kind: Schema.Literals(["paused", "perRequest", "spend", "requests", "tokens"]),
-  period: budget.fields.period,
-  resetsAt: Schema.Int
-})
+export const constraint = Constraint
 
 /**
  * Manual reconciliation requires the exact request ID and verified microdollar charge.
@@ -263,10 +262,6 @@ export const constraint = Schema.Struct({
  */
 export const settlement = Schema.Struct({ id, cost: count })
 
-const tool = Schema.Struct({ name, description: Schema.String, input: Schema.JsonObject })
-
-const proposal = Schema.Struct({ id: Schema.String, name: Schema.String, input: Schema.JsonObject })
-
 /**
  * One logical invocation. The caller supplies a unique key with no prompt content.
  *
@@ -275,8 +270,8 @@ const proposal = Schema.Struct({ id: Schema.String, name: Schema.String, input: 
  * @since 0.0.1
  */
 export const request = Schema.Struct({
-  key: name,
-  profile: name,
+  key: modelName,
+  profile: modelName,
   prompt: Schema.NonEmptyString.check(Schema.isMaxLength(1000000)),
   mode: Schema.optionalKey(mode),
   privacy: Schema.optionalKey(privacy),
@@ -285,11 +280,37 @@ export const request = Schema.Struct({
   maxCost: Schema.optionalKey(count),
   schema: Schema.optionalKey(Schema.JsonObject),
   media: Schema.optionalKey(Schema.Struct({
-    mime: Schema.Literals(["image/png", "image/jpeg", "image/webp", "audio/mpeg", "audio/wav"]),
+    mime: Schema.Literals([...ImageMediaType.literals, "audio/mpeg", "audio/wav"]),
     base64: Schema.NonEmptyString.check(Schema.isMaxLength(12000000), Schema.isPattern(/^[a-zA-Z0-9+/]+={0,2}$/))
   })),
-  tools: Schema.optionalKey(Schema.Array(tool).check(Schema.isMaxLength(64))),
+  tools: Schema.optionalKey(Schema.Array(Tool).check(Schema.isMaxLength(64))),
   revision: Schema.optionalKey(positive)
+})
+
+/**
+ * Map an installed application's prompt to one gateway request. `schema` applies only in structured mode.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const fromPrompt = (
+  prompt: typeof Prompt.Type,
+  selected: typeof mode.Type,
+  schema?: Schema.JsonObject
+): typeof request.Type => ({
+  key: prompt.key,
+  profile: prompt.role,
+  ...(prompt.assignment ? { revision: prompt.assignment.revision } : {}),
+  prompt: prompt.input,
+  privacy: prompt.privacy,
+  mode: selected,
+  ...(prompt.maxOutputTokens !== undefined ? { maxTokens: prompt.maxOutputTokens } : {}),
+  ...(prompt.maxCost !== undefined ? { maxCost: prompt.maxCost } : {}),
+  ...(prompt.system ? { system: prompt.system } : {}),
+  ...(prompt.tools ? { tools: prompt.tools } : {}),
+  ...(prompt.image ? { media: prompt.image } : {}),
+  ...(schema ? { schema } : {})
 })
 
 /**
@@ -299,28 +320,7 @@ export const request = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const result = Schema.Struct({
-  model: Schema.NonEmptyString,
-  charge: Schema.Literals(["settled", "unresolved"]),
-  id,
-  profile: name,
-  revision: positive,
-  provider: providers,
-  text: Schema.String,
-  object: Schema.optionalKey(Schema.Json),
-  vector: Schema.optionalKey(Schema.Array(Schema.Finite)),
-  image: Schema.optionalKey(Schema.String),
-  tools: Schema.Array(proposal),
-  usage: Schema.optionalKey(Schema.Struct({
-    input: Schema.Int,
-    output: Schema.Int,
-    cached: Schema.Int,
-    cacheWrite: Schema.optionalKey(Schema.Int),
-    reasoning: Schema.Int
-  })),
-  reserved: count,
-  cost: Schema.NullOr(count)
-})
+export const result = Generation
 
 /**
  * Ordered stream messages. A successful stream ends with its settled result.
@@ -330,10 +330,7 @@ export const result = Schema.Struct({
  * @since 0.0.1
  */
 export const chunk = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("started"), id, profile: name }),
-  Schema.Struct({ type: Schema.Literal("text"), text: Schema.String }),
-  Schema.Struct({ type: Schema.Literal("tool"), proposal }),
-  Schema.Struct({ type: Schema.Literal("completed"), result }),
+  ...Chunk.members,
   Schema.Struct({
     type: Schema.Literal("failed"),
     reason: Schema.String,

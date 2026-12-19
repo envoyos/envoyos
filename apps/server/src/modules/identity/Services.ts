@@ -20,7 +20,7 @@ import { deployment, IntegrationError, type Principal } from "@envoyos/integrati
 import { search } from "@envoyos/integrations/Catalogue"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import { submission } from "@envoyos/protocol/Agents"
-import { request } from "@envoyos/protocol/AI"
+import { fromPrompt, request } from "@envoyos/protocol/AI"
 import { and, eq } from "drizzle-orm"
 import { Config, Effect, Schema, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
@@ -130,7 +130,10 @@ const agents = Effect.fnUntraced(function*(principal: Principal, app: string, re
 
   if (!Schema.is(Schema.String.check(Schema.isUUID()))(resource)) return yield* new ServiceError({ reason: "Invalid" })
   if (command.action === "submit") return yield* Runs.submit(principal, app, resource, command.input)
-  if (command.action === "cancel") return (yield* Runs.cancel(principal, resource, app)).cancelled
+  if (command.action === "cancel") {
+    yield* Runs.cancel(principal, resource, app)
+    return { id: resource, status: "cancelled" }
+  }
   if (command.action !== "inspect") return yield* new ServiceError({ reason: "Invalid" })
 
   const { id, status, cost, answer, steps } = yield* Runs.inspect(principal, resource, app)
@@ -207,7 +210,7 @@ export const serve = Effect.fn("Installed.service")(function*(
     }
     if (!assigned) return yield* new ServiceError({ reason: "NotConfigured" })
 
-    const { key, role: name, input: prompt, privacy, maxOutputTokens, maxCost, tools, image, system } = input.prompt
+    const { role: name, tools, image } = input.prompt
     const pin = input.prompt.assignment
     if (pin && (pin.profile !== assigned.name || pin.revision !== assigned.revision)) {
       return yield* new ServiceError({ reason: "Conflict" })
@@ -222,20 +225,9 @@ export const serve = Effect.fn("Installed.service")(function*(
       return yield* new ServiceError({ reason: "Denied" })
     }
 
-    const query = yield* Schema.decodeUnknownEffect(request)({
-      key,
-      profile: name,
-      ...(pin ? { revision: pin.revision } : {}),
-      prompt,
-      privacy,
-      mode,
-      ...(maxOutputTokens !== undefined ? { maxTokens: maxOutputTokens } : {}),
-      ...(maxCost !== undefined ? { maxCost } : {}),
-      ...(system ? { system } : {}),
-      ...(tools ? { tools } : {}),
-      ...(image ? { media: image } : {}),
-      ...(input.action === "structured" ? { schema: input.schema } : {})
-    })
+    const query = yield* Schema.decodeUnknownEffect(request)(
+      fromPrompt(input.prompt, mode, input.action === "structured" ? input.schema : undefined)
+    )
     const source = { requireRole: true, ...(pin ? { pinnedProfile: pin.profile } : {}) }
     if (input.action === "estimate") return json(yield* Gateway.estimate(principal, app, query, source))
     if (streaming) {

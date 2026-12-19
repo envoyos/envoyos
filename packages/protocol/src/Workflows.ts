@@ -4,6 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
+import { JobStatus } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
 /**
@@ -13,21 +15,7 @@ import { Schema } from "effect"
  * @category schemas
  * @since 0.0.1
  */
-export const runStatus = Schema.Literals([
-  "queued",
-  "dispatching",
-  "waiting_capacity",
-  "waiting_signal",
-  "waiting_approval",
-  "running",
-  "retrying",
-  "reconciling",
-  "cancelling",
-  "cancelled",
-  "completed",
-  "failed",
-  "timed_out"
-])
+export const runStatus = JobStatus
 
 /**
  * Calendar, interval and one-time schedule definitions. Numeric times use milliseconds.
@@ -38,7 +26,7 @@ export const runStatus = Schema.Literals([
  */
 export { ScheduleRule as scheduleRule } from "@envoyos/sdk/Jobs"
 
-const uuid = Schema.String.check(Schema.isUUID())
+const uuid = Uuid
 
 /**
  * Search model selection with the active model as fallback.
@@ -98,7 +86,7 @@ export const workerPolicy = {
  * Owner-visible worker counters. No arguments, principals or job results.
  * @stability unstable
  * @category schemas
- * @since 0.1.0
+ * @since 0.0.1
  */
 export const workerStatus = Schema.Struct({
   active: Schema.Int,

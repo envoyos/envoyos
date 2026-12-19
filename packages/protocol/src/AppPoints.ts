@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { applicationId } from "@envoyos/sdk/Identifiers"
+import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-const uuid = Schema.String.check(Schema.isUUID())
+const uuid = Uuid
 const target = { id: uuid, slug: applicationId, revision: Schema.Int }
 
 /** @internal */

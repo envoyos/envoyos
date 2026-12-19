@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 const name = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/))
@@ -63,7 +64,7 @@ export const memory = Schema.Struct({
   inferred: Schema.Boolean,
   pinned: Schema.Boolean,
   expires: Schema.optionalKey(Schema.Int),
-  id: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
+  id: Schema.optionalKey(Uuid),
   revision
 })
 

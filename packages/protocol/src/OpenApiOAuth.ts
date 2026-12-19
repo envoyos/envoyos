@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { importApi } from "./OpenApi.ts"
@@ -101,4 +102,4 @@ export const apiConsent = Schema.Struct({
  * @stability unstable
  * @since 0.0.1
  */
-export const apiSignIn = Schema.Union([apiConsent, Schema.Struct({ reconnect: Schema.String.check(Schema.isUUID()) })])
+export const apiSignIn = Schema.Union([apiConsent, Schema.Struct({ reconnect: Uuid })])

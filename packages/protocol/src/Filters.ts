@@ -1,3 +1,4 @@
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 const field = Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/))
@@ -7,7 +8,7 @@ const value = Schema.NonEmptyString.check(Schema.isMaxLength(256))
  * @stability unstable
  */
 export const filterRequest = Schema.Struct({
-  key: Schema.String.check(Schema.isUUID()),
+  key: Uuid,
   question: Schema.NonEmptyString.check(Schema.isMaxLength(500)),
   fields: Schema.Array(field).check(Schema.isMinLength(1), Schema.isMaxLength(64)),
   dates: Schema.Array(field).check(Schema.isMaxLength(32))

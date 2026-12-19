@@ -3,12 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { RestoreWork, Submission, Timer } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
 import { RestoreReceipt } from "./AppPoints.ts"
 
-const uuid = Schema.String.check(Schema.isUUID())
+const uuid = Uuid
 
 /** @internal */
 export const PendingIntent = Schema.Struct({

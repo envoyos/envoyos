@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 const eventName = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/))
@@ -34,7 +35,7 @@ export const registration = Schema.Union([
     label,
     events,
     key: signingKey,
-    connection: Schema.String.check(Schema.isUUID())
+    connection: Uuid
   }),
   Schema.Struct({
     direction: Schema.Literal("outgoing"),

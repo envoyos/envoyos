@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 /** @internal */
@@ -11,7 +12,7 @@ export const domainName = Schema.String.check(
   Schema.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/)
 )
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 const secret = Schema.NonEmptyString.check(Schema.isMaxLength(4096), Schema.isPattern(/^\S+$/))
 const names = Schema.Array(Schema.String)
 

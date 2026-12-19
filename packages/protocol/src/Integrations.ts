@@ -4,13 +4,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { ScheduleRule } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
 export { Requirement, Setup } from "@envoyos/sdk/Connections"
 import { mailbox } from "./Notifications.ts"
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 
 const label = Schema.NonEmptyString.check(Schema.isMaxLength(128), Schema.isPattern(/\S/))
 

@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { DatabaseProfile } from "@envoyos/sdk/Application"
-import { applicationId } from "@envoyos/sdk/Identifiers"
+import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 /** @internal */
@@ -28,7 +28,7 @@ export const presets = {
 /** @internal */
 export const ResourceRequest = Schema.Struct({
   action: Schema.Literal("resources"),
-  id: Schema.String.check(Schema.isUUID()),
+  id: Uuid,
   slug: applicationId,
   revision: Schema.Int,
   expected: ResourceLimits,

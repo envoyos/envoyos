@@ -4,9 +4,6 @@ umask 077
 cd "$(dirname "$0")/../.."
 source scripts/perf/local.sh
 mkdir -p "$dir"
-compose() {
-  env -i DOCKER_CONTEXT="$context" PATH="$PATH" HOME="$HOME" BENCH_DIR="$dir" BENCH_ROOT="$PWD" docker compose --env-file "$dir/env" -p "$project" -f infrastructure/maintenance/compose.yaml -f scripts/perf/compose.yaml "$@"
-}
 case "$1" in
  setup)
   [[ ${2:-1} =~ ^(0|1|10)$ ]] || exit 2
@@ -33,6 +30,7 @@ AGENT_IMAGE=unused
 OS_HOME_SUBDOMAIN=home
 OS_DOMAIN=example.test
 SAMPLE_SECRET=$(openssl rand -hex 24)
+SAMPLER_PASSWORD=$(openssl rand -hex 24)
 BENCH_PORT=${PERF_PORT:-43115}
 TELEMETRY_PROVIDER=$telemetry
 TELEMETRY_ENDPOINT=$endpoint
@@ -41,6 +39,12 @@ CONFIG
   trap 'echo "Fixture incomplete. Clean $project with bash scripts/perf/stack.sh clean" >&2' ERR
   compose up -d --wait edge gateway seaweedfs
   compose exec -T postgres psql -U postgres -d workspace -v ON_ERROR_STOP=1 -c "CREATE EXTENSION pg_stat_statements"
+  # pg_read_all_stats lets the sampler count statements of every role. It selects counters, never query text.
+  sed -n 's/^SAMPLER_PASSWORD=//p' "$dir/env" | compose exec -T postgres sh -ec 'read -r password; psql -XAtq -U postgres -d workspace -v ON_ERROR_STOP=1 -v password="$password" <<SQL
+CREATE ROLE perf_sampler LOGIN PASSWORD :'"'"'password'"'"' IN ROLE pg_read_all_stats;
+GRANT CONNECT ON DATABASE workspace TO perf_sampler;
+GRANT USAGE ON SCHEMA public TO perf_sampler;
+SQL'
   node apps/e2e/perf/enroll.ts
   if [[ ${2:-1} != 0 ]]; then bash scripts/perf/apps.sh "${2:-1}"; fi
   echo "Fixture ready. Data directory: $dir"
@@ -48,7 +52,7 @@ CONFIG
  clean)
   test -f "$dir/env"
   docker ps -aq --filter "label=envoyos.perf=$project" | while read -r id; do docker rm -fv "$id"; done
-  compose down -v
+  compose --profile sampler down -v --remove-orphans
   rm -f "$dir"/{env,tls.key,tls.crt,session.json,seed.json}
   ;;
  restart)

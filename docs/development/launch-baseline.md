@@ -38,6 +38,8 @@ In the first series, round two, the desktop browser got document headers around 
 
 ### Idle cost
 
+Superseded. These rows sampled PID 1 inside each container once a minute, missed PostgreSQL backends and counted no wake-ups soundly. The schedule figures (18,202 to 111,090) have no valid meaning. Use the cgroup sampler in [launch.md](launch.md) for new figures.
+
 Each row spans 600 seconds. CPU is a percentage of one logical CPU. Schedules count PID 1 runs across containers. Each run recorded 197 PostgreSQL probes and 118 Core probes. Database calls include transaction control. The four-session run also included two 16 MiB signed uploads and an unavailable telemetry sink.
 
 | Installed apps                | Total CPU | Core CPU | Database calls | PID 1 schedules |

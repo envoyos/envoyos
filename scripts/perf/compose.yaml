@@ -23,6 +23,20 @@ services:
     environment:
       AWS_ACCESS_KEY_ID: workspace
       AWS_SECRET_ACCESS_KEY: ${SAMPLE_SECRET}
+  # Started by sample.sh only. It reads the host cgroup tree, so it must stay out of every measured container.
+  sampler:
+    profiles: [sampler]
+    image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    entrypoint: [sleep]
+    command: ["86400"]
+    cgroup: host
+    read_only: true
+    networks: [private]
+    labels: {envoyos.perf: "${COMPOSE_PROJECT_NAME}"}
+    environment: {PGHOST: postgres, PGUSER: perf_sampler, PGDATABASE: workspace, PGPASSWORD: "${SAMPLER_PASSWORD:?}"}
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:ro
+      - ${BENCH_ROOT}/scripts/perf/Sampler.sh:/Sampler.sh:ro
   gateway:
     image: ${WEB_IMAGE}
     user: "0"

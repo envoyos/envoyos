@@ -83,7 +83,11 @@ wait "$sampler"
 bash scripts/perf/stack.sh clean
 ```
 
-CPU is a percentage of one logical CPU from cgroup counters. RSS and schedule counts refer to PID 1. Schedules approximate wake-ups. Anonymous memory includes other processes in the container. Connection and memory peaks are sampled about once a minute. Statement counts exclude the sampler's postgres role and include transaction commands. The sampler itself adds some CPU. Probe counts come from Docker events during the window.
+`sample.sh` starts a separate sampler container with the host cgroup tree mounted read-only. Every 5 seconds it reads each container's `cpu.stat`, `memory.current`, `memory.peak`, `anon` from `memory.stat` and `io.stat` from outside that container. A single `psql` session as the `perf_sampler` role reads `pg_stat_statements` per database and role and `pg_stat_activity` per database every 5 seconds. Only `perf_sampler` is excluded, so the fixture's own `postgres` queries count. The sampler is labelled `envoyos.perf=$PERF_PROJECT` and is never measured. Its own CPU and its PostgreSQL session are outside the figures.
+
+Before the window, the sampler runs Core's healthcheck 20 times and subtracts Core's CPU over an equally long quiet interval. `probeCpuMs` is the cost of one probe. `cpuPercentExcludingProbes` removes the probes counted from Docker events during the window.
+
+`summary.json` reports per container `cpuPercent` of one logical CPU, `memoryCurrentMiB` min, p50 and max, `memoryPeakMiB` (the cgroup's high-water mark since the container started), `anonMiB` max, `readMiB`, `writeMiB` and `probes`. It reports `calls` and `execMs` per database and role, and connections (min, p50, max) and active connections (p50, max) per database. Statement counts include transaction commands. A counter that decreases fails the report.
 
 ## Evidence and cleanup
 

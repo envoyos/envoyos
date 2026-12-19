@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { generateKeyPairSync, sign } from "node:crypto"
 
+import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { apiOAuthJourney, toolsJourney } from "../fixtures/Tools.ts"
 
@@ -105,7 +106,7 @@ test("Home preserves codes across failed requests and offers passkey verificatio
   await expect(page.locator("#status")).toBeEmpty()
 })
 
-test("Home drops shortcuts into the visible scrolled column", async ({ page }) => {
+previewTest("Home drops shortcuts into the visible scrolled column", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 600 })
   await page.addInitScript(() => {
     const items = Array.from({ length: 65 }, (_, i) => ({
@@ -142,12 +143,7 @@ test("Home drops shortcuts into the visible scrolled column", async ({ page }) =
   await expect.poll(() => source.evaluate((node) => [node.style.gridColumn, node.style.gridRow])).toEqual(destination)
 })
 
-test("Home widgets isolate app actions, restore stacks and save personal designs", async ({ page }) => {
-  const live = new Set<string>()
-  page.on("request", (request) => {
-    if (new URL(request.url()).pathname.startsWith("/system/")) live.add(request.url())
-  })
-
+previewTest("Home widgets isolate app actions, restore stacks and save personal designs", async ({ page }) => {
   await page.goto(home + "/?preview=widgets")
   const button = (name: string) => page.getByRole("button", { name, exact: true })
   await button("Favorite Digital clock").click()
@@ -186,45 +182,55 @@ test("Home widgets isolate app actions, restore stacks and save personal designs
   await expect(widgets.getByLabel("Plan the day")).toBeChecked()
   await button("Next widget").click()
   await expect(button("Configure Analog clock")).toBeVisible()
-  expect([...live]).toEqual([])
 })
 
-test("Home keeps imported images private, restores favorites and switches to a timed wallpaper", async ({ page }) => {
-  await page.goto(home + "/?preview=wallpapers")
-  const library = page.getByRole("dialog", { name: "Wallpapers" })
-  const wallpaper = library.getByRole("button", { name: "Preview space", exact: true })
+previewTest(
+  "Home keeps imported images private, restores favorites and switches to a timed wallpaper",
+  async ({ page, liveRequests }) => {
+    liveRequests.allow(
+      home + "/dist/wallpapers",
+      "Home downloads wallpaper packs from the static files beside its build, not from Core"
+    )
+    await page.goto(home + "/?preview=wallpapers")
+    const library = page.getByRole("dialog", { name: "Wallpapers" })
+    const wallpaper = library.getByRole("button", { name: "Preview space", exact: true })
 
-  await library.getByRole("button", { name: "Preview Kamakura crossing" }).click()
-  await library.getByRole("button", { name: "Download", exact: true }).click()
-  await expect(library.getByRole("button", { name: "Set wallpaper" })).toBeVisible()
+    await library.getByRole("button", { name: "Preview Kamakura crossing" }).click()
+    await library.getByRole("button", { name: "Download", exact: true }).click()
+    await expect(library.getByRole("button", { name: "Set wallpaper" })).toBeVisible()
 
-  await library.getByLabel("Import wallpapers").setInputFiles(
-    new URL("../../home/src/wallpapers/space.webp", import.meta.url).pathname
+    await library.getByLabel("Import wallpapers").setInputFiles(
+      new URL("../../home/src/wallpapers/space.webp", import.meta.url).pathname
+    )
+    await expect(wallpaper).toHaveAttribute("aria-pressed", "true")
+    await expect(library.getByText("Stored on this device")).toBeVisible()
+    await library.getByRole("button", { name: "Set wallpaper" }).click()
+    await library.getByRole("button", { name: "Favorite", exact: true }).click()
+    await page.reload()
+
+    await expect(wallpaper).toHaveAttribute("aria-pressed", "true")
+    await expect(library.getByRole("button", { name: "Favorite", exact: true })).toHaveAttribute("aria-pressed", "true")
+    await library.getByRole("button", { name: "Rotation", exact: true }).click()
+    await library.getByRole("button", { name: "Schedule", exact: true }).click()
+    await library.getByRole("combobox", { name: "Scheduled wallpaper" }).click()
+    await page.getByRole("option", { name: "Kamakura crossing" }).click()
+    await library.getByRole("combobox", { name: "Local time minute" }).click()
+    await page.getByRole("option", { name: "07", exact: true }).click()
+    await library.getByRole("button", { name: "Set time" }).click()
+
+    await expect(library.getByRole("button", { name: "Remove 08:07" })).toBeVisible()
+
+    await library.getByRole("button", { name: "Start schedule" }).click()
+
+    await expect(page.locator("[data-scene='Kamakura crossing'] canvas[data-ready]")).toBeAttached()
+  }
+)
+
+previewTest("Home restores desktop preferences and launches registered actions", async ({ page, liveRequests }) => {
+  liveRequests.allow(
+    home + "/dist/wallpapers",
+    "Home downloads wallpaper packs from the static files beside its build, not from Core"
   )
-  await expect(wallpaper).toHaveAttribute("aria-pressed", "true")
-  await expect(library.getByText("Stored on this device")).toBeVisible()
-  await library.getByRole("button", { name: "Set wallpaper" }).click()
-  await library.getByRole("button", { name: "Favorite", exact: true }).click()
-  await page.reload()
-
-  await expect(wallpaper).toHaveAttribute("aria-pressed", "true")
-  await expect(library.getByRole("button", { name: "Favorite", exact: true })).toHaveAttribute("aria-pressed", "true")
-  await library.getByRole("button", { name: "Rotation", exact: true }).click()
-  await library.getByRole("button", { name: "Schedule", exact: true }).click()
-  await library.getByRole("combobox", { name: "Scheduled wallpaper" }).click()
-  await page.getByRole("option", { name: "Kamakura crossing" }).click()
-  await library.getByRole("combobox", { name: "Local time minute" }).click()
-  await page.getByRole("option", { name: "07", exact: true }).click()
-  await library.getByRole("button", { name: "Set time" }).click()
-
-  await expect(library.getByRole("button", { name: "Remove 08:07" })).toBeVisible()
-
-  await library.getByRole("button", { name: "Start schedule" }).click()
-
-  await expect(page.locator("[data-scene='Kamakura crossing'] canvas[data-ready]")).toBeAttached()
-})
-
-test("Home restores desktop preferences and launches registered actions", async ({ page }) => {
   await page.goto(home + "/?preview")
   const dock = page.getByRole("navigation", { name: "Dock" })
   await dock.getByRole("button", { name: "Settings" }).click()
@@ -333,7 +339,7 @@ test("catalog keeps the selected theme across deep links and reloads", async ({ 
   await expect(page.locator("html")).toHaveCSS("background-color", "lch(97.94 0.5 282)")
 })
 
-test("catalog reports a blocked clipboard without claiming success", async ({ page }) => {
+previewTest("catalog reports a blocked clipboard without claiming success", async ({ page }) => {
   await page.context().grantPermissions([], { origin: kit })
   await page.goto(kit + "/foundations/icons?preview")
   const copy = page.getByRole("button", { name: "Copy code" })
@@ -344,7 +350,7 @@ test("catalog reports a blocked clipboard without claiming success", async ({ pa
   await expect(copy).toBeVisible()
 })
 
-test("carousel page targets remain distinct after a selection", async ({ page }) => {
+previewTest("carousel page targets remain distinct after a selection", async ({ page }) => {
   await page.goto(kit + "/components/carousel?preview")
   const tabs = page.getByLabel("Workspaces", { exact: true }).getByRole("tab")
 
@@ -375,16 +381,7 @@ test("mobile catalog search opens a page and returns focus on Escape", async ({ 
   await expect(open).toBeFocused()
 })
 
-test("screen previews are linkable and cannot submit live operations", async ({ page }) => {
-  const requests: Array<string> = []
-
-  page.on("request", (request) => {
-    const url = request.url()
-    if (request.method() !== "GET" || url.startsWith(origins.api + "/") || url.includes("/identity/")) {
-      requests.push(url)
-    }
-  })
-
+previewTest("screen previews are linkable and cannot submit live operations", async ({ page, liveRequests }) => {
   const widgets = page.getByRole("region", { name: "Widgets" })
   const journal = page.getByRole("navigation", { name: "Dock" }).getByRole("link", { name: "Journal" })
 
@@ -413,23 +410,17 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   await expect(page.locator("#codes")).not.toBeEmpty()
   await page.goto(home + "/auth")
   await expect(page.locator("#codes")).not.toBeEmpty()
+  liveRequests.allow(home + "/public/owner.json", "The last step turns preview off and page.route answers the request")
   await page.route("**/public/owner.json", (route) => route.fulfill({
     json: { setup: "complete", name: null, image: null }
   }))
   await page.goto(home + "/auth?preview=off")
   await expect(page.locator("#login")).toBeVisible()
   await expect(page.getByRole("button", { name: "Preview controls" })).toHaveCount(0)
-
-  expect(requests).toEqual([])
 })
 
-test("Share previews let recipients pause and resume a local file without sending it", async ({ page }) => {
+previewTest("Share previews let recipients pause and resume a local file without sending it", async ({ page }) => {
   const share = origins.api.replace("api.", "share.")
-  const requests: Array<string> = []
-
-  page.on("request", (request) => {
-    if (request.method() !== "GET" || /\/(identity|storage)\//.test(request.url())) requests.push(request.url())
-  })
 
   await page.goto(share + "/?preview")
   await page.getByRole("button", { name: "Open shared item" }).click()
@@ -449,10 +440,9 @@ test("Share previews let recipients pause and resume a local file without sendin
   await page.getByRole("button", { name: "Resume upload" }).click()
   await expect(page.getByRole("status")).toHaveText("Preview complete. No file was sent.")
   await expect(page.getByRole("button", { name: "Send file" })).toBeDisabled()
-  expect(requests).toEqual([])
 })
 
-test("a failed workflow keeps its identifier readable and restores keyboard focus", async ({ page }) => {
+previewTest("a failed workflow keeps its identifier readable and restores keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 })
   await page.goto(kit + "/components/workflow?preview")
 
@@ -468,64 +458,60 @@ test("a failed workflow keeps its identifier readable and restores keyboard focu
   await expect(page.getByRole("main").getByRole("status")).toContainText("Retry queued")
 })
 
-test("Console guides a fresh owner through the selected installation without contacting a host in preview", async ({ page }) => {
-  const requests: Array<string> = []
-  page.on("request", (request) => {
-    if (request.url().startsWith(origins.api)) requests.push(request.url())
-  })
-  await page.goto(origins.api.replace("api.", "console.") + "/?preview=empty")
-  const checklist = page.getByRole("button", { name: "Setup checklist" })
-  await expect(checklist).toBeVisible()
-  if (await checklist.getAttribute("aria-expanded") === "false") await checklist.click()
-  await page.getByRole("button", { name: "Open setup guide" }).click()
+previewTest(
+  "Console guides a fresh owner through the selected installation without contacting a host in preview",
+  async ({ page }) => {
+    await page.goto(origins.api.replace("api.", "console.") + "/?preview=empty")
+    const checklist = page.getByRole("button", { name: "Setup checklist" })
+    await expect(checklist).toBeVisible()
+    if (await checklist.getAttribute("aria-expanded") === "false") await checklist.click()
+    await page.getByRole("button", { name: "Open setup guide" }).click()
 
-  const guide = page.getByRole("region", { name: "Installation guide" })
-  const next = guide.getByRole("button", { name: "Next" })
-  await expect(guide).toContainText("envoyos setup")
-  await guide.getByLabel("I installed through Dokploy").check()
-  await expect(guide).toContainText("/opt/agent.mjs setup")
-  await next.click()
-  await expect(guide.getByRole("link", { name: "Open Backups" })).toHaveAttribute("href", /\/backups/)
-  await expect(guide).toContainText("Verify saved kit")
-  await next.click()
-  await expect(guide).toContainText("Test recovery")
-  await next.click()
-  await expect(guide).toContainText("optional")
-  await next.click()
-  await expect(guide.getByRole("link", { name: "Applications" })).toBeVisible()
-  await guide.getByRole("button", { name: "Finish" }).click()
-  await expect(guide).toBeHidden()
-  expect(requests).toEqual([])
-})
+    const guide = page.getByRole("region", { name: "Installation guide" })
+    const next = guide.getByRole("button", { name: "Next" })
+    await expect(guide).toContainText("envoyos setup")
+    await guide.getByLabel("I installed through Dokploy").check()
+    await expect(guide).toContainText("/opt/agent.mjs setup")
+    await next.click()
+    await expect(guide.getByRole("link", { name: "Open Backups" })).toHaveAttribute("href", /\/backups/)
+    await expect(guide).toContainText("Verify saved kit")
+    await next.click()
+    await expect(guide).toContainText("Test recovery")
+    await next.click()
+    await expect(guide).toContainText("optional")
+    await next.click()
+    await expect(guide.getByRole("link", { name: "Applications" })).toBeVisible()
+    await guide.getByRole("button", { name: "Finish" }).click()
+    await expect(guide).toBeHidden()
+  }
+)
 
-test("Console preview retries a failed run locally and keeps the mobile inspector within the viewport", async ({ page }) => {
-  const requests: Array<string> = []
-  page.on("request", (request) => {
-    if (request.url().startsWith(origins.api)) requests.push(request.url())
-  })
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
-  const chart = page.getByRole("region", { name: "Runs by status" })
-  await chart.getByRole("button", { name: /failed/i }).click()
-  await expect(page.locator("main tbody tr")).toHaveCount(1)
-  await page.locator("main tbody tr [data-record]").first().click()
-  const properties = page.getByLabel("Properties", { exact: true })
-  await expect(properties.getByRole("link", { name: "View logs" })).toHaveAttribute(
-    "href",
-    /\/logs\?.*trace=dc41d3b842e26f7f36bb4c63a5770d16/
-  )
-  await properties.getByRole("button", { name: "Retry run" }).click()
-  await page.getByRole("dialog").getByRole("button", { name: "Retry run" }).click()
-  await expect(properties).toContainText(/completed/i)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
-  await properties.getByRole("button", { name: "Back" }).click()
-  await page.getByRole("button", { name: "Open navigation" }).click()
-  await page.getByRole("link", { name: "Applications", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible()
-  expect(requests).toEqual([])
-})
+previewTest(
+  "Console preview retries a failed run locally and keeps the mobile inspector within the viewport",
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
+    const chart = page.getByRole("region", { name: "Runs by status" })
+    await chart.getByRole("button", { name: /failed/i }).click()
+    await expect(page.locator("main tbody tr")).toHaveCount(1)
+    await page.locator("main tbody tr [data-record]").first().click()
+    const properties = page.getByLabel("Properties", { exact: true })
+    await expect(properties.getByRole("link", { name: "View logs" })).toHaveAttribute(
+      "href",
+      /\/logs\?.*trace=dc41d3b842e26f7f36bb4c63a5770d16/
+    )
+    await properties.getByRole("button", { name: "Retry run" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Retry run" }).click()
+    await expect(properties).toContainText(/completed/i)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    await properties.getByRole("button", { name: "Back" }).click()
+    await page.getByRole("button", { name: "Open navigation" }).click()
+    await page.getByRole("link", { name: "Applications", exact: true }).click()
+    await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible()
+  }
+)
 
-test("run cards let you copy an ID and follow a trace independently", async ({ page }) => {
+previewTest("run cards let you copy an ID and follow a trace independently", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
   const rail = page.getByRole("navigation", { name: "Console", exact: true })
@@ -555,7 +541,7 @@ test("run cards let you copy an ID and follow a trace independently", async ({ p
   await expect(page).toHaveURL(/\/traces\//)
 })
 
-test("Console reaches older audit records and events after local expansion", async ({ page }) => {
+previewTest("Console reaches older audit records and events after local expansion", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
   const next = page.getByRole("link", { name: "Next page" })
 
@@ -576,7 +562,7 @@ test("Console reaches older audit records and events after local expansion", asy
   await expect(next).toBeHidden()
 })
 
-test("reviewing event deliveries does not replay the event until confirmed", async ({ page }) => {
+previewTest("reviewing event deliveries does not replay the event until confirmed", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/activity?preview&before=event-previous")
   await page.getByRole("button", { name: "Display options" }).click()
   await page.getByRole("button", { name: "ID", exact: true }).click()
@@ -597,7 +583,7 @@ test("reviewing event deliveries does not replay the event until confirmed", asy
   await expect(page.getByText("Replay requested")).toBeVisible()
 })
 
-test("Console keeps empty artwork bounded and filters inbox messages in place", async ({ page }) => {
+previewTest("Console keeps empty artwork bounded and filters inbox messages in place", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
   await page.goto(consoleOrigin + "/inbox?preview=empty")
   await expect(page.getByRole("heading", { name: "Your inbox is empty" })).toBeInViewport()
@@ -663,7 +649,7 @@ test("Console keeps empty artwork bounded and filters inbox messages in place", 
   await expect(page).not.toHaveURL(/id=missing/)
 })
 
-test("Console manages agents and MCP sessions from their rows", async ({ page, baseURL }) => {
+previewTest("Console manages agents and MCP sessions from their rows", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
   await page.goto(origin + "/agents?preview")
   await page.getByRole("button", { name: "Actions for Research assistant" }).click()
@@ -700,7 +686,7 @@ test("Console manages agents and MCP sessions from their rows", async ({ page, b
   await expect(page.getByRole("row").filter({ hasText: "Local editor" })).toContainText("Closed")
 })
 
-test("Console accepts decimal USD budgets and preserves precision", async ({ page }) => {
+previewTest("Console accepts decimal USD budgets and preserves precision", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/budgets?preview")
   await expect(page.getByRole("table")).toContainText("$25.00")
   await page.getByRole("button", { name: "New budget" }).click()
@@ -735,7 +721,7 @@ test("Console accepts decimal USD budgets and preserves precision", async ({ pag
   await expect(page.getByRole("table")).toContainText("$25.00")
 })
 
-test("Console keeps the key rotation form readable in a narrow provider table", async ({ page }) => {
+previewTest("Console keeps the key rotation form readable in a narrow provider table", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 })
   await page.goto(origins.api.replace("api.", "console.") + "/providers?preview=workspace")
   await page.getByRole("button", { name: "Actions for Production" }).click()
@@ -750,7 +736,7 @@ test("Console keeps the key rotation form readable in a narrow provider table", 
   })).toBe(true)
 })
 
-test("Console limits Google grants to the selected file's permissions", async ({ page }) => {
+previewTest("Console limits Google grants to the selected file's permissions", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/bindings?preview=workspace")
   await page.getByRole("button", { name: "Grant access" }).click()
   const dialog = page.getByRole("dialog")
@@ -786,42 +772,45 @@ test("Console limits Google grants to the selected file's permissions", async ({
   await expect(dialog.getByRole("combobox", { name: "Expiration time" })).toHaveText("2:30 PM")
 })
 
-test("Console selects models from the connection catalog and saves without pricing fields", async ({ page, baseURL }) => {
-  const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/models?preview=workspace")
-  await expect(page.getByRole("columnheader")).toHaveText(["Name", "Status", "Provider", "Model", "Actions"])
+previewTest(
+  "Console selects models from the connection catalog and saves without pricing fields",
+  async ({ page, baseURL }) => {
+    const origin = baseURL ?? origins.api.replace("api.", "console.")
+    await page.goto(origin + "/models?preview=workspace")
+    await expect(page.getByRole("columnheader")).toHaveText(["Name", "Status", "Provider", "Model", "Actions"])
 
-  const search = page.getByRole("searchbox", { name: "Search profiles" })
-  await search.fill("classification")
-  await expect(page.getByRole("row").filter({ hasText: "tide-draft" })).toHaveCount(0)
-  await expect(page.getByRole("row").filter({ hasText: "tide-small" })).toBeVisible()
-  await search.clear()
-  await page.getByRole("button", { name: "Display options" }).click()
-  const properties = page.getByRole("group", { name: "Display properties" })
-  await properties.getByRole("button", { name: "App roles" }).click()
-  await page.keyboard.press("Escape")
-  await expect(page.getByRole("columnheader", { name: "App roles" })).toBeVisible()
+    const search = page.getByRole("searchbox", { name: "Search profiles" })
+    await search.fill("classification")
+    await expect(page.getByRole("row").filter({ hasText: "tide-draft" })).toHaveCount(0)
+    await expect(page.getByRole("row").filter({ hasText: "tide-small" })).toBeVisible()
+    await search.clear()
+    await page.getByRole("button", { name: "Display options" }).click()
+    const properties = page.getByRole("group", { name: "Display properties" })
+    await properties.getByRole("button", { name: "App roles" }).click()
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("columnheader", { name: "App roles" })).toBeVisible()
 
-  await page.getByRole("button", { name: "Add profile" }).click()
-  const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("Profile name").fill("writer")
-  await dialog.getByRole("combobox", { name: "Provider connection" }).click()
-  await page.getByRole("option", { name: /Production/ }).click()
-  const model = dialog.getByRole("combobox", { name: "Model ID" })
-  await expect(model).toContainText("claude-sonnet")
-  await model.click()
-  await page.getByRole("option", { name: /claude-haiku/ }).click()
-  await expect(dialog.getByLabel("Context", { exact: true })).toHaveCount(1)
-  await expect(dialog.locator("select, datalist, [name=input], [name=output], [name=cached]")).toHaveCount(0)
-  await dialog.getByRole("button", { name: "Save profile" }).click()
-  await expect(dialog).toBeHidden()
-  await expect(page.getByText("Profile saved", { exact: true })).toBeVisible()
-  const row = page.getByRole("row").filter({ hasText: "writer" })
-  await expect(row).toContainText("claude-haiku")
-  await expect(row).toContainText("Enabled")
-})
+    await page.getByRole("button", { name: "Add profile" }).click()
+    const dialog = page.getByRole("dialog")
+    await dialog.getByLabel("Profile name").fill("writer")
+    await dialog.getByRole("combobox", { name: "Provider connection" }).click()
+    await page.getByRole("option", { name: /Production/ }).click()
+    const model = dialog.getByRole("combobox", { name: "Model ID" })
+    await expect(model).toContainText("claude-sonnet")
+    await model.click()
+    await page.getByRole("option", { name: /claude-haiku/ }).click()
+    await expect(dialog.getByLabel("Context", { exact: true })).toHaveCount(1)
+    await expect(dialog.locator("select, datalist, [name=input], [name=output], [name=cached]")).toHaveCount(0)
+    await dialog.getByRole("button", { name: "Save profile" }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText("Profile saved", { exact: true })).toBeVisible()
+    const row = page.getByRole("row").filter({ hasText: "writer" })
+    await expect(row).toContainText("claude-haiku")
+    await expect(row).toContainText("Enabled")
+  }
+)
 
-test("Console reassigns and revokes an application role independently", async ({ page }) => {
+previewTest("Console reassigns and revokes an application role independently", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/ai-access?preview=workspace&app=tide")
   const drafting = page.getByLabel("drafting profile")
   await expect(drafting).toContainText("tide-draft")
@@ -851,7 +840,7 @@ test("Console reassigns and revokes an application role independently", async ({
   await expect(page.getByRole("button", { name: "Add a role" })).toBeVisible()
 })
 
-test("Console scopes the usage breakdown to the selected application", async ({ page }) => {
+previewTest("Console scopes the usage breakdown to the selected application", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/applications/tide?preview")
   await page.getByRole("article").getByRole("link", { name: "Intelligence", exact: true }).click()
   await expect(page.getByRole("link", { name: "Manage access" })).toHaveAttribute("href", /ai-access.*app=tide/)
@@ -878,7 +867,7 @@ test("Console scopes the usage breakdown to the selected application", async ({ 
   await expect(role).toHaveJSProperty("offsetTop", position)
 })
 
-test("Uploads filters transfers and processing jobs and opens a retry", async ({ page, baseURL }) => {
+previewTest("Uploads filters transfers and processing jobs and opens a retry", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
   await page.goto(origin + "/uploads?preview=workspace")
   const activity = page.getByRole("region", { name: "Upload activity" })
@@ -903,7 +892,7 @@ test("Uploads filters transfers and processing jobs and opens a retry", async ({
   await expect(page.getByText("tesseract", { exact: true })).toBeVisible()
 })
 
-test("Console isolates incomplete provider checks and opens failed traces", async ({ page }) => {
+previewTest("Console isolates incomplete provider checks and opens failed traces", async ({ page }) => {
   const origin = origins.api.replace("api.", "console.")
 
   await page.goto(origin + "/services?preview")
@@ -931,7 +920,7 @@ test("Console isolates incomplete provider checks and opens failed traces", asyn
   await expect(page.locator("[data-record]").first()).toBeVisible()
 })
 
-test("a trace keeps span details available when zoomed", async ({ page }) => {
+previewTest("a trace keeps span details available when zoomed", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/traces?preview")
   const chart = page.getByRole("region", { name: "Signal distribution" })
   await expect(page.locator("[data-record]").first()).toBeVisible()
@@ -956,7 +945,7 @@ test("a trace keeps span details available when zoomed", async ({ page }) => {
   await expect(waterfall.getByRole("button", { name: /^Read account/ })).toHaveAttribute("aria-pressed", "true")
 })
 
-test("application links survive reload and command search keeps its height", async ({ page }) => {
+previewTest("application links survive reload and command search keeps its height", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
   await page.goto(consoleOrigin + "/applications?preview")
   await page.locator("[data-record]").filter({ hasText: "Tide" }).click()
@@ -999,7 +988,7 @@ test("application links survive reload and command search keeps its height", asy
   await expect(page).toHaveURL(/events\?.*id=event-0/)
 })
 
-test("sidebar preferences survive reload and workflow details preserve the grid", async ({ page }) => {
+previewTest("sidebar preferences survive reload and workflow details preserve the grid", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/workflows?preview")
   await page.getByRole("button", { name: "Customize sidebar" }).click()
   const customize = page.getByRole("dialog")
@@ -1039,7 +1028,7 @@ test("sidebar preferences survive reload and workflow details preserve the grid"
   expect(await cards.last().boundingBox()).toEqual(position)
 })
 
-test("machine attempts link to the run and preserve preview on reload", async ({ page }) => {
+previewTest("machine attempts link to the run and preserve preview on reload", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/machines?preview")
   await page.getByRole("link", { name: /vps-primary/ }).click()
   await expect(page).toHaveURL(/machines\/worker-1\?/)
@@ -1062,7 +1051,7 @@ test("machine attempts link to the run and preserve preview on reload", async ({
   await expect(properties.getByText("Recent attempts")).toBeVisible()
 })
 
-test("MCP preview requires explicit consent and allows revocation", async ({ page, baseURL }) => {
+previewTest("MCP preview requires explicit consent and allows revocation", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
   await page.goto(origin + "/mcp?preview")
   await expect(page.getByRole("button", { name: "Copy server URL" })).toBeVisible()
@@ -1138,7 +1127,7 @@ test("MCP preview requires explicit consent and allows revocation", async ({ pag
   await expect(page.getByRole("button", { name: "Actions for Weekly review" })).toHaveCount(0)
 })
 
-test("Console applies reviewed permissions immediately and respects operator locks", async ({ page }) => {
+previewTest("Console applies reviewed permissions immediately and respects operator locks", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
   await page.goto(consoleOrigin + "/applications/journal?preview=workspace&tab=settings")
   const dialog = page.getByRole("dialog")
@@ -1163,7 +1152,7 @@ test("Console applies reviewed permissions immediately and respects operator loc
   await expect(page.getByRole("link", { name: "library.example.com" })).toHaveCount(0)
 })
 
-test("Console reviews the recipient and revokes a share after its last opening", async ({ page }) => {
+previewTest("Console reviews the recipient and revokes a share after its last opening", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/shares?preview=workspace")
   await page.getByRole("link", { name: "Project notes" }).click()
 
@@ -1184,7 +1173,7 @@ test("Console reviews the recipient and revokes a share after its last opening",
   await expect(review.getByRole("button", { name: "Revoke share" })).toHaveCount(0)
 })
 
-test("Console reviews guest access, checks the recipient and reduces an active grant", async ({ page }) => {
+previewTest("Console reviews guest access, checks the recipient and reduces an active grant", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
   const dialog = page.getByRole("dialog")
   await page.goto(consoleOrigin + "/applications/journal?preview=workspace&tab=settings")
@@ -1228,7 +1217,7 @@ test("Console reviews guest access, checks the recipient and reduces an active g
   await expect(editor).toHaveCount(0)
 })
 
-test("automations validate without executing and pause the saved revision", async ({ page }) => {
+previewTest("automations validate without executing and pause the saved revision", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/automations?preview=workspace")
   await page.getByRole("button", { name: "New automation" }).click()
   const trigger = page.getByRole("combobox", { name: "Trigger" })
@@ -1424,112 +1413,113 @@ test("Console repairs the exact blocked restore even when the app inventory is m
   expect(requests).toEqual([{ ...target, action: "repairRestore", confirm: "tide" }])
 })
 
-test("host settings review and restore distinguish live changes and server restarts", async ({ page, baseURL }) => {
-  const origin = baseURL ?? origins.api.replace("api.", "console.")
+previewTest(
+  "host settings review and restore distinguish live changes and server restarts",
+  async ({ page, baseURL }) => {
+    const origin = baseURL ?? origins.api.replace("api.", "console.")
 
-  await page.goto(origin + "/settings?preview=workspace")
-  const refresh = page.getByRole("spinbutton", { name: /Host refresh interval/ })
-  await refresh.fill("75")
-  await page.getByRole("button", { name: "Review changes" }).press("Enter")
-  const dialog = page.getByRole("dialog")
-  await expect(dialog).toContainText("No restart needed")
-  await dialog.getByRole("button", { name: "Apply changes" }).click()
-  await expect(page.getByText("Preview revision 1")).toBeVisible()
-  const mcp = page.getByRole("spinbutton", { name: /MCP requests/ })
-  await mcp.fill("240")
-  await page.getByRole("button", { name: "Review changes" }).click()
-  await expect(dialog).toContainText("The server will restart")
-  await dialog.getByRole("button", { name: "Approve restart and apply" }).press("Enter")
-  await page.getByText("Revision history", { exact: true }).click()
-  await page.getByRole("button", { name: "Restore revision 1" }).click()
-  await dialog.getByRole("button", { name: "Approve restart and apply" }).click()
-  await expect(page.getByText("Preview revision 3")).toBeVisible()
-  await expect(mcp).toHaveValue("120")
-  await expect(refresh).toHaveValue("75")
+    await page.goto(origin + "/settings?preview=workspace")
+    const refresh = page.getByRole("spinbutton", { name: /Host refresh interval/ })
+    await refresh.fill("75")
+    await page.getByRole("button", { name: "Review changes" }).press("Enter")
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toContainText("No restart needed")
+    await dialog.getByRole("button", { name: "Apply changes" }).click()
+    await expect(page.getByText("Preview revision 1")).toBeVisible()
+    const mcp = page.getByRole("spinbutton", { name: /MCP requests/ })
+    await mcp.fill("240")
+    await page.getByRole("button", { name: "Review changes" }).click()
+    await expect(dialog).toContainText("The server will restart")
+    await dialog.getByRole("button", { name: "Approve restart and apply" }).press("Enter")
+    await page.getByText("Revision history", { exact: true }).click()
+    await page.getByRole("button", { name: "Restore revision 1" }).click()
+    await dialog.getByRole("button", { name: "Approve restart and apply" }).click()
+    await expect(page.getByText("Preview revision 3")).toBeVisible()
+    await expect(mcp).toHaveValue("120")
+    await expect(refresh).toHaveValue("75")
 
-  await page.getByRole("link", { name: "Manage domains" }).click()
-  await page.getByRole("button", { name: "Change domain" }).click()
-  await page.getByPlaceholder("example.com").fill("house.example.org")
-  await page.getByLabel("DNS target", { exact: true }).fill("192.0.2.8")
-  await page.getByRole("button", { name: "Review addresses" }).click()
+    await page.getByRole("link", { name: "Manage domains" }).click()
+    await page.getByRole("button", { name: "Change domain" }).click()
+    await page.getByPlaceholder("example.com").fill("house.example.org")
+    await page.getByLabel("DNS target", { exact: true }).fill("192.0.2.8")
+    await page.getByRole("button", { name: "Review addresses" }).click()
 
-  await expect(page.getByRole("row").filter({ hasText: "drive.house.example.org" })).toContainText("192.0.2.8")
+    await expect(page.getByRole("row").filter({ hasText: "drive.house.example.org" })).toContainText("192.0.2.8")
 
-  await page.getByRole("button", { name: "Start verification" }).click()
-  await page.getByRole("button", { name: "Check again" }).click()
-  await page.getByRole("button", { name: "Check again" }).click()
-  await page.getByRole("button", { name: "Open new Home" }).click()
-  await page.getByRole("button", { name: "Confirm new address" }).click()
+    await page.getByRole("button", { name: "Start verification" }).click()
+    await page.getByRole("button", { name: "Check again" }).click()
+    await page.getByRole("button", { name: "Check again" }).click()
+    await page.getByRole("button", { name: "Open new Home" }).click()
+    await page.getByRole("button", { name: "Confirm new address" }).click()
 
-  await expect(page.getByRole("button", { name: "Copy console.house.example.org" })).toBeVisible()
-  expect(new URL(page.url()).origin).toBe(origin)
+    await expect(page.getByRole("button", { name: "Copy console.house.example.org" })).toBeVisible()
+    expect(new URL(page.url()).origin).toBe(origin)
 
-  await page.goto(origin + "/settings?preview=partial&area=domains")
+    await page.goto(origin + "/settings?preview=partial&area=domains")
 
-  await expect(page.getByRole("button", { name: "Copy console.example.com" })).toBeVisible()
-  await expect(page.getByRole("button", { name: "Change domain" })).toHaveCount(0)
-})
-
-test("Console saves reviewed tool calls and pauses a workflow without live requests", async ({ page, baseURL }) => {
-  const origin = baseURL ?? origins.api.replace("api.", "console.")
-  const live: Array<string> = []
-  page.on("request", (request) => {
-    if (request.url().includes("/system/") && request.resourceType() === "fetch") live.push(request.url())
-  })
-  await page.goto(origin + "/executions?preview")
-  await page.getByRole("button", { name: "New workflow" }).click()
-  const dialog = page.getByRole("dialog", { name: "Save workflow" })
-  await dialog.getByLabel("Workflow name").fill("Inbox review")
-  await dialog.getByRole("combobox", { name: "Add a step" }).click()
-  await page.getByRole("option").first().click()
-  await expect(dialog).toContainText("is:unread")
-  const save = dialog.getByRole("button", { name: "Save workflow" })
-  await expect(save).toBeDisabled()
-  await dialog.getByRole("checkbox").click()
-  await save.click()
-  await expect(dialog).toHaveCount(0)
-  await page.getByText("Inbox review", { exact: true }).click()
-  await page.getByRole("button", { name: "Run now" }).click()
-  await expect(page.locator("details").filter({ hasText: "Inbox review" })).toContainText("Completed")
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole("button", { name: "Pause", exact: true }).click()
-  await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible()
-  await page.goto(origin + "/integrations?preview")
-  await page.getByText("Tool releases", { exact: false }).first().click()
-  const field = page.getByLabel("Signed release (JSON)")
-  const host = "https://api.github.com"
-  const descriptor = JSON.stringify({
-    id: "notes",
-    profile: "tools",
-    version: 1,
-    format: "openapi",
-    host,
-    document: {
-      openapi: "3.1.0",
-      servers: [{ url: host }],
-      paths: { "/issues": { get: { operationId: "listIssues" } } }
-    },
-    tools: [{ name: "issues", from: "listIssues", operation: "github.issues.list" }]
-  })
-  const { publicKey, privateKey } = generateKeyPairSync("ed25519")
-  const signed = {
-    descriptor,
-    publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
-    signature: sign(null, Buffer.from("envoyos.app.v1\0" + descriptor), privateKey).toString("base64url")
+    await expect(page.getByRole("button", { name: "Copy console.example.com" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Change domain" })).toHaveCount(0)
   }
-  const stage = page.getByRole("button", { name: "Import for review" })
-  await field.fill(JSON.stringify({ ...signed, descriptor: descriptor + " " }))
-  await stage.click()
-  await expect(page.getByRole("alert").filter({ hasText: /signature/ })).toBeVisible()
-  await field.fill(JSON.stringify(signed))
-  await stage.click()
-  const release = page.locator("article").filter({ hasText: "notes v1" })
-  await release.getByRole("button", { name: "Activate release" }).click()
-  await expect(release).toContainText("Active")
-  expect(live).toEqual([])
-})
+)
 
-test("Console reviews a signed account request against a saved account", async ({ page, baseURL }) => {
+previewTest(
+  "Console saves reviewed tool calls and pauses a workflow without live requests",
+  async ({ page, baseURL }) => {
+    const origin = baseURL ?? origins.api.replace("api.", "console.")
+    await page.goto(origin + "/executions?preview")
+    await page.getByRole("button", { name: "New workflow" }).click()
+    const dialog = page.getByRole("dialog", { name: "Save workflow" })
+    await dialog.getByLabel("Workflow name").fill("Inbox review")
+    await dialog.getByRole("combobox", { name: "Add a step" }).click()
+    await page.getByRole("option").first().click()
+    await expect(dialog).toContainText("is:unread")
+    const save = dialog.getByRole("button", { name: "Save workflow" })
+    await expect(save).toBeDisabled()
+    await dialog.getByRole("checkbox").click()
+    await save.click()
+    await expect(dialog).toHaveCount(0)
+    await page.getByText("Inbox review", { exact: true }).click()
+    await page.getByRole("button", { name: "Run now" }).click()
+    await expect(page.locator("details").filter({ hasText: "Inbox review" })).toContainText("Completed")
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole("button", { name: "Pause", exact: true }).click()
+    await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible()
+    await page.goto(origin + "/integrations?preview")
+    await page.getByText("Tool releases", { exact: false }).first().click()
+    const field = page.getByLabel("Signed release (JSON)")
+    const host = "https://api.github.com"
+    const descriptor = JSON.stringify({
+      id: "notes",
+      profile: "tools",
+      version: 1,
+      format: "openapi",
+      host,
+      document: {
+        openapi: "3.1.0",
+        servers: [{ url: host }],
+        paths: { "/issues": { get: { operationId: "listIssues" } } }
+      },
+      tools: [{ name: "issues", from: "listIssues", operation: "github.issues.list" }]
+    })
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519")
+    const signed = {
+      descriptor,
+      publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
+      signature: sign(null, Buffer.from("envoyos.app.v1\0" + descriptor), privateKey).toString("base64url")
+    }
+    const stage = page.getByRole("button", { name: "Import for review" })
+    await field.fill(JSON.stringify({ ...signed, descriptor: descriptor + " " }))
+    await stage.click()
+    await expect(page.getByRole("alert").filter({ hasText: /signature/ })).toBeVisible()
+    await field.fill(JSON.stringify(signed))
+    await stage.click()
+    const release = page.locator("article").filter({ hasText: "notes v1" })
+    await release.getByRole("button", { name: "Activate release" }).click()
+    await expect(release).toContainText("Active")
+  }
+)
+
+previewTest("Console reviews a signed account request against a saved account", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
   await page.goto(origin + "/applications/journal?preview#setup=cbd25218-28e0-496d-9ba2-f532a8afc123")
   await page.getByRole("button", { name: "Review request" }).click()
@@ -1545,26 +1535,12 @@ test("Console reviews a signed account request against a saved account", async (
   await expect(page.getByRole("button", { name: "Unlink" })).toBeVisible()
 })
 
-test("Console connects imported OAuth accounts without contacting the provider", async ({ page, baseURL }) => {
-  const live: Array<string> = []
-  page.on("request", (r) => {
-    if (r.url().includes("library.example.com") || r.url().includes("/system/") && r.resourceType() === "fetch") {
-      live.push(r.url())
-    }
-  })
+previewTest("Console connects imported OAuth accounts without contacting the provider", async ({ page, baseURL }) => {
   await apiOAuthJourney(page, baseURL ?? origins.api.replace("api.", "console."), true)
-  expect(live).toEqual([])
 })
 
-test("Console imports OpenAPI and rehearses scoped reads and writes locally", async ({ page, baseURL }) => {
+previewTest("Console imports OpenAPI and rehearses scoped reads and writes locally", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
-  const live: Array<string> = []
-  page.on("request", (request) => {
-    if (
-      request.url().includes("library.example.com") ||
-      request.url().includes("/system/") && request.resourceType() === "fetch"
-    ) live.push(request.url())
-  })
   await toolsJourney(page, origin, true)
   const back = page.getByRole("button", { name: "Back", exact: true })
   await back.click()
@@ -1591,5 +1567,4 @@ test("Console imports OpenAPI and rehearses scoped reads and writes locally", as
   await back.click()
   await expect(flow.locator("summary")).toContainText("Completed")
   await expect(flow.locator("code")).toHaveCount(2)
-  expect(live).toEqual([])
 })

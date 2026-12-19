@@ -15,3 +15,7 @@ Run `pnpm test:browser` at the repository root against a [disposable development
 Keep checks that need a browser here. For endpoint decoding or response policy alone, use the [server suites](../server/test/README.md).
 
 The [UI kit checks](specs/UiKit.spec.ts) run independently with `pnpm test:browser UiKit.spec.ts`. Playwright starts a local catalog server on port 4167 for this suite.
+
+## Preview screens
+
+Write each test of a `?preview` screen with `previewTest` from [Isolation.ts](fixtures/Isolation.ts), not `test`. It blocks service workers, records every page in the test's context, popups included, and fails the test after its body if the preview sent a live request. Any fetch, XHR, EventSource, beacon, WebSocket or non-GET request counts as live, as does any request to another origin or a Core API path. Only GET and HEAD requests for the page's own static resources stay local. Requests that `page.route` answers still count. If a test needs another request, call `liveRequests.allow(url, reason)` and state why. Never add the request to the rule itself.

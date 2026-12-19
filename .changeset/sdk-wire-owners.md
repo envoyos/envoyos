@@ -20,3 +20,4 @@ Own each app-facing wire schema once in the SDK. These changes break SDK callers
 - `Branding` fields are exact optional: omit a field instead of setting it to `undefined`.
 - `Installation.Exchange` and `Jobs.Command` carry `protocol: 1`. `Reply` adds `Unsupported`, which the host sends for another protocol version. New `Installation.protocol`, `Protocol` and `Unsupported`.
 - The `effect` peer range of `@envoyos/sdk` and `@envoyos/testing` is now `>=4.2.1 <4.3.0`.
+- `Client.bootstrap` takes the early request as an `Effect` of `Response | null` instead of a `Promise`, fetches the URL itself when it yields `null`, and needs an `HttpClient`. It fails with the `Errors` classes instead of plain objects. A body that does not decode is `StaleRelease`, not `Unavailable`. `RateLimited` carries `retryAfter` in seconds instead of `retryAt`. The spans are `Client.session` and `Client.bootstrap`.

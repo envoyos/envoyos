@@ -9,8 +9,8 @@ import { origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { bootstrap, launchMark } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { Cause, Effect, Option, Predicate } from "effect"
-import { HttpClient, HttpClientError } from "effect/http"
+import { Cause, Clock, Effect, Option, Predicate } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useState } from "react"
 import { IdentityMark } from "./IdentityMark.tsx"
@@ -57,7 +57,22 @@ function launch(surface: Surface) {
     const pending = page.envoyosLaunch
     delete page.envoyosLaunch
 
-    const session = yield* bootstrap(SystemBootstrap, origin + "/system/bootstrap/" + surface, pending)
+    const session = yield* bootstrap(
+      SystemBootstrap,
+      origin + "/system/bootstrap/" + surface,
+      pending && Effect.promise(() => pending)
+    ).pipe(
+      Effect.provide(FetchHttpClient.layer),
+      // The retry button counts down to an absolute time, so it survives a re-render.
+      Effect.catchTag("RateLimited", ({ retryAfter }) =>
+        Effect.flatMap(Clock.currentTimeMillis, (now) =>
+          Effect.fail(
+            {
+              _tag: "RateLimited",
+              retryAt: retryAfter === undefined ? undefined : now + retryAfter * 1000
+            } as const
+          )))
+    )
     if (
       session.installation !== origin || (surface === "console" && session.actor.kind !== "owner") ||
       !session.grants.includes(surface)

@@ -158,14 +158,16 @@ it.effect("an independent app may omit its summary, but cannot launch with an ov
       display: { revision: 4, values: {} }
     } as const
     const open = (body: unknown) =>
-      bootstrap(schema, "https://notes.example.org/bootstrap", Promise.resolve(Response.json(body)))
+      bootstrap(schema, "https://notes.example.org/bootstrap", Effect.succeed(Response.json(body))).pipe(
+        Effect.provide(FetchHttpClient.layer)
+      )
 
     assert.deepStrictEqual(yield* open(session), session)
     const complete = { ...session, summary: { note: "Ready" } }
     assert.deepStrictEqual(yield* open(complete), complete)
     assert.strictEqual(
       (yield* Effect.flip(open({ ...session, summary: { note: "界".repeat(3000) } })))._tag,
-      "Unavailable"
+      "StaleRelease"
     )
     assert.strictEqual((yield* Effect.flip(open({ ...session, version: 2 })))._tag, "StaleRelease")
   }))

@@ -1273,6 +1273,9 @@ importers:
       '@envoyos/react-host':
         specifier: workspace:*
         version: link:../../packages/react-host
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/telemetry-browser':
         specifier: workspace:*
         version: link:../../packages/telemetry-browser
@@ -1312,6 +1315,9 @@ importers:
       '@envoyos/api':
         specifier: workspace:*
         version: link:../api
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@noble/hashes':
         specifier: 2.5.0
         version: 2.5.0

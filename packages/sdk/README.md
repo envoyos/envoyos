@@ -27,7 +27,7 @@ const generation = discover(app, "intelligence.use", "summary")
 
 Installed route middleware supplies `Discovery` from `@envoyos/sdk/Capability`. Use the testing layer for local examples. Keep editing available when generation is disabled, unconfigured, denied, expired, unavailable or over quota. Enforce grants on the server for each operation. See the [service matrix](../../docs/platform/application-services.md).
 
-Use `Client.session(baseUrl)` from `@envoyos/sdk/Client` with FetchHttpClient.layer and a trusted app API prefix. It sends cookies. Keep the returned CSRF proof in memory. The Session, Branding and Live modules define shared wire formats. Identifiers validates application and model names.
+Use `Client.session(baseUrl)` from `@envoyos/sdk/Client` with FetchHttpClient.layer and a trusted app API prefix. It sends cookies. Keep the returned CSRF proof in memory. The Session, Branding and Live modules define shared wire formats. Errors holds the typed HTTP failures every endpoint declares, each with its status. Identifiers validates application and model names.
 
 These contracts are experimental. The workspace tests local archives before publication.
 

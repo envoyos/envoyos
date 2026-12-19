@@ -8,6 +8,19 @@ import { Context, Effect, Layer, Schema, Stream } from "effect"
 import { modelName } from "./Identifiers.ts"
 
 /**
+ * The budget that blocked a call. `resetsAt` is in Unix milliseconds.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Constraint = Schema.Struct({
+  id: Schema.String,
+  kind: Schema.String,
+  period: Schema.String,
+  resetsAt: Schema.Int
+})
+
+/**
  * Safe failure categories. An uncertain operation may already have incurred a charge. `charge` is `uncharged` when the
  * attempt cost nothing, `settled` when it was charged at reported usage and `unresolved` while the charge awaits
  * owner review.
@@ -18,9 +31,7 @@ import { modelName } from "./Identifiers.ts"
 export class ServiceError extends Schema.TaggedError<ServiceError>()("ServiceError", {
   charge: Schema.optionalKey(Schema.Literals(["uncharged", "settled", "unresolved"])),
   receipt: Schema.optionalKey(Schema.String),
-  constraint: Schema.optionalKey(
-    Schema.Struct({ id: Schema.String, kind: Schema.String, period: Schema.String, resetsAt: Schema.Int })
-  ),
+  constraint: Schema.optionalKey(Constraint),
   reason: Schema.Literals([
     "Invalid",
     "Denied",

@@ -1,9 +1,10 @@
 /**
- * Common HTTP identifiers and failure responses.
+ * Common HTTP identifiers, failure responses and error lists.
  *
  * @stability unstable
  * @since 0.0.1
  */
+import { Conflict, Invalid, Missing, PayloadTooLarge, RateLimited, Unavailable } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 
 /**
@@ -104,3 +105,22 @@ export const workflowErrors = [
   conflict,
   unavailable
 ]
+
+/**
+ * Errors that ingress can answer on any endpoint before a handler runs.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const ingressErrors = [PayloadTooLarge, RateLimited, Unavailable] as const
+
+/**
+ * Errors a domain operation can raise on an authenticated endpoint. Security middleware declares its own errors, and a
+ * group adds extras such as `Reauthorize` or `Budget` beside this list.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const operationErrors = [...ingressErrors, Invalid, Missing, Conflict] as const

@@ -68,3 +68,11 @@ export const modelName = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za
  * @since 0.0.1
  */
 export const OperationId = Schema.String.check(Schema.isUUID())
+
+/**
+ * A UUID of any version, as the platform generates for database rows and connected accounts.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Uuid = Schema.String.check(Schema.isUUID())

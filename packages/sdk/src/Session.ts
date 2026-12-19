@@ -6,6 +6,29 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
+import { PayloadTooLarge, RateLimited, Unauthorized, Unavailable } from "./Errors.ts"
+
+/**
+ * The signed-in owner or guest. `fresh` is true while the owner's last verification is recent enough for sensitive
+ * actions.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Actor = Schema.Struct({
+  id: Schema.NonEmptyString,
+  kind: Schema.Literals(["owner", "guest"]),
+  fresh: Schema.Boolean
+})
+
+/**
+ * Decoded signed-in actor.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Actor = typeof Actor.Type
+
 /**
  * Keep the proof in the current browser session. Never put it in a URL or serialized page state.
  * @stability unstable
@@ -13,11 +36,7 @@ import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
  * @since 0.0.1
  */
 export const Session = Schema.Struct({
-  actor: Schema.Struct({
-    id: Schema.NonEmptyString,
-    kind: Schema.Literals(["owner", "guest"]),
-    fresh: Schema.Boolean
-  }),
+  actor: Actor,
   csrf: Schema.NonEmptyString
 })
 
@@ -29,8 +48,6 @@ export const Session = Schema.Struct({
  */
 export type Session = typeof Session.Type
 
-const requestId = { requestId: Schema.String }
-
 /**
  * Read the signed-in actor from the server that owns the current grant.
  * @stability unstable
@@ -39,12 +56,7 @@ const requestId = { requestId: Schema.String }
  */
 export const sessionEndpoint = HttpApiEndpoint.get("session", "/session", {
   success: Session,
-  error: [
-    Schema.TaggedStruct("Unauthorized", {}).annotate({ httpApiStatus: 401 }),
-    Schema.TaggedStruct("PayloadTooLarge", requestId).annotate({ httpApiStatus: 413 }),
-    Schema.TaggedStruct("RateLimited", requestId).annotate({ httpApiStatus: 429 }),
-    Schema.TaggedStruct("Unavailable", requestId).annotate({ httpApiStatus: 503 })
-  ]
+  error: [Unauthorized, PayloadTooLarge, RateLimited, Unavailable]
 }).annotate(OpenApi.Summary, "Read the current app session and CSRF proof")
 
 /**

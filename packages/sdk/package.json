@@ -40,6 +40,11 @@
       "types": "./dist/Client.d.ts",
       "default": "./dist/Client.js"
     },
+    "./Errors": {
+      "workspace-source": "./src/Errors.ts",
+      "types": "./dist/Errors.d.ts",
+      "default": "./dist/Errors.js"
+    },
     "./Identifiers": {
       "workspace-source": "./src/Identifiers.ts",
       "types": "./dist/Identifiers.d.ts",

@@ -43,7 +43,9 @@ function declaration(entry: Entry) {
         description,
         parameters,
         content: (values) =>
-          Effect.succeed(entry.item.template.replace(/\{\{([a-z][a-z0-9_]*)\}\}/g, (_, key: string) => values[key]))
+          Effect.succeed(
+            entry.item.template.replace(/\{\{([a-z][a-z0-9_]*)\}\}/g, (_, key: string) => values[key] ?? "")
+          )
       })
     }
   }

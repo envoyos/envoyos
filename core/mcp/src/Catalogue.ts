@@ -81,16 +81,13 @@ export const reports = Effect.gen(function*() {
     and(eq(syncs.owner, client.principal.owner), inArray(syncs.binding, entries.map((entry) => entry.binding)))
   )
 
-  return rows.filter((row) =>
-    row.updated !== null &&
-    entries.some((entry) =>
-      entry.binding === row.binding && entry.revision === row.revision && entry.operation === row.operation
+  return rows.flatMap((row) => {
+    const entry = entries.find((item) =>
+      item.binding === row.binding && item.revision === row.revision && item.operation === row.operation
     )
-  ).map((row) => ({
-    ...row,
-    app: entries.find((e) => e.binding === row.binding)!.app,
-    uri: "workspace://reports/" + row.id
-  }))
+
+    return row.updated !== null && entry ? [{ ...row, app: entry.app, uri: "workspace://reports/" + row.id }] : []
+  })
 })
 
 /**

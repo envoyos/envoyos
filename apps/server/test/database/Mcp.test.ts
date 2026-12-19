@@ -287,7 +287,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
               prompts: [{
                 name: "draft",
                 description: "Draft",
-                template: "Write about {{topic}}",
+                template: "Write about {{topic}}{{missing}}",
                 arguments: ["topic"]
               }],
               skills: [{
@@ -322,10 +322,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         assert.isEmpty(yield* client.listTools())
         assert.include(JSON.stringify(yield* client.readResource({ uri })), "Private guide")
         const [prompt] = yield* client.listPrompts()
-        assert.include(
-          JSON.stringify(yield* client.getPrompt({ prompt, arguments: { topic: "rivers" } })),
-          "Write about rivers"
-        )
+        // An undeclared placeholder renders as nothing.
+        const rendered = JSON.stringify(yield* client.getPrompt({ prompt, arguments: { topic: "rivers" } }))
+        assert.include(rendered, "Write about rivers")
+        assert.notInclude(rendered, "undefined")
         assert.lengthOf(yield* client.listSkills(), 1)
         assert.include(JSON.stringify(yield* client.readResource({ uri: skill + "references/info.md" })), "For review")
         yield* db.update(installations).set({ revision: 2 }).where(eq(installations.id, app))

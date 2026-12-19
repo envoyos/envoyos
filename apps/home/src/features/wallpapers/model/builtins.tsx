@@ -8,6 +8,7 @@ import { Effect } from "effect"
 import detailedCities from "../../../wallpapers/black-marble-hd.webp"
 import cities from "../../../wallpapers/black-marble.webp"
 import carriage from "../../../wallpapers/carriage.png"
+import reference from "../../../wallpapers/gargantua.png"
 import coast from "../../../wallpapers/kamakura.png"
 import valley from "../../../wallpapers/lauterbrunnen.png"
 import pasture from "../../../wallpapers/pasture.png"
@@ -49,7 +50,11 @@ const illustrations: Record<string, CanvasScene> = {
       "weather-hd.webp": detailedClouds
     }
   },
-  horizon: { renderer: "prepareGargantua", modules: ["gargantua.mjs", "accretion.mjs", "webgpu.mjs"], images: {} }
+  horizon: {
+    renderer: "prepareGargantua",
+    modules: ["gargantua.mjs", "accretion.mjs", "webgpu.mjs"],
+    images: { "gargantua.png": reference }
+  }
 }
 
 function canvasPage(scene: Wallpaper, { renderer, modules, images }: CanvasScene) {

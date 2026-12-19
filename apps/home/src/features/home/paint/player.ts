@@ -10,6 +10,7 @@ import cities from "../../../wallpapers/black-marble.webp"
 import carriage from "../../../wallpapers/carriage.png"
 // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
 import { prepareCrossing, quietCrossing } from "../../../wallpapers/crossing.mjs"
+import reference from "../../../wallpapers/gargantua.png"
 import coast from "../../../wallpapers/kamakura.png"
 import valley from "../../../wallpapers/lauterbrunnen.png"
 import pasture from "../../../wallpapers/pasture.png"
@@ -102,7 +103,9 @@ const initialize = Effect.fnUntraced(function*(id: string) {
       // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
       import("../../../wallpapers/gargantua.mjs")
     )
-    const render = prepareGargantua(canvas, device)
+    const image = yield* decode(reference)
+    const render = prepareGargantua(canvas, device, [image])
+    image.close()
 
     return (seconds: number) => render(seconds, disabled, options.fps)
   }

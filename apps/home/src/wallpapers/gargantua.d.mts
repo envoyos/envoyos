@@ -6,5 +6,6 @@
 /** @internal */
 export function prepareGargantua(
   canvas: OffscreenCanvas,
-  device: GPUDevice
+  device: GPUDevice,
+  images: ReadonlyArray<ImageBitmap>
 ): (seconds: number, disabled: ReadonlySet<string>, fps: number) => void

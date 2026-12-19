@@ -8,7 +8,7 @@ import * as THREE from "three"
 // oxlint-disable-next-line effect/no-js-extension-imports -- The portable package imports browser modules.
 import { sky } from "./accretion.mjs"
 // oxlint-disable-next-line effect/no-js-extension-imports -- The portable package imports browser modules.
-import { resolution } from "./webgpu.mjs"
+import { resolution, upload } from "./webgpu.mjs"
 
 const samples = 1536
 const steps = 384
@@ -102,7 +102,7 @@ function texture(device, width, height, format, values) {
 }
 
 /** @internal */
-export function prepareGargantua(canvas, device) {
+export function prepareGargantua(canvas, device, [reference]) {
   const context = canvas.getContext("webgpu")
   const format = navigator.gpu.getPreferredCanvasFormat()
   context.configure({ device, format, alphaMode: "opaque" })
@@ -150,7 +150,8 @@ export function prepareGargantua(canvas, device) {
           addressModeU: "repeat",
           addressModeV: "repeat"
         })
-      }
+      },
+      { binding: 5, resource: upload(device, reference) }
     ]
   })
   const adjust = resolution(canvas, device.limits.maxTextureDimension2D)

@@ -62,6 +62,15 @@ function Controls() {
       {["First", "Second"].map((label) => (
         <DataTable key={label} label={label} data={INVOICES} columns={COLUMNS} getRowId={getRowId} pageSize={2} />
       ))}
+      <DataTable
+        label="Bulk"
+        data={INVOICES}
+        columns={COLUMNS}
+        getRowId={getRowId}
+        pageSize={2}
+        selectable
+        bulkActions={(rows) => <output aria-label="Bulk rows">{rows.map((row) => row.id).join(",")}</output>}
+      />
     </main>
   )
 }

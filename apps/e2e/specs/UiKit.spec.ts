@@ -120,3 +120,27 @@ test("a range slider names its thumbs Start and End by default", async ({ page }
   await expect(page.getByRole("slider", { name: "Start" })).toHaveValue("20")
   await expect(page.getByRole("slider", { name: "End" })).toHaveValue("80")
 })
+
+test("bulk actions receive only the selected rows the search shows", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+  const bulk = page.getByRole("region", { name: "Bulk" })
+  const rows = bulk.getByRole("checkbox", { name: "Select row" })
+
+  await rows.nth(0).click()
+  await rows.nth(1).click()
+  await bulk.getByRole("searchbox").fill("INV-1042")
+  await expect(bulk.locator("tbody tr")).toHaveCount(1)
+
+  await expect(bulk.getByText("1 selected", { exact: true }).first()).toBeVisible()
+  await expect(bulk.getByLabel("Bulk rows")).toHaveText("INV-1042")
+})
+
+test("select all on a paginated table selects only the rows on its page", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+  const bulk = page.getByRole("region", { name: "Bulk" })
+
+  await bulk.getByRole("checkbox", { name: /^Select all rows/ }).click()
+
+  await expect(bulk.getByText("2 selected", { exact: true }).first()).toBeVisible()
+  await expect(bulk.getByLabel("Bulk rows")).toHaveText("INV-1042,INV-1041")
+})

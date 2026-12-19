@@ -116,18 +116,21 @@ export function Highlight({ text }: { readonly text: string }) {
 
 type AnyHeader<TData extends RowData> = Header<DataTableFeatures, TData, unknown>
 
+// Acts on the current page only, so the owner never selects rows they have not seen. A virtual table's
+// page is every filtered row.
 function SelectAll<TData extends RowData>({
   table
 }: HeaderContext<DataTableFeatures, TData, unknown>) {
-  const all = table.getIsAllRowsSelected()
-  const some = table.getIsSomeRowsSelected()
+  const all = table.getIsAllPageRowsSelected()
+  const some = table.getIsSomePageRowsSelected()
+  const paginated = table.getPageCount() > 1
   const toggle = useCallback(
-    (checked: boolean | "indeterminate") => table.toggleAllRowsSelected(checked === true),
+    (checked: boolean | "indeterminate") => table.toggleAllPageRowsSelected(checked === true),
     [table]
   )
   return (
     <Checkbox
-      aria-label="Select all rows"
+      aria-label={paginated ? "Select all rows on this page" : "Select all rows"}
       checked={all ? true : some ? "indeterminate" : false}
       onCheckedChange={toggle}
     />
@@ -272,7 +275,7 @@ export type DataTableProps<TData extends RowData> = {
   readonly searchable?: boolean
   /** Adds a checkbox column and the bulk-action bar. */
   readonly selectable?: boolean
-  /** Renders in the floating bar while rows are selected. */
+  /** Renders in the floating bar while rows are selected. Receives only the selected rows the search shows. */
   readonly bulkActions?: (rows: ReadonlyArray<DataTableRow<TData>>) => ReactNode
   /** Virtualize every row in a scroller this tall instead of paginating. */
   readonly virtualHeight?: number
@@ -378,7 +381,8 @@ export function DataTable<TData extends RowData>({
 
   const visibleRows = table.getRowModel().rows
   const filteredCount = table.getFilteredRowModel().rows.length
-  const selected = table.getSelectedRowModel().rows
+  // Rows the search hides stay selected but drop out of the count and the bulk actions.
+  const selected = table.getFilteredSelectedRowModel().rows
 
   // A wide window can still contain a narrow table inside a dialog or inspector.
   const [compact, setCompact] = useState(false)

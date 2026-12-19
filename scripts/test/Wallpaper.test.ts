@@ -17,6 +17,17 @@ it("validates package paths, budgets, control defaults and referenced files befo
   const files = { "index.html": encode(""), "day.png": encode("") }
   const info = unpack(pack(files, "Sky"), "Sky").manifest
 
+  const track = { label: "Train", entry: "train.wav", at: 1, repeat: 32, loop: false, volume: .5 }
+  const assets = { ...files, "train.wav": encode("sound") }
+  const archive = encodePackage({ ...info, soundtrack: [track] }, assets)
+
+  assert.deepStrictEqual(unpack(archive, "Sky").manifest.soundtrack, [track])
+  assert.throws(() => encodePackage({ ...info, soundtrack: [track] }, files), /train.wav/)
+  for (const patch of [{ loop: true }, { at: -1 }, { repeat: 0 }, { volume: 2 }, { entry: "day.png" }]) {
+    assert.throws(() => encodePackage({ ...info, soundtrack: [{ ...track, ...patch }] }, assets))
+  }
+  assert.throws(() => encodePackage({ ...info, soundtrack: Array.from({ length: 13 }, () => track) }, assets))
+
   assert.throws(() => pack({ ...files, "../secret": encode("") }, "Sky"), /relative/)
   assert.throws(
     () => pack(Object.fromEntries(Array.from({ length: 257 }, (_, i) => [String(i), encode("")])), "Sky"),

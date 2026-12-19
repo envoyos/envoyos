@@ -8,6 +8,29 @@ import * as Schema from "effect/Schema"
 const label = Schema.NonEmptyString.check(Schema.isMaxLength(96), Schema.isPattern(/\S/))
 const key = Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/))
 const color = Schema.String.check(Schema.isPattern(/^#[\da-fA-F]{6}$/))
+const track = Schema.Struct({
+  label,
+  entry: Schema.NonEmptyString,
+  volume: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+  at: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 86400 })),
+  repeat: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 0.25, maximum: 86400 }))),
+  loop: Schema.Boolean
+})
+
+/**
+ * A local audio track. Start and repeat times are measured in wallpaper seconds.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Track = typeof track.Type
+
+/** @internal */
+export const maxTracks = 12
+
+/** @internal */
+export const audioPath = /\.(?:mp3|wav|ogg|m4a|aac|opus)$/i
+
 const control = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("slider"),
@@ -49,6 +72,7 @@ export const Manifest = Schema.Struct({
   preview: Schema.optionalKey(Schema.NonEmptyString),
   poster: Schema.optionalKey(Schema.NonEmptyString),
   dark: Schema.optionalKey(Schema.NonEmptyString),
+  soundtrack: Schema.optionalKey(Schema.Array(track).check(Schema.isMaxLength(maxTracks))),
   schedule: Schema.optionalKey(
     Schema.Array(Schema.Struct({
       at: Schema.String.check(Schema.isPattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/)),
@@ -108,6 +132,11 @@ export function validateManifest(value: unknown, paths: ReadonlySet<string>): Ma
       requireFile(frame.entry, imagePath)
     }
   } else if (manifest.dark || manifest.schedule) throw new Error("Only dynamic wallpapers can schedule images.")
+
+  for (const sound of manifest.soundtrack ?? []) {
+    requireFile(sound.entry, audioPath)
+    if (sound.loop && sound.repeat !== undefined) throw new Error("Choose loop or repeat for " + sound.label)
+  }
 
   if (manifest.settings && manifest.type !== "web") throw new Error("Custom controls require a web wallpaper.")
 

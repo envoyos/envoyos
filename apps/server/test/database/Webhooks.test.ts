@@ -10,10 +10,10 @@ import * as Connections from "@envoyos/integrations/Connections"
 import { connections } from "@envoyos/integrations/Schema"
 import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { deliver, enqueue } from "@envoyos/integrations/webhooks/Outgoing"
-import { deliveries as outgoing } from "@envoyos/integrations/webhooks/Schema"
+import { deliveries as outgoing, endpoints as hooks } from "@envoyos/integrations/webhooks/Schema"
 import type { Dispatch, Response } from "@envoyos/integrations/webhooks/Transport"
 import { and, eq } from "drizzle-orm"
-import { ByteSize, Clock, ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
+import { ByteSize, Clock, ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Redacted } from "effect"
 import { HttpBody, HttpClient, HttpIncomingMessage, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
@@ -389,6 +389,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         }
 
         assert.strictEqual((yield* read(restarting)).state, "accepted")
+
+        // A worker that waits past its claim's lease puts the delivery back without counting a failure.
+        const delayed = yield* push()
+        const locked = yield* Deferred.make<void>()
+        const release = yield* Deferred.make<void>()
+        const holder = yield* Effect.forkChild(db.transaction((tx) =>
+          Effect.gen(function*() {
+            yield* tx.select().from(hooks).where(eq(hooks.id, endpoint.id)).for("update")
+            yield* Deferred.succeed(locked, undefined)
+            yield* Deferred.await(release)
+          })
+        ))
+
+        yield* Deferred.await(locked)
+
+        const sending = yield* Effect.forkChild(deliver(answer(202), ["alpha"]))
+
+        yield* TestClock.withLive(Effect.sleep("300 millis"))
+        yield* TestClock.adjust("16 seconds")
+        yield* Deferred.succeed(release, undefined)
+        yield* Fiber.join(holder)
+        yield* Fiber.join(sending)
+
+        assert.include(yield* read(delayed), { state: "retry", failures: 0, due: yield* Clock.currentTimeMillis })
       }).pipe(
         Effect.provide([runtime, secrets]),
         Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ WEBHOOK_DESTINATIONS: target })))

@@ -101,13 +101,15 @@ const prepare = Effect.fnUntraced(function*(job: Claim, apps: ReadonlyArray<stri
   const vault = yield* Credentials
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const now = yield* Clock.currentTimeMillis
-
     const [endpoint] = yield* tx.select().from(endpoints).where(
       and(eq(endpoints.id, job.endpoint), eq(endpoints.enabled, true), eq(endpoints.version, job.version))
     ).for("share")
 
-    if (!endpoint?.destination || !endpoint.app || now - job.started >= 15000) return
+    // Read the time after the lock, because waiting for it is how a claim goes stale.
+    const now = yield* Clock.currentTimeMillis
+
+    if (now - job.started >= 15000) return "Stale"
+    if (!endpoint?.destination || !endpoint.app) return
     if (endpoint.app !== "system" && !(yield* authorized(tx, endpoint.app, apps))) return
 
     const url = yield* destination(endpoint.destination)
@@ -177,6 +179,24 @@ function disposition(response: Response | undefined) {
   return response.status === 408 ? "unknown" : "failed"
 }
 
+const requeue = Effect.fnUntraced(function*(job: Claim) {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  const { id, generation } = job
+
+  yield* db.transaction((tx) => Effect.gen(function*() {
+    const changed = yield* tx.update(deliveries).set({ state: "retry", due: now }).where(
+      and(eq(deliveries.id, id), eq(deliveries.state, "sending"), eq(deliveries.generation, generation))
+    ).returning({ id: deliveries.id })
+
+    if (!changed.length) return
+
+    yield* tx.update(attempts).set({ outcome: "retry", reason: "Stale" }).where(
+      and(eq(attempts.delivery, id), eq(attempts.generation, generation))
+    )
+  }))
+})
+
 const complete = Effect.fnUntraced(function*(job: Claim, response: Response | undefined) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
@@ -228,6 +248,9 @@ export const deliver = Effect.fn("Webhooks.deliver")(
         VaultError: () => Effect.succeed(undefined),
         Unauthorized: () => Effect.succeed(undefined)
       }))
+
+      // Nothing was sent, so a stale claim is not a failed attempt.
+      if (request === "Stale") return yield* requeue(job)
 
       const result = request ? yield* transport(request) : undefined
 

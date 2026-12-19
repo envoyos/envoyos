@@ -1,22 +1,26 @@
 import { assert, layer } from "@effect/vitest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
+import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { passkeys } from "@envoyos/identity/passkeys/index"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { applyPassword, passwordSlots, provePassword } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { initializeSetup, reopenSetup } from "@envoyos/identity/passkeys/Setup"
-import { events } from "@envoyos/identity/Schema"
+import { events, families } from "@envoyos/identity/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema, Semaphore } from "effect"
+import { randomUUID } from "node:crypto"
 
+import { passkey } from "../fixtures/Assertions.ts"
 import { enrollment } from "../fixtures/Attestations.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { identityCommands } from "./IdentityCommands.ts"
 
 const challenge = Schema.decodeUnknownEffect(Schema.Struct({ result: Schema.Struct({ challenge: Schema.String }) }))
+const issued = Schema.decodeUnknownEffect(Schema.Struct({ challenge: Schema.String }))
 const origin = "https://os.localhost"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
@@ -105,8 +109,21 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
   }))
 })
 
+type Post = Effect.Success<ReturnType<typeof identityCommands>>
+
+// Sets up a new owner over HTTP and returns the password.
+const enrollOwner = Effect.fnUntraced(function*(post: Post) {
+  yield* (yield* Database).delete(owner)
+  const secret = Redacted.value(yield* issueBootstrap)
+  const password = opaqueToken()
+  const setup = { mode: "setup", username: "casey", password, workspaceName: "Studio", secret }
+
+  assert.strictEqual((yield* post("password", setup)).status, 200)
+  return password
+})
+
 // The hasher's 2 second slot wait runs on the server's clock, so this group uses live services.
-layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Password hashing", (it) => {
+layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Identity commands", (it) => {
   it.effect("signs in concurrent passwords and answers a saturated hasher without a denial", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
@@ -114,14 +131,8 @@ layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Pas
 
       yield* Effect.gen(function*() {
         const db = yield* Database
-        yield* db.delete(owner)
-        const secret = Redacted.value(yield* issueBootstrap)
-        const password = opaqueToken()
-        const setup = { mode: "setup", username: "casey", password, workspaceName: "Studio", secret }
-
+        const password = yield* enrollOwner(post)
         const denials = db.select().from(events).where(eq(events.decision, "deny"))
-
-        assert.strictEqual((yield* post("password", setup)).status, 200)
         const before = (yield* denials).length
 
         const logins = yield* Effect.all(
@@ -141,6 +152,47 @@ layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Pas
         assert.strictEqual(saturated.headers["retry-after"], "1")
         assert.deepStrictEqual(yield* saturated.json, { _tag: "Unavailable" })
         assert.lengthOf(yield* denials, before)
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("refuses a sign-in of the wrong account kind before issuing a session", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const post = yield* identityCommands()
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const password = yield* enrollOwner(post)
+        const guest = randomUUID()
+        const key = passkey(guest)
+        yield* db.insert(guests).values({ id: guest })
+        yield* db.insert(credentials).values(key.row)
+
+        const signIn = Effect.fnUntraced(function*(expect: string) {
+          const begun = yield* post("begin", { mode: "login", expect }).pipe(
+            Effect.flatMap((response) => response.json)
+          )
+          const { challenge } = yield* issued(begun)
+
+          return yield* post("finish", { ...key.assert(challenge, origin), expect })
+        })
+
+        const wrong = yield* signIn("owner")
+        assert.strictEqual(wrong.status, 401)
+        assert.isUndefined(wrong.headers["set-cookie"])
+        assert.lengthOf(yield* db.select().from(families).where(eq(families.subject, guest)), 0)
+        assert.lengthOf(
+          yield* db.select().from(events).where(and(eq(events.target, guest), eq(events.decision, "deny"))),
+          1
+        )
+
+        const right = yield* signIn("guest")
+        assert.strictEqual(right.status, 200)
+        assert.isDefined(right.headers["set-cookie"])
+
+        const owner = { mode: "login", username: "casey", password }
+        assert.strictEqual((yield* post("password", { ...owner, expect: "guest" })).status, 401)
+        assert.strictEqual((yield* post("password", { ...owner, expect: "owner" })).status, 200)
       }).pipe(Effect.provide(runtime))
     }))
 })

@@ -33,10 +33,16 @@ const Finish = Schema.Struct({
 
 const freshOwner = (call: Call, id: string) => call.actor?.kind === "owner" && call.actor.id === id && call.actor.fresh
 
-const begin = Effect.fnUntraced(function*(call: Call, input: unknown) {
+// A login ceremony reveals the account kind only when it finishes. The other ceremonies fix it when they begin.
+const enrolledKind = (mode: typeof Begin.fields.mode.Type): Actor["kind"] | undefined =>
+  mode === "login" ? undefined : mode === "guest" ? "guest" : "owner"
+
+const begin = Effect.fnUntraced(function*(call: Call, input: unknown, expect: Actor["kind"] | undefined) {
   const request = yield* Schema.decodeUnknownEffect(Begin)(input).pipe(Effect.catch(() => denied))
   const { mode } = request
   const proof = request.secret ? sha256Base64Url(request.secret) : null
+  const kind = enrolledKind(mode)
+  if (expect && kind && kind !== expect) return yield* denied
 
   const [installation] = yield* call.tx.select(installationFields).from(owner)
   if (!installation || installation.bootstrap !== null) return yield* denied
@@ -67,7 +73,8 @@ const finish = Effect.fnUntraced(
   function*(
     call: Call,
     input: unknown,
-    installation: Pick<typeof owner.$inferSelect, keyof typeof installationFields>
+    installation: Pick<typeof owner.$inferSelect, keyof typeof installationFields>,
+    expect: Actor["kind"] | undefined
   ) {
     const { challenge, credential } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(
       Effect.catch(() => denied)
@@ -80,10 +87,17 @@ const finish = Effect.fnUntraced(
 
     if (!pending || !Schema.is(Begin.fields.mode)(pending.mode)) return yield* denied
     const { mode, proof, subject } = pending
+    // Commit the spent challenge and the denial, but sign nobody in.
+    const refuse = Effect.fnUntraced(function*(actor: Actor) {
+      yield* audit({ ...call, actor }, "passkey." + mode, actor.id, "deny")
+      return { denied: true } as const
+    })
+
     if (mode === "login") {
       const id = yield* authenticate(call, challenge, credential)
       const kind = id === installation.id ? "owner" : "guest"
       if (kind === "guest" && !(yield* guestActive(call, id))) return yield* denied
+      if (expect && kind !== expect) return yield* refuse({ id, kind, fresh: true })
 
       const login: Actor = { id, kind, fresh: true }
       yield* audit({ ...call, actor: login }, "passkey.login", id)
@@ -92,9 +106,11 @@ const finish = Effect.fnUntraced(
 
     if (!subject || (mode !== "guest" && subject !== installation.id)) return yield* denied
     if (mode === "add" && !freshOwner(call, subject)) return yield* denied
+    const kind = enrolledKind(mode) ?? "owner"
+    if (expect && kind !== expect) return yield* refuse({ id: subject, kind, fresh: true })
 
     const key = yield* registration(call, challenge, credential)
-    const login: Actor = { id: subject, kind: mode === "guest" ? "guest" : "owner", fresh: true }
+    const login: Actor = { id: subject, kind, fresh: true }
     const enrolled = { ...call, actor: login }
 
     if (mode === "guest") {
@@ -123,22 +139,26 @@ const finish = Effect.fnUntraced(
 )
 
 /**
- * Handles enrollment, authentication and recovery within the current identity transaction.
+ * Handles enrollment, authentication and recovery within the current identity transaction. With `expect`, a finished
+ * ceremony for the other account kind spends its challenge, records a denial and returns `{ denied: true }` instead of
+ * a login, so the caller can commit and answer without a session.
  *
  * @stability unstable
  * @category running
  * @since 0.0.1
  */
-export const passkeys = Effect.fn("Passkeys.command")(function*(call: Call, op: string, input: unknown) {
-  if (op !== "codes" && call.origin === "https://workspace.localhost") return yield* denied
-  if (op === "begin") return yield* begin(call, input)
-  if (op !== "finish" && op !== "codes") return yield* denied
+export const passkeys = Effect.fn("Passkeys.command")(
+  function*(call: Call, op: string, input: unknown, expect?: Actor["kind"]) {
+    if (op !== "codes" && call.origin === "https://workspace.localhost") return yield* denied
+    if (op === "begin") return yield* begin(call, input, expect)
+    if (op !== "finish" && op !== "codes") return yield* denied
 
-  // Serialize enrollment and sign-in with recovery, including issuance of the new session.
-  const [installation] = yield* call.tx.select(installationFields).from(owner).for("update")
-  if (!installation || installation.bootstrap !== null) return yield* denied
-  if (op === "finish") return yield* finish(call, input, installation)
+    // Serialize enrollment and sign-in with recovery, including issuance of the new session.
+    const [installation] = yield* call.tx.select(installationFields).from(owner).for("update")
+    if (!installation || installation.bootstrap !== null) return yield* denied
+    if (op === "finish") return yield* finish(call, input, installation, expect)
 
-  if (!freshOwner(call, installation.id)) return yield* denied
-  return { result: { codes: yield* replaceCodes(call, installation.id) } }
-})
+    if (!freshOwner(call, installation.id)) return yield* denied
+    return { result: { codes: yield* replaceCodes(call, installation.id) } }
+  }
+)

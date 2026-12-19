@@ -127,14 +127,15 @@ export function bindAccount(
       ? field.value.trim()
       : ""
 
+    // The server refuses another account kind before it issues a session.
+    const expect = source.startsWith("verify-") ? "owner" : undefined
     const request = form ?
-      submitPassword(form, mode, secret) :
+      submitPassword(form, mode, secret, expect) :
       mode === "codes"
       ? post("codes", {})
-      : authenticate(mode, secret)
+      : authenticate(mode, secret, expect)
     const result = yield* request.pipe(Effect.flatMap(Schema.decodeUnknownEffect(enrollment)))
 
-    if (source.startsWith("verify-") && result.kind !== "owner") return yield* Effect.fail("Owner required")
     const pair = source === "verify-pairing" ? pendingPairing ?? pairing.value : undefined
     clear()
     if (pair !== undefined) {
@@ -305,8 +306,10 @@ export function bindAccount(
 
   const claim = Effect.gen(function*() {
     const invitation = field.value.trim()
-    const account = yield* authenticate("login", "").pipe(Effect.flatMap(Schema.decodeUnknownEffect(enrollment)))
-    if (account.kind !== "guest" || !account.id) return yield* Effect.fail("Guest required")
+    const account = yield* authenticate("login", "", "guest").pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(enrollment))
+    )
+    if (!account.id) return yield* Effect.fail("Guest required")
     renewOnReturn(true)
     yield* post("claim", { invitation })
     clear()

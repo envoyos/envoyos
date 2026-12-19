@@ -19,7 +19,7 @@ import * as Bindings from "@envoyos/integrations/Bindings"
 import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { sharing, suspendShares } from "@envoyos/sharing/Shares"
 import { eq } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -49,6 +49,7 @@ const admin = new Set([
   "passkey-remove"
 ])
 const reject = HttpServerResponse.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })
+const expectedKind = Schema.UndefinedOr(Schema.Literals(["owner", "guest"]))
 const busy = HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503, headers: { "retry-after": "1" } })
 
 /**
@@ -117,8 +118,12 @@ export const commands = (config: ServerConfig) =>
             return HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
           })
 
+          // Home names the account kind it wants so a wrong-kind sign-in never rotates the session.
+          const expect = Schema.decodeUnknownOption(expectedKind)(payload.expect)
+          if (Option.isNone(expect)) return reject
+
           // Hash before the transaction so a slow KDF never holds a pooled connection.
-          const proved = op === "password" ? yield* Effect.result(provePassword(payload)) : undefined
+          const proved = op === "password" ? yield* Effect.result(provePassword(payload, expect.value)) : undefined
           if (proved?._tag === "Failure") return yield* refuse(proved.failure)
 
           return yield* db.transaction((tx) => Effect.gen(function*() {
@@ -149,10 +154,12 @@ export const commands = (config: ServerConfig) =>
 
             if (op === "password" || op === "begin" || op === "finish" || op === "codes") {
               const result = op !== "password"
-                ? yield* passkeys(call, op, payload)
+                ? yield* passkeys(call, op, payload, expect.value)
                 : proved
                 ? yield* applyPassword(call, proved.success)
                 : yield* denied
+              if ("denied" in result) return reject
+
               const response = HttpServerResponse.jsonUnsafe(result.result, {
                 headers: { "cache-control": "no-store" }
               })

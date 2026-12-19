@@ -82,16 +82,18 @@ export interface PasswordProof {
 
 /**
  * Decodes the request, reads the owner without a transaction and derives the key, so no database connection waits on
- * the hash. Checks the setup window, the setup secret and the login password. Fails with `Unauthorized` when a check
- * fails and with `PasswordBusy` when no hashing slot frees up within 2 seconds.
+ * the hash. Checks the setup window, the setup secret and the login password. Only the owner has a password, so an
+ * `expect` of `guest` fails before hashing. Fails with `Unauthorized` when a check fails and with `PasswordBusy` when
+ * no hashing slot frees up within 2 seconds.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const provePassword = Effect.fnUntraced(function*(input: unknown) {
+export const provePassword = Effect.fnUntraced(function*(input: unknown, expect?: Actor["kind"]) {
   const request = yield* Schema.decodeUnknownEffect(Request)(input).pipe(Effect.catch(() => denied))
   const { mode, password } = request
+  if (expect === "guest") return yield* denied
   if (/[\uD800-\uDFFF]/u.test(password) || [...password].length < 12) return yield* denied
 
   const restore = mode === "restore"

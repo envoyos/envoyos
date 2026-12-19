@@ -55,6 +55,8 @@ Send JSON to `POST /identity/<operation>` from the Home origin. Send `{}` for li
 | `disable`                                   | Supply `guestId` to disable a guest across applications.                                              |
 | `shares`, `share-revoke`, `uploads`         | Inspect shares. Use the share ID to revoke access or read submitted text.                             |
 
+`password`, `begin` and `finish` accept `"expect": "owner"` or `"expect": "guest"`. A sign-in with the other account kind answers `401`, records a denial and sets no cookie. Home sends `owner` when it asks the owner to verify and `guest` when a guest claims an invitation.
+
 ### Pair a client
 
 For an execute-only credential, follow [worker pairing](../execution/workers.md). Approve workloads separately after pairing.

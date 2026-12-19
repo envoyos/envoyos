@@ -139,12 +139,19 @@ export function liveRoutes(apps: ReadonlyArray<LocalApp>) {
       ? "/identity/* /login /callback /storage/* /search"
       : ""
 
+    // Vite's preamble and hot reload run inline scripts, so only frame-ancestors is enforced here.
+    const signin = site === "home" ?
+      "\n  @signin path /auth /auth/\n  header @signin Content-Security-Policy-Report-Only \"{$CSP_AUTH}\"" :
+      ""
+
     return `${site === "home" ? "" : site + "."}os.localhost {
   tls internal
+  import security
   header Cache-Control no-store
   header Referrer-Policy no-referrer
   @document not path /frames/*
   header @document Content-Security-Policy "frame-ancestors 'none'"
+  header @document Content-Security-Policy-Report-Only "{$CSP_${site.toUpperCase()}}"${signin}
   @api path /public/* ${paths}
   handle @api {
     reverse_proxy {$API_UPSTREAM}
@@ -159,6 +166,7 @@ export function liveRoutes(apps: ReadonlyArray<LocalApp>) {
     routes.push(gateway(id + ".issuer.invalid", "private_ranges", "os.localhost:{$HTTPS_PORT}"))
     routes.push(`${slug}.os.localhost {
   tls internal
+  import security
   header Cache-Control no-store
   header Content-Security-Policy "frame-ancestors 'none'"
   @websocket header Sec-WebSocket-Protocol vite-hmr

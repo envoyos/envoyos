@@ -64,6 +64,9 @@
   }
 }
 
+# Generated sites define the security snippet, so import them before the sites that use it.
+import /etc/envoyos/{$DEV_SITES:sites.caddy}
+
 # Grafana uses the same webhook URL as the installed stack.
 http://server:8080 {
   reverse_proxy /system/telemetry/webhook {$API_UPSTREAM} {
@@ -74,12 +77,14 @@ http://server:8080 {
 
 api.os.localhost {
   tls internal
+  import security
   import compression
   reverse_proxy {$API_UPSTREAM}
 }
 
 mcp.os.localhost {
   tls internal
+  import security
   @mcp path /mcp /oauth/authorize /oauth/token /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
   reverse_proxy @mcp {$API_UPSTREAM}
 }
@@ -127,16 +132,3 @@ storage.os.localhost {
     respond 403
   }
 }
-
-(share-site) {
-  @services path /identity/* /login /callback /storage/* /search
-  handle @services {
-    reverse_proxy {$API_UPSTREAM}
-  }
-  header Referrer-Policy no-referrer
-  header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self' https://storage.os.localhost:{$HTTPS_PORT}; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
-  import share-assets
-  import static share
-}
-
-import /etc/envoyos/{$DEV_SITES:sites.caddy}

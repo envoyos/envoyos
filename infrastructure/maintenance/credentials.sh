@@ -13,10 +13,11 @@ case "$operation" in
     }
     if [ "$operation" = restore-browser-kit ]; then
       cat >/tmp/keys.tar
-      sh /maintenance/check-kit.sh /tmp/keys.tar
     else
       age -d -o /tmp/keys.tar /kit.age
     fi
+    # Both paths extract as root, so a swapped kit must not write links or paths outside the key volumes.
+    sh /maintenance/check-kit.sh /tmp/keys.tar
     test -d /restore-files && test -z "$(ls -A /restore-files)" || { echo "Recovery requires empty file storage." >&2; exit 1; }
     tar -xpf /tmp/keys.tar managed providers
     : >managed/recovered

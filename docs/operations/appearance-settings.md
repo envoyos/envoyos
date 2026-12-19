@@ -14,18 +14,18 @@ HOME_DEFAULT_WALLPAPER_MOTION=false
 
 Saved desktop preferences take precedence. Device settings can also reduce motion.
 
-| Variable                      | Default | Values                 |
-| ----------------------------- | ------- | ---------------------- |
-| HOME_DEFAULT_WALLPAPER        | alpine  | alpine, garden, orbit  |
-| HOME_DEFAULT_WALLPAPER_MODE   | fixed   | fixed, daily, adaptive |
-| HOME_DEFAULT_WALLPAPER_MOTION | true    | true, false            |
-| HOME_DEFAULT_DOCK_POSITION    | bottom  | bottom, left, right    |
-| HOME_DEFAULT_DOCK_AUTO_HIDE   | false   | true, false            |
-| HOME_DEFAULT_ICON_SIZE        | medium  | small, medium, large   |
-| HOME_DEFAULT_SHORTCUTS        | true    | true, false            |
-| HOME_DEFAULT_WIDGETS          | true    | true, false            |
+| Variable                      | Default | Values                         |
+| ----------------------------- | ------- | ------------------------------ |
+| HOME_DEFAULT_WALLPAPER        | alpine  | alpine, garden, orbit, horizon |
+| HOME_DEFAULT_WALLPAPER_MODE   | fixed   | fixed, daily, adaptive         |
+| HOME_DEFAULT_WALLPAPER_MOTION | true    | true, false                    |
+| HOME_DEFAULT_DOCK_POSITION    | bottom  | bottom, left, right            |
+| HOME_DEFAULT_DOCK_AUTO_HIDE   | false   | true, false                    |
+| HOME_DEFAULT_ICON_SIZE        | medium  | small, medium, large           |
+| HOME_DEFAULT_SHORTCUTS        | true    | true, false                    |
+| HOME_DEFAULT_WIDGETS          | true    | true, false                    |
 
-Daily mode rotates the bundled scenes by calendar day. Adaptive mode shows Far orbit in dark mode. See [installation](installation.md) for app names, artwork and sign-in branding.
+The `garden` setting selects Kyoto crossing. The `horizon` setting selects Event horizon. Daily mode rotates available wallpapers by calendar day. Adaptive mode uses Far orbit in dark mode until the owner chooses another wallpaper. See [installation](installation.md) for app names, artwork and sign-in branding.
 
 ### Wallpaper storage
 

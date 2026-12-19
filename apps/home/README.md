@@ -6,7 +6,7 @@ Home uses one TanStack Router app for the [desktop](src/features/home) at `/` an
 
 Double-click a shortcut or tap it on a phone. Right-click the wallpaper to add a folder or link. Drag shortcuts onto folders to group them. To create a shortcut in a folder, open that folder and choose **New shortcut**. If you delete the folder while editing, Home saves the shortcut on the desktop. Select a shortcut and press F2 to rename it or Alt and an arrow key to move it.
 
-Press Ctrl+K or Cmd+K to search apps and commands. Press Ctrl+, or Cmd+, to open Personalization. Choose a [wallpaper](WALLPAPERS.md), adjust the dock and select widgets. Uploaded icons and wallpapers stay in this browser. Home restores open panels when you reload the tab.
+Press Ctrl+K or Cmd+K to search apps and commands. Press Ctrl+, or Cmd+, to open Personalization. Choose a [wallpaper](WALLPAPERS.md), adjust the dock and select widgets. Uploaded icons stay in this browser. Owners can sync individual wallpapers from the library. Home restores open panels when you reload the tab.
 
 Sign in to sync shortcuts, folders, dock order, widgets and wallpaper choices across devices. Home keeps unsent edits in this browser until the server confirms them. Photos, icons and window sizes stay on this device, separate for each owner. With no session, edits stay on a separate desktop shared by anyone using this browser profile. Signing in opens your saved desktop without merging local changes.
 
@@ -16,7 +16,7 @@ Activity shows your inbox, approvals and recent runs. During temporary outages, 
 
 ## Personalize Home
 
-Open **Wallpaper** to select Alpine glow, Moss garden or Far orbit. Each scene remembers its speed, pause setting and enabled effects. You can also upload a photo for a still background. Motion stops when the tab is hidden or your device requests reduced motion. Daily rotates through the three scenes. Adaptive switches to Far orbit in dark mode.
+Open **Wallpaper** to select Alpine glow, Kyoto crossing, Far orbit or Event horizon. The [wallpaper library](WALLPAPERS.md) supports custom files, scenes, playlists, schedules and optional sound. For local previews, use `?preview=wallpapers`, `?preview=kyoto` or `?preview=horizon`.
 
 Select the clock in the desktop bar to open the calendar. Browse months, jump to today or press Escape to close it.
 

@@ -1,9 +1,54 @@
-# Home artwork
+# Home wallpapers
 
-Home includes three [illustrated scenes](src/features/home/scenes). The picker uses a small rendered frame of each scene.
+Open **Personalization → Wallpaper → Open wallpaper library**. Drop in a JPEG, PNG, WebP, AVIF, MP4, WebM, ZIP or `.envoywall` file. Select a thumbnail to preview it, then choose **Set wallpaper**. You can also [build a layered scene](SCENES.md) or [package an HTML animation](WEB-WALLPAPERS.md).
 
-- **Alpine glow** uses an AI-generated pixel landscape. SVG sprites animate the flock, chimney smoke, pine branches, lake highlights, jumping trout and cabin light. The sun sets behind the ridge and rises again over a 118-second cycle.
-- **Moss garden** is an original SVG illustration. Koi swim under a bridge as maple leaves fall across the pond. The waterfall, bamboo spout, ripples and light have separate controls.
-- **Far orbit** is an original SVG illustration. A moon passes in front of and behind the gas giant as the cloud bands turn. Ice particles orbit in the rings, meteors break apart and a survey craft crosses the valley toward the relay.
+Use **Rotation** for a playlist, shuffle or a schedule. Schedule times follow the device clock. Before the first time of day, the last slot from yesterday still applies. Daily rotates through available wallpapers. Adaptive uses your dark wallpaper when the theme is dark.
 
-Each scene uses a 1600 × 900 view box. Its entry in [the gallery](src/features/home/model/gallery.ts) sets the crop focus and lists the motion controls. Use seconds for animation durations and offsets. Give each moving element a resting pose for when its layer is disabled.
+## Built-in scenes
+
+- **Alpine glow** animates an illustrated mountain lake, cabin lights, smoke, birds and trout.
+- **Kyoto crossing** replaces Moss garden. A bell sounds before the barriers lower. A local train passes every three minutes at normal speed. The neighborhood ambience and birds continue between trains. Raise the Music slider for an optional instrumental loop.
+- **Far orbit** draws its stars, planets, rings, meteors and explorer from the original space illustration.
+- **Event horizon** preserves the supplied 1920 × 1080 image. Gas rotates faster near the black hole. Stars and moon glow move independently. Fill anchors the black hole near the upper right. Fit keeps the entire frame visible.
+
+Home paints the selected scene in a worker at up to 1920 × 1080 pixels by area. Choose 15, 30 or 60 FPS in the library. The desktop pauses behind the library, in hidden tabs, with reduced motion or in low power mode. Without worker canvas support, Alpine glow and Far orbit use their SVG versions. Kyoto crossing and Event horizon show stills.
+
+## Sound
+
+Turn on **Wallpaper sound** for the current tab. Reloading turns sound off. Music and effects play together on the desktop. They follow playback speed and pause with the wallpaper. The library preview stays silent. Videos play muted.
+
+Select a local wallpaper, choose **Add sound**, then **Save audio**. Duplicate built-ins or synced wallpapers first. Choose a start time in seconds and play once, loop continuously or repeat at an interval. A repeat restarts the track even if the previous play hasn't finished. The master volume and temporary mix stay in this tab. Saved tracks travel with the package.
+
+## Storage and sharing
+
+Imports stay in this browser until the owner enables **Sync across devices**. Turning sync off keeps a local copy on this device and removes the server copy. Deleting a synced wallpaper removes it from all synced devices. Preview sessions have no server access.
+
+**Duplicate** makes a local copy. **Export** saves a portable archive. **Share** uses the device share sheet where available. Check the contents before sharing. Packages can include personal images and sounds. Built-ins export as web wallpapers. Alpine glow and Far orbit use their SVG illustrations in the package. Each receiving device must allow scripts before playback.
+
+## Package format
+
+Use a ZIP with at most 256 files and 64 MiB each for the archive and its total unpacked contents. Use relative paths from the package root. A web ZIP can start with just `index.html`. Other packages need `wallpaper.json`. Supported types are `image`, `video`, `dynamic`, `scene` and `web`.
+
+This example changes images at local times. An optional `dark` image overrides the schedule in dark mode. Each file must be in the archive.
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "river",
+  "name": "River",
+  "author": "Ari",
+  "version": "1.0.0",
+  "type": "dynamic",
+  "entry": "morning.webp",
+  "schedule": [
+    { "at": "07:00", "entry": "morning.webp" },
+    { "at": "18:00", "entry": "night.webp" }
+  ],
+  "soundtrack": [
+    { "label": "Music", "entry": "music.mp3", "volume": 0.3, "at": 0, "loop": true },
+    { "label": "Birds", "entry": "birds.wav", "volume": 0.5, "at": 12, "loop": false, "repeat": 32 }
+  ]
+}
+```
+
+Any package can include up to 12 tracks. Home accepts MP3, WAV, OGG, M4A, AAC and Opus when the browser can decode them. Volume ranges from 0 to 1. Start times range from 0 to 86,400 seconds. Set `repeat` between 0.25 and 86,400 seconds only when `loop` is false.

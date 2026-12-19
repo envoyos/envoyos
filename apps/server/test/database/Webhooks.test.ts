@@ -11,8 +11,8 @@ import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { deliver, enqueue } from "@envoyos/integrations/webhooks/Outgoing"
 import type { Dispatch, Response } from "@envoyos/integrations/webhooks/Transport"
 import { and, eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
-import { HttpBody, HttpClient, HttpRouter } from "effect/http"
+import { ByteSize, Clock, ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
+import { HttpBody, HttpClient, HttpIncomingMessage, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { createHmac, randomBytes, randomUUID } from "node:crypto"
@@ -56,7 +56,11 @@ const { group, layer: routes } = webhookRoutes(["alpha"])
 const server = HttpRouter.serve(
   HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(Layer.provide(routes)),
   { disableListenLog: true, disableLogger: true }
-).pipe(Layer.provideMerge(NodeHttpServer.layerTest))
+).pipe(
+  // Ingress gives anonymous bodies a 64 KiB read limit; the route must answer 413 when a read passes it.
+  Layer.provide(Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(64 * 1024))),
+  Layer.provideMerge(NodeHttpServer.layerTest)
+)
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
   it.effect("commits one signed relay event per account and rejects changed bytes and disconnected senders", () =>

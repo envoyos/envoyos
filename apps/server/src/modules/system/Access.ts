@@ -9,13 +9,14 @@ import { type Actor, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { Effect } from "effect"
-import { HttpServerResponse } from "effect/http"
+import { HttpServerError, HttpServerResponse } from "effect/http"
 
 import { session } from "../identity/BrowserSession.ts"
 
 /**
  * Maps event, job and schedule failures to safe HTTP responses. Only an invalid session returns 401. A policy refusal
- * returns 403 so browser clients keep the session.
+ * returns 403 so browser clients keep the session. A body read past the limit Ingress set returns 413, which covers
+ * chunked requests that declared no length.
  *
  * @stability unstable
  * @category operations
@@ -24,6 +25,12 @@ import { session } from "../identity/BrowserSession.ts"
 export const failure = (error: unknown) => {
   const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
   if (error instanceof Unauthorized) return reject(401, "Unauthorized")
+  if (
+    HttpServerError.isHttpServerError(error) && error.reason._tag === "RequestParseError" &&
+    error.reason.reason === "BodyTooLarge"
+  ) {
+    return reject(413, "PayloadTooLarge")
+  }
   if (error instanceof EventError || error instanceof JobError || error instanceof ScheduleError) {
     if (error.reason === "Denied") return reject(403, "Forbidden")
     if (error.reason === "Missing") return reject(404, "Missing")

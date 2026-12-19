@@ -1,56 +1,55 @@
-# Local launch baseline, 16 December 2026
+# Local launch baseline, 19 December 2026
 
-[Reproduction and timing definitions](launch.md). Core checkout `bdf94d2`, Core image `c1b2ec38913b`, web `3a89c408cb99`, Tide beta.2 `988da82a6809`, Chromium 160.0.8195.19. The local Docker VM had 11 logical CPUs and 8.8 GiB. Projects shared the machine. The owner had one empty Tide account. Other workloads ran during parts of the samples.
+[Reproduction and timing definitions](launch.md). Platform revision `cb81eb7e`. Images: Core server `eb4436e64cf7`, web and gateway `21c387c399b0`, PostgreSQL `982950097fbc`, SeaweedFS `ac75168c58bd`, Tide beta.2 `988da82a6809` from the catalog. Chromium 160.0.8195.19. MacBook Pro (Mac15,6, Apple M3 Pro, 18 GiB) on macOS 27.2.1 with OrbStack, Docker 29.8.2, 11 logical CPUs and 8.8 GiB in the VM.
+
+The runs ran one after another on one machine with other desktop work open. The one-minute load average stayed between 2.5 and 5.4, or 0.23 to 0.49 per logical CPU. No launch row exceeded the 0.7 limit (maximum 0.61). The four runs took 42.5 minutes of wall time including setup and cleanup. Raw files stay under `research/scratchpad/perf/` on that machine.
 
 ## Launches
 
-Each series used the same scenario order and restarted Tide before each round. Each time includes the first verified action or the expected access refusal. All times are milliseconds. Use the variation between runs when judging later changes.
+Each run used 100 rounds with the scenario order shuffled per round, no Tide restarts and one unmeasured warm-up navigation per round. Times are milliseconds to the first verified action. Brackets are bootstrap 95% intervals. Every attempt passed: 1,000 rows per run with no size read failures.
 
-| Scenario  | Attempts per run | First p50 | First p95 | Repeat p50 | Repeat p95 |
-| --------- | ---------------- | --------- | --------- | ---------- | ---------- |
-| cold      | 30               | 453       | 969       | 465        | 961        |
-| warm      | 30               | 231       | 240       | 234        | 361        |
-| reload    | 30               | 314       | 421       | 320        | 913        |
-| home      | 30               | 270       | 297       | 274        | 359        |
-| warmhome  | 30               | 169       | 236       | 172        | 216        |
-| dock      | 30               | 479       | 980       | 476        | 1003       |
-| console   | 30               | 292       | 370       | 302        | 432        |
-| share     | 30               | 193       | 220       | 194        | 222        |
-| expired   | 30               | 123       | 135       | 124        | 138        |
-| signedout | 30               | 124       | 136       | 125        | 135        |
-| denied    | 30               | 151       | 211       | 149        | 201        |
-| delayed   | 30               | 2605      | 2623      | 2601       | 2624       |
-| mobile    | 30               | 3293      | 3374      | 3290       | 3352       |
-| burst     | 120              | 982       | 1547      | 993        | 1504       |
+| Scenario   | Attempts | p50  | p50 interval | p90  | p90 interval | p95  | Control p50 | Control p90 | Control p95 |
+| ---------- | -------- | ---- | ------------ | ---- | ------------ | ---- | ----------- | ----------- | ----------- |
+| cold       | 100      | 433  | 426–442      | 923  | 464–938      | 938  | 428         | 465         | 915         |
+| warm       | 100      | 309  | 305–314      | 413  | 401–416      | 416  | 305         | 408         | 415         |
+| home       | 100      | 236  | 231–243      | 258  | 253–269      | 269  | 235         | 267         | 275         |
+| homemobile | 100      | 1566 | 1563–1573    | 1598 | 1581–1614    | 1614 | 1570        | 1600        | 1605        |
+| console    | 100      | 320  | 316–323      | 364  | 345–375      | 375  | 319         | 362         | 369         |
+| share      | 100      | 204  | 197–208      | 229  | 227–234      | 234  | 199         | 228         | 230         |
+| burst      | 400      | 982  | 980–985      | 1012 | 1009–1019    | 1066 | 981         | 1013        | 1025        |
 
-Both runs passed all 510 checks each, including expected access refusals. Warm Home, warm Tide and cold Tide met the local desktop goals in both runs. Hard reload varied most, from 421 to 913 ms at p95. Warm Tide varied by 121 ms. Treat changes within that variation as inconclusive until more runs establish a tighter range. The uninstrumented control passed 90 checks with p95 of 202 ms for warm Home, 321 ms for warm Tide and 953 ms for cold Tide. It ran without process restarts, so it does not isolate instrumentation cost.
+The first columns come from `PERF_TIMING=1` (seed in `run.json`). The control columns ran the same command without the timing preload. The p50 values agree within their intervals, so the preload adds no measurable latency at this resolution. Cold Tide has a bimodal tail: its p90 interval spans 464 to 938 ms in both runs.
 
-## Where time went
+Cold opens transferred these same-origin scripts and styles (medians, measured after each scenario's action): Tide 135 assets and 794,550 bytes, Home 10 assets and 574,839 bytes, Console 102 assets and 796,276 bytes, Share 4 assets and 218,455 bytes. Console made 31 API requests up to and including opening Inbox. Home made 3.
 
-1. **Mobile delivery and startup.** An emulated cold phone spent a median 1,226 ms reaching first contentful paint and 2,928 ms reaching account content in the first series. In a separate desktop cache check, 30 cold loads transferred a median 2,270,113 bytes across 135 scripts and styles. A warm reopen reused 113 from cache and transferred 233,320 bytes. Check the initial module graph and compression before changing SQL.
-2. **Console waits for diagnostics.** Holding the errors endpoint for two seconds delayed the System health panel even though navigation was visible. With interception and no extra delay, the median Inbox action took 312 ms across 30 trials. Let each optional panel load independently.
-3. **Concurrent sessions.** Four cold browser contexts opened the same account together. A separate run with an unreachable export sink and object storage traffic reached 1,984 ms p95 across 120 concurrent launches. All 240 attempts across its five scenarios passed. Its combined workload cannot isolate the cost of export failures.
-4. **Idle worker traffic.** Nine more idle workers added 63,665 PostgreSQL calls over ten minutes. Tide's application database stayed at 409 calls. Investigate Core's worker claim and installation checks before increasing application pool sizes.
+## Bundle budget
 
-### One cold launch
+`pnpm build` now counts the landing route closure, not only the entry chunk. Compressed bytes of HTML, JS and CSS:
 
-In the first series, round two, the desktop browser got document headers around 11 ms and started the session request at 80 ms. First paint arrived at 109 ms. Preferences started at 131 ms. The account overview began at 148 ms and took 114 ms to reach headers. The gateway measured 112 ms upstream. Tide accounted for 31 ms including 9 ms in the grant check, 5 ms of pool acquisition and 14 ms in SQL. The remaining gateway time includes transport and scheduling. It cannot be assigned to SQL. The account appeared at 348 ms and People opened at 453 ms.
+| App     | Entry only | With landing route | Limit   |
+| ------- | ---------- | ------------------ | ------- |
+| Home    | 176,595    | 549,613            | 560,606 |
+| Console | 343,671    | 732,756            | 747,412 |
+| Share   | 191,324    | 191,324            | 195,151 |
+| UI kit  | 308,322    | 308,322            | 314,489 |
 
-### Idle cost
+Home's figure is within 5% and Console's within 8% of the bytes a cold browser transferred.
 
-Superseded. These rows sampled PID 1 inside each container once a minute, missed PostgreSQL backends and counted no wake-ups soundly. The schedule figures (18,202 to 111,090) have no valid meaning. Use the cgroup sampler in [launch.md](launch.md) for new figures.
+## Idle cost
 
-Each row spans 600 seconds. CPU is a percentage of one logical CPU. Schedules count PID 1 runs across containers. Each run recorded 197 PostgreSQL probes and 118 Core probes. Database calls include transaction control. The four-session run also included two 16 MiB signed uploads and an unavailable telemetry sink.
+Each sample spans 603 seconds. CPU is a percentage of one logical CPU from cgroup counters read every 5 seconds outside the measured containers. Statement counts cover every role except the sampler and include transaction commands.
 
-| Installed apps                | Total CPU | Core CPU | Database calls | PID 1 schedules |
-| ----------------------------- | --------- | -------- | -------------- | --------------- |
-| 0                             | 4.37%     | 2.26%    | 4,904          | 18,202          |
-| Tide                          | 7.43%     | 4.33%    | 20,476         | 38,072          |
-| Tide and nine worker fixtures | 15.20%    | 9.01%    | 84,141         | 111,090         |
-| Tide under load               | 28.64%    | 8.80%    | 43,636         | 161,882         |
+| Installed apps                    | Total CPU | Core CPU | Core without probes | Core probe cost | Core statements | Engine statements | App statements |
+| --------------------------------- | --------- | -------- | ------------------- | --------------- | --------------- | ----------------- | -------------- |
+| 0                                 | 6.72%     | 3.28%    | 2.59%               | 35 ms           | 3,823           | 1,592             | 0              |
+| Tide and nine idle sample workers | 11.21%    | 5.17%    | 4.41%               | 39 ms           | 11,643          | 1,592             | 409            |
 
-### Limits
+Both windows saw 118 Core and 196 PostgreSQL healthcheck probes. The ten apps add 7,820 Core statements per ten minutes over the empty install. The apps' memory, sampled as `memory.current`, had a median of 90 MiB for Tide and 41–42 MiB for each worker, 465 MiB together. Core held 161 to 166 MiB and PostgreSQL 149 to 186 MiB. PostgreSQL held 6 workspace and 3 engine connections at idle.
 
-An initial continuous run using one Tide session hit HTTP 429. Six of the 76 recorded attempts failed before the run stopped. Four failed attempts captured a 429 during measurement. Two failed during warm-up. A reload also reached People despite a 429 on another request. The two controlled series use a fresh process each round. They measure launch latency separately from sustained usage limits.
+## Database tests
 
-The local synthetic runs establish a reference for future work. No controlled external route, real phone or populated personal dataset was available. These numbers cannot explain a former VPS deployment by themselves.
+`pnpm test:database` took 57.28 s with 62 container creates before phase 01.8 shared one cluster per worker. After it took 42.98 s and 44.66 s with 15 creates, and 41.07 s at `0e61f1cc`.
+
+## Limits
+
+Apps were installed by the perf scripts, not the managed deployment path. They use the public transport and a 12-connection pool. Phase 01.10 is blocked, so these figures still describe that topology. The machine was not idle. Compare later runs against the intervals above, on the same machine, before claiming a gain.

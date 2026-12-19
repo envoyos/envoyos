@@ -1,6 +1,6 @@
 # Measure launch time and idle cost
 
-See the [first measured baseline](launch-baseline.md) for results and limitations.
+See the [current baseline](launch-baseline.md) for results and limitations.
 
 Run this on a quiet development machine with a local Docker socket, cgroup v2, Bash, OpenSSL, jq, uuidgen, curl with AWS signing, and the workspace dependencies. The benchmark uses Chromium and an isolated HTTPS gateway bound to loopback. Never point it at an existing installation. No production credentials, DNS, X account, external models or delivery services are needed.
 
@@ -31,6 +31,26 @@ Use `PERF_SERVER`, `PERF_WEB` and `PERF_MAINTENANCE` at setup to select existing
 The optional Node preload instruments only these test containers. It checks specific source expressions in the compiled services and PostgreSQL driver. Recheck the hooks after dependency upgrades. Omit `PERF_TIMING` for an uninstrumented control. With `PERF_OUTAGE=1` at setup the export target is a closed loopback port. The default uses local history.
 
 `perf:launch` takes a run name, 1–500 rounds (default 100) and optional scenario names. Each round uses fresh browser contexts and shuffles the scenario order with `PERF_SEED`. Each row records its position as `order`. With `PERF_RESTART=1` the runner restarts Tide before each round, waits for readiness, then uses the same owner session. The restart itself is outside the measurements. Only the first trial of the round records `server: "restarted"`. Otherwise each round gets a distinct synthetic Tide session for the same owner and one unmeasured navigation warms the server, so `cold` measures a cold browser against a warm server. Use `PERF_INTERVAL=20000` to space round starts by at least 20 seconds on average. Avoid running repeated share tests faster than 30 redemptions per minute. Run builds in alternating order when comparing changes.
+
+## Reproduce the baseline
+
+Use a fresh project for each run and let setup settle for a minute.
+
+```sh
+PERF_PROJECT=eosperf2 PERF_PORT=43302 bash scripts/perf/stack.sh setup 0
+PERF_PROJECT=eosperf2 bash scripts/perf/sample.sh idle 600
+PERF_PROJECT=eosperf2 bash scripts/perf/stack.sh clean
+PERF_PROJECT=eosperf3 PERF_PORT=43303 bash scripts/perf/stack.sh setup 10
+PERF_PROJECT=eosperf3 bash scripts/perf/sample.sh idle 600
+PERF_PROJECT=eosperf3 bash scripts/perf/stack.sh clean
+PERF_PROJECT=eosperf4 PERF_PORT=43304 PERF_TIMING=1 bash scripts/perf/stack.sh setup 1
+PERF_PROJECT=eosperf4 pnpm perf:launch baseline-timing1 100 cold warm home homemobile console share burst
+PERF_PROJECT=eosperf4 bash scripts/perf/stack.sh clean
+PERF_PROJECT=eosperf5 PERF_PORT=43305 bash scripts/perf/stack.sh setup 1
+PERF_PROJECT=eosperf5 pnpm perf:launch baseline-timing0 100 cold warm home homemobile console share burst
+PERF_PROJECT=eosperf5 bash scripts/perf/stack.sh clean
+pnpm build
+```
 
 ## What counts as a launch
 

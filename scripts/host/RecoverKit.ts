@@ -57,7 +57,8 @@ const decrypt = Effect.fnUntraced(function*(kit: string | Redacted.Redacted<Buff
     extract
   ], {
     stdin: typeof kit === "string" ? "inherit" : Stream.succeed(Redacted.value(kit)),
-    stdout: "ignore",
+    // Docker combines both streams on stdout when using a TTY. Keep the age prompt on stderr.
+    stdout: typeof kit === "string" ? 2 : "ignore",
     stderr: typeof kit === "string" ? "inherit" : "ignore"
   }))
   if (Number(code) === 125) {

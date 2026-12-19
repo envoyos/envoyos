@@ -134,7 +134,7 @@ cd ../target
 if cli recover --kit missing --snapshot "$SNAPSHOT" >../refusal 2>&1; then exit 1; fi
 grep -q 'fenced' ../refusal
 touch occupied
-if cli recover --kit missing --snapshot "$SNAPSHOT" --fenced >../refusal 2>&1; then exit 1; fi
+if cli recover --kit ../key.pem --manifest ../manifest --key ../key.pem --snapshot "$SNAPSHOT" --fenced >../refusal 2>&1; then exit 1; fi
 grep -q 'empty directory' ../refusal
 rm occupied
 echo '{}' >../tampered

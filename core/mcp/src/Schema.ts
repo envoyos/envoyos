@@ -36,6 +36,8 @@ export const clients = mcp.table("clients", {
   ongoing: boolean().notNull(),
   challenge: text().notNull(),
   code: text().unique(),
+  // The spent code digest stays so a replayed code finds its grant and revokes it.
+  codeSpent: boolean().notNull().default(false),
   digest: text().unique(),
   accessExpires: epochMillis(),
   lastUsed: epochMillis(),

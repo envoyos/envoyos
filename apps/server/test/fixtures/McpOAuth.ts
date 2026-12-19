@@ -61,9 +61,8 @@ export const oauthClient = Effect.fnUntraced(function*(url: string, audience: st
     assert.strictEqual((yield* post({ ...form, resource: base })).status, 400)
     const pair = yield* tokens(yield* post(form))
     assert.strictEqual(pair.expires_in, 900)
-    assert.strictEqual((yield* post(form)).status, 400)
     const client = (yield* Clients.list(owner.owner)).find((c) => !existing.has(c.id))!
-    return { client, token: pair.access_token, refresh: pair.refresh_token }
+    return { client, form, token: pair.access_token, refresh: pair.refresh_token }
   })
   const challenge = yield* Effect.tryPromise(() => fetch(url))
   assert.strictEqual(challenge.status, 401)

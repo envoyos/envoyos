@@ -336,6 +336,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
       assert.strictEqual((yield* post(renew)).status, 400)
       assert.strictEqual((yield* post({ ...renew, refresh_token: rotated.refresh_token })).status, 400)
       assert.isTrue((yield* Clients.list(owner.owner)).find((c) => c.id === workspace.client.id)?.revoked)
+      const replayed = yield* connect(multi)
+      assert.strictEqual((yield* post(replayed.form)).status, 400)
+      assert.strictEqual(
+        (yield* Effect.tryPromise(() => fetch(url, { headers: { authorization: "Bearer " + replayed.token } }))).status,
+        401
+      )
+      assert.isTrue((yield* Clients.list(owner.owner)).find((c) => c.id === replayed.client.id)?.revoked)
+
       const fresh = yield* connect(multi)
       assert.sameMembers((yield* Clients.tools(owner.owner, owner.apps, fresh.client.id)).map((t) => t.app), [
         "alpha",

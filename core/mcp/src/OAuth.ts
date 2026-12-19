@@ -89,7 +89,8 @@ export const exchange = Effect.fn("Mcp.exchange")(function*(audience: string, pa
       grant.clientId !== params.get("client_id")
     ) return
     const match = eq(clients.id, grant.id)
-    if (previous?.spent) {
+    // RFC 6749 section 4.1.2: a reused code revokes the tokens issued from it.
+    if (previous?.spent || (!renew && grant.codeSpent)) {
       // Commit revocation even though the exchange fails.
       yield* tx.update(clients).set({ revoked: true }).where(match)
       yield* tx.update(sessions).set({ closed: true }).where(eq(sessions.client, grant.id))
@@ -110,7 +111,7 @@ export const exchange = Effect.fn("Mcp.exchange")(function*(audience: string, pa
     const accessExpires = now + accessLifetime * 1000
     if (refresh) yield* tx.insert(refreshTokens).values({ client: grant.id, digest: sha256Base64Url(refresh) })
     yield* tx.update(clients).set({
-      code: null,
+      codeSpent: true,
       digest: sha256Base64Url(access),
       accessExpires,
       expires: refresh ? now + idleLifetime : accessExpires

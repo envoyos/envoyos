@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b8b86831-8f16-42ea-a138-a52b632ed533",
+  "prevIds": [
+    "8479d3f8-7d48-4d25-894b-c44e765f8ae1"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "mcp",
+        "clients",
+        "codeSpent"
+      ],
+      "writes": [
+        "s|col|mcp.clients.codeSpent",
+        "n|col|mcp.clients.codeSpent",
+        "e|col|mcp.clients.codeSpent"
+      ],
+      "reads": [
+        "n|tbl|mcp.clients",
+        "n|sch|mcp"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "mcp",
+        "table": "clients",
+        "name": "codeSpent",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

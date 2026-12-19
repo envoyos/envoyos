@@ -1,5 +1,5 @@
 /**
- * Disposable Docker rehearsal against the catalog release. See docs/operations/application-recovery.md.
+ * Disposable Docker rehearsal against a signed Tide release. See docs/operations/application-recovery.md.
  * @stability unstable
  * @since 0.0.1
  */
@@ -8,6 +8,7 @@ import { Release } from "@envoyos/applications/Release"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
 import { presets } from "@envoyos/protocol/DiagnosticsHost"
+import { migration as outboxMigration } from "@envoyos/runtime/Outbox"
 import { Config, Console, Effect, FileSystem, Schema } from "effect"
 import assert from "node:assert/strict"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
@@ -31,11 +32,12 @@ import { releaseWork, settleWork } from "../host/RestoreWork.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  // The published catalog predates signed pool sizes. Keep its immutable image and use a disposable publisher.
-  const { release: catalog } = yield* readSigned("scripts/catalog/tide.json")
+  const file = yield* Config.NonEmptyString("POINT_TIDE_RELEASE").pipe(Config.withDefault("scripts/catalog/tide.json"))
+  // Keep the immutable image but sign the rehearsal profile with a disposable publisher.
+  const { release: tide } = yield* readSigned(file)
   const database = { minimum: 5, recommended: 12, listeners: 0, workflows: 0, requiresIssuer: true }
   const manifest = yield* Schema.decodeUnknownEffect(Release.fields.manifest)({
-    ...catalog.manifest,
+    ...tide.manifest,
     profile: "background",
     database,
     settings: [
@@ -52,9 +54,9 @@ Effect.gen(function*() {
   })
   const { signed, release, digest, publisher } = yield* signRelease(
     manifest,
-    catalog.image,
-    catalog.schema.min,
-    catalog.schema.max,
+    tide.image,
+    tide.schema.min,
+    tide.schema.max,
     generateKeyPairSync("ed25519").privateKey.export({ format: "pem", type: "pkcs8" }).toString()
   )
   const cwd = process.cwd()
@@ -214,11 +216,17 @@ Effect.gen(function*() {
 
   const intent = randomUUID()
   const run = randomUUID()
+  // Older catalog builds lack the outbox. Use the runtime schema for those images too.
+  if (!(yield* query(db, "SELECT to_regclass('job_outbox');"))) {
+    yield* query(db, outboxMigration, db + "_m")
+  }
+  // The synthetic job has no Tide domain record. Expose exactly that intent for the duplicate check.
   yield* query(
     db,
-    `CREATE TABLE job_outbox(id uuid PRIMARY KEY,installation uuid,owner_id uuid,revision int,request jsonb,run_id uuid,lease uuid,due bigint,reason text,acknowledged bigint);
-    INSERT INTO job_outbox(id,installation,owner_id,revision,request,due) VALUES('${intent}','${id}','${owner}',1,'{"job":"sample.send","version":1,"key":"once","input":{}}',1);
-    CREATE VIEW envoyos_restore AS SELECT jsonb_build_object('_tag','Intent','id',id,'files','[]'::jsonb) work FROM job_outbox WHERE run_id IS NULL;`,
+    `INSERT INTO job_outbox(id,installation,owner_id,revision,job,operation_key,digest,request,due)
+    VALUES('${intent}','${id}','${owner}',1,'sample.send','once','digest','{"job":"sample.send","version":1,"key":"once","input":{}}',1);
+    CREATE OR REPLACE VIEW envoyos_restore AS SELECT jsonb_build_object('_tag','Intent','id',id,'files','[]'::jsonb) work
+    FROM job_outbox WHERE id='${intent}' AND run_id IS NULL;`,
     db + "_m"
   )
   yield* settleWork(pg, id, {

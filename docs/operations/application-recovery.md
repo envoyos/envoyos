@@ -36,7 +36,7 @@ The encrypted tar contains a custom PostgreSQL dump, checksums and a manifest wi
 
 ## Test recovery
 
-Run both disposable Docker rehearsals from the repository root. The app rehearsal uses the catalog Tide image with a temporary local signing key and database profile. It exercises a lost activation reply, migration failure and concurrent writes to another app. The database rehearsal kills the host during copies and replacement.
+Run both disposable Docker rehearsals from the repository root. The app rehearsal uses the catalog Tide image by default. To test a candidate, set `POINT_TIDE_RELEASE` to the path of its signed release JSON. The drill verifies the signature and signs a temporary test profile for the same image. It exercises a lost activation reply, migration failure and concurrent writes to another app. The database rehearsal kills the host during copies and replacement.
 
 ```sh
 docker build -t envoyos-restore-test -f infrastructure/server.Dockerfile .

@@ -713,6 +713,24 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           return account
         })
         const account = yield* connect(args)
+        const unsigned = new URL(
+          (yield* ApiAuthorization.start(owner, session, api, {
+            ...args,
+            source: { ...source, namespace: "unsigned" }
+          }))
+            .url
+        )
+        const unsignedCode = randomUUID()
+
+        challenges.set(unsignedCode, unsigned.searchParams.get("code_challenge")!)
+
+        yield* Connections.finishImport(
+          owner,
+          session,
+          unsigned.searchParams.get("redirect_uri")!,
+          unsigned.searchParams.get("state")!,
+          unsignedCode
+        ).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
         yield* Connections.discoverTargets(owner, account.id, "server")
         const operation = "openapi.books.list"
         const grant = yield* Bindings.assign(owner, {

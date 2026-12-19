@@ -220,6 +220,7 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
             saved: clients.has(JSON.stringify(input)),
             callback: "https://api.example.com/integrations/openapi/preview/callback",
             metadata: !manual,
+            issuerParameter: false,
             registration: manual ? "" : issuer + "/register",
             scopes: manual ? [] : ["offline_access"],
             methods: ["none"],

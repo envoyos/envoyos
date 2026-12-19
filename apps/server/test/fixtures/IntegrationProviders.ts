@@ -70,6 +70,7 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
             registration_endpoint: issuer + "/register",
             revocation_endpoint: issuer + "/revoke",
             client_id_metadata_document_supported: true,
+            authorization_response_iss_parameter_supported: true,
             scopes_supported: ["books", "offline_access"]
           })
         }

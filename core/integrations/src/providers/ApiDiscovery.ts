@@ -174,6 +174,7 @@ export const settings = Effect.fnUntraced(function*(api: string, input: typeof d
     scopes,
     methods,
     metadata: metadata.client_id_metadata_document_supported === true,
+    issuerParameter: metadata.authorization_response_iss_parameter_supported === true,
     callback: api + "/integrations/openapi/" + key + "/callback"
   }
 })

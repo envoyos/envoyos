@@ -124,7 +124,11 @@ export const finish = Effect.fn("OpenApi.callback")(
     const { client: id, routes, scopes } = flow.imported
     const client = yield* load(principal, id)
 
-    if (client.config.callback !== callback || issuer !== undefined && issuer !== client.config.issuer) {
+    // RFC 9207: an issuer that promises `iss` must send it, or the response may come from another issuer.
+    if (
+      client.config.callback !== callback || issuer !== undefined && issuer !== client.config.issuer ||
+      issuer === undefined && client.config.issuerParameter
+    ) {
       return yield* reject("Denied")
     }
 

@@ -60,7 +60,8 @@ export const discovery = Schema.Struct({
 })
 
 /**
- * Public sign-in configuration. No credential can round-trip through this response.
+ * Public sign-in configuration. No credential can round-trip through this response. `issuerParameter` records that
+ * the issuer sends `iss` with each authorization response (RFC 9207), so a callback without it is refused.
  * @category schemas
  * @stability unstable
  * @since 0.0.1
@@ -70,6 +71,7 @@ export const providerSetup = Schema.Struct({
   callback: url,
   registration: url,
   metadata: Schema.Boolean,
+  issuerParameter: Schema.Boolean,
   saved: Schema.Boolean,
   scopes,
   methods: Schema.Array(Schema.String),

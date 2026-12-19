@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { SystemBootstrap } from "@envoyos/api/Dashboard"
 import { apiConnectionAtom } from "@envoyos/client/Atoms"
-import type { SystemBootstrap } from "@envoyos/client/Client"
 import { origins } from "@envoyos/react/Branding"
 import { createRuntime } from "@envoyos/react/Runtime"
 

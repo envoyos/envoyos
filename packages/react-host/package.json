@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@effect/atom-react": "4.2.1",
+    "@envoyos/api": "workspace:*",
     "@envoyos/client": "workspace:*",
     "@envoyos/react": "workspace:*",
     "@envoyos/ui": "workspace:*",

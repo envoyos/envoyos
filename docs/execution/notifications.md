@@ -54,9 +54,9 @@ A Telegram command job with `notifications.send` can send its answer to the same
 
 ### Browser delivery
 
-Publish `@envoyos/client/NotificationWorker` as a module worker on each application subdomain under its own root scope. If an application already has a worker, import the module there. Run `registerPush` from `@envoyos/client/Push` in a [user gesture](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe) with a FetchHttpClient layer. Pass the application's API prefix as `baseUrl`, the app session's `csrf`, the same-origin `workerUrl`, a stable `device` ID and a display `label`. Add `?console=<Console origin>` to `workerUrl`. A clicked alert opens that Console's Inbox, or the application's root when the parameter is missing or not `https:`. A push body that is not JSON shows the generic text.
+An application registers browser push itself. In a [user gesture](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe), request notification permission and register a module worker on the application subdomain under its own root scope. Read the public key from `GET /:app/notifications/push-key` and subscribe with it. Post the subscription to `/:app/notifications/push` with the app session's CSRF proof, a display `label` and a `push` destination that holds a stable `device` ID, the `endpoint` and the `p256dh` and `auth` keys. The worker shows the alert and opens the application when it is clicked. Treat a push body that is not JSON as generic text.
 
-The client reads `GET /:app/notifications/push-key` and posts the subscription to `/:app/notifications/push`. Subscriptions are scoped by owner, browser origin and device. Re-register when the endpoint changes. A 404 or 410 retires that target. Alerts show only a count or generic text and link to the protected API inbox.
+Subscriptions are scoped by owner, browser origin and device. Re-register when the endpoint changes. A 404 or 410 retires that target. Alerts show only a count or generic text and link to the protected API inbox.
 
 ## Routing
 

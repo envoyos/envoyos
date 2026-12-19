@@ -372,6 +372,9 @@ importers:
 
   apps/home:
     dependencies:
+      '@envoyos/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@envoyos/client':
         specifier: workspace:*
         version: link:../../packages/client
@@ -1380,6 +1383,9 @@ importers:
       '@effect/atom-react':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(react@19.3.1)(scheduler@0.28.0)
+      '@envoyos/api':
+        specifier: workspace:*
+        version: link:../api
       '@envoyos/client':
         specifier: workspace:*
         version: link:../client

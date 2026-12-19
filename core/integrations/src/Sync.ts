@@ -93,7 +93,8 @@ export const create = Effect.fn("Sync.create")(
         generation: (previous?.generation ?? 0) + 1,
         pages: 0,
         lastSuccess: null,
-        reason: null
+        reason: null,
+        failures: 0
       }
 
       const [row] = previous
@@ -224,9 +225,15 @@ const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<str
   const pages = [...progress.pages, response.data]
   const snapshot = JSON.stringify(pages)
 
-  if (
-    pages.length > 100 || Buffer.byteLength(snapshot) > 8388608 || response.next && response.next === progress.cursor
-  ) return yield* reject("Invalid")
+  if (response.next && response.next === progress.cursor) return yield* reject("Invalid")
+
+  if (pages.length > 100 || Buffer.byteLength(snapshot) > 8388608) {
+    yield* db.update(syncs).set({ state: "blocked", reason: "TooLarge", failures: 0 }).where(
+      and(eq(syncs.id, row.id), eq(syncs.generation, row.generation))
+    )
+
+    return
+  }
 
   yield* db.transaction((tx) => Effect.gen(function*() {
     const call = yield* context(tx, principal)
@@ -250,6 +257,7 @@ const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<str
       state: "ready",
       pages: pages.length,
       reason: null,
+      failures: 0,
       due: call.now + (response.next ? 0 : row.interval),
       ...!response.next && { lastSuccess: call.now }
     }).where(eq(syncs.id, row.id))
@@ -259,7 +267,9 @@ const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<str
 })
 
 /**
- * Claims one page at a time and recovers expired workers from the last durable cursor.
+ * Claims one page at a time and recovers expired workers from the last durable cursor. A failed page waits for the
+ * interval, or 1 minute doubled per consecutive failure when that is longer, up to 6 hours. A snapshot over 100 pages
+ * or 8 MiB blocks the subscription with reason `TooLarge`.
  *
  * @stability unstable
  * @category operations
@@ -283,15 +293,22 @@ export const tick = Effect.fn("Sync.tick")(function*(apps: ReadonlyArray<string>
       }).where(eq(syncs.id, row.id)).returning().pipe(Effect.map(([updated]) => updated)))
   }))
 
-  yield* Effect.forEach(jobs, (row) => page(row, apps).pipe(Effect.catch((error) => {
-    const blocked = error._tag === "IntegrationError" && error.reason !== "Unavailable" && error.reason !== "Limited"
+  yield* Effect.forEach(jobs, (row) =>
+    page(row, apps).pipe(
+      Effect.tapCause((cause) => Effect.logWarning("Sync page failed", cause)),
+      Effect.catch((error) => {
+        const blocked = error._tag === "IntegrationError" && error.reason !== "Unavailable" &&
+          error.reason !== "Limited"
+        const backoff = Math.min(21600000, Math.max(row.interval, 60000 * 2 ** row.failures))
 
-    return db.update(syncs).set({
-      state: blocked ? "blocked" : "ready",
-      reason: blocked ? "ReviewBinding" : "Retry",
-      due: now + Math.max(60000, row.interval)
-    }).where(and(eq(syncs.id, row.id), eq(syncs.generation, row.generation)))
-  })), { concurrency, discard: true })
+        return db.update(syncs).set({
+          state: blocked ? "blocked" : "ready",
+          reason: blocked ? "ReviewBinding" : "Retry",
+          failures: row.failures + 1,
+          due: now + backoff
+        }).where(and(eq(syncs.id, row.id), eq(syncs.generation, row.generation)))
+      })
+    ), { concurrency, discard: true })
 
   return jobs.length > 0
 })

@@ -357,6 +357,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           )
         })
         const account = yield* connect()
+        const connected = yield* Clock.currentTimeMillis
 
         yield* Connections.discoverTargets(owner, account.id, "calendar")
 
@@ -382,9 +383,32 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         assert.include(yield* current, { state: "active", health: "healthy", cooldown: null, revision: 1 })
 
+        const sync = yield* Sync.create(owner, "alpha", {
+          ...invocation(slot, get),
+          input: { id: "deleted" },
+          interval: 60000
+        })
+        const retry = Effect.fnUntraced(function*() {
+          yield* Sync.tick(owner.apps)
+
+          const row = (yield* Sync.list(owner.owner)).find((item) => item.id === sync.id)!
+
+          return { wait: row.due - (yield* Clock.currentTimeMillis), row }
+        })
+        const first = yield* retry()
+
+        yield* TestClock.setTime(first.row.due)
+
+        const second = yield* retry()
+
+        assert.deepStrictEqual([first.wait, second.wait], [60000, 120000])
+        assert.include(second.row, { state: "ready", reason: "Retry", failures: 2 })
+
+        yield* Sync.change(owner, sync.id, "pause")
+
         failures.tokenStatus = 429
 
-        yield* TestClock.adjust("3550 seconds")
+        yield* TestClock.setTime(connected + 3550000)
 
         assert.deepStrictEqual((yield* Executions.invoke(owner, "alpha", invocation(slot))).data, {
           items: [{ id: "work" }]

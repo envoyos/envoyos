@@ -117,7 +117,8 @@ const sync = Schema.Struct({
   pages: Schema.Int,
   state: Schema.String,
   lastSuccess: timestamp,
-  reason: nullable
+  reason: nullable,
+  failures: Schema.Int
 })
 
 /**

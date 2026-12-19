@@ -93,7 +93,7 @@ Revoke a grant at `POST /system/bindings/:id/revoke` with the revision and opera
 
 ## Operate the scheduler
 
-The scheduler and all-in-one roles check account health, recover interrupted executions and run read-only syncs. POST the execution fields without `key` to `/system/syncs/:app` and include `interval` in milliseconds, at least 60000. Each binding revision and operation has one schedule. Replacing it resets the snapshot. Apps read completed pages at `GET /<app>/integrations/syncs/:id`. The snapshot limit is 100 pages and 8 MiB. Only operations marked paged automatically follow cursors.
+The scheduler and all-in-one roles check account health, recover interrupted executions and run read-only syncs. POST the execution fields without `key` to `/system/syncs/:app` and include `interval` in milliseconds, at least 60000. Each binding revision and operation has one schedule. Replacing it resets the snapshot. Apps read completed pages at `GET /<app>/integrations/syncs/:id`. The snapshot limit is 100 pages and 8 MiB. A larger snapshot stops the schedule with reason `TooLarge`. A failed page is retried after the interval, or after 1 minute doubled for each failure in a row when that is longer, up to 6 hours. `failures` counts them and resets on success. Only operations marked paged automatically follow cursors.
 
 Dispatch admits up to 300 requests per provider per minute. Each account permits 90, each app on it 60 and each operation on it 40. Four requests can run concurrently on one account. Provider limits can impose longer cooldowns.
 

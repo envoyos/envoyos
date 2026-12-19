@@ -108,13 +108,13 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
 
         assert.isTrue(yield* Effect.isSuccess(redeem))
 
-        const connect = (label: string) => Connections.connectToken(provider.owner, {
+        const connect = (label: string, key: string) => Connections.connectToken(provider.owner, {
           origin: provider.origin,
-          key: Redacted.make(provider.key),
+          key: Redacted.make(key),
           label
         })
-        const work = yield* connect("Work")
-        const personal = yield* connect("Personal")
+        const work = yield* connect("Work", provider.key)
+        const personal = yield* connect("Personal", provider.otherKey)
         const webhook = yield* db.transaction((tx) => create(call(tx), {
           direction: "outgoing",
           destination,

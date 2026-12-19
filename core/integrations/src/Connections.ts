@@ -87,6 +87,25 @@ const save = Effect.fnUntraced(function*(
 
     if (old && revision !== undefined && old.revision !== revision) return yield* reject("Conflict")
 
+    // One account has one connection. The lock covers concurrent first connects, which have no row to lock yet.
+    // Imported APIs share one subject per origin, so their route check below applies instead.
+    if (!old && account.provider !== "openapi") {
+      yield* tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${
+          ["account", principal.owner, account.provider, account.origin, subject].join(":")
+        },0))`
+      )
+      const [existing] = yield* tx.select({ id: connections.id }).from(connections).where(and(
+        eq(connections.owner, principal.owner),
+        eq(connections.provider, account.provider),
+        eq(connections.origin, account.origin),
+        eq(connections.subject, subject),
+        sql`${connections.state} <> 'disconnected'`
+      ))
+
+      if (existing) return yield* reject("Conflict")
+    }
+
     if (account.routes) {
       yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"openapi:" + principal.owner},0))`)
       const existing = yield* tx.select({ id: connections.id, routes: connections.routes }).from(connections).where(
@@ -324,6 +343,7 @@ export const discoverTargets = Effect.fn("Accounts.discover")(
     yield* db.transaction((tx) => Effect.gen(function*() {
       const [row] = yield* tx.select().from(connections).where(owned(principal.owner, id)).for("share")
 
+      if (!row) return yield* reject("Missing")
       if (row.state !== "active" || row.revision !== access.account.revision) return yield* reject("Conflict")
 
       for (const item of items) {

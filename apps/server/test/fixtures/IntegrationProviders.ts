@@ -22,6 +22,8 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   const owner = { owner: randomUUID(), fresh: true, trace: randomUUID(), apps: ["alpha", "beta"] }
   const session = randomUUID()
   const key = randomUUID()
+  const otherKey = randomUUID()
+  const otherAccount = randomUUID()
   const challenges = new Map<string, string>()
   const clientAuth = new Array<string>()
   const tokens = new Map<string, string>()
@@ -205,11 +207,11 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
         }
       }
 
-      if (token === key) {
+      if (token === key || token === otherKey) {
         if (path === "/api/users/@me/") {
           if (failures.reportStatus === 401) return reply({}, 401)
 
-          return reply({ uuid: owner.owner, organization: { id: "org" } })
+          return reply({ uuid: token === key ? owner.owner : otherAccount, organization: { id: "org" } })
         }
         if (path === "/api/organizations/org/projects/") return reply({ results: [{ id: 11 }, { id: 22 }] })
 
@@ -262,5 +264,19 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   }))
   const services = Credentials.optionalLayer.pipe(Layer.provideMerge(settings), Layer.provide(FileSystem.layerNoop({})))
 
-  return { owner, session, key, origin, services, challenges, writes, refreshes, reports, failures, drive, clientAuth }
+  return {
+    owner,
+    session,
+    key,
+    otherKey,
+    origin,
+    services,
+    challenges,
+    writes,
+    refreshes,
+    reports,
+    failures,
+    drive,
+    clientAuth
+  }
 })

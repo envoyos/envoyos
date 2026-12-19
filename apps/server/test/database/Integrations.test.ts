@@ -880,6 +880,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       yield* Effect.gen(function*() {
         const account = yield* Connections.connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
 
+        yield* Connections.connectToken(owner, { origin, key: Redacted.make(key), label: "Again" }).pipe(
+          expectFailure({ _tag: "IntegrationError", reason: "Conflict" })
+        )
         yield* Connections.discoverTargets(owner, account.id, "project")
 
         const slot = yield* Bindings.assign(owner, {

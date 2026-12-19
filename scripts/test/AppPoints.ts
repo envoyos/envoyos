@@ -29,6 +29,7 @@ import { write, writeText } from "../host/Installation.ts"
 import { replace, storedPoints } from "../host/PointDatabase.ts"
 import { readRestore } from "../host/RestoreState.ts"
 import { releaseWork, settleWork } from "../host/RestoreWork.ts"
+import { postgresImage } from "./fixtures/Images.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -83,7 +84,7 @@ Effect.gen(function*() {
       "/var/lib/postgresql:rw,size=1024m",
       "-e",
       "POSTGRES_HOST_AUTH_METHOD=trust",
-      "pgvector/pgvector:1.0.0-pg19-trixie"
+      postgresImage
     ]),
     (key) => docker(["rm", "-f", key]).pipe(Effect.orDie)
   )

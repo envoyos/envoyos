@@ -36,7 +36,7 @@ fi
 docker network create "$name" >/dev/null
 password=$(openssl rand -hex 24)
 docker run -d --rm --name "$name-pg" --network "$name" --network-alias pg \
-  -e POSTGRES_PASSWORD="$password" pgvector/pgvector:1.0.0-pg19-trixie >/dev/null
+  -e POSTGRES_PASSWORD="$password" pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837 >/dev/null
 docker exec "$name-pg" sh -ec '
   for i in $(seq 1 40); do
     if pg_isready -h 127.0.0.1 -U postgres; then exec createdb -U postgres background; fi
@@ -45,6 +45,6 @@ docker exec "$name-pg" sh -ec '
   exit 1'
 docker create --name "$name-app" --network "$name" -w /consumer \
   -e DATABASE_URL="postgresql://postgres:$password@pg:5432/postgres" \
-  node:26.15.0-bookworm-slim bash Install.sh >/dev/null
+  node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f bash Install.sh >/dev/null
 docker cp "$stage/input/." "$name-app:/consumer"
 docker start -a "$name-app"

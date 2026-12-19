@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto"
 
 import { checkUnused, databaseName, docker, dropDatabase, provision, updateConnections } from "../host/AppOperator.ts"
 import { previewSpace, replace, snapshot, storedPoints } from "../host/PointDatabase.ts"
+import { postgresImage } from "./fixtures/Images.ts"
 
 const drill = Effect.gen(function*() {
   const pg = yield* Effect.acquireRelease(
@@ -27,7 +28,7 @@ const drill = Effect.gen(function*() {
       "/var/lib/postgresql:rw,size=384m",
       "-e",
       "POSTGRES_HOST_AUTH_METHOD=trust",
-      "pgvector/pgvector:1.0.0-pg19-trixie"
+      postgresImage
     ]),
     (key) => docker(["rm", "-f", key]).pipe(Effect.orDie)
   )

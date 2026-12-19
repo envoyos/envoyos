@@ -121,5 +121,5 @@ export const validate = Effect.fnUntraced(function*(app: string, job: string, in
 
   return yield* Schema.decodeUnknownEffect(item.input, {
     onExcessProperty: "error"
-  })(input).pipe(Effect.catch(() => invalid))
+  })(input).pipe(Effect.catchTag("SchemaError", () => invalid))
 })

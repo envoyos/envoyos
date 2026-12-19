@@ -75,6 +75,13 @@ const advance = Effect.fnUntraced(
       )
       return call.receipt
     }))
+
+    // Only the integration decides that a step failed. Infrastructure errors leave the run active for the next tick.
+    const failure = result._tag === "Failure" ? result.failure : undefined
+    if (failure && failure._tag !== "IntegrationError") {
+      return yield* Effect.logWarning("Tool flow step will retry", failure)
+    }
+
     const receipt = result._tag === "Success" ? result.success : null
     const done = receipt?.state === "completed"
     const next = done ? run.step + 1 : run.step
@@ -85,10 +92,7 @@ const advance = Effect.fnUntraced(
       : "failed"
     const receipts = receipt ? [...run.receipts.slice(0, run.step), receipt.id] : run.receipts
     const reason = status === "failed"
-      ? receipt?.reason ?? receipt?.state ??
-        (result._tag === "Failure" && result.failure._tag === "IntegrationError"
-          ? result.failure.reason
-          : "Unavailable")
+      ? receipt?.reason ?? receipt?.state ?? failure?.reason ?? "Unavailable"
       : null
     yield* db.transaction((tx) => Effect.gen(function*() {
       const [current] = yield* tx.select().from(flows).where(eq(flows.id, flow.id)).for("update")

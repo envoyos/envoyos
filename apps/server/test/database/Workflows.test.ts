@@ -8,6 +8,7 @@ import { guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, sessions, vault } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
+import { bindings, connections, grants } from "@envoyos/integrations/Schema"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { charge } from "@envoyos/storage/uploads/Native"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -24,6 +25,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import { scheduler } from "../fixtures/Scheduler.ts"
+import { withoutTable } from "../fixtures/TableOutage.ts"
 
 import { management } from "../../src/modules/workflows/Http.ts"
 import { changeCapability, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
@@ -303,6 +305,73 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         assert.isUndefined(yield* begin(row.id, 2, "primary", apps))
         assert.strictEqual((yield* get(row.id)).failure, "AuthorizationChanged")
       }
+    }).pipe(Effect.provide(runtime))
+  }))
+  it.effect("requeues a dispatch whose authorization check hit a database error", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      const db = yield* enrollment
+      const bindingId = randomUUID()
+      const key = "integration.credential"
+
+      yield* db.insert(vault).values({
+        id: bindingId,
+        owner: account,
+        service: "alpha",
+        purpose: "integration",
+        version: "1",
+        ciphertext: "opaque"
+      })
+      yield* db.insert(revisions).values({ owner: account, key, revision: 1 }).onConflictDoNothing()
+      yield* db.insert(overrides).values({
+        owner: account,
+        key,
+        scope: "application",
+        target: "alpha",
+        version: 1,
+        revision: 1,
+        value: bindingId
+      }).onConflictDoUpdate({
+        target: [overrides.owner, overrides.key, overrides.scope, overrides.target],
+        set: {
+          value: bindingId
+        }
+      })
+      const draft = report()
+      const run = yield* submit({ ...draft, input: { ...draft.input, bindingId } })
+
+      // The run now resolves through a slot binding, whose provider lookup reads integrations.targets.
+      const [connection] = yield* db.insert(connections).values({
+        owner: account,
+        provider: "github",
+        origin: "https://api.github.com",
+        subject: "octocat",
+        label: "GitHub",
+        credential: bindingId,
+        scopes: []
+      }).returning()
+      yield* db.insert(bindings).values({
+        id: bindingId,
+        owner: account,
+        app: "alpha",
+        slot: "source",
+        environment: "production",
+        connection: connection.id,
+        connectionRevision: 1,
+        kind: "repository",
+        target: "envoyos/envoyos"
+      })
+      yield* db.insert(grants).values({ binding: bindingId, operation: "github.issues.list", principal: account })
+
+      yield* reserve(apps)
+      yield* withoutTable("integrations.targets", begin(run.id, 1, "primary", apps)).pipe(
+        expectFailure({ _tag: "EffectDrizzleQueryError" })
+      )
+      assert.strictEqual((yield* get(run.id)).status, "dispatching")
+
+      yield* TestClock.adjust("61 seconds")
+      yield* sweep()
+      assert.containsSubset(yield* get(run.id), { status: "queued", generation: 2, failure: null })
     }).pipe(Effect.provide(runtime))
   }))
   it.effect("blocks automatic replay until the owner resolves an uncertain external outcome", () =>

@@ -69,9 +69,13 @@ const wire = [
  */
 export type Wire = InstanceType<typeof wire[number]>
 
+const isWire = <E>(error: E): error is Extract<E, Wire> => wire.some((declared) => error instanceof declared)
+
 /**
  * Keeps the failures `map` recognizes and turns every other failure into a defect, so Ingress reports and logs it
- * once and answers `503 Unavailable`. Combine mappers with `??`, starting with {@link passthrough}.
+ * once and answers `503 Unavailable`. An sdk error that the effect already fails with keeps its own type, so an
+ * endpoint declares only the classes its handler can raise. Combine mappers with `??`. Start with
+ * {@link passthrough} only when the effect's error type is too wide to name those classes.
  *
  * @stability unstable
  * @category combinators
@@ -79,12 +83,28 @@ export type Wire = InstanceType<typeof wire[number]>
  */
 export const declare =
   <W extends Wire>(map: (error: unknown) => W | undefined) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, W, R> =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, W | Extract<E, Wire>, R> =>
     Effect.catch(effect, (error) => {
+      if (isWire(error)) return Effect.fail(error)
+
       const declared = map(error)
 
       return declared === undefined ? Effect.die(error) : Effect.fail(declared)
     })
+
+/**
+ * Maps a body read past the limit Ingress or the middleware set to `PayloadTooLarge`, which covers chunked requests
+ * that declared no length.
+ *
+ * @stability unstable
+ * @category mappers
+ * @since 0.0.1
+ */
+export const tooLarge = (error: unknown) =>
+  HttpServerError.isHttpServerError(error) && error.reason._tag === "RequestParseError" &&
+    error.reason.reason === "BodyTooLarge"
+    ? new PayloadTooLarge()
+    : undefined
 
 /**
  * Keeps an sdk error unchanged, since core fails with those classes directly. A body read past the limit Ingress set
@@ -99,14 +119,7 @@ export const passthrough = (error: unknown): Wire | undefined => {
     if (error instanceof declared) return error
   }
 
-  if (
-    HttpServerError.isHttpServerError(error) && error.reason._tag === "RequestParseError" &&
-    error.reason.reason === "BodyTooLarge"
-  ) {
-    return new PayloadTooLarge()
-  }
-
-  return undefined
+  return tooLarge(error)
 }
 
 /**

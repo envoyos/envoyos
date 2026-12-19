@@ -838,6 +838,9 @@ importers:
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@simplewebauthn/server':
         specifier: 14.2.0
         version: 14.2.0

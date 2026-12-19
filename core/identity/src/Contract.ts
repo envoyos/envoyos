@@ -5,9 +5,12 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import { Effect, Schema } from "effect"
+import { Unauthorized } from "@envoyos/sdk/Errors"
+import { Effect } from "effect"
 
 import { events } from "./Schema.ts"
+
+export { Unauthorized } from "@envoyos/sdk/Errors"
 
 /**
  * An authenticated owner or guest with a separate indication of recent verification.
@@ -45,15 +48,6 @@ export type Call = {
     }
   >
 }
-
-/**
- * An access failure that withholds details about the requested resource.
- *
- * @stability unstable
- * @category errors
- * @since 0.0.1
- */
-export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthorized", {}) {}
 
 /**
  * A failed effect for an unauthorized request.

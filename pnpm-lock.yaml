@@ -1524,6 +1524,9 @@ importers:
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../core/identity
+      '@envoyos/integrations':
+        specifier: workspace:*
+        version: link:../core/integrations
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../packages/protocol

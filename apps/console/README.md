@@ -13,6 +13,7 @@ Press Ctrl+B or Cmd+B to toggle navigation. Ctrl+K or Cmd+K opens search. In **S
 1. Find the file route in [routes](src/routes/_app). Update its screen and data access in the matching [feature](src/features).
 2. For a new destination, update the [navigation entries](src/features/shell/model/pages.ts). Vite regenerates `src/routeTree.gen.ts`. Include that file in the change.
 3. Use [preview fixtures](src/preview) to check empty results, failures, and narrow screens. Confirm the action works against a disposable installation with the [browser tests](../e2e/README.md).
+4. After changing a provider operation, run `node --conditions=workspace-source scripts/fixtures/PreviewOperations.ts` at the repository root. It rewrites `src/preview/world/operations.snap` from the live catalogue. Include that file in the change.
 
 The [Console guide](../../docs/operations/console.md) covers the signed-in workspace.
 

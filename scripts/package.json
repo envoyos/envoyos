@@ -16,6 +16,7 @@
     "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/identity": "workspace:*",
+    "@envoyos/integrations": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/runtime": "workspace:*",
     "@envoyos/storage": "workspace:*",

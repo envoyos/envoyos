@@ -1,5 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node"
-import { assert, expect, layer } from "@effect/vitest"
+import { assert, layer } from "@effect/vitest"
 import { describe, search } from "@envoyos/integrations/Catalogue"
 import { discover, execute, registered, validate } from "@envoyos/integrations/providers/Operations"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
@@ -90,21 +90,84 @@ function operation(name: string) {
 }
 
 layer(receiver)("Provider adapters", (it) => {
-  it.effect("keeps Console preview fields and permissions aligned with the live catalog", () =>
-    Effect.gen(function*() {
-      const rows = yield* Effect.forEach(
-        search(),
-        (item) =>
-          describe(item.name).pipe(
-            Effect.map(({ input, output }) => ({ ...item, host: registered.get(item.name)?.host ?? "", input, output }))
-          )
-      )
+  it.effect.each([
+    {
+      name: "github.issues.list",
+      provider: "github",
+      target: "repository",
+      risk: "read",
+      approval: false,
+      required: undefined
+    },
+    {
+      name: "github.issues.create",
+      provider: "github",
+      target: "repository",
+      risk: "publish",
+      approval: true,
+      required: ["title"]
+    },
+    {
+      name: "google.drive.files.rename",
+      provider: "google",
+      target: "file",
+      risk: "write",
+      approval: true,
+      required: ["name"]
+    },
+    {
+      name: "google.gmail.messages.send",
+      provider: "google",
+      target: "account",
+      risk: "publish",
+      approval: true,
+      required: ["to", "subject", "text"]
+    },
+    {
+      name: "resend.emails.send",
+      provider: "resend",
+      target: "domain",
+      risk: "publish",
+      approval: true,
+      required: ["sender", "to", "subject", "text"]
+    }
+  ])(
+    "describes $name for the Console preview",
+    ({ name, provider, target, risk, approval, required }) =>
+      Effect.gen(function*() {
+        const item = search(name).find((row) => row.name === name)
+        const { input } = yield* describe(name)
 
-      yield* Effect.promise(() =>
-        expect(rows.map((item) => JSON.stringify(item)).join("\n")).toMatchFileSnapshot(
-          "../../../console/src/preview/world/operations.snap"
-        )
-      )
+        assert.containsSubset(item, { name, provider, target, risk, approval })
+        assert.strictEqual(input.dialect, "draft-2020-12")
+        assert.deepEqual((input.schema as { readonly required?: ReadonlyArray<string> }).required, required)
+      })
+  )
+
+  it.effect("asks for approval before every operation that changes provider data", () =>
+    Effect.sync(() => {
+      const unapproved = search().filter((item) => item.risk !== "read" && !item.approval)
+
+      assert.deepEqual(unapproved.map((item) => item.name), [])
+    }))
+
+  it.effect("describes operations without request builders or credential inputs", () =>
+    Effect.gen(function*() {
+      const described = yield* Effect.forEach(search(), (item) => describe(item.name))
+      const serialized = JSON.stringify(described)
+
+      assert.deepEqual(JSON.parse(serialized), described)
+      assert.deepEqual(Object.keys(search("github.issues.create")[0]).sort(), [
+        "approval",
+        "description",
+        "name",
+        "paged",
+        "provider",
+        "risk",
+        "scopes",
+        "target"
+      ])
+      assert.notMatch(serialized, /"(token|access_token|api_token|api_key|apiKey|authorization|password|secret)":/)
     }))
 
   it.effect("encodes calendar IDs, pins workbook writes and distinguishes a lost acknowledgement", () =>

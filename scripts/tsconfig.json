@@ -22,6 +22,9 @@
       "path": "../core/database"
     },
     {
+      "path": "../core/integrations"
+    },
+    {
       "path": "../packages/protocol"
     },
     {

@@ -28,7 +28,7 @@ export function failureTag(result: AsyncResult.AsyncResult<unknown, unknown>) {
 
 /**
  * Explain a policy refusal or a stale account. Other failures return `undefined` so callers keep their own text.
- * A 401 `Unauthorized` signs the owner out instead and never reaches this message.
+ * A 401 signs the owner out at the API transport (`apiConnectionAtom`) and never reaches this message.
  * @stability unstable
  * @category models
  * @since 0.0.1

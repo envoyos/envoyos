@@ -7,8 +7,7 @@ import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRight, CaretRightIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
-import { Cause, Option, Predicate } from "effect"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { sampleAtom } from "../../../atoms/samples.ts"
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
@@ -114,15 +113,8 @@ const essential = ["health", "infrastructure"] as const
 const diagnosticsPanels = ["database", "workflows", "storage", "errors"] as const
 
 function Panel({ name }: { name: typeof essential[number] | typeof diagnosticsPanels[number] }) {
-  const { view, operator } = useScreen()
+  const { view } = useScreen()
   const result = useAtomValue(sampleAtom(name, view.since))
-
-  useEffect(() => {
-    if (
-      result._tag === "Failure" &&
-      Predicate.isTagged(Option.getOrUndefined(Cause.findErrorOption(result.cause)), "Unauthorized")
-    ) operator.runtime.revoke()
-  }, [result, operator])
 
   if (result._tag === "Initial") return <ReadingSkeleton name={name} />
   const row = result._tag === "Success"

@@ -8,7 +8,7 @@ import type { SystemBootstrap } from "@envoyos/client/Client"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import type { ConfigurationRequest, HostProviders } from "@envoyos/protocol/HostProviders"
 import { createRuntime } from "@envoyos/react/Runtime"
-import { Data, Effect, Predicate } from "effect"
+import { Data, Effect } from "effect"
 import { Atom, Reactivity } from "effect/reactivity"
 
 import { inspect } from "../atoms/details.ts"
@@ -59,14 +59,10 @@ export function bind(principal: string, grantRevision: string, source: Source) {
   const runtime = createRuntime({ app: "system", principal, grantRevision })
   const { registry } = runtime
 
-  if (source.connection) registry.set(apiConnectionAtom, source.connection)
-
-  const protect = <A>(work: Effect.Effect<A, unknown>) => work.pipe(Effect.tapError((error) => Effect.sync(() => {
-    if (Predicate.isObject(error) && error._tag === "Unauthorized") runtime.revoke()
-  })))
+  if (source.connection) registry.set(apiConnectionAtom, { ...source.connection, onUnauthorized: runtime.revoke })
 
   function collection(resource: string, read: Source["list"]) {
-    const family = Atom.family((view: View) => Atom.make((get) => protect(read(view, get))))
+    const family = Atom.family((view: View) => Atom.make((get) => read(view, get)))
 
     return (view: View) => {
       const atom = family(new RouteKey(view))
@@ -88,7 +84,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     const write = source.write(action)
 
     return Atom.fn<Omit<Change, "action">>()((input, get) =>
-      protect(write({ ...input, params: { id: String(input.row.id) } }, get))
+      write({ ...input, params: { id: String(input.row.id) } }, get)
     ).pipe(Atom.setIdleTTL(0))
   })
 
@@ -97,7 +93,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
   // The dialog can close or switch messages before a receipt finishes.
   const readReceipt = Atom.family((id: string) =>
     Atom.fn<View>()((view, get) =>
-      protect(source.write("read")({ row: { id }, params: { id }, key: crypto.randomUUID(), value: "" }, get)).pipe(
+      source.write("read")({ row: { id }, params: { id }, key: crypto.randomUUID(), value: "" }, get).pipe(
         Effect.tap(() => Effect.sync(() => {
           if (source.connection) return
 

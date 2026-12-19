@@ -16,6 +16,7 @@ import { activate, diagnostics, rebuild } from "./Rebuild.ts"
 const show = <A, E>(effect: Effect.Effect<A, E, Database>) =>
   effect.pipe(
     Effect.provide(Database.layer),
+    Effect.tapCause((cause) => Effect.logError("Search command failed", cause)),
     Effect.mapError((e) => e instanceof SearchError ? "Search: " + e.reason : "Search operation failed"),
     Effect.flatMap((value) => Console.log(JSON.stringify(value)))
   )

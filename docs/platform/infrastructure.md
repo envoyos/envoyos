@@ -48,9 +48,9 @@ Keep the same key ring when changing sources. Verify that an existing [connected
 `SEARCH_PROVIDER=postgres` keeps search in PostgreSQL. Selecting `meilisearch` or `typesense` copies titles and document bodies to the external service. Set `SEARCH_URL`, `SEARCH_INDEX` and `SEARCH_KEY`. Use a private index and make `scope` filterable.
 
 - Typesense needs string fields `scope`, `title`, `body`, `record` and `digest`, plus an `int64` field named `revision`.
-- Give the Meilisearch key permission to read tasks.
+- Give the Meilisearch key permission to add and delete documents and to read tasks.
 
-The scheduler publishes up to 50 changes every two seconds and retries failed batches. When an app loses its search grants, the scheduler replaces its delivered documents with empty deletion markers. Purge waits for the configured external index to acknowledge these deletions. If the CLI reports pending deletions, check index availability and retry. After recreating the index, run `pnpm run search sync` with operator credentials. PostgreSQL and current permissions still validate results. See [index maintenance](workspace.md#build-and-inspect-the-index).
+The scheduler publishes up to 50 changes every two seconds and retries failed batches. The scheduler deletes removed documents from the external index by ID. When an app loses its search grants, it deletes that app's delivered documents too. Purge waits for the configured external index to acknowledge these deletions. If the CLI reports pending deletions, check index availability and retry. After recreating the index, run `pnpm run search sync` with operator credentials. PostgreSQL and current permissions still validate results. See [index maintenance](workspace.md#build-and-inspect-the-index).
 
 ## Files, backups and telemetry
 

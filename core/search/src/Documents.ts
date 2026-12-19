@@ -80,8 +80,8 @@ const rankCandidates = Effect.fnUntraced(
       select
     if (!external?.only) {
       const remote = yield* externalCandidates(provider, viewer, query, window).pipe(
-        Effect.catch(() =>
-          Effect.logWarning("Search provider unavailable, using PostgreSQL").pipe(Effect.as(undefined))
+        Effect.catch((error) =>
+          Effect.logWarning("Search provider unavailable, using PostgreSQL", error).pipe(Effect.as(undefined))
         )
       )
       if (remote?.length) {

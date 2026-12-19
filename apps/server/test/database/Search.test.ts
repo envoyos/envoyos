@@ -36,18 +36,23 @@ const file = (id: string, title: string, owner = "owner"): RecordInput => ({
 
 type Delivered = { id: string; scope: string; title: string; body: string }
 
-// Accepts Meilisearch document batches and reports every task as finished.
+// Accepts Meilisearch document and deletion batches and reports every task as finished.
 const meilisearch = Effect.gen(function*() {
   const batches: Array<Array<Delivered>> = []
+  const deletions: Array<Array<string>> = []
   const server = createServer((request, response) => {
     const parts: Array<Buffer> = []
 
     request.on("data", (part: Buffer) => parts.push(part))
     request.on("end", () => {
-      if (request.method === "POST") batches.push(JSON.parse(Buffer.concat(parts).toString()))
+      if (request.method === "POST") {
+        const body = JSON.parse(Buffer.concat(parts).toString())
+        if (request.url?.endsWith("/documents/delete-batch")) deletions.push(body)
+        else batches.push(body)
+      }
 
       response.writeHead(200, { "content-type": "application/json" })
-      response.end(JSON.stringify(request.method === "POST" ? { taskUid: batches.length } : { status: "succeeded" }))
+      response.end(JSON.stringify(request.method === "POST" ? { taskUid: 1 } : { status: "succeeded" }))
     })
   })
 
@@ -69,7 +74,7 @@ const meilisearch = Effect.gen(function*() {
     SEARCH_KEY: "test",
     SEARCH_INDEX: "documents"
   }))
-  return { batches, settings }
+  return { batches, deletions, settings }
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
@@ -200,7 +205,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
   it.effect("replaces an externally delivered document when its app loses search grants", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const { batches, settings } = yield* meilisearch
+      const { batches, deletions, settings } = yield* meilisearch
       yield* Effect.gen(function*() {
         const db = yield* Database
         const app = randomUUID()
@@ -230,13 +235,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         batches.length = 0
         yield* deliver
         assert.isFalse(yield* pending)
-        const replaced = batches.flat().find((item) => item.id === delivered!.id)
-        assert.deepInclude(replaced, { scope: "deleted", title: "", body: "" })
+        assert.isUndefined(batches.flat().find((item) => item.id === delivered!.id))
+        assert.deepStrictEqual(deletions, [[delivered!.id]])
 
         batches.length = 0
+        deletions.length = 0
         yield* deliver
         assert.isUndefined(batches.flat().find((item) => item.id === delivered!.id))
+        assert.deepStrictEqual(deletions, [])
         assert.strictEqual(yield* externalStatus.pipe(Effect.provide(settings)), "0 changes pending")
+
+        const notes = provider(app, [])
+        yield* db.execute(
+          sql`update core.installations set grants = '["search.index"]', revision = 3 where id = ${app}`
+        )
+        assert.isTrue(yield* upsert(notes, file("n2", "Draft")))
+        yield* deliver
+        const draft = batches.flat().find((item) => item.title === "Draft")
+        assert.isDefined(draft)
+
+        batches.length = 0
+        assert.isTrue(yield* upsert(notes, { ...file("n2", "Draft"), revision: 2, deleted: true }))
+        yield* deliver
+        assert.isUndefined(batches.flat().find((item) => item.id === draft!.id))
+        assert.deepStrictEqual(deletions, [[draft!.id]])
       }).pipe(Effect.provide(runtime))
     }))
 })

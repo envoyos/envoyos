@@ -117,6 +117,8 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
         actions={[
           ["Applications", "launcher"],
           ["Personalization", "settings"],
+          ["Widget gallery", "gallery"],
+          ["Edit widgets", "arrange"],
           ["New folder", "new:folder"],
           ["New shortcut", "new:link"],
           ["Activity", "activity"],

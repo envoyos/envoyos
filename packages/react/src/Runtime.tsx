@@ -208,7 +208,7 @@ export function useLive(
  * @category hooks
  * @since 0.0.1
  */
-export { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+export { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 
 /**
  * Mark the first committed interactive surface once per navigation.

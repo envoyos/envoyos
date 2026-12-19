@@ -62,6 +62,12 @@ export const publishInstalled = Effect.fn("Installed.publish")(
       )
       yield* tx.insert(publications).values({ app, key: input.key, digest, event: id, fields: input.fields })
 
+      // Send an installation-only hint to Home. Never send the app's record ID or fields.
+      if (current.release.manifest.desktop?.widgets?.some((widget) => widget.kind === "live" && widget.provider)) {
+        yield* tx.execute(sql`select events.publish('system','widget.updated','widget',${app},null,
+          ${principal.trace},null,null,1,'["live"]'::jsonb)`)
+      }
+
       return id
     })
     return yield* (transaction ? write(transaction) : db.transaction(write))

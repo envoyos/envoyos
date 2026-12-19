@@ -26,6 +26,7 @@ import { storageInventory } from "../storage/Inventory.ts"
 import { bootstrap } from "../workspace/Bootstrap.ts"
 import { failure } from "./Access.ts"
 import { accessInventory } from "./AccessInventory.ts"
+import { widgetResult } from "./Widgets.ts"
 
 /** @internal */
 export const homeApps = Effect.fnUntraced(function*(call: Call) {
@@ -36,6 +37,9 @@ export const homeApps = Effect.fnUntraced(function*(call: Call) {
 
     return {
       id: row.slug,
+      ...(desktop?.widgets?.some((widget) => widget.kind === "live" && (widget.provider || widget.actions?.length))
+        ? { installation: row.id, revision: row.revision }
+        : {}),
       name: visible(row).name,
       host: new URL(row.origin).host,
       ...(icon ? { icon } : {}),
@@ -59,6 +63,8 @@ export function dashboardRoutes(config: ServerConfig) {
     "dashboard",
     (handlers) => handlers.handleAll({
       bootstrap: ({ params }) => bootstrap(config, apps, params.surface).pipe(Effect.catch(failure)),
+      widget: ({ payload }) =>
+        session(apps, "system", (call) => widgetResult(call, payload)).pipe(Effect.catch(failure)),
       home: () =>
         session(apps, "system", (call) => Effect.gen(function*() {
           if (!call.actor) return yield* denied

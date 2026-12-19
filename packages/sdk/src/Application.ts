@@ -15,6 +15,7 @@ import { Mcp } from "./Mcp.ts"
 import { Categories } from "./Notifications.ts"
 import { Commands } from "./Telegram.ts"
 import { Tools } from "./Tools.ts"
+import { Definition, destination } from "./Widgets.ts"
 
 /**
  * Safe public name shared by release defaults, owner overrides and operator locks.
@@ -48,10 +49,7 @@ const names = Schema.Array(capability)
 const desktopLink = Schema.Struct({
   id: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)),
   name: displayName,
-  path: Schema.String.check(
-    Schema.isMaxLength(512),
-    Schema.makeFilter((path) => path.startsWith("/") && !path.startsWith("//") && !/[\\\s\p{Cc}]/u.test(path))
-  )
+  path: destination
 })
 
 const uniqueDesktopIds = Schema.makeFilter((items: ReadonlyArray<{ readonly id: string }>) =>
@@ -75,6 +73,7 @@ const metric = {
  * @since 0.0.1
  */
 export const DesktopWidget = Schema.Union([
+  Definition,
   Schema.Struct({
     ...desktopLink.fields,
     kind: Schema.optionalKey(Schema.Literal("text")),
@@ -341,6 +340,17 @@ export const Manifest = Schema.Struct({
           return "MCP jobs require object input and output"
         }
       }
+      for (const widget of desktop?.widgets ?? []) {
+        if (widget.kind !== "live") continue
+
+        for (const name of [widget.provider, ...widget.actions?.map((item) => item.job) ?? []]) {
+          if (!name) continue
+
+          const job = jobs?.find((item) => item.name === name)
+          if (!job || job.intervalMinutes || job.recurring) return "Missing on-demand widget job"
+        }
+      }
+
       for (const command of telegram ?? []) {
         if (!jobs?.some((job) => job.name === command.job && job.capabilities?.includes("telegram.commands"))) {
           return "Missing Telegram job"

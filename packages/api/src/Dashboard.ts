@@ -6,6 +6,7 @@
 import { Desktop } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
 import { bootstrapSchema } from "@envoyos/sdk/Session"
+import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
@@ -55,6 +56,8 @@ const link = Schema.Struct({
   host: text,
   icon: Schema.optionalKey(text),
   desktop: Schema.optionalKey(Desktop),
+  installation: Schema.optionalKey(uuid),
+  revision: Schema.optionalKey(Schema.Int),
   origin: Schema.optionalKey(text)
 })
 const item = Schema.Struct({ id: text, app: text, title: text, updated: Schema.Int, status: text })
@@ -79,6 +82,11 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
   HttpApiEndpoint.get("bootstrap", "/system/bootstrap/:surface", {
     params: { surface: Schema.Literals(["home", "console"]) },
     success: SystemBootstrap,
+    error: workflowErrors
+  }),
+  HttpApiEndpoint.post("widget", "/system/home/widget", {
+    payload: Schema.Struct({ installation: uuid, revision: Schema.Int, key: uuid, input: WidgetInput }),
+    success: Schema.NullOr(Snapshot),
     error: workflowErrors
   }),
   HttpApiEndpoint.get("home", "/system/home", {

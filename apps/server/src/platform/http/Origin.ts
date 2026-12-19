@@ -23,7 +23,7 @@ export function origins(config: ServerConfig) {
   const mcp = new URL(addresses.mcp).host
   const endpoints = new Map(config.apps.map((app) => [app.id, { host: app.host + config.suffix, proxy: app.proxy }]))
 
-  return (host: string | undefined, path: string, origin: string | undefined) => {
+  return (host: string | undefined, path: string, origin: string | undefined, url = path) => {
     // The handoff checks the proposed host and its single-use proof against the live host journal.
     if (path === "/identity/domain") return !!host && origin === "https://" + host
     if (path === "/installed/session" || path === "/installed/worker") return host === api && origin === undefined
@@ -92,8 +92,17 @@ export function origins(config: ServerConfig) {
     if (host === api && path.startsWith("/system/")) {
       if (origin === addresses.console) return true
 
-      return ["/system/bootstrap/home", "/system/home", "/system/session", "/system/settings/ui.home"].includes(path) &&
-        origin === addresses.home
+      if (origin !== addresses.home) return false
+      if (path === "/system/live") return url === "/system/live?resource=widget"
+
+      return [
+        "/system/bootstrap/home",
+        "/system/home",
+        "/system/home/widget",
+        "/system/ai/widget",
+        "/system/session",
+        "/system/settings/ui.home"
+      ].includes(path)
     }
 
     return host === api && endpoint !== undefined && origin === "https://" + endpoint.host

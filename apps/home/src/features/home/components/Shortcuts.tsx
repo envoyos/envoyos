@@ -13,12 +13,14 @@ import {
 } from "@envoyos/ui/context-menu"
 import { useLayoutEffect, useRef, useState } from "react"
 
+import { intersects, type Rect } from "../../widgets/model/board.ts"
 import type { App, Desktop } from "../model/desktop.ts"
 import { DesktopIcon } from "./DesktopIcon.tsx"
 
 /** @internal */
 export function Shortcuts(
-  { desktop, visible, show, edit, folder, size, search }: {
+  { desktop, visible, show, edit, folder, size, search, reserved }: {
+    reserved: Array<Rect>
     desktop: Desktop
     visible: boolean
     show: (id: string) => void
@@ -47,24 +49,41 @@ export function Shortcuts(
   const rows = Math.max(1, Math.floor(bounds.height / unit))
   const placed = new Map<number, string>()
   const list = apps.filter((item) => !layout.hidden.includes(item.id) && !layout.parents[item.id])
-  const columns = Math.max(1, Math.floor(bounds.width / 96), Math.ceil(list.length / rows))
+
+  function occupied(cell: number) {
+    return reserved.some((rect) =>
+      intersects(rect, { x: Math.floor(cell / rows) * 96, y: cell % rows * unit, w: 94, h: unit })
+    )
+  }
+
+  // A widget may push the last icon beyond the visible columns. Include those cells in drop targets.
+  let capacity = 0
+  let cells = 0
+  while (capacity < list.length) {
+    if (!occupied(cells)) capacity++
+    cells++
+  }
+
+  const columns = Math.max(1, Math.floor(bounds.width / 96), Math.ceil(cells / rows))
   const pages = Math.ceil(list.length / 16)
   const current = Math.max(0, Math.min(page, pages - 1))
   for (const app of list) {
     const cell = layout.cells[app.id]
-    if (Number.isInteger(cell) && cell >= 0 && cell < columns * rows && !placed.has(cell)) placed.set(cell, app.id)
+    if (Number.isInteger(cell) && cell >= 0 && cell < columns * rows && !occupied(cell) && !placed.has(cell)) {
+      placed.set(cell, app.id)
+    }
   }
   const assigned = new Set(placed.values())
   let next = 0
   for (const app of list) {
     if (assigned.has(app.id)) continue
-    while (placed.has(next)) next++
+    while (placed.has(next) || occupied(next)) next++
     placed.set(next, app.id)
   }
   const positions = new Map([...placed].map(([cell, id]) => [id, cell]))
   function move(id: string, cell: number) {
     const from = positions.get(id)
-    if (from === undefined || cell < 0 || cell >= columns * rows) return
+    if (from === undefined || occupied(cell) || cell < 0 || cell >= columns * rows) return
     const swap = placed.get(cell)
     update({ cells: { ...layout.cells, [id]: cell, ...swap ? { [swap]: from } : {} } })
   }
@@ -75,7 +94,7 @@ export function Shortcuts(
   return (
     <div
       ref={grid}
-      className="relative min-w-0 flex-1 md:h-full"
+      className="relative min-w-0 flex-1"
       onTouchStart={(e) => {
         const point = e.touches[0]
         start.current = { x: point.clientX, y: point.clientY }
@@ -124,6 +143,8 @@ export function Shortcuts(
           <ContextMenuItem value="new:link">New shortcut</ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem value="sort">Sort by name</ContextMenuItem>
+          <ContextMenuItem value="gallery">Add widgets…</ContextMenuItem>
+          <ContextMenuItem value="arrange">Edit widgets</ContextMenuItem>
           <ContextMenuItem value="wallpapers">Change wallpaper…</ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>

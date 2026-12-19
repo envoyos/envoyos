@@ -9,7 +9,7 @@ import { origins } from "@envoyos/react/Branding"
 import { createRuntime } from "@envoyos/react/Runtime"
 
 /**
- * Home obtains the session proof only for its own preferences.
+ * Bind Home preferences and widget requests to the current browser grant.
  * @stability unstable
  * @category configuration
  * @since 0.0.1

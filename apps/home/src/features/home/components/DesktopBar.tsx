@@ -89,6 +89,8 @@ export function DesktopBar(
       <MenubarItem value="new:folder" icon={<FolderPlusIcon />}>New folder</MenubarItem>
       <MenubarItem value="new:link" icon={<LinkIcon />}>New shortcut…</MenubarItem>
       <MenubarSeparator />
+      <MenubarItem value="gallery" icon={<LayoutGridIcon />}>Add widgets…</MenubarItem>
+      <MenubarItem value="arrange">Edit widgets</MenubarItem>
       <MenubarCheckboxItem value="icons" checked={icons} onCheckedChange={toggleIcons}>
         Show desktop icons
       </MenubarCheckboxItem>

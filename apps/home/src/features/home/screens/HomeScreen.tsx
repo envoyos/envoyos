@@ -20,6 +20,9 @@ import { homeAtom, signedOut } from "../../../atoms/home.ts"
 import { resumeHome } from "../../../lib/homeGrant.ts"
 import { example } from "../../../preview/home.ts"
 import { Soundtrack, useTimeline } from "../../wallpapers/sound/Playback.tsx"
+import { DesktopGrid } from "../../widgets/components/DesktopGrid.tsx"
+import { WidgetDialogs } from "../../widgets/components/WidgetDialogs.tsx"
+import { useBoard } from "../../widgets/hooks/useBoard.ts"
 import Personal from "../components/Activity.tsx"
 import { DesktopBar } from "../components/DesktopBar.tsx"
 import { DesktopDock } from "../components/DesktopDock.tsx"
@@ -28,12 +31,13 @@ import { EditShortcut, Library } from "../components/Library.tsx"
 import { Personalization, usePersonalization } from "../components/Personalization.tsx"
 import { Shortcuts } from "../components/Shortcuts.tsx"
 import { Wallpaper } from "../components/Wallpaper.tsx"
-import { Widgets } from "../components/Widgets.tsx"
 import { usePanels } from "../hooks/usePanels.ts"
 import { useDesktop } from "../model/desktop.ts"
 import { installationWidgets } from "../model/widgets.ts"
 
 const hosts = origins("home")
+
+const Gallery = lazy(() => import("../../widgets/screens/Gallery.tsx"))
 
 const WallpaperLibrary = lazy(() => import("../../wallpapers/screens/WallpaperLibrary.tsx"))
 
@@ -134,6 +138,14 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
       return
     }
 
+    if (id === "arrange") {
+      panels.hide()
+      board.enable()
+      board.setEditing(true)
+      return
+    }
+
+    if (id === "gallery") board.setEditing(false)
     panels.show(id)
   }
 
@@ -146,8 +158,12 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     }))
   )
   const items = installationWidgets(summary, unread)
+  const board = useBoard(items, preview, show, () => {
+    if (!personal.widgets) personal.toggleWidgets()
+  })
   const brand = owner?.name ?? installation?.name ?? "Workspace"
   const search = () => setOpen(true)
+  useHotkey("Mod+Shift+U", () => show("gallery"))
   useHotkey("Mod+K", search)
   useHotkey("Mod+,", () => show("settings"))
   const front = visible.at(-1)?.id
@@ -208,28 +224,35 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
           />
         </div>
         <div
-          className={"absolute inset-x-0 top-9 bottom-20 flex flex-col gap-5 px-4 pt-5 md:flex-row md:justify-start md:pt-6 md:pr-6 max-md:overflow-y-auto " +
+          className={"absolute inset-x-0 top-9 bottom-20 flex px-4 pt-5 pb-3 md:px-6 md:pt-6 " +
             (personal.position === "left"
               ? "sm:left-20 sm:bottom-4"
               : personal.position === "right"
               ? "sm:right-20 sm:bottom-4"
               : "")}
         >
-          <Shortcuts
-            desktop={desktop}
-            size={personal.size === "Small" ? 40 : personal.size === "Large" ? 64 : 52}
-            visible={personal.icons}
-            show={show}
-            edit={panels.editItem}
-            folder={panels.openFolder}
-            search={search}
-          />
-          {personal.widgets && (
-            <div className="max-md:order-first shrink-0 md:w-[228px] md:overflow-y-auto md:pb-3 [scrollbar-width:none]">
-              <Widgets items={items} show={show} />
-            </div>
-          )}
+          <DesktopGrid
+            board={board}
+            visible={personal.widgets}
+            thumbnail={personal.scene.thumbnail}
+            power={personal.power === "Low"}
+            covered={covered || !!front && window.matchMedia("(max-width: 639px)").matches}
+          >
+            {(reserved) => (
+              <Shortcuts
+                reserved={reserved}
+                desktop={desktop}
+                size={personal.size === "Small" ? 40 : personal.size === "Large" ? 64 : 52}
+                visible={personal.icons}
+                show={show}
+                edit={panels.editItem}
+                folder={panels.openFolder}
+                search={search}
+              />
+            )}
+          </DesktopGrid>
         </div>
+        <WidgetDialogs board={board} />
         {query !== signedOut && dashboard._tag === "Failure" && !panels.order.includes("activity") && (
           <Button
             variant="unstyled"
@@ -249,14 +272,22 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             preview={preview}
             position={personal.position}
             onFocus={() => show(id)}
-            onClose={() => close(id)}
+            onClose={() => {
+              if (id === "gallery") board.build("")
+              close(id)
+            }}
             onMinimize={() => panels.minimize(id)}
           >
+            {id === "gallery" && (
+              <Suspense fallback={<div className="p-5">Opening widgets…</div>}>
+                <Gallery key={scope} board={board} />
+              </Suspense>
+            )}
             {id === "settings" && (
               <Personalization
+                board={board}
                 openLibrary={() => show("wallpapers")}
                 prefs={personal}
-                items={items}
                 preview={preview}
               />
             )}

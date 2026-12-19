@@ -23,7 +23,13 @@ export type Counter = { id: string; name: string; value: string }
 export type Widget =
   { id: string; name: string } &
   (
-    | { source: "app"; widget: Contribution; origin: string }
+    | {
+      source: "app"
+      widget: Contribution
+      origin: string
+      installation?: string | undefined
+      revision?: number | undefined
+    }
     | { source: "system"; counters?: ReadonlyArray<Counter> }
     | { source: "personal"; widget: PersonalWidget }
   )
@@ -50,6 +56,8 @@ export function installationWidgets(summary: Dashboard | null, unread: number): 
         source: "app",
         id: app.id + ":" + widget.id,
         name: app.name + " " + widget.name,
+        installation: app.installation,
+        revision: app.revision,
         origin: app.origin ?? "https://" + app.host,
         widget
       })

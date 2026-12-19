@@ -11,3 +11,18 @@
     display: none;
   }
 }
+
+.home-widget[data-contrast] {
+  --color-fg: currentColor;
+  --color-fg-muted: currentColor;
+  --color-icon: currentColor;
+  color: var(--color-ink);
+  text-shadow: 0 1px 5px rgb(0 0 0 / 50%);
+}
+.home-widget[data-contrast="light"] {
+  --color-ink: white;
+}
+.home-widget[data-contrast="dark"] {
+  --color-ink: #101423;
+  text-shadow: 0 1px 5px rgb(255 255 255 / 70%);
+}

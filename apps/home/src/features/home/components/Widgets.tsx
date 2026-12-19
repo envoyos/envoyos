@@ -7,14 +7,12 @@ import { installation } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { Button } from "@envoyos/ui/button"
 import { Calendar as Month } from "@envoyos/ui/calendar"
-import { cardVariants } from "@envoyos/ui/card"
 import { ActivityIcon, ArrowUpRight, CircleCheckIcon, InboxIcon, ZapIcon } from "@envoyos/ui/icons"
 import { Sparkline } from "@envoyos/ui/sparkline"
 import { useState } from "react"
 
-import { useWidgets } from "../hooks/useWidgets.ts"
 import type { Contribution, Counter, PersonalWidget, Widget } from "../model/widgets.ts"
-import { templates, WidgetEditor } from "./WidgetEditor.tsx"
+import { templates } from "./WidgetEditor.tsx"
 
 const zone = { timeZone: installation?.timeZone }
 
@@ -91,7 +89,7 @@ function DateCard({ small }: { small: boolean }) {
       </span>
       {!small && (
         <span
-          className="mt-3 hidden w-full grid-cols-7 justify-items-center gap-y-0.5 text-[11px] tabular-nums md:grid"
+          className="mt-3 grid w-full grid-cols-7 justify-items-center gap-y-1 text-xs tabular-nums"
           aria-hidden="true"
         >
           {Array.from({ length: 7 }, (_, index) => (
@@ -135,74 +133,22 @@ function Summary({ items, small }: { items: ReadonlyArray<Counter>; small: boole
 }
 
 /** @internal */
-export function Widgets(
-  { show, items }: { show: (id: string) => void; items: ReadonlyArray<Widget> }
+export function ClassicCard(
+  { item, small, show, edit }: { item: Widget; small: boolean; show: (id: string) => void; edit: () => void }
 ) {
-  const { widgets, hidden, small, move, save, remove } = useWidgets(items)
-  const [draft, edit] = useState<PersonalWidget>()
-  const [drag, setDrag] = useState<string>()
-  const visible = widgets.filter((item) => !hidden.has(item.id))
-
-  if (!visible.length) return null
-
+  const card = "flex h-full w-full flex-col items-start justify-center text-left text-[13px]"
+  if (item.source === "app") return <AppCard item={item} small={small} card={card} />
+  if (item.source === "personal") return <PersonalCard widget={item.widget} small={small} card={card} edit={edit} />
   return (
-    <section
-      aria-label="Widgets"
-      className="grid w-full min-w-0 gap-3 max-md:grid-cols-[repeat(auto-fit,minmax(min(134px,100%),1fr))]"
+    <Button
+      variant="unstyled"
+      size="custom"
+      className={card}
+      onClick={() => show(item.id)}
+      aria-label={"Open " + item.name}
     >
-      {visible.map((item) => {
-        const { id, name } = item
-        const compact = small.has(id)
-        const links = item.source !== "system" && (item.widget.kind === "links" || item.widget.kind === "shortcuts")
-        const card = cardVariants({
-          interactive: !links,
-          className: "h-full w-full justify-center overflow-hidden p-3 text-left text-[13px] md:p-4"
-        })
-
-        return (
-          <div
-            key={id}
-            draggable
-            className={"min-w-0 " + (drag === id ? "opacity-50" : "")}
-            onDragStart={(event) => {
-              event.stopPropagation()
-              event.dataTransfer.effectAllowed = "move"
-              event.dataTransfer.setData("application/x-home-widget", id)
-              setDrag(id)
-            }}
-            onDragOver={(event) => {
-              if (drag) event.preventDefault()
-            }}
-            onDrop={(event) => {
-              if (!drag) return
-              event.preventDefault()
-              event.stopPropagation()
-              move(drag, id)
-              setDrag(undefined)
-            }}
-            onDragEnd={() => setDrag(undefined)}
-          >
-            {item.source === "system" ?
-              (
-                <Button
-                  variant="unstyled"
-                  size="custom"
-                  className={card}
-                  type="button"
-                  onClick={() => show(id)}
-                  aria-label={"Open " + name}
-                >
-                  {item.counters ? <Summary items={item.counters} small={compact} /> : <DateCard small={compact} />}
-                </Button>
-              ) :
-              item.source === "app" ?
-              <AppCard item={item} small={compact} card={card} /> :
-              <PersonalCard widget={item.widget} small={compact} card={card} edit={() => edit(item.widget)} />}
-          </div>
-        )
-      })}
-      {draft && <WidgetEditor draft={draft} save={save} remove={remove} close={() => edit(undefined)} />}
-    </section>
+      {item.counters ? <Summary items={item.counters} small={small} /> : <DateCard small={small} />}
+    </Button>
   )
 }
 
@@ -213,6 +159,8 @@ interface CardProps {
 
 function AppCard({ item, small, card }: CardProps & { item: Extract<Widget, { source: "app" }> }) {
   const { name, widget, origin } = item
+  if (widget.kind === "live") return null
+
   const heading = (
     <span className="flex w-full items-center gap-2 text-xs font-medium">
       <span className="min-w-0 truncate" title={name}>{name}</span>
@@ -241,7 +189,9 @@ function AppCard({ item, small, card }: CardProps & { item: Extract<Widget, { so
   )
 }
 
-function AppContent({ widget, small }: { widget: Exclude<Contribution, { kind: "shortcuts" }>; small: boolean }) {
+function AppContent(
+  { widget, small }: { widget: Exclude<Contribution, { kind: "shortcuts" | "live" }>; small: boolean }
+) {
   switch (widget.kind) {
     case "metric":
     case "trend":

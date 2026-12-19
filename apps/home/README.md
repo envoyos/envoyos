@@ -20,9 +20,7 @@ Open **Wallpaper** to select Kamakura crossing, Orbital Dawn or Gargantua. The [
 
 Select the clock in the desktop bar to open the calendar. Browse months, jump to today or press Escape to close it.
 
-Open **Widgets** to add sticky notes, world clocks, countdowns or groups of links. Add several instances of the same type. Click a personal widget’s title to edit it. Drag cards to reorder them or use the move buttons in settings. You can hide or compact individual cards.
-
-Installed apps can offer text, metrics, trends, lists and shortcut groups. Enable each card in Widgets. Home draws these cards from public, signed release metadata. Follow the card’s link for private or live data. Personal widgets use Home preferences. Preview changes last for the browser session.
+Open **Desktop → Add widgets** or press Ctrl+Shift+U or Cmd+Shift+U. Find a widget, choose a size and add it. Choose **Edit layout** to move, resize or lock widgets. See [Home widgets](WIDGETS.md) for stacks, the builder, app widgets and ZIP imports. Use `?preview=widgets` to try the gallery with sample data.
 
 ## Account screens
 

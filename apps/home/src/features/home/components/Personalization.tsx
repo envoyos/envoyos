@@ -19,9 +19,9 @@ import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
 import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
 import { useSound } from "../../wallpapers/sound/Playback.tsx"
 import { Volume } from "../../wallpapers/sound/Volume.tsx"
+import type { DesktopBoard } from "../../widgets/hooks/useBoard.ts"
 import { picture } from "../model/artwork.ts"
 import { gallery, migrateScene } from "../model/gallery.ts"
-import type { Widget } from "../model/widgets.ts"
 import { Picture } from "./Picture.tsx"
 import { useMotion, WallpaperPicker } from "./WallpaperPicker.tsx"
 import { WidgetSettings } from "./WidgetSettings.tsx"
@@ -177,10 +177,10 @@ function Choices(
 const row = "flex w-full flex-wrap items-center justify-between gap-2 py-2"
 /** @internal */
 export function Personalization(
-  { prefs: p, preview, items, openLibrary }: {
+  { prefs: p, preview, board, openLibrary }: {
     prefs: ReturnType<typeof usePersonalization>
     preview: boolean
-    items: ReadonlyArray<Widget>
+    board: DesktopBoard
     openLibrary: () => void
   }
 ) {
@@ -300,7 +300,7 @@ export function Personalization(
           <Label className={row}>
             Show widgets<Switch checked={p.widgets} onCheckedChange={p.toggleWidgets} />
           </Label>
-          <WidgetSettings items={items} />
+          <WidgetSettings board={board} />
         </>
       )}
     </div>

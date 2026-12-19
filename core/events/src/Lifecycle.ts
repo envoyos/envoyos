@@ -28,6 +28,7 @@ export const lifecycle = [
   { name: "integration.approval", resource: "integration", search: false },
   { name: "sync.updated", resource: "sync", search: false },
 
+  { name: "widget.updated", resource: "widget", search: false },
   { name: "application.enabled", resource: "application", search: false },
   { name: "application.disabled", resource: "application", search: false },
   { name: "identity.invitation.created", resource: "invitation", search: false },

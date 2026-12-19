@@ -2,6 +2,7 @@ import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { useEffect, useState } from "react"
 
 const titles = new Map([
+  ["gallery", "Widget gallery"],
   ["wallpapers", "Wallpapers"],
   ["launcher", "Applications"],
   ["settings", "Personalization"],
@@ -16,6 +17,7 @@ export function usePanels(scenario: string | null, folders: ReadonlySet<string>)
   const scope = useHomeScope()
   const key = scenario ? "home.preview.windows." + scenario : "home.windows." + scope
   const [order, set] = useState<Array<string>>(() => {
+    if (scenario === "widgets") return ["gallery"]
     if (scenario === "wallpapers") return ["wallpapers"]
     if (scenario && ["activity", "offline", "loading", "empty"].includes(scenario)) return ["activity"]
     try {

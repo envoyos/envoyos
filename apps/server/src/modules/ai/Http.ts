@@ -35,6 +35,7 @@ import { searchPolicy } from "../workspace/http.ts"
 import { providers as searchProviders } from "../workspace/Providers.ts"
 import { catalogPrices, resolveProfile } from "./Catalog.ts"
 import { suggestFilters } from "./Filters.ts"
+import { designWidget } from "./WidgetDesign.ts"
 
 const authorize = (apps: ReadonlyArray<string>, app: string) =>
   session(
@@ -114,6 +115,7 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
       )
 
       return handlers.handleAll({
+        designWidget: ({ payload }) => owner((actor) => designWidget(actor, payload)),
         filters: ({ payload }) => owner((actor) => suggestFilters(actor, payload)),
         localModels: () => owner(() => discover("ollama")),
         catalog: () => owner(() => read),

@@ -1,6 +1,8 @@
 import { assert, it } from "@effect/vitest"
 import { Application, discover } from "@envoyos/sdk/Application"
 import { session } from "@envoyos/sdk/Client"
+import { make } from "@envoyos/sdk/Jobs"
+import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import { grantUntil } from "@envoyos/testing/Access"
 import { fixtures, provider } from "@envoyos/testing/Fixtures"
 import { Clock, Effect } from "effect"
@@ -124,6 +126,37 @@ it("keeps desktop entries bound to a web app and rejects ambiguous shortcuts", (
 
   assert.throws(() => Application.make({ ...app, desktop: { widgets: [widget] } }))
 
+  const live = { ...shortcut, kind: "live", layout: [{ id: "count", kind: "text", text: "Entries" }] } as const
+  const job = make({
+    name: "journal.count",
+    version: 1,
+    timeout: 10000,
+    attempts: 1,
+    concurrency: 1,
+    input: WidgetInput,
+    output: Snapshot
+  })
+  const connected = { ...live, provider: job.name }
+
+  Application.make({ ...app, desktop: { widgets: [live] } })
+  Application.make({
+    ...app,
+    surfaces: ["web", "api", "worker"],
+    capabilities: { required: ["jobs.run"], optional: [] },
+    jobs: [job],
+    desktop: { widgets: [connected] }
+  })
+  assert.throws(() => Application.make({ ...app, desktop: { widgets: [connected] } }))
+  assert.throws(() =>
+    Application.make({
+      ...app,
+      desktop: { widgets: [{ ...live, layout: [{ id: "a", kind: "checkbox", action: "edit" }] }] }
+    })
+  )
+  assert.throws(() =>
+    Application.make({ ...app, desktop: { widgets: [{ ...live, layout: [{ id: "a", kind: "row", parent: "a" }] }] } })
+  )
+
   for (const path of [
     "//external.test",
     "/\\external.test",
@@ -132,6 +165,9 @@ it("keeps desktop entries bound to a web app and rejects ambiguous shortcuts", (
     "javascript:alert(1)"
   ]) {
     const link = { ...shortcut, path }
+    assert.throws(() =>
+      Application.make({ ...app, desktop: { widgets: [{ ...live, layout: [{ id: "a", kind: "button", path }] }] } })
+    )
 
     assert.throws(() => Application.make({ ...app, desktop: { commands: [link] } }))
     assert.throws(() => Application.make({ ...app, desktop: { widgets: [{ ...widget, links: [link] }] } }))

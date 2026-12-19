@@ -105,7 +105,7 @@ export const ingress = (config: ServerConfig) =>
           const reject = (status: number, _tag: string) =>
             HttpServerResponse.jsonUnsafe({ _tag, requestId }, { status })
           const trusted = /^\/[a-zA-Z0-9./_-]*$/.test(path) && !path.includes("..") && !path.includes("//") &&
-            allowed(host, path, origin)
+            allowed(host, path, origin, request.url)
 
           const dispatch = Effect.gen(function*() {
             if (!trusted) {

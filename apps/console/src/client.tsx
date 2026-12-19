@@ -18,7 +18,7 @@ import { createRoot } from "react-dom/client"
 
 import { rememberSetup, setupReturn } from "./features/connections/model/setupReturn.ts"
 import { OpeningWorkspace } from "./features/shell/components/ScreenState.tsx"
-import { type bind, connect } from "./lib/atomRegistry.ts"
+import type { bind } from "./lib/atomRegistry.ts"
 import { getRouter } from "./router.tsx"
 
 initializeTheme("account")
@@ -134,6 +134,9 @@ const start = Effect.gen(function*() {
   } catch {
     // Browsers may block session storage.
   }
+
+  root.render(opening)
+  const { connect } = yield* Effect.tryPromise(() => import("./lib/atomRegistry.ts"))
 
   root.render(
     <Launch

@@ -6,6 +6,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { clients } from "@envoyos/mcp/Schema"
 import { Batch, type Command, make } from "@envoyos/sdk/Jobs"
+import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { cancel, inspect, submit } from "@envoyos/workflows/Installed"
@@ -21,6 +22,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
+import { widgetResult } from "../../src/modules/system/Widgets.ts"
 import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
 import { exerciseJournal } from "./InstalledJournal.ts"
 import { exerciseRestore, exerciseTimers } from "./InstalledTimers.ts"
@@ -66,7 +68,26 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
         version: "1.0.0",
         format: 1,
         capabilities: { required: grants, optional: ["telegram.commands"] },
+        desktop: {
+          widgets: [{
+            id: "goal",
+            name: "Daily goal",
+            path: "/today",
+            kind: "live",
+            layout: [{ id: "done", kind: "checkbox", action: "complete" }],
+            actions: [{ id: "complete", job: "document.complete", label: "Complete" }]
+          }]
+        },
         jobs: [
+          make({
+            name: "document.complete",
+            version: 1,
+            timeout: 10000,
+            attempts: 1,
+            concurrency: 1,
+            input: WidgetInput,
+            output: Snapshot
+          }),
           contract,
           { ...contract, name: "document.export", outbox: true },
           { ...contract, name: "document.restricted", outbox: true, capabilities: ["telegram.commands"] },
@@ -91,6 +112,37 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
     )
   })
   const claim = poll({ _tag: "Claim" })
+  const key = randomUUID()
+  const goal = (action: string, revision = 1) =>
+    db.transaction((tx) =>
+      widgetResult(
+        {
+          tx,
+          actor: { id: account, kind: "owner", fresh: true },
+          origin: "local",
+          traceId: randomUUID(),
+          now: 1,
+          apps: []
+        },
+        {
+          installation: app,
+          revision,
+          key,
+          input: { widget: "goal", settings: {}, action: { id: action, value: true } }
+        }
+      )
+    )
+  yield* Effect.flip(goal("document.create"))
+  yield* Effect.flip(goal("complete", 2))
+  assert.isNull(yield* goal("complete"))
+  assert.isNull(yield* goal("complete"))
+  const widgetJob = yield* claim
+  if (!widgetJob || widgetJob === true) return assert.fail("Expected a widget action")
+  assert.strictEqual(widgetJob.job, "document.complete")
+  const output = { values: { done: true } }
+  yield* poll({ _tag: "Complete", id: widgetJob.id, generation: widgetJob.generation, output })
+  assert.deepStrictEqual(yield* goal("complete"), output)
+
   const request = { job: contract.name, version: 1, input: { title: "First" }, key: randomUUID() }
   const row = yield* submit(app, account, request).pipe(Effect.withSpan("Notes.create"))
 

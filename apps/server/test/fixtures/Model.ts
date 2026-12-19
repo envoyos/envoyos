@@ -71,7 +71,9 @@ export const receiver = Effect.gen(function*() {
 
       const content = response_format
         ? JSON.stringify(
-          model === "test-agent" ? { action: "answer", answer: "Ready", tool: -1, arguments: "{}" } : model === "filter"
+          model === "test-agent" ? { action: "answer", answer: "Ready", tool: -1, arguments: "{}" } : model === "widget"
+            ? { title: "Today", blocks: [{ kind: "inbox", label: "Unread", value: 0 }] } :
+            model === "filter"
             ? { any: false, rules: [{ field: "status", exclude: false, values: ["failed"] }] }
             : { count: 7 }
         )

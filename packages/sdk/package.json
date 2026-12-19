@@ -144,6 +144,11 @@
       "workspace-source": "./src/Telemetry.ts",
       "types": "./dist/Telemetry.d.ts",
       "default": "./dist/Telemetry.js"
+    },
+    "./Widgets": {
+      "workspace-source": "./src/Widgets.ts",
+      "types": "./dist/Widgets.d.ts",
+      "default": "./dist/Widgets.js"
     }
   },
   "files": [

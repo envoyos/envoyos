@@ -30,6 +30,7 @@ const placement = Schema.Struct({
 export const decodePlacement = Schema.decodeOption(Schema.fromJsonString(placement))
 
 const defaults: Record<string, [number, number]> = {
+  gallery: [1016, 704],
   wallpapers: [1000, 670],
   settings: [720, 544],
   launcher: [660, 448],

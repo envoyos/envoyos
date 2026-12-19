@@ -22,6 +22,22 @@ const workspace: typeof homeAtom = Atom.make(AsyncResult.success({
       shortcuts: [{ id: "favorites", name: "Favorites", path: "/favorites" }],
       commands: [{ id: "compose", name: "Write an entry", path: "/new" }],
       widgets: [
+        {
+          kind: "live",
+          id: "goal",
+          name: "Writing goal",
+          path: "/today",
+          provider: "journal.goal",
+          sizes: ["2x2", "2x1", "4x2", "4x4"],
+          settings: [{ id: "notebook", label: "Notebook", options: ["Personal", "Travel"] }],
+          actions: [{ id: "complete", label: "Wrote today", job: "journal.complete" }],
+          layout: [
+            { id: "pace", kind: "text", text: "350 of 500 words" },
+            { id: "goal", kind: "progress", value: 70, text: "Daily goal", show: ["2x2", "4x2", "4x4"] },
+            { id: "history", kind: "chart", points: [110, 400, 230, 220, 530, 340, 350], show: ["4x2", "4x4"] },
+            { id: "done", kind: "checkbox", text: "Wrote today", action: "complete" }
+          ]
+        },
         { id: "daily", name: "Daily entry", text: "Open today’s journal", path: "/today" },
         {
           kind: "trend",

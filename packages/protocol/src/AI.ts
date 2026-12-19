@@ -183,6 +183,7 @@ export const installation = Schema.Struct({
  * @since 0.0.1
  */
 export const workloads = [
+  { app: "system", role: "home-widget", modes: ["structured"], streaming: false, tools: false },
   { app: "system", role: "console-filter", modes: ["structured"], streaming: false, tools: false }
 ] as const
 

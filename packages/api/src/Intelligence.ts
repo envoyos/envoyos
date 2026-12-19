@@ -8,6 +8,7 @@ import * as AI from "@envoyos/protocol/AI"
 import { filterRequest, filterResult } from "@envoyos/protocol/Filters"
 import * as Knowledge from "@envoyos/protocol/Knowledge"
 import * as Library from "@envoyos/protocol/Library"
+import { designRequest, designResult } from "@envoyos/protocol/WidgetDesign"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 
@@ -36,6 +37,7 @@ const history = { history: Schema.optionalKey(Schema.Literal("true")) }
  * @since 0.0.1
  */
 export const intelligence = HttpApiGroup.make("intelligence").add(
+  HttpApiEndpoint.post("designWidget", "/system/ai/widget", { payload: designRequest, success: designResult, error }),
   HttpApiEndpoint.post("filters", "/system/ai/filters", { payload: filterRequest, success: filterResult, error }),
   HttpApiEndpoint.get("localModels", "/system/ai/local-models", {
     success: Schema.Array(AI.profile.fields.model),

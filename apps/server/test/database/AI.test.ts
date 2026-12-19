@@ -25,6 +25,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { suggestFilters } from "../../src/modules/ai/Filters.ts"
+import { designWidget } from "../../src/modules/ai/WidgetDesign.ts"
 import { receiver } from "../fixtures/Model.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -511,6 +512,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.deepStrictEqual(result.rules, [{ field: "status", exclude: false, values: ["failed"] }])
         const invalid = yield* Effect.flip(suggestFilters(actor, { ...request, key: randomUUID(), fields: ["app"] }))
         assert.strictEqual(invalid._tag === "AIError" && invalid.reason, "Malformed")
+      }).pipe(Effect.provide([runtime, services]))
+    }))
+
+  it.effect("requires an assigned Home model and returns editable widget blocks", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        const request = { key: randomUUID(), question: "Show unread mail" }
+        const denied = yield* Effect.flip(designWidget(actor, request))
+
+        assert.strictEqual(denied._tag, "AIError")
+
+        yield* Models.configure(
+          { ...actor, apps: ["system"] },
+          {
+            ...profile,
+            apps: [],
+            roles: [{ app: "system", role: "home-widget" }],
+            aliases: [],
+            model: "widget",
+            maxTokens: 600
+          }
+        )
+
+        const draft = yield* designWidget(actor, { ...request, key: randomUUID() })
+
+        assert.deepStrictEqual(draft, { title: "Today", blocks: [{ kind: "inbox", label: "Unread", value: 0 }] })
       }).pipe(Effect.provide([runtime, services]))
     }))
 

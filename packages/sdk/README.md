@@ -59,7 +59,7 @@ Each `DesktopWidget` in `@envoyos/sdk/Application` has an `id`, `name` and `path
 | `list`            | `rows` with 1 to 6 pairs of `label` and `value`                           |
 | `shortcuts`       | `links` with 1 to 6 shortcuts, each with a unique `id`, `name` and `path` |
 
-Values are strings up to 64 characters. Names, captions and labels allow 128 characters. Keep widget content public. Home renders the signed release snapshot until the app updates. Link to an authenticated page for live or private information.
+For these static kinds, values are strings up to 64 characters. Names, captions and labels allow 128 characters. Keep widget content public. Home renders the signed release snapshot until the app updates. Link to an authenticated page for live or private information.
 
 ```ts
 import type { DesktopWidget } from "@envoyos/sdk/Application"
@@ -75,6 +75,39 @@ const capture = {
   ]
 } satisfies DesktopWidget
 ```
+
+### Live widgets
+
+Use `kind: "live"` for a custom layout. The signed layout is public. Home shows it in the gallery without starting a worker. Each block has a stable ID. Set `parent` to an earlier stack, row, grid or overlay. Set `show` to restrict a block to certain sizes. Use up to 48 blocks, four levels of nesting and 65,536 JSON characters. Images must be embedded PNG, JPEG, WebP or AVIF data URLs.
+
+```ts
+import { make } from "@envoyos/sdk/Jobs"
+import { type Definition, Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
+
+const goal = {
+  kind: "live",
+  id: "goal",
+  name: "Writing goal",
+  path: "/today",
+  sizes: ["2x2", "2x1"],
+  settings: [{ id: "notebook", label: "Notebook", options: ["Personal", "Travel"] }],
+  layout: [
+    { id: "pace", kind: "text", text: "350 of 500 words" },
+    { id: "goal", kind: "progress", text: "Daily goal", value: 70, show: ["2x2"] },
+    { id: "done", kind: "checkbox", text: "Wrote today", action: "complete" }
+  ],
+  provider: "journal.goal",
+  actions: [{ id: "complete", label: "Wrote today", job: "journal.complete" }]
+} satisfies Definition
+
+const jobs = ["journal.goal", "journal.complete"].map((name) =>
+  make({ name, version: 1, input: WidgetInput, output: Snapshot, timeout: 10000, attempts: 1, concurrency: 1 })
+)
+```
+
+Add `goal` to `desktop.widgets`. For live values, declare the on-demand jobs in a background app with `jobs.run`. The owner’s Home session submits the selected settings and widget ID. A read has no `action` and must have no side effects. Controls send `action: { id, value }` with a boolean, number or string. Check permissions and input in the worker. Keep secrets out of job history.
+
+Return a complete snapshot from both jobs, for example `{ values: { pace: "500 of 500 words", goal: 100, done: true } }`. Omitted blocks use their signed defaults. Use number arrays for charts and heatmaps. The first size and first option are defaults. Identical active tiles share reads within one signed-in Home session. Home refreshes every five minutes by default (`refreshSeconds` accepts 30 to 86,400). Publishing an app event also signals Home to refresh the installation. The signal carries no record fields. Home waits about 20 seconds for a response. A timed-out job can still finish, so check the app before repeating a write.
 
 ## Shared services
 

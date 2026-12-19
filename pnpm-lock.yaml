@@ -381,6 +381,9 @@ importers:
       '@envoyos/react-host':
         specifier: workspace:*
         version: link:../../packages/react-host
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../../packages/ui

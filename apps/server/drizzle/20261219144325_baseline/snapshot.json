@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "e25a1c50-b9c8-4f51-9c71-32ecddc049df",
+  "id": "8479d3f8-7d48-4d25-894b-c44e765f8ae1",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -338,6 +338,25 @@
         "n|type|core.invitations",
         "n|rel|core.invitations_pkey",
         "n|rel|core.invitations_digest_key"
+      ],
+      "reads": [
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "core",
+        "workspace_grants"
+      ],
+      "writes": [
+        "s|tbl|core.workspace_grants",
+        "n|tbl|core.workspace_grants",
+        "e|tbl|core.workspace_grants",
+        "n|rel|core.workspace_grants",
+        "n|type|core.workspace_grants",
+        "n|rel|core.workspace_grants_pkey"
       ],
       "reads": [
         "n|sch|core"
@@ -962,6 +981,25 @@
       "statementTarget": [
         "table",
         "integrations",
+        "api_clients"
+      ],
+      "writes": [
+        "s|tbl|integrations.api_clients",
+        "n|tbl|integrations.api_clients",
+        "e|tbl|integrations.api_clients",
+        "n|rel|integrations.api_clients",
+        "n|type|integrations.api_clients",
+        "n|rel|integrations.api_clients_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
         "authorizations"
       ],
       "writes": [
@@ -1076,6 +1114,25 @@
       "statementTarget": [
         "table",
         "integrations",
+        "setups"
+      ],
+      "writes": [
+        "s|tbl|integrations.setups",
+        "n|tbl|integrations.setups",
+        "e|tbl|integrations.setups",
+        "n|rel|integrations.setups",
+        "n|type|integrations.setups",
+        "n|rel|integrations.setups_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
         "syncs"
       ],
       "writes": [
@@ -1104,6 +1161,25 @@
         "n|rel|integrations.targets",
         "n|type|integrations.targets",
         "n|rel|integrations.targets_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "tool_packages"
+      ],
+      "writes": [
+        "s|tbl|integrations.tool_packages",
+        "n|tbl|integrations.tool_packages",
+        "e|tbl|integrations.tool_packages",
+        "n|rel|integrations.tool_packages",
+        "n|type|integrations.tool_packages",
+        "n|rel|integrations.tool_packages_pkey"
       ],
       "reads": [
         "n|sch|integrations"
@@ -1755,6 +1831,7 @@
         "n|rel|mcp.clients",
         "n|type|mcp.clients",
         "n|rel|mcp.clients_pkey",
+        "n|rel|mcp.clients_code_key",
         "n|rel|mcp.clients_digest_key"
       ],
       "reads": [
@@ -1794,6 +1871,63 @@
         "n|rel|mcp.invocations",
         "n|type|mcp.invocations",
         "n|rel|mcp.invocations_pkey"
+      ],
+      "reads": [
+        "n|sch|mcp"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "mcp",
+        "programs"
+      ],
+      "writes": [
+        "s|tbl|mcp.programs",
+        "n|tbl|mcp.programs",
+        "e|tbl|mcp.programs",
+        "n|rel|mcp.programs",
+        "n|type|mcp.programs",
+        "n|rel|mcp.programs_pkey"
+      ],
+      "reads": [
+        "n|sch|mcp"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "mcp",
+        "refresh_tokens"
+      ],
+      "writes": [
+        "s|tbl|mcp.refresh_tokens",
+        "n|tbl|mcp.refresh_tokens",
+        "e|tbl|mcp.refresh_tokens",
+        "n|rel|mcp.refresh_tokens",
+        "n|type|mcp.refresh_tokens",
+        "n|rel|mcp.refresh_tokens_pkey"
+      ],
+      "reads": [
+        "n|sch|mcp"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "mcp",
+        "requests"
+      ],
+      "writes": [
+        "s|tbl|mcp.requests",
+        "n|tbl|mcp.requests",
+        "e|tbl|mcp.requests",
+        "n|rel|mcp.requests",
+        "n|type|mcp.requests",
+        "n|rel|mcp.requests_pkey"
       ],
       "reads": [
         "n|sch|mcp"
@@ -2034,6 +2168,45 @@
       "statementType": "create_table",
       "statementTarget": [
         "table",
+        "workflows",
+        "tool_flows"
+      ],
+      "writes": [
+        "s|tbl|workflows.tool_flows",
+        "n|tbl|workflows.tool_flows",
+        "e|tbl|workflows.tool_flows",
+        "n|rel|workflows.tool_flows",
+        "n|type|workflows.tool_flows",
+        "n|rel|workflows.tool_flows_pkey"
+      ],
+      "reads": [
+        "n|sch|workflows"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "tool_runs"
+      ],
+      "writes": [
+        "s|tbl|workflows.tool_runs",
+        "n|tbl|workflows.tool_runs",
+        "e|tbl|workflows.tool_runs",
+        "n|rel|workflows.tool_runs",
+        "n|type|workflows.tool_runs",
+        "n|rel|workflows.tool_runs_pkey",
+        "n|rel|workflows.tool_runs_flow_key_unique"
+      ],
+      "reads": [
+        "n|sch|workflows"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
         "core",
         "security_limits"
       ],
@@ -2101,6 +2274,25 @@
         "n|rel|storage.recovery_pins",
         "n|type|storage.recovery_pins",
         "n|rel|storage.recovery_pins_pkey"
+      ],
+      "reads": [
+        "n|sch|storage"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "storage",
+        "placement"
+      ],
+      "writes": [
+        "s|tbl|storage.placement",
+        "n|tbl|storage.placement",
+        "e|tbl|storage.placement",
+        "n|rel|storage.placement",
+        "n|type|storage.placement",
+        "n|rel|storage.placement_pkey"
       ],
       "reads": [
         "n|sch|storage"
@@ -2366,6 +2558,28 @@
       "statementTarget": [
         "index",
         "core",
+        "workspace_grants",
+        "workspace_recipient"
+      ],
+      "writes": [
+        "s|idx|core.workspace_recipient",
+        "n|idx|core.workspace_recipient",
+        "e|idx|core.workspace_recipient",
+        "n|rel|core.workspace_recipient"
+      ],
+      "reads": [
+        "n|tbl|core.workspace_grants",
+        "n|sch|core",
+        "n|col|core.workspace_grants.guest",
+        "n|col|core.workspace_grants.installation",
+        "n|col|core.workspace_grants.expires"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
         "passkey_challenges",
         "passkey_expiration"
       ],
@@ -2502,6 +2716,28 @@
         "n|tbl|core.share_uploads",
         "n|sch|core",
         "n|col|core.share_uploads.share_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "shares",
+        "share_source"
+      ],
+      "writes": [
+        "s|idx|core.share_source",
+        "n|idx|core.share_source",
+        "e|idx|core.share_source",
+        "n|rel|core.share_source"
+      ],
+      "reads": [
+        "n|tbl|core.shares",
+        "n|sch|core",
+        "n|col|core.shares.app",
+        "n|col|core.shares.resource_name",
+        "n|col|core.shares.resource_id"
       ]
     },
     {
@@ -2740,6 +2976,27 @@
       "statementTarget": [
         "index",
         "integrations",
+        "api_clients",
+        "api_client_owner"
+      ],
+      "writes": [
+        "s|idx|integrations.api_client_owner",
+        "n|idx|integrations.api_client_owner",
+        "e|idx|integrations.api_client_owner",
+        "n|rel|integrations.api_client_owner"
+      ],
+      "reads": [
+        "n|tbl|integrations.api_clients",
+        "n|sch|integrations",
+        "n|col|integrations.api_clients.owner",
+        "n|col|integrations.api_clients.callback"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
         "bindings",
         "binding_slot"
       ],
@@ -2886,6 +3143,27 @@
         "n|col|integrations.syncs.binding",
         "n|col|integrations.syncs.revision",
         "n|col|integrations.syncs.operation"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "tool_packages",
+        "tool_package_digest"
+      ],
+      "writes": [
+        "s|idx|integrations.tool_package_digest",
+        "n|idx|integrations.tool_package_digest",
+        "e|idx|integrations.tool_package_digest",
+        "n|rel|integrations.tool_package_digest"
+      ],
+      "reads": [
+        "n|tbl|integrations.tool_packages",
+        "n|sch|integrations",
+        "n|col|integrations.tool_packages.owner",
+        "n|col|integrations.tool_packages.digest"
       ]
     },
     {
@@ -3725,6 +4003,46 @@
       "statementTarget": [
         "index",
         "mcp",
+        "refresh_tokens",
+        "mcp_refresh_client"
+      ],
+      "writes": [
+        "s|idx|mcp.mcp_refresh_client",
+        "n|idx|mcp.mcp_refresh_client",
+        "e|idx|mcp.mcp_refresh_client",
+        "n|rel|mcp.mcp_refresh_client"
+      ],
+      "reads": [
+        "n|tbl|mcp.refresh_tokens",
+        "n|sch|mcp",
+        "n|col|mcp.refresh_tokens.client"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "mcp",
+        "requests",
+        "mcp_request_expiry"
+      ],
+      "writes": [
+        "s|idx|mcp.mcp_request_expiry",
+        "n|idx|mcp.mcp_request_expiry",
+        "e|idx|mcp.mcp_request_expiry",
+        "n|rel|mcp.mcp_request_expiry"
+      ],
+      "reads": [
+        "n|tbl|mcp.requests",
+        "n|sch|mcp",
+        "n|col|mcp.requests.expires"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "mcp",
         "sessions",
         "mcp_session_client"
       ],
@@ -3868,6 +4186,27 @@
         "n|sch|workflows",
         "n|col|workflows.runs.app",
         "n|col|workflows.runs.created"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "tool_runs",
+        "tool_runs_ready"
+      ],
+      "writes": [
+        "s|idx|workflows.tool_runs_ready",
+        "n|idx|workflows.tool_runs_ready",
+        "e|idx|workflows.tool_runs_ready",
+        "n|rel|workflows.tool_runs_ready"
+      ],
+      "reads": [
+        "n|tbl|workflows.tool_runs",
+        "n|sch|workflows",
+        "n|col|workflows.tool_runs.status",
+        "n|col|workflows.tool_runs.updated"
       ]
     },
     {
@@ -4239,6 +4578,52 @@
       "statementTarget": [
         "table",
         "core",
+        "workspace_grants"
+      ],
+      "writes": [
+        "s|fk|core.workspace_grants.workspace_grants_id_invitations_id_fkey",
+        "n|fk|core.workspace_grants.workspace_grants_id_invitations_id_fkey",
+        "e|fk|core.workspace_grants.workspace_grants_id_invitations_id_fkey",
+        "n|con|core.workspace_grants.workspace_grants_id_invitations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|core.workspace_grants",
+        "n|sch|core",
+        "n|tbl|core.invitations",
+        "n|sch|core",
+        "n|col|core.workspace_grants.id",
+        "n|col|core.invitations.id",
+        "e|uniqueness|core.invitations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "core",
+        "workspace_grants"
+      ],
+      "writes": [
+        "s|fk|core.workspace_grants.workspace_grants_guest_guests_id_fkey",
+        "n|fk|core.workspace_grants.workspace_grants_guest_guests_id_fkey",
+        "e|fk|core.workspace_grants.workspace_grants_guest_guests_id_fkey",
+        "n|con|core.workspace_grants.workspace_grants_guest_guests_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|core.workspace_grants",
+        "n|sch|core",
+        "n|tbl|core.guests",
+        "n|sch|core",
+        "n|col|core.workspace_grants.guest",
+        "n|col|core.guests.id",
+        "e|uniqueness|core.guests.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "core",
         "authorization_codes"
       ],
       "writes": [
@@ -4535,6 +4920,29 @@
         "n|col|events.receipts.subscriber",
         "n|col|events.subscribers.id",
         "e|uniqueness|events.subscribers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "api_clients"
+      ],
+      "writes": [
+        "s|fk|integrations.api_clients.api_clients_credential_credentials_id_fkey",
+        "n|fk|integrations.api_clients.api_clients_credential_credentials_id_fkey",
+        "e|fk|integrations.api_clients.api_clients_credential_credentials_id_fkey",
+        "n|con|integrations.api_clients.api_clients_credential_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.api_clients",
+        "n|sch|integrations",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|integrations.api_clients.credential",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
       ]
     },
     {
@@ -5094,6 +5502,29 @@
       "statementTarget": [
         "table",
         "mcp",
+        "refresh_tokens"
+      ],
+      "writes": [
+        "s|fk|mcp.refresh_tokens.refresh_tokens_client_clients_id_fkey",
+        "n|fk|mcp.refresh_tokens.refresh_tokens_client_clients_id_fkey",
+        "e|fk|mcp.refresh_tokens.refresh_tokens_client_clients_id_fkey",
+        "n|con|mcp.refresh_tokens.refresh_tokens_client_clients_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|mcp.refresh_tokens",
+        "n|sch|mcp",
+        "n|tbl|mcp.clients",
+        "n|sch|mcp",
+        "n|col|mcp.refresh_tokens.client",
+        "n|col|mcp.clients.id",
+        "e|uniqueness|mcp.clients.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "mcp",
         "sessions"
       ],
       "writes": [
@@ -5271,6 +5702,29 @@
         "n|col|workflows.steps.run",
         "n|col|workflows.runs.id",
         "e|uniqueness|workflows.runs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "tool_runs"
+      ],
+      "writes": [
+        "s|fk|workflows.tool_runs.tool_runs_flow_tool_flows_id_fkey",
+        "n|fk|workflows.tool_runs.tool_runs_flow_tool_flows_id_fkey",
+        "e|fk|workflows.tool_runs.tool_runs_flow_tool_flows_id_fkey",
+        "n|con|workflows.tool_runs.tool_runs_flow_tool_flows_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.tool_runs",
+        "n|sch|workflows",
+        "n|tbl|workflows.tool_flows",
+        "n|sch|workflows",
+        "n|col|workflows.tool_runs.flow",
+        "n|col|workflows.tool_flows.id",
+        "e|uniqueness|workflows.tool_flows.id"
       ]
     },
     {
@@ -5500,6 +5954,12 @@
     },
     {
       "schema": "core",
+      "name": "workspace_grants",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "core",
       "name": "passkey_challenges",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -5692,6 +6152,12 @@
     },
     {
       "schema": "integrations",
+      "name": "api_clients",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "integrations",
       "name": "authorizations",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -5728,6 +6194,12 @@
     },
     {
       "schema": "integrations",
+      "name": "setups",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "integrations",
       "name": "syncs",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -5735,6 +6207,12 @@
     {
       "schema": "integrations",
       "name": "targets",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "integrations",
+      "name": "tool_packages",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -5956,6 +6434,24 @@
     },
     {
       "schema": "mcp",
+      "name": "programs",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "mcp",
+      "name": "refresh_tokens",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "mcp",
+      "name": "requests",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "mcp",
       "name": "sessions",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -6027,6 +6523,18 @@
       "entityType": "tables"
     },
     {
+      "schema": "workflows",
+      "name": "tool_flows",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "workflows",
+      "name": "tool_runs",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
       "schema": "core",
       "name": "security_limits",
       "isRlsEnabled": false,
@@ -6047,6 +6555,12 @@
     {
       "schema": "storage",
       "name": "recovery_pins",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "storage",
+      "name": "placement",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -6699,6 +7213,45 @@
     {
       "schema": "core",
       "table": "invitations",
+      "name": "workspace",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'demo'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "invitations",
+      "name": "actions",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "invitations",
+      "name": "revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "invitations",
       "name": "digest",
       "type": "text",
       "typeSchema": null,
@@ -6777,6 +7330,136 @@
     {
       "schema": "core",
       "table": "invitations",
+      "name": "revoked",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "issuer",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "guest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "installation",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "workspace",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "actions",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "tester",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "expires",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
       "name": "revoked",
       "type": "boolean",
       "typeSchema": null,
@@ -6934,6 +7617,58 @@
       "schema": "core",
       "table": "owner",
       "name": "bootstrap",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "owner",
+      "name": "setup_mode",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'protected'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "owner",
+      "name": "username",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "owner",
+      "name": "password_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "owner",
+      "name": "workspace_name",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -7310,6 +8045,19 @@
     {
       "schema": "core",
       "table": "app_sessions",
+      "name": "workspace_grant",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "app_sessions",
       "name": "app",
       "type": "text",
       "typeSchema": null,
@@ -7505,6 +8253,19 @@
     {
       "schema": "core",
       "table": "share_uploads",
+      "name": "revision",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "share_uploads",
       "name": "content",
       "type": "text",
       "typeSchema": null,
@@ -7622,6 +8383,58 @@
     {
       "schema": "core",
       "table": "shares",
+      "name": "resource_name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "shares",
+      "name": "installation_revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "shares",
+      "name": "revision",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "shares",
+      "name": "snapshot",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "shares",
       "name": "live",
       "type": "boolean",
       "typeSchema": null,
@@ -7680,6 +8493,19 @@
       "notNull": false,
       "dimensions": 0,
       "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "shares",
+      "name": "passphrase_required",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -9805,6 +10631,84 @@
     },
     {
       "schema": "integrations",
+      "table": "api_clients",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "api_clients",
+      "name": "owner",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "api_clients",
+      "name": "callback",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "api_clients",
+      "name": "credential",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "api_clients",
+      "name": "created",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "authorizations",
+      "name": "imported",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
       "table": "authorizations",
       "name": "state",
       "type": "text",
@@ -9988,6 +10892,19 @@
     {
       "schema": "integrations",
       "table": "bindings",
+      "name": "installation_revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "bindings",
       "name": "connection_revision",
       "type": "integer",
       "typeSchema": null,
@@ -10148,6 +11065,32 @@
       "type": "text",
       "typeSchema": null,
       "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "connections",
+      "name": "oauth_client",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "connections",
+      "name": "routes",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -10650,6 +11593,97 @@
     },
     {
       "schema": "integrations",
+      "table": "setups",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "setups",
+      "name": "owner",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "setups",
+      "name": "app",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "setups",
+      "name": "revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "setups",
+      "name": "slot",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "setups",
+      "name": "expires",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "setups",
+      "name": "state",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'pending'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
       "table": "syncs",
       "name": "id",
       "type": "uuid",
@@ -10913,6 +11947,162 @@
       "table": "targets",
       "name": "label",
       "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "owner",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "slug",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "version",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "publisher",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "format",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "host",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "tools",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "state",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'draft'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "deployed",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "created",
+      "type": "bigint",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -14811,10 +16001,101 @@
     {
       "schema": "mcp",
       "table": "clients",
-      "name": "digest",
+      "name": "clientId",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
+      "name": "redirect",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
+      "name": "ongoing",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
+      "name": "challenge",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
+      "name": "code",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
+      "name": "digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
+      "name": "accessExpires",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
+      "name": "lastUsed",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -15046,6 +16327,188 @@
       "schema": "mcp",
       "table": "invocations",
       "name": "started",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "programs",
+      "name": "key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "programs",
+      "name": "digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "programs",
+      "name": "expires",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "refresh_tokens",
+      "name": "digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "refresh_tokens",
+      "name": "client",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "refresh_tokens",
+      "name": "spent",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "audience",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "clientId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "redirect",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "state",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "challenge",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "expires",
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -16538,6 +18001,240 @@
       "entityType": "columns"
     },
     {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "owner",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "credential",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "steps",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "trigger",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "onFailure",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "enabled",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "since",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "nextAt",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "flow",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "step",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "status",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'ready'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "reason",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "receipts",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "updated",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
       "schema": "core",
       "table": "security_limits",
       "name": "bucket",
@@ -16804,6 +18501,84 @@
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "placement",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "placement",
+      "name": "destination",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "placement",
+      "name": "state",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "placement",
+      "name": "revision",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "placement",
+      "name": "blocked_until",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "placement",
+      "name": "reason",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -18005,6 +19780,40 @@
     },
     {
       "schema": "core",
+      "table": "workspace_grants",
+      "name": "workspace_recipient",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "guest",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "installation",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "expires",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
       "table": "passkey_challenges",
       "name": "passkey_expiration",
       "nameExplicit": true,
@@ -18152,6 +19961,40 @@
       "columns": [
         {
           "value": "share_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
+      "table": "shares",
+      "name": "share_source",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "resource_name",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "resource_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -18477,6 +20320,33 @@
     },
     {
       "schema": "integrations",
+      "table": "api_clients",
+      "name": "api_client_owner",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "owner",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "callback",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
       "table": "bindings",
       "name": "binding_slot",
       "nameExplicit": true,
@@ -18694,6 +20564,33 @@
         },
         {
           "value": "operation",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "tool_package_digest",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "owner",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "digest",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -19852,6 +21749,46 @@
     },
     {
       "schema": "mcp",
+      "table": "refresh_tokens",
+      "name": "mcp_refresh_client",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "client",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "mcp_request_expiry",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "expires",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "mcp",
       "table": "sessions",
       "name": "mcp_session_client",
       "nameExplicit": true,
@@ -20048,6 +21985,33 @@
         },
         {
           "value": "created",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "tool_runs_ready",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "status",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "updated",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -20522,6 +22486,40 @@
     },
     {
       "schema": "core",
+      "table": "workspace_grants",
+      "name": "workspace_grants_id_invitations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "id"
+      ],
+      "schemaTo": "core",
+      "tableTo": "invitations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "workspace_grants_guest_guests_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "guest"
+      ],
+      "schemaTo": "core",
+      "tableTo": "guests",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "core",
       "table": "authorization_codes",
       "name": "authorization_codes_family_session_families_id_fkey",
       "nameExplicit": false,
@@ -20738,6 +22736,23 @@
       ],
       "schemaTo": "events",
       "tableTo": "subscribers",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "integrations",
+      "table": "api_clients",
+      "name": "api_clients_credential_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "credential"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
       "columnsTo": [
         "id"
       ],
@@ -21155,6 +23170,23 @@
     },
     {
       "schema": "mcp",
+      "table": "refresh_tokens",
+      "name": "refresh_tokens_client_clients_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "client"
+      ],
+      "schemaTo": "mcp",
+      "tableTo": "clients",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "mcp",
       "table": "sessions",
       "name": "sessions_client_clients_id_fkey",
       "nameExplicit": false,
@@ -21282,6 +23314,23 @@
       ],
       "schemaTo": "workflows",
       "tableTo": "runs",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "tool_runs_flow_tool_flows_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "flow"
+      ],
+      "schemaTo": "workflows",
+      "tableTo": "tool_flows",
       "columnsTo": [
         "id"
       ],
@@ -21751,6 +23800,16 @@
     },
     {
       "schema": "core",
+      "table": "workspace_grants",
+      "name": "workspace_grants_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "core",
       "table": "passkey_challenges",
       "name": "passkey_challenges_pkey",
       "columns": [
@@ -21981,6 +24040,16 @@
     },
     {
       "schema": "integrations",
+      "table": "api_clients",
+      "name": "api_clients_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "integrations",
       "table": "authorizations",
       "name": "authorizations_pkey",
       "columns": [
@@ -22031,8 +24100,28 @@
     },
     {
       "schema": "integrations",
+      "table": "setups",
+      "name": "setups_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "integrations",
       "table": "syncs",
       "name": "syncs_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "tool_packages_pkey",
       "columns": [
         "id"
       ],
@@ -22341,6 +24430,36 @@
     },
     {
       "schema": "mcp",
+      "table": "programs",
+      "name": "programs_pkey",
+      "columns": [
+        "key"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "mcp",
+      "table": "refresh_tokens",
+      "name": "refresh_tokens_pkey",
+      "columns": [
+        "digest"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "mcp",
+      "table": "requests",
+      "name": "requests_pkey",
+      "columns": [
+        "digest"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "mcp",
       "table": "sessions",
       "name": "sessions_pkey",
       "columns": [
@@ -22420,6 +24539,26 @@
       "entityType": "pks"
     },
     {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "tool_flows_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "tool_runs_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "schema": "core",
       "table": "security_limits",
       "name": "security_limits_pkey",
@@ -22453,6 +24592,16 @@
       "schema": "storage",
       "table": "recovery_pins",
       "name": "recovery_pins_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "storage",
+      "table": "placement",
+      "name": "placement_pkey",
       "columns": [
         "id"
       ],
@@ -22534,6 +24683,18 @@
         "app",
         "principal",
         "job",
+        "key"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "tool_runs_flow_key_unique",
+      "nameExplicit": false,
+      "columns": [
+        "flow",
         "key"
       ],
       "nullsNotDistinct": false,
@@ -22689,6 +24850,17 @@
       "nameExplicit": false,
       "columns": [
         "chat_id"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
+      "name": "clients_code_key",
+      "nameExplicit": false,
+      "columns": [
+        "code"
       ],
       "nullsNotDistinct": false,
       "entityType": "uniques"

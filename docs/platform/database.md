@@ -4,7 +4,7 @@ Use the runtime role for application traffic. Run migrations separately with the
 
 ## Run locally
 
-The pre-release baseline replaces the separate installation migration. Use a fresh project or back up and reset incompatible development volumes. Development uses fresh `database` and `objects` volumes for the single application baseline. The old `postgres` and `seaweedfs` volumes remain untouched. Their migration journal is incompatible. Fixtures have their own journal.
+This beta starts with one Core migration, `20261219144325_baseline`. A database or backup with an earlier Core journal requires its matching build. Keep that installation and its backups together. Use a fresh project with empty database and object storage volumes for this build. Never edit the journal to bypass the reset. The engine, fixtures and installed apps keep separate migration histories.
 
 Run `pnpm dev`. Compose verifies database roles and runs a one-shot migrator before the API starts. Keep `.env.dev.local` with its volume. Repeated starts preserve existing credentials and rows.
 

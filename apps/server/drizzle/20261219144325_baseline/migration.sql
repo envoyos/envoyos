@@ -99,12 +99,28 @@ CREATE TABLE "core"."invitations" (
 	"label" text NOT NULL,
 	"app" text NOT NULL,
 	"role" text NOT NULL,
+	"workspace" text DEFAULT 'demo' NOT NULL,
+	"actions" text[] DEFAULT '{}'::text[] NOT NULL,
+	"revision" integer DEFAULT 1 NOT NULL,
 	"digest" text UNIQUE,
 	"guest_id" text,
 	"created_at" bigint,
 	"redeem_until" bigint NOT NULL,
 	"expires" bigint NOT NULL,
 	"confirmed" boolean DEFAULT false NOT NULL,
+	"revoked" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "core"."workspace_grants" (
+	"id" uuid PRIMARY KEY,
+	"issuer" text NOT NULL,
+	"guest" text NOT NULL,
+	"installation" uuid NOT NULL,
+	"workspace" text NOT NULL,
+	"actions" text[] NOT NULL,
+	"tester" boolean NOT NULL,
+	"expires" bigint NOT NULL,
+	"revision" integer NOT NULL,
 	"revoked" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
@@ -127,6 +143,10 @@ CREATE TABLE "core"."owner" (
 	"singleton" boolean PRIMARY KEY DEFAULT true,
 	"id" uuid NOT NULL UNIQUE,
 	"bootstrap" text,
+	"setup_mode" text DEFAULT 'protected' NOT NULL,
+	"username" text,
+	"password_hash" text,
+	"workspace_name" text,
 	"display_name" text,
 	"avatar" text,
 	"expires_at" bigint,
@@ -171,6 +191,7 @@ CREATE TABLE "core"."app_sessions" (
 	"digest" text PRIMARY KEY,
 	"family" uuid NOT NULL,
 	"host" text NOT NULL,
+	"workspace_grant" uuid,
 	"app" text NOT NULL
 );
 --> statement-breakpoint
@@ -195,6 +216,7 @@ CREATE TABLE "core"."share_sessions" (
 CREATE TABLE "core"."share_uploads" (
 	"id" uuid PRIMARY KEY,
 	"share_id" uuid NOT NULL,
+	"revision" text,
 	"content" text NOT NULL
 );
 --> statement-breakpoint
@@ -207,11 +229,16 @@ CREATE TABLE "core"."shares" (
 	"max_files" integer DEFAULT 10 NOT NULL,
 	"resource_id" uuid NOT NULL,
 	"version" text NOT NULL,
+	"resource_name" text,
+	"installation_revision" integer,
+	"revision" text,
+	"snapshot" text,
 	"live" boolean DEFAULT false NOT NULL,
 	"audience" text NOT NULL,
 	"guest_id" text,
 	"actions" text[] NOT NULL,
 	"token_digest" text,
+	"passphrase_required" boolean DEFAULT false NOT NULL,
 	"password_hash" text,
 	"failures" integer DEFAULT 0 NOT NULL,
 	"retry_at" bigint DEFAULT 0 NOT NULL,
@@ -251,6 +278,9 @@ CREATE TABLE "core"."installations" (
 	"revision" integer NOT NULL,
 	"status" text NOT NULL,
 	"grants" jsonb NOT NULL,
+	"restoring" uuid,
+	"restore_receipt" jsonb,
+	"restore_generation" integer DEFAULT 1 NOT NULL,
 	"healthy" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
@@ -443,7 +473,16 @@ CREATE TABLE "events"."subscribers" (
 	"retries" integer NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "integrations"."api_clients" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"owner" uuid NOT NULL,
+	"callback" text NOT NULL,
+	"credential" uuid NOT NULL,
+	"created" bigint NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "integrations"."authorizations" (
+	"imported" jsonb,
 	"state" text PRIMARY KEY,
 	"owner" uuid NOT NULL,
 	"session" text NOT NULL,
@@ -461,6 +500,7 @@ CREATE TABLE "integrations"."bindings" (
 	"slot" text NOT NULL,
 	"environment" text NOT NULL,
 	"connection" uuid NOT NULL,
+	"installation_revision" integer,
 	"connection_revision" integer NOT NULL,
 	"policy" jsonb DEFAULT '{}' NOT NULL,
 	"kind" text NOT NULL,
@@ -480,6 +520,8 @@ CREATE TABLE "integrations"."connections" (
 	"owner" uuid NOT NULL,
 	"provider" text NOT NULL,
 	"origin" text NOT NULL,
+	"oauth_client" uuid,
+	"routes" jsonb,
 	"subject" text NOT NULL,
 	"label" text NOT NULL,
 	"description" text DEFAULT '' NOT NULL,
@@ -527,6 +569,16 @@ CREATE TABLE "integrations"."grants" (
 	CONSTRAINT "grants_pkey" PRIMARY KEY("binding","operation","principal")
 );
 --> statement-breakpoint
+CREATE TABLE "integrations"."setups" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"owner" uuid NOT NULL,
+	"app" uuid NOT NULL,
+	"revision" integer NOT NULL,
+	"slot" text NOT NULL,
+	"expires" bigint NOT NULL,
+	"state" text DEFAULT 'pending' NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "integrations"."syncs" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"owner" uuid NOT NULL,
@@ -553,6 +605,21 @@ CREATE TABLE "integrations"."targets" (
 	"appAuthorized" boolean DEFAULT false NOT NULL,
 	"label" text NOT NULL,
 	CONSTRAINT "targets_pkey" PRIMARY KEY("connection","kind","target")
+);
+--> statement-breakpoint
+CREATE TABLE "integrations"."tool_packages" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"owner" uuid NOT NULL,
+	"slug" text NOT NULL,
+	"version" integer NOT NULL,
+	"publisher" text NOT NULL,
+	"digest" text NOT NULL,
+	"format" text NOT NULL,
+	"host" text NOT NULL,
+	"tools" jsonb NOT NULL,
+	"state" text DEFAULT 'draft' NOT NULL,
+	"deployed" boolean DEFAULT false NOT NULL,
+	"created" bigint NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "webhooks"."attempts" (
@@ -960,7 +1027,14 @@ CREATE TABLE "mcp"."clients" (
 	"scopes" jsonb NOT NULL,
 	"discovery" text NOT NULL,
 	"audience" text NOT NULL,
-	"digest" text NOT NULL UNIQUE,
+	"clientId" text NOT NULL,
+	"redirect" text NOT NULL,
+	"ongoing" boolean NOT NULL,
+	"challenge" text NOT NULL,
+	"code" text UNIQUE,
+	"digest" text UNIQUE,
+	"accessExpires" bigint,
+	"lastUsed" bigint,
 	"created" bigint NOT NULL,
 	"expires" bigint NOT NULL,
 	"revoked" boolean DEFAULT false NOT NULL,
@@ -986,6 +1060,29 @@ CREATE TABLE "mcp"."invocations" (
 	"state" text NOT NULL,
 	"trace" text NOT NULL,
 	"started" bigint NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "mcp"."programs" (
+	"key" text PRIMARY KEY,
+	"digest" text NOT NULL,
+	"expires" bigint NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "mcp"."refresh_tokens" (
+	"digest" text PRIMARY KEY,
+	"client" uuid NOT NULL,
+	"spent" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "mcp"."requests" (
+	"digest" text PRIMARY KEY,
+	"audience" text NOT NULL,
+	"clientId" text NOT NULL,
+	"name" text NOT NULL,
+	"redirect" text NOT NULL,
+	"state" text,
+	"challenge" text NOT NULL,
+	"expires" bigint NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "mcp"."sessions" (
@@ -1096,6 +1193,8 @@ CREATE TABLE "workflows"."reports" (
 --> statement-breakpoint
 CREATE TABLE "workflows"."runs" (
 	"installation_revision" integer,
+	"restore_generation" integer DEFAULT 1 NOT NULL,
+	"journaled" boolean DEFAULT false NOT NULL,
 	"originating_span" text,
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"app" text NOT NULL,
@@ -1126,6 +1225,45 @@ CREATE TABLE "workflows"."runs" (
 	"output" jsonb,
 	"failure" text,
 	CONSTRAINT "runs_app_principal_job_key_unique" UNIQUE("app","principal","job","key")
+);
+--> statement-breakpoint
+CREATE TABLE "workflows"."steps" (
+	"run" uuid,
+	"name" text,
+	"mode" text NOT NULL,
+	"digest" text NOT NULL,
+	"generation" integer NOT NULL,
+	"attempts" integer NOT NULL,
+	"state" text NOT NULL,
+	"due" bigint,
+	"updated" bigint NOT NULL,
+	"result" jsonb,
+	CONSTRAINT "steps_pkey" PRIMARY KEY("run","name")
+);
+--> statement-breakpoint
+CREATE TABLE "workflows"."tool_flows" (
+	"id" uuid PRIMARY KEY,
+	"owner" uuid NOT NULL,
+	"name" text NOT NULL,
+	"credential" uuid NOT NULL,
+	"steps" jsonb NOT NULL,
+	"trigger" jsonb NOT NULL,
+	"onFailure" text NOT NULL,
+	"enabled" boolean NOT NULL,
+	"since" bigint NOT NULL,
+	"nextAt" bigint
+);
+--> statement-breakpoint
+CREATE TABLE "workflows"."tool_runs" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"flow" uuid NOT NULL,
+	"key" text NOT NULL,
+	"step" integer DEFAULT 0 NOT NULL,
+	"status" text DEFAULT 'ready' NOT NULL,
+	"reason" text,
+	"receipts" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+	"updated" bigint NOT NULL,
+	CONSTRAINT "tool_runs_flow_key_unique" UNIQUE("flow","key")
 );
 --> statement-breakpoint
 CREATE TABLE "core"."security_limits" (
@@ -1159,6 +1297,15 @@ CREATE TABLE "storage"."moves" (
 CREATE TABLE "storage"."recovery_pins" (
 	"id" uuid PRIMARY KEY,
 	"expires_at" bigint NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "storage"."placement" (
+	"id" text PRIMARY KEY,
+	"destination" text NOT NULL,
+	"state" text NOT NULL,
+	"revision" uuid NOT NULL,
+	"blocked_until" bigint,
+	"reason" text
 );
 --> statement-breakpoint
 CREATE TABLE "storage"."blobs" (
@@ -1277,6 +1424,7 @@ CREATE INDEX "workload_expiry" ON "core"."workload_attempts" ("finished_at");-->
 CREATE INDEX "demo_grant" ON "core"."demo_items" ("grant");--> statement-breakpoint
 CREATE INDEX "devices_pair_until" ON "core"."devices" ("pair_until");--> statement-breakpoint
 CREATE INDEX "invitations_recipient" ON "core"."invitations" ("guest_id","app");--> statement-breakpoint
+CREATE INDEX "workspace_recipient" ON "core"."workspace_grants" ("guest","installation","expires");--> statement-breakpoint
 CREATE INDEX "passkey_expiration" ON "core"."passkey_challenges" ("expires_at");--> statement-breakpoint
 CREATE INDEX "passkeys_subject" ON "core"."passkeys" ("subject");--> statement-breakpoint
 CREATE INDEX "credential_activity" ON "core"."identity_audit" ("target","action","at");--> statement-breakpoint
@@ -1284,6 +1432,7 @@ CREATE INDEX "identity_audit_page" ON "core"."identity_audit" ("at","id");--> st
 CREATE INDEX "session_family" ON "core"."app_sessions" ("family");--> statement-breakpoint
 CREATE INDEX "share_sessions_expiry" ON "core"."share_sessions" ("expires_at");--> statement-breakpoint
 CREATE INDEX "share_uploads_reference" ON "core"."share_uploads" ("share_id");--> statement-breakpoint
+CREATE INDEX "share_source" ON "core"."shares" ("app","resource_name","resource_id");--> statement-breakpoint
 CREATE INDEX "installation_history_lookup" ON "core"."installation_history" ("installation","at");--> statement-breakpoint
 CREATE INDEX "search_scope" ON "search"."documents" ("owner","app","kind");--> statement-breakpoint
 CREATE INDEX "search_terms" ON "search"."documents" USING gin (to_tsvector('english', "title" || ' ' || "body"));--> statement-breakpoint
@@ -1295,6 +1444,7 @@ CREATE INDEX "event_resource" ON "events"."outbox" ("app","resource","resource_i
 CREATE INDEX "event_page" ON "events"."outbox" ("occurred","id");--> statement-breakpoint
 CREATE INDEX "publication_event" ON "events"."publications" ("event");--> statement-breakpoint
 CREATE INDEX "rule_trigger" ON "events"."rules" ("source","topic","version");--> statement-breakpoint
+CREATE INDEX "api_client_owner" ON "integrations"."api_clients" ("owner","callback");--> statement-breakpoint
 CREATE UNIQUE INDEX "binding_slot" ON "integrations"."bindings" ("owner","app","environment","slot");--> statement-breakpoint
 CREATE INDEX "account_subject" ON "integrations"."connections" ("owner","provider","origin","subject");--> statement-breakpoint
 CREATE UNIQUE INDEX "execution_key" ON "integrations"."executions" ("owner","app","key");--> statement-breakpoint
@@ -1302,6 +1452,7 @@ CREATE INDEX "execution_budget" ON "integrations"."executions" ("connection","up
 CREATE INDEX "execution_history" ON "integrations"."executions" ("owner","started");--> statement-breakpoint
 CREATE INDEX "sync_due" ON "integrations"."syncs" ("state","due");--> statement-breakpoint
 CREATE UNIQUE INDEX "sync_binding" ON "integrations"."syncs" ("binding","revision","operation");--> statement-breakpoint
+CREATE UNIQUE INDEX "tool_package_digest" ON "integrations"."tool_packages" ("owner","digest");--> statement-breakpoint
 CREATE UNIQUE INDEX "hook_delivery" ON "webhooks"."deliveries" ("endpoint","event");--> statement-breakpoint
 CREATE INDEX "hook_due" ON "webhooks"."deliveries" ("state","due");--> statement-breakpoint
 CREATE INDEX "hook_history" ON "webhooks"."deliveries" ("endpoint","created");--> statement-breakpoint
@@ -1341,6 +1492,8 @@ CREATE INDEX "incident_recent" ON "telemetry"."incidents" ("environment","starte
 CREATE INDEX "incident_notes" ON "telemetry"."notes" ("incident","at");--> statement-breakpoint
 CREATE INDEX "mcp_owner" ON "mcp"."clients" ("owner");--> statement-breakpoint
 CREATE INDEX "mcp_activity_client" ON "mcp"."invocations" ("client","started");--> statement-breakpoint
+CREATE INDEX "mcp_refresh_client" ON "mcp"."refresh_tokens" ("client");--> statement-breakpoint
+CREATE INDEX "mcp_request_expiry" ON "mcp"."requests" ("expires");--> statement-breakpoint
 CREATE INDEX "mcp_session_client" ON "mcp"."sessions" ("client");--> statement-breakpoint
 CREATE UNIQUE INDEX "occurrence_instant" ON "workflows"."occurrences" ("schedule","revision","scheduled_at");--> statement-breakpoint
 CREATE INDEX "occurrence_history" ON "workflows"."occurrences" ("schedule","submitted_at");--> statement-breakpoint
@@ -1348,6 +1501,7 @@ CREATE UNIQUE INDEX "schedule_key" ON "workflows"."schedules" ("app","owner","de
 CREATE INDEX "schedules_due" ON "workflows"."schedules" ("paused","deleted","next_at");--> statement-breakpoint
 CREATE INDEX "runs_ready" ON "workflows"."runs" ("status","due");--> statement-breakpoint
 CREATE INDEX "runs_scope" ON "workflows"."runs" ("app","created");--> statement-breakpoint
+CREATE INDEX "tool_runs_ready" ON "workflows"."tool_runs" ("status","updated");--> statement-breakpoint
 CREATE INDEX "storage_dispatch" ON "storage"."events" ("published_at","created_at");--> statement-breakpoint
 CREATE INDEX "move_blob" ON "storage"."moves" ("blob_id","state");--> statement-breakpoint
 CREATE UNIQUE INDEX "blob_content" ON "storage"."blobs" ("app","owner","sha256","bytes") WHERE "deleted_at" is null;--> statement-breakpoint
@@ -1365,6 +1519,8 @@ CREATE UNIQUE INDEX "upload_location" ON "storage"."uploads" ("location","key");
 CREATE INDEX "upload_candidate" ON "storage"."uploads" ("candidate_key");--> statement-breakpoint
 ALTER TABLE "core"."demo_items" ADD CONSTRAINT "demo_items_grant_invitations_id_fkey" FOREIGN KEY ("grant") REFERENCES "core"."invitations"("id");--> statement-breakpoint
 ALTER TABLE "core"."invitations" ADD CONSTRAINT "invitations_guest_id_guests_id_fkey" FOREIGN KEY ("guest_id") REFERENCES "core"."guests"("id");--> statement-breakpoint
+ALTER TABLE "core"."workspace_grants" ADD CONSTRAINT "workspace_grants_id_invitations_id_fkey" FOREIGN KEY ("id") REFERENCES "core"."invitations"("id");--> statement-breakpoint
+ALTER TABLE "core"."workspace_grants" ADD CONSTRAINT "workspace_grants_guest_guests_id_fkey" FOREIGN KEY ("guest") REFERENCES "core"."guests"("id");--> statement-breakpoint
 ALTER TABLE "core"."authorization_codes" ADD CONSTRAINT "authorization_codes_family_session_families_id_fkey" FOREIGN KEY ("family") REFERENCES "core"."session_families"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "core"."app_sessions" ADD CONSTRAINT "app_sessions_family_session_families_id_fkey" FOREIGN KEY ("family") REFERENCES "core"."session_families"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "core"."share_sessions" ADD CONSTRAINT "share_sessions_share_id_shares_id_fkey" FOREIGN KEY ("share_id") REFERENCES "core"."shares"("id") ON DELETE CASCADE;--> statement-breakpoint
@@ -1378,6 +1534,7 @@ ALTER TABLE "events"."deliveries" ADD CONSTRAINT "deliveries_subscriber_subscrib
 ALTER TABLE "events"."automations" ADD CONSTRAINT "automations_rule_rules_id_fkey" FOREIGN KEY ("rule") REFERENCES "events"."rules"("id");--> statement-breakpoint
 ALTER TABLE "events"."receipts" ADD CONSTRAINT "receipts_event_outbox_id_fkey" FOREIGN KEY ("event") REFERENCES "events"."outbox"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "events"."receipts" ADD CONSTRAINT "receipts_subscriber_subscribers_id_fkey" FOREIGN KEY ("subscriber") REFERENCES "events"."subscribers"("id");--> statement-breakpoint
+ALTER TABLE "integrations"."api_clients" ADD CONSTRAINT "api_clients_credential_credentials_id_fkey" FOREIGN KEY ("credential") REFERENCES "core"."credentials"("id");--> statement-breakpoint
 ALTER TABLE "integrations"."authorizations" ADD CONSTRAINT "authorizations_reconnect_connections_id_fkey" FOREIGN KEY ("reconnect") REFERENCES "integrations"."connections"("id");--> statement-breakpoint
 ALTER TABLE "integrations"."bindings" ADD CONSTRAINT "bindings_connection_connections_id_fkey" FOREIGN KEY ("connection") REFERENCES "integrations"."connections"("id");--> statement-breakpoint
 ALTER TABLE "integrations"."call_windows" ADD CONSTRAINT "call_windows_binding_bindings_id_fkey" FOREIGN KEY ("binding") REFERENCES "integrations"."bindings"("id") ON DELETE CASCADE;--> statement-breakpoint
@@ -1402,6 +1559,7 @@ ALTER TABLE "agents"."steps" ADD CONSTRAINT "steps_run_runs_id_fkey" FOREIGN KEY
 ALTER TABLE "telemetry"."notes" ADD CONSTRAINT "notes_incident_incidents_id_fkey" FOREIGN KEY ("incident") REFERENCES "telemetry"."incidents"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "mcp"."grants" ADD CONSTRAINT "grants_client_clients_id_fkey" FOREIGN KEY ("client") REFERENCES "mcp"."clients"("id");--> statement-breakpoint
 ALTER TABLE "mcp"."invocations" ADD CONSTRAINT "invocations_client_clients_id_fkey" FOREIGN KEY ("client") REFERENCES "mcp"."clients"("id");--> statement-breakpoint
+ALTER TABLE "mcp"."refresh_tokens" ADD CONSTRAINT "refresh_tokens_client_clients_id_fkey" FOREIGN KEY ("client") REFERENCES "mcp"."clients"("id");--> statement-breakpoint
 ALTER TABLE "mcp"."sessions" ADD CONSTRAINT "sessions_client_clients_id_fkey" FOREIGN KEY ("client") REFERENCES "mcp"."clients"("id");--> statement-breakpoint
 ALTER TABLE "workflows"."machines" ADD CONSTRAINT "machines_id_devices_id_fkey" FOREIGN KEY ("id") REFERENCES "core"."devices"("id");--> statement-breakpoint
 ALTER TABLE "workflows"."occurrences" ADD CONSTRAINT "occurrences_schedule_schedules_id_fkey" FOREIGN KEY ("schedule") REFERENCES "workflows"."schedules"("id");--> statement-breakpoint
@@ -1409,6 +1567,8 @@ ALTER TABLE "workflows"."approvals" ADD CONSTRAINT "approvals_run_runs_id_fkey" 
 ALTER TABLE "workflows"."attempts" ADD CONSTRAINT "attempts_run_runs_id_fkey" FOREIGN KEY ("run") REFERENCES "workflows"."runs"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "workflows"."history" ADD CONSTRAINT "history_run_runs_id_fkey" FOREIGN KEY ("run") REFERENCES "workflows"."runs"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "workflows"."reports" ADD CONSTRAINT "reports_run_runs_id_fkey" FOREIGN KEY ("run") REFERENCES "workflows"."runs"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "workflows"."steps" ADD CONSTRAINT "steps_run_runs_id_fkey" FOREIGN KEY ("run") REFERENCES "workflows"."runs"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "workflows"."tool_runs" ADD CONSTRAINT "tool_runs_flow_tool_flows_id_fkey" FOREIGN KEY ("flow") REFERENCES "workflows"."tool_flows"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "storage"."moves" ADD CONSTRAINT "moves_blob_id_blobs_id_fkey" FOREIGN KEY ("blob_id") REFERENCES "storage"."blobs"("id");--> statement-breakpoint
 ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_blob_id_blobs_id_fkey" FOREIGN KEY ("blob_id") REFERENCES "storage"."blobs"("id");--> statement-breakpoint
 ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_source_id_objects_id_fkey" FOREIGN KEY ("source_id") REFERENCES "storage"."objects"("id");--> statement-breakpoint
@@ -1423,38 +1583,21 @@ GRANT SELECT, INSERT ON core.identity_audit TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON core.demo_items, core.devices, core.guests, core.invitations, core.passkey_challenges, core.passkeys, core.owner, core.recovery_codes, core.session_families, core.authorization_codes, core.app_sessions, core.credentials, core.share_sessions, core.share_uploads, core.shares TO runtime;
 --> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ON core.workspace_grants TO runtime;
+--> statement-breakpoint
 GRANT USAGE ON SCHEMA storage TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON storage.moves, storage.blobs, storage.objects, storage.quotas, storage.upload_parts, storage.uploads TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE (published_at) ON storage.events TO runtime;
 --> statement-breakpoint
+GRANT SELECT, UPDATE ON storage.placement TO runtime;
+--> statement-breakpoint
 GRANT USAGE ON SCHEMA search TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON core.setting_revisions, core.setting_overrides, search.documents, search.embeddings, search.state, search.rebuilds TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON core.security_limits TO runtime;
---> statement-breakpoint
-CREATE TABLE "workflows"."steps" (
-	"run" uuid,
-	"name" text,
-	"mode" text NOT NULL,
-	"digest" text NOT NULL,
-	"generation" integer NOT NULL,
-	"attempts" integer NOT NULL,
-	"state" text NOT NULL,
-	"due" bigint,
-	"updated" bigint NOT NULL,
-	"result" jsonb,
-	CONSTRAINT "steps_pkey" PRIMARY KEY("run","name")
-);
---> statement-breakpoint
-ALTER TABLE "core"."installations" ADD COLUMN "restoring" uuid;--> statement-breakpoint
-ALTER TABLE "core"."installations" ADD COLUMN "restore_receipt" jsonb;--> statement-breakpoint
-ALTER TABLE "core"."installations" ADD COLUMN "restore_generation" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
-ALTER TABLE "workflows"."runs" ADD COLUMN "restore_generation" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
-ALTER TABLE "workflows"."runs" ADD COLUMN "journaled" boolean DEFAULT false NOT NULL;--> statement-breakpoint
-ALTER TABLE "workflows"."steps" ADD CONSTRAINT "steps_run_runs_id_fkey" FOREIGN KEY ("run") REFERENCES "workflows"."runs"("id") ON DELETE CASCADE;
 --> statement-breakpoint
 GRANT USAGE ON SCHEMA workflows TO runtime;
 --> statement-breakpoint
@@ -1468,7 +1611,11 @@ GRANT SELECT, INSERT, DELETE ON events.enabled_apps TO runtime;
 --> statement-breakpoint
 GRANT USAGE ON SCHEMA integrations,webhooks,notifications TO runtime;
 --> statement-breakpoint
-GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA integrations,webhooks,notifications TO runtime;
+GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA webhooks,notifications TO runtime;
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON integrations.authorizations, integrations.bindings, integrations.connections, integrations.executions, integrations.grants, integrations.setups, integrations.syncs, integrations.targets, integrations.tool_packages TO runtime;
+--> statement-breakpoint
+GRANT SELECT, INSERT ON integrations.api_clients TO runtime;
 --> statement-breakpoint
 GRANT USAGE ON SCHEMA ai,knowledge,library,agents,mcp TO runtime;
 --> statement-breakpoint
@@ -1864,4 +2011,6 @@ GRANT DELETE ON core.security_limits TO runtime;
 --> statement-breakpoint
 REVOKE UPDATE ON agents.pending_events FROM runtime;
 --> statement-breakpoint
-REVOKE DELETE ON integrations.call_windows, workflows.worker_policies FROM runtime;
+REVOKE DELETE ON workflows.worker_policies FROM runtime;
+--> statement-breakpoint
+INSERT INTO storage.placement (id, destination, state, revision) VALUES ('files', 'local', 'ready', gen_random_uuid());

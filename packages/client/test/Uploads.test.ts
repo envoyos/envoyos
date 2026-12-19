@@ -1,7 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { FetchHttpClient } from "effect/http"
-import { createHash, randomUUID } from "node:crypto"
 
 import { pendingUpload, upload, type UploadOptions } from "../src/Uploads.ts"
 
@@ -22,9 +21,9 @@ const base = "https://files.example/storage"
 it.effect("starts a new reservation when the saved one is gone", () =>
   Effect.gen(function*() {
     const file = new File(["release notes"], "notes.txt", { type: "text/plain" })
-    const options: UploadOptions = { base, authorization: { share: "session" }, slot: randomUUID() }
-    const saved = randomUUID()
-    const fresh = { id: randomUUID(), objectId: randomUUID() }
+    const options: UploadOptions = { base, authorization: { share: "session" }, slot: crypto.randomUUID() }
+    const saved = crypto.randomUUID()
+    const fresh = { id: crypto.randomUUID(), objectId: crypto.randomUUID() }
     const slot = "workspace:upload:" + base + ":" + options.slot
     stored.set(slot, saved)
     let checkpoint: string | undefined
@@ -41,7 +40,7 @@ it.effect("starts a new reservation when the saved one is gone", () =>
         return reply(200, {
           ...fresh,
           bytes: file.size,
-          sha256: createHash("sha256").update("release notes").digest("hex"),
+          sha256: "03fffb8510e0e948bc68ba8efb893d63695f7dd5ec998f6710d9635afee14b53",
           partSize: 5 * 1024 ** 2,
           received: [],
           expiresAt: Date.now() + 60000,

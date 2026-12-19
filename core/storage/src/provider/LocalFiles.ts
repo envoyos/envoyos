@@ -8,6 +8,7 @@ import { Clock, Config, Effect, FileSystem, Option, type PlatformError, Schema, 
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
 import { dirname, isAbsolute, join } from "node:path"
 
+import { syncDirectory, writeSynced } from "./DurableFiles.ts"
 import { invalid, ProviderError } from "./Errors.ts"
 import { expiry } from "./Multipart.ts"
 import type { UploadScanner } from "./ProductObjects.ts"
@@ -85,15 +86,16 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
         yield* fs.makeDirectory(dirname(target), { recursive: true, mode: 0o750 }).pipe(Effect.mapError(failure))
       }
       const temp = join(yield* fs.makeTempDirectoryScoped({ directory: root }).pipe(Effect.mapError(failure)), "upload")
-      yield* Stream.run(body, fs.sink(temp, { mode: 0o640 })).pipe(
+      yield* writeSynced(fs, temp, body, 0o640).pipe(
         Effect.mapError((error) => error instanceof ProviderError ? error : failure(error))
       )
       if (key.startsWith("products/")) {
-        yield* fs.writeFileString(metadata(key), contentType ?? "application/octet-stream", { mode: 0o640 }).pipe(
-          Effect.mapError(failure)
-        )
+        const type = new TextEncoder().encode(contentType ?? "application/octet-stream")
+        yield* writeSynced(fs, metadata(key), Stream.succeed(type), 0o640).pipe(Effect.mapError(failure))
+        yield* syncDirectory(fs, root).pipe(Effect.mapError(failure))
       }
       yield* fs.rename(temp, target).pipe(Effect.mapError(failure))
+      yield* syncDirectory(fs, dirname(target)).pipe(Effect.mapError(failure))
     },
     Effect.scoped
   )

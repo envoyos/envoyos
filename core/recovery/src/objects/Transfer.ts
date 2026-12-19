@@ -39,7 +39,10 @@ const transferBlob = Effect.fnUntraced(
   },
   Effect.retry({
     times: 2,
-    while: (error) => error._tag === "ProviderError" && (error.reason === "Missing" || error.reason === "Unavailable")
+    // `Exists` means a concurrent copy won the write-once key. The retry finds it and verifies it.
+    while: (error) =>
+      error._tag === "ProviderError" &&
+      (error.reason === "Missing" || error.reason === "Unavailable" || error.reason === "Exists")
   })
 )
 

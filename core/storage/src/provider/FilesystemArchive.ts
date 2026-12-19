@@ -5,13 +5,11 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Config, Effect, FileSystem, type PlatformError, Stream } from "effect"
+import { Config, Effect, FileSystem, Stream } from "effect"
 import { isAbsolute, join } from "node:path"
 
-import { invalid, ProviderError } from "./Errors.ts"
-
-const failure = (error: PlatformError.PlatformError) =>
-  new ProviderError({ reason: error.reason._tag === "NotFound" ? "Missing" : "Unavailable" })
+import { syncDirectory, writeSynced } from "./DurableFiles.ts"
+import { fileError as failure, invalid, ProviderError } from "./Errors.ts"
 
 /**
  * Open an existing directory. Flat digest names keep object keys out of filesystem paths.
@@ -33,11 +31,13 @@ export const filesystemArchive = Effect.gen(function*() {
   const publish = Effect.fnUntraced(function*(key: string, source: Stream.Stream<Uint8Array, ProviderError>) {
     const temporary = yield* fs.makeTempFileScoped({ directory: root }).pipe(Effect.mapError(failure))
 
-    yield* Stream.run(source, fs.sink(temporary)).pipe(
+    yield* writeSynced(fs, temporary, source).pipe(
       Effect.mapError((error) => error instanceof ProviderError ? error : failure(error))
     )
 
+    // The link is exclusive, so a second publication of the same key fails `Exists`.
     yield* fs.link(temporary, path(key)).pipe(Effect.mapError(failure))
+    yield* syncDirectory(fs, root).pipe(Effect.mapError(failure))
   }, Effect.scoped)
 
   return {

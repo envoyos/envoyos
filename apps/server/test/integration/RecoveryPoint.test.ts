@@ -49,9 +49,7 @@ it.effect("rejects a substituted release, an incomplete point and even a signed 
       yield* publish(id, "json", signed)
       assert.deepStrictEqual(yield* list, [id])
 
-      const overwrite = yield* publish(id, "json", "overwritten").pipe(expectFailure({ _tag: "PlatformError" }))
-
-      assert.strictEqual(overwrite.reason._tag, "AlreadyExists")
+      yield* publish(id, "json", "overwritten").pipe(expectFailure({ _tag: "ProviderError", reason: "Exists" }))
       assert.deepStrictEqual(yield* read(id), point)
 
       yield* load(signed.replace("release", "substitution")).pipe(

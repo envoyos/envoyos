@@ -5,17 +5,17 @@
  * @since 0.0.1
  */
 import { S3ServiceException } from "@aws-sdk/client-s3"
-import { Effect, Schema } from "effect"
+import { Effect, type PlatformError, Schema } from "effect"
 
 /**
- * A storage failure with a provider-independent reason.
+ * A storage failure with a provider-independent reason. `Exists` means a write-once key already holds an object.
  *
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export class ProviderError extends Schema.TaggedError<ProviderError>()("ProviderError", {
-  reason: Schema.Literals(["Missing", "Unavailable", "Invalid", "Denied"])
+  reason: Schema.Literals(["Missing", "Unavailable", "Invalid", "Denied", "Exists"])
 }) {}
 
 /**
@@ -41,6 +41,8 @@ export const providerError = (cause: unknown) => {
     if (status === 404 && cause.name !== "NoSuchBucket") return new ProviderError({ reason: "Missing" })
     if (status === 403 || status === 401) return new ProviderError({ reason: "Denied" })
     if (status === 400 || status === 416) return new ProviderError({ reason: "Invalid" })
+    // A conditional write with `IfNoneMatch: "*"` answers 412 when the key is already taken.
+    if (status === 412) return new ProviderError({ reason: "Exists" })
   }
 
   return new ProviderError({ reason: "Unavailable" })
@@ -64,3 +66,19 @@ export const send = <A>(request: (signal: AbortSignal) => Promise<A>) =>
  * @since 0.0.1
  */
 export const removed = (error: ProviderError) => error.reason === "Missing" ? Effect.void : Effect.fail(error)
+
+/**
+ * Maps a filesystem failure to a storage failure reason.
+ *
+ * @stability unstable
+ * @category error handling
+ * @since 0.0.1
+ */
+export const fileError = (error: PlatformError.PlatformError) =>
+  new ProviderError({
+    reason: error.reason._tag === "NotFound"
+      ? "Missing"
+      : error.reason._tag === "AlreadyExists"
+      ? "Exists"
+      : "Unavailable"
+  })

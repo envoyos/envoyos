@@ -1,6 +1,9 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
+import { filesystemArchive } from "@envoyos/storage/provider/FilesystemArchive"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
+import { expectFailure } from "@envoyos/testing/Failures"
+import { ConfigProvider, Effect, FileSystem, Layer, Stream } from "effect"
 import { randomUUID } from "node:crypto"
 
 const endpoint = "https://test.r2.cloudflarestorage.com"
@@ -88,3 +91,17 @@ it.effect("selects S3 virtual hosts and MinIO or R2 path signing separately from
       )
     }
   }))
+
+it.effect("reports a second publication of an archived key as Exists", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    const archive = yield* filesystemArchive.pipe(
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ BACKUP_DIRECTORY: root })))
+    )
+    const body = Stream.succeed(new TextEncoder().encode("snapshot"))
+
+    yield* archive.publish("blobs/digest", body)
+    yield* archive.publish("blobs/digest", body).pipe(expectFailure({ _tag: "ProviderError", reason: "Exists" }))
+    assert.deepStrictEqual(yield* archive.head("blobs/digest"), { size: 8 })
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

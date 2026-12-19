@@ -5,6 +5,8 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { syncDirectory, writeSynced } from "@envoyos/storage/provider/DurableFiles"
+import { fileError } from "@envoyos/storage/provider/Errors"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Config, Effect, FileSystem, Option, Schema, Stream } from "effect"
 import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto"
@@ -124,7 +126,7 @@ export const authenticate = Effect.fnUntraced(function*(text: string) {
 })
 
 /**
- * Publish once with a conditional PUT or an exclusive link.
+ * Publish once with a conditional PUT or an exclusive link. A second publication fails `ProviderError` `Exists`.
  *
  * @stability unstable
  * @category operations
@@ -142,9 +144,10 @@ export const publish = Effect.fnUntraced(function*(id: string, type: File, conte
   yield* Effect.scoped(Effect.gen(function*() {
     const temporary = yield* fs.makeTempFileScoped({ directory: root })
 
-    yield* fs.writeFile(temporary, bytes)
+    yield* writeSynced(fs, temporary, Stream.succeed(bytes))
     yield* fs.link(temporary, join(root, id + "." + type))
-  }))
+    yield* syncDirectory(fs, root)
+  })).pipe(Effect.mapError(fileError))
 })
 
 /**

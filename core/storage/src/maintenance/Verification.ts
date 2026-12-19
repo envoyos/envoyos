@@ -53,7 +53,10 @@ export const verifyFiles = Effect.fn("Storage.verifyFiles")(function*(app?: stri
       const blob = row.id
       if (row.reclaimedAt !== null) return yield* new VerificationError({ reason: "Metadata", blob })
       const result = yield* provider.verify(row.location, row.key).pipe(
-        Effect.mapError((error) => new VerificationError({ reason: error.reason, blob }))
+        // A read never reports `Exists`. Keep the verification vocabulary closed anyway.
+        Effect.mapError((error) =>
+          new VerificationError({ reason: error.reason === "Exists" ? "Unavailable" : error.reason, blob })
+        )
       )
       if (result.size !== row.bytes) return yield* new VerificationError({ reason: "Length", blob })
       if (result.sha256 !== row.sha256) return yield* new VerificationError({ reason: "Checksum", blob })

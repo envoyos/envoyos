@@ -8,7 +8,7 @@ import { Config, Effect, FileSystem, Stream } from "effect"
 import { createReadStream } from "node:fs"
 import { Readable } from "node:stream"
 
-import { invalid, providerError, send } from "./Errors.ts"
+import { fileError, invalid, providerError, send } from "./Errors.ts"
 import { recoveryLocation } from "./Locations.ts"
 
 /** @internal */
@@ -61,7 +61,7 @@ export const recoveryBucket = Effect.fnUntraced(function*(write: boolean) {
   const put = Effect.fnUntraced(function*(key: string, path: string, type: string) {
     if (!write || !key.startsWith("primary/")) return yield* invalid
     const fs = yield* FileSystem.FileSystem
-    const length = Number((yield* fs.stat(path)).size)
+    const length = Number((yield* fs.stat(path).pipe(Effect.mapError(fileError))).size)
     const stream = yield* Effect.acquireRelease(
       Effect.sync(() => createReadStream(path)),
       (body) =>

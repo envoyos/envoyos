@@ -41,6 +41,9 @@
     },
     {
       "path": "../limits"
+    },
+    {
+      "path": "../../packages/sdk"
     }
   ],
   "compilerOptions": {

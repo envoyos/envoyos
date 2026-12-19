@@ -676,6 +676,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/workflows':
         specifier: workspace:*
         version: link:../workflows
@@ -733,6 +736,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/search':
         specifier: workspace:*
         version: link:../search
@@ -883,6 +889,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -921,6 +930,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/workflows':
         specifier: workspace:*
         version: link:../workflows

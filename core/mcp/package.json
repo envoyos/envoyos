@@ -19,6 +19,7 @@
     "@envoyos/identity": "workspace:*",
     "@envoyos/integrations": "workspace:*",
     "@envoyos/protocol": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
     "@envoyos/workflows": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",

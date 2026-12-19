@@ -25,6 +25,7 @@
     "@envoyos/limits": "workspace:*",
     "@envoyos/notifications": "workspace:*",
     "@envoyos/protocol": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
     "@envoyos/search": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",

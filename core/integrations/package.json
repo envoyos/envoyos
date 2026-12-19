@@ -18,6 +18,7 @@
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

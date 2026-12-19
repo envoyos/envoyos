@@ -8,6 +8,7 @@ import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import type { Call } from "@envoyos/identity/Contract"
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
 import { blobs, objects, uploads } from "@envoyos/storage/uploads/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
@@ -153,16 +154,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         const install = Effect.fnUntraced(function*(release: ReturnType<ReturnType<typeof publisher>>) {
           const plan = yield* run({ action: "plan", ...release }).pipe(Effect.flatMap(approval))
           const apply = { ...release, ...plan, action: "apply", credential: randomUUID() }
-          yield* Effect.flip(run({ ...apply, grants: ["entries.read", "entries.write"] }))
+          yield* run({ ...apply, grants: ["entries.read", "entries.write"] }).pipe(expectFailure({ _tag: "Conflict" }))
           const { operation } = yield* run(apply).pipe(Effect.flatMap(operationId))
           assert.deepStrictEqual(yield* run(apply).pipe(Effect.flatMap(operationId)), { operation })
-          yield* Effect.flip(run({ action: "activate", operation }))
+          yield* run({ action: "activate", operation }).pipe(expectFailure({ _tag: "Conflict" }))
           const enroll = { action: "enroll", id: plan.id, token: apply.credential }
           const { credential } = yield* run(enroll).pipe(Effect.flatMap(secret))
-          yield* Effect.flip(run(enroll))
+          yield* run(enroll).pipe(expectFailure({ _tag: "Unauthorized" }))
           for (const step of [1, 2, 3]) yield* run({ action: "progress", operation, step })
           yield* run({ action: "activate", operation })
-          yield* Effect.flip(run(apply))
+          yield* run(apply).pipe(expectFailure({ _tag: "Conflict" }))
           return { id: plan.id, credential, apply }
         })
         const utility = publisher("utility")
@@ -192,13 +193,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           credential: token
         })
           .pipe(Effect.flatMap(operationId))
-        yield* Effect.flip(run({ action: "enroll", id, token }))
+        yield* run({ action: "enroll", id, token }).pipe(expectFailure({ _tag: "Unauthorized" }))
         for (const step of [1, 2, 3]) yield* run({ action: "progress", operation: staticOperation, step })
         yield* run({ action: "activate", operation: staticOperation })
 
         assert.deepStrictEqual((yield* transaction(homeApps)).map((app) => app.origin), [tool.origin])
-        yield* Effect.flip(transaction((call) => requireCredential(call, id, token)))
-        yield* Effect.flip(run({ action: "plan", ...utility("2.0.0") }))
+        yield* transaction((call) => requireCredential(call, id, token)).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* run({ action: "plan", ...utility("2.0.0") }).pipe(expectFailure({ _tag: "Conflict" }))
         yield* run({ action: "disable", slug: "utility", revision: 1 })
         assert.deepStrictEqual(yield* transaction(homeApps), [])
         yield* run({ action: "enable", slug: "utility", revision: 2 })
@@ -209,19 +210,21 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
 
         const journal = publisher("journal", true)
         const release = journal("1.0.0")
-        yield* Effect.flip(run({ action: "plan", ...release, origin: "https://api.os.localhost" }))
-        yield* Effect.flip(run({ action: "plan", ...release, grants: [] }))
-        yield* Effect.flip(
-          run({
-            action: "plan",
-            ...release,
-            signed: { ...release.signed, descriptor: release.signed.descriptor + " " }
-          })
+        yield* run({ action: "plan", ...release, origin: "https://api.os.localhost" }).pipe(
+          expectFailure({ _tag: "Unauthorized" })
         )
+        yield* run({ action: "plan", ...release, grants: [] }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* run({
+          action: "plan",
+          ...release,
+          signed: { ...release.signed, descriptor: release.signed.descriptor + " " }
+        }).pipe(expectFailure({ _tag: "ReleaseError", reason: "Signature" }))
         const first = yield* install(release)
         const tasks = publisher("tasks")
         const second = yield* install(tasks("1.0.0"))
-        yield* Effect.flip(transaction((call) => requireCredential(call, first.id, second.credential)))
+        yield* transaction((call) => requireCredential(call, first.id, second.credential)).pipe(
+          expectFailure({ _tag: "Unauthorized" })
+        )
         yield* run({ action: "health", slug: "tasks", healthy: false, revision: 1 })
         assert.deepStrictEqual(yield* transaction(homeApps), [{
           id: "journal",
@@ -230,7 +233,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           origin: "https://journal.os.localhost",
           desktop
         }])
-        yield* Effect.flip(transaction((call) => requireCredential(call, second.id, second.credential)))
+        yield* transaction((call) => requireCredential(call, second.id, second.credential)).pipe(
+          expectFailure({ _tag: "Unauthorized" })
+        )
         yield* run({ action: "health", slug: "tasks", healthy: true, revision: 1 })
         const recovered = yield* transaction((call) => requireCredential(call, second.id, second.credential))
         assert.strictEqual(recovered.revision, 1)
@@ -261,15 +266,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         assert.deepStrictEqual(options.find((item) => item.id === first.id)?.templates, [
           { name: "assistant", description: "Draft a summary", instructions: "Summarize the task" }
         ])
-        yield* Effect.flip(transaction((call) => setup({ ...call, actor: undefined })))
+        yield* transaction((call) => setup({ ...call, actor: undefined })).pipe(expectFailure({ _tag: "Unauthorized" }))
 
         const sessions = yield* exerciseSession(db, first, second)
         assert.isFalse(JSON.stringify(rows).includes(first.credential))
         yield* run({ action: "lock", slug: "journal", name: "Private", revision: 1 })
-        yield* Effect.flip(transaction((call) => change(call, first.id, { action: "reset", revision: 2 })))
-        yield* Effect.flip(run({ action: "disable", slug: "journal", revision: 1 }))
+        yield* transaction((call) => change(call, first.id, { action: "reset", revision: 2 })).pipe(
+          expectFailure({ _tag: "Unauthorized" })
+        )
+        yield* run({ action: "disable", slug: "journal", revision: 1 }).pipe(expectFailure({ _tag: "Conflict" }))
         yield* run({ action: "disable", slug: "journal", revision: 2 })
-        yield* Effect.flip(transaction((call) => requireCredential(call, first.id, first.credential)))
+        yield* transaction((call) => requireCredential(call, first.id, first.credential)).pipe(
+          expectFailure({ _tag: "Unauthorized" })
+        )
         assert.deepStrictEqual((yield* transaction(listActive)).map((r) => r.id), [second.id])
         yield* sessions.disabled
         yield* run({ action: "enable", slug: "journal", revision: 3 })
@@ -280,7 +289,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         yield* sessions.reenabled
         const moved = yield* install({ ...tasks("1.1.0"), origin: "https://todo.os.localhost" })
         assert.strictEqual(moved.id, second.id)
-        yield* Effect.flip(transaction((call) => requireCredential(call, second.id, second.credential)))
+        yield* transaction((call) => requireCredential(call, second.id, second.credential)).pipe(
+          expectFailure({ _tag: "Unauthorized" })
+        )
         const before = yield* serviceUsage(false)
         assert.deepStrictEqual(before.dependents("Models"), ["journal", "tasks"])
         assert.deepStrictEqual(before.dependents("Object storage"), [])
@@ -315,19 +326,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           const issue = Effect.fnUntraced(function*(role: string, days: number) {
             const issued = yield* invite(owner, { ...input, role, days })
             yield* invitationAccess(guest, "claim", { invitation: issued.invitation })
-            yield* Effect.flip(invitationAccess(owner, "confirm", { id: issued.id, guestId: randomUUID() }))
+            yield* invitationAccess(owner, "confirm", { id: issued.id, guestId: randomUUID() }).pipe(
+              expectFailure({ _tag: "Unauthorized" })
+            )
             yield* invitationAccess(owner, "confirm", { id: issued.id, guestId: guest.actor.id })
             return issued
           })
-          yield* Effect.flip(invite(owner, { ...input, role: "tester" }))
-          yield* Effect.flip(invite(owner, { ...input, role: "reader" }))
-          yield* Effect.flip(invite(owner, { ...input, actions: [read.operation, "intelligence.use"] }))
-          yield* Effect.flip(invite(owner, { ...input, workspace: "test-private" }))
+          yield* invite(owner, { ...input, role: "tester" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+          yield* invite(owner, { ...input, role: "reader" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+          yield* invite(owner, { ...input, actions: [read.operation, "intelligence.use"] }).pipe(
+            expectFailure({ _tag: "Unauthorized" })
+          )
+          yield* invite(owner, { ...input, workspace: "test-private" }).pipe(expectFailure({ _tag: "Unauthorized" }))
           const shared = yield* issue("contributor", 0)
           assert.strictEqual((yield* decide(guest, edited, write)).decision, "allow")
           const change = { id: shared.id, actions: [read.operation], revision: 1 }
           yield* invitationAccess(owner, "narrow", change)
-          yield* Effect.flip(invitationAccess(owner, "narrow", change))
+          yield* invitationAccess(owner, "narrow", change).pipe(expectFailure({ _tag: "Unauthorized" }))
           assert.strictEqual((yield* decide(guest, edited, write)).decision, "deny")
           assert.strictEqual((yield* decide(guest, edited, read)).decision, "allow")
           yield* invitationAccess(owner, "cancel", { id: shared.id })
@@ -391,9 +406,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         yield* run({ action: "remove", slug: "journal", revision: 8 })
         cleanupPending = true
         assert.containsSubset(yield* run({ action: "doctor", slug: "journal" }), { cleanupPending: true })
-        yield* Effect.flip(run({ action: "purge", id: first.id, slug: "journal", revision: 9 }))
+        yield* run({ action: "purge", id: first.id, slug: "journal", revision: 9 }).pipe(
+          expectFailure({ _tag: "Conflict" })
+        )
         cleanupPending = false
-        yield* Effect.flip(run({ action: "purge", id: second.id, slug: "journal", revision: 9 }))
+        yield* run({ action: "purge", id: second.id, slug: "journal", revision: 9 }).pipe(
+          expectFailure({ _tag: "Conflict" })
+        )
         assert.isDefined(yield* retained)
 
         yield* run({ action: "purge", id: first.id, slug: "journal", revision: 9 })
@@ -406,7 +425,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         assert.deepStrictEqual(retired, [{ owner: actor.id }])
         assert.strictEqual(upload.state, "aborted")
 
-        yield* Effect.flip(run(first.apply))
+        yield* run(first.apply).pipe(expectFailure({ _tag: "Conflict" }))
         assert.notStrictEqual((yield* install(release)).id, first.id)
       }).pipe(Effect.provide(runtime))
     }))

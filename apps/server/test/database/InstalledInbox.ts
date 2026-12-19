@@ -11,6 +11,7 @@ import { invoke } from "@envoyos/integrations/Executions"
 import { start } from "@envoyos/integrations/providers/OAuth"
 import { requestSetup } from "@envoyos/integrations/Setup"
 import * as Sync from "@envoyos/integrations/Sync"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
@@ -37,7 +38,9 @@ export const verifyInbox = Effect.fnUntraced(function*(owner: Principal, app: st
       operations
     }
     const binding = yield* assign(owner, input)
-    yield* Effect.flip(assign(owner, { ...input, revision: binding.revision }))
+    yield* assign(owner, { ...input, revision: binding.revision }).pipe(
+      expectFailure({ _tag: "IntegrationError", reason: "Conflict" })
+    )
     const call = {
       binding: binding.id,
       revision: binding.revision,
@@ -46,7 +49,9 @@ export const verifyInbox = Effect.fnUntraced(function*(owner: Principal, app: st
       input: { search: "is:unread" }
     }
     assert.deepStrictEqual((yield* invoke(owner, app, call)).data, { messages: [{ id: "unread" }] })
-    yield* Effect.flip(Sync.create(owner, app, { ...call, interval: 60000 }))
+    yield* Sync.create(owner, app, { ...call, interval: 60000 }).pipe(
+      expectFailure({ _tag: "IntegrationError", reason: "Denied" })
+    )
     const draft = {
       ...call,
       key: randomUUID(),
@@ -54,9 +59,11 @@ export const verifyInbox = Effect.fnUntraced(function*(owner: Principal, app: st
       input: { to: "test@example.org", subject: "Meeting", text: "Yes" }
     }
     assert.strictEqual((yield* invoke(owner, app, draft)).receipt.state, "pending")
-    yield* Effect.flip(invoke(owner, app, { ...draft, key: randomUUID(), operation: "google.gmail.messages.send" }))
+    yield* invoke(owner, app, { ...draft, key: randomUUID(), operation: "google.gmail.messages.send" }).pipe(
+      expectFailure({ _tag: "IntegrationError", reason: "Denied" })
+    )
     assert.isEmpty(writes)
     yield* revoke(owner, binding.id, binding.revision)
-    yield* Effect.flip(invoke(owner, app, call))
+    yield* invoke(owner, app, call).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
   }).pipe(Effect.provide(services))
 }, Effect.scoped)

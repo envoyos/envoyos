@@ -7,6 +7,7 @@ import { assert } from "@effect/vitest"
 import { signingBytes } from "@envoyos/applications/Release"
 import type { Principal } from "@envoyos/integrations/Authority"
 import * as Packages from "@envoyos/integrations/ToolPackages"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, Schema } from "effect"
 import { McpClient } from "effect/ai"
 import { generateKeyPairSync, sign } from "node:crypto"
@@ -45,23 +46,27 @@ export const verifyReleases = Effect.fnUntraced(function*(owner: Principal, oper
     const row = (yield* Packages.list(owner)).find((p) => p.id === id)
     if (!row) return yield* Effect.die("Missing proposal")
     const action = { id, digest: row.digest, action: "activate" as const }
-    yield* Effect.flip(Packages.publish({ ...owner, fresh: false }, action))
+    yield* Packages.publish({ ...owner, fresh: false }, action).pipe(expectFailure({ _tag: "Unauthorized" }))
     return yield* Packages.publish(owner, action)
   })
   assert.isEmpty(yield* Packages.aliases(owner))
   yield* activate(proposed.id)
   assert.strictEqual((yield* Packages.aliases(owner))[0].name, "tools.metrics.v1.daily")
-  yield* Effect.flip(Packages.propose(owner, { ...original, descriptor: original.descriptor + " " }))
-  yield* Effect.flip(Packages.propose(owner, signed(2, "mcp", { tools: [] })))
+  yield* Packages.propose(owner, { ...original, descriptor: original.descriptor + " " }).pipe(
+    expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
+  )
+  yield* Packages.propose(owner, signed(2, "mcp", { tools: [] })).pipe(
+    expectFailure({ _tag: "IntegrationError", reason: "Denied" })
+  )
   const forged = yield* Packages.propose(owner, signed(2, "mcp", mcp, generateKeyPairSync("ed25519")))
-  yield* Effect.flip(activate(forged.id))
+  yield* activate(forged.id).pipe(expectFailure({ _tag: "IntegrationError", reason: "Conflict" }))
   const apiDoc = {
     openapi: "3.1.0",
     servers: [{ url: "https://us.posthog.com" }],
     paths: { "/summary": { get: { operationId: "daily" } } }
   }
-  yield* Effect.flip(
-    Packages.propose(owner, signed(2, "openapi", { ...apiDoc, servers: [{ url: "https://other.example" }] }))
+  yield* Packages.propose(owner, signed(2, "openapi", { ...apiDoc, servers: [{ url: "https://other.example" }] })).pipe(
+    expectFailure({ _tag: "IntegrationError", reason: "Denied" })
   )
   yield* activate((yield* Packages.propose(owner, signed(2, "openapi", apiDoc))).id)
   const gql = {

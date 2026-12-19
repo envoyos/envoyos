@@ -1,5 +1,6 @@
 import { assert } from "@effect/vitest"
 import type { Assignment, Command, JournalAction, Submission } from "@envoyos/sdk/Jobs"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { signal } from "@envoyos/workflows/Approvals"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
 import { recoverInstalled } from "@envoyos/workflows/Leases"
@@ -64,9 +65,9 @@ export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
   yield* recoverInstalled()
   assert.isNull(yield* claim)
   assert.containsSubset(yield* inspectJournal(account, id), { status: "reconciling", canResume: true })
-  yield* Effect.flip(signal(id, account, 2, "absent"))
-  yield* Effect.flip(resolveJournal(randomUUID(), id, 2, "retry"))
-  yield* Effect.flip(resolveJournal(account, id, 1, "retry"))
+  yield* signal(id, account, 2, "absent").pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
+  yield* resolveJournal(randomUUID(), id, 2, "retry").pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
+  yield* resolveJournal(account, id, 1, "retry").pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
 
   const resolve = Effect.result(resolveJournal(account, id, 2, "confirm"))
   const decisions = yield* Effect.all([resolve, resolve], { concurrency: 2 })
@@ -82,7 +83,7 @@ export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
   assert.deepEqual(yield* json(step(4, keyed)), first)
   yield* json(step(4, { _tag: "Stop", name: "index", reason: "retryable" }))
   assert.strictEqual((yield* inspectJournal(account, id)).status, "failed")
-  yield* Effect.flip(retry(id, randomUUID()))
+  yield* retry(id, randomUUID()).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
 
   const delayed = String(yield* json({ ...deliver, request: { ...request, key: randomUUID() } }))
   const wait = { ...delay, until: (yield* Clock.currentTimeMillis) + 10000 }

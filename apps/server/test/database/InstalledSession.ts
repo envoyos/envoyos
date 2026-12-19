@@ -15,6 +15,7 @@ import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import { resolveBranding } from "@envoyos/protocol/Branding"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -167,11 +168,15 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     { value: { state: "pending", id: pendingSetup.id } }
   )
   assert.include(pendingSetup.url, "/applications/journal#setup=")
-  yield* Effect.flip(requestSetup({ ...principal, owner: randomUUID() }, journal.id, { status: pendingSetup.id }))
+  yield* requestSetup({ ...principal, owner: randomUUID() }, journal.id, { status: pendingSetup.id }).pipe(
+    expectFailure({ _tag: "IntegrationError", reason: "Missing" })
+  )
   yield* denySetup(principal, pendingSetup.id)
   assert.strictEqual((yield* requestSetup(principal, journal.id, { status: pendingSetup.id })).state, "denied")
-  yield* Effect.flip(denySetup(principal, pendingSetup.id))
-  yield* Effect.flip(requestSetup(principal, journal.id, { setup: "inbox" }, session.revision + 1))
+  yield* denySetup(principal, pendingSetup.id).pipe(expectFailure({ _tag: "IntegrationError", reason: "Conflict" }))
+  yield* requestSetup(principal, journal.id, { setup: "inbox" }, session.revision + 1).pipe(
+    expectFailure({ _tag: "IntegrationError", reason: "Denied" })
+  )
   const expiring = yield* requestSetup(principal, journal.id, { setup: "inbox" })
   yield* TestClock.adjust("16 minutes")
   assert.strictEqual((yield* requestSetup(principal, journal.id, { status: expiring.id })).state, "expired")

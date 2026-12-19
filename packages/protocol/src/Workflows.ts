@@ -1,10 +1,9 @@
 /**
- * Browser-safe execution contracts shared by Drizzle, Scalar and the job registry.
+ * Browser-safe execution contracts shared by Drizzle, Scalar and Console.
  *
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
 import { JobStatus } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
@@ -25,47 +24,6 @@ export const runStatus = JobStatus
  * @since 0.0.1
  */
 export { ScheduleRule as scheduleRule } from "@envoyos/sdk/Jobs"
-
-const uuid = Uuid
-
-/**
- * Search model selection with the active model as fallback.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const repairInput = Schema.Struct({ model: Schema.optionalKey(Schema.Literals(["fixture-v1", "fixture-v2"])) })
-
-/**
- * Report target and optional integration credential reference.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const reportInput = Schema.Struct({ resourceId: uuid, bindingId: Schema.optionalKey(uuid) })
-
-/**
- * Reference to a stored image owned by the submitting application.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const imageInput = Schema.Struct({ objectId: uuid })
-
-/**
- * Bounded demo text and an optional wait for an owner signal.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const echoInput = Schema.Struct({
-  message: Schema.String.check(Schema.isPattern(/^[A-Za-z ]{1,40}$/)),
-  wait: Schema.optionalKey(Schema.Boolean)
-})
 
 /**
  * Per-installation job policy. UTC start is inclusive and end is exclusive.

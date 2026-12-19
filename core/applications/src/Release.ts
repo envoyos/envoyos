@@ -13,6 +13,9 @@ export const fingerprint = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/
 
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
 
+// The job names the workflow registry in `@envoyos/workflows/Jobs` defines.
+const platformJobs = ["report.generate", "search.repair", "image.checksum", "demo.echo"]
+
 /** @internal */
 export const Release = Schema.Struct({
   manifest: Manifest,
@@ -45,6 +48,10 @@ export const Release = Schema.Struct({
       : features.length === 3) &&
     schema.min <= schema.max && new Set(features).size === features.length &&
     !["alpha", "beta", "uikit", "favicon"].includes(manifest.id)
+  ),
+  // The host runs these jobs itself, so an app may not declare a job under the same name.
+  Schema.makeFilter(({ manifest }) =>
+    !manifest.jobs?.some((job) => platformJobs.includes(job.name)) || "Job name taken by a platform job"
   )
 )
 

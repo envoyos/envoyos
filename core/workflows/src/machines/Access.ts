@@ -7,7 +7,9 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { devices } from "@envoyos/identity/access/Schema"
-import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
+import type { Capability } from "@envoyos/sdk/Capability"
+import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { leaseMs } from "@envoyos/sdk/Jobs"
 import { and, desc, eq, gt } from "drizzle-orm"
 import { Effect } from "effect"
@@ -18,14 +20,17 @@ import { machines } from "./Schema.ts"
 export { leaseMs }
 
 const current = Effect.fnUntraced(function*(call: Call, id: string) {
-  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+
   const [device] = yield* call.tx.select().from(devices).where(and(
     eq(devices.owner, call.actor.id),
     eq(devices.kind, "worker"),
     eq(devices.id, id),
     eq(devices.revoked, false)
   )).for("update")
-  if (!device) return yield* denied
+  if (!device) return yield* new Missing()
+
   return device
 })
 
@@ -37,7 +42,8 @@ const current = Effect.fnUntraced(function*(call: Call, id: string) {
  * @since 0.0.1
  */
 export const list = Effect.fnUntraced(function*(call: Call, id?: string) {
-  if (call.actor?.kind !== "owner") return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+
   const rows = yield* call.tx.select({
     id: devices.id,
     label: devices.label,
@@ -55,7 +61,8 @@ export const list = Effect.fnUntraced(function*(call: Call, id?: string) {
     id ? eq(devices.id, id) : undefined
   )).orderBy(devices.label, devices.id)
 
-  if (id && !rows.length) return yield* denied
+  if (id && !rows.length) return yield* new Missing()
+
   return rows.map((row) => ({
     ...row,
     capacity: row.capacity ?? 0,
@@ -74,10 +81,10 @@ export const list = Effect.fnUntraced(function*(call: Call, id?: string) {
  * @since 0.0.1
  */
 export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: string) {
-  if (call.actor?.kind !== "owner") return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
 
   const [machine] = yield* list(call, id)
-  if (!machine) return yield* denied
+  if (!machine) return yield* new Missing()
 
   const history = yield* call.tx.select({
     run: attempts.run,
@@ -103,19 +110,22 @@ export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: s
 })
 
 /**
- * Grants explicit workload capabilities and an upper bound on concurrent work.
+ * Grants explicit workload capabilities and an upper bound on concurrent work. Machines run only `image.checksum`
+ * today, so any other capability, or a capacity outside 1 to 8, fails `Invalid`.
  *
  * @stability unstable
  * @category commands
  * @since 0.0.1
  */
 export const configure = Effect.fnUntraced(
-  function*(call: Call, id: string, capabilities: ReadonlyArray<"image.checksum">, capacity: number) {
+  function*(call: Call, id: string, capabilities: ReadonlyArray<Capability>, capacity: number) {
     const device = yield* current(call, id)
+    if (!call.apps.includes(device.app)) return yield* new Forbidden()
     if (
-      !call.apps.includes(device.app) || !Number.isInteger(capacity) || capacity < 1 || capacity > 8 ||
-      capabilities.length > 1 || capabilities.some((cap) => cap !== "image.checksum")
-    ) return yield* denied
+      !Number.isInteger(capacity) || capacity < 1 || capacity > 8 || capabilities.length > 1 ||
+      capabilities.some((cap) => cap !== "image.checksum")
+    ) return yield* new Invalid()
+
     const values = { capacity, capabilities: [...capabilities] }
     yield* call.tx.insert(machines).values({ id, ...values }).onConflictDoUpdate({ target: machines.id, set: values })
     yield* audit(call, "machine.configure", id)
@@ -160,7 +170,9 @@ const authenticate = Effect.fnUntraced(function*(call: Call, token: string) {
     eq(devices.revoked, false),
     gt(devices.expires, call.now)
   )).for("update")
-  if (!device?.owner || !call.apps.includes(device.app) || !device.actions.includes("execute")) return yield* denied
+  if (!device?.owner || !call.apps.includes(device.app) || !device.actions.includes("execute")) {
+    return yield* new Unauthorized()
+  }
 
   return { id: device.id, owner: device.owner, app: device.app }
 })
@@ -174,7 +186,7 @@ const authenticate = Effect.fnUntraced(function*(call: Call, token: string) {
  */
 export const heartbeat = Effect.fnUntraced(function*(call: Call, token: string, capacity: number) {
   const { id } = yield* authenticate(call, token)
-  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 8) return yield* denied
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 8) return yield* new Invalid()
 
   const values = { advertised: capacity, heartbeat: call.now }
   const [machine] = yield* call.tx.insert(machines).values({ id, ...values })
@@ -198,7 +210,10 @@ export const heartbeat = Effect.fnUntraced(function*(call: Call, token: string, 
 export const eligible = Effect.fnUntraced(function*(call: Call, token: string) {
   const device = yield* authenticate(call, token)
   const [machine] = yield* call.tx.select().from(machines).where(eq(machines.id, device.id))
-  if (!machine || machine.heartbeat === null || machine.heartbeat + leaseMs <= call.now) return yield* denied
+  // A machine must announce itself before it may take or report work.
+  if (!machine || machine.heartbeat === null || machine.heartbeat + leaseMs <= call.now) {
+    return yield* new Unauthorized()
+  }
 
   return {
     ...device,

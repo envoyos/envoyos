@@ -6,6 +6,7 @@ import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import * as Machines from "@envoyos/workflows/Machines"
 import { cancel, inspect, submit } from "@envoyos/workflows/Runs"
 import { and, eq } from "drizzle-orm"
@@ -92,6 +93,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Machines", (it) => {
 
         const worker = yield* command((call) => Machines.inspect(call, first.id))
         assert.include(worker.attempts[0], { run: run.id, active: true })
+        yield* command((call) => Machines.inspect(call, randomUUID())).pipe(expectFailure({ _tag: "Missing" }))
         assert.isEmpty((yield* command((call) => Machines.inspect(call, second.id))).attempts)
 
         const next = yield* enqueue("secondary")

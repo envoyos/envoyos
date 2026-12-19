@@ -18,7 +18,7 @@ import { advance } from "@envoyos/workflows/Journal"
 import { dispatch, exchange, workerCredential } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { ByteSize, Effect, Schema } from "effect"
+import { Array, ByteSize, Effect, Option, Schema } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { readVersioned } from "../identity/Installed.ts"
 import { serve } from "../identity/Services.ts"
@@ -30,6 +30,14 @@ import { context } from "../identity/BrowserSession.ts"
 import { notify } from "../notifications/Installed.ts"
 import { workerDispatch } from "./Availability.ts"
 import { jobsIn } from "./Jobs.ts"
+
+// The lease check already found the run, so a run that vanished since then is a lost lease.
+const run = <A, E, R>(rows: Effect.Effect<ReadonlyArray<A>, E, R>) =>
+  Effect.flatMap(rows, (found) =>
+    Option.match(Array.head(found), {
+      onNone: () => Effect.fail(new JobError({ reason: "Missing" })),
+      onSome: Effect.succeed
+    }))
 
 /**
  * Reauthorize on every poll and release the SQL transaction between polls. Responds 401 for a bad credential, 403 for a
@@ -108,7 +116,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         if (op._tag === "Journal") {
           if (reply !== true) return yield* denied
           const app = yield* active(call, command.installation)
-          const [row] = yield* tx.select({ job: runs.job }).from(runs).where(eq(runs.id, op.id))
+          const row = yield* run(tx.select({ job: runs.job }).from(runs).where(eq(runs.id, op.id)))
           const definition = app.release.manifest.jobs?.find((item) => item.name === row.job)
           if (!definition) return yield* jobDenied
 
@@ -118,9 +126,9 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         if (op._tag !== "Service") return reply
         if (reply !== true) return yield* denied
         const installation = yield* active(call, command.installation)
-        const [{ owner, checkpoint }] = yield* tx.select({ owner: runs.principal, checkpoint: runs.checkpoint }).from(
-          runs
-        ).where(eq(runs.id, op.id))
+        const { owner, checkpoint } = yield* run(
+          tx.select({ owner: runs.principal, checkpoint: runs.checkpoint }).from(runs).where(eq(runs.id, op.id))
+        )
         const current = { ...call, actor: { kind: "owner" as const, id: owner, fresh: false } }
         const authorization = yield* decide(current, installation, {
           operation: op.capability,

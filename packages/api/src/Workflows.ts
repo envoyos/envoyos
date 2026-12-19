@@ -7,7 +7,9 @@
 import { journalResolution, runJournal, runStatus, workerPolicy, workerStatus } from "@envoyos/protocol/Workflows"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
-import { uuid, workflowErrors } from "./Contract.ts"
+
+import { operationErrors as error, uuid } from "./Contract.ts"
+import { FreshSignIn, MemberSession, OwnerSession, Surface } from "./Security.ts"
 
 const params = { id: uuid }
 const key = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,160}$/))
@@ -38,7 +40,9 @@ const run = Schema.Struct({
   sequence: Schema.Int,
   failures: Schema.Int,
   failure: Schema.NullOr(Schema.String),
-  output: Schema.Unknown,
+  output: Schema.NullOr(Schema.Json).annotate({
+    description: "Open by design: each job defines its own output, checked against the job's output schema."
+  }),
   parent: Schema.NullOr(uuid)
 })
 const progress = Schema.Struct({
@@ -71,26 +75,31 @@ const approval = Schema.Struct({
 })
 const decide = {
   params,
-  error: workflowErrors,
+  error,
   payload: Schema.Struct({ digest: Schema.NonEmptyString }),
   success: run
 }
 
+const cookie = (app: string) => "Send the __Host-" + app + " session cookie, and x-csrf on POST."
+
 /**
- * Creates a submission endpoint with a caller-supplied replay key.
+ * Creates the submission endpoint of an application, with a caller-supplied replay key. The owner and admitted
+ * guests may submit. The `system` surface admits no guest. The group is named `submission:<app>`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const submissions = (group: string) =>
-  HttpApiGroup.make(group).add(
+export const submissions = (app: string) =>
+  HttpApiGroup.make("submission:" + app).add(
     HttpApiEndpoint.post("submit", "/jobs/:name/run", {
       params: { name: Schema.String },
-      error: workflowErrors,
+      error,
       payload: Schema.Struct({
         key,
-        input: Schema.Unknown,
+        input: Schema.Json.annotate({
+          description: "Open by design: checked against the input schema of the named job."
+        }),
         priority: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 4 })))
       }),
       success: run
@@ -99,20 +108,20 @@ export const submissions = (group: string) =>
         OpenApi.Description,
         "Reuse a key only for identical input. Priority ranges from 0 (background) through 4 (critical)."
       )
-  )
+  ).middleware(MemberSession).annotate(Surface, app).annotate(OpenApi.Description, cookie(app))
 
 /**
- * Creates read endpoints scoped to the application and principal.
+ * Creates the run reads of an application, scoped to the signed-in principal. The group is named `runs:<app>`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const applicationRuns = (group: string) =>
-  HttpApiGroup.make(group).add(
-    HttpApiEndpoint.get("list", "/runs", { error: workflowErrors, success: Schema.Array(run) }),
-    HttpApiEndpoint.get("inspect", "/runs/:id", { params, error: workflowErrors, success: run })
-  )
+export const applicationRuns = (app: string) =>
+  HttpApiGroup.make("runs:" + app).add(
+    HttpApiEndpoint.get("list", "/runs", { error, success: Schema.Array(run) }),
+    HttpApiEndpoint.get("inspect", "/runs/:id", { params, error, success: run })
+  ).middleware(MemberSession).annotate(Surface, app).annotate(OpenApi.Description, cookie(app))
 
 /**
  * System operations for execution history, retries, signals and approval decisions.
@@ -123,55 +132,55 @@ export const applicationRuns = (group: string) =>
  */
 export const operations = HttpApiGroup.make("execution").add(
   HttpApiEndpoint.get("policies", "/system/worker-policies", {
-    error: workflowErrors,
+    error,
     success: Schema.Array(Schema.Struct({ ...workerPolicy, app: uuid, name: Schema.String, dispatch: workerStatus }))
   }),
   HttpApiEndpoint.post("policy", "/system/worker-policies/:id", {
     params,
     payload: Schema.Struct(workerPolicy),
-    error: workflowErrors,
+    error,
     success: Schema.Struct({ ...workerPolicy, app: uuid })
   }),
-  HttpApiEndpoint.get("jobs", "/system/jobs", { error: workflowErrors, success: Schema.Array(job) }),
+  HttpApiEndpoint.get("jobs", "/system/jobs", { error, success: Schema.Array(job) }),
   HttpApiEndpoint.get("job", "/system/jobs/:name", {
     params: { name: Schema.String },
-    error: workflowErrors,
+    error,
     success: job
   }),
-  HttpApiEndpoint.get("runs", "/system/runs", { error: workflowErrors, success: Schema.Array(run) }),
-  HttpApiEndpoint.get("inspect", "/system/runs/:id", { params, error: workflowErrors, success: run }),
-  HttpApiEndpoint.get("journal", "/system/runs/:id/journal", { params, error: workflowErrors, success: runJournal }),
+  HttpApiEndpoint.get("runs", "/system/runs", { error, success: Schema.Array(run) }),
+  HttpApiEndpoint.get("inspect", "/system/runs/:id", { params, error, success: run }),
+  HttpApiEndpoint.get("journal", "/system/runs/:id/journal", { params, error, success: runJournal }),
   HttpApiEndpoint.post("resolveJournal", "/system/runs/:id/resolve", {
     params,
     payload: journalResolution,
-    error: [...workflowErrors, Schema.TaggedStruct("FreshSignInRequired", {}).annotate({ httpApiStatus: 403 })],
+    error,
     success: Schema.Void
-  }),
+  }).middleware(FreshSignIn),
   HttpApiEndpoint.get("attempts", "/system/runs/:id/attempts", {
     params,
-    error: workflowErrors,
+    error,
     success: Schema.Array(attempt)
   }),
   HttpApiEndpoint.get("progress", "/system/runs/:id/progress", {
     params,
-    error: workflowErrors,
+    error,
     success: Schema.Array(progress)
   }),
-  HttpApiEndpoint.post("cancel", "/system/runs/:id/cancel", { params, error: workflowErrors, success: run }),
+  HttpApiEndpoint.post("cancel", "/system/runs/:id/cancel", { params, error, success: run }),
   HttpApiEndpoint.post("retry", "/system/runs/:id/retry", {
     params,
-    error: workflowErrors,
+    error,
     payload: Schema.Struct({ key }),
     success: run
   }),
   HttpApiEndpoint.post("signal", "/system/runs/:id/signal", {
     params,
-    error: workflowErrors,
+    error,
     payload: Schema.Struct({ generation: Schema.Int, kind: Schema.Literals(["continue", "confirmed", "absent"]) }),
     success: run
   }),
-  HttpApiEndpoint.get("approvals", "/system/approvals", { error: workflowErrors, success: Schema.Array(approval) }),
-  HttpApiEndpoint.get("approval", "/system/approvals/:id", { params, error: workflowErrors, success: approval }),
+  HttpApiEndpoint.get("approvals", "/system/approvals", { error, success: Schema.Array(approval) }),
+  HttpApiEndpoint.get("approval", "/system/approvals/:id", { params, error, success: approval }),
   HttpApiEndpoint.post("approve", "/system/approvals/:id/approve", decide),
   HttpApiEndpoint.post("reject", "/system/approvals/:id/reject", decide)
-)
+).middleware(OwnerSession)

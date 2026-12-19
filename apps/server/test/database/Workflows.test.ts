@@ -29,6 +29,7 @@ import { withoutTable } from "../fixtures/TableOutage.ts"
 
 import { management } from "../../src/modules/workflows/Http.ts"
 import { changeCapability, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseWorker } from "./InstalledJobs.ts"
 
@@ -423,9 +424,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
 
   it.effect("exposes only journal metadata and accepts a fresh owner decision once", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
-    const { group, layer: routes } = management(apps)
+    const { group, layer: routes } = management()
     const server = HttpRouter.serve(
-      HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(Layer.provide(routes)),
+      HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(
+        Layer.provide(routes),
+        Layer.provide([ownerSession(apps), freshSignIn])
+      ),
       { disableListenLog: true, disableLogger: true }
     ).pipe(Layer.provideMerge(NodeHttpServer.layerTest))
     yield* Effect.gen(function*() {

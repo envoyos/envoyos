@@ -5,15 +5,15 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { type Call, denied } from "@envoyos/identity/Contract"
-import { imageInput } from "@envoyos/protocol/Workflows"
+import type { Call } from "@envoyos/identity/Contract"
+import { Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { lookup } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { and, count, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { appCapacity, dispatchOrder } from "./DispatchPolicy.ts"
-import { definition } from "./Jobs.ts"
+import { definition, imageInput } from "./Jobs.ts"
 import { eligible, leaseMs } from "./machines/Access.ts"
 import { machines } from "./machines/Schema.ts"
 import { attempts, type Run, runs } from "./Schema.ts"
@@ -94,9 +94,10 @@ export const claim = Effect.fn("Machines.claim")(function*(call: Call, token: st
 
 type Lease = { readonly run: string; readonly generation: number }
 
+// A machine without approved capacity, or one presenting a lease it no longer holds, has no authority over the run.
 const active = Effect.fnUntraced(function*(call: Call, token: string, input: Lease) {
   const worker = yield* eligible(call, token)
-  if (!worker.capacity) return yield* denied
+  if (!worker.capacity) return yield* new Unauthorized()
 
   const [run] = yield* call.tx.select().from(runs).where(and(
     eq(runs.id, input.run),
@@ -108,7 +109,7 @@ const active = Effect.fnUntraced(function*(call: Call, token: string, input: Lea
     inArray(runs.status, ["running", "cancelling"]),
     gt(runs.deadline, call.now)
   )).for("update")
-  if (!run) return yield* denied
+  if (!run) return yield* new Unauthorized()
 
   const [attempt] = yield* call.tx.select().from(attempts).where(and(
     match(run),
@@ -116,7 +117,7 @@ const active = Effect.fnUntraced(function*(call: Call, token: string, input: Lea
     gt(attempts.lease, call.now),
     isNull(attempts.finished)
   ))
-  if (!attempt) return yield* denied
+  if (!attempt) return yield* new Unauthorized()
 
   return { run, machine: worker.id }
 })
@@ -131,9 +132,9 @@ const active = Effect.fnUntraced(function*(call: Call, token: string, input: Lea
 export const progress = Effect.fn("Machines.progress")(
   function*(call: Call, token: string, input: Lease & { percent: number }) {
     const { run, machine } = yield* active(call, token, input)
-    if (run.status === "cancelling" || !Number.isInteger(input.percent) || input.percent < 0 || input.percent > 99) {
-      return yield* denied
-    }
+    // The worker stops on Unauthorized, which is how it learns the owner cancelled the run.
+    if (run.status === "cancelling") return yield* new Unauthorized()
+    if (!Number.isInteger(input.percent) || input.percent < 0 || input.percent > 99) return yield* new Invalid()
 
     yield* call.tx.update(attempts).set({ lease: Math.min(run.deadline, call.now + leaseMs) }).where(match(run))
     if (input.percent > run.progress) {

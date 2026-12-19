@@ -1,18 +1,28 @@
 /**
- * Authenticated scheduling operations.
+ * Owner scheduling operations.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import { schedules as group } from "@envoyos/api/Schedules"
-import { Unauthorized } from "@envoyos/identity/Contract"
+import { CurrentActor } from "@envoyos/api/Security"
+import { Forbidden } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { submitScheduled } from "@envoyos/workflows/Runs"
 import { change, create, history, list, trigger } from "@envoyos/workflows/Schedules"
 import { preview } from "@envoyos/workflows/scheduling/Recurrence"
 import { Clock, Effect, Schema } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { owner } from "../system/Access.ts"
+import * as Failure from "../../platform/http/Failure.ts"
+
+const installed = Schema.is(Uuid)
+
+const json = Schema.decodeUnknownEffect(Schema.Json)
+
+// The input column holds what the owner saved. Decoding it here keeps the wire type without a cast.
+const schedule = <Row extends { readonly input: unknown }>(row: Row) =>
+  Effect.map(json(row.input), (input) => ({ ...row, input }))
 
 /**
  * Builds owner schedule routes and checks target applications before dispatch.
@@ -22,28 +32,37 @@ import { owner } from "../system/Access.ts"
  * @since 0.0.1
  */
 export const schedules = (apps: ReadonlyArray<string>) => {
-  const authorized = owner(apps)
-  const allowed = (app: string) =>
-    app === "system" || apps.includes(app) || Schema.is(Schema.String.check(Schema.isUUID()))(app)
+  const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
+    Effect.flatMap(CurrentActor, (actor) => work(actor.id)).pipe(Failure.declare(Failure.job))
 
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), "schedules", (h) => h.handleAll({
-    list: () => authorized(list),
-    history: ({ params }) => authorized((id) => history(id, params.id)),
-    preview: ({ payload }) =>
-      authorized(() => Effect.flatMap(Clock.currentTimeMillis, (now) => preview(payload.rule, now))),
-    create: ({ payload }) =>
-      authorized((id) => allowed(payload.app) ? create(id, payload) : Effect.fail(new Unauthorized())),
-    update: ({ params, payload }) =>
-      authorized((id) =>
-        allowed(payload.app) ? change(id, params.id, payload.revision, payload) : Effect.fail(new Unauthorized())
-      ),
-    pause: ({ params, payload }) => authorized((id) => change(id, params.id, payload.revision, "pause")),
-    resume: ({ params, payload }) => authorized((id) => change(id, params.id, payload.revision, "resume")),
-    remove: ({ params, payload }) => authorized((id) => change(id, params.id, payload.revision, "delete")),
-    trigger: ({ params, payload }) =>
-      authorized((id) =>
-        trigger(id, params.id, payload.key, submitScheduled, apps).pipe(Effect.map((run) => ({ run })))
-      )
-  }))
+  // A schedule targets the system, a configured app or an installation. Anything else is refused before dispatch.
+  const target = (app: string) =>
+    app === "system" || apps.includes(app) || installed(app) ? Effect.void : Effect.fail(new Forbidden())
+
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), "schedules", (h) =>
+    h.handleAll({
+      list: () => owner((id) => Effect.flatMap(list(id), (rows) => Effect.forEach(rows, schedule))),
+      history: ({ params }) => owner((id) => history(id, params.id)),
+      preview: ({ payload }) =>
+        owner(() => Effect.flatMap(Clock.currentTimeMillis, (now) => preview(payload.rule, now))),
+      create: ({ payload }) =>
+        owner((id) => target(payload.app).pipe(Effect.andThen(create(id, payload)), Effect.flatMap(schedule))),
+      update: ({ params, payload }) =>
+        owner((id) =>
+          target(payload.app).pipe(
+            Effect.andThen(change(id, params.id, payload.revision, payload)),
+            Effect.flatMap(schedule)
+          )
+        ),
+      pause: ({ params, payload }) =>
+        owner((id) => Effect.flatMap(change(id, params.id, payload.revision, "pause"), schedule)),
+      resume: ({ params, payload }) =>
+        owner((id) => Effect.flatMap(change(id, params.id, payload.revision, "resume"), schedule)),
+      remove: ({ params, payload }) =>
+        owner((id) => Effect.flatMap(change(id, params.id, payload.revision, "delete"), schedule)),
+      trigger: ({ params, payload }) =>
+        owner((id) => trigger(id, params.id, payload.key, submitScheduled, apps).pipe(Effect.map((run) => ({ run }))))
+    }))
+
   return { group, layer }
 }

@@ -4,20 +4,32 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CurrentActor } from "@envoyos/api/Security"
 import { applicationRuns, operations, submissions } from "@envoyos/api/Workflows"
+import { Missing } from "@envoyos/sdk/Errors"
 import * as Approvals from "@envoyos/workflows/Approvals"
-import { JobError, jobs } from "@envoyos/workflows/Jobs"
+import { jobs } from "@envoyos/workflows/Jobs"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Policies from "@envoyos/workflows/WorkerPolicies"
-import { Effect } from "effect"
-import { HttpServerResponse } from "effect/http"
+import { Array, Effect, Option, Schema } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { access, owner } from "../system/Access.ts"
+import * as Failure from "../../platform/http/Failure.ts"
 
-const found = <A>(item: A | undefined) =>
-  item === undefined ? Effect.fail(new JobError({ reason: "Missing" })) : Effect.succeed(item)
+const typed = Failure.declare(Failure.job)
+
+const json = Schema.decodeUnknownEffect(Schema.NullOr(Schema.Json))
+
+// The output column holds what the job wrote. Decoding it here keeps the wire type without a cast, and a value that
+// is not JSON dies as a defect.
+const run = <Row extends { readonly output: unknown }>(row: Row) =>
+  Effect.map(json(row.output), (output) => ({ ...row, output }))
+
+const runs = <Row extends { readonly output: unknown }>(rows: ReadonlyArray<Row>) => Effect.forEach(rows, run)
+
+const found = <A>(item: Option.Option<A>) =>
+  Option.isNone(item) ? Effect.fail(new Missing()) : Effect.succeed(item.value)
 
 /**
  * Mounts submission under the registered application prefix.
@@ -26,16 +38,20 @@ const found = <A>(item: A | undefined) =>
  * @category operations
  * @since 0.0.1
  */
-export const submissionRoutes = (apps: ReadonlyArray<string>, app: string) => {
-  const id = "submission:" + app
-  const group = submissions(id).prefix(`/${app}`)
-  const authorized = access(apps, app)
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (h) => h.handleAll({
-    submit: ({ params, payload }) =>
-      authorized((actor) =>
-        Runs.submit({ ...payload, app, owner: actor.id, job: params.name, guest: actor.kind === "guest" })
-      )
-  }))
+export const submissionRoutes = (app: string) => {
+  const group = submissions(app).prefix(`/${app}`)
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), group.identifier, (h) =>
+    h.handleAll({
+      submit: ({ params, payload }) =>
+        Effect.flatMap(
+          CurrentActor,
+          (actor) => Runs.submit({ ...payload, app, owner: actor.id, job: params.name, guest: actor.kind === "guest" })
+        ).pipe(
+          Effect.flatMap(run),
+          typed
+        )
+    }))
+
   return { group, layer }
 }
 
@@ -46,14 +62,15 @@ export const submissionRoutes = (apps: ReadonlyArray<string>, app: string) => {
  * @category operations
  * @since 0.0.1
  */
-export const runRoutes = (apps: ReadonlyArray<string>, app: string) => {
-  const id = "runs:" + app
-  const group = applicationRuns(id).prefix(`/${app}`)
-  const authorized = access(apps, app)
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (h) => h.handleAll({
-    list: () => authorized((actor) => Runs.list(app, actor.id)),
-    inspect: ({ params }) => authorized((actor) => Runs.get(params.id, app, actor.id))
-  }))
+export const runRoutes = (app: string) => {
+  const group = applicationRuns(app).prefix(`/${app}`)
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), group.identifier, (h) =>
+    h.handleAll({
+      list: () => Effect.flatMap(CurrentActor, (actor) => Runs.list(app, actor.id)).pipe(Effect.flatMap(runs), typed),
+      inspect: ({ params }) =>
+        Effect.flatMap(CurrentActor, (actor) => Runs.get(params.id, app, actor.id)).pipe(Effect.flatMap(run), typed)
+    }))
+
   return { group, layer }
 }
 
@@ -64,33 +81,35 @@ export const runRoutes = (apps: ReadonlyArray<string>, app: string) => {
  * @category operations
  * @since 0.0.1
  */
-export const management = (apps: ReadonlyArray<string>) => {
-  const authorized = owner(apps)
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(operations), "execution", (h) => h.handleAll({
-    policies: () => authorized(() => Policies.inspect()),
-    policy: ({ params, payload }) => authorized((id) => Policies.change(id, params.id, payload)),
-    jobs: () => authorized(() => Effect.succeed(jobs)),
-    job: ({ params }) => authorized(() => found(jobs.find((job) => job.name === params.name))),
-    runs: () => authorized(() => Runs.list()),
-    inspect: ({ params }) => authorized(() => Runs.get(params.id)),
-    journal: ({ params }) => authorized((id) => inspectJournal(id, params.id)),
-    resolveJournal: ({ params, payload }) =>
-      access(apps, "system")((actor) =>
-        actor.fresh
-          ? resolveJournal(actor.id, params.id, payload.generation, payload.decision)
-          : Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 }))
-      ),
-    attempts: ({ params }) => authorized(() => Runs.attempts(params.id)),
-    progress: ({ params }) => authorized(() => Runs.progress(params.id)),
-    cancel: ({ params }) => authorized((id) => Runs.cancel(params.id, id)),
-    retry: ({ params, payload }) => authorized(() => Runs.retry(params.id, payload.key)),
-    signal: ({ params, payload }) =>
-      authorized((id) => Approvals.signal(params.id, id, payload.generation, payload.kind)),
-    approvals: () => authorized((id) => Approvals.list(id)),
-    approval: ({ params }) =>
-      authorized((id) => Approvals.list(id, params.id).pipe(Effect.flatMap((rows) => found(rows[0])))),
-    approve: ({ params, payload }) => authorized((id) => Approvals.decide(params.id, id, payload.digest, "approve")),
-    reject: ({ params, payload }) => authorized((id) => Approvals.decide(params.id, id, payload.digest, "reject"))
-  }))
+export const management = () => {
+  const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
+    Effect.flatMap(CurrentActor, (actor) => work(actor.id)).pipe(typed)
+
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(operations), "execution", (h) =>
+    h.handleAll({
+      policies: () => owner(() => Policies.inspect()),
+      policy: ({ params, payload }) => owner((id) => Policies.change(id, params.id, payload)),
+      jobs: () => Effect.succeed(jobs),
+      job: ({ params }) => found(Array.findFirst(jobs, (job) => job.name === params.name)),
+      runs: () => owner(() => Effect.flatMap(Runs.list(), runs)),
+      inspect: ({ params }) => owner(() => Effect.flatMap(Runs.get(params.id), run)),
+      journal: ({ params }) => owner((id) => inspectJournal(id, params.id)),
+      resolveJournal: ({ params, payload }) =>
+        owner((id) => resolveJournal(id, params.id, payload.generation, payload.decision)),
+      attempts: ({ params }) => owner(() => Runs.attempts(params.id)),
+      progress: ({ params }) => owner(() => Runs.progress(params.id)),
+      cancel: ({ params }) => owner((id) => Effect.flatMap(Runs.cancel(params.id, id), run)),
+      retry: ({ params, payload }) => owner(() => Effect.flatMap(Runs.retry(params.id, payload.key), run)),
+      signal: ({ params, payload }) =>
+        owner((id) => Effect.flatMap(Approvals.signal(params.id, id, payload.generation, payload.kind), run)),
+      approvals: () => owner((id) => Approvals.list(id)),
+      approval: ({ params }) =>
+        owner((id) => Approvals.list(id, params.id).pipe(Effect.flatMap((rows) => found(Array.head(rows))))),
+      approve: ({ params, payload }) =>
+        owner((id) => Effect.flatMap(Approvals.decide(params.id, id, payload.digest, "approve"), run)),
+      reject: ({ params, payload }) =>
+        owner((id) => Effect.flatMap(Approvals.decide(params.id, id, payload.digest, "reject"), run))
+    }))
+
   return { group: operations, layer }
 }

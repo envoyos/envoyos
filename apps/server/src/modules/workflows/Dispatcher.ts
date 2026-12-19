@@ -6,12 +6,12 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { attemptSpan } from "@envoyos/database/TraceContext"
-import { echoInput, repairInput } from "@envoyos/protocol/Workflows"
 import { SearchError } from "@envoyos/search/Providers"
 import { rebuild } from "@envoyos/search/Rebuild"
 import { state } from "@envoyos/search/Schema"
 import { ProviderError, type StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { begin, type Outcome, perform, recover } from "@envoyos/workflows/Attempts"
+import { echoInput, repairInput } from "@envoyos/workflows/Jobs"
 import { recoverInstalled } from "@envoyos/workflows/Leases"
 import { expire } from "@envoyos/workflows/Machines"
 import { deliver, sweep } from "@envoyos/workflows/Queue"

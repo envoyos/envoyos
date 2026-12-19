@@ -4,18 +4,20 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { capability } from "@envoyos/sdk/Capability"
+import { Forbidden } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
-import { unauthorized, unavailable, uuid } from "./Contract.ts"
+
+import { operationErrors as error, uuid } from "./Contract.ts"
+import { FreshSignIn, OwnerSession, WorkerBearer } from "./Security.ts"
 
 const params = { id: uuid }
-const error = [
-  unauthorized,
-  unavailable
-]
+
+// A run transition the job policy refuses answers Forbidden. The bearer middleware adds Unauthorized.
+const workerErrors = [...error, Forbidden]
 
 const capacity = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }))
-const capability = Schema.Literal("image.checksum")
 const capabilities = Schema.Array(capability).check(Schema.isMaxLength(1))
 const details = Schema.Struct({
   id: uuid,
@@ -89,7 +91,7 @@ export const Status = Schema.Struct({ id: uuid, capacity: Schema.Int, draining: 
 export const Ack = Schema.Struct({ run: uuid })
 
 /**
- * Owner controls and worker endpoints with separate credential requirements.
+ * Owner controls for paired worker machines. Changing, draining or revoking a machine requires a fresh sign-in.
  *
  * @stability unstable
  * @category models
@@ -103,46 +105,57 @@ export const machines = HttpApiGroup.make("machines").add(
     payload: Schema.Struct({ capabilities, capacity }),
     error,
     success: result
-  }),
+  }).middleware(FreshSignIn),
   HttpApiEndpoint.post("drain", "/system/machines/:id/drain", {
     params,
     payload: Schema.Struct({ draining: Schema.Boolean }),
     error,
     success: result
-  }),
+  }).middleware(FreshSignIn),
   HttpApiEndpoint.post("revoke", "/system/machines/:id/revoke", {
     params,
     payload: Schema.Struct({}),
     error,
     success: result
+  }).middleware(FreshSignIn)
+).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
+
+/**
+ * Endpoints a paired worker machine calls with its bearer token, never with browser credentials.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const machineWorker = HttpApiGroup.make("machineWorker").add(
+  HttpApiEndpoint.post("status", "/worker/status", {
+    payload: Schema.Struct({}),
+    error: workerErrors,
+    success: Status
   }),
-  HttpApiEndpoint.post("status", "/worker/status", { payload: Schema.Struct({}), error, success: Status }),
   HttpApiEndpoint.post("heartbeat", "/worker/heartbeat", {
     payload: Schema.Struct({ capacity }),
-    error,
+    error: workerErrors,
     success: Status
   }),
   HttpApiEndpoint.post("claim", "/worker/claim", {
     payload: Schema.Struct({}),
-    error,
+    error: workerErrors,
     success: Assignment
   }),
   HttpApiEndpoint.post("progress", "/worker/progress", {
     payload: Schema.Struct({ ...lease, percent: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 99 })) }),
-    error,
+    error: workerErrors,
     success: Ack
   }),
   HttpApiEndpoint.post("complete", "/worker/complete", {
     payload: Schema.Struct({ ...lease, sha256: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)) }),
-    error,
+    error: workerErrors,
     success: Ack
   }),
   HttpApiEndpoint.post("fail", "/worker/fail", {
     payload: Schema.Struct(lease),
-    error,
+    error: workerErrors,
     success: Ack
   })
-).annotate(
-  OpenApi.Description,
-  "Use an owner session for machine management. Worker endpoints require a paired worker bearer token without browser credentials."
-)
+).middleware(WorkerBearer)

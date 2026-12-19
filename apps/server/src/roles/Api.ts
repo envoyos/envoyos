@@ -34,7 +34,7 @@ import { webhookRoutes } from "../modules/webhooks/Http.ts"
 import type { workerDispatch } from "../modules/workflows/Availability.ts"
 import { management, runRoutes, submissionRoutes } from "../modules/workflows/Http.ts"
 import { workerRoutes } from "../modules/workflows/Installed.ts"
-import { machines } from "../modules/workflows/Machines.ts"
+import { machineRoutes, machineWorkerRoutes } from "../modules/workflows/Machines.ts"
 import { schedules } from "../modules/workflows/Schedules.ts"
 import { directory, operations, workspace } from "../modules/workspace/http.ts"
 import * as Security from "../platform/http/Security.ts"
@@ -64,7 +64,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     intelligenceRoutes(ids),
     ...ids.map((app) => applicationIntelligence(ids, app)),
     mcpRoutes(config),
-    management(ids),
+    management(),
     eventRoutes(ids),
     integrationRoutes(config),
     ...ids.map((app) => applicationIntegrations(ids, app)),
@@ -72,9 +72,10 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     notifications(ids),
     ...ids.map((app) => pushRegistration(ids, app)),
     ...[...ids, "system"].map((app) => live(ids, app)),
-    ...ids.map((app) => runRoutes(ids, app)),
-    ...[...ids, "system"].map((app) => submissionRoutes(ids, app)),
-    machines(ids),
+    ...ids.map(runRoutes),
+    ...[...ids, "system"].map(submissionRoutes),
+    machineRoutes(ids),
+    machineWorkerRoutes(ids),
     schedules(ids),
     operations(ids),
     directory(ids),

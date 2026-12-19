@@ -20,11 +20,6 @@ const contract = Schema.JsonObject.check(Schema.makeFilter((schema) => {
 }))
 
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
-const job = capability.check(
-  Schema.makeFilter((name) =>
-    !["report.generate", "search.repair", "image.checksum", "demo.echo"].includes(name) || "Reserved job name"
-  )
-)
 
 /**
  * Zoned calendar, anchored interval or absolute UTC millisecond instant.
@@ -57,7 +52,7 @@ const recurring = ScheduleRule.check(Schema.makeFilter((rule) => rule.kind !== "
  * @since 0.0.1
  */
 export const Declaration = Schema.Struct({
-  name: job,
+  name: capability,
   version,
   input: contract,
   output: contract,
@@ -133,7 +128,7 @@ export function make(
  * @since 0.0.1
  */
 export const Submission = Schema.Struct({
-  job,
+  job: capability,
   version,
   key: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,160}$/)),
   input: Schema.Json
@@ -186,7 +181,7 @@ export const Assignment = Schema.Struct({
   telegram: Schema.optionalKey(Schema.Struct({ link: id, photo: Schema.optionalKey(Schema.Literal(true)) })),
   id: RunId,
   generation: version,
-  job,
+  job: capability,
   version,
   input: Schema.Json,
   deadline: Schema.Int,
@@ -313,7 +308,7 @@ export const Command = Schema.Struct({
  */
 export const Result = Schema.Struct({
   id: RunId,
-  job,
+  job: capability,
   version,
   status: JobStatus,
   progress: Schema.Int,
@@ -363,7 +358,7 @@ export const TimerCommand = Schema.Union([
 export const TimerStatus = Schema.Struct({
   id,
   revision: version,
-  job,
+  job: capability,
   paused: Schema.Boolean,
   deleted: Schema.Boolean,
   nextAt: Schema.NullOr(Schema.Int),

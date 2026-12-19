@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { echoInput, imageInput, repairInput, reportInput } from "@envoyos/protocol/Workflows"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
 /**
@@ -44,6 +44,45 @@ export const denied = Effect.failSync(() => new JobError({ reason: "Denied" }))
  * @since 0.0.1
  */
 export const conflict = Effect.failSync(() => new JobError({ reason: "Conflict" }))
+
+/**
+ * Input of `search.repair`: the search model to rebuild, or the active model when absent.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const repairInput = Schema.Struct({ model: Schema.optionalKey(Schema.Literals(["fixture-v1", "fixture-v2"])) })
+
+/**
+ * Input of `report.generate`: the report target and an optional integration binding.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const reportInput = Schema.Struct({ resourceId: Uuid, bindingId: Schema.optionalKey(Uuid) })
+
+/**
+ * Input of `image.checksum`: a stored image owned by the submitting application.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const imageInput = Schema.Struct({ objectId: Uuid })
+
+/**
+ * Input of `demo.echo`: bounded text and an optional wait for an owner signal.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const echoInput = Schema.Struct({
+  message: Schema.String.check(Schema.isPattern(/^[A-Za-z ]{1,40}$/)),
+  wait: Schema.optionalKey(Schema.Boolean)
+})
 
 const base = { version: 1, attempts: 3, timeout: 3600000, priority: 2 }
 const definitions = [

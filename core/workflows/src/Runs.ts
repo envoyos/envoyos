@@ -7,14 +7,13 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
-import { imageInput, reportInput } from "@envoyos/protocol/Workflows"
 import { and, asc, count, desc, eq, notInArray, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
 import { initialStatus } from "./DispatchPolicy.ts"
 import { submitIn, workload } from "./Installed.ts"
-import { conflict, definition, denied, invalid, JobError, validate } from "./Jobs.ts"
+import { conflict, definition, denied, imageInput, invalid, JobError, reportInput, validate } from "./Jobs.ts"
 import { attempts as attemptRows, history, runs } from "./Schema.ts"
 import { locked, terminal, transition } from "./Transitions.ts"
 

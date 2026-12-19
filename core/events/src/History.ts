@@ -93,7 +93,8 @@ export const decisions = Effect.fn("Events.audit")(function*(id?: string) {
 })
 
 /**
- * Reports outstanding leases separately so operators can tell when draining is complete.
+ * Reports outstanding leases separately so operators can tell when draining is complete. `backlog` counts work the
+ * dispatcher will still run. `attention` counts failed, uncertain and quarantined deliveries that need an operator.
  *
  * @stability unstable
  * @category operations
@@ -107,7 +108,12 @@ export const policies = Effect.fn("Events.policies")(function*() {
     capacity: subscribers.capacity,
     retries: subscribers.retries,
     active: sql<number>`count(${deliveries.event}) filter(where ${deliveries.state}='claimed')`.mapWith(Number),
-    backlog: sql<number>`count(${deliveries.event}) filter(where ${deliveries.state}<>'completed')`.mapWith(Number)
+    backlog: sql<number>`count(${deliveries.event}) filter(where ${deliveries.state} in ('pending','claimed','retry'))`
+      .mapWith(Number),
+    attention: sql<
+      number
+    >`count(${deliveries.event}) filter(where ${deliveries.state} in ('failed','unknown','quarantined'))`
+      .mapWith(Number)
   }).from(subscribers).leftJoin(deliveries, eq(deliveries.subscriber, subscribers.id)).groupBy(subscribers.id).orderBy(
     subscribers.id
   )

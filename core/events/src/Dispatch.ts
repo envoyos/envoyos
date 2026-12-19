@@ -8,7 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { and, count, eq, gt, inArray, lte, min } from "drizzle-orm"
 import { Clock, Effect, Metric, Random } from "effect"
-import { deliveryPolicy, type Envelope, supports } from "./Events.ts"
+import { type Envelope, supports } from "./Events.ts"
 import { attempts, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
 const key = (event: string, subscriber: string) =>
@@ -89,22 +89,15 @@ export const reserve = Effect.fn("Events.reserve")(function*(subscriber: string)
       }
 
       const generation = item.generation + 1
+      // Every consumer deduplicates by event ID, so an expired claim is always safe to retry.
       if (item.state === "claimed") {
-        yield* tx.update(attempts).set({
-          outcome: deliveryPolicy(subscriber)?.onInterruption === "retry" ? "expired" : "unknown"
-        }).where(
+        yield* tx.update(attempts).set({ outcome: "expired" }).where(
           and(
             eq(attempts.event, event.id),
             eq(attempts.subscriber, subscriber),
             eq(attempts.generation, item.generation)
           )
         )
-        if (deliveryPolicy(subscriber)?.onInterruption !== "retry") {
-          yield* tx.update(deliveries).set({ state: "unknown", error: "VerifyProviderOutcome" }).where(
-            key(event.id, subscriber)
-          )
-          continue
-        }
       }
       yield* tx.update(deliveries).set({ state: "claimed", generation, due: now + 30000 }).where(
         key(event.id, subscriber)
@@ -147,10 +140,11 @@ export const acknowledge = Effect.fn("Events.acknowledge")(function*(claim: Clai
   const due = state === "retry"
     ? now + Math.floor((1 + (yield* Random.next)) * Math.min(60000, 500 * 2 ** failures))
     : now
-  return yield* db.transaction((tx) => Effect.gen(function*() {
+  const acknowledged = yield* db.transaction((tx) => Effect.gen(function*() {
     const changed = yield* tx.update(deliveries).set({ state, failures, error, due }).where(active(claim, now))
       .returning({ event: deliveries.event })
     if (!changed.length) return false
+
     yield* tx.update(attempts).set({ outcome: state, error }).where(
       and(
         eq(attempts.event, claim.event.id),
@@ -158,13 +152,18 @@ export const acknowledge = Effect.fn("Events.acknowledge")(function*(claim: Clai
         eq(attempts.generation, claim.generation)
       )
     )
-    yield* Metric.update(
-      result === "completed" ? Metric.counter("platform_events_delivered") : Metric.counter("platform_events_failures"),
-      1
-    )
-    yield* Metric.update(Metric.gauge("platform_events_last_delivery_ms"), now - claim.started)
     return true
   }))
+  if (!acknowledged) return false
+
+  // Metrics follow the commit, so a rolled-back acknowledgement is never counted.
+  yield* Metric.update(
+    result === "completed" ? Metric.counter("platform_events_delivered") : Metric.counter("platform_events_failures"),
+    1
+  )
+  yield* Metric.update(Metric.gauge("platform_events_last_delivery_ms"), now - claim.started)
+
+  return true
 })
 
 /**
@@ -230,7 +229,7 @@ export const dispatch = Effect.fn("Events.dispatch")(function*(consumers: Readon
         const result = supports(claim.event, id)
           ? yield* consume(claim, id + ":" + claim.event.id).pipe(
             Effect.timeout("20 seconds"),
-            Effect.catch(() => Effect.succeed<Result>(deliveryPolicy(id)?.onInterruption ?? "unknown"))
+            Effect.catch(() => Effect.succeed<Result>("retry"))
           )
           : "quarantined"
         yield* Effect.annotateCurrentSpan({ subscriber: id, outcome: result })

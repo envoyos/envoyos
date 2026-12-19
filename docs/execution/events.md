@@ -18,17 +18,17 @@ Delivery is at least once. Subscribers can finish in any order. Search reloads c
 
 Use an owner session on the API host. Scalar at `/docs` lists the event routes and their schemas. The table uses paths relative to `/system/events`. POST requests require the trusted origin and session CSRF proof.
 
-| Request                                       | Result                                                                                                    |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `GET /catalogue`                              | Registered names, versions, reference shapes and subscribers                                              |
-| `GET` on the base path                        | Up to 100 newest events. Filter by `app` and `name`. Set `before` to the last event ID for the next page. |
-| `GET /:id`                                    | Reference, revision, time and trace                                                                       |
-| `GET /:id/deliveries` and `GET /:id/attempts` | Current dispositions and recent attempts                                                                  |
-| `GET /failures`                               | Failed, quarantined and uncertain deliveries                                                              |
-| `GET /audit`                                  | Recent decisions, optionally filtered by `event`                                                          |
-| `GET /subscribers`                            | Capacity, active claims and backlog                                                                       |
-| `POST /subscribers/:subscriber`               | Set `mode`, `reason` and optionally `capacity` from 1 to 64                                               |
-| `POST /:id/replay`                            | Select one event with an action, reason, preview flag and optional subscriber                             |
+| Request                                       | Result                                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET /catalogue`                              | Registered names, versions, reference shapes and subscribers                                                           |
+| `GET` on the base path                        | Up to 100 newest events. Filter by `app` and `name`. Set `before` to the last event ID for the next page.              |
+| `GET /:id`                                    | Reference, revision, time and trace                                                                                    |
+| `GET /:id/deliveries` and `GET /:id/attempts` | Current dispositions and recent attempts                                                                               |
+| `GET /failures`                               | Failed, quarantined and uncertain deliveries                                                                           |
+| `GET /audit`                                  | Recent decisions, optionally filtered by `event`                                                                       |
+| `GET /subscribers`                            | Capacity, active claims, `backlog` (pending, claimed and retrying) and `attention` (failed, uncertain and quarantined) |
+| `POST /subscribers/:subscriber`               | Set `mode`, `reason` and optionally `capacity` from 1 to 64                                                            |
+| `POST /:id/replay`                            | Select one event with an action, reason, preview flag and optional subscriber                                          |
 
 The local CLI uses trusted database access. Load the server environment in a private shell. In Compose use `docker exec "$project-server-1" node apps/server/dist/Operator.js events subscribers` with your Compose project in `project`.
 

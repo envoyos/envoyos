@@ -89,7 +89,7 @@ export const events = HttpApiGroup.make("events").add(
   HttpApiEndpoint.get("failures", "/system/events/failures", { error, success: Schema.Array(delivery) }),
   HttpApiEndpoint.get("subscribers", "/system/events/subscribers", {
     error,
-    success: Schema.Array(Schema.Struct({ ...policy, active: integer, backlog: integer }))
+    success: Schema.Array(Schema.Struct({ ...policy, active: integer, backlog: integer, attention: integer }))
   }),
   HttpApiEndpoint.post("configure", "/system/events/subscribers/:subscriber", {
     params: { subscriber: string },

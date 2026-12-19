@@ -82,14 +82,14 @@ export const catalogue = lifecycle.map(({ name, resource, search }) => ({
   ]
 }))
 
-// Only the search projection can be rebuilt. Retry means the consumer deduplicates by event ID.
-const consumers = new Map<string, { source: string; onInterruption: "retry" | "unknown"; rebuild: boolean }>(
+// Only the search projection can be rebuilt. Every consumer deduplicates by event ID, so interrupted work retries.
+const consumers = new Map<string, { source: string; rebuild: boolean }>(
   [
-    ["live", { source: "live", onInterruption: "retry", rebuild: false }],
-    ["search", { source: "search", onInterruption: "retry", rebuild: false }],
-    ["search.rebuild", { source: "search", onInterruption: "retry", rebuild: true }],
-    ["webhooks", { source: "webhooks", onInterruption: "retry", rebuild: false }],
-    ["inbox", { source: "inbox", onInterruption: "retry", rebuild: false }]
+    ["live", { source: "live", rebuild: false }],
+    ["search", { source: "search", rebuild: false }],
+    ["search.rebuild", { source: "search", rebuild: true }],
+    ["webhooks", { source: "webhooks", rebuild: false }],
+    ["inbox", { source: "inbox", rebuild: false }]
   ] as const
 )
 

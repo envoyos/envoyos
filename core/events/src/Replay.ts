@@ -25,7 +25,7 @@ export const recover = Effect.fn("Events.recover")(
     if (!Schema.is(replay)(request)) return yield* new EventError({ reason: "Invalid" })
     const db = yield* Database
     const at = yield* Clock.currentTimeMillis
-    return yield* db.transaction((tx) => Effect.gen(function*() {
+    const replayed = yield* db.transaction((tx) => Effect.gen(function*() {
       const [fact] = yield* tx.select().from(outbox).where(eq(outbox.id, event)).for("update")
       if (!fact) return yield* new EventError({ reason: "Missing" })
       const rows = yield* tx.select().from(deliveries).where(eq(deliveries.event, event)).for("update")
@@ -71,11 +71,17 @@ export const recover = Effect.fn("Events.recover")(
         }
       }
       if (!preview && selected.length) {
-        yield* Metric.update(Metric.counter("platform_events_replayed"), selected.length)
         yield* tx.insert(audit).values(selected.map((subscriber) => ({ event, subscriber, actor, action, reason, at })))
       }
       return selected
     }))
+
+    // Count after the commit, so a rolled-back replay is never counted.
+    if (!request.preview && replayed.length) {
+      yield* Metric.update(Metric.counter("platform_events_replayed"), replayed.length)
+    }
+
+    return replayed
   }
 )
 

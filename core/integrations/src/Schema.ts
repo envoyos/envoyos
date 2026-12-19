@@ -74,7 +74,8 @@ export const authorizations = integrations.table("authorizations", {
   imported: jsonb().$type<{ client: string; routes: ReadonlyArray<Route>; scopes: ReadonlyArray<string> }>(),
   state: text().primaryKey(),
   owner: uuid().notNull(),
-  session: text().notNull(),
+  // The PKCE verifier. The row lives five minutes and is deleted by its callback.
+  verifier: text().notNull(),
   callback: text().notNull(),
   label: text().notNull(),
   reconnect: uuid().references(() => connections.id),

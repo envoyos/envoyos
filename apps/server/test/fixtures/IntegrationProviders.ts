@@ -20,7 +20,6 @@ import { createServer } from "node:http"
  */
 export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   const owner = { owner: randomUUID(), fresh: true, trace: randomUUID(), apps: ["alpha", "beta"] }
-  const session = randomUUID()
   const key = randomUUID()
   const otherKey = randomUUID()
   const otherAccount = randomUUID()
@@ -266,7 +265,6 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
 
   return {
     owner,
-    session,
     key,
     otherKey,
     origin,

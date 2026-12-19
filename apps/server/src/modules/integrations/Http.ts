@@ -4,10 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { forApplication, integrations } from "@envoyos/api/Integrations"
-import { denied } from "@envoyos/identity/Contract"
-import { appCookie } from "@envoyos/identity/Sessions"
-import { deployment, type Principal, reject } from "@envoyos/integrations/Authority"
+import { forApplication, integrationCallbacks, integrations } from "@envoyos/api/Integrations"
+import { deployment, type Principal } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
@@ -21,33 +19,27 @@ import { review } from "@envoyos/integrations/Review"
 import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Packages from "@envoyos/integrations/ToolPackages"
+import { Missing } from "@envoyos/sdk/Errors"
 import * as Flows from "@envoyos/workflows/ToolFlows"
-import { Effect } from "effect"
-import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import { Array, Effect, Option } from "effect"
+import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { session } from "../identity/BrowserSession.ts"
-import { availableApps } from "./Installed.ts"
-import { failure, type GoogleOutcome, googleOutcome } from "./Outcomes.ts"
+import * as Failure from "../../platform/http/Failure.ts"
+import { type GoogleOutcome, googleOutcome } from "./Outcomes.ts"
+import { ownerPrincipal, scopedPrincipal } from "./Principal.ts"
 
-const principal = (apps: ReadonlyArray<string>, app: string) =>
-  session(apps, app, (call) => Effect.gen(function*() {
-    if (call.actor?.kind !== "owner") return yield* denied
+const failed = Failure.declare((error) => Failure.integration(error) ?? Failure.job(error))
 
-    return {
-      owner: call.actor.id,
-      fresh: call.actor.fresh,
-      apps: app === "system" ? yield* availableApps(call, apps) : [app],
-      trace: call.traceId
-    }
-  }))
+const first = <A>(rows: ReadonlyArray<A>) =>
+  Option.match(Array.head(rows), { onNone: () => Effect.fail(new Missing()), onSome: Effect.succeed })
 
-const authorize =
-  (apps: ReadonlyArray<string>, app: string) => <A, E, R>(work: (principal: Principal) => Effect.Effect<A, E, R>) =>
-    principal(apps, app).pipe(Effect.flatMap(work), Effect.catch(failure))
-
-const first = <A>(rows: ReadonlyArray<A>) => rows.length ? Effect.succeed(rows[0]) : Effect.fail(reject("Missing"))
+// The callbacks redirect for every outcome, so the browser never sees a JSON error.
+const redirect = (location: string) =>
+  HttpServerResponse.redirect(location).pipe(
+    HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
+  )
 
 /**
  * OAuth always returns to the fixed API host. The cookie never leaves the server. The callback then sends the browser
@@ -59,7 +51,8 @@ const first = <A>(rows: ReadonlyArray<A>) => rows.length ? Effect.succeed(rows[0
  */
 export const integrationRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
-  const owner = authorize(apps, "system")
+  const owner = <A, E, R>(work: (actor: Principal) => Effect.Effect<A, E, R>) =>
+    ownerPrincipal(apps).pipe(Effect.flatMap(work), failed)
   const api = "https://api." + config.domain + config.suffix
   const callback = (provider: string) => api + "/integrations/" + provider + "/callback"
   const accounts = config.branding.origins.console + "/accounts?google="
@@ -70,6 +63,51 @@ export const integrationRoutes = (config: ServerConfig) => {
 
     return items.map((item) => ({ ...item, environment }))
   })
+
+  // Callbacks carry no session. The stored OAuth state names the owner, so they need only the trace.
+  const callbackScope = Effect.map(Effect.orDie(Effect.currentSpan), ({ traceId }) => ({ apps, trace: traceId }))
+
+  const callbacks = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(integrationCallbacks),
+    "integrationCallbacks",
+    (handlers) => handlers.handleAll({
+      apiClient: ({ params }) => Effect.succeed(clientDocument(callback("openapi/" + params.key))),
+      apiCallback: Effect.fnUntraced(function*({ params, query }) {
+        const state = query.state
+        const scope = yield* callbackScope
+        const outcome = !state ? "expired" : yield* Connections.finishImport(
+          scope,
+          callback("openapi/" + params.key),
+          state,
+          query.error ? undefined : query.code,
+          query.iss
+        ).pipe(
+          Effect.map((account) => "connected&imported=" + account.id),
+          Effect.catch((error) => Effect.succeed(googleOutcome(error, query.error !== undefined)))
+        )
+
+        return redirect(config.branding.origins.console + "/accounts?oauth=" + outcome)
+      }),
+      callback: Effect.fnUntraced(function*({ query, params }) {
+        const state = query.state
+        const scope = yield* callbackScope
+        const outcome = !state ? "expired" : yield* Connections.connectOAuth(
+          scope,
+          callback(params.provider),
+          state,
+          query.error ? undefined : query.code,
+          params.provider
+        ).pipe(
+          Effect.as<GoogleOutcome>("connected"),
+          Effect.catch((error) => Effect.succeed(googleOutcome(error, query.error !== undefined)))
+        )
+
+        return redirect(
+          (params.provider === "google" ? accounts : config.branding.origins.console + "/accounts?oauth=") + outcome
+        )
+      })
+    })
+  )
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(integrations),
@@ -92,71 +130,12 @@ export const integrationRoutes = (config: ServerConfig) => {
       testOperation: ({ params, payload }) => owner((actor) => Executions.invoke(actor, params.app, payload, "owner")),
 
       discoverApi: ({ payload }) => owner((actor) => ApiClients.setup(actor, api, payload)),
-      authorizeApi: ({ payload }) => owner((actor) => Effect.gen(function*() {
-        const request = yield* HttpServerRequest.HttpServerRequest
-        return yield* ApiAuthorization.start(actor, request.cookies[appCookie("system")], api, payload)
-      })),
-      apiClient: ({ params }) => Effect.succeed(clientDocument(callback("openapi/" + params.key))),
-      apiCallback: Effect.fnUntraced(function*({ params, query }) {
-        const request = yield* HttpServerRequest.HttpServerRequest
-        const state = query.state
-        const outcome = !state ? "expired" : yield* principal(apps, "system").pipe(
-          Effect.flatMap((actor) =>
-            Connections.finishImport(
-              actor,
-              request.cookies[appCookie("system")],
-              callback("openapi/" + params.key),
-              state,
-              query.error ? undefined : query.code,
-              query.iss
-            )
-          ),
-          Effect.map((account) => "connected&imported=" + account.id),
-          Effect.catch((error) => Effect.succeed(googleOutcome(error, query.error !== undefined)))
-        )
-        return HttpServerResponse.redirect(config.branding.origins.console + "/accounts?oauth=" + outcome).pipe(
-          HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
-        )
-      }),
+      authorizeApi: ({ payload }) => owner((actor) => ApiAuthorization.start(actor, api, payload)),
       importOpenApi: ({ payload }) => owner((actor) => Connections.importOpenApi(actor, payload)),
       connections: () => owner((actor) => listAccounts(actor.owner)),
       connection: ({ params }) => owner((actor) => listAccounts(actor.owner, params.id).pipe(Effect.flatMap(first))),
       registrations: () => owner(() => OAuth.inventory(api)),
-      oauth: ({ payload }) => owner((actor) => Effect.gen(function*() {
-        const request = yield* HttpServerRequest.HttpServerRequest
-
-        return yield* OAuth.start(
-          actor,
-          request.cookies[appCookie("system")],
-          callback(payload.provider ?? "google"),
-          payload
-        )
-      })),
-      callback: Effect.fnUntraced(function*({ query, params }) {
-        const request = yield* HttpServerRequest.HttpServerRequest
-
-        const state = query.state
-        const outcome = !state ? "expired" : yield* principal(apps, "system").pipe(
-          Effect.flatMap((actor) =>
-            Connections.connectOAuth(
-              actor,
-              request.cookies[appCookie("system")],
-              callback(params.provider),
-              state,
-              query.error ? undefined : query.code,
-              params.provider
-            )
-          ),
-          Effect.as<GoogleOutcome>("connected"),
-          Effect.catch((error) => Effect.succeed(googleOutcome(error, query.error !== undefined)))
-        )
-
-        return HttpServerResponse.redirect(
-          (params.provider === "google" ? accounts : config.branding.origins.console + "/accounts?oauth=") + outcome
-        ).pipe(
-          HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
-        )
-      }),
+      oauth: ({ payload }) => owner((actor) => OAuth.start(actor, callback(payload.provider ?? "google"), payload)),
       workspace: () => owner(Connections.workspace),
       token: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
       posthog: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
@@ -192,7 +171,7 @@ export const integrationRoutes = (config: ServerConfig) => {
     })
   )
 
-  return { group: integrations, layer }
+  return [{ group: integrations, layer }, { group: integrationCallbacks, layer: callbacks }] as const
 }
 
 /**
@@ -202,43 +181,47 @@ export const integrationRoutes = (config: ServerConfig) => {
  * @category operations
  * @since 0.0.1
  */
-export const applicationIntegrations = (apps: ReadonlyArray<string>, app: string) => {
-  const authorized = authorize(apps, app)
-  const id = "integrations:" + app
-  const group = forApplication(id).prefix(`/${app}`)
+export const applicationIntegrations = (app: string) => {
+  const authorized = <A, E, R>(work: (actor: Principal) => Effect.Effect<A, E, R>) =>
+    scopedPrincipal([app]).pipe(Effect.flatMap(work), failed)
+  const group = forApplication(app)
 
   const allowed = Effect.fnUntraced(function*(principal: Principal, binding: string) {
     const rows = yield* Bindings.list(principal, app)
     const selected = rows.find((row) => row.id === binding)
 
-    if (!selected) return yield* reject("Missing")
+    if (!selected) return yield* new Missing()
 
     return new Set(selected.operations)
   })
 
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
-    bindings: () => authorized((actor) => Bindings.list(actor, app)),
-    operations: ({ params, query }) =>
-      authorized((actor) =>
-        allowed(actor, params.id).pipe(
-          Effect.flatMap((names) =>
-            Catalogue.imported(actor.owner).pipe(Effect.map((extra) => Catalogue.search(query.q, names, extra)))
-          )
-        )
-      ),
-    describe: ({ params }) =>
-      authorized((actor) =>
-        allowed(actor, params.id).pipe(
-          Effect.flatMap((names) =>
-            Catalogue.imported(actor.owner).pipe(
-              Effect.flatMap((extra) => Catalogue.describe(params.name, names, extra))
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(group),
+    group.identifier,
+    (handlers) => handlers.handleAll({
+      bindings: () => authorized((actor) => Bindings.list(actor, app)),
+      operations: ({ params, query }) =>
+        authorized((actor) =>
+          allowed(actor, params.id).pipe(
+            Effect.flatMap((names) =>
+              Catalogue.imported(actor.owner).pipe(Effect.map((extra) => Catalogue.search(query.q, names, extra)))
             )
           )
-        )
-      ),
-    execute: ({ payload }) => authorized((actor) => Executions.invoke(actor, app, payload)),
-    snapshot: ({ params }) => authorized((actor) => Sync.snapshot(actor, app, params.id))
-  }))
+        ),
+      describe: ({ params }) =>
+        authorized((actor) =>
+          allowed(actor, params.id).pipe(
+            Effect.flatMap((names) =>
+              Catalogue.imported(actor.owner).pipe(
+                Effect.flatMap((extra) => Catalogue.describe(params.name, names, extra))
+              )
+            )
+          )
+        ),
+      execute: ({ payload }) => authorized((actor) => Executions.invoke(actor, app, payload)),
+      snapshot: ({ params }) => authorized((actor) => Sync.snapshot(actor, app, params.id))
+    })
+  )
 
   return { group, layer }
 }

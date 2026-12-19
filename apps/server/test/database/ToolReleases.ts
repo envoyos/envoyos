@@ -46,7 +46,7 @@ export const verifyReleases = Effect.fnUntraced(function*(owner: Principal, oper
     const row = (yield* Packages.list(owner)).find((p) => p.id === id)
     if (!row) return yield* Effect.die("Missing proposal")
     const action = { id, digest: row.digest, action: "activate" as const }
-    yield* Packages.publish({ ...owner, fresh: false }, action).pipe(expectFailure({ _tag: "Unauthorized" }))
+    yield* Packages.publish({ ...owner, fresh: false }, action).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
     return yield* Packages.publish(owner, action)
   })
   assert.isEmpty(yield* Packages.aliases(owner))

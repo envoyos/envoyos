@@ -53,12 +53,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
   it.effect("keeps identically named accounts separate across refresh, approval and disconnect", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const { owner, session, services, challenges, origin, refreshes, writes, failures } = yield* providerReceiver(
+      const { owner, services, challenges, origin, refreshes, writes, failures } = yield* providerReceiver(
         callback
       )
 
       const authorize = Effect.fnUntraced(function*(code: string, reconnect?: string) {
-        const request = yield* OAuth.start(owner, session, callback, {
+        const request = yield* OAuth.start(owner, callback, {
           label: "Calendar",
           operations: [list, create, "google.gmail.messages.send"],
           ...reconnect ? { reconnect } : {}
@@ -79,13 +79,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.isEmpty(clients.find((item) => item.provider === "github")?.missing)
         assert.include(clients.find((item) => item.provider === "vercel")?.missing ?? [], "VERCEL_CLIENT_ID")
         const consent = new URL(
-          (yield* OAuth.start(owner, session, callback, { label: "GitHub App", provider: "github", operations: [] }))
+          (yield* OAuth.start(owner, callback, { label: "GitHub App", provider: "github", operations: [] }))
             .url
         )
         challenges.set("github", consent.searchParams.get("code_challenge") ?? "")
         const github = yield* Connections.connectOAuth(
           owner,
-          session,
           callback,
           consent.searchParams.get("state") ?? "",
           "github",
@@ -99,27 +98,28 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* TestClock.adjust("5 minutes")
 
-        const late = Connections.connectOAuth(owner, session, callback, expired, "expired")
+        const late = Connections.connectOAuth(owner, callback, expired, "expired")
 
         yield* late.pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
 
         const state = yield* authorize("work")
-        const connect = (sessionId: string) => Connections.connectOAuth(owner, sessionId, callback, state, "work")
+        const connect = (redirect: string) => Connections.connectOAuth(owner, redirect, state, "work")
 
-        yield* connect(randomUUID()).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
+        yield* connect(callback.replace("google", "github")).pipe(
+          expectFailure({ _tag: "IntegrationError", reason: "Denied" })
+        )
 
-        const work = yield* connect(session)
+        const work = yield* connect(callback)
 
-        yield* connect(session).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
+        yield* connect(callback).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
 
         const replace = yield* authorize("personal", work.id)
-        const wrong = Connections.connectOAuth(owner, session, callback, replace, "personal")
+        const wrong = Connections.connectOAuth(owner, callback, replace, "personal")
 
         yield* wrong.pipe(expectFailure({ _tag: "IntegrationError", reason: "IdentityChanged" }))
 
         const personal = yield* Connections.connectOAuth(
           owner,
-          session,
           callback,
           yield* authorize("personal"),
           "personal"
@@ -336,12 +336,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
   it.effect("keeps a connection through token rate limits and missing records until consent is lost", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const { owner, session, services, challenges, failures } = yield* providerReceiver(callback)
+      const { owner, services, challenges, failures } = yield* providerReceiver(callback)
       const get = "google.calendar.events.get"
 
       yield* Effect.gen(function*() {
         const connect = Effect.fnUntraced(function*(reconnect?: string) {
-          const request = yield* OAuth.start(owner, session, callback, {
+          const request = yield* OAuth.start(owner, callback, {
             label: "Calendar",
             operations: [list, get],
             ...reconnect ? { reconnect } : {}
@@ -352,7 +352,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
           return yield* Connections.connectOAuth(
             owner,
-            session,
             callback,
             consent.searchParams.get("state") ?? "",
             "work"
@@ -406,7 +405,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.deepStrictEqual([first.wait, second.wait], [60000, 120000])
         assert.include(second.row, { state: "ready", reason: "Retry", failures: 2 })
 
-        yield* Sync.change({ ...owner, fresh: false }, sync.id, "pause").pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* Sync.change({ ...owner, fresh: false }, sync.id, "pause").pipe(
+          expectFailure({ _tag: "FreshSignInRequired" })
+        )
         yield* Sync.change(owner, sync.id, "pause")
 
         failures.tokenStatus = 429
@@ -558,7 +559,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       }
     }
     yield* Effect.gen(function*() {
-      yield* Connections.importOpenApi({ ...owner, fresh: false }, input).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* Connections.importOpenApi({ ...owner, fresh: false }, input).pipe(
+        expectFailure({ _tag: "FreshSignInRequired" })
+      )
       yield* Connections.importOpenApi(owner, { ...input, server: "https://127.0.0.1" }).pipe(
         expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
       )
@@ -647,7 +650,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
   it.effect("binds imported OAuth to the reviewed issuer and rotates only the selected account", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const { owner, session, services, challenges, refreshes, failures, clientAuth } = yield* providerReceiver(
+      const { owner, services, challenges, refreshes, failures, clientAuth } = yield* providerReceiver(
         callback
       )
       const api = new URL(callback).origin
@@ -690,33 +693,33 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           method: "none" as const,
           scopes: ["books", "offline_access"]
         }
-        yield* ApiAuthorization.start(owner, session, api, { ...args, scopes: [] }).pipe(
+        yield* ApiAuthorization.start(owner, api, { ...args, scopes: [] }).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
         )
-        yield* ApiAuthorization.start(owner, session, api, { ...args, callback }).pipe(
+        yield* ApiAuthorization.start(owner, api, { ...args, callback }).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Conflict" })
         )
         yield* Connections.importOpenApi(owner, source).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
         )
 
-        const connect = Effect.fnUntraced(function*(input: Parameters<typeof ApiAuthorization.start>[3]) {
-          const url = new URL((yield* ApiAuthorization.start(owner, session, api, input)).url)
+        const connect = Effect.fnUntraced(function*(input: Parameters<typeof ApiAuthorization.start>[2]) {
+          const url = new URL((yield* ApiAuthorization.start(owner, api, input)).url)
           const state = url.searchParams.get("state")!
           const code = randomUUID()
           challenges.set(code, url.searchParams.get("code_challenge")!)
           assert.equal(url.searchParams.get("code_challenge_method"), "S256")
           const redirect = url.searchParams.get("redirect_uri")!
           assert.equal(url.searchParams.get("resource"), redirect === setup.callback ? origin : null)
-          const finish = (cookie: string) => Connections.finishImport(owner, cookie, redirect, state, code, origin)
-          yield* finish(randomUUID()).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
-          const account = yield* finish(session)
-          yield* finish(session).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
+          const finish = (target: string) => Connections.finishImport(owner, target, state, code, origin)
+          yield* finish(redirect + "/other").pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
+          const account = yield* finish(redirect)
+          yield* finish(redirect).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
           return account
         })
         const account = yield* connect(args)
         const unsigned = new URL(
-          (yield* ApiAuthorization.start(owner, session, api, {
+          (yield* ApiAuthorization.start(owner, api, {
             ...args,
             source: { ...source, namespace: "unsigned" }
           }))
@@ -728,7 +731,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* Connections.finishImport(
           owner,
-          session,
           unsigned.searchParams.get("redirect_uri")!,
           unsigned.searchParams.get("state")!,
           unsignedCode
@@ -818,13 +820,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
   it.effect("checks per-file Google access when granting, listing and using Drive operations", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const { owner, session, services, challenges, drive } = yield* providerReceiver(callback)
+      const { owner, services, challenges, drive } = yield* providerReceiver(callback)
 
       yield* Effect.gen(function*() {
         const rename = "google.drive.files.rename"
         const metadata = "google.drive.files.get"
         const connect = Effect.fnUntraced(function*(code: string) {
-          const request = yield* OAuth.start(owner, session, callback, {
+          const request = yield* OAuth.start(owner, callback, {
             label: "Drive",
             operations: [rename, metadata]
           })
@@ -833,7 +835,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           assert.notInclude(params.get("scope")?.split(" ") ?? [], "https://www.googleapis.com/auth/drive")
           challenges.set(code, params.get("code_challenge") ?? "")
 
-          const account = yield* Connections.connectOAuth(owner, session, callback, params.get("state") ?? "", code)
+          const account = yield* Connections.connectOAuth(owner, callback, params.get("state") ?? "", code)
 
           const { targets } = yield* Connections.discoverTargets(owner, account.id, "file")
 

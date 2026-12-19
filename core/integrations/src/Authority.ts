@@ -5,8 +5,9 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { environment } from "@envoyos/protocol/Integrations"
+import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Clock, Config, Effect, Schema } from "effect"
 
 /**
@@ -56,13 +57,14 @@ export class IntegrationError extends Schema.TaggedError<IntegrationError>()("In
 export const reject = (reason: IntegrationError["reason"]) => new IntegrationError({ reason })
 
 /**
- * Requires a recent owner verification before changing account authority.
+ * Requires a recent owner verification before changing account authority. A stale one fails
+ * `FreshSignInRequired`, which keeps the owner signed in.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const fresh = (principal: Principal) => principal.fresh ? Effect.void : denied
+export const fresh = (principal: Principal) => principal.fresh ? Effect.void : Effect.fail(new FreshSignInRequired())
 
 /**
  * Builds the vault and audit context inside the active transaction.

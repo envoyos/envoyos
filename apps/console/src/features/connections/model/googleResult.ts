@@ -7,10 +7,6 @@
 const results: Record<string, { readonly message: string; readonly failed: boolean }> = {
   connected: { message: "Google account connected.", failed: false },
   cancelled: { message: "Google connection cancelled. No account was added.", failed: true },
-  signin: {
-    message: "Verify your identity again, then reconnect Google.",
-    failed: true
-  },
   expired: { message: "The Google sign-in link expired. Start the connection again.", failed: true },
   incomplete: {
     message: "Google didn’t grant offline access or the selected permissions. Connect again and allow every request.",

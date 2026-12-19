@@ -167,7 +167,7 @@ const exchange = Effect.fnUntraced(function*(provider: Provider, grant: Record<s
  * @since 0.0.1
  */
 export const start = Effect.fn("OAuth.authorize")(
-  function*(principal: Principal, session: string, callback: string, request: typeof authorize.Type) {
+  function*(principal: Principal, callback: string, request: typeof authorize.Type) {
     yield* fresh(principal)
 
     const db = yield* Database
@@ -218,13 +218,13 @@ export const start = Effect.fn("OAuth.authorize")(
     if (request.reconnect && !previous) return yield* reject("Missing")
 
     const state = opaqueToken()
-    const verifier = sha256Base64Url(session + "." + state)
+    const verifier = opaqueToken()
 
     yield* db.delete(authorizations).where(lt(authorizations.expires, now))
     yield* db.insert(authorizations).values({
       state: sha256Base64Url(state),
       owner: principal.owner,
-      session: sha256Base64Url(session),
+      verifier,
       callback,
       label: request.label,
       reconnect: previous?.id,
@@ -248,29 +248,22 @@ export const start = Effect.fn("OAuth.authorize")(
 )
 
 /**
- * Consumes state before the network call so a failed exchange cannot replay the callback.
+ * Consumes state before the network call so a failed exchange cannot replay the callback. The stored flow names the
+ * owner, so the callback needs no session: the owner verified recently when the flow started, and the one-use state
+ * expires after five minutes.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const finish = Effect.fn("OAuth.callback")(
-  function*(
-    principal: Principal,
-    session: string,
-    callback: string,
-    state: string,
-    code?: string,
-    provider: Provider = "google"
-  ) {
+  function*(callback: string, state: string, code?: string, provider: Provider = "google") {
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
 
     const [flow] = yield* db.delete(authorizations).where(
       and(
         eq(authorizations.state, sha256Base64Url(state)),
-        eq(authorizations.owner, principal.owner),
-        eq(authorizations.session, sha256Base64Url(session)),
         eq(authorizations.callback, callback),
         gt(authorizations.expires, now)
       )
@@ -282,7 +275,7 @@ export const finish = Effect.fn("OAuth.callback")(
       code,
       redirect_uri: callback,
       grant_type: "authorization_code",
-      code_verifier: sha256Base64Url(session + "." + state)
+      code_verifier: flow.verifier
     })
 
     if (!token.refresh || provider === "google" && !token.scopes?.length) return yield* reject("Reauthorize")

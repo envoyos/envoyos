@@ -116,10 +116,10 @@ const refusal = (audience: string) => (status: number, trace: string) =>
  * @category layers
  * @since 0.0.1
  */
-export const authorization = (
+export const authorization = <E>(
   audience: string,
   apps: ReadonlyArray<string>,
-  prepare: (scopes: Current["Service"]["scopes"]) => Effect.Effect<ReadonlySet<string>, unknown>
+  prepare: (scopes: Current["Service"]["scopes"]) => Effect.Effect<ReadonlySet<string>, E>
 ) =>
   HttpRouter.middleware<{ provides: Current }>()(
     Effect.gen(function*() {

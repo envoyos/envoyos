@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { type discovery, oauthEndpoint as endpoint } from "@envoyos/protocol/OpenApiOAuth"
+import { type discovery, type OAuthClientMetadata, oauthEndpoint as endpoint } from "@envoyos/protocol/OpenApiOAuth"
 import { Effect, Schema } from "effect"
 import { request as http } from "node:http"
 import { request as https } from "node:https"
@@ -180,7 +180,7 @@ export const settings = Effect.fnUntraced(function*(api: string, input: typeof d
 })
 
 /** @internal */
-export function clientDocument(callback: string) {
+export function clientDocument(callback: string): typeof OAuthClientMetadata.Type {
   return {
     client_id: callback.replace(/callback$/, "client.json"),
     client_name: "EnvoyOS",

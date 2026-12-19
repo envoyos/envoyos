@@ -1,5 +1,5 @@
 /**
- * Authorize a selected set of routes using a one-time session and issuer-bound callback.
+ * Authorize a selected set of routes using a one-time state and issuer-bound callback.
  * @stability unstable
  * @since 0.0.1
  */
@@ -21,7 +21,6 @@ type Pending = NonNullable<typeof authorizations.$inferSelect.imported>
 const begin = Effect.fnUntraced(
   function*(
     principal: Principal,
-    session: string,
     client: Effect.Success<ReturnType<typeof load>>,
     label: string,
     imported: Pending,
@@ -30,6 +29,7 @@ const begin = Effect.fnUntraced(
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
     const state = opaqueToken()
+    const verifier = opaqueToken()
     const { callback, authorization, resource } = client.config
     const url = new URL(authorization)
     const fields = {
@@ -37,7 +37,7 @@ const begin = Effect.fnUntraced(
       redirect_uri: callback,
       response_type: "code",
       state,
-      code_challenge: sha256Base64Url(sha256Base64Url(session + "." + state)),
+      code_challenge: sha256Base64Url(verifier),
       code_challenge_method: "S256",
       ...imported.scopes.length && { scope: imported.scopes.join(" ") },
       ...resource && { resource }
@@ -48,7 +48,7 @@ const begin = Effect.fnUntraced(
     yield* db.delete(authorizations).where(lt(authorizations.expires, now))
     yield* db.insert(authorizations).values({
       state: sha256Base64Url(state),
-      session: sha256Base64Url(session),
+      verifier,
       owner: principal.owner,
       callback,
       label,
@@ -64,7 +64,7 @@ const begin = Effect.fnUntraced(
 
 /** @internal */
 export const start = Effect.fn("OpenApi.signIn")(
-  function*(principal: Principal, session: string, api: string, args: Consent) {
+  function*(principal: Principal, api: string, args: Consent) {
     yield* fresh(principal)
     const db = yield* Database
 
@@ -79,7 +79,7 @@ export const start = Effect.fn("OpenApi.signIn")(
 
       if (!client.config.callback.startsWith(api + "/integrations/openapi/")) return yield* reject("Conflict")
 
-      return yield* begin(principal, session, client, row.label, {
+      return yield* begin(principal, client, row.label, {
         client: row.oauthClient,
         routes: row.routes,
         scopes: row.scopes
@@ -99,20 +99,22 @@ export const start = Effect.fn("OpenApi.signIn")(
 
     const { client, id } = yield* resolveClient(principal, api, args)
 
-    return yield* begin(principal, session, client, source.label, { client: id, routes, scopes })
+    return yield* begin(principal, client, source.label, { client: id, routes, scopes })
   }
 )
 
-/** @internal */
+/**
+ * Consumes the one-use state and exchanges the code. The stored flow names the owner, so the callback needs no
+ * session: the owner verified recently when the flow started, and the state expires after five minutes.
+ *
+ * @internal
+ */
 export const finish = Effect.fn("OpenApi.callback")(
-  function*(principal: Principal, session: string, callback: string, state: string, code?: string, issuer?: string) {
-    yield* fresh(principal)
+  function*(scope: Pick<Principal, "apps" | "trace">, callback: string, state: string, code?: string, issuer?: string) {
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
     const [flow] = yield* db.delete(authorizations).where(
       and(
-        eq(authorizations.owner, principal.owner),
-        eq(authorizations.session, sha256Base64Url(session)),
         eq(authorizations.state, sha256Base64Url(state)),
         eq(authorizations.callback, callback),
         gt(authorizations.expires, now)
@@ -121,6 +123,7 @@ export const finish = Effect.fn("OpenApi.callback")(
 
     if (!flow?.imported || !code) return yield* reject("Denied")
 
+    const principal = { ...scope, owner: flow.owner, fresh: true }
     const { client: id, routes, scopes } = flow.imported
     const client = yield* load(principal, id)
 
@@ -136,12 +139,13 @@ export const finish = Effect.fn("OpenApi.callback")(
       grant_type: "authorization_code",
       code,
       redirect_uri: callback,
-      code_verifier: sha256Base64Url(session + "." + state)
+      code_verifier: flow.verifier
     })
 
     if (token.scopes && scopes.some((s) => !token.scopes?.includes(s))) return yield* reject("Reauthorize")
 
     return {
+      principal,
       flow,
       account: {
         provider: "openapi" as const,

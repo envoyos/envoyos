@@ -6,14 +6,17 @@
  */
 import { grant } from "@envoyos/protocol/Agents"
 import { activity, client, registration, session } from "@envoyos/protocol/Mcp"
+import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { limited, reauthorize, uuid, workflowErrors } from "./Contract.ts"
+import { operationErrors } from "./Contract.ts"
+import { FreshSignIn, OwnerSession } from "./Security.ts"
 
-const error = [...workflowErrors, limited, reauthorize]
+const error = [...operationErrors, FreshSignInRequired, Reauthorize, Malformed]
 
-const params = { id: uuid }
+const params = { id: Uuid }
 
 const success = Schema.Struct(params)
 
@@ -53,7 +56,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
     error,
     payload: registration,
     success: Schema.Struct({ redirect: Schema.String })
-  }),
+  }).middleware(FreshSignIn),
   HttpApiEndpoint.post("deny", "/system/mcp/deny", {
     error,
     payload: Schema.Struct({ request: registration.fields.request }),
@@ -62,9 +65,9 @@ export const mcp = HttpApiGroup.make("mcp").add(
   HttpApiEndpoint.post("revoke", "/system/mcp/clients/:id/revoke", { error, params, success }),
   HttpApiEndpoint.get("grants", "/system/mcp/grants", {
     error,
-    success: Schema.Array(Schema.Struct({ ...grant.fields, app: Schema.String, client: uuid }))
+    success: Schema.Array(Schema.Struct({ ...grant.fields, app: Schema.String, client: Uuid }))
   }),
   HttpApiEndpoint.get("sessions", "/system/mcp/sessions", { error, success: Schema.Array(session) }),
   HttpApiEndpoint.post("close", "/system/mcp/sessions/:id/close", { error, params, success }),
   HttpApiEndpoint.get("history", "/system/mcp/invocations", { error, success: Schema.Array(activity) })
-)
+).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")

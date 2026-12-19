@@ -103,3 +103,19 @@ export const apiConsent = Schema.Struct({
  * @since 0.0.1
  */
 export const apiSignIn = Schema.Union([apiConsent, Schema.Struct({ reconnect: Uuid })])
+
+/**
+ * The client metadata document an imported API reads from the client ID URL (draft OAuth Client ID Metadata
+ * Document). EnvoyOS is a public client: it authenticates with PKCE, never with a secret.
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const OAuthClientMetadata = Schema.Struct({
+  client_id: url,
+  client_name: text,
+  grant_types: Schema.Array(Schema.Literals(["authorization_code", "refresh_token"])),
+  response_types: Schema.Array(Schema.Literal("code")),
+  redirect_uris: Schema.Array(url),
+  token_endpoint_auth_method: Schema.Literal("none")
+})

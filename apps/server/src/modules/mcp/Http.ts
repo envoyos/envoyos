@@ -5,8 +5,8 @@
  * @since 0.0.1
  */
 import { mcp } from "@envoyos/api/Mcp"
+import { CurrentActor } from "@envoyos/api/Security"
 import { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { authorizationRoutes } from "@envoyos/mcp/Authorization"
 import * as Clients from "@envoyos/mcp/Clients"
@@ -17,9 +17,11 @@ import { Effect, Layer } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { session } from "../identity/BrowserSession.ts"
+import { transact } from "../../platform/http/Call.ts"
+import * as Failure from "../../platform/http/Failure.ts"
 import { availableApps } from "../integrations/Installed.ts"
-import { failure } from "../integrations/Outcomes.ts"
+
+const failed = Failure.declare(Failure.integration)
 
 const audience = (config: ServerConfig) => config.branding.origins.mcp + "/mcp"
 
@@ -51,12 +53,17 @@ export const mcpRoutes = (config: ServerConfig) => {
   const owner = <A, E, R>(
     work: (principal: Principal & { tools: Effect.Success<ReturnType<typeof catalogue>> }) => Effect.Effect<A, E, R>
   ) =>
-    session(apps, "system", (call) => Effect.gen(function*() {
-      if (call.actor?.kind !== "owner") return yield* denied
-      const active = yield* availableApps(call, apps)
-      const tools = yield* catalogue(call.tx)
-      return { owner: call.actor.id, fresh: call.actor.fresh, trace: call.traceId, apps: active, tools }
-    })).pipe(Effect.flatMap(work), Effect.catch(failure))
+    Effect.gen(function*() {
+      const { id, fresh } = yield* CurrentActor
+
+      return yield* transact(apps, (call) =>
+        Effect.gen(function*() {
+          const active = yield* availableApps(call, apps)
+          const tools = yield* catalogue(call.tx)
+
+          return { owner: id, fresh, trace: call.traceId, apps: active, tools }
+        }))
+    }).pipe(Effect.flatMap(work), failed)
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(mcp), "mcp", (handlers) => handlers.handleAll({
     catalogue: () =>

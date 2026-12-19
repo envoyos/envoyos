@@ -14,6 +14,7 @@ import { audit, denied } from "@envoyos/identity/Contract"
 import { context, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
 import type { registration } from "@envoyos/protocol/Mcp"
+import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -49,7 +50,7 @@ export const approve = Effect.fn("Mcp.approve")(
     audience: string,
     input: typeof registration.Type
   ) {
-    if (!principal.fresh) return yield* reject("Reauthorize")
+    if (!principal.fresh) return yield* new FreshSignInRequired()
 
     const db = yield* Database
     const code = opaqueToken()

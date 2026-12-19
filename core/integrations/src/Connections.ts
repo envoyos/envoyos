@@ -200,13 +200,14 @@ export const importOpenApi = Effect.fn("Accounts.importOpenApi")(
 /** @internal */
 export const finishImport = Effect.fn("Accounts.finishImport")(
   function*(...args: Parameters<typeof ApiAuthorization.finish>) {
-    const { account, flow } = yield* ApiAuthorization.finish(...args)
-    return yield* save(args[0], account, flow.reconnect, flow.revision)
+    const { principal, account, flow } = yield* ApiAuthorization.finish(...args)
+    return yield* save(principal, account, flow.reconnect, flow.revision)
   }
 )
 
 /**
- * Finalizes a one-use authorization. A reconnect cannot replace a different provider identity.
+ * Finalizes a one-use authorization for the owner the stored flow names. A reconnect cannot replace a different
+ * provider identity.
  *
  * @stability unstable
  * @category operations
@@ -214,17 +215,17 @@ export const finishImport = Effect.fn("Accounts.finishImport")(
  */
 export const connectOAuth = Effect.fn("Accounts.oauth")(
   function*(
-    principal: Principal,
-    session: string,
+    scope: Pick<Principal, "apps" | "trace">,
     callback: string,
     state: string,
     code?: string,
     provider: typeof oauthProvider.Type = "google"
   ) {
-    const { flow, token, expires, scopes } = yield* OAuth.finish(principal, session, callback, state, code, provider)
+    const { flow, token, expires, scopes } = yield* OAuth.finish(callback, state, code, provider)
 
+    // The owner verified recently when the flow started, and the one-use state expires after five minutes.
     return yield* save(
-      principal,
+      { ...scope, owner: flow.owner, fresh: true },
       {
         provider,
         origin: adapters[provider].origin,

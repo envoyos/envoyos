@@ -6,12 +6,15 @@
  */
 import * as Integrations from "@envoyos/protocol/Integrations"
 import { importApi } from "@envoyos/protocol/OpenApi"
-import { apiSignIn, discovery, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
+import { apiSignIn, discovery, OAuthClientMetadata, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Preview, Receipt, Setup } from "@envoyos/sdk/Connections"
+import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { limited, reauthorize, uuid, workflowErrors } from "./Contract.ts"
+import { operationErrors } from "./Contract.ts"
+import { OwnerSession, Public, Surface } from "./Security.ts"
 
 const nullable = Schema.NullOr(Schema.String)
 
@@ -19,16 +22,16 @@ const timestamp = Schema.NullOr(Schema.Int)
 
 const names = Schema.Array(Schema.String)
 
-const params = { id: uuid }
+const params = { id: Uuid }
 
 const query = { q: Schema.optionalKey(Schema.String) }
 
-const error = [...workflowErrors, limited, reauthorize]
+const error = [...operationErrors, FreshSignInRequired, Reauthorize, Malformed]
 
 const revision = Schema.Int.check(Schema.isGreaterThan(0))
 
 const connection = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   provider: Schema.String,
   subject: Schema.String,
   oauth: Schema.optionalKey(Schema.Boolean),
@@ -51,11 +54,11 @@ const connection = Schema.Struct({
 })
 
 const binding = {
-  id: uuid,
+  id: Uuid,
   app: Schema.String,
   slot: Schema.String,
   environment: Integrations.environment,
-  connection: uuid,
+  connection: Uuid,
   connectionRevision: Schema.Int,
   kind: Schema.String,
   target: Schema.String,
@@ -83,15 +86,17 @@ const catalogue = Schema.Array(Schema.Struct({
   approval: Schema.Boolean
 }))
 
-const description = Schema.Struct({ name: Schema.String, input: Schema.JsonObject, output: Schema.JsonObject })
+const schemaDocument = Schema.JsonObject.annotate({ description: "Open by design: a JSON Schema document." })
+
+const description = Schema.Struct({ name: Schema.String, input: schemaDocument, output: schemaDocument })
 
 // The owner view keeps a plain ID until the receipt column carries the branded type.
 const receipt = Schema.Struct({
   ...Receipt.fields,
-  id: uuid,
+  id: Uuid,
   app: Schema.String,
-  binding: uuid,
-  connection: uuid,
+  binding: Uuid,
+  connection: Uuid,
   revision,
   operation: Schema.String,
   target: Schema.String,
@@ -101,14 +106,18 @@ const receipt = Schema.Struct({
   updated: Schema.Int,
   trace: Schema.String,
   attempts: Schema.Int,
-  approvedBy: Schema.NullOr(uuid)
+  approvedBy: Schema.NullOr(Uuid)
 })
 
-const result = Schema.Struct({ receipt, data: Schema.Json, next: nullable })
+const result = Schema.Struct({
+  receipt,
+  data: Schema.Json.annotate({ description: "Open by design: the provider data the operation projects." }),
+  next: nullable
+})
 
 const sync = Schema.Struct({
-  id: uuid,
-  binding: uuid,
+  id: Uuid,
+  binding: Uuid,
   revision,
   operation: Schema.String,
   interval: Schema.Int,
@@ -122,7 +131,7 @@ const sync = Schema.Struct({
 })
 
 /**
- * Owner operations on the central API host. Only the callback accepts an authorization code.
+ * Owner operations on the central API host. The OAuth callbacks are in {@link integrationCallbacks}.
  *
  * @stability unstable
  * @category models
@@ -148,7 +157,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("resumeOperation", "/system/integrations/:app/resume", {
     error,
     params: { app: Schema.String },
-    payload: Schema.Struct({ binding: uuid, receipt: uuid }),
+    payload: Schema.Struct({ binding: Uuid, receipt: Uuid }),
     success: result
   }),
   HttpApiEndpoint.post("testOperation", "/system/integrations/:app/execute", {
@@ -171,24 +180,10 @@ export const integrations = HttpApiGroup.make("integrations").add(
     payload: apiSignIn,
     success: Schema.Struct({ url: Schema.String })
   }),
-  HttpApiEndpoint.get("apiClient", "/integrations/openapi/:key/client.json", {
-    params: { key: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)) },
-    success: Schema.JsonObject
-  }),
-  HttpApiEndpoint.get("apiCallback", "/integrations/openapi/:key/callback", {
-    params: { key: Schema.String },
-    query: {
-      state: Schema.optionalKey(Schema.String),
-      code: Schema.optionalKey(Schema.String),
-      iss: Schema.optionalKey(Schema.String),
-      error: Schema.optionalKey(Schema.String)
-    },
-    success: Schema.Void
-  }),
   HttpApiEndpoint.post("importOpenApi", "/system/connections/openapi", {
     error,
     payload: importApi,
-    success: Schema.Struct({ id: uuid })
+    success: Schema.Struct({ id: Uuid })
   }),
   HttpApiEndpoint.get("connections", "/system/connections", { error, success: Schema.Array(listedAccount) }),
   HttpApiEndpoint.get("connection", "/system/connections/:id", { error, params, success: listedAccount }),
@@ -202,16 +197,6 @@ export const integrations = HttpApiGroup.make("integrations").add(
     error,
     payload: Integrations.authorize,
     success: Schema.Struct({ url: Schema.String })
-  }),
-  HttpApiEndpoint.get("callback", "/integrations/:provider/callback", {
-    params: { provider: Integrations.oauthProvider },
-    error,
-    query: {
-      state: Schema.optionalKey(Schema.String),
-      code: Schema.optionalKey(Schema.String),
-      error: Schema.optionalKey(Schema.String)
-    },
-    success: Schema.Void
   }),
   HttpApiEndpoint.post("workspace", "/system/connections/workspace", { error, success: connection }),
   HttpApiEndpoint.post("token", "/system/connections/token", {
@@ -233,7 +218,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("test", "/system/connections/:id/test", {
     error,
     params,
-    success: Schema.Struct({ id: uuid, health: Schema.String, checked: Schema.Int })
+    success: Schema.Struct({ id: Uuid, health: Schema.String, checked: Schema.Int })
   }),
   HttpApiEndpoint.post("disconnect", "/system/connections/:id/disconnect", { error, params, success: connection }),
   HttpApiEndpoint.post("targets", "/system/connections/:id/targets", {
@@ -257,8 +242,8 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("setupAccount", "/system/bindings/setup", {
     error,
     payload: Schema.Struct({
-      app: uuid,
-      request: Schema.Union([Schema.Struct({ setup: Schema.String }), Schema.Struct({ status: uuid })])
+      app: Uuid,
+      request: Schema.Union([Schema.Struct({ setup: Schema.String }), Schema.Struct({ status: Uuid })])
     }),
     success: Setup
   }),
@@ -281,12 +266,12 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("proposeTools", "/system/tool-packages", {
     error,
     payload: Integrations.signedTools,
-    success: Schema.Struct({ id: uuid })
+    success: Schema.Struct({ id: Uuid })
   }),
   HttpApiEndpoint.post("publishTools", "/system/tool-packages/review", {
     error,
     payload: Integrations.publishTools,
-    success: Schema.Struct({ id: uuid })
+    success: Schema.Struct({ id: Uuid })
   }),
   HttpApiEndpoint.get("flows", "/system/tool-flows", { error, success: Integrations.flowHistory }),
   HttpApiEndpoint.post("saveFlow", "/system/tool-flows", {
@@ -301,7 +286,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   }),
   HttpApiEndpoint.get("flowInput", "/system/tool-flows/input/:id", {
     error,
-    params: { id: uuid },
+    params: { id: Uuid },
     success: Schema.Struct({
       app: Schema.String,
       target: Schema.String,
@@ -335,22 +320,57 @@ export const integrations = HttpApiGroup.make("integrations").add(
     payload: Schema.Struct({ action: Schema.Literals(["pause", "refresh"]) }),
     success: sync
   })
-)
+).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
 
 /**
- * Apps can discover only their own active bindings and granted operations.
+ * The public OAuth endpoints a provider or an imported API calls. The callbacks read no session: the one-use state
+ * names the owner, and every outcome redirects to the Console accounts page with a fixed result code.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const integrationCallbacks = HttpApiGroup.make("integrationCallbacks").add(
+  HttpApiEndpoint.get("apiClient", "/integrations/openapi/:key/client.json", {
+    params: { key: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)) },
+    success: OAuthClientMetadata
+  }),
+  HttpApiEndpoint.get("apiCallback", "/integrations/openapi/:key/callback", {
+    params: { key: Schema.String },
+    query: {
+      state: Schema.optionalKey(Schema.String),
+      code: Schema.optionalKey(Schema.String),
+      iss: Schema.optionalKey(Schema.String),
+      error: Schema.optionalKey(Schema.String)
+    },
+    success: Schema.Void
+  }),
+  HttpApiEndpoint.get("callback", "/integrations/:provider/callback", {
+    params: { provider: Integrations.oauthProvider },
+    query: {
+      state: Schema.optionalKey(Schema.String),
+      code: Schema.optionalKey(Schema.String),
+      error: Schema.optionalKey(Schema.String)
+    },
+    success: Schema.Void
+  })
+).middleware(Public)
+
+/**
+ * Bindings and operations for one registered application under `/<app>/integrations`. An app can discover only its
+ * own active bindings and granted operations. Only the owner's session for that app is admitted.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
-export const forApplication = (id: string) =>
-  HttpApiGroup.make(id).add(
+export const forApplication = <const App extends string>(app: App) =>
+  HttpApiGroup.make(`integrations:${app}`).add(
     HttpApiEndpoint.get("bindings", "/integrations", { error, success: slots }),
     HttpApiEndpoint.get("operations", "/integrations/:id/operations", { error, query, params, success: catalogue }),
     HttpApiEndpoint.get("describe", "/integrations/:id/operations/:name", {
       error,
-      params: { id: uuid, name: Schema.String },
+      params: { id: Uuid, name: Schema.String },
       success: description
     }),
     HttpApiEndpoint.post("execute", "/integrations/execute", {
@@ -358,5 +378,13 @@ export const forApplication = (id: string) =>
       payload: Integrations.invocation,
       success: result
     }),
-    HttpApiEndpoint.get("snapshot", "/integrations/syncs/:id", { error, params, success: Schema.Array(Schema.Json) })
+    HttpApiEndpoint.get("snapshot", "/integrations/syncs/:id", {
+      error,
+      params,
+      success: Schema.Array(Schema.Json.annotate({ description: "Open by design: one page the provider returned." }))
+    })
   )
+    .prefix(`/${app}`)
+    .middleware(OwnerSession)
+    .annotate(Surface, app)
+    .annotate(OpenApi.Description, `Send the __Host-${app} session cookie, and x-csrf on POST.`)

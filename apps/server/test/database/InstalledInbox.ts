@@ -19,13 +19,13 @@ import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 /** @internal */
 export const verifyInbox = Effect.fnUntraced(function*(owner: Principal, app: string) {
   const callback = "https://api.os.localhost/integrations/google/callback"
-  const { services, session, challenges, writes } = yield* providerReceiver(callback)
+  const { services, challenges, writes } = yield* providerReceiver(callback)
   const operations = ["google.gmail.messages.list", "google.gmail.messages.get", "google.gmail.drafts.create"]
   yield* Effect.gen(function*() {
     const setup = yield* requestSetup(owner, app, { setup: "inbox" })
-    const consent = new URL((yield* start(owner, session, callback, { label: "Inbox", operations })).url)
+    const consent = new URL((yield* start(owner, callback, { label: "Inbox", operations })).url)
     challenges.set("mailbox", consent.searchParams.get("code_challenge") ?? "")
-    const account = yield* connectOAuth(owner, session, callback, consent.searchParams.get("state") ?? "", "mailbox")
+    const account = yield* connectOAuth(owner, callback, consent.searchParams.get("state") ?? "", "mailbox")
     yield* discoverTargets(owner, account.id, "account")
     const input = {
       app,

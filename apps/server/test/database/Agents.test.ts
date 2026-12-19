@@ -148,20 +148,19 @@ const profile = Effect.fnUntraced(function*(owner: Parameters<typeof configure>[
 layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
   it.effect("rechecks tool authority after approval and fences cancelled and stale runs", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
-    const { owner, session, services, challenges, writes } = yield* providerReceiver(callback)
+    const { owner, services, challenges, writes } = yield* providerReceiver(callback)
     const { prompts, settings } = yield* model
 
     yield* Effect.gen(function*() {
       yield* profile(owner)
 
-      const consent = yield* OAuth.start(owner, session, callback, { label: "Work", operations: [calendar] })
+      const consent = yield* OAuth.start(owner, callback, { label: "Work", operations: [calendar] })
       const parameters = new URL(consent.url).searchParams
 
       challenges.set("work", parameters.get("code_challenge") ?? "")
 
       const connection = yield* Connections.connectOAuth(
         owner,
-        session,
         callback,
         parameters.get("state") ?? "",
         "work"

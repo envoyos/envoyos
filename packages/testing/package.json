@@ -20,6 +20,11 @@
       "types": "./dist/Access.d.ts",
       "default": "./dist/Access.js"
     },
+    "./Failures": {
+      "workspace-source": "./src/Failures.ts",
+      "types": "./dist/Failures.d.ts",
+      "default": "./dist/Failures.js"
+    },
     "./Fixtures": {
       "workspace-source": "./src/Fixtures.ts",
       "types": "./dist/Fixtures.d.ts",

@@ -24,7 +24,7 @@ export type Principal = {
 }
 
 /**
- * Stable codes exclude remote error bodies and credentials.
+ * Stable codes exclude remote error bodies and credentials. `retryAfter` is in seconds and only accompanies `Limited`.
  *
  * @stability unstable
  * @category errors
@@ -42,7 +42,8 @@ export class IntegrationError extends Schema.TaggedError<IntegrationError>()("In
     "IdentityChanged",
     "UnsupportedScope",
     "Unknown"
-  ])
+  ]),
+  retryAfter: Schema.optionalKey(Schema.Int)
 }) {}
 
 /**

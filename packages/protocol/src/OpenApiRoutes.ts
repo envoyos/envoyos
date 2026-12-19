@@ -216,8 +216,9 @@ export function inspectApi(document: Schema.JsonObject, server: string) {
         if (["HEAD", "OPTIONS", "TRACE"].includes(method)) skipped.push(method + " " + path + " is unsupported.")
         continue
       }
+      let route: Route
       try {
-        const route = compile(
+        route = compile(
           document,
           url.pathname.replace(/\/$/, ""),
           path,
@@ -226,12 +227,18 @@ export function inspectApi(document: Schema.JsonObject, server: string) {
           resolve(document, op),
           budget
         )
-        if (ids.has(route.id)) return invalid("Duplicate operation ID.")
-        ids.add(route.id)
-        routes.push(route)
       } catch (error) {
         skipped.push(method + " " + path + " " + (error instanceof Error ? error.message : "Invalid operation."))
+        continue
       }
+
+      if (ids.has(route.id)) {
+        skipped.push(method + " " + path + " duplicates operation ID " + route.id + ".")
+        continue
+      }
+
+      ids.add(route.id)
+      routes.push(route)
     }
   }
   return { routes, skipped, origin: url.origin }

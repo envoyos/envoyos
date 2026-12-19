@@ -16,6 +16,7 @@ import { join } from "node:path"
 import process from "node:process"
 
 import { appCommands, remoteCommands } from "./Commands.ts"
+import { wallpaper } from "./wallpaper/Command.ts"
 import { workspaceCommands } from "./Workspace.ts"
 
 declare const __CLI_VERSION__: string
@@ -57,6 +58,7 @@ const commands = [
   Command.make("operator", {}, () => operator(args.slice(1))).pipe(
     Command.withDescription("Run a privileged command inside the local server. Use operator --help for its commands.")
   ),
+  wallpaper,
   worker,
   upgrade,
   ...workspaceCommands

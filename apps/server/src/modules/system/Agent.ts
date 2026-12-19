@@ -8,6 +8,7 @@ import { Conflict } from "@envoyos/applications/Registry"
 import type { Call } from "@envoyos/identity/Contract"
 import { Agent, type Request, Ticket } from "@envoyos/protocol/Agent"
 import { type ConfigurationEdit, configurationPlan } from "@envoyos/protocol/HostProviders"
+import { Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { Clock, Config, Effect, FileSystem, Option, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
@@ -34,6 +35,14 @@ export const reviewConfiguration = Effect.fnUntraced(function*(edit: typeof Conf
   if (!plan) return yield* new Conflict()
 
   return plan
+})
+
+/** @internal */
+export const freshOwner = Effect.fnUntraced(function*(call: Pick<Call, "actor">) {
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+
+  return call.actor
 })
 
 /** @internal */
@@ -66,13 +75,13 @@ export const queue = Effect.fnUntraced(function*(call: Pick<Call, "actor">, requ
 
 /** @internal */
 export const download = Effect.fnUntraced(function*(call: Pick<Call, "actor">, id: string) {
+  yield* freshOwner(call)
+
   const root = yield* directory
   const status = yield* readAgent
   const row = status?.managed.find((item) => item.id === id)
-  if (
-    Option.isNone(root) || !call.actor?.fresh || call.actor.kind !== "owner" || !row ||
-    row.exportUntil <= (yield* Clock.currentTimeMillis)
-  ) return yield* new Conflict()
+  if (Option.isNone(root) || !row || row.exportUntil <= (yield* Clock.currentTimeMillis)) return yield* new Conflict()
+
   return yield* HttpServerResponse.file(root.value + "/out/" + id + ".dump", {
     headers: {
       "content-disposition": contentDisposition("attachment", row.slug + ".dump"),

@@ -10,11 +10,11 @@ import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { Clock, Config, Effect, FileSystem } from "effect"
 import { HttpServerResponse } from "effect/http"
 
-import { readAgent } from "./Agent.ts"
+import { freshOwner, readAgent } from "./Agent.ts"
 
 /** @internal */
 export const downloadKit = Effect.fnUntraced(function*(call: Pick<Call, "actor">, id: string) {
-  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* new Conflict()
+  const actor = yield* freshOwner(call)
 
   const root = yield* Config.NonEmptyString("OS_AGENT_DIR")
   const fs = yield* FileSystem.FileSystem
@@ -22,7 +22,7 @@ export const downloadKit = Effect.fnUntraced(function*(call: Pick<Call, "actor">
   const status = yield* readAgent
   const receipt = status?.history.find((row) => row.id === id)
   if (
-    !receipt || receipt.action !== "kit" || receipt.owner !== call.actor.id || receipt.phase !== "complete" ||
+    !receipt || receipt.action !== "kit" || receipt.owner !== actor.id || receipt.phase !== "complete" ||
     receipt.at > now || now - receipt.at >= downloadWindow
   ) return yield* new Conflict()
 

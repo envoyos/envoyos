@@ -21,6 +21,7 @@ import { receiver } from "../fixtures/NotificationReceiver.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseConfiguration } from "./HostConfiguration.ts"
 import { exerciseSession } from "./InstalledSession.ts"
+import { exerciseOwnerFailures } from "./OwnerFailures.ts"
 import { exerciseReleaseFreshness } from "./ReleaseChanges.ts"
 
 const desktop = {
@@ -142,6 +143,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
     exerciseConfiguration)
 
   it.effect("requires a fresh sign-in to change the release but not to cancel one", () => exerciseReleaseFreshness)
+
+  it.effect("answers an unknown application as missing and asks a stale owner to sign in again", () =>
+    exerciseOwnerFailures)
 
   it.effect("isolates releases and preserves the running version through a failed update", () =>
     Effect.gen(function*() {

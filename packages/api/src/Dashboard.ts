@@ -10,7 +10,8 @@ import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
-import { reauthorize, uuid, workflowErrors } from "./Contract.ts"
+import { operationErrors, uuid } from "./Contract.ts"
+import { FreshSignIn, MemberSession, OwnerSession } from "./Security.ts"
 
 /**
  * A snapshot of recent activity for the owner. Counts stop at the most recent 12 inbox items.
@@ -73,24 +74,33 @@ const inventory = Schema.Literals([
 ])
 
 /**
+ * Startup state for Home and Console. A guest may read the Home surface and only the owner the Console surface.
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.1
+ */
+export const dashboardBootstrap = HttpApiGroup.make("dashboardBootstrap").add(
+  HttpApiEndpoint.get("bootstrap", "/system/bootstrap/:surface", {
+    params: { surface: Schema.Literals(["home", "console"]) },
+    success: SystemBootstrap,
+    error: operationErrors
+  })
+).middleware(MemberSession)
+
+/**
  * Fixed projections only. Each inventory field is selected explicitly by the server.
  * @stability unstable
  * @category contracts
  * @since 0.0.1
  */
 export const dashboard = HttpApiGroup.make("dashboard").add(
-  HttpApiEndpoint.get("bootstrap", "/system/bootstrap/:surface", {
-    params: { surface: Schema.Literals(["home", "console"]) },
-    success: SystemBootstrap,
-    error: workflowErrors
-  }),
   HttpApiEndpoint.post("widget", "/system/home/widget", {
     payload: Schema.Struct({ installation: uuid, revision: Schema.Int, key: uuid, input: WidgetInput }),
     success: Schema.NullOr(Snapshot),
-    error: workflowErrors
+    error: operationErrors
   }),
   HttpApiEndpoint.get("home", "/system/home", {
-    error: workflowErrors,
+    error: operationErrors,
     success: Schema.Struct({
       apps: Schema.Array(link),
       inbox: Schema.Array(item),
@@ -104,12 +114,12 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
   HttpApiEndpoint.get("runOrigin", "/system/runs/:id/origin", {
     params: { id: uuid },
     success: Schema.Array(Schema.Struct({ id: uuid, trace: Schema.NullOr(text) })),
-    error: workflowErrors
+    error: operationErrors
   }),
   HttpApiEndpoint.get("inventory", "/system/inventory/:section", {
     params: { section: inventory },
     query: { before: Schema.optionalKey(uuid) },
-    error: workflowErrors,
+    error: operationErrors,
     success: Schema.Array(
       Schema.Record(
         text,
@@ -125,7 +135,7 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
     )
   }),
   HttpApiEndpoint.get("storagePlacement", "/system/storage/placement", {
-    error: workflowErrors,
+    error: operationErrors,
     success: Schema.Struct({
       enabled: Schema.Boolean,
       attached: Schema.Boolean,
@@ -140,17 +150,17 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
     })
   }),
   HttpApiEndpoint.post("moveStorage", "/system/storage/placement", {
-    error: [...workflowErrors, reauthorize],
+    error: operationErrors,
     payload: Schema.Struct({
       destination: Schema.Literals(["local", "primary", "release"]),
       revision: uuid
     }),
     success: Schema.Struct({ ok: Schema.Boolean })
-  }),
+  }).middleware(FreshSignIn),
   HttpApiEndpoint.post("changeAccess", "/system/access/:id", {
     params: { id: uuid },
-    error: workflowErrors,
+    error: operationErrors,
     payload: AccessChange,
     success: Schema.Struct({ id: uuid })
-  })
-)
+  }).middleware(FreshSignIn)
+).middleware(OwnerSession)

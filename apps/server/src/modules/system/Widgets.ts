@@ -5,7 +5,8 @@
  * @since 0.0.1
  */
 import { active } from "@envoyos/applications/Registry"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
+import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { Snapshot, type WidgetInput } from "@envoyos/sdk/Widgets"
 import { submitIn } from "@envoyos/workflows/Installed"
 import { conflict, invalid } from "@envoyos/workflows/Jobs"
@@ -22,24 +23,28 @@ interface Request {
 /** @internal */
 export const widgetResult = Effect.fn("Home.widget")(
   function*(call: Call, { installation, revision, key, input }: Request) {
-    if (call.actor?.kind !== "owner") return yield* denied
+    if (call.actor?.kind !== "owner") return yield* new Forbidden()
 
-    const row = yield* active(call, installation)
+    const row = yield* active(call, installation).pipe(Effect.catchTag("Unauthorized", () => new Missing()))
     if (revision !== row.revision) return yield* conflict
 
     const { jobs, desktop } = row.release.manifest
     const widget = desktop?.widgets?.find((entry) => entry.id === input.widget)
-    if (widget?.kind !== "live") return yield* denied
+    if (widget?.kind !== "live") return yield* new Missing()
 
     const fields = widget.settings ?? []
     if (
       fields.length !== Object.keys(input.settings).length ||
-      fields.some((field) => !field.options.includes(input.settings[field.id]!))
+      fields.some((field) => {
+        const value = input.settings[field.id]
+
+        return value === undefined || !field.options.includes(value)
+      })
     ) return yield* invalid
 
     const name = input.action ? widget.actions?.find((a) => a.id === input.action?.id)?.job : widget.provider
     const job = jobs?.find((entry) => entry.name === name)
-    if (!job) return yield* denied
+    if (!job) return yield* new Missing()
 
     const run = yield* submitIn(call.tx, row.id, call.actor.id, {
       job: job.name,

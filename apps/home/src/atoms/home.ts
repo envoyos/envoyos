@@ -6,6 +6,7 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { retainOnOutage } from "@envoyos/react-host/Preferences"
+import { Unauthorized } from "@envoyos/sdk/Errors"
 import { AsyncResult, Atom } from "effect/reactivity"
 
 /**
@@ -21,4 +22,4 @@ export const homeAtom = EnvoyosApiClient.query("dashboard", "home", { reactivity
 )
 
 /** @internal */
-export const signedOut: typeof homeAtom = Atom.make(AsyncResult.fail({ _tag: "Unauthorized" } as const))
+export const signedOut: typeof homeAtom = Atom.make(AsyncResult.fail(new Unauthorized()))

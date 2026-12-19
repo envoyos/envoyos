@@ -4,24 +4,24 @@
  * @since 0.0.1
  */
 import { SystemBootstrap } from "@envoyos/api/Dashboard"
+import { CurrentActor } from "@envoyos/api/Security"
 import { guestLauncher } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
-import { type Call, denied } from "@envoyos/identity/Contract"
-import { appCookie } from "@envoyos/identity/Sessions"
+import type { Call } from "@envoyos/identity/Contract"
+import { Forbidden } from "@envoyos/sdk/Errors"
 import { readUncached } from "@envoyos/settings/Settings"
 import { desc } from "drizzle-orm"
 import { Effect, Schema } from "effect"
-import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpServerRequest } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { context, deviceCookie, verifiedSession } from "../identity/BrowserSession.ts"
-
-import { currentGrant } from "./Providers.ts"
+import { transact } from "../../platform/http/Call.ts"
+import { deviceCookie } from "../identity/BrowserSession.ts"
+import { currentGrant } from "../workspace/Providers.ts"
 
 const launcher = Effect.fnUntraced(function*(config: ServerConfig, call: Call) {
-  if (call.actor?.kind !== "guest") return yield* denied
+  if (call.actor?.kind !== "guest") return yield* new Forbidden()
   const guestApps: Array<NonNullable<SystemBootstrap["guestApps"]>[number]> = []
   const versions: Array<string> = []
 
@@ -50,29 +50,22 @@ const launcher = Effect.fnUntraced(function*(config: ServerConfig, call: Call) {
   return { guestApps, revision: sha256Base64Url(JSON.stringify([config.revision, versions])) }
 })
 
-/** @internal */
+/**
+ * Reads the startup state of a surface for the actor that `MemberSession` resolved. Only the owner may open Console.
+ *
+ * @internal
+ */
 export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
   config: ServerConfig,
   apps: ReadonlyArray<string>,
   surface: "home" | "console"
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest
-  if (!request.cookies[appCookie("system")]) return yield* denied
+  const { csrf, ...actor } = yield* CurrentActor
+  if (actor.kind !== "owner" && surface === "console") return yield* new Forbidden()
 
-  const db = yield* Database
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, request, apps)
-    const { actor, csrf } = yield* verifiedSession(call, request, "system")
-    if (actor.kind !== "owner" && surface === "console") {
-      return HttpServerResponse.jsonUnsafe({ _tag: "Forbidden" }, { status: 403 })
-    }
-
-    const record = yield* readUncached(
-      { ...call, actor },
-      "system",
-      request.cookies[deviceCookie] ?? "",
-      "ui." + surface
-    )
+  return yield* transact(apps, (call) => Effect.gen(function*() {
+    const record = yield* readUncached(call, "system", request.cookies[deviceCookie] ?? "", "ui." + surface)
     const { values } = yield* Schema.decodeUnknownEffect(Schema.Struct({
       version: Schema.Literal(1),
       values: SystemBootstrap.fields.display.fields.values
@@ -87,7 +80,7 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
       revision: config.revision,
       display: { revision: record.revision, values }
     }
-    if (actor.kind === "guest") return { ...launch, ...yield* launcher(config, { ...call, actor }) }
+    if (actor.kind === "guest") return { ...launch, ...yield* launcher(config, call) }
 
     return launch
   }))

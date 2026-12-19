@@ -8,6 +8,7 @@ import { guests, workspaceGrants } from "@envoyos/identity/access/Schema"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { evaluate } from "@envoyos/policy/Decision"
 import { displayName } from "@envoyos/sdk/Application"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, gt, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { timingSafeEqual } from "node:crypto"
@@ -78,7 +79,7 @@ export const listActive = (call: Call) =>
 
 /** @internal */
 export const active = Effect.fn("Registry.active")(function*(call: Call, id: string) {
-  if (!Schema.is(Schema.String.check(Schema.isUUID()))(id)) return yield* denied
+  if (!Schema.is(Uuid)(id)) return yield* denied
   const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, id)).for("share")
   if (
     !row || row.restoring || row.status !== "active" || !row.healthy || row.release.manifest.profile === "static" ||

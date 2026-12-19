@@ -25,7 +25,7 @@ import { recoveryRoutes } from "../modules/recovery/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { localTransfers } from "../modules/storage/LocalTransfers.ts"
 import { wallpaperTransfers } from "../modules/storage/Wallpapers.ts"
-import { dashboardRoutes } from "../modules/system/Dashboard.ts"
+import { dashboardBootstrapRoutes, dashboardRoutes } from "../modules/system/Dashboard.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 import { installationRoutes } from "../modules/system/Installations.ts"
 import { browserTelemetry } from "../modules/telemetry/Browser.ts"
@@ -54,6 +54,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     ...fixtureRoutes(fixtures, revision),
     ...apps.filter((app) => !fixtures.includes(app)).map((app) => productSession(app.id)),
     installationRoutes(ids),
+    dashboardBootstrapRoutes(config),
     dashboardRoutes(config),
     telemetryRoutes(ids),
     recoveryRoutes(ids),

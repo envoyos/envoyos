@@ -5,8 +5,9 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { devices, guests, invitations } from "@envoyos/identity/access/Schema"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
+import { Forbidden } from "@envoyos/sdk/Errors"
 import { shares } from "@envoyos/sharing/Schema"
 import { and, desc, eq, gt, type SQL, sql, type SQLWrapper, type Table } from "drizzle-orm"
 import { Effect } from "effect"
@@ -37,7 +38,7 @@ export const accessInventory = Effect.fn("Access.inventory")(function*(
   section: "sessions" | "devices" | "guests" | "credentials" | "shares" | "audit",
   before?: string
 ) {
-  if (call.actor?.kind !== "owner") return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
 
   const { tx, actor } = call
   const page = (table: Table & { id: SQLWrapper }, time: SQLWrapper, scope?: SQL) => {

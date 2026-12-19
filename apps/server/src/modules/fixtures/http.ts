@@ -6,8 +6,8 @@
  */
 import { exampleGroup, sessionGroup } from "@envoyos/api/Api"
 import { Database } from "@envoyos/database/Database"
-import { Unauthorized } from "@envoyos/identity/Contract"
 import type { Application } from "@envoyos/protocol/Application"
+import { Conflict, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -62,7 +62,16 @@ export const fixtureRoutes = (apps: ReadonlyArray<Application>, revision: string
       const requestId = yield* RequestId
 
       return yield* items.create(id, headers["idempotency-key"], payload, request).pipe(
-        Effect.mapError((error) => error._tag === "Unavailable" ? { _tag: "Unavailable" as const, requestId } : error)
+        Effect.mapError((error) => {
+          switch (error._tag) {
+            case "Unauthorized":
+              return new Unauthorized()
+            case "Conflict":
+              return new Conflict()
+            case "Unavailable":
+              return new Unavailable({ requestId })
+          }
+        })
       )
     }),
     example: () => Effect.succeed({ id, name, revision }),

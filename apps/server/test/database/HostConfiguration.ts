@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto"
 
 import { consumeDomainProof } from "../../src/modules/system/DomainAccess.ts"
 import { installationRoutes } from "../../src/modules/system/Installations.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 export const exerciseConfiguration = Effect.gen(function*() {
@@ -41,7 +42,10 @@ export const exerciseConfiguration = Effect.gen(function*() {
   )
   const { group, layer: routes } = installationRoutes([])
   const server = HttpRouter.serve(
-    HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(Layer.provide(routes)),
+    HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(
+      Layer.provide(routes),
+      Layer.provide([ownerSession([]), freshSignIn])
+    ),
     { disableListenLog: true, disableLogger: true }
   ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(runtime))
 

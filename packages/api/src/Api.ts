@@ -5,21 +5,19 @@
  * @since 0.0.1
  */
 import { Application } from "@envoyos/protocol/Application"
+import { Unauthorized } from "@envoyos/sdk/Errors"
 import { sessionEndpoint } from "@envoyos/sdk/Session"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
 import * as Schema from "effect/Schema"
-import { conflict, payloadTooLarge, unauthorized, uuid } from "./Contract.ts"
 
-const requestId = { requestId: Schema.String }
-const failures = [
-  payloadTooLarge,
-  Schema.TaggedStruct("RateLimited", requestId).annotate({ httpApiStatus: 429 }),
-  Schema.TaggedStruct("Unavailable", requestId).annotate({ httpApiStatus: 503 })
-] as const
-const protectedErrors = [unauthorized, ...failures] as const
+import { conflict, ingressErrors, operationErrors, uuid } from "./Contract.ts"
+import { OwnerSession } from "./Security.ts"
+
+const failures = ingressErrors
+const protectedErrors = [Unauthorized, ...ingressErrors] as const
 
 export { sessionGroup } from "@envoyos/sdk/Session"
 
@@ -38,18 +36,18 @@ export const system = HttpApiGroup.make("system").add(
       ready: Schema.Boolean,
       capabilities: Schema.Array(Schema.String)
     }),
-    error: protectedErrors
+    error: operationErrors
   }).annotate(OpenApi.Summary, "Read the current release and capabilities"),
   HttpApiEndpoint.get("applications", "/applications", {
     success: Schema.Array(Application),
-    error: protectedErrors
+    error: operationErrors
   }).annotate(OpenApi.Summary, "List applications available to the owner"),
   HttpApiEndpoint.get("application", "/applications/:id", {
     params: { id: Schema.String },
     success: Application,
-    error: protectedErrors
+    error: operationErrors
   }).annotate(OpenApi.Summary, "Look up one application")
-).prefix("/system").annotate(
+).middleware(OwnerSession).prefix("/system").annotate(
   OpenApi.Description,
   "Owner access is required. Sign in through /system/login."
 )

@@ -8,14 +8,17 @@ import { ConfigurationEdit, ConfigurationPlan } from "@envoyos/protocol/HostProv
 import { Dashboard, displayName } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
 import { Requirement } from "@envoyos/sdk/Connections"
+import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 
-import { conflict, invalid, unauthorized, unavailable, uuid } from "./Contract.ts"
+import { operationErrors as error, uuid } from "./Contract.ts"
+import { FreshSignIn, OwnerSession } from "./Security.ts"
 
-const error = [invalid, unauthorized, conflict, unavailable]
-const configurationErrors = [...error, Schema.TaggedStruct("FreshSignInRequired", {}).annotate({ httpApiStatus: 403 })]
+// These endpoints check a fresh sign-in per action inside the handler, so they declare the error themselves.
+const freshErrors = [...error, FreshSignInRequired]
+const file = HttpApiSchema.StreamUint8Array({ contentType: "application/octet-stream" })
 const params = { id: uuid }
 const scope = Schema.Array(capability)
 const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -142,21 +145,25 @@ export const Invitation = Schema.Struct({
  * @since 0.0.1
  */
 export const installations = HttpApiGroup.make("installations").add(
-  HttpApiEndpoint.get("kitDownload", "/system/application-host/kit/:id", { params, error }),
-  HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error }),
+  HttpApiEndpoint.get("kitDownload", "/system/application-host/kit/:id", {
+    params,
+    error: freshErrors,
+    success: file
+  }),
+  HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error: freshErrors, success: file }),
   HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(Agent) }),
   HttpApiEndpoint.post("domainLink", "/system/application-host/domain-link", {
-    error: configurationErrors,
+    error,
     payload: Schema.Struct({ operation: uuid }),
     success: Schema.Struct({ host: Schema.String, proof: Schema.String })
-  }),
+  }).middleware(FreshSignIn),
   HttpApiEndpoint.post("planConfiguration", "/system/application-host/plan", {
-    error: configurationErrors,
+    error,
     payload: ConfigurationEdit,
     success: ConfigurationPlan
-  }),
+  }).middleware(FreshSignIn),
   HttpApiEndpoint.post("submit", "/system/application-host", {
-    error: configurationErrors,
+    error: freshErrors,
     payload: Request,
     success: Schema.Struct({ id: uuid })
   }),
@@ -165,9 +172,14 @@ export const installations = HttpApiGroup.make("installations").add(
     error,
     payload: Invite,
     success: Invitation
-  }),
+  }).middleware(FreshSignIn),
   HttpApiEndpoint.get("list", "/system/installations", { error, success: Schema.Array(Installed) }),
-  HttpApiEndpoint.post("change", "/system/installations/:id", { params, error, payload: Change, success: Installed }),
+  HttpApiEndpoint.post("change", "/system/installations/:id", {
+    params,
+    error: freshErrors,
+    payload: Change,
+    success: Installed
+  }),
   HttpApiEndpoint.get("audit", "/system/installations/:id/audit", { params, error, success: History }),
   HttpApiEndpoint.post("simulate", "/system/installations/:id/simulate", {
     params,
@@ -175,4 +187,4 @@ export const installations = HttpApiGroup.make("installations").add(
     payload: Simulation,
     success: Decision
   })
-)
+).middleware(OwnerSession)

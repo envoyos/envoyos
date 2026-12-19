@@ -13,6 +13,7 @@
     "@envoyos/protocol": "workspace:*",
     "@envoyos/react": "workspace:*",
     "@envoyos/react-host": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
     "@envoyos/ui": "workspace:*",
     "@tanstack/react-form": "1.33.6",
     "@tanstack/react-hotkeys": "0.35.0",

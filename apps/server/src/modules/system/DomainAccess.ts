@@ -13,8 +13,9 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, flows, sessions } from "@envoyos/identity/Schema"
 import { appCookie } from "@envoyos/identity/Sessions"
 import { type DomainRequest, type DomainStatus, hostsFor, pendingDomain } from "@envoyos/protocol/Domains"
+import { Unavailable } from "@envoyos/sdk/Errors"
 import { and, eq, gt, isNotNull } from "drizzle-orm"
-import { Effect } from "effect"
+import { Array, Effect, Option } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import { retryAfter } from "../../platform/ratelimit/Sensitive.ts"
@@ -42,8 +43,11 @@ export const domainLink = Effect.fnUntraced(function*(call: Call, operation: str
     change.operation !== operation || call.now >= change.expires || call.now - change.checked > 300000
   ) return yield* new Conflict()
 
+  const host = Array.head(hostsFor(change.address))
+  if (Option.isNone(host)) return yield* new Unavailable()
+
   yield* audit(call, "domain.open", operation)
-  return yield* issue(call, change, hostsFor(change.address)[0]!)
+  return yield* issue(call, change, host.value)
 })
 
 /** @internal */
@@ -108,7 +112,7 @@ export const domainAccess = Effect.fnUntraced(function*(payload: Record<string, 
   ) return yield* denied
   const proof = payload.proof
   const [home, , consoleHost] = hostsFor(change.address)
-  if (host !== home && host !== consoleHost) return yield* denied
+  if (consoleHost === undefined || (host !== home && host !== consoleHost)) return yield* denied
   if (yield* retryAfter("password")) return HttpServerResponse.empty({ status: 429 })
 
   // Hash before the transaction so a slow KDF never holds a pooled connection.
@@ -123,7 +127,7 @@ export const domainAccess = Effect.fnUntraced(function*(payload: Record<string, 
     if (password) {
       const result = yield* applyPassword(call, password)
       if (result.login.id !== change.owner) return yield* denied
-      return HttpServerResponse.jsonUnsafe(yield* issue(call, change, consoleHost!))
+      return HttpServerResponse.jsonUnsafe(yield* issue(call, change, consoleHost))
     }
 
     const verified = { ...call, actor: { id: change.owner, kind: "owner" as const, fresh: true } }

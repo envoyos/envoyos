@@ -119,7 +119,7 @@ export function FileLocation() {
       {result._tag === "Failure" && <Button variant="secondary" onClick={refresh}>Refresh location</Button>}
       {response._tag === "Failure" && (
         <p role="alert">
-          {failureTag(response) === "Reauthorize"
+          {failureTag(response) === "FreshSignInRequired"
             ? "Sign in again before changing file storage."
             : "Couldn’t change file storage. Refresh and check for unfinished uploads or a host restart."}
         </p>

@@ -124,8 +124,9 @@ export const ownerSession = (apps: ReadonlyArray<string>) =>
   sessionLayer(OwnerSession, apps, () => (_call, actor) => Effect.succeed(actor.kind === "owner"))
 
 /**
- * Admits the owner, and a guest the surface admits. The system console never admits a guest, Share admits every
- * guest, and an app admits a guest with an active grant for it.
+ * Admits the owner, and a guest the surface admits. The system and Share surfaces admit every guest, and an app
+ * admits a guest with an active grant for it. A guest signs in to Home with the system cookie, so each system
+ * handler that admits a guest decides what that guest may read.
  *
  * @stability unstable
  * @category layers
@@ -134,8 +135,7 @@ export const ownerSession = (apps: ReadonlyArray<string>) =>
 export const memberSession = (apps: ReadonlyArray<string>) =>
   sessionLayer(MemberSession, apps, (surface) => (call, actor) => {
     if (actor.kind === "owner") return Effect.succeed(true)
-    if (surface === "system") return Effect.succeed(false)
-    if (surface === "share" || surface === "family") return Effect.succeed(true)
+    if (surface === "system" || surface === "share" || surface === "family") return Effect.succeed(true)
 
     return demoAllowed(call, actor.id, surface)
   })

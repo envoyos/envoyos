@@ -7,7 +7,7 @@ import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import { displayName } from "@envoyos/sdk/Application"
-import { applicationId } from "@envoyos/sdk/Identifiers"
+import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -15,7 +15,7 @@ import { change, Conflict, type Installation, record, validGrants, visible } fro
 import { fingerprint, SignedRelease, verify } from "./Release.ts"
 import { history, installations, operations } from "./Schema.ts"
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 const secret = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_.-]{32,256}$/))
 const proposal = { signed: SignedRelease, origin: Schema.NonEmptyString, grants: Schema.Array(Schema.NonEmptyString) }
 const command = Schema.Union([

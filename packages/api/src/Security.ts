@@ -100,8 +100,9 @@ export class OwnerSession extends HttpApiMiddleware.Service<OwnerSession, { prov
 
 /**
  * Admits the owner and guests that the group's {@link Surface} admits. It checks the session like
- * {@link OwnerSession}. A guest without a grant for the surface fails `Forbidden`. The `system` surface never admits
- * a guest, and the `share` surface admits every guest.
+ * {@link OwnerSession}. A guest without a grant for the surface fails `Forbidden`. The `system` surface admits every
+ * guest, because Home guests hold the system cookie, so its handlers decide what a guest may read. The `share`
+ * surface admits every guest.
  *
  * @stability unstable
  * @category middleware

@@ -8,19 +8,19 @@ import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowLeftIcon, X } from "@envoyos/ui/icons"
-import { Skeleton } from "@envoyos/ui/skeleton"
-import { useEffect, useRef } from "react"
-import { MachineIcon, MachineIdentity } from "../features/platform/components/MachineIdentity.tsx"
-import { RecordProperties } from "./RecordProperties.tsx"
-
 import { ProviderMark } from "@envoyos/ui/provider-mark"
-import type { ReactNode } from "react"
+import { Skeleton } from "@envoyos/ui/skeleton"
+import { type ReactNode, useEffect, useRef } from "react"
+
+import { DeviceMark } from "../features/access/components/DeviceMark.tsx"
+import { MachineIcon, MachineIdentity } from "../features/platform/components/MachineIdentity.tsx"
 import type { Page } from "../features/shell/model/pages.ts"
 import { actions, type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
 import { type Entry, recordName, title, type View } from "../lib/records.ts"
 import { RecordHistory } from "./RecordHistory.tsx"
 import { AppLink } from "./RecordLinks.tsx"
+import { RecordProperties } from "./RecordProperties.tsx"
 import { Status } from "./Status.tsx"
 
 /**
@@ -78,6 +78,7 @@ export function Inspector(
       <div className="flex flex-wrap items-center justify-between gap-3 mt-3 mb-4">
         <div className={execution ? "grid min-w-0 gap-1.5" : "flex min-w-0 items-center gap-2"}>
           <h2 className="flex items-center gap-2 min-w-0 text-lg font-[550] tracking-tight wrap-anywhere">
+            {view.page === "devices" && <DeviceMark kind={row.kind} />}
             {view.page === "machines" && <MachineIcon row={row} size={20} />}
             {title(row) === row.app ? <AppLabel app={title(row)} /> : recordName(view.page, row)}
           </h2>
@@ -115,7 +116,7 @@ export function Inspector(
         <p className="my-3 max-w-prose whitespace-pre-line leading-relaxed text-fg-muted">{row.summary}</p>
       )}
       <div className="mb-5 empty:hidden">{typeof children === "function" ? children(trace) : children}</div>
-      {!execution && view.page !== "machines" && view.page !== "deployments" && (
+      {!execution && view.page !== "machines" && view.page !== "deployments" && view.page !== "devices" && (
         <RecordProperties row={row} view={view} href={href} trace={trace} />
       )}
       {view.page !== "machines" && (related.length > 0 || result._tag === "Initial") && (

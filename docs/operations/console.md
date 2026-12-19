@@ -23,6 +23,8 @@ Access lists and the audit log open with the newest 50 records. Select **Next pa
 
 Most collections open in Table unless you saved a different layout. In Display options, choose Board or Timeline where available, or restore the default layout. On Runs and Queues, select a status above the table to filter jobs. Counts include all loaded jobs.
 
+In **Members**, expand a guest to check permissions or copy their ID. In **Sharing**, filter by status to find links that have reached their visit limit. Open a worker in **Devices** to see its capacity and recent jobs. Search **Credentials** by service, purpose or the name of a linked account.
+
 Use the theme switch in the sidebar to follow your system or choose light or dark mode. Open **Settings → Domains** to copy hostnames or review a change. Preview simulates DNS and HTTPS checks without asking for tokens, opening another site or changing live addresses. Test notifications stay in the preview inbox.
 
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.

@@ -20,6 +20,7 @@ export function ResourceList(
   props: {
     rows?: ReturnType<typeof useScreen>["rows"]
     header?: ReactNode
+    toolbar?: ReactNode
     inspector?: ReactNode
     children?: ReactNode
     render?: ComponentProps<typeof Collection>["children"]
@@ -34,7 +35,7 @@ export function ResourceList(
       >
         {props.header}
         {screen.rows.length > 0 && props.children}
-        <Collection {...screen} rows={props.rows ?? screen.rows}>{props.render}</Collection>
+        <Collection {...screen} toolbar={props.toolbar} rows={props.rows ?? screen.rows}>{props.render}</Collection>
       </div>
       {screen.selected && (
         <Inspector key={screen.view.id} fullPage {...screen} row={screen.selected}>

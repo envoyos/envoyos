@@ -1,0 +1,25 @@
+/**
+ * Use the same device identity in the list and its detail page.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { BotIcon, LaptopIcon, PlugIcon, ServerIcon, TerminalIcon } from "@envoyos/ui/icons"
+
+/** @internal */
+export function DeviceMark({ kind }: { kind: unknown }) {
+  const Icon = kind === "worker"
+    ? ServerIcon
+    : kind === "terminal"
+    ? TerminalIcon
+    : kind === "service"
+    ? PlugIcon
+    : kind === "agent"
+    ? BotIcon
+    : LaptopIcon
+
+  return (
+    <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-hairline bg-panel text-accent shadow-sm">
+      <Icon size={21} />
+    </span>
+  )
+}

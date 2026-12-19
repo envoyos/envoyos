@@ -1,32 +1,76 @@
-import { ResourceList } from "../../../components/ResourceList.tsx"
+/**
+ * Show when the owner verified each session and when that access ends.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { ArrowUpRightIcon, ClockIcon, SessionIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
+import { Identifier } from "@envoyos/ui/identifier"
+
+import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display } from "../../../lib/records.ts"
+import { display, humanize, state } from "../../../lib/records.ts"
+import { AccessList } from "../components/AccessList.tsx"
 
-/** @stability unstable */
+/**
+ * Distinguish sessions without guessing which client signed in.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function SessionsScreen() {
-  const { rows } = useScreen()
-  if (!rows.length) return <ResourceList />
-  const now = Date.now()
-  const verified = rows.flatMap((row) => typeof row.verified === "number" ? [row.verified] : [])
-  const expiring = rows.flatMap((row) =>
-    !row.revoked && typeof row.expires === "number" && row.expires > now ? [row.expires] : []
-  )
+  const { rows, href } = useScreen()
+  const sessions = rows.map((row) => ({
+    ...row,
+    name: humanize(String(row.kind)) + " session",
+    status: state(row) || "Active"
+  }))
 
-  const readings = [
-    ["Sessions on this page", rows.length.toLocaleString()],
-    ["Last verified", display("verified", verified.length ? Math.max(...verified) : undefined)],
-    ["Expires next", display("expires", expiring.length ? Math.min(...expiring) : undefined)]
-  ]
   return (
-    <ResourceList>
-      <dl className="mx-3 mt-4 grid gap-3 rounded-lg border border-hairline bg-panel/60 p-4 @min-[720px]:mx-[22px] @min-[570px]:grid-cols-3">
-        {readings.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-xs text-fg-muted">{label}</dt>
-            <dd className="mt-1 font-medium tabular-nums">{value}</dd>
+    <AccessList
+      label="Signed-in sessions"
+      rows={sessions}
+      toolbar={
+        <a href={href("audit")} className="focus-ring inline-flex items-center gap-1 hover:text-ink">
+          Audit log <ArrowUpRightIcon size={14} />
+        </a>
+      }
+    >
+      {(row) => (
+        <article className="grid items-center gap-5 p-5 @min-[740px]:grid-cols-[1fr_1.6fr]">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-solid/10 text-accent">
+              <SessionIcon size={21} />
+            </span>
+            <div className="grid min-w-0 gap-1">
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className="font-medium text-ink">{String(row.name)}</h3>
+                <span className="text-xs">
+                  <Status row={row} />
+                </span>
+              </div>
+              {typeof row.id === "string" && (
+                <span className="min-w-0 text-fg-muted">
+                  <Identifier value={row.id} />
+                </span>
+              )}
+            </div>
           </div>
-        ))}
-      </dl>
-    </ResourceList>
+          <dl className="grid gap-4 rounded-lg bg-panel/60 p-4 @min-[460px]:grid-cols-2">
+            <div className="grid gap-1.5">
+              <dt className="flex items-center gap-1.5 text-xs text-fg-muted">
+                <ShieldCheckIcon size={15} className="text-valid-solid" />Last verified
+              </dt>
+              <dd className="tabular-nums">{display("verified", row.verified)}</dd>
+            </div>
+            <div className="grid gap-1.5">
+              <dt className="flex items-center gap-1.5 text-xs text-fg-muted">
+                <ClockIcon size={15} />Expires
+              </dt>
+              <dd className="tabular-nums">{display("expires", row.expires)}</dd>
+            </div>
+          </dl>
+        </article>
+      )}
+    </AccessList>
   )
 }

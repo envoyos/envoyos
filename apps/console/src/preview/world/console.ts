@@ -723,12 +723,29 @@ export function createWorld(scenario: string) {
       uses: 0,
       actions: ["upload"]
     }],
-    sessions: [{ name: "Owner", kind: "owner", verified: now - minute, expires: now + 86400000 }],
+    sessions: [{ id: crypto.randomUUID(), kind: "owner", verified: now - minute, expires: now + 86400000 }],
     devices: [
-      { name: "vps-primary", id: "worker-1", kind: "worker", app: "drive", lastUse: now - minute },
-      { name: "MacBook", id: "device-1", kind: "terminal", lastUse: now - minute, app: "system" }
+      {
+        name: "vps-primary",
+        id: "worker-1",
+        kind: "worker",
+        app: "drive",
+        actions: ["execute"],
+        expires: now + 30 * 86400000,
+        lastUse: now - minute
+      },
+      {
+        name: "MacBook",
+        id: "device-1",
+        kind: "terminal",
+        actions: ["inspect"],
+        expires: now + 7 * 86400000,
+        lastUse: now - 25 * minute,
+        app: "system"
+      }
     ],
     credentials: [{
+      id: crypto.randomUUID(),
       service: "Google",
       purpose: "OAuth",
       version: "2",
@@ -871,6 +888,8 @@ export function createWorld(scenario: string) {
         "audit",
         "events",
         "devices",
+        "sessions",
+        "credentials",
         "accounts",
         "uploads",
         "applications",

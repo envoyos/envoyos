@@ -16,7 +16,7 @@ export function domainPreview(apps: ReadonlyArray<Entry>): DomainPreview {
     transport: "managed",
     target: "existing"
   }
-  const labels = apps.map((app) => String(app.host).split(".")[0]!)
+  const labels = [...new Set(apps.map((app) => String(app.host).split(".")[0]!))]
 
   function snapshot(domainChange?: DomainStatus) {
     return {

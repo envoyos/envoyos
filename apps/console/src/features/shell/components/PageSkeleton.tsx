@@ -1,3 +1,8 @@
+/**
+ * Reserve space for the active page while its records load.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import type { ComponentType } from "react"
 
@@ -26,6 +31,11 @@ import {
 import type { Page } from "../model/pages.ts"
 
 const pages: Partial<Record<Page, ComponentType>> = {
+  guests: AccessSkeleton,
+  shares: AccessSkeleton,
+  devices: AccessSkeleton,
+  sessions: AccessSkeleton,
+  credentials: AccessSkeleton,
   cache: CacheSkeleton,
   search: SearchSkeleton,
   uploads: UploadsSkeleton,
@@ -101,15 +111,33 @@ function ResourceCards() {
   )
 }
 
-function RowSummary() {
+function AccessSkeleton() {
+  const { view } = useScreen()
+  const single = view.page === "sessions" || view.page === "credentials"
+
   return (
-    <div className="mx-3 mt-4 flex h-[72px] items-center justify-between rounded-lg border border-hairline px-4 @min-[720px]:mx-[22px]">
-      {["30%", "20%"].map((width) => (
-        <div className="grid gap-2" style={{ width }} key={width}>
-          <SkeletonBox width="60%" height={11} />
-          <SkeletonBox width="100%" height={13} />
-        </div>
-      ))}
+    <div
+      role="status"
+      aria-label="Loading access"
+      className="mx-auto grid max-w-[1040px] gap-4 px-3 pt-5 @min-[720px]:px-[22px]"
+    >
+      <div className="flex items-center justify-between">
+        <SkeletonBox width="35%" height={32} />
+        <SkeletonBox width={88} height={24} />
+      </div>
+      <SkeletonBox width={single ? 100 : 194} height={20} />
+      <div className="grid divide-y divide-hairline rounded-xl border border-hairline">
+        {(single ? [1] : [1, 2, 3]).map((index) => (
+          <div className="flex items-center gap-3 p-4" key={index}>
+            <SkeletonBox width={38} height={38} radius={10} />
+            <div className="mr-auto grid gap-2">
+              <SkeletonBox width={96} height={13} />
+              <SkeletonBox width={72} height={11} />
+            </div>
+            <SkeletonBox width="40%" height={single ? 74 : 24} />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -147,13 +175,13 @@ export function PageSkeleton({ detail }: { detail: boolean }) {
 
   return (
     <>
-      {["accounts", "bindings", "webhooks", "agents", "mcp", "providers", "guests"].includes(
+      {["accounts", "bindings", "webhooks", "agents", "mcp", "providers"].includes(
         page
       ) && (
         <div className="mx-3 mt-4 grid gap-2 @min-[720px]:mx-[22px]">
           <div className="flex h-6 items-center justify-between">
-            <SkeletonBox width={page === "guests" ? "78%" : "34%"} height={13} />
-            {page !== "guests" && <SkeletonBox width={105} height={24} radius={12} />}
+            <SkeletonBox width="34%" height={13} />
+            <SkeletonBox width={105} height={24} radius={12} />
           </div>
         </div>
       )}
@@ -163,9 +191,8 @@ export function PageSkeleton({ detail }: { detail: boolean }) {
           <SkeletonBox width={90} height={24} radius={12} />
         </div>
       )}
-      {page === "sessions" && <RowSummary />}
       {(page === "logs" || page === "traces" && !detail) && <SignalCharts />}
-      {["machines", "shares", "guests", "incidents", "runs"].includes(page) && <Summary compact={page === "runs"} />}
+      {["machines", "incidents", "runs"].includes(page) && <Summary compact={page === "runs"} />}
       <CollectionSkeleton />
       {page === "queues" && <WorkerPoliciesSkeleton />}
     </>

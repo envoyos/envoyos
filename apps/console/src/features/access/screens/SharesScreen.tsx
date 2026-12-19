@@ -3,11 +3,24 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Breakdown } from "../../../components/Breakdown.tsx"
+import { AppLabel } from "@envoyos/react-host/AppLabel"
+import {
+  ArrowUpRightIcon,
+  FileTextIcon,
+  FolderIcon,
+  GlobeIcon,
+  LinkIcon,
+  LockIcon,
+  UploadIcon,
+  UserRoundIcon
+} from "@envoyos/ui/icons"
+
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
-import { ResourceList } from "../../../components/ResourceList.tsx"
+import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type Entry, state } from "../../../lib/records.ts"
+import { display, type Entry, humanize, keyOf, state, title } from "../../../lib/records.ts"
+import { RowActions } from "../../intelligence/components/RowActions.tsx"
+import { AccessList } from "../components/AccessList.tsx"
 import { shareTerms } from "../model/shares.ts"
 
 function ShareReview({ row }: { row: Entry }) {
@@ -48,9 +61,7 @@ function ShareReview({ row }: { row: Entry }) {
  * @since 0.0.1
  */
 export function SharesScreen() {
-  const { rows, selected } = useScreen()
-  const statuses = rows.map(state)
-  const groups = ["Active", "Limit reached", "Unavailable", "Expired", "Revoked"]
+  const { rows, selected, href } = useScreen()
   const grants = rows.map((row) => {
     const { scope, access, recipient } = shareTerms(row)
 
@@ -59,19 +70,96 @@ export function SharesScreen() {
       scope,
       access,
       summary: recipient,
+      visits: row.limit,
       limit: String(row.uses) + " / " + (row.limit ?? "∞")
     }
   })
 
   return (
-    <ResourceList rows={grants} inspector={selected && <ShareReview row={selected} />}>
-      <Breakdown
-        label="Shares on this page"
-        groups={groups.map((name) => [name, statuses.filter((status) => status === name).length])}
-      />
-      <p className="px-3 py-2 text-xs text-fg-muted @min-[720px]:px-[22px]">
-        Only successful visits count toward the limit. Access is checked on every visit.
-      </p>
-    </ResourceList>
+    <AccessList
+      label="Shared items"
+      rows={grants}
+      group={state}
+      inspector={selected && <ShareReview row={selected} />}
+      toolbar={
+        <a className="focus-ring inline-flex items-center gap-1 hover:text-ink" href={href("guests")}>
+          Members <ArrowUpRightIcon size={14} />
+        </a>
+      }
+    >
+      {(row) => {
+        const Icon = row.resource === "drop" ? UploadIcon : row.resource === "document" ? FileTextIcon : FolderIcon
+        const Audience = row.audience === "guest"
+          ? UserRoundIcon
+          : row.audience === "public"
+          ? GlobeIcon
+          : row.passphraseRequired
+          ? LockIcon
+          : LinkIcon
+
+        return (
+          <div className="flex items-start gap-2 px-3 py-4 hover:bg-hover focus-within:bg-hover @min-[720px]:px-5">
+            <a
+              className="focus-ring grid min-w-0 flex-1 items-center gap-3 rounded-md @min-[720px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7rem_10rem]"
+              aria-label={title(row)}
+              data-record=""
+              href={href("shares", keyOf(row))}
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-field text-icon">
+                  <Icon size={18} />
+                </span>
+                <span className="grid gap-1">
+                  <span className="font-medium text-ink">{title(row)}</span>
+                  <span className="text-xs text-fg-muted">
+                    <AppLabel app={String(row.app)} />
+                  </span>
+                </span>
+              </span>
+              <span className="grid gap-1 text-xs">
+                <span className="flex items-center gap-1.5">
+                  <Audience size={14} />
+                  {row.audience === "guest" ? "Invited guest" : String(row.summary)}
+                </span>
+                <span className="text-fg-muted">{humanize(String(row.access))}</span>
+              </span>
+              <span className="grid gap-1 text-xs tabular-nums">
+                {typeof row.visits === "number" ?
+                  (
+                    <>
+                      <span>{String(row.uses)} of {row.visits} visits</span>
+                      <span aria-hidden="true" className="block h-1.5 w-24 overflow-hidden rounded-full bg-field-2">
+                        <span
+                          className={Number(row.uses) >= row.visits
+                            ? "block h-full bg-warning-solid"
+                            : "block h-full bg-accent-solid"}
+                          style={{ width: Math.min(100, Number(row.uses) / row.visits * 100) + "%" }}
+                        />
+                      </span>
+                    </>
+                  ) :
+                  (
+                    <>
+                      <span>{String(row.uses)} {row.uses === 1 ? "visit" : "visits"}</span>
+                      <span className="text-fg-muted">No visit limit</span>
+                    </>
+                  )}
+              </span>
+              <span className="grid gap-1 text-xs">
+                <Status row={row} />
+                <span className="text-fg-muted">
+                  {row.revoked
+                    ? "Revoked " + display("revoked", row.revoked)
+                    : "Ends " + display("expires", row.expires)}
+                </span>
+              </span>
+            </a>
+            <span className="mt-1.5 w-6 shrink-0">
+              <RowActions row={row} />
+            </span>
+          </div>
+        )
+      }}
+    </AccessList>
   )
 }

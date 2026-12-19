@@ -176,7 +176,6 @@
     "core/telegram/src/Telegram.ts": 1,
     "fixtures/apps/alpha/main.ts": 1,
     "fixtures/apps/beta/main.ts": 1,
-    "packages/api/src/Workspace.ts": 1,
     "packages/protocol/src/Agent.ts": 1,
     "packages/protocol/src/Branding.ts": 1,
     "packages/protocol/src/Metadata.ts": 1,

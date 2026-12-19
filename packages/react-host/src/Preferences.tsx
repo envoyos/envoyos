@@ -8,6 +8,7 @@ import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import { workspaceClient } from "@envoyos/client/Client"
 import { installation } from "@envoyos/react/Branding"
 import { PreferenceContext as Context, usePreference } from "@envoyos/react/Preferences"
+import { Conflict } from "@envoyos/sdk/Errors"
 import { Button } from "@envoyos/ui/button"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -64,7 +65,7 @@ export const preferenceRequest = Effect.fnUntraced(
       }
     }).pipe(Effect.retry({
       times: 3,
-      while: (error) => typeof error === "object" && "_tag" in error && error._tag === "Conflict"
+      while: (error) => error instanceof Conflict
     }))
   },
   Effect.provide(FetchHttpClient.layer)

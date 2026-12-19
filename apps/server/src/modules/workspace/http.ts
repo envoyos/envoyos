@@ -4,43 +4,68 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { maintenance, publicSearch, workspaceGroup } from "@envoyos/api/Workspace"
+import { CurrentActor } from "@envoyos/api/Security"
+import { maintenance, publicSearch, systemSettings, workspaceGroup, workspaceSearch } from "@envoyos/api/Workspace"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
-import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
+import { Conflict, Forbidden, FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
 import { search } from "@envoyos/search/Documents"
-import { SearchError } from "@envoyos/search/Providers"
 import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import * as Settings from "@envoyos/settings/Settings"
 import { desc } from "drizzle-orm"
 import { Effect } from "effect"
-import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpEffect, HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { context, cookie, deviceCookie, session, verifiedSession } from "../identity/BrowserSession.ts"
+import { transact } from "../../platform/http/Call.ts"
+import * as Failure from "../../platform/http/Failure.ts"
+import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
 import { infrastructure } from "./Infrastructure.ts"
-import { InstallationConflict, installationStatus, requestInstallationChange } from "./Installation.ts"
+import { installationStatus, requestInstallationChange } from "./Installation.ts"
 import { installedProviders, rebuildSources, searchGrants } from "./InstalledSearch.ts"
 import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
-import { changeCapability, changeQuota, changeSchedule, QuotaConflict, workloads } from "./Workloads.ts"
+import { changeCapability, changeQuota, changeSchedule, workloads } from "./Workloads.ts"
 
-const failure = (error: unknown) => {
-  const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
-  if (error instanceof QuotaConflict || error instanceof InstallationConflict) return reject(409, "Conflict")
-  if (error instanceof Unauthorized) return reject(401, "Unauthorized")
-  if (error instanceof Settings.SettingsError && error.reason !== "Corrupt") {
-    return error.reason === "Conflict" ? reject(409, "Conflict") : reject(400, "Invalid")
+const settingsFailure = Failure.declare(Failure.settings)
+const searchFailure = Failure.declare(Failure.search)
+
+const policy = Effect.fnUntraced(function*(call: Call, device: string, app: string) {
+  const actor = call.actor
+  if (!actor) return yield* new Unauthorized()
+
+  const enabled: Array<string> = []
+  const semanticApps: Array<string> = []
+  for (const id of app === "system" ? call.apps : [app]) {
+    if (!(yield* Settings.flag(call, id, device, "search.enabled"))) continue
+    enabled.push(id)
+    if (yield* Settings.flag(call, id, device, "search.semantic")) semanticApps.push(id)
   }
-  if (error instanceof SearchError) {
-    return ["Busy", "Incomplete", "RegistryChanged"].includes(error.reason)
-      ? reject(409, "Conflict")
-      : reject(400, "Invalid")
+
+  let grantRevision = "owner"
+  if (actor.kind === "guest") {
+    const [grant] = yield* call.tx.select({ id: invitations.id }).from(invitations).where(
+      currentGrant(app, actor.id, call.now)
+    ).orderBy(desc(invitations.expires), invitations.id).limit(1)
+    if (!grant) return yield* new Forbidden()
+    grantRevision = grant.id
   }
-  return reject(503, "Unavailable")
-}
+
+  return {
+    enabled,
+    installed: app === "system" && actor.kind === "owner" ? yield* searchGrants(call) : [],
+    semanticApps,
+    viewer: {
+      audience: actor.kind,
+      owner: actor.id,
+      environment: actor.kind === "guest" ? "demo" : "private",
+      grantRevision
+    }
+  }
+})
 
 /**
  * Recheck the search flags and session before disclosing an authorized resource.
@@ -49,102 +74,127 @@ const failure = (error: unknown) => {
  * @category operations
  * @since 0.0.1
  */
-export const searchPolicy = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, app: string) {
-  return yield* session(
-    apps,
-    app,
-    Effect.fnUntraced(function*(call, device) {
-      const actor = call.actor
-      if (!actor) return yield* denied
-      const enabled: Array<string> = []
-      const semanticApps: Array<string> = []
-      for (const id of app === "system" ? apps : [app]) {
-        if (!(yield* Settings.flag(call, id, device, "search.enabled"))) continue
-        enabled.push(id)
-        if (yield* Settings.flag(call, id, device, "search.semantic")) semanticApps.push(id)
+export const searchPolicy = (apps: ReadonlyArray<string>, app: string) =>
+  session(apps, app, (call, device) => policy(call, device, app))
+
+const find = (apps: ReadonlyArray<string>, app: string) =>
+  Effect.fnUntraced(function*({ payload, request }: {
+    readonly payload: { readonly query: string; readonly limit?: number; readonly offset?: number }
+    readonly request: HttpServerRequest.HttpServerRequest
+  }) {
+    const device = request.cookies[deviceCookie] ?? ""
+    const current = transact(apps, (call) => policy(call, device, app))
+
+    const before = yield* current
+    const installed = before.installed.length ? yield* installedProviders : []
+    const sources = providers(before.enabled).filter((provider) =>
+      before.viewer.audience === "guest"
+        ? provider.kind === "demo"
+        : provider.kind !== "demo" && provider.kind !== "public-file"
+    )
+    const results = yield* search([...sources, ...installed], before.viewer, payload.query, {
+      ...payload,
+      semanticApps: [...before.semanticApps, ...installed.map((source) => source.app)]
+    })
+
+    // A grant or flag that changed during the search could disclose a record the caller no longer sees.
+    const after = yield* current
+    if (JSON.stringify(before) !== JSON.stringify(after)) return yield* new Conflict()
+
+    const proxy = app !== "system" && !request.headers.host.startsWith("api.")
+    if (!proxy) return results
+
+    return {
+      ...results,
+      items: results.items.map((item) => ({ ...item, link: "/api" + item.link.slice(app.length + 1) }))
+    }
+  }, searchFailure)
+
+const settings = (apps: ReadonlyArray<string>, app: string) => {
+  const change = Effect.fnUntraced(
+    function*<A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>, mutation = false) {
+      const request = yield* HttpServerRequest.HttpServerRequest
+      const saved = request.cookies[deviceCookie]
+      const device = saved ?? opaqueToken()
+      const result = yield* transact(apps, (call) => work(call, device))
+
+      if (mutation) yield* Settings.invalidate(app)
+      if (!saved) {
+        yield* HttpEffect.appendPreResponseHandler((_, response) =>
+          Effect.succeed(cookie(deviceCookie, device, "365 days")(response))
+        )
       }
 
-      let grantRevision = "owner"
-      if (actor.kind === "guest") {
-        const [grant] = yield* call.tx.select({ id: invitations.id }).from(invitations).where(
-          currentGrant(app, actor.id, call.now)
-        ).orderBy(desc(invitations.expires), invitations.id).limit(1)
-        if (!grant) return yield* denied
-        grantRevision = grant.id
-      }
-      return {
-        enabled,
-        installed: app === "system" && actor.kind === "owner" ? yield* searchGrants(call) : [],
-        semanticApps,
-        viewer: {
-          audience: actor.kind,
-          owner: actor.id,
-          environment: actor.kind === "guest" ? "demo" : "private",
-          grantRevision
-        }
-      }
-    })
+      return result
+    },
+    settingsFailure
   )
-})
+
+  return {
+    read: ({ params }: { readonly params: { readonly key: string } }) =>
+      change((call, device) => Settings.read(call, app, device, params.key)),
+    write: ({ params, payload }: {
+      readonly params: { readonly key: string }
+      readonly payload: Parameters<typeof Settings.write>[4]
+    }) => change((call, device) => Settings.write(call, app, device, params.key, payload), true),
+    reset: ({ params, payload }: {
+      readonly params: { readonly key: string }
+      readonly payload: Parameters<typeof Settings.reset>[4]
+    }) => change((call, device) => Settings.reset(call, app, device, params.key, payload), true)
+  }
+}
 
 /**
- * Builds scoped settings and search routes for one app or the system.
+ * Builds the settings and search routes of one application.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const workspace = (apps: ReadonlyArray<string>, app: string) => {
-  const id = "workspace:" + app
-  const group = workspaceGroup(id).prefix(`/${app}`)
-
-  const setting = Effect.fnUntraced(
-    function*<A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>, mutation = false) {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const device = request.cookies[deviceCookie] ?? opaqueToken()
-      // Settings permits only the actor's own ui.home key for a guest. Other system routes remain owner-only.
-      const result = app === "system" ?
-        yield* (yield* Database).transaction((tx) => Effect.gen(function*() {
-          const call = yield* context(tx, request, apps)
-          const { actor } = yield* verifiedSession(call, request, app)
-          return yield* work({ ...call, actor }, device)
-        })) :
-        yield* session(apps, app, (call) => work(call, device))
-      if (mutation) yield* Settings.invalidate(app)
-      const response = HttpServerResponse.jsonUnsafe(result)
-      return request.cookies[deviceCookie] ? response : response.pipe(cookie(deviceCookie, device, "365 days"))
-    },
-    Effect.catch(failure)
+  const group = workspaceGroup(app).prefix(`/${app}`)
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(group),
+    `workspace:${app}`,
+    (handlers) => handlers.handleAll({ ...settings(apps, app), find: find(apps, app) })
   )
 
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (h) => h.handleAll({
-    read: ({ params }) => setting((call, device) => Settings.read(call, app, device, params.key)),
-    write: ({ params, payload }) =>
-      setting((call, device) => Settings.write(call, app, device, params.key, payload), true),
-    reset: ({ params, payload }) =>
-      setting((call, device) => Settings.reset(call, app, device, params.key, payload), true),
-    find: Effect.fnUntraced(function*({ payload, request }) {
-      const before = yield* searchPolicy(apps, app)
-      const installed = before.installed.length ? yield* installedProviders : []
+  return { group, layer }
+}
 
-      const sources = providers(before.enabled).filter((p) =>
-        before.viewer.audience === "guest" ? p.kind === "demo" : p.kind !== "demo" && p.kind !== "public-file"
-      )
-      const results = yield* search([...sources, ...installed], before.viewer, payload.query, {
-        ...payload,
-        semanticApps: [...before.semanticApps, ...installed.map((source) => source.app)]
-      })
-      const after = yield* searchPolicy(apps, app)
-      if (JSON.stringify(before) !== JSON.stringify(after)) return yield* denied
+/**
+ * Builds the system settings routes.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const systemWorkspace = (apps: ReadonlyArray<string>) => {
+  const group = systemSettings.prefix("/system")
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(group),
+    "workspace:system",
+    (handlers) => handlers.handleAll(settings(apps, "system"))
+  )
 
-      const proxy = app !== "system" && !request.headers.host.startsWith("api.")
-      if (!proxy) return results
-      return {
-        ...results,
-        items: results.items.map((item) => ({ ...item, link: "/api" + item.link.slice(app.length + 1) }))
-      }
-    }, Effect.catch(failure))
-  }))
+  return { group, layer }
+}
+
+/**
+ * Builds the owner's search across applications.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const ownerSearch = (apps: ReadonlyArray<string>) => {
+  const group = workspaceSearch.prefix("/system")
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(group),
+    "workspaceSearch",
+    (handlers) => handlers.handle("find", find(apps, "system"))
+  )
+
   return { group, layer }
 }
 
@@ -156,44 +206,44 @@ export const workspace = (apps: ReadonlyArray<string>, app: string) => {
  * @since 0.0.1
  */
 export const operations = (apps: ReadonlyArray<string>) => {
-  const owner = <A, E, R>(work: Effect.Effect<A, E, R>) =>
-    session(apps, "system", () => Effect.void).pipe(Effect.andThen(work), Effect.catch(failure))
+  const owner = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) => transact(apps, work)
+  const declared = Failure.declare((error) => Failure.settings(error) ?? Failure.search(error))
+
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(maintenance),
     "workspaceMaintenance",
-    (h) => h.handleAll({
-      installation: () => owner(installationStatus),
-      requestChange: Effect.fnUntraced(
-        function*({ payload }) {
-          const fresh = yield* session(apps, "system", (call) => Effect.succeed(call.actor?.fresh === true))
+    (handlers) =>
+      handlers.handleAll({
+        installation: () => installationStatus.pipe(declared),
+        requestChange: Effect.fnUntraced(
+          function*({ payload }) {
+            const { fresh } = yield* CurrentActor
 
-          // Check and cancel never move the running release, so a stolen session gains nothing from them.
-          if (!fresh && payload.action !== "check" && payload.action !== "cancel") {
-            return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
-          }
+            // Check and cancel never move the running release, so a stolen session gains nothing from them.
+            if (!fresh && payload.action !== "check" && payload.action !== "cancel") {
+              return yield* new FreshSignInRequired()
+            }
 
-          return yield* requestInstallationChange(payload)
-        },
-        Effect.catch(failure)
-      ),
-      infrastructure: () => owner(infrastructure),
-      workloads: () => session(apps, "system", (call) => workloads(call)).pipe(Effect.catch(failure)),
-      capability: ({ payload }) =>
-        session(apps, "system", (call) => changeCapability(call, payload)).pipe(Effect.catch(failure)),
-      schedule: ({ payload }) =>
-        session(apps, "system", (call) => changeSchedule(call, payload)).pipe(Effect.catch(failure)),
-      quota: ({ payload }) => session(apps, "system", (call) => changeQuota(call, payload)).pipe(Effect.catch(failure)),
-      cache: () => owner(Effect.flatMap(ReadCache, (c) => c.stats)),
-      status: () => owner(diagnostics()),
-      rebuild: ({ payload }) =>
-        owner(
-          rebuildSources(apps).pipe(
-            Effect.flatMap((sources) => rebuild(sources, payload.model, payload.batch, payload.steps, payload.restart))
-          )
+            return yield* requestInstallationChange(payload)
+          },
+          declared
         ),
-      activate: ({ payload }) => owner(activate(payload.model))
-    })
+        infrastructure: () => infrastructure.pipe(declared),
+        workloads: () => owner((call) => workloads(call)).pipe(declared),
+        capability: ({ payload }) => owner((call) => changeCapability(call, payload)).pipe(declared),
+        schedule: ({ payload }) => owner((call) => changeSchedule(call, payload)).pipe(declared),
+        quota: ({ payload }) => owner((call) => changeQuota(call, payload)).pipe(declared),
+        cache: () => Effect.flatMap(ReadCache, (cache) => cache.stats).pipe(declared),
+        status: () => diagnostics().pipe(declared),
+        rebuild: ({ payload }) =>
+          rebuildSources(apps).pipe(
+            Effect.flatMap((sources) => rebuild(sources, payload.model, payload.batch, payload.steps, payload.restart)),
+            declared
+          ),
+        activate: ({ payload }) => activate(payload.model).pipe(declared)
+      })
   )
+
   return { group: maintenance, layer }
 }
 
@@ -208,29 +258,37 @@ export const directory = (apps: ReadonlyArray<string>) => {
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(publicSearch),
     "publicSearch",
-    (h) =>
-      h.handle(
+    (handlers) =>
+      handlers.handle(
         "published",
         Effect.fnUntraced(function*({ payload, request }) {
           const db = yield* Database
-          const allowed = db.transaction((tx) => Effect.gen(function*() {
-            const call = yield* context(tx, request, apps)
-            return yield* Effect.filter(apps, (app) => Settings.publicSearchEnabled(call, app))
-          }))
+          const allowed = db.transaction((tx) =>
+            Effect.gen(function*() {
+              const call = yield* context(tx, request, apps)
+
+              return yield* Effect.filter(apps, (app) => Settings.publicSearchEnabled(call, app))
+            })
+          )
 
           const enabled = yield* allowed
           if (!enabled.length) return { items: [], count: 0 }
+
           const result = yield* search(
             enabled.map(publicFiles),
             { owner: "public", audience: "public", environment: "public", grantRevision: "published" },
             payload.query,
             { ...payload, semantic: false }
           )
+
+          // An application that turned public search off during the query discloses nothing.
           const current = yield* allowed
-          if (result.items.some((item) => !current.includes(item.app))) return yield* denied
+          if (result.items.some((item) => !current.includes(item.app))) return yield* new Conflict()
+
           return { ...result, items: result.items.map((item) => ({ ...item, link: "/#" + item.id })) }
-        }, Effect.catch(failure))
+        }, searchFailure)
       )
   )
+
   return { group: publicSearch, layer }
 }

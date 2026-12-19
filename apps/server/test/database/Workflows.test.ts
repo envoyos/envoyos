@@ -78,7 +78,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         const write = charge(db, item, { bytes: 50 }, Effect.void)
 
         yield* write
-        yield* toggle(true, false).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* toggle(true, false).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
         assert.strictEqual(
           yield* Effect.flip(charge(db, item, { bytes: 1 }, Effect.fail("interrupted"))),
           "interrupted"
@@ -116,7 +116,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
           )
         )
         const inspect = db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
-        yield* pause(true, false).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* pause(true, false).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
 
         yield* pause(true)
         yield* scheduled(app, name, Effect.die("paused schedule executed"))

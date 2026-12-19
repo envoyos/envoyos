@@ -11,6 +11,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { randomUUID } from "node:crypto"
 
 import { operations } from "../../src/modules/workspace/http.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 export const exerciseReleaseFreshness = Effect.gen(function*() {
@@ -37,7 +38,10 @@ export const exerciseReleaseFreshness = Effect.gen(function*() {
 
   const { group, layer: routes } = operations([])
   const server = HttpRouter.serve(
-    HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(Layer.provide(routes)),
+    HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(
+      Layer.provide(routes),
+      Layer.provide([ownerSession([]), freshSignIn])
+    ),
     { disableListenLog: true, disableLogger: true }
   ).pipe(
     Layer.provideMerge(NodeHttpServer.layerTest),

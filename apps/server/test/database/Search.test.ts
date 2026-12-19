@@ -1,7 +1,10 @@
-import { NodeServices } from "@effect/platform-node"
+import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { families, sessions } from "@envoyos/identity/Schema"
+import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { search, upsert } from "@envoyos/search/Documents"
 import { externalStatus, pendingBatch, pendingRemoval } from "@envoyos/search/External"
 import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
@@ -9,10 +12,14 @@ import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import { documents } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq, sql } from "drizzle-orm"
-import { ConfigProvider, Effect, Layer } from "effect"
+import { Clock, ConfigProvider, Effect, Layer } from "effect"
+import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
+import { operations } from "../../src/modules/workspace/http.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const viewer: Viewer = { owner: "owner", audience: "owner", environment: "test", grantRevision: "1" }
@@ -120,6 +127,48 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         stale.splice(0, 44)
         assert.strictEqual((yield* search([source], viewer, "Archived", { limit: 1 })).items[0]?.id, "144")
       }).pipe(Effect.provide([runtime, local]))
+    }))
+
+  it.effect("answers a repair for a model the registry does not know with Invalid", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const routes = operations([])
+      const server = HttpRouter.serve(
+        HttpApiBuilder.layer(HttpApi.make("workspace").add(routes.group)).pipe(
+          Layer.provide(routes.layer),
+          Layer.provide([ownerSession([]), freshSignIn])
+        ),
+        { disableListenLog: true, disableLogger: true }
+      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(Layer.merge(runtime, local)))
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* HttpClient.HttpClient
+        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+        const now = yield* Clock.currentTimeMillis
+        const token = randomUUID()
+        const [family] = yield* db.insert(families).values({
+          subject: randomUUID(),
+          digest: randomUUID(),
+          kind: "owner",
+          verified: now,
+          expires: now + 600000
+        }).returning()
+        yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
+
+        const response = yield* client.execute(
+          HttpClientRequest.post("/system/search/rebuild", {
+            headers: {
+              cookie: appCookie("system") + "=" + token,
+              origin: "https://console.example.test",
+              "x-csrf": proof(token, "system")
+            }
+          }).pipe(HttpClientRequest.bodyJsonUnsafe({ model: "unknown-model" }))
+        )
+
+        assert.strictEqual(response.status, 400)
+        assert.deepStrictEqual(yield* response.json, { _tag: "Invalid" })
+      }).pipe(Effect.provide(server))
     }))
 
   it.effect("checks each grant on cache hits and keeps deleted IDs isolated by app", () => Effect.gen(function*() {

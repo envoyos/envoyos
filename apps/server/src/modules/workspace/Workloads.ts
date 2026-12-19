@@ -5,7 +5,8 @@
  * @since 0.0.1
  */
 import { attempts, blockedCapabilities, pausedSchedules } from "@envoyos/database/schema/Workloads"
-import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
+import { Forbidden, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { documents } from "@envoyos/search/Schema"
 import { inventory, lockQuota, usage } from "@envoyos/storage/uploads/Quota"
 import { quotas } from "@envoyos/storage/uploads/Schema"
@@ -26,7 +27,7 @@ export class QuotaConflict extends Schema.TaggedError<QuotaConflict>()("QuotaCon
 /** @internal */
 export const workloads = Effect.fnUntraced(
   function*({ actor, apps, now, tx }: Call, modules: ReadonlyArray<ScheduleSource> = []) {
-    if (actor?.kind !== "owner") return yield* denied
+    if (actor?.kind !== "owner") return yield* new Forbidden()
 
     const storage = yield* inventory(tx, apps, actor.id)
     const blocked = yield* tx.select().from(blockedCapabilities).where(inArray(blockedCapabilities.app, apps))
@@ -74,7 +75,9 @@ export const changeQuota = Effect.fnUntraced(function*(
   { app, limit, previous }: { app: string; limit: number; previous: number }
 ) {
   const { actor, tx } = call
-  if (actor?.kind !== "owner" || !actor.fresh || !call.apps.includes(app)) return yield* denied
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
+  if (!call.apps.includes(app)) return yield* new Missing()
 
   const current = yield* lockQuota(tx, app, actor.id)
   if (previous !== current) return yield* new QuotaConflict()
@@ -94,10 +97,12 @@ export const changeSchedule = Effect.fnUntraced(function*(
 ) {
   const { actor, tx } = call
   const { app, name, paused } = input
-  if (actor?.kind !== "owner" || !actor.fresh || !call.apps.includes(app)) return yield* denied
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
+  if (!call.apps.includes(app)) return yield* new Missing()
 
   const entry = modules.find((item) => item.id === app)
-  if (!entry?.scheduler?.schedules.some((item) => item.name === name)) return yield* denied
+  if (!entry?.scheduler?.schedules.some((item) => item.name === name)) return yield* new Missing()
 
   if (paused) yield* tx.insert(pausedSchedules).values({ app, name }).onConflictDoNothing()
   else yield* tx.delete(pausedSchedules).where(and(eq(pausedSchedules.app, app), eq(pausedSchedules.name, name)))
@@ -112,7 +117,9 @@ export const changeCapability = Effect.fnUntraced(function*(
 ) {
   const { actor, tx } = call
   const { app, capability, blocked } = input
-  if (actor?.kind !== "owner" || !actor.fresh || !call.apps.includes(app)) return yield* denied
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
+  if (!call.apps.includes(app)) return yield* new Missing()
 
   if (capability === "storage") yield* lockQuota(tx, app, actor.id)
   const changed = blocked

@@ -40,7 +40,7 @@ import { management, runRoutes, submissionRoutes } from "../modules/workflows/Ht
 import { workerRoutes } from "../modules/workflows/Installed.ts"
 import { machineRoutes, machineWorkerRoutes } from "../modules/workflows/Machines.ts"
 import { schedules } from "../modules/workflows/Schedules.ts"
-import { directory, operations, workspace } from "../modules/workspace/http.ts"
+import { directory, operations, ownerSearch, systemWorkspace, workspace } from "../modules/workspace/http.ts"
 import * as Security from "../platform/http/Security.ts"
 
 /**
@@ -92,7 +92,9 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     schedules(ids),
     operations(ids),
     directory(ids),
-    ...[...ids, "system"].map((app) => workspace(ids, app)),
+    systemWorkspace(ids),
+    ownerSearch(ids),
+    ...ids.map((app) => workspace(ids, app)),
     shareTransfers(ids),
     ...ids.map((id) => transfers(ids, id)),
     ...ids.map(library)

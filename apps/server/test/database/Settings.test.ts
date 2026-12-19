@@ -90,9 +90,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         )
         assert.deepStrictEqual((yield* get(guest, "system", "ui.home")).value, layout)
         assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, home)
-        assert.strictEqual((yield* Effect.flip(get(guest, "system", "ui.console")))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(get(guest, "system", "ui.console")))._tag, "Forbidden")
         yield* db.update(guests).set({ disabled: true }).where(eq(guests.id, guest.id))
-        assert.strictEqual((yield* Effect.flip(get(guest, "system", "ui.home")))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(get(guest, "system", "ui.home")))._tag, "Forbidden")
         assert.deepStrictEqual((yield* get(user, "system", "ui.console")).value, value)
       }).pipe(Effect.provide([runtime, local]))
     }))
@@ -157,7 +157,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
           )
 
         assert.isFalse(yield* evaluate(actor))
-        assert.strictEqual((yield* Effect.flip(set("owner", true)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(set("owner", true)))._tag, "Forbidden")
         assert.strictEqual((yield* Effect.flip(set("device", true)))._tag, "SettingsError")
         assert.strictEqual((yield* Effect.flip(set("application", "true")))._tag, "SettingsError")
         const attempts = yield* Effect.forEach([true, false], (value) =>
@@ -168,7 +168,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         const winner = attempts.find((attempt) => typeof attempt !== "string")
         assert.isDefined(winner)
         assert.strictEqual(yield* evaluate(actor), winner.value)
-        assert.strictEqual((yield* Effect.flip(evaluate(guest)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(evaluate(guest)))._tag, "Forbidden")
         assert.lengthOf(yield* db.select().from(events).where(eq(events.actor, actor.id)), 1)
 
         yield* db.update(overrides).set({ value: "false" }).where(eq(overrides.owner, actor.id))
@@ -201,11 +201,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         const get = db.transaction((tx) => read(call(tx, actor), "alpha", "phone", "integration.credential"))
 
         assert.strictEqual((yield* Effect.flip(set("alpha", "raw key")))._tag, "SettingsError")
-        assert.strictEqual((yield* Effect.flip(set("beta", id)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(set("beta", id)))._tag, "Missing")
         yield* set("alpha", id)
         assert.strictEqual((yield* get).value, id)
         yield* db.update(vault).set({ suspended: true }).where(eq(vault.id, id))
-        assert.strictEqual((yield* Effect.flip(get))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(get))._tag, "Missing")
       }).pipe(Effect.provide([runtime, local]))
     }))
 })

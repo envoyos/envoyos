@@ -9,9 +9,10 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { publish } from "@envoyos/events/Outbox"
 import { demoAllowed, guestActive } from "@envoyos/identity/access/Invitations"
-import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
+import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, isNull, or } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -41,11 +42,9 @@ interface Subject {
 const subject = Effect.fnUntraced(function*(call: Call, app: string, device: string, key: string, evaluation = false) {
   const actor = call.actor
   const personalHome = app === "system" && key === "ui.home"
-  if (
-    !actor || (actor.kind === "guest" && !evaluation && !personalHome) || (app !== "system" && !call.apps.includes(app))
-  ) {
-    return yield* denied
-  }
+  if (!actor) return yield* new Unauthorized()
+  if (app !== "system" && !call.apps.includes(app)) return yield* new Missing()
+  if (actor.kind === "guest" && !evaluation && !personalHome) return yield* new Forbidden()
 
   const definition = definitions.get(key) ?? preferenceDefinition(app, key)
   if (!definition || (definition.application !== "system" && definition.application !== app)) {
@@ -55,12 +54,12 @@ const subject = Effect.fnUntraced(function*(call: Call, app: string, device: str
 
   if (actor.kind === "guest") {
     if (personalHome) {
-      if (!(yield* guestActive(call, actor.id))) return yield* denied
+      if (!(yield* guestActive(call, actor.id))) return yield* new Forbidden()
       return { id: actor.id, app, device, definition }
     }
-    if (definition.kind !== "flag" || !(yield* demoAllowed(call, actor.id, app))) return yield* denied
+    if (definition.kind !== "flag" || !(yield* demoAllowed(call, actor.id, app))) return yield* new Forbidden()
     const [account] = yield* call.tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
-    if (!account) return yield* denied
+    if (!account) return yield* new Missing()
     return { id: account.id, app, device, definition }
   }
   return { id: actor.id, app, device, definition }
@@ -86,7 +85,8 @@ const reference = Effect.fnUntraced(function*(call: Call, subject: Subject, valu
     eq(vault.purpose, "integration"),
     eq(vault.suspended, false)
   )).for("share")
-  if (!row) return yield* denied
+  // A suspended or foreign credential is one the caller cannot use, so it answers like an absent one.
+  if (!row) return yield* new Missing()
 })
 
 const head = ({ id, definition }: Subject) => and(eq(revisions.owner, id), eq(revisions.key, definition.key))
@@ -212,7 +212,7 @@ const mutate = Effect.fnUntraced(
     if (
       !Schema.is(scopes)(scope) || !definition.scopes.includes(scope) || !Number.isSafeInteger(revision) || revision < 0
     ) return yield* new SettingsError({ reason: "Invalid" })
-    if ((app === "system") !== (scope === "owner")) return yield* denied
+    if ((app === "system") !== (scope === "owner")) return yield* new Forbidden()
     if (scope === "device" && !device) return yield* new SettingsError({ reason: "Invalid" })
 
     const setting = { owner: id, key, scope, target: target(user, scope) }

@@ -514,7 +514,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
             changeQuota({ ...operator, tx, actor: { ...operator.actor, fresh } }, { app, previous, limit })
           )
         yield* resize(1, body.length).pipe(expectFailure({ _tag: "QuotaConflict" }))
-        yield* resize(20, body.length, false).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* resize(20, body.length, false).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
         assert.strictEqual((yield* resize(10, body.length)).limit, 10)
         yield* resize(20, body.length).pipe(expectFailure({ _tag: "QuotaConflict" }))
         assert.strictEqual((yield* inspect)[0].storage.limit, 10)

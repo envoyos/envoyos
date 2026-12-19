@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { DateTime, Option, Schema } from "effect"
 import { Buffer } from "node:buffer"
 
@@ -37,8 +38,8 @@ export interface Definition {
   readonly application: string
   readonly version: number
   readonly scopes: ReadonlyArray<Scope>
-  readonly schema: Schema.Codec<unknown>
-  readonly fallback: unknown
+  readonly schema: Schema.Codec<Schema.Json, unknown>
+  readonly fallback: Schema.Json
   readonly kind: "preference" | "flag" | "credential"
 }
 
@@ -141,7 +142,7 @@ export const definitions = register([
     kind: "credential",
     application: "system",
     version: 1,
-    schema: Schema.NullOr(Schema.String.check(Schema.isUUID())),
+    schema: Schema.NullOr(Uuid),
     scopes: ["application"],
     fallback: null
   }

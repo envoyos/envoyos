@@ -32,10 +32,10 @@ export const makeClient = (baseUrl: string | URL) =>
  * @since 0.0.1
  */
 export const workspaceClient = (baseUrl: string | URL, csrf?: string) =>
-  HttpApiClient.make(HttpApi.make("workspace").add(workspaceGroup("workspace")), {
+  HttpApiClient.fromGroup(workspaceGroup("workspace"), {
     baseUrl,
     transformClient: csrf ? authenticated(csrf) : credentials
-  }).pipe(Effect.map(({ workspace }) => workspace))
+  })
 
 /**
  * Send browser credentials and the current grant proof to a trusted API origin.

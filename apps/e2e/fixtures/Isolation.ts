@@ -7,6 +7,7 @@
 import { type BrowserContext, type Page, type Request, test as base } from "@playwright/test"
 
 import { origins } from "./Origins.ts"
+import { policyTest } from "./Policy.ts"
 
 // Resource types a browser loads to render a page. Every other type, such as fetch, xhr, eventsource, ping
 // (sendBeacon) or websocket, is a call the page makes on purpose and is live whatever its origin.
@@ -142,13 +143,13 @@ export function recordLiveRequests(
 /**
  * Playwright `test` for preview screens. It blocks service workers, records every page in the test's context and
  * fails after the body if a live request or WebSocket was recorded. Use `liveRequests.allow` for a fixture origin
- * the test needs, with the reason.
+ * the test needs, with the reason. It also fails on Content-Security-Policy violations, as `policyTest` does.
  *
  * @stability unstable
  * @category tests
  * @since 0.0.1
  */
-export const previewTest = base.extend<{ liveRequests: LiveRequests }>({
+export const previewTest = policyTest.extend<{ liveRequests: LiveRequests }>({
   serviceWorkers: "block",
   liveRequests: [async ({ context }, use, testInfo) => {
     const recorder = recordLiveRequests(context)

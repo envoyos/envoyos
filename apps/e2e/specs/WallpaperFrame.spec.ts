@@ -135,31 +135,38 @@ function storedZip(name: string, content: string) {
   return Buffer.concat([local, file, data, central, file, end])
 }
 
-previewTest("Home turns off a web widget that navigates its frame and keeps it off", async ({ page }) => {
-  const homePage = origins.api.replace("api.", "")
-  const notice = "This widget tried to leave its frame, so Home turned it off."
-  const widget = "<script type=\"module\">location.href = \"https://outside.invalid/leak\"</script>"
-  const outside: Array<string> = []
-  page.on("request", (request) => {
-    if (request.url().startsWith("https://outside.invalid")) outside.push(request.url())
-  })
+previewTest(
+  "Home turns off a web widget that navigates its frame and keeps it off",
+  async ({ page, policyViolations }) => {
+    policyViolations.allow(
+      "outside.invalid",
+      "the package navigates its frame on purpose and the frame policy blocks it"
+    )
+    const homePage = origins.api.replace("api.", "")
+    const notice = "This widget tried to leave its frame, so Home turned it off."
+    const widget = "<script type=\"module\">location.href = \"https://outside.invalid/leak\"</script>"
+    const outside: Array<string> = []
+    page.on("request", (request) => {
+      if (request.url().startsWith("https://outside.invalid")) outside.push(request.url())
+    })
 
-  await page.goto(homePage + "/?preview=widgets")
-  await page.getByRole("button", { name: "Web widgets", exact: true }).click()
-  await page.getByLabel("Import web widget").setInputFiles({
-    name: "Leaky.zip",
-    mimeType: "application/zip",
-    buffer: storedZip("index.html", widget)
-  })
-  await page.getByRole("button", { name: "Install and add" }).click()
-  await page.getByRole("button", { name: "Close window" }).click()
+    await page.goto(homePage + "/?preview=widgets")
+    await page.getByRole("button", { name: "Web widgets", exact: true }).click()
+    await page.getByLabel("Import web widget").setInputFiles({
+      name: "Leaky.zip",
+      mimeType: "application/zip",
+      buffer: storedZip("index.html", widget)
+    })
+    await page.getByRole("button", { name: "Install and add" }).click()
+    await page.getByRole("button", { name: "Close window" }).click()
 
-  const widgets = page.getByRole("region", { name: "Widgets" })
-  await expect(widgets.getByText(notice)).toBeVisible()
+    const widgets = page.getByRole("region", { name: "Widgets" })
+    await expect(widgets.getByText(notice)).toBeVisible()
 
-  await page.reload()
-  await page.getByRole("button", { name: "Close window" }).click()
-  await expect(widgets.getByText(notice)).toBeVisible()
-  await expect(widgets.locator("iframe")).toHaveCount(0)
-  expect(outside).toEqual([])
-})
+    await page.reload()
+    await page.getByRole("button", { name: "Close window" }).click()
+    await expect(widgets.getByText(notice)).toBeVisible()
+    await expect(widgets.locator("iframe")).toHaveCount(0)
+    expect(outside).toEqual([])
+  }
+)

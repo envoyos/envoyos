@@ -10,7 +10,8 @@ import { origins } from "../fixtures/Origins.ts"
 
 const consoleOrigin = origins.api.replace("api.", "console.")
 
-test.use({ serviceWorkers: "block" })
+// Console's policy refuses the WebSocket probe. This spec checks the recorder, so it bypasses the page policy.
+test.use({ serviceWorkers: "block", bypassCSP: true })
 
 test("the live request recorder sees fetch, EventSource, beacons, XHR and WebSockets but not page assets", async ({ context, page }) => {
   // Keep the probes off the live stack. Answered requests still reach the recorder.

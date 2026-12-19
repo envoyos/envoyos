@@ -7,6 +7,7 @@ import * as PgClient from "@effect/sql-pg/PgClient"
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Uuid } from "@envoyos/sdk/Identifiers"
+import { protocol } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { type Assignment, Batch, Command, type Lease, leaseMs } from "@envoyos/sdk/Jobs"
 import { Receipt } from "@envoyos/sdk/Notifications"
@@ -135,6 +136,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
   const request = Effect.fnUntraced(
     function*(operation: typeof Command.Type["operation"]) {
       const response = yield* post("worker", {
+        protocol,
         installation,
         application: manifest.id,
         release: manifest.version,

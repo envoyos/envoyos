@@ -105,6 +105,7 @@ const exercise = Effect.fnUntraced(function*(account: string) {
     const now = yield* Clock.currentTimeMillis
     return yield* db.transaction((tx) =>
       exchange({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] }, secret, {
+        protocol: 1,
         installation: app,
         worker,
         release: "1.0.0",
@@ -203,7 +204,14 @@ const exercise = Effect.fnUntraced(function*(account: string) {
         new Request("https://api.example.org/installed/worker", {
           method: "POST",
           headers: { host: "api.example.org", authorization: "Bearer " + token, "content-type": "application/json" },
-          body: JSON.stringify({ installation: app, worker, release: "1.0.0", application: "notes", operation })
+          body: JSON.stringify({
+            protocol: 1,
+            installation: app,
+            worker,
+            release: "1.0.0",
+            application: "notes",
+            operation
+          })
         }),
         context
       )

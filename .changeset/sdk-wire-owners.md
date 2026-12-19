@@ -1,6 +1,7 @@
 ---
 "@envoyos/sdk": minor
 "@envoyos/runtime": minor
+"@envoyos/testing": minor
 ---
 
 Own each app-facing wire schema once in the SDK. These changes break SDK callers:
@@ -17,3 +18,5 @@ Own each app-facing wire schema once in the SDK. These changes break SDK callers
 - `Jobs.Assignment` no longer carries `installationRevision`, `restoreGeneration`, `operationKey` or `inputDigest`. `Batch` carries `Lease` values, which add the installation revision and restore generation. Worker handlers receive only the `Assignment`. `Result.status` uses the new `JobStatus` literals.
 - `Sharing.Link.id` is a `ShareId`.
 - `Branding` fields are exact optional: omit a field instead of setting it to `undefined`.
+- `Installation.Exchange` and `Jobs.Command` carry `protocol: 1`. `Reply` adds `Unsupported`, which the host sends for another protocol version. New `Installation.protocol`, `Protocol` and `Unsupported`.
+- The `effect` peer range of `@envoyos/sdk` and `@envoyos/testing` is now `>=4.2.1 <4.3.0`.

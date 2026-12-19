@@ -33,6 +33,14 @@ These contracts are experimental. The workspace tests local archives before publ
 
 Use `@envoyos/sdk/Sync` for cursors, mutations, tombstones and conflicts. `@envoyos/sdk/Portability` defines the versioned archive, checksummed objects and import report. Use immutable resource references for relationships. A reference conveys identity only. Apps must independently authorize each operation.
 
+## Compatibility
+
+The SDK needs `effect` `>=4.2.1 <4.3.0`. Effect minor releases can change `Schema` and `Context` identities, so the range allows patch releases only. `pnpm test:consumer` installs the packed SDK against the tested patches.
+
+Every installed exchange and worker command carries `protocol: 1`, the `Installation.protocol` constant. The host reads `protocol` first and answers `Unsupported` with the versions it supports for any other value. A new capability, a removed field or a changed meaning bumps `protocol`. So does any change that an SDK built against the previous version could not decode.
+
+A change that rejects input the SDK accepted before, removes an export or changes a service signature is breaking. EnvoyOS is in beta: a beta release may break the SDK, and the changelog lists each break.
+
 ## Signed profiles
 
 Choose an explicit profile for new releases independently of styling. Older releases without one require an API and always run as servers. The manifest and release bind the profile to the image digest.

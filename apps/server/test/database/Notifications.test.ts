@@ -520,6 +520,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
               { tx, actor: undefined, origin, traceId: randomUUID(), now: 0, apps: [] },
               token,
               {
+                protocol: 1,
                 installation: app.id,
                 worker,
                 release: "1.0.0",

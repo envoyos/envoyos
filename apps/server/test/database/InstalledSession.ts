@@ -53,7 +53,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     Effect.promise(() => api.handler(new Request(binding.issuer + "/installed/session", {
       method: "POST",
       headers: { host, authorization: "Bearer " + secret, "content-type": "application/json", ...headers },
-      body: JSON.stringify({ ...binding, ...input })
+      body: JSON.stringify({ ...binding, protocol: 1, ...input })
     })))
   const post = Effect.fnUntraced(function*(input: object) {
     const response = yield* send(input)

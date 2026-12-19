@@ -5,6 +5,7 @@
  */
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Uuid } from "@envoyos/sdk/Identifiers"
+import { protocol } from "@envoyos/sdk/Installation"
 import { Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -31,6 +32,7 @@ export const sender = Effect.fn("Outbox.sender")(function*(manifest: Manifest) {
     function*(intent: Intent) {
       if (intent.installation !== installation) return yield* new OutboxError({ reason: "Denied" })
       const response = yield* post("worker", {
+        protocol,
         installation,
         worker,
         application: manifest.id,

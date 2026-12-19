@@ -19,6 +19,33 @@ const binding = {
 }
 
 /**
+ * The installed protocol version this SDK speaks on the exchange and worker wires. A host reads `protocol` before
+ * the rest of a request and answers `Unsupported` for any other version.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const protocol = 1 as const
+
+/**
+ * The protocol field every exchange and worker command carries.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Protocol = Schema.Struct({ protocol: Schema.Literal(protocol) })
+
+/**
+ * The host does not speak the request's protocol version. `supported` lists the versions it does.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Unsupported = Schema.TaggedStruct("Unsupported", { supported: Schema.NonEmptyArray(Schema.Int) })
+
+const request = { ...binding, ...Protocol.fields }
+
+/**
  * The app presents its credential separately in Authorization. Only the backend may send requests.
  * @stability unstable
  * @category schemas
@@ -26,16 +53,16 @@ const binding = {
  */
 export const Exchange = Schema.Union([
   Schema.TaggedStruct("Discover", {
-    ...binding,
+    ...request,
     token,
     operation: capability,
     resource: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(512)))
   }),
-  Schema.TaggedStruct("Begin", { ...binding, challenge: token }),
-  Schema.TaggedStruct("Exchange", { ...binding, state: token, code: token, verifier: token }),
-  Schema.TaggedStruct("Session", { ...binding, token }),
+  Schema.TaggedStruct("Begin", { ...request, challenge: token }),
+  Schema.TaggedStruct("Exchange", { ...request, state: token, code: token, verifier: token }),
+  Schema.TaggedStruct("Session", { ...request, token }),
   Schema.TaggedStruct("Data", {
-    ...binding,
+    ...request,
     token: Schema.Union([
       token,
       Schema.Struct({ backend: Uuid, release: Schema.String })
@@ -45,7 +72,7 @@ export const Exchange = Schema.Union([
     payload: Schema.Json
   }),
   Schema.TaggedStruct("Check", {
-    ...binding,
+    ...request,
     token,
     operation: capability,
     resource: Schema.NonEmptyString.check(Schema.isMaxLength(512))
@@ -75,12 +102,14 @@ export const BrowserSession = Schema.Struct({
 })
 
 /**
- * The issuer echoes the installation and origin so the client can reject a response for another app.
+ * The issuer echoes the installation and origin so the client can reject a response for another app. `Unsupported`
+ * carries no binding: the host could not read the request.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Reply = Schema.Union([
+  Unsupported,
   Schema.TaggedStruct("Discover", { ...binding, availability: Availability }),
   Schema.TaggedStruct("Data", { ...binding, allowed: Schema.Boolean, value: Schema.Json }),
   Schema.TaggedStruct("Begin", { ...binding, state: token, home: Schema.NonEmptyString }),

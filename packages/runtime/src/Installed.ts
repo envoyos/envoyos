@@ -7,7 +7,7 @@ import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Discovery } from "@envoyos/sdk/Capability"
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { type BrowserSession, Exchange, Reply } from "@envoyos/sdk/Installation"
+import { type BrowserSession, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
 import { Clock, Config, Context, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHash, randomBytes } from "node:crypto"
@@ -70,7 +70,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     return yield* new AccessDenied()
   }
   const post = yield* issuerClient(issuer, credential)
-  const binding = { issuer, origin, installation, application: manifest.id }
+  const binding = { issuer, origin, installation, application: manifest.id, protocol }
   const apex = issuer.replace("https://api.", "https://")
   const home = issuer.replace("https://api.", "https://home.")
   const request = Effect.fnUntraced(
@@ -85,6 +85,13 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
         Effect.flatMap(Schema.decodeUnknownEffect(Reply)),
         Effect.mapError(() => new IssuerUnavailable())
       )
+      if (result._tag === "Unsupported") {
+        yield* Effect.logWarning("The issuer does not support this installed protocol", {
+          protocol,
+          supported: result.supported
+        })
+        return yield* new IssuerUnavailable()
+      }
       if (
         result.installation !== installation || result.origin !== origin || result.issuer !== issuer ||
         result.application !== manifest.id || result._tag !== input._tag

@@ -116,6 +116,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
             const now = yield* Clock.currentTimeMillis
             return yield* db.transaction((tx) =>
               exchange({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] }, token, {
+                protocol: 1,
                 installation: journal,
                 application: "journal",
                 release: "1.0.0",

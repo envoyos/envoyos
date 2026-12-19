@@ -164,7 +164,7 @@
     "effect": "catalog:"
   },
   "peerDependencies": {
-    "effect": "4.2.1"
+    "effect": ">=4.2.1 <4.3.0"
   },
   "publishConfig": {
     "access": "public",

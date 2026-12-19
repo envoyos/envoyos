@@ -8,6 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
+import { Unsupported } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
 import { readPhoto } from "@envoyos/telegram/Photo"
@@ -19,6 +20,7 @@ import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { ByteSize, Effect, Schema } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { readVersioned } from "../identity/Installed.ts"
 import { serve } from "../identity/Services.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 
@@ -51,13 +53,15 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         request.headers.cookie !== undefined || request.headers["content-type"]?.split(";")[0] !== "application/json"
       ) return yield* denied
 
+      const headers = { "cache-control": "no-store" }
       const command = yield* request.json.pipe(
         Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(8388608)),
-        Effect.flatMap(Schema.decodeUnknownEffect(Command, { onExcessProperty: "error" })),
+        Effect.flatMap(readVersioned(Command)),
         Effect.catch(() => denied)
       )
+      if (Schema.is(Unsupported)(command)) return HttpServerResponse.jsonUnsafe(command, { headers })
+
       const db = yield* Database
-      const headers = { "cache-control": "no-store" }
 
       const operation = command.operation
       if (operation._tag === "Claim") {

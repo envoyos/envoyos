@@ -11,6 +11,7 @@ import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
+import { Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
 import { and, eq, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import * as ByteSize from "effect/ByteSize"
@@ -23,6 +24,17 @@ import { context } from "./BrowserSession.ts"
 import { availability } from "./Discovery.ts"
 import { documentOperation } from "./Documents.ts"
 import { serve } from "./Services.ts"
+
+/**
+ * Read the protocol version before the rest of an installed request. Another version gets the `Unsupported` reply
+ * instead of a schema failure, so a client on an older SDK can still decode the answer.
+ * @internal
+ */
+export const readVersioned =
+  <A>(schema: Schema.Decoder<A>) => (body: unknown): Effect.Effect<A | typeof Unsupported.Type, Schema.SchemaError> =>
+    Schema.is(Protocol)(body)
+      ? Schema.decodeUnknownEffect(schema, { onExcessProperty: "error" })(body)
+      : Effect.succeed(Unsupported.make({ supported: [protocol] }))
 
 const authorize = Effect.fnUntraced(
   function*(call: Call, request: typeof Exchange.Type, secret: string, origins: ServerConfig["branding"]["origins"]) {
@@ -197,9 +209,13 @@ export const installedRoutes = (config: Pick<ServerConfig, "branding">) =>
 
       const input = yield* request.json.pipe(
         Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(8388608)),
-        Effect.flatMap(Schema.decodeUnknownEffect(Exchange, { onExcessProperty: "error" })),
+        Effect.flatMap(readVersioned(Exchange)),
         Effect.catch(() => denied)
       )
+      if (input._tag === "Unsupported") {
+        return HttpServerResponse.jsonUnsafe(input, { headers: { "cache-control": "no-store" } })
+      }
+
       const db = yield* Database
       const result = yield* db.transaction((tx) => Effect.gen(function*() {
         const call = yield* context(tx, request, [])

@@ -265,12 +265,15 @@ export const JournalReply = Schema.Union([
 ])
 
 /**
- * Every request is authenticated using the installed backend credential.
+ * Every request is authenticated using the installed backend credential. `protocol` is the installed protocol
+ * version, `Installation.protocol`. The host answers `Installation.Unsupported` for any other version.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Command = Schema.Struct({
+  // Installation imports this module through Application, so the version literal cannot be imported from it.
+  protocol: Schema.Literal(1),
   installation: id,
   application: Schema.String,
   release: Schema.String,

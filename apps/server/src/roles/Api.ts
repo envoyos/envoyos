@@ -37,6 +37,7 @@ import { workerRoutes } from "../modules/workflows/Installed.ts"
 import { machines } from "../modules/workflows/Machines.ts"
 import { schedules } from "../modules/workflows/Schedules.ts"
 import { directory, operations, workspace } from "../modules/workspace/http.ts"
+import * as Security from "../platform/http/Security.ts"
 
 /**
  * Builds the OpenAPI contract and live route layers from the same registry.
@@ -97,7 +98,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
   return Layer.mergeAll(
     HttpApiBuilder.layer(api, reference ? { openapiPath: "/openapi.json" } : {}).pipe(
       Layer.provide([ownerRoutes(config), commands(config), ...modules.map(({ layer }) => layer)]),
-      Layer.provide(HttpApiMiddleware.layerProblemDetails())
+      Layer.provide([HttpApiMiddleware.layerProblemDetails(), Security.layer(config)])
     ),
     localTransfers,
     wallpaperTransfers(ids),

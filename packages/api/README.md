@@ -10,7 +10,7 @@ These contracts define the routes, payloads and errors that a browser and server
 
 ## Where to make changes
 
-The server and [browser client](../client/README.md) share these Effect HTTP contracts. [Api.ts](src/Api.ts) defines the system endpoints and [Contract.ts](src/Contract.ts) defines common identifiers and errors.
+The server and [browser client](../client/README.md) share these Effect HTTP contracts. [Api.ts](src/Api.ts) defines the system endpoints and [Contract.ts](src/Contract.ts) defines common identifiers and errors. [Security.ts](src/Security.ts) declares the authentication middleware. Each group carries one of them, and [the server](../../apps/server/src/platform/http/Security.ts) implements them. A session group names its cookie with the `Surface` annotation.
 
 For an endpoint change, update the domain group and its server implementation together. Check the [OpenAPI and access tests](../../apps/server/test/integration/Api.test.ts) with `pnpm test:integration` at the repository root.
 

@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { profile } from "@envoyos/protocol/AI"
+import { Evaluation } from "@envoyos/protocol/Knowledge"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -23,14 +24,6 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { microdollars, money, usd } from "../model/spend.ts"
-
-const report = Schema.Struct({
-  report: Schema.NonEmptyArray(Schema.Struct({
-    success: Schema.Boolean,
-    cost: Schema.optionalKey(Schema.Number),
-    reason: Schema.optionalKey(Schema.String)
-  }))
-})
 
 function failure(reason?: string) {
   switch (reason) {
@@ -71,7 +64,7 @@ export function ModelTest({ app, role, model, modes, capped }: {
 
   const maxCost = remote ? microdollars(amount) : 0
   const valid = !remote || (capped && consent && Schema.is(money)(amount) && maxCost > 0 && maxCost <= 1_000_000_000)
-  const outcome = result._tag === "Success" && Schema.is(report)(result.value) ? result.value.report[0] : undefined
+  const outcome = result._tag === "Success" && Schema.is(Evaluation)(result.value) ? result.value.report[0] : undefined
   const prompt = mode === "structured" ? "Return the number 1 as count." : "Reply with OK."
   function send() {
     if (!valid || result.waiting) return
@@ -183,7 +176,7 @@ export function ModelTest({ app, role, model, modes, capped }: {
                 </p>
               )}
               {!result.waiting && result._tag !== "Initial" && !outcome?.success && (
-                <p role="alert">{failure(outcome?.reason)}</p>
+                <p role="alert">{failure(outcome && !outcome.success ? outcome.reason : undefined)}</p>
               )}
             </DialogBody>
             <DialogFooter>

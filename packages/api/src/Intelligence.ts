@@ -5,25 +5,26 @@
  * @since 0.0.1
  */
 import * as AI from "@envoyos/protocol/AI"
+import * as AIBudgets from "@envoyos/protocol/AIBudgets"
 import { filterRequest, filterResult } from "@envoyos/protocol/Filters"
 import * as Knowledge from "@envoyos/protocol/Knowledge"
 import * as Library from "@envoyos/protocol/Library"
 import { designRequest, designResult } from "@envoyos/protocol/WidgetDesign"
+import { Budget, FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
-import { limited, uuid, workflowErrors } from "./Contract.ts"
+import { operationErrors } from "./Contract.ts"
+import { OwnerSession, Surface } from "./Security.ts"
 
-const error = [
-  ...workflowErrors,
-  limited,
-  Schema.TaggedStruct("Malformed", {}).annotate({ httpApiStatus: 502 }),
-  Schema.TaggedStruct("Budget", { constraint: Schema.optionalKey(AI.constraint) }).annotate({ httpApiStatus: 402 })
-]
+const error = [...operationErrors, FreshSignInRequired, Reauthorize, Budget, Malformed]
 
-const result = { success: Schema.Json, error }
+const id = { id: Uuid }
 
-const id = { id: uuid }
+const identified = Schema.Struct(id)
+
+const instructions = Schema.Array(Library.instruction)
 
 const app = { app: Schema.NonEmptyString }
 
@@ -48,13 +49,13 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
   HttpApiEndpoint.get("connections", "/system/ai/connections", { success: Schema.Array(AI.connection), error }),
   HttpApiEndpoint.post("addConnection", "/system/ai/connections/named", {
     payload: AI.newConnection,
-    success: Schema.Struct(id),
+    success: identified,
     error
   }),
   HttpApiEndpoint.post("updateConnection", "/system/ai/connections/:id", {
     params: id,
     payload: AI.changeConnection,
-    success: Schema.Struct(id),
+    success: identified,
     error
   }),
   HttpApiEndpoint.post("testConnection", "/system/ai/connections/:id/test", {
@@ -65,7 +66,7 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
   }),
   HttpApiEndpoint.post("connect", "/system/ai/connections", {
     payload: AI.secret,
-    success: Schema.Struct({ id: uuid }),
+    success: identified,
     error
   }),
   HttpApiEndpoint.post("install", "/system/ai/install", {
@@ -74,12 +75,12 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     error
   }),
   HttpApiEndpoint.get("profiles", "/system/ai/profiles", { success: Schema.Array(AI.profile), error }),
-  HttpApiEndpoint.get("models", "/system/ai/models", result),
+  HttpApiEndpoint.get("models", "/system/ai/models", { success: Schema.Array(AI.ModelSummary), error }),
   HttpApiEndpoint.post("configure", "/system/ai/profiles", { payload: AI.profile, success: AI.profile, error }),
-  HttpApiEndpoint.get("budgets", "/system/ai/budgets", result),
+  HttpApiEndpoint.get("budgets", "/system/ai/budgets", { success: Schema.Array(AIBudgets.BudgetStatus), error }),
   HttpApiEndpoint.get("roles", "/system/ai/roles", {
     success: Schema.Array(Schema.Struct({
-      app: uuid,
+      app: Uuid,
       name: Schema.String,
       role: Schema.String,
       title: Schema.String,
@@ -89,41 +90,65 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     })),
     error
   }),
-  HttpApiEndpoint.post("assignRole", "/system/ai/roles", { payload: AI.assignment, ...result }),
-  HttpApiEndpoint.post("removeBudget", "/system/ai/budgets/:id/remove", { params: id, ...result }),
-  HttpApiEndpoint.post("budget", "/system/ai/budgets", { payload: AI.budget, ...result }),
-  HttpApiEndpoint.post("settle", "/system/ai/settle", { payload: AI.settlement, ...result }),
-  HttpApiEndpoint.get("usage", "/system/ai/usage", result),
+  HttpApiEndpoint.post("assignRole", "/system/ai/roles", { payload: AI.assignment, success: AI.assignment, error }),
+  HttpApiEndpoint.post("removeBudget", "/system/ai/budgets/:id/remove", { params: id, success: identified, error }),
+  HttpApiEndpoint.post("budget", "/system/ai/budgets", { payload: AI.budget, success: AIBudgets.BudgetStatus, error }),
+  HttpApiEndpoint.post("settle", "/system/ai/settle", {
+    payload: AI.settlement,
+    success: AIBudgets.RequestRecord,
+    error
+  }),
+  HttpApiEndpoint.get("usage", "/system/ai/usage", { success: Schema.Array(AIBudgets.RequestRecord), error }),
   HttpApiEndpoint.get("costs", "/system/ai/costs", {
     query: { from: Schema.optionalKey(Schema.NumberFromString), to: Schema.optionalKey(Schema.NumberFromString) },
-    ...result
+    success: Schema.Array(AIBudgets.CostRow),
+    error
   }),
-  HttpApiEndpoint.get("requests", "/system/ai/requests", result),
-  HttpApiEndpoint.get("request", "/system/ai/requests/:id", { params: id, ...result }),
-  HttpApiEndpoint.get("history", "/system/ai/evaluations", result),
-  HttpApiEndpoint.post("evaluate", "/system/ai/evaluations", { payload: Knowledge.evaluation, ...result }),
-  HttpApiEndpoint.post("index", "/system/ai/index/:app", { params: app, payload: Knowledge.index, ...result }),
-  HttpApiEndpoint.get("skills", "/system/skills", { query: history, ...result }),
-  HttpApiEndpoint.get("prompts", "/system/prompts", { query: history, ...result }),
+  HttpApiEndpoint.get("requests", "/system/ai/requests", { success: Schema.Array(AIBudgets.RequestRecord), error }),
+  HttpApiEndpoint.get("request", "/system/ai/requests/:id", { params: id, success: AIBudgets.RequestRecord, error }),
+  HttpApiEndpoint.get("history", "/system/ai/evaluations", { success: Schema.Array(Knowledge.Evaluation), error }),
+  HttpApiEndpoint.post("evaluate", "/system/ai/evaluations", {
+    payload: Knowledge.evaluation,
+    success: Knowledge.Evaluation,
+    error
+  }),
+  HttpApiEndpoint.post("index", "/system/ai/index/:app", {
+    params: app,
+    payload: Knowledge.index,
+    success: Knowledge.IndexResult,
+    error
+  }),
+  HttpApiEndpoint.get("skills", "/system/skills", { query: history, success: instructions, error }),
+  HttpApiEndpoint.get("prompts", "/system/prompts", { query: history, success: instructions, error }),
   HttpApiEndpoint.post("publish", "/system/instructions", {
     payload: Library.instruction,
     success: Library.instruction,
     error
   }),
-  HttpApiEndpoint.get("memories", "/system/memories", result),
-  HttpApiEndpoint.post("remember", "/system/memories", { payload: Library.memory, ...result }),
-  HttpApiEndpoint.post("change", "/system/memories/:id", { params: id, payload: Library.action, ...result })
-)
+  HttpApiEndpoint.get("memories", "/system/memories", { success: Schema.Array(Library.MemoryRecord), error }),
+  HttpApiEndpoint.post("remember", "/system/memories", {
+    payload: Library.memory,
+    success: Library.MemorySaved,
+    error
+  }),
+  HttpApiEndpoint.post("change", "/system/memories/:id", {
+    params: id,
+    payload: Library.action,
+    success: Library.MemoryChanged,
+    error
+  })
+).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
 
 /**
- * Bind the app from the session route and never from the model payload.
+ * Generation for one registered application under `/<app>/ai`. The app comes from the route and the session
+ * surface, never from the model payload. Only the owner's session for that app is admitted.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
-export const applicationAI = <const Name extends string>(name: Name) =>
-  HttpApiGroup.make(name).add(
+export const applicationAI = <const App extends string>(app: App) =>
+  HttpApiGroup.make(`ai:${app}`).add(
     HttpApiEndpoint.post("generate", "/ai/generate", { payload: AI.request, success: AI.result, error }),
     HttpApiEndpoint.post("stream", "/ai/stream", {
       payload: AI.request,
@@ -132,15 +157,27 @@ export const applicationAI = <const Name extends string>(name: Name) =>
     }),
     HttpApiEndpoint.post("structured", "/ai/structured", { payload: AI.request, success: AI.result, error }),
     HttpApiEndpoint.post("embed", "/ai/embed", { payload: AI.request, success: AI.result, error }),
-    HttpApiEndpoint.post("retrieve", "/ai/retrieve", { payload: Knowledge.query, ...result }),
-    HttpApiEndpoint.post("grounded", "/ai/grounded", { payload: Knowledge.grounded, ...result }),
+    HttpApiEndpoint.post("retrieve", "/ai/retrieve", { payload: Knowledge.query, success: Knowledge.Retrieval, error }),
+    HttpApiEndpoint.post("grounded", "/ai/grounded", {
+      payload: Knowledge.grounded,
+      success: Knowledge.Grounded,
+      error
+    }),
     HttpApiEndpoint.post("prompt", "/ai/prompt", {
       payload: Schema.Struct({
         input: AI.request,
         context: Library.selection,
-        parameters: Schema.optionalKey(Schema.JsonObject)
+        parameters: Schema.optionalKey(
+          Schema.JsonObject.annotate({
+            description: "Open by design: checked against the JSON Schema of the prompt the owner published."
+          })
+        )
       }),
       success: AI.result,
       error
     })
   )
+    .prefix(`/${app}`)
+    .middleware(OwnerSession)
+    .annotate(Surface, app)
+    .annotate(OpenApi.Description, `Send the __Host-${app} session cookie, and x-csrf on POST.`)

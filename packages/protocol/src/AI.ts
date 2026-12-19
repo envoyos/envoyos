@@ -15,7 +15,7 @@ import {
   Provider,
   Tool
 } from "@envoyos/sdk/Intelligence"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 import { modelName } from "./Identifiers.ts"
 
@@ -117,6 +117,15 @@ export const profile = Schema.Struct({
   pricing: Schema.optionalKey(pricing),
   revision: Schema.optionalKey(positive)
 })
+
+/**
+ * The parts of a profile that describe its model, for pickers that must not see routing or pricing.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ModelSummary = profile.mapFields(Struct.pick(["provider", "model", "modes", "context"]))
 
 /**
  * Provider secrets are written once and returned as vault references.

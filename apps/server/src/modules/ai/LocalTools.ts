@@ -8,11 +8,11 @@ import { ReadCache } from "@envoyos/cache/ReadCache"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import * as History from "@envoyos/events/History"
-import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { context } from "@envoyos/integrations/Authority"
 import { ProviderError } from "@envoyos/integrations/providers/Operations"
 import { type LocalCall, LocalTools } from "@envoyos/integrations/providers/workspace/Provider"
 import * as Inbox from "@envoyos/notifications/Inbox"
+import { Unauthorized } from "@envoyos/sdk/Errors"
 import { search } from "@envoyos/search/Documents"
 import { readUncached } from "@envoyos/settings/Settings"
 import { UploadError } from "@envoyos/storage/Contract"
@@ -26,7 +26,7 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
   const db = yield* Database
   const owner = actor.owner
 
-  if (!actor.apps.includes(app)) return yield* denied
+  if (!actor.apps.includes(app)) return yield* new ProviderError({ reason: "Denied" })
 
   switch (operation) {
     case "workspace.applications.current":
@@ -91,7 +91,7 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
       }))
 
       if (operation === "workspace.settings.search") return { enabled }
-      if (!enabled) return yield* denied
+      if (!enabled) return yield* new ProviderError({ reason: "Denied" })
 
       const sources = providers([app]).filter((source) => source.kind !== "demo" && source.kind !== "public-file")
 
@@ -104,7 +104,7 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
     }
 
     default:
-      return yield* denied
+      return yield* new ProviderError({ reason: "Denied" })
   }
 })
 
@@ -125,6 +125,7 @@ export const localTools = Layer.effect(
         Effect.provideService(ReadCache, cache),
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Json)),
         Effect.mapError((error) => {
+          if (error instanceof ProviderError) return error
           if (error instanceof Unauthorized) return new ProviderError({ reason: "Denied" })
 
           // A move refused by the target collection's policy is a definite refusal, not an unknown outcome.

@@ -7,6 +7,7 @@
 import { epochMillis, generatedId, microdollars } from "@envoyos/database/Columns"
 import type * as AI from "@envoyos/protocol/AI"
 import type { environment } from "@envoyos/protocol/Integrations"
+import { getTableColumns } from "drizzle-orm"
 import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -95,6 +96,17 @@ export const requests = ai.table("requests", {
   uniqueIndex("invocation_attempt").on(table.owner, table.environment, table.app, table.key, table.attempt),
   index("usage_period").on(table.owner, table.environment, table.started)
 ])
+
+const { owner: _owner, environment: _environment, ...requestColumns } = getTableColumns(requests)
+
+/**
+ * The request columns an owner reads back, without the owner and environment scope.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const requestRecord = requestColumns
 
 /**
  * Optional owner labels for AI keys. The vault owns credentials and suspension.

@@ -69,6 +69,24 @@ export const memory = Schema.Struct({
 })
 
 /**
+ * A stored memory as the owner reviews it. `confirmed` is false for an inferred entry the owner has not confirmed.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const MemoryRecord = Schema.Struct({ ...memory.fields, id: Uuid, confirmed: Schema.Boolean })
+
+/**
+ * The saved revision of a memory.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const MemorySaved = Schema.Struct({ id: Uuid, revision, confirmed: Schema.Boolean })
+
+/**
  * Explicit actions use the last observed version to prevent stale approvals.
  *
  * @stability unstable
@@ -76,6 +94,15 @@ export const memory = Schema.Struct({
  * @since 0.0.1
  */
 export const action = Schema.Struct({ revision, action: Schema.Literals(["confirm", "delete", "pin", "unpin"]) })
+
+/**
+ * The action applied to a memory.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const MemoryChanged = Schema.Struct({ id: Uuid, action: action.fields.action })
 
 /**
  * Scoped context references never select a different app.

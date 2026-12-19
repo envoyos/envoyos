@@ -5,10 +5,10 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect, Predicate } from "effect"
+import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
-import { type Projection, rows } from "../../../atoms/context.ts"
+import type { Projection } from "../../../atoms/context.ts"
 
 const connectionsAtom = EnvoyosApiClient.query("intelligence", "connections", {
   reactivityKeys: queryKeys.intelligence.list
@@ -84,36 +84,41 @@ const mcpHistoryAtom = EnvoyosApiClient.query("mcp", "history", {
  */
 export const intelligenceQueries = {
   "providers": (_view, get) => get.result(connectionsAtom),
-  "ai-access": (_view, get) => get.result(intelligenceModelsAtom).pipe(Effect.map(rows)),
-  "models": (_view, get) => get.result(intelligenceModelsAtom).pipe(Effect.map(rows)),
+  "ai-access": (_view, get) => get.result(intelligenceModelsAtom),
+  "models": (_view, get) => get.result(intelligenceModelsAtom),
   "budgets": (_view, get) =>
     get.result(intelligenceBudgetsAtom).pipe(
-      Effect.map((value) =>
-        rows(value).map((row) =>
-          Predicate.isObject(row.config)
-            ? {
-              ...row,
-              ...row.config,
-              name: row.config.app || row.config.agent || row.config.provider || "All applications"
-            }
-            : row
-        )
+      Effect.map((policies) =>
+        policies.map((policy) => ({
+          ...policy,
+          ...policy.config,
+          name: policy.config.app || policy.config.agent || policy.config.provider || "All applications"
+        }))
       )
     ),
   "usage": Effect.fnUntraced(function*(_view, get) {
-    const recent = rows(yield* get.result(intelligenceUsageAtom))
-    const totals = rows(yield* get.result(intelligenceCostsAtom))
-    return [...recent, ...totals].map((item) => ({
-      ...item,
-      title: item.app ?? "system",
-      ...(typeof item.finished === "number" && item.state !== "reconciled" &&
-        { durationMs: item.finished - Number(item.started) }),
-      ...(item.cost === null && { outstanding: item.reserved }),
-      tokens: Number(item.input ?? 0) + Number(item.output ?? 0)
-    }))
+    const recent = yield* get.result(intelligenceUsageAtom)
+    const totals = yield* get.result(intelligenceCostsAtom)
+
+    return [
+      ...recent.map((item) => ({
+        ...item,
+        title: item.app,
+        ...(item.finished !== null && item.state !== "reconciled" && { durationMs: item.finished - item.started }),
+        ...(item.cost === null && { outstanding: item.reserved }),
+        tokens: (item.input ?? 0) + (item.output ?? 0)
+      })),
+      // Daily totals have no ID, so the position keys each one.
+      ...totals.map((item, index) => ({
+        key: String(index),
+        ...item,
+        title: item.app,
+        tokens: item.input + item.output
+      }))
+    ]
   }),
   "agents": (_view, get) => get.result(agentsListAtom),
-  "agent-runs": (_view, get) => get.result(agentsHistoryAtom).pipe(Effect.map(rows)),
+  "agent-runs": (_view, get) => get.result(agentsHistoryAtom),
   "mcp": Effect.fnUntraced(function*(_view, get) {
     const clients = yield* get.result(mcpClientsAtom)
     const grants = yield* get.result(mcpGrantsAtom)

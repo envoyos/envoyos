@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
-import type { index } from "@envoyos/protocol/Knowledge"
+import type { EvaluationEntry, index } from "@envoyos/protocol/Knowledge"
 import { boolean, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -48,5 +48,5 @@ export const indexes = knowledge.table("indexes", {
  */
 export const evaluations = knowledge.table("evaluations", {
   ...scope(),
-  report: jsonb().notNull()
+  report: jsonb().$type<ReadonlyArray<typeof EvaluationEntry.Type>>().notNull()
 })

@@ -6,7 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
-import type { evaluation } from "@envoyos/protocol/Knowledge"
+import type { evaluation, EvaluationEntry } from "@envoyos/protocol/Knowledge"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -37,7 +37,7 @@ export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, inpu
 
   if (!actor.apps.includes(app) || new Set(profiles).size !== profiles.length) return yield* reject("Invalid")
 
-  const report = []
+  const report: Array<typeof EvaluationEntry.Type> = []
 
   for (const profile of profiles) {
     for (const example of cases) {
@@ -87,9 +87,9 @@ export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, inpu
     app,
     created: yield* Clock.currentTimeMillis,
     report
-  }).returning({ id: evaluations.id })
+  }).returning({ id: evaluations.id, created: evaluations.created, app: evaluations.app, report: evaluations.report })
 
-  return { id: saved.id, report }
+  return saved
 })
 
 /**
@@ -103,7 +103,12 @@ export const history = Effect.fn("Evaluations.history")(function*(actor: Princip
   const db = yield* Database
   const environment = yield* deployment
 
-  return yield* db.select().from(evaluations).where(and(
+  return yield* db.select({
+    id: evaluations.id,
+    created: evaluations.created,
+    app: evaluations.app,
+    report: evaluations.report
+  }).from(evaluations).where(and(
     eq(evaluations.owner, actor.owner),
     eq(evaluations.environment, environment)
   )).orderBy(desc(evaluations.created)).limit(50)

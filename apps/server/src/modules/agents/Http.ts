@@ -8,53 +8,28 @@ import * as Definitions from "@envoyos/agents/Definitions"
 import * as Runs from "@envoyos/agents/Runs"
 import { agents, forApplication } from "@envoyos/api/Agents"
 import { listActive } from "@envoyos/applications/Registry"
-import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
-import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
-import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
+import type { Call } from "@envoyos/identity/Contract"
+import type { Principal } from "@envoyos/integrations/Authority"
+import { Forbidden, Unauthorized } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
-import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { session } from "../identity/BrowserSession.ts"
-import { availableApps } from "../integrations/Installed.ts"
+import { transact } from "../../platform/http/Call.ts"
+import * as Failure from "../../platform/http/Failure.ts"
+import { ownerPrincipal } from "../integrations/Principal.ts"
 
-const failure = (error: unknown) => {
-  const respond = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
+const failed = Failure.declare((error) => Failure.integration(error) ?? Failure.job(error))
 
-  if (error instanceof Unauthorized) return respond(401, "Unauthorized")
-
-  if (error instanceof IntegrationError || error instanceof ScheduleError) {
-    switch (error.reason) {
-      case "Limited":
-        return respond(429, "Limited")
-      case "Missing":
-        return respond(404, "Missing")
-      case "Invalid":
-        return respond(400, "Invalid")
-      case "Conflict":
-        return respond(409, "Conflict")
-      case "Denied":
-        return respond(403, "Forbidden")
-    }
-  }
-
-  return respond(503, "Unavailable")
-}
-
-const authorized =
-  (apps: ReadonlyArray<string>, app: string) => <A, E, R>(work: (actor: Principal) => Effect.Effect<A, E, R>) =>
-    session(apps, app, (call) => Effect.gen(function*() {
-      if (call.actor?.kind !== "owner") return yield* denied
-      const ids = yield* availableApps(call, apps)
-      return { owner: call.actor.id, apps: ids, fresh: call.actor.fresh, trace: call.traceId }
-    })).pipe(Effect.flatMap(work), Effect.catch(failure))
+const authorized = (apps: ReadonlyArray<string>) => <A, E, R>(work: (actor: Principal) => Effect.Effect<A, E, R>) =>
+  ownerPrincipal(apps).pipe(Effect.flatMap(work), failed)
 
 /**
  * Only active installations with both execution grants may offer templates to the owner.
  * @internal
  */
 export const setup = Effect.fnUntraced(function*(call: Call) {
-  if (call.actor?.kind !== "owner") return yield* denied
+  if (!call.actor) return yield* new Unauthorized()
+  if (call.actor.kind !== "owner") return yield* new Forbidden()
 
   const installed = yield* listActive(call)
 
@@ -80,15 +55,15 @@ export const setup = Effect.fnUntraced(function*(call: Call) {
  * @since 0.0.1
  */
 export const agentRoutes = (apps: ReadonlyArray<string>) => {
-  const owner = authorized(apps, "system")
+  const owner = authorized(apps)
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(agents), "agents", (handlers) => handlers.handleAll({
     setup: () =>
-      session(apps, "system", setup).pipe(
+      transact(apps, setup).pipe(
         Effect.map((installed) => [
           ...installed,
           ...apps.map((id) => ({ id, name: id, installed: false, tools: true, templates: [] }))
         ]),
-        Effect.catch(failure)
+        failed
       ),
     list: () => owner((actor) => Runs.list(actor)),
     configure: ({ payload }) => owner((actor) => Definitions.save(actor, payload)),
@@ -110,16 +85,19 @@ export const agentRoutes = (apps: ReadonlyArray<string>) => {
  * @since 0.0.1
  */
 export const applicationAgents = (apps: ReadonlyArray<string>, app: string) => {
-  const owner = authorized(apps, app)
-  const id = "agents:" + app
-  const group = forApplication(id).prefix(`/${app}`)
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
-    list: () => owner((actor) => Runs.list(actor, app)),
-    run: ({ params, payload }) => owner((actor) => Runs.submit(actor, app, params.id, payload)),
-    history: () => owner((actor) => Runs.history(actor, app)),
-    inspect: ({ params }) => owner((actor) => Runs.inspect(actor, params.id, app)),
-    cancel: ({ params }) => owner((actor) => Runs.cancel(actor, params.id, app))
-  }))
+  const owner = authorized(apps)
+  const group = forApplication(app)
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(group),
+    group.identifier,
+    (handlers) => handlers.handleAll({
+      list: () => owner((actor) => Runs.list(actor, app)),
+      run: ({ params, payload }) => owner((actor) => Runs.submit(actor, app, params.id, payload)),
+      history: () => owner((actor) => Runs.history(actor, app)),
+      inspect: ({ params }) => owner((actor) => Runs.inspect(actor, params.id, app)),
+      cancel: ({ params }) => owner((actor) => Runs.cancel(actor, params.id, app))
+    })
+  )
 
   return { group, layer }
 }

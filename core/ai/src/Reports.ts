@@ -6,12 +6,13 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { deployment, type Principal } from "@envoyos/integrations/Authority"
+import { Missing } from "@envoyos/sdk/Errors"
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { boundary } from "./Budgets.ts"
 import { reject } from "./Errors.ts"
-import { limits, requests } from "./Schema.ts"
+import { limits, requestRecord, requests } from "./Schema.ts"
 
 /**
  * Aggregate settled charges separately from outstanding reservations in a time range.
@@ -67,11 +68,11 @@ export const inspect = Effect.fn("AI.inspect")(function*(actor: Principal, id: s
   const db = yield* Database
   const environment = yield* deployment
 
-  const [row] = yield* db.select().from(requests).where(
+  const [row] = yield* db.select(requestRecord).from(requests).where(
     and(eq(requests.owner, actor.owner), eq(requests.environment, environment), eq(requests.id, id))
   )
 
-  if (!row) return yield* reject("Invalid")
+  if (!row) return yield* new Missing()
 
   return row
 })

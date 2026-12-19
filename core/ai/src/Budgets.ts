@@ -10,11 +10,12 @@ import { context, deployment, type Principal } from "@envoyos/integrations/Autho
 import { assess, calendar } from "@envoyos/limits/Policy"
 import { send } from "@envoyos/notifications/Inbox"
 import type * as AI from "@envoyos/protocol/AI"
+import { Missing } from "@envoyos/sdk/Errors"
 import { and, desc, eq, gte, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { AIError, reject } from "./Errors.ts"
-import { limits, requests } from "./Schema.ts"
+import { limits, requestRecord, requests } from "./Schema.ts"
 
 /**
  * Optional server attribution. Untrusted application payloads cannot assign an agent.
@@ -92,7 +93,12 @@ export const configure = Effect.fn("AI.budget")(function*(principal: Principal, 
 
     yield* audit(yield* context(tx, principal), "ai.budget", row.id)
 
-    return row
+    return {
+      id: row.id,
+      key: row.key,
+      config: row.config,
+      usage: yield* balance(tx, row, yield* Clock.currentTimeMillis, 0)
+    }
   }))
 })
 
@@ -212,7 +218,7 @@ export const list = Effect.fn("AI.budgets")(function*(principal: Principal) {
     return yield* Effect.forEach(
       policies,
       Effect.fnUntraced(function*(policy) {
-        return { ...policy, usage: yield* balance(tx, policy, now, 0) }
+        return { id: policy.id, key: policy.key, config: policy.config, usage: yield* balance(tx, policy, now, 0) }
       })
     )
   }))
@@ -229,7 +235,7 @@ export const usage = Effect.fn("AI.usage")(function*(principal: Principal) {
   const db = yield* Database
   const environment = yield* deployment
 
-  return yield* db.select().from(requests).where(and(
+  return yield* db.select(requestRecord).from(requests).where(and(
     eq(requests.owner, principal.owner),
     eq(requests.environment, environment)
   )).orderBy(desc(requests.started), desc(requests.id)).limit(500)
@@ -340,19 +346,19 @@ export const reconcile = Effect.fn("AI.reconcile")(function*(principal: Principa
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const environment = yield* lock(tx, principal)
     const now = yield* Clock.currentTimeMillis
-    const [row] = yield* tx.select().from(requests).where(and(
+    const [row] = yield* tx.select(requestRecord).from(requests).where(and(
       eq(requests.owner, principal.owner),
       eq(requests.environment, environment),
       eq(requests.id, input.id)
     )).for("update")
 
-    if (!row) return yield* reject("Denied")
+    if (!row) return yield* new Missing()
 
     if (row.cost === input.cost) return row
     if (row.cost !== null || row.state === "running" && row.started + 660000 > now) return yield* reject("Conflict")
 
     const [updated] = yield* tx.update(requests).set({ cost: input.cost, state: "reconciled", finished: now })
-      .where(eq(requests.id, row.id)).returning()
+      .where(eq(requests.id, row.id)).returning(requestRecord)
 
     yield* audit(yield* context(tx, principal), "ai.reconcile", row.id)
 

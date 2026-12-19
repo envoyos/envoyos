@@ -306,7 +306,27 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
     if (action === "testConnection") {
       return fixtures.models.filter((item) => item.provider === row.provider).map((item) => item.model)
     }
-    if (action === "testModel") return { report: [{ success: true, cost: 0 }] }
+    if (action === "testModel") {
+      return {
+        id: crypto.randomUUID(),
+        created: Date.now(),
+        app: String(row.app),
+        report: [{
+          profile: String(row.pinnedProfile ?? "preview"),
+          name: "probe",
+          duration: 420,
+          success: true,
+          request: crypto.randomUUID(),
+          model: String(row.pinnedProfile ?? "preview"),
+          revision: 1,
+          schemaValid: null,
+          accuracy: null,
+          citations: null,
+          cost: 0,
+          tools: []
+        }]
+      }
+    }
     if (action === "checkTelegram") return { state: "unconfigured", checkedAt: Date.now() }
 
     if (action === "testNotification") {

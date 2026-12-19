@@ -1,4 +1,4 @@
-import { NodeServices } from "@effect/platform-node"
+import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import * as Library from "@envoyos/agents/library/Context"
 import * as Memory from "@envoyos/agents/library/Memory"
@@ -12,7 +12,12 @@ import * as Models from "@envoyos/ai/Models"
 import { costs, usage } from "@envoyos/ai/Reports"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
+import { intelligence } from "@envoyos/api/Intelligence"
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { Database } from "@envoyos/database/Database"
+import { families, sessions } from "@envoyos/identity/Schema"
+import { appCookie } from "@envoyos/identity/Sessions"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import type * as AI from "@envoyos/protocol/AI"
 import { evaluation } from "@envoyos/protocol/Knowledge"
@@ -21,12 +26,15 @@ import type { Provider } from "@envoyos/search/Providers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
-import { HttpClient, HttpClientResponse } from "effect/http"
+import { HttpClient, HttpClientRequest, HttpClientResponse, HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { suggestFilters } from "../../src/modules/ai/Filters.ts"
+import { intelligenceRoutes } from "../../src/modules/ai/Http.ts"
 import { designWidget } from "../../src/modules/ai/WidgetDesign.ts"
+import { ownerSession } from "../../src/platform/http/Security.ts"
 import { receiver } from "../fixtures/Model.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -376,6 +384,46 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(budget.usage.remaining, 10000)
         assert.strictEqual(budget.usage.held, 0)
         assert.strictEqual(budget.usage.warning, true)
+
+        // The Console reads the same ledger over HTTP, so the routes must decode into the contract's shapes.
+        const routes = intelligenceRoutes(actor.apps)
+        const server = HttpRouter.serve(
+          HttpApiBuilder.layer(HttpApi.make("workspace").add(intelligence)).pipe(
+            Layer.provide(routes.layer),
+            Layer.provide(ownerSession([]))
+          ),
+          { disableListenLog: true, disableLogger: true }
+        ).pipe(
+          Layer.provideMerge(NodeHttpServer.layerTest),
+          Layer.provide(ReadCache.layer.pipe(Layer.provide(NodeServices.layer)))
+        )
+
+        yield* Effect.gen(function*() {
+          const db = yield* Database
+          const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+          const now = yield* Clock.currentTimeMillis
+          const token = randomUUID()
+          const [family] = yield* db.insert(families).values({
+            subject: actor.owner,
+            digest: randomUUID(),
+            kind: "owner",
+            verified: now,
+            expires: now + 600000
+          }).returning()
+          yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
+
+          const client = yield* HttpApiClient.fromGroup(intelligence, {
+            baseUrl: "http://" + host,
+            transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders({
+              cookie: appCookie("system") + "=" + token
+            }))
+          }).pipe(Effect.provide(NodeHttpClient.layerNodeHttp))
+
+          assert.strictEqual((yield* client.budgets())[0].usage.remaining, 10000)
+          assert.strictEqual((yield* client.usage())[0].cost, 40000)
+          assert.strictEqual((yield* client.costs({ query: {} }))[0].cost, 40000)
+        }).pipe(Effect.provide(server))
+
         yield* generate(actor, "alpha", winner).pipe(expectFailure({ _tag: "AIError", reason: "Conflict" }))
 
         yield* Budgets.configure(actor, { period: "day", limit: 80000 })

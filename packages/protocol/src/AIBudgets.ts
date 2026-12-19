@@ -1,0 +1,120 @@
+/**
+ * Owner views of AI spending: budget windows, request records and daily cost totals. Amounts are microdollars.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Uuid } from "@envoyos/sdk/Identifiers"
+import { Schema } from "effect"
+
+import { budget, providers } from "./AI.ts"
+
+const timestamp = Schema.Number
+
+const total = Schema.Number
+
+const optionalCount = Schema.NullOr(Schema.Int)
+
+const optionalText = Schema.NullOr(Schema.String)
+
+/**
+ * The current window of one budget. `settled` and `held` are microdollars, `held` counts reservations without a
+ * settled charge and `unresolved` counts charges the owner must reconcile. `start` and `resetsAt` are Unix
+ * milliseconds in UTC.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const BudgetUsage = Schema.Struct({
+  limit: total,
+  settled: total,
+  held: total,
+  unresolved: Schema.Int,
+  requested: total,
+  projected: total,
+  remaining: total,
+  exceeded: Schema.Boolean,
+  blocked: Schema.Boolean,
+  warning: Schema.Boolean,
+  start: timestamp,
+  resetsAt: timestamp,
+  requests: Schema.Int,
+  tokens: total
+})
+
+/**
+ * One owner budget with its current window.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const BudgetStatus = Schema.Struct({
+  id: Uuid,
+  key: Schema.String,
+  config: budget,
+  usage: BudgetUsage
+})
+
+/**
+ * One metered model attempt, without the prompt or the output. `reserved` and `cost` are microdollars, and `cost`
+ * is null until the charge settles. Times are Unix milliseconds.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RequestRecord = Schema.Struct({
+  id: Uuid,
+  app: Schema.String,
+  key: Schema.String,
+  attempt: Schema.Int,
+  trace: Schema.String,
+  agent: optionalText,
+  run: optionalText,
+  workflow: optionalText,
+  profile: Schema.String,
+  role: optionalText,
+  revision: Schema.Int,
+  provider: providers,
+  model: Schema.String,
+  mode: Schema.String,
+  state: Schema.String,
+  reason: optionalText,
+  pricing: optionalCount,
+  reserved: total,
+  cost: Schema.NullOr(total),
+  estimated: Schema.Int,
+  input: optionalCount,
+  cached: optionalCount,
+  output: optionalCount,
+  reasoning: optionalCount,
+  tools: optionalCount,
+  started: timestamp,
+  first: Schema.NullOr(timestamp),
+  finished: Schema.NullOr(timestamp)
+})
+
+/**
+ * Totals for one UTC day and one app, provider, model, agent and role. `day` is the Unix millisecond start of the
+ * day. `cost` sums settled charges and `outstanding` sums reservations that have not settled.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const CostRow = Schema.Struct({
+  day: timestamp,
+  role: optionalText,
+  cached: total,
+  app: Schema.String,
+  provider: providers,
+  model: Schema.String,
+  agent: optionalText,
+  requests: Schema.Int,
+  cost: total,
+  outstanding: total,
+  input: total,
+  output: total
+})

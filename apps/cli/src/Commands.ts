@@ -195,7 +195,10 @@ export const remoteCommands = [
       yield* print(result, flags.json)
     })
   ).pipe(Command.withDescription("Pair this terminal with Home. An explicit URL saves and selects its context.")),
-  read("logout", "logout", "Revoke this terminal's access."),
+  Command.make("logout", target, (flags) => Effect.gen(function*() {
+    const api = yield* remote(flags.context)
+    yield* print(yield* api.logout, flags.json)
+  })).pipe(Command.withDescription("Revoke this terminal's access.")),
   read("whoami", "whoami", "Show the paired terminal identity and expiry."),
   Command.make("remote").pipe(
     Command.withDescription("Check the remote installation."),

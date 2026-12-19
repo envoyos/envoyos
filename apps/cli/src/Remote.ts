@@ -14,6 +14,8 @@ const poll = Schema.decodeUnknownEffect(Schema.Union([
   Schema.Struct({ status: Schema.Literal("approved"), token: Schema.String })
 ]))
 
+const denied = "Denied. Check device approval or sign in again."
+
 /**
  * Validate the deployment before retrieving a bearer credential. Never follow redirects.
  * @stability unstable
@@ -41,7 +43,7 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
       catch: () => "Cannot reach " + auth
     }).pipe(Effect.timeout("15 seconds"), Effect.mapError(() => "Cannot reach " + auth))
 
-    if (response.status === 401) return yield* Effect.fail("Denied. Check device approval or sign in again.")
+    if (response.status === 401) return yield* Effect.fail(denied)
     if (!response.ok) return yield* Effect.fail("Service returned HTTP " + response.status)
 
     return yield* Effect.tryPromise({
@@ -85,11 +87,24 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
   const read = Effect.fnUntraced(function*(command: string, options: object = {}) {
     const secret = yield* credentials.read
 
-    const result = yield* request("terminal", { command, options }, secret)
+    return yield* request("terminal", { command, options }, secret)
+  })
 
-    if (command === "logout") yield* credentials.remove
+  // A 401 means the server already revoked the token, so the local copy is useless. Any other failure keeps it, so
+  // the owner can retry the revoke.
+  const logout = Effect.gen(function*() {
+    const secret = yield* credentials.read
 
-    return result
+    const revoked = yield* request("terminal", { command: "logout" }, secret).pipe(
+      Effect.as(true),
+      Effect.catchIf((error) => error === denied, () => Effect.succeed(false))
+    )
+
+    yield* credentials.remove
+
+    return revoked
+      ? { removed: true }
+      : { removed: true, note: "Removed the local credential. The server had already revoked it." }
   })
 
   const doctor = Effect.gen(function*() {
@@ -108,5 +123,5 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
     return { host, ready: true }
   })
 
-  return { auth, login, read, doctor }
+  return { auth, login, read, logout, doctor }
 })

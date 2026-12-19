@@ -1,10 +1,12 @@
 import { NodeServices } from "@effect/platform-node"
-import { assert, it } from "@effect/vitest"
+import { assert, it, vi } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"
 import { documentFor } from "@envoyos/protocol/Metadata"
-import { ConfigProvider, Effect } from "effect"
+import { ConfigProvider, Effect, Sink, Stream } from "effect"
+import { ChildProcessSpawner } from "effect/process"
 
 import { apiOrigin, resolveOrigin } from "../../apps/cli/src/Contexts.ts"
+import { remote } from "../../apps/cli/src/Remote.ts"
 import { hosts } from "../../apps/worker/src/Pairing.ts"
 
 it.effect("checks the sibling API for a Home subdomain and preserves installations rooted at home", () =>
@@ -24,4 +26,46 @@ it.effect("checks the sibling API for a Home subdomain and preserves installatio
       const html = documentFor("<head></head>", installation, "home")
       assert.strictEqual(apiOrigin(configured, html), installation.origins.api)
     }
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+// Answer the keychain tool without touching the real keychain, and record what the CLI asked it to do.
+const keychain = (calls: Array<string>) =>
+  ChildProcessSpawner.make((command) => {
+    const operation = command._tag === "StandardCommand" ? String(command.args[0]) : command._tag
+    const reading = operation === "find-generic-password" || operation === "lookup"
+    calls.push(operation)
+
+    return Effect.succeed(ChildProcessSpawner.makeHandle({
+      pid: ChildProcessSpawner.ProcessId(1),
+      exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+      exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
+      isRunning: Effect.succeed(false),
+      kill: () => Effect.void,
+      stdin: Sink.drain,
+      stdout: reading ? Stream.make(new TextEncoder().encode("t".repeat(43))) : Stream.empty,
+      stderr: Stream.empty,
+      all: Stream.empty,
+      getInputFd: () => Sink.drain,
+      getOutputFd: () => Stream.empty,
+      unref: Effect.succeed(Effect.void)
+    }))
+  })
+
+it.effect("logout removes the local credential when the server answers 401", () =>
+  Effect.gen(function*() {
+    const calls: Array<string> = []
+    // oxlint-disable-next-line landmines/no-test-doubles -- Remote calls the global fetch, so the network is the only seam.
+    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ _tag: "Unauthorized" }, { status: 401 })))
+
+    const api = yield* remote("", "https://example.test")
+    const result = yield* api.logout.pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, keychain(calls)),
+      Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))
+    )
+
+    assert.deepStrictEqual(result, {
+      removed: true,
+      note: "Removed the local credential. The server had already revoked it."
+    })
+    assert.strictEqual(calls.filter((call) => call === "delete-generic-password" || call === "clear").length, 1)
   }).pipe(Effect.provide(NodeServices.layer)))

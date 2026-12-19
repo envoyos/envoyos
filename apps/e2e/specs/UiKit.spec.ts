@@ -144,3 +144,52 @@ test("select all on a paginated table selects only the rows on its page", async 
   await expect(bulk.getByText("2 selected", { exact: true }).first()).toBeVisible()
   await expect(bulk.getByLabel("Bulk rows")).toHaveText("INV-1042,INV-1041")
 })
+
+test("Escape in a field outside a hovered table keeps its selection", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+  const bulk = page.getByRole("region", { name: "Bulk" })
+  const rows = bulk.getByRole("checkbox", { name: "Select row" })
+
+  await rows.nth(0).click()
+  await rows.nth(1).click()
+  await bulk.locator("tbody").hover()
+  await page.getByLabel("Notes").focus()
+  await page.keyboard.press("Escape")
+
+  await expect(rows.nth(0)).toBeChecked()
+  await expect(rows.nth(1)).toBeChecked()
+})
+
+test("Escape closes the Columns menu and keeps the selection", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+  const bulk = page.getByRole("region", { name: "Bulk" })
+  const rows = bulk.getByRole("checkbox", { name: "Select row" })
+
+  await rows.nth(0).click()
+  await rows.nth(1).click()
+  await bulk.getByRole("button", { name: "Columns" }).click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await bulk.locator("tbody").hover()
+  await page.keyboard.press("Escape")
+
+  await expect(page.getByRole("menu")).toBeHidden()
+  await expect(rows.nth(0)).toBeChecked()
+  await expect(rows.nth(1)).toBeChecked()
+})
+
+test("Escape in the table clears the search first, then the selection", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+  const bulk = page.getByRole("region", { name: "Bulk" })
+  const search = bulk.getByRole("searchbox")
+  const row = bulk.getByRole("checkbox", { name: "Select row" }).first()
+
+  await row.click()
+  await search.fill("INV")
+  await search.press("Escape")
+  await expect(search).toHaveValue("")
+  await expect(row).toBeChecked()
+
+  await row.focus()
+  await page.keyboard.press("Escape")
+  await expect(row).not.toBeChecked()
+})

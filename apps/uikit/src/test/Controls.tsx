@@ -62,6 +62,7 @@ function Controls() {
       {["First", "Second"].map((label) => (
         <DataTable key={label} label={label} data={INVOICES} columns={COLUMNS} getRowId={getRowId} pageSize={2} />
       ))}
+      <input aria-label="Notes" />
       <DataTable
         label="Bulk"
         data={INVOICES}

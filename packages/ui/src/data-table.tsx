@@ -257,6 +257,9 @@ const BAR = {
   transition: { type: "spring", stiffness: 520, damping: 38 }
 } as const
 
+/** Controls that handle Escape themselves. */
+const ESCAPE_OWNERS = "input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog]"
+
 const ROW_HEIGHT = 44
 /** A phone card's first guess before it is measured: title plus four label lines. */
 const CARD_HEIGHT = 168
@@ -295,7 +298,8 @@ export type DataTableProps<TData extends RowData> = {
 
 /**
  * Sorting, debounced search, column visibility, selection, pagination or virtual scroll. Keys work while
- * the table has focus or the pointer: / search, j and k move, x selects, Escape clears.
+ * the table has focus or the pointer: / search, j and k move, x selects. Escape clears the search from the
+ * search field and the selection from the table.
  */
 export function DataTable<TData extends RowData>({
   data,
@@ -456,17 +460,26 @@ export function DataTable<TData extends RowData>({
     },
     { enabled: active, conflictBehavior: "allow" }
   )
+  // Escape is live while the table is only hovered, so decide from where it was pressed: the search
+  // clears itself, the table clears the selection, and a field or popup elsewhere keeps both.
   useHotkey(
     "Escape",
-    () => {
-      if (query) {
+    (event) => {
+      const target = event.target
+
+      if (target === search.current) {
         setQuery("")
         return
       }
+
+      const inside = target === document.body || (target instanceof Node && root.current?.contains(target))
+      if (!inside) return
+      if (target instanceof Element && target.closest(ESCAPE_OWNERS)) return
+
       table.resetRowSelection()
       setFocused(-1)
     },
-    { enabled: active, ignoreInputs: false, conflictBehavior: "allow" }
+    { enabled: active, ignoreInputs: false, ignoreDefaultPrevented: true, conflictBehavior: "allow" }
   )
 
   const onQuery = useCallback((value: string) => {

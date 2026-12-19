@@ -1,10 +1,14 @@
-import { NodeServices } from "@effect/platform-node"
+import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
+import { Database } from "@envoyos/database/Database"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Effect, FileSystem, Layer, Stream } from "effect"
-import { HttpBody, HttpClientRequest, HttpRouter } from "effect/http"
+import { HttpBody, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { createServer } from "node:http"
 
+import { serverConfig } from "../../src/config/ServerConfig.ts"
 import { localTransfers } from "../../src/modules/storage/LocalTransfers.ts"
+import { ingress } from "../../src/platform/http/Ingress.ts"
 
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
 import { http } from "../setup/Http.ts"
@@ -212,3 +216,49 @@ it.effect("refuses a local upload whose declared size differs from its grant wit
       })).pipe(Layer.provide(NodeServices.layer))
     )
   ))
+
+// Guard for E05-20: not reproduced, because Ingress marks every API response, local downloads included.
+it.effect("serves a local storage download with nosniff", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    const environment = ConfigProvider.layer(
+      ConfigProvider.fromUnknown({ STORAGE_DIRECTORY: root, DOMAIN: domain, FIXTURES: "true" })
+    )
+    const config = yield* serverConfig.pipe(Effect.provide(environment))
+    const storage = StorageProvider.layer.pipe(Layer.provide(environment))
+    // Ingress needs a database only for shared rate limits. The default memory counters never connect.
+    const database = Database.layer.pipe(
+      Layer.provide(ConfigProvider.layer(
+        ConfigProvider.fromUnknown({ DATABASE_URL: "postgres://unused@localhost:1/unused" })
+      ))
+    )
+    const live = HttpRouter.serve(Layer.merge(localTransfers, ingress(config)), {
+      disableListenLog: true,
+      disableLogger: true
+    }).pipe(
+      Layer.provide([database, environment]),
+      Layer.provideMerge(storage),
+      Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" }))
+    )
+    const context = yield* Layer.build(Layer.merge(live, NodeHttpClient.layerNodeHttp))
+    const client = yield* Effect.provide(HttpServer.makeTestClient, context)
+    const provider = yield* Effect.provide(StorageProvider, context)
+    const relative = (signed: string) => new URL(signed).pathname + new URL(signed).search
+
+    const upload = yield* provider.signWrite("local", "uploads/one", 3)
+    const put = yield* client.execute(HttpClientRequest.put(relative(upload), {
+      headers: { host: api },
+      body: HttpBody.text("one", "application/octet-stream")
+    }))
+
+    assert.strictEqual(put.status, 200)
+
+    const download = yield* client.get(relative(yield* provider.signRead("local", "uploads/one", "one.txt")), {
+      headers: { host: api }
+    })
+
+    assert.strictEqual(download.status, 200)
+    assert.strictEqual(download.headers["x-content-type-options"], "nosniff")
+    assert.strictEqual(yield* download.text, "one")
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

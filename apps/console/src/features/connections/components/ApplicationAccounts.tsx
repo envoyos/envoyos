@@ -7,6 +7,7 @@ import type { Installed } from "@envoyos/api/Installations"
 import { type Requirement, Setup } from "@envoyos/protocol/Integrations"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
+import { useRouter } from "@tanstack/react-router"
 import { Schema } from "effect"
 import { useState } from "react"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -18,6 +19,7 @@ import { BindingDialog } from "./BindingDialog.tsx"
 /** @internal */
 export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
   const { operator, view, act } = useScreen()
+  const router = useRouter()
   const { result, refresh: refreshBindings } = useQuery(
     operator.list({ ...view, page: "bindings", id: "", before: "" })
   )
@@ -38,6 +40,12 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
   const rows = result._tag === "Success" ? result.value.filter((row) => row.app === app.id) : []
   const saved = accounts._tag === "Success" ? accounts.value : []
 
+  // A settled request must not offer its buttons again after a reload.
+  function settle() {
+    setTicket(null)
+    router.history.replace(location.pathname + location.search)
+  }
+
   function start(slot?: string, account?: string) {
     setImported(account)
     setChoose(true)
@@ -57,7 +65,10 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => deny.submit({ row: { id: ticket }, key: crypto.randomUUID(), value: "" })}
+              onClick={() =>
+                void deny.submitExit({ row: { id: ticket }, key: crypto.randomUUID(), value: "" }).then((exit) => {
+                  if (exit._tag === "Success") settle()
+                })}
             >
               Deny request
             </Button>
@@ -147,7 +158,7 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
           close={(saved) => {
             setChoose(false)
             if (saved) {
-              if (ticket === setup.id) setTicket(null)
+              if (ticket === setup.id) settle()
               refreshBindings()
             }
           }}

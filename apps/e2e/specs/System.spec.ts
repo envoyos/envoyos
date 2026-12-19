@@ -1536,7 +1536,16 @@ previewTest(
 
 previewTest("Console reviews a signed account request against a saved account", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/applications/journal?preview#setup=cbd25218-28e0-496d-9ba2-f532a8afc123")
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      "envoyos.setup.provider",
+      Date.now() + 900000 + " /applications/journal#setup=cbd25218-28e0-496d-9ba2-f532a8afc123"
+    )
+  })
+  await page.goto(origin + "/accounts?preview&oauth=connected")
+  await page.getByRole("link", { name: "Continue setup" }).click()
+
+  await expect(page).toHaveURL(/#setup=cbd25218-28e0-496d-9ba2-f532a8afc123$/)
   await page.getByRole("button", { name: "Review request" }).click()
   const dialog = page.getByRole("dialog", { name: "Grant app access" })
   await dialog.getByRole("combobox", { name: "Account", exact: true }).click()
@@ -1548,6 +1557,19 @@ previewTest("Console reviews a signed account request against a saved account", 
   await dialog.getByRole("button", { name: "Save access" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Unlink" })).toBeVisible()
+})
+
+previewTest("Console clears a denied setup request from the address", async ({ page, baseURL }) => {
+  const origin = baseURL ?? origins.api.replace("api.", "console.")
+  await page.goto(origin + "/applications/journal?preview#setup=cbd25218-28e0-496d-9ba2-f532a8afc123")
+  await page.getByRole("button", { name: "Deny request" }).click()
+
+  await expect(page).not.toHaveURL(/#setup=/)
+
+  await page.reload()
+
+  await expect(page.getByRole("region", { name: "Accounts" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Deny request" })).toHaveCount(0)
 })
 
 previewTest("Console connects imported OAuth accounts without contacting the provider", async ({ page, baseURL }) => {

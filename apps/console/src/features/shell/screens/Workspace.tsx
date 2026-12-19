@@ -226,7 +226,7 @@ export function Workspace(
             if (anchor.hasAttribute("data-record")) prior.current = anchor
             setMobile(false)
             launcher.current?.close()
-            router.history.push(anchor.pathname + anchor.search)
+            router.history.push(anchor.pathname + anchor.search + anchor.hash)
           }}
         >
           <Navigation

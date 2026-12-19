@@ -108,12 +108,17 @@ export const grantCommands = {
     }),
   setupAccount: ({ row }, get) =>
     get.setResult(setup, {
+      reactivityKeys: [...queryKeys.connections.invalidate, ...queryKeys.platform.invalidate],
       payload: {
         app: String(row.app),
         request: row.status ? { status: String(row.status) } : { setup: String(row.slot) }
       }
     }),
-  denySetup: ({ params }, get) => get.setResult(deny, { params }),
+  denySetup: ({ params }, get) =>
+    get.setResult(deny, {
+      params,
+      reactivityKeys: [...queryKeys.connections.invalidate, ...queryKeys.platform.invalidate]
+    }),
   assignBinding: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(bind)(row)
     return yield* get.setResult(assign, { payload, reactivityKeys: queryKeys.connections.invalidate })

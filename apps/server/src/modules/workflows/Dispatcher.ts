@@ -19,7 +19,7 @@ import { submitScheduled } from "@envoyos/workflows/Runs"
 import { tick as schedules } from "@envoyos/workflows/Schedules"
 import type { Run } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Cause, Effect, Schema } from "effect"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { rebuildSources } from "../workspace/InstalledSearch.ts"
@@ -104,7 +104,7 @@ export const tick = Effect.fnUntraced(function*(config: ServerConfig) {
   yield* recover(apps)
   yield* sweep()
   const scheduled = yield* schedules(submitScheduled, apps).pipe(
-    Effect.catch(() => Effect.logError("Schedule submission failed"))
+    Effect.catch((error) => Effect.logError("Schedule submission failed", Cause.fail(error)))
   )
   const dispatched = yield* deliver(apps)
 

@@ -34,6 +34,7 @@ const missingFiles = Effect.fnUntraced(function*(call: Call, app: Installation, 
       object
         ? provider.head(object.location, object.key).pipe(
           Effect.map((head) => head.size === object.bytes),
+          Effect.tapCause((cause) => Effect.logWarning("Restore file check fell back", cause)),
           Effect.orElseSucceed(() => false)
         )
         : Effect.succeed(false), { concurrency: 4 })
@@ -43,6 +44,7 @@ const missingFiles = Effect.fnUntraced(function*(call: Call, app: Installation, 
   const available = yield* check.pipe(
     Effect.provide(StorageProvider.layer),
     Effect.timeout("10 seconds"),
+    Effect.tapCause((cause) => Effect.logWarning("Restore file review fell back", cause)),
     Effect.orElseSucceed(() => [])
   )
   return new Set(ids.filter((_, index) => !available[index]))

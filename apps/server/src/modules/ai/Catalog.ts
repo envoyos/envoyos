@@ -130,7 +130,10 @@ export const catalogPrices = HttpClient.get("https://models.dev/api.json").pipe(
 export const resolveProfile = Effect.fnUntraced(function*(payload: typeof profile.Type, read: typeof catalogPrices) {
   if (payload.pricing) return payload
 
-  const catalog = payload.enabled ? read : read.pipe(Effect.orElseSucceed(() => []))
+  const catalog = payload.enabled ? read : read.pipe(
+    Effect.tapCause((cause) => Effect.logWarning("Model price catalog read fell back", cause)),
+    Effect.orElseSucceed(() => [])
+  )
   const entries = payload.provider === "ollama" ? [] : yield* catalog
   const config = pricedProfile(payload, entries, yield* Clock.currentTimeMillis)
 

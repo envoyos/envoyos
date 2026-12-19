@@ -105,6 +105,7 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", credentials: "omit", cache: "no-store" }),
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.timeout("2 seconds"),
+  Effect.tapCause((cause) => Effect.logWarning("Shared document resolution fell back", cause)),
   Effect.orElseSucceed(() => undefined)
 )
 

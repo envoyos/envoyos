@@ -1,3 +1,8 @@
+/**
+ * Guest applications and display preferences.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { post } from "@envoyos/protocol/Consent"
 import { useLaunch } from "@envoyos/react-host/Launch"
 import { usePreference } from "@envoyos/react/Access"
@@ -6,6 +11,7 @@ import { ThemeSwitch } from "@envoyos/ui/theme"
 import { Effect } from "effect"
 import { useEffect, useState } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { renewOnReturn } from "../../../lib/homeGrant.ts"
 import { usePersonalization } from "../components/Personalization.tsx"
 import { Wallpaper } from "../components/Wallpaper.tsx"
@@ -99,27 +105,24 @@ export function GuestHome() {
           )}
         <footer className="mt-6 flex flex-wrap items-center gap-4 border-t border-hairline pt-4 text-sm">
           <ThemeSwitch className="mr-auto w-32" />
-          <label>
-            Wallpaper{" "}
-            <select
+          <div className="flex items-center gap-2">
+            Wallpaper
+            <Choice
+              label="Wallpaper"
               value={personal.wall}
-              onChange={(event) => personal.choose(event.target.value)}
-              className="rounded-lg bg-field p-2"
-            >
-              {gallery.map((scene) => <option key={scene.name}>{scene.name}</option>)}
-            </select>
-          </label>
-          <label>
-            Layout{" "}
-            <select
+              onValueChange={personal.choose}
+              options={gallery.map(({ name }) => ({ value: name, label: name }))}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            Layout
+            <Choice
+              label="Layout"
               value={layout}
-              onChange={(event) => chooseLayout(event.target.value)}
-              className="rounded-lg bg-field p-2"
-            >
-              <option>Cards</option>
-              <option>List</option>
-            </select>
-          </label>
+              onValueChange={chooseLayout}
+              options={[{ value: "Cards", label: "Cards" }, { value: "List", label: "List" }]}
+            />
+          </div>
         </footer>
       </section>
     </main>

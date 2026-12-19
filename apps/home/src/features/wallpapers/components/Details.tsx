@@ -5,11 +5,14 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { CheckIcon, PauseIcon, PlayIcon, StarIcon, Trash2Icon } from "@envoyos/ui/icons"
+import { Input } from "@envoyos/ui/input"
+import { Label } from "@envoyos/ui/label"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { Effect } from "effect"
 import { useState } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { Landscape } from "../../home/components/Wallpaper.tsx"
 import { useMotion } from "../../home/components/WallpaperPicker.tsx"
 import type { Card, Preferences } from "../model/catalog.ts"
@@ -61,13 +64,15 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
         {item && <Player item={item} prefs={p} paused={motion.paused} speed={motion.speed} />}
         {animated && !locked
           ? (
-            <button
-              className="absolute bottom-2.5 right-2.5 grid size-8 place-items-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/70"
+            <Button
+              variant="unstyled"
+              size="custom"
+              className="absolute bottom-2.5 right-2.5 grid size-8 place-items-center rounded-full bg-black/50 pointer-coarse:size-11 text-white backdrop-blur-md hover:bg-black/70"
               aria-label={motion.paused ? "Play wallpaper" : "Pause wallpaper"}
               onClick={() => motion.change({ paused: !motion.paused })}
             >
               {motion.paused ? <PlayIcon /> : <PauseIcon />}
-            </button>
+            </Button>
           )
           : null}
       </div>
@@ -75,7 +80,7 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
         <div className="min-w-0 flex-1">
           {item && !item.remote
             ? (
-              <input
+              <Input
                 aria-label="Wallpaper name"
                 maxLength={96}
                 value={name}
@@ -84,7 +89,7 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
                 onKeyDown={(event) => {
                   if (event.key === "Enter") event.currentTarget.blur()
                 }}
-                className="w-full truncate rounded text-lg font-semibold tracking-tight hover:bg-field"
+                className="truncate text-lg font-semibold tracking-tight"
               />
             )
             : <h2 className="truncate text-lg font-semibold tracking-tight">{card.name}</h2>}
@@ -138,9 +143,11 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
             {original && (
               <div className="flex flex-wrap gap-1.5">
                 {original.layers.map((layer) => (
-                  <button
+                  <Button
                     key={layer}
-                    className="rounded-lg bg-field px-2 py-1 text-xs text-fg-muted aria-pressed:bg-accent-solid/10 aria-pressed:text-accent"
+                    variant={motion.layers.includes(layer) ? "accent" : "soft"}
+                    shape="rounded"
+                    className="pointer-coarse:h-10"
                     aria-pressed={motion.layers.includes(layer)}
                     onClick={() =>
                       motion.change({
@@ -150,7 +157,7 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
                       })}
                   >
                     {layer}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -163,53 +170,53 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
       )}
       {item?.trusted && <Properties item={item} library={p.library} />}
       <div className="space-y-3 border-t border-hairline pt-4">
-        <label className={row}>
-          Collection<input
+        <Label className={row}>
+          Collection<Input
             maxLength={40}
             placeholder="Add to collection"
-            className="h-7 w-36 rounded-lg bg-field px-2"
+            className="w-40"
             defaultValue={collection}
             onBlur={(event) => collect(event.target.value.trim())}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur()
             }}
           />
-        </label>
+        </Label>
         {animated ?
           (
             <>
-              <label className={row}>
+              <Label className={row}>
                 Low power mode<Switch
                   checked={p.power === "Low"}
                   onCheckedChange={(low) => p.setPower(low ? "Low" : "Normal")}
                 />
-              </label>
+              </Label>
               {p.power === "Low"
                 ? <p className="text-xs text-fg-muted">All animations are paused.</p>
                 : (
-                  <label className={row}>
-                    Animation target<select
-                      aria-label="Frame rate"
-                      value={p.fps}
-                      onChange={(event) => p.setRate(event.target.value)}
-                      className="h-7 rounded-lg bg-field px-2"
-                    >
-                      {[15, 30, 60].map((rate) => <option key={rate} value={rate}>{rate} FPS</option>)}
-                    </select>
-                  </label>
+                  <div className={row}>
+                    Animation target
+                    <Choice
+                      label="Frame rate"
+                      value={String(p.fps)}
+                      onValueChange={p.setRate}
+                      className="w-28"
+                      options={["15", "30", "60"].map((value) => ({ value, label: value + " FPS" }))}
+                    />
+                  </div>
                 )}
             </>
           ) :
           null}
         {item && (canSync
           ? (
-            <label className={row}>
+            <Label className={row}>
               Sync across devices<Switch
                 disabled={busy}
                 checked={!!item.remote}
                 onCheckedChange={() => run(sync(item))}
               />
-            </label>
+            </Label>
           )
           : <p className="text-xs text-fg-muted">{item.remote ? "Synced copy" : "Stored on this device"}</p>)}
       </div>

@@ -1,4 +1,4 @@
-import { Launcher } from "@envoyos/react-host/Launcher"
+import { Launcher, type LauncherHandle } from "@envoyos/react-host/Launcher"
 import { Button } from "@envoyos/ui/button"
 import { ListIcon, PanelLeftIcon, SlidersHorizontalIcon } from "@envoyos/ui/icons"
 import { useRef } from "react"
@@ -19,7 +19,7 @@ const destinations = [
 ]
 
 export default function LauncherPage() {
-  const dialog = useRef<HTMLDialogElement>(null)
+  const dialog = useRef<LauncherHandle>(null)
   return (
     <Section title="Destination picker">
       <Preview code={"<Launcher dialog={dialog} entries={destinations} />"}>

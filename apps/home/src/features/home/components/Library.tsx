@@ -15,6 +15,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
+import { FieldLabel } from "@envoyos/ui/field"
+import { Form, FormField, FormFieldError } from "@envoyos/ui/form"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   ArrowUpRight,
@@ -152,7 +154,11 @@ export function Library({ desktop, preview, folder, openFolder, edit, links }: L
             <li key={id} className="py-0.5">
               <div className="flex items-center gap-2">
                 {app.folder
-                  ? <button className={row} onClick={() => openFolder(id)}>{identity}</button>
+                  ? (
+                    <Button variant="unstyled" size="custom" className={row} onClick={() => openFolder(id)}>
+                      {identity}
+                    </Button>
+                  )
                   : <a className={row} href={href}>{identity}</a>}
                 {!app.folder && (
                   <IconButton
@@ -300,14 +306,12 @@ export function EditShortcut({ desktop, id, folder, done }: EditProps) {
   }
 
   return (
-    <form
+    <Form
       key={id}
       className="mx-auto grid max-w-md gap-4 p-5 text-[13px]"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        const name = String(form.get("name") ?? "").trim()
-        const href = link ? safeLink(String(form.get("address") ?? "").trim()) : ""
+      onSubmit={(values) => {
+        const name = String(values.name ?? "").trim()
+        const href = link ? safeLink(String(values.address ?? "").trim()) : ""
 
         if (!name) return fail("Enter a name.")
         if (link && !href) return fail("Use an HTTP or HTTPS address without credentials.")
@@ -317,8 +321,8 @@ export function EditShortcut({ desktop, id, folder, done }: EditProps) {
         done()
       }}
     >
-      <label className="grid gap-1.5 font-medium">
-        Name
+      <FormField name="name">
+        <FieldLabel>Name</FieldLabel>
         <Input
           name="name"
           defaultValue={item?.name ?? ""}
@@ -326,10 +330,11 @@ export function EditShortcut({ desktop, id, folder, done }: EditProps) {
           placeholder={link ? "My shortcut" : "Name"}
           required
         />
-      </label>
+        <FormFieldError />
+      </FormField>
       {link && (
-        <label className="grid gap-1.5 font-medium">
-          Address
+        <FormField name="address">
+          <FieldLabel>Address</FieldLabel>
           <Input
             name="address"
             type="url"
@@ -339,13 +344,14 @@ export function EditShortcut({ desktop, id, folder, done }: EditProps) {
             maxLength={2048}
             required
           />
-        </label>
+          <FormFieldError />
+        </FormField>
       )}
       {error && <p role="alert" className="text-xs text-danger-fg">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={done}>Cancel</Button>
         <Button type="submit" variant="primary">{item ? "Save" : "Create"}</Button>
       </div>
-    </form>
+    </Form>
   )
 }

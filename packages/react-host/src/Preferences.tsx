@@ -8,6 +8,7 @@ import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import { workspaceClient } from "@envoyos/client/Client"
 import { installation } from "@envoyos/react/Branding"
 import { PreferenceContext as Context, usePreference } from "@envoyos/react/Preferences"
+import { Button } from "@envoyos/ui/button"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { Atom } from "effect/reactivity"
@@ -192,7 +193,8 @@ function Editor({ children, surface, theme, launch }: Props & {
             className="fixed bottom-4 left-4 z-50 rounded-xl bg-popover px-4 py-3 text-sm text-fg shadow-menu"
           >
             {failed ? "Couldn’t save preferences." : "Couldn’t load preferences."}{" "}
-            <button
+            <Button
+              variant="link"
               className="underline"
               onClick={() => {
                 fail(false)
@@ -200,7 +202,7 @@ function Editor({ children, surface, theme, launch }: Props & {
               }}
             >
               Retry
-            </button>
+            </Button>
           </div>
         )}
       </Context>

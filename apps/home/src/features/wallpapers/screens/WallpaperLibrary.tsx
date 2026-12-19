@@ -5,15 +5,17 @@
  */
 import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
-import { CheckIcon, ClockIcon, FolderIcon, LayersIcon, SearchIcon, StarIcon, UploadIcon } from "@envoyos/ui/icons"
+import { FileInput } from "@envoyos/ui/file-input"
+import { CheckIcon, ChevronLeftIcon, ClockIcon, FolderIcon, LayersIcon, StarIcon, UploadIcon } from "@envoyos/ui/icons"
+import { SearchField } from "@envoyos/ui/input"
 import { Effect, Schema } from "effect"
 import { lazy, useRef, useState } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { Details } from "../components/Details.tsx"
 import { Thumbnail } from "../components/Media.tsx"
 import { Rotation } from "../components/Rotation.tsx"
 import { type Card, catalog, type Preferences } from "../model/catalog.ts"
-
 import { archive } from "../model/packages.ts"
 import type { Artwork } from "../model/storage.ts"
 
@@ -132,24 +134,32 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
   return (
     <div className="@container flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-3">
-        <label className="flex h-8 min-w-28 flex-1 items-center gap-2 rounded-lg bg-field px-2.5 text-fg-muted focus-within:ring-2 focus-within:ring-accent-solid @2xl:max-w-60">
-          <SearchIcon size={15} />
-          <input
-            type="search"
-            className="min-w-0 flex-1 text-xs text-fg outline-none"
+        {section !== "Rotation" && (
+          <SearchField
+            className="min-w-40 flex-1 @max-xl:basis-full @2xl:max-w-60"
+            aria-label="Search wallpapers"
             placeholder="Search wallpapers"
             value={query}
             onChange={(event) => search(event.target.value)}
           />
-        </label>
+        )}
         <Button
-          className="ml-auto"
+          className={section === "Rotation" ? "mr-auto" : "ml-auto"}
           size="lg"
-          variant={section === "Rotation" ? "secondary" : "ghost"}
+          variant="ghost"
           onClick={() => view(section === "Rotation" ? "All" : "Rotation")}
         >
-          <ClockIcon />
-          {section === "Rotation" ? "Library" : "Rotation"}
+          {section === "Rotation"
+            ? (
+              <>
+                <ChevronLeftIcon />Library
+              </>
+            )
+            : (
+              <>
+                <ClockIcon />Rotation
+              </>
+            )}
         </Button>
         <Button variant="secondary" size="lg" disabled={library.busy} onClick={() => edit("new")}>
           <LayersIcon />New scene
@@ -158,10 +168,9 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
           <UploadIcon />
           {library.busy ? "Working…" : "Import"}
         </Button>
-        <input
+        <FileInput
           ref={uploads}
           hidden
-          type="file"
           multiple
           accept=".envoywall,.zip,.webp,.png,.jpg,.jpeg,.avif,.webm,.mp4"
           aria-label="Import wallpapers"
@@ -187,33 +196,38 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
             <div className="min-w-0 p-4 @3xl:overflow-auto @4xl:p-5">
               <nav aria-label="Wallpaper filters" className="mb-5 flex flex-wrap gap-1">
                 {sections.map((name) => (
-                  <button
-                    className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-fg-muted hover:text-fg aria-pressed:bg-field-2 aria-pressed:text-ink"
+                  <Button
+                    variant={section === name ? "secondary" : "ghost"}
+                    shape="rounded"
+                    className="text-fg-muted aria-pressed:text-ink pointer-coarse:h-10"
                     key={name}
                     aria-pressed={section === name}
                     onClick={() => view(name)}
                   >
                     {name}
-                  </button>
+                  </Button>
                 ))}
               </nav>
               {section === "Collections" && names.length > 0 && (
                 <div className="mb-4 flex items-center gap-2 text-xs">
                   <FolderIcon />
-                  <select
-                    aria-label="Filter collection"
-                    className="rounded-lg bg-field p-1"
+                  <Choice
+                    label="Filter collection"
+                    className="max-w-60"
                     value={group}
-                    onChange={(event) => filter(event.target.value)}
-                  >
-                    <option value="">All collections</option>
-                    {names.map((name) => <option key={name}>{name}</option>)}
-                  </select>
+                    onValueChange={filter}
+                    options={[
+                      { value: "", label: "All collections" },
+                      ...names.map((name) => ({ value: name, label: name }))
+                    ]}
+                  />
                 </div>
               )}
               <div className="grid grid-cols-2 gap-x-4 gap-y-5 @5xl:grid-cols-3">
                 {visible.map((card) => (
-                  <button
+                  <Button
+                    variant="unstyled"
+                    size="custom"
                     key={card.id}
                     aria-label={"Preview " + card.name}
                     aria-pressed={card.id === selected.id}
@@ -238,10 +252,12 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                     <div className="mt-0.5 truncate text-xs capitalize text-fg-muted">
                       {collections[card.id] || card.type}
                     </div>
-                  </button>
+                  </Button>
                 ))}
                 {section === "All" && !query && (
-                  <button
+                  <Button
+                    variant="unstyled"
+                    size="custom"
                     className="flex aspect-[1.66] w-full flex-col justify-center items-center gap-2 rounded-xl border border-dashed border-hairline p-2 text-center hover:bg-hover"
                     disabled={library.busy}
                     onClick={() => uploads.current?.click()}
@@ -253,7 +269,7 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                         Images, videos, ZIP and .envoywall files up to 64 MiB
                       </div>
                     </div>
-                  </button>
+                  </Button>
                 )}
               </div>
               {!visible.length && (

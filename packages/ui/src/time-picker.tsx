@@ -1,3 +1,8 @@
+/**
+ * Select local time in minutes after midnight.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useCallback, useMemo } from "react"
 
 import { cn } from "./lib/cn.ts"
@@ -15,13 +20,24 @@ const minutesOf = (key: string): number => {
   return hours * 60 + minutes
 }
 
-/** `minutes` after midnight on a 12-hour clock: `"9:30 PM"`, `"12:00 AM"`. */
+/**
+ * Format minutes after midnight on a 12-hour clock.
+ * @stability unstable
+ * @category formatting
+ * @since 0.0.1
+ */
 export const twelveHour = (minutes: number): string => {
   const hours = Math.floor(minutes / 60)
   const shown = hours % 12 === 0 ? 12 : hours % 12
   return `${shown}:${String(minutes % 60).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`
 }
 
+/**
+ * A controlled local time, with optional availability and per-time restrictions.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export interface TimePickerProps {
   /** The time chosen, in minutes after midnight; `null` before one is. */
   readonly value: number | null
@@ -49,10 +65,17 @@ function Shade({ share }: { readonly share: number }) {
   )
 }
 
+const hours = Array.from({ length: 24 }, (_, hour) => twelveHour(hour * 60).replace(":00", ""))
+const minutes = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, "0"))
+
 /**
  * A time of day from a list, on a 12-hour clock ("9:30 PM"), every `step` minutes (15 by default). Times
  * `isDisabled` refuses stay in the list, dimmed, so the day's shape doesn't shift. A popover on desktop, a sheet on
  * small touch screens. With `shading`, each time has a short bar saying how good it is.
+ * A one-minute step without restrictions or shading uses separate hour and minute fields.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
  */
 export function TimePicker({
   value,
@@ -67,13 +90,53 @@ export function TimePicker({
   className
 }: TimePickerProps) {
   const interval = step !== undefined && Number.isSafeInteger(step) && step > 0 ? step : 15
+  // Keep 1,440 options out of the menu unless each time needs its own availability.
+  const split = interval === 1 && !isDisabled && !shading
   const times = useMemo(
-    () => Array.from({ length: Math.ceil(DAY_MINUTES / interval) }, (_, index) => index * interval),
-    [interval]
+    () => split ? [] : Array.from({ length: Math.ceil(DAY_MINUTES / interval) }, (_, index) => index * interval),
+    [interval, split]
   )
   const change = useCallback((key: string | null) => {
     if (key !== null) onValueChange(minutesOf(key))
   }, [onValueChange])
+
+  if (split) {
+    const hour = Math.floor((value ?? 0) / 60)
+    const minute = (value ?? 0) % 60
+
+    return (
+      <div role="group" aria-label={label} className={cn("grid grid-cols-2 gap-1.5 tabular-nums", className)}>
+        <Select<string>
+          presentation="auto"
+          disabled={!!disabled}
+          value={value === null ? null : String(hour)}
+          onValueChange={(next) => {
+            if (next !== null) onValueChange(Number(next) * 60 + minute)
+          }}
+        >
+          <SelectTrigger aria-label={label + " hour"} placeholder={placeholder} size={size ?? "md"} />
+          <SelectContent>
+            {hours.map((text, index) => <SelectItem key={text} value={String(index)} label={text}>{text}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select<string>
+          presentation="auto"
+          disabled={!!disabled}
+          value={value === null ? null : String(minute)}
+          onValueChange={(next) => {
+            if (next !== null) onValueChange(hour * 60 + Number(next))
+          }}
+        >
+          <SelectTrigger aria-label={label + " minute"} placeholder="Minutes" size={size ?? "md"} />
+          <SelectContent>
+            {minutes.map((text, index) => (
+              <SelectItem key={text} value={String(index)} label={text + " min"}>{text}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    )
+  }
 
   return (
     <Select<string>

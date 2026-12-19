@@ -9,6 +9,7 @@ import { origins } from "@envoyos/react/Branding"
 import { Effect, Fiber, Schema } from "effect"
 
 import { renewOnReturn } from "../../lib/homeGrant.ts"
+import type { AccessPage } from "./components/AccessOption.tsx"
 import { renderPairingReview } from "./components/PairingReview.ts"
 import { renderRecoveryCodes } from "./components/RecoveryCodes.tsx"
 import { bindInvitation, type InvitationLink } from "./invitation.ts"
@@ -18,6 +19,7 @@ import { submitPassword } from "./password.ts"
 /** @internal */
 export function bindAccount(
   root: HTMLElement,
+  setPage: (page: AccessPage | undefined) => void,
   remaining?: number,
   setupProof?: string,
   link?: InvitationLink
@@ -107,9 +109,7 @@ export function bindAccount(
   function showAccount(signedIn: boolean) {
     root.querySelector<HTMLElement>("#account")!.hidden = !signedIn
 
-    for (const panel of root.querySelectorAll<HTMLDetailsElement>("details[open]")) {
-      panel.open = false
-    }
+    setPage(undefined)
   }
 
   function resume() {
@@ -159,7 +159,7 @@ export function bindAccount(
 
     if (source === "verify-owner") {
       renewOnReturn(true)
-      root.querySelector<HTMLDetailsElement>("#passkeys-options")!.open = true
+      setPage("passkeys")
       status.textContent = "Identity verified. You can now change your sign-in details."
       return
     }
@@ -248,10 +248,7 @@ export function bindAccount(
     }
   }
 
-  root.addEventListener("submit", (event) => {
-    if (!(event.target instanceof HTMLFormElement)) return
-    event.preventDefault()
-    const form = event.target
+  function submitForm(form: HTMLFormElement) {
     const source = form.dataset.password
     const password = form.querySelector<HTMLInputElement>("input[name=\"password\"]")
     if (password && [...password.value].length < password.minLength) {
@@ -274,9 +271,10 @@ export function bindAccount(
         ? "Check your recovery code and try again."
         : "Check your username and password and try again."
     )
-  }, { signal: events.signal })
+  }
 
-  if (submit) return dispose
+  const controls = { dispose, submitForm, replaceCodes: () => run(access("codes", "")) }
+  if (submit) return controls
 
   click(guestHome, () => location.replace(origins("home").api + "/system/login?destination=home"))
 
@@ -342,7 +340,7 @@ export function bindAccount(
 
   root.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return
-    if (event.target.closest("summary, .access-options")) {
+    if (event.target.closest(".access-trigger, .access-options")) {
       if (!pending && guestHome.hidden) {
         delete status.dataset.error
         status.textContent = ""
@@ -357,7 +355,7 @@ export function bindAccount(
       status.textContent = "Open this invitation in a browser that supports passkeys."
       return
     }
-    if (!mode || (mode === "codes" && !confirm("Invalidate all existing recovery codes?"))) return
+    if (!mode) return
     run(access(mode, button.id))
   }, { signal: events.signal })
 
@@ -367,8 +365,8 @@ export function bindAccount(
   )
 
   if (link) {
-    bindInvitation(root, link, events.signal, run)
-    return dispose
+    bindInvitation(root, link, events.signal, run, () => setPage("invite"))
+    return controls
   }
 
   const review = new URLSearchParams(location.search)
@@ -397,5 +395,5 @@ export function bindAccount(
       ))
   }
 
-  return dispose
+  return controls
 }

@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   ActivityIcon,
@@ -41,7 +42,9 @@ export function WidgetSettings({ items }: { items: ReadonlyArray<Widget> }) {
     <div className="@container">
       <div className="mt-2 mb-5 grid grid-cols-2 gap-2 @lg:grid-cols-4">
         {Object.entries(templates).map(([kind, template]) => (
-          <button
+          <Button
+            variant="unstyled"
+            size="custom"
             key={kind}
             type="button"
             className="flex items-center gap-2 rounded-lg border border-hairline p-2.5 text-left text-xs font-medium transition-colors hover:bg-hover active:bg-pressed"
@@ -50,7 +53,7 @@ export function WidgetSettings({ items }: { items: ReadonlyArray<Widget> }) {
             <template.icon size={16} className={template.color} />
             {template.name}
             <PlusIcon className="ml-auto text-icon" size={14} />
-          </button>
+          </Button>
         ))}
       </div>
       <h3 className="mb-1 font-medium">Desktop widgets</h3>

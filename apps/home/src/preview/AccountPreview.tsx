@@ -6,6 +6,7 @@
 import { PreviewPanel } from "@envoyos/react-host/Preview"
 import { useLayoutEffect, useRef } from "react"
 
+import { useAccessOptions } from "../features/account/components/AccessOption.tsx"
 import { renderPairingReview } from "../features/account/components/PairingReview.ts"
 import { renderRecoveryCodes } from "../features/account/components/RecoveryCodes.tsx"
 import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
@@ -38,21 +39,33 @@ export const scenarios = {
  */
 export function Preview({ scenario }: { scenario: string }) {
   const content = useRef<HTMLDivElement>(null)
+  const options = useAccessOptions(scenario)
 
   useLayoutEffect(() => bindExample(content.current!, scenario), [scenario])
 
   return (
     <>
       <div ref={content}>
-        <AccountScreen setup={scenario === "setup" ? "browser" : undefined} />
+        <AccountScreen
+          options={options}
+          setup={scenario === "setup" ? "browser" : undefined}
+          onSubmit={(_, form) => {
+            const action = form.dataset.password
+            openExample(!action || action === "recover" ? "codes" : "signed")
+          }}
+          onReplaceCodes={() => openExample("codes")}
+        />
       </div>
       <PreviewPanel app="Account" scenarios={scenarios} state={scenario} />
     </>
   )
 }
 
+function openExample(next: string) {
+  location.assign("?preview=" + next)
+}
+
 function bindExample(root: HTMLElement, state: string) {
-  const open = (next: string) => location.assign("?preview=" + next)
   const target = (id: string) => root.querySelector<HTMLElement>("#" + id)!
   const visible = (id: string) => {
     target(id).hidden = false
@@ -61,10 +74,6 @@ function bindExample(root: HTMLElement, state: string) {
 
   for (const field of root.querySelectorAll<HTMLInputElement>("input:not([type=radio])")) {
     if (field.type !== "file" && field.id !== "owner-name" && field.id !== "workspace-name") field.readOnly = true
-  }
-
-  if (state === "recover" || state === "invite" || state === "passkeys" || state === "pairing") {
-    target(state + "-options").setAttribute("open", "")
   }
 
   if (state === "pairing") {
@@ -108,7 +117,6 @@ function bindExample(root: HTMLElement, state: string) {
     bootstrap: "codes",
     guest: "signed",
     claim: "signed",
-    codes: "codes",
     continue: "signed",
     "verify-pairing": "pairing",
     inspect: "pairing",
@@ -120,18 +128,15 @@ function bindExample(root: HTMLElement, state: string) {
     add: "signed"
   }
 
-  root.addEventListener("submit", (event) => {
-    event.preventDefault()
-    const action = event.target instanceof HTMLFormElement ? event.target.dataset.password : undefined
-    open(!action || action === "recover" ? "codes" : "signed")
-  }, { signal })
-
   root.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button") : null
-    if (!button || button.type === "submit" || button.closest("[aria-label=\"Theme\"]")) return
+    if (
+      !button || button.classList.contains("access-trigger") || button.type === "submit" ||
+      button.closest("[aria-label=\"Theme\"]")
+    ) return
 
     const next = destinations[button.dataset.mode ?? button.id]
-    if (next) open(next)
+    if (next) openExample(next)
     else if (button.id) status.textContent = "Preview only. Nothing was sent."
   }, { signal })
 

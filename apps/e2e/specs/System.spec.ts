@@ -135,8 +135,14 @@ test("Home keeps imported images private, restores favorites and switches to a t
   await expect(library.getByRole("button", { name: "Favorite", exact: true })).toHaveAttribute("aria-pressed", "true")
   await library.getByRole("button", { name: "Rotation", exact: true }).click()
   await library.getByRole("button", { name: "Schedule", exact: true }).click()
-  await library.getByLabel("Scheduled wallpaper").selectOption("Moss garden")
+  await library.getByRole("combobox", { name: "Scheduled wallpaper" }).click()
+  await page.getByRole("option", { name: "Moss garden" }).click()
+  await library.getByRole("combobox", { name: "Local time minute" }).click()
+  await page.getByRole("option", { name: "07", exact: true }).click()
   await library.getByRole("button", { name: "Set time" }).click()
+
+  await expect(library.getByRole("button", { name: "Remove 08:07" })).toBeVisible()
+
   await library.getByRole("button", { name: "Start schedule" }).click()
 
   await expect(page.locator("svg[data-scene='Moss garden']")).toBeAttached()

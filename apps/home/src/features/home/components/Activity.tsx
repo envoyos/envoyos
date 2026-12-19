@@ -3,11 +3,16 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Launcher } from "@envoyos/react-host/Launcher"
+import { Launcher, type LauncherHandle } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
 import { origins } from "@envoyos/react/Branding"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
-import { StarIcon } from "@envoyos/ui/icons"
+import { Button } from "@envoyos/ui/button"
+import { Checkbox } from "@envoyos/ui/checkbox"
+import { IconButton } from "@envoyos/ui/icon-button"
+import { ArrowUpIcon, StarIcon } from "@envoyos/ui/icons"
+import { Label } from "@envoyos/ui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@envoyos/ui/popover"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { type ComponentProps, useLayoutEffect, useRef } from "react"
@@ -30,7 +35,7 @@ interface Props {
  * @since 0.0.1
  */
 export default function Activity({ query, preview, consoleUrl, entries = [], show, close }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  const dialog = useRef<LauncherHandle>(null)
   const prefix = preview ? "home.demo.v1." : "home.v1."
   const [hidden, setHidden] = usePreference(prefix + "hidden", "", "list")
   const [order, setOrder] = usePreference(prefix + "order", "", "list")
@@ -140,12 +145,9 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
               </a>
             )}
             {query !== signedOut && (
-              <button
-                className="rounded-md bg-field px-3 py-1.5 text-fg hover:bg-hover"
-                onClick={() => preview ? location.assign("?preview=activity") : refresh()}
-              >
+              <Button variant="secondary" onClick={() => preview ? location.assign("?preview=activity") : refresh()}>
                 Retry
-              </button>
+              </Button>
             )}
           </div>
         ) :
@@ -154,55 +156,55 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
             <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
               <h2 className="mr-auto text-xs font-medium text-fg-muted">Workspace overview</h2>
               {result._tag === "Failure" && <span role="status">Showing the last update.</span>}
-              <button onClick={refresh} disabled={result.waiting} className="hover:text-fg disabled:opacity-50">
+              <Button variant="ghost" size="sm" onClick={refresh} disabled={result.waiting}>
                 Refresh
-              </button>
-              <details className="relative">
-                <summary className="cursor-pointer hover:text-fg">Customize</summary>
-                <div className="absolute right-0 z-10 mt-2 w-60 rounded-lg border border-hairline bg-popover p-3 shadow-menu">
+              </Button>
+              <Popover presentation="popover" modal={false}>
+                <PopoverTrigger>Customize</PopoverTrigger>
+                <PopoverContent align="end" aria-label="Customize activity" className="w-60 p-3 text-xs">
                   {links.map(({ page, name }, index) => (
                     <div key={page} className="flex h-8 items-center gap-2">
-                      <label className="flex flex-1 items-center gap-2">
-                        <input
-                          type="checkbox"
+                      <Label className="flex flex-1 items-center gap-2">
+                        <Checkbox
                           checked={!hidden.split(",").includes(page)}
-                          onChange={(event) =>
+                          onCheckedChange={(checked) =>
                             setHidden(
                               [
                                 ...hidden.split(",").filter((id) => id && id !== page),
-                                ...event.target.checked ? [] : [page]
+                                ...checked ? [] : [page]
                               ].join(",")
                             )}
                         />
                         {name}
-                      </label>
-                      <button
-                        className="size-6 rounded hover:bg-hover disabled:opacity-30"
+                      </Label>
+                      <IconButton
+                        className="size-6"
                         disabled={index === 0}
                         aria-label={"Move " + name + " up"}
                         onClick={() => move(index, -1)}
                       >
-                        ↑
-                      </button>
-                      <button
-                        className="size-6 rounded hover:bg-hover disabled:opacity-30"
+                        <ArrowUpIcon size={14} />
+                      </IconButton>
+                      <IconButton
+                        className="size-6"
                         disabled={index === links.length - 1}
                         aria-label={"Move " + name + " down"}
                         onClick={() => move(index, 1)}
                       >
-                        ↓
-                      </button>
+                        <ArrowUpIcon size={14} className="rotate-180" />
+                      </IconButton>
                     </div>
                   ))}
                   <div className="mt-2 flex justify-between border-t border-hairline pt-3">
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+                    <Label className="flex items-center gap-2">
+                      <Checkbox
                         checked={density === "compact"}
-                        onChange={(event) => setDensity(event.target.checked ? "compact" : "comfortable")}
+                        onCheckedChange={(checked) => setDensity(checked ? "compact" : "comfortable")}
                       />Compact
-                    </label>
-                    <button
+                    </Label>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => {
                         setOrder("")
                         setHidden("")
@@ -211,10 +213,10 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
                       }}
                     >
                       Reset
-                    </button>
+                    </Button>
                   </div>
-                </div>
-              </details>
+                </PopoverContent>
+              </Popover>
             </div>
             {links.filter((link) => !hidden.split(",").includes(link.page)).map(({ page, name, items, href }) => (
               <section key={page} className="mt-5">
@@ -241,14 +243,14 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
                         <span className="truncate">{item.title}</span>
                         <span className="truncate text-xs text-fg-muted">{item.status}</span>
                       </a>
-                      <button
-                        className="size-7 rounded text-icon-muted hover:bg-pressed aria-pressed:text-accent"
+                      <IconButton
+                        className="aria-pressed:text-accent"
                         aria-label={"Pin " + item.title}
                         aria-pressed={item.href === pin}
                         onClick={() => setPin(item.href === pin ? "" : item.href)}
                       >
                         <StarIcon size={14} className="mx-auto" fill={item.href === pin ? "currentColor" : "none"} />
-                      </button>
+                      </IconButton>
                     </div>
                   ))}
               </section>

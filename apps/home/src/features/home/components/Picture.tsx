@@ -1,6 +1,15 @@
+/**
+ * Local image uploads for shortcuts and backgrounds.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useHomeScope } from "@envoyos/react-host/Preferences"
+import { Button } from "@envoyos/ui/button"
+import { FileInput } from "@envoyos/ui/file-input"
+import { Label } from "@envoyos/ui/label"
 import { Effect } from "effect"
 import { useState } from "react"
+
 import { picture, prepareImage } from "../model/artwork.ts"
 
 /** @internal */
@@ -9,6 +18,7 @@ export function Picture({ id, preview, change }: { id: string; preview: boolean;
   const [error, fail] = useState("")
   const [busy, setBusy] = useState(false)
   const target = id === "background" ? "wallpaper" : "icon"
+
   function save(value: string) {
     try {
       const storage = preview ? sessionStorage : localStorage
@@ -20,12 +30,12 @@ export function Picture({ id, preview, change }: { id: string; preview: boolean;
       fail("Unable to save. Try a smaller image or allow browser storage.")
     }
   }
+
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
-      <label className="relative overflow-hidden rounded-full surface-control px-3 py-1.5 font-medium focus-within:ring-2 focus-within:ring-accent-solid">
+      <Label className="relative overflow-hidden rounded-full surface-control px-3 py-1.5 font-medium focus-within:ring-2 focus-within:ring-accent-solid">
         {busy ? "Preparing…" : target === "icon" ? "Change icon" : "Upload photo"}
-        <input
-          type="file"
+        <FileInput
           disabled={busy}
           aria-label={"Choose " + target}
           className="absolute inset-0 size-full cursor-pointer opacity-0"
@@ -33,9 +43,9 @@ export function Picture({ id, preview, change }: { id: string; preview: boolean;
           onChange={(event) => {
             const file = event.currentTarget.files?.[0]
             event.currentTarget.value = ""
-            if (!file) {
-              return
-            }
+
+            if (!file) return
+
             setBusy(true)
             Effect.runFork(
               prepareImage(file, target).pipe(
@@ -48,8 +58,10 @@ export function Picture({ id, preview, change }: { id: string; preview: boolean;
             )
           }}
         />
-      </label>
-      {picture(id, preview, scope) && <button disabled={busy} onClick={() => save("")}>Remove {target}</button>}
+      </Label>
+      {picture(id, preview, scope) && (
+        <Button variant="ghost" disabled={busy} onClick={() => save("")}>Remove {target}</Button>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   )

@@ -1,7 +1,15 @@
+/**
+ * Bundled wallpapers and motion settings for the selected scene.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
+import { Button } from "@envoyos/ui/button"
+import { Label } from "@envoyos/ui/label"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
+import { Toggle } from "@envoyos/ui/toggle"
 import { Schema } from "effect"
 
 import type { Wallpaper } from "../model/gallery.ts"
@@ -22,6 +30,7 @@ export function useMotion(scene: Wallpaper) {
   const current = all[scene.name] ??
     { paused: installation?.defaults?.wallpaperMotion === false, speed: 100, disabled: [] }
   const speed = Math.min(200, Math.max(25, current.speed))
+
   return {
     ...current,
     speed,
@@ -34,11 +43,14 @@ export function useMotion(scene: Wallpaper) {
 /** @internal */
 export function WallpaperPicker({ prefs: p }: { prefs: ReturnType<typeof usePersonalization> }) {
   const { scene, motion } = p
+
   return (
     <>
-      <div className={p.photo ? "grid grid-cols-2 gap-3 sm:grid-cols-4" : "grid grid-cols-3 gap-2 sm:gap-3"}>
+      <div className={p.photo ? "grid grid-cols-3 gap-3 sm:grid-cols-5" : "grid grid-cols-2 gap-3 sm:grid-cols-4"}>
         {p.bundled.map((item) => (
-          <button
+          <Button
+            variant="unstyled"
+            size="custom"
             key={item.name}
             aria-label={item.name}
             aria-pressed={scene.name === item.name}
@@ -55,15 +67,15 @@ export function WallpaperPicker({ prefs: p }: { prefs: ReturnType<typeof usePers
               className="aspect-video w-full rounded-lg object-cover ring-offset-2 ring-offset-panel"
             />
             {item.name}
-          </button>
+          </Button>
         ))}
       </div>
       {scene.layers.length > 0 && (
         <div className="my-3 rounded-xl border border-hairline px-3 py-2.5">
-          <label className="flex items-center justify-between font-medium">
+          <Label className="flex w-full items-center justify-between font-medium">
             {scene.name}{" "}
             motion<Switch checked={!motion.paused} onCheckedChange={(on) => motion.change({ paused: !on })} />
-          </label>
+          </Label>
           {!motion.paused && (
             <>
               <p className="hidden motion-reduce:block text-xs text-fg-muted mt-2">
@@ -71,19 +83,20 @@ export function WallpaperPicker({ prefs: p }: { prefs: ReturnType<typeof usePers
               </p>
               <div className="flex flex-wrap gap-1.5 my-3">
                 {scene.layers.map((layer) => (
-                  <button
+                  <Toggle
                     key={layer}
-                    aria-pressed={motion.layers.includes(layer)}
-                    className="rounded-md border border-hairline px-2 py-1 text-xs text-fg-muted hover:bg-hover aria-pressed:border-accent-solid/20 aria-pressed:bg-accent-solid/10 aria-pressed:text-accent"
-                    onClick={() =>
+                    variant="outline"
+                    size="sm"
+                    pressed={motion.layers.includes(layer)}
+                    onPressedChange={(enabled) =>
                       motion.change({
-                        disabled: motion.layers.includes(layer)
-                          ? [...motion.disabled, layer]
-                          : motion.disabled.filter((v) => v !== layer)
+                        disabled: enabled
+                          ? motion.disabled.filter((value) => value !== layer)
+                          : [...motion.disabled, layer]
                       })}
                   >
                     {layer}
-                  </button>
+                  </Toggle>
                 ))}
               </div>
               <div className="flex items-center gap-4 text-xs text-fg-muted">

@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { Scene } from "@envoyos/protocol/WallpaperScene"
+import { Button } from "@envoyos/ui/button"
 import {
   CloudIcon,
   DropletIcon,
@@ -117,8 +118,9 @@ export function Presets({ add, disabled }: { add: (layer: Layer) => void; disabl
   return (
     <div ref={list} className="grid grid-cols-4 gap-2 @min-[700px]:grid-cols-8">
       {effects.map((kind) => (
-        <button
-          type="button"
+        <Button
+          variant="unstyled"
+          size="custom"
           key={kind}
           aria-label={"Add " + labels[kind].title}
           disabled={disabled}
@@ -132,7 +134,7 @@ export function Presets({ add, disabled }: { add: (layer: Layer) => void; disabl
             className="aspect-video w-full rounded-md shadow-hairline group-hover:ring-2 group-hover:ring-accent"
           />
           {labels[kind].title}
-        </button>
+        </Button>
       ))}
     </div>
   )

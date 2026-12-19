@@ -7,6 +7,7 @@ import { imagePath } from "@envoyos/protocol/Wallpaper"
 import { maxBytes } from "@envoyos/protocol/WallpaperArchive"
 import type { Scene } from "@envoyos/protocol/WallpaperScene"
 import { Button } from "@envoyos/ui/button"
+import { FileInput } from "@envoyos/ui/file-input"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ChevronDownIcon, ImageIcon, PaletteIcon, PauseIcon, PlayIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
@@ -152,9 +153,8 @@ export function SceneEditor({ initial, save, cancel, busy }: Props) {
               <IconButton aria-label={paused ? "Play preview" : "Pause preview"} onClick={() => pause(!paused)}>
                 {paused ? <PlayIcon size={15} /> : <PauseIcon size={15} />}
               </IconButton>
-              <input
+              <FileInput
                 className="hidden"
-                type="file"
                 ref={input}
                 aria-label="Artwork file"
                 accept="image/png,image/jpeg,image/webp,image/avif"
@@ -212,9 +212,10 @@ export function SceneEditor({ initial, save, cancel, busy }: Props) {
               setPlacing={setPlacing}
             />
             <div className="border-t border-hairline">
-              <button
+              <Button
+                variant="unstyled"
+                size="custom"
                 className="flex w-full items-center gap-2 px-4 py-3 text-left text-xs font-medium hover:bg-hover"
-                type="button"
                 aria-label="Scene colors"
                 aria-expanded={palette}
                 onClick={() => setPalette(!palette)}
@@ -222,7 +223,7 @@ export function SceneEditor({ initial, save, cancel, busy }: Props) {
                 <PaletteIcon size={15} />Scene colors
                 <span className="ml-auto font-normal capitalize text-fg-muted">{scene.lighting}</span>
                 <ChevronDownIcon size={14} className={palette ? "rotate-180" : ""} />
-              </button>
+              </Button>
               {palette && <SceneControls scene={scene} set={setScene} />}
             </div>
           </div>

@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { AppIdentities, appName } from "@envoyos/react-host/AppLabel"
-import { Launcher } from "@envoyos/react-host/Launcher"
+import { Launcher, type LauncherHandle } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useQuery } from "@envoyos/react/Requests"
@@ -89,7 +89,7 @@ export function Workspace(
   const [mobile, setMobile] = useState(false)
   const [change, setChange] = useState<Change | null>(null)
   const [message, setMessage] = useState("")
-  const launcher = useRef<HTMLDialogElement>(null)
+  const launcher = useRef<LauncherHandle>(null)
   const navigation = useRef<HTMLButtonElement>(null)
   const prior = useRef<HTMLElement | null>(null)
 

@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from "react"
 
 import { Preview, scenarios } from "../../../preview/AccountPreview.tsx"
 import { bindAccount } from "../account.ts"
+import { useAccessOptions } from "../components/AccessOption.tsx"
 import { type InvitationLink, readInvitation } from "../invitation.ts"
 import { AccountScreen } from "./AccountScreen.tsx"
 
@@ -108,11 +109,29 @@ function Ceremony({ owner, setup, remaining, proof, link }: {
 }) {
   const root = useRef<HTMLDivElement>(null)
 
-  useLayoutEffect(() => bindAccount(root.current!, remaining, proof, link), [remaining, proof, link])
+  const controls = useRef<ReturnType<typeof bindAccount> | null>(null)
+  const options = useAccessOptions()
+  const { setPage } = options
+
+  useLayoutEffect(() => {
+    const binding = bindAccount(root.current!, setPage, remaining, proof, link)
+    controls.current = binding
+
+    return () => {
+      controls.current = null
+      binding.dispose()
+    }
+  }, [remaining, proof, link, setPage])
 
   return (
     <div ref={root}>
-      <AccountScreen owner={owner} setup={setup} />
+      <AccountScreen
+        owner={owner}
+        setup={setup}
+        options={options}
+        onSubmit={(_, form) => controls.current?.submitForm(form)}
+        onReplaceCodes={() => controls.current?.replaceCodes()}
+      />
     </div>
   )
 }

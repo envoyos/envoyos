@@ -5,11 +5,12 @@
  */
 import type { Scene } from "@envoyos/protocol/WallpaperScene"
 import { Button } from "@envoyos/ui/button"
+import { ColorPicker } from "@envoyos/ui/color-picker"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowUpIcon, CropIcon, EyeIcon, EyeOffIcon, Trash2Icon } from "@envoyos/ui/icons"
-import { NativeSelect } from "@envoyos/ui/native-select"
 import { Slider } from "@envoyos/ui/slider"
 import { useLayoutEffect, useRef } from "react"
+import { Choice } from "../../../components/Choice.tsx"
 import { labels, type Layer } from "./Presets.tsx"
 
 interface RangeProps {
@@ -40,19 +41,13 @@ function Range({ label, value, set, min = 0, max = 100 }: RangeProps) {
 
 function Color({ label, value, set }: { label: string; value: string; set: (color: string) => void }) {
   return (
-    <label className="flex items-center justify-between gap-2 text-xs">
+    <div className="flex items-center justify-between gap-2 text-xs">
       {label}
       <span className="flex items-center gap-2 font-mono uppercase text-fg-muted">
         {value}
-        <input
-          type="color"
-          aria-label={label}
-          className="size-6 cursor-pointer rounded-md shadow-hairline [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
-          value={value}
-          onChange={(e) => set(e.target.value)}
-        />
+        <ColorPicker aria-label={label} value={value} onValueChange={set} className="pointer-coarse:size-11" />
       </span>
-    </label>
+    </div>
   )
 }
 
@@ -60,20 +55,22 @@ function Color({ label, value, set }: { label: string; value: string; set: (colo
 export function SceneControls({ scene, set }: { scene: Scene; set: (next: Scene) => void }) {
   return (
     <div className="space-y-3 p-4">
-      <label className="flex items-center gap-2 text-xs">
+      <div className="flex items-center justify-between gap-2 text-xs">
         Lighting
-        <NativeSelect
-          size="sm"
+        <Choice<Scene["lighting"]>
+          label="Lighting"
+          className="w-44"
           value={scene.lighting}
-          onChange={(e) => set({ ...scene, lighting: e.target.value as Scene["lighting"] })}
-        >
-          <option value="day">Day</option>
-          <option value="night">Night</option>
-          <option value="clock">Local time</option>
-          <option value="theme">Home theme</option>
-          <option value="cycle">90-second cycle</option>
-        </NativeSelect>
-      </label>
+          onValueChange={(lighting) => set({ ...scene, lighting })}
+          options={[
+            { value: "day", label: "Day" },
+            { value: "night", label: "Night" },
+            { value: "clock", label: "Local time" },
+            { value: "theme", label: "Home theme" },
+            { value: "cycle", label: "90-second cycle" }
+          ]}
+        />
+      </div>
       <Color label="Background" value={scene.background} set={(background) => set({ ...scene, background })} />
       <Color label="Color tint" value={scene.tint} set={(tint) => set({ ...scene, tint })} />
       <Range label="Strength" value={scene.strength} set={(strength) => set({ ...scene, strength })} />
@@ -149,8 +146,9 @@ export function LayerControls({ scene, selected, change, placing, setPlacing }: 
               data-selected={selected === i}
               className="flex items-center gap-1 rounded-lg pr-1 data-[selected=true]:bg-selected hover:bg-hover"
             >
-              <button
-                type="button"
+              <Button
+                variant="unstyled"
+                size="custom"
                 aria-pressed={selected === i}
                 onClick={() => change(layers, i)}
                 className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-xs aria-pressed:text-ink aria-pressed:font-medium"
@@ -158,7 +156,7 @@ export function LayerControls({ scene, selected, change, placing, setPlacing }: 
                 <Icon size={15} className={selected === i ? "text-accent" : "text-fg-muted"} />
                 <span className={item.visible ? "" : "text-fg-muted"}>{title}</span>
                 <span className="ml-auto text-fg-muted tabular-nums">{item.opacity}%</span>
-              </button>
+              </Button>
               <IconButton
                 aria-label={(item.visible ? "Hide " : "Show ") + title}
                 onClick={() => change(layers.with(i, { ...item, visible: !item.visible }), i)}
@@ -184,17 +182,16 @@ export function LayerControls({ scene, selected, change, placing, setPlacing }: 
         </div>
         {placing && (
           <div className="mb-4 space-y-2 border-b border-hairline pb-3">
-            <label className="flex items-center gap-3 text-xs">
+            <div className="flex items-center justify-between gap-3 text-xs">
               Mask
-              <NativeSelect
-                size="sm"
+              <Choice<Layer["mask"]>
+                label="Mask"
+                className="w-36"
                 value={layer.mask}
-                onChange={(e) => patch({ mask: e.target.value === "ellipse" ? "ellipse" : "rectangle" })}
-              >
-                <option value="rectangle">Rectangle</option>
-                <option value="ellipse">Ellipse</option>
-              </NativeSelect>
-            </label>
+                onValueChange={(mask) => patch({ mask })}
+                options={[{ value: "rectangle", label: "Rectangle" }, { value: "ellipse", label: "Ellipse" }]}
+              />
+            </div>
             <Range label="Left" value={layer.x} max={100 - layer.width} set={(x) => patch({ x })} />
             <Range label="Top" value={layer.y} max={100 - layer.height} set={(y) => patch({ y })} />
             <Range label="Width" value={layer.width} min={1} max={100 - layer.x} set={(width) => patch({ width })} />

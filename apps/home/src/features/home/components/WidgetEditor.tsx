@@ -17,6 +17,8 @@ import {
 } from "@envoyos/ui/combobox"
 import { DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger } from "@envoyos/ui/date-picker"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import { FieldLabel } from "@envoyos/ui/field"
+import { Form, FormField, FormFieldError, type FormValues } from "@envoyos/ui/form"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ClockIcon, Link2, NotebookIcon, PlusIcon, TimerIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
@@ -56,15 +58,15 @@ export function WidgetEditor({ draft, save, close, remove }: Props) {
   const [error, fail] = useState("")
   const [deleting, confirm] = useState(false)
 
-  function submit(form: FormData) {
+  function submit(values: FormValues) {
     const id = entry?.id ?? "personal/" + crypto.randomUUID()
-    const name = String(form.get("title") ?? "").trim()
+    const name = String(values.title ?? "").trim()
 
     if (!name) return fail("Enter a title.")
     if (kind === "clock" && !zone) return fail("Choose a time zone.")
     if (kind === "countdown" && !date) return fail("Choose a date.")
 
-    const text = String(form.get("text") ?? "").trim()
+    const text = String(values.text ?? "").trim()
     if (kind === "note" && !text) return fail("Write a note.")
 
     const targets = links.map((item) => ({ name: item.name.trim(), href: safeLink(item.href) }))
@@ -116,16 +118,13 @@ export function WidgetEditor({ draft, save, close, remove }: Props) {
           (
             <>
               <DialogBody>
-                <form
+                <Form
                   id="widget-details"
                   className="grid gap-4 text-[13px]"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    submit(new FormData(event.currentTarget))
-                  }}
+                  onSubmit={submit}
                 >
-                  <label className="grid gap-1.5 font-medium">
-                    Title
+                  <FormField name="title">
+                    <FieldLabel>Title</FieldLabel>
                     <Input
                       name="title"
                       defaultValue={entry?.name ?? ""}
@@ -133,10 +132,11 @@ export function WidgetEditor({ draft, save, close, remove }: Props) {
                       maxLength={64}
                       required
                     />
-                  </label>
+                    <FormFieldError />
+                  </FormField>
                   {kind === "note" && (
-                    <label className="grid gap-1.5 font-medium">
-                      Note
+                    <FormField name="text">
+                      <FieldLabel>Note</FieldLabel>
                       <Textarea
                         name="text"
                         defaultValue={entry?.kind === "note" ? entry.text : ""}
@@ -144,7 +144,8 @@ export function WidgetEditor({ draft, save, close, remove }: Props) {
                         maxLength={1000}
                         required
                       />
-                    </label>
+                      <FormFieldError />
+                    </FormField>
                   )}
                   {kind === "clock" && (
                     <Combobox
@@ -227,7 +228,7 @@ export function WidgetEditor({ draft, save, close, remove }: Props) {
                     </div>
                   )}
                   {error && <p role="alert" className="text-xs text-danger-fg">{error}</p>}
-                </form>
+                </Form>
               </DialogBody>
               <DialogFooter>
                 {entry && (

@@ -5,32 +5,40 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { ClockIcon, XIcon } from "@envoyos/ui/icons"
+import { Label } from "@envoyos/ui/label"
 import { Switch } from "@envoyos/ui/switch"
+import { TimePicker } from "@envoyos/ui/time-picker"
 import { useState } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { Thumbnail } from "./Media.tsx"
 
-const input = "h-8 min-w-0 rounded-lg border border-hairline bg-field px-2 text-xs"
+const intervals = [1, 5, 15, 30, 60, 180, 360, 1440].map((minutes) => ({
+  value: String(minutes),
+  label: minutes < 60 ? minutes + " min" : minutes / 60 + " h"
+}))
 
 /** @internal */
 export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: ReadonlyArray<Card> }) {
   const { rotation: r, changeRotation: change } = p
-  const [time, setTime] = useState("08:00")
+  const [minutes, setMinutes] = useState(8 * 60)
+  const time = String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0")
   const [entry, setEntry] = useState(cards[0]!.id)
   const choices = cards.filter((card) => card.custom?.manifest.type !== "web" || card.custom.trusted)
-  const options = choices.map((card) => <option key={card.id} value={card.id}>{card.name}</option>)
+  const options = choices.map((card) => ({ value: card.id, label: card.name }))
   const [mode, setMode] = useState(["Playlist", "Schedule", "Adaptive", "Daily"].includes(p.mode) ? p.mode : "Playlist")
   const playlist = r.playlist.filter((id) => choices.some((card) => card.id === id))
   const valid = mode === "Playlist" ? playlist.length > 0 : mode === "Schedule" ? r.schedule.length > 0 : true
 
   return (
-    <div className="space-y-4 p-5">
+    <div className="space-y-4 p-4 @3xl:p-5">
       <div className="flex flex-wrap gap-1">
         {["Playlist", "Schedule", "Adaptive", "Daily"].map((option) => (
           <Button
             key={option}
             variant={mode === option ? "secondary" : "ghost"}
+            className="pointer-coarse:h-10"
             aria-pressed={mode === option}
             onClick={() => setMode(option)}
           >
@@ -41,21 +49,19 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
       {mode === "Playlist" && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2">
-              Change every<select
-                aria-label="Change every"
-                className={input}
-                value={r.interval}
-                onChange={(event) => change({ interval: Number(event.target.value) })}
-              >
-                {[1, 5, 15, 30, 60, 180, 360, 1440].map((minutes) => (
-                  <option key={minutes} value={minutes}>{minutes < 60 ? minutes + " min" : minutes / 60 + " h"}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2">
+            <div className="flex items-center gap-2">
+              Change every
+              <Choice
+                label="Change every"
+                className="w-28"
+                value={String(r.interval)}
+                options={intervals}
+                onValueChange={(interval) => change({ interval: Number(interval) })}
+              />
+            </div>
+            <Label className="flex items-center gap-2">
               Shuffle<Switch checked={r.random} onCheckedChange={(random) => change({ random })} />
-            </label>
+            </Label>
           </div>
           <p className="text-xs text-fg-muted">Select wallpapers in playback order.</p>
           <div className="grid grid-cols-2 gap-3 @md:grid-cols-3 @4xl:grid-cols-4">
@@ -63,7 +69,9 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
               const position = playlist.indexOf(card.id)
 
               return (
-                <button
+                <Button
+                  variant="unstyled"
+                  size="custom"
                   key={card.id}
                   aria-pressed={position !== -1}
                   className="min-w-0 text-left text-xs"
@@ -84,7 +92,7 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
                     )}
                   </div>
                   <div className="truncate">{card.name}</div>
-                </button>
+                </Button>
               )
             })}
           </div>
@@ -93,40 +101,39 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
       {mode === "Adaptive" && (
         <div className="grid gap-3">
           {["Light", "Dark"].map((label) => (
-            <label key={label} className="grid grid-cols-[64px_1fr] items-center">
+            <div key={label} className="grid grid-cols-[64px_minmax(0,1fr)] items-center">
               {label}
-              <select
-                className={input}
+              <Choice
+                label={label}
                 value={label === "Dark" ? r.dark : p.wall}
-                onChange={(event) =>
-                  label === "Dark" ? change({ dark: event.target.value }) : p.choose(event.target.value)}
-              >
-                {options}
-              </select>
-            </label>
+                options={options}
+                onValueChange={(next) => label === "Dark" ? change({ dark: next }) : p.choose(next)}
+              />
+            </div>
           ))}
         </div>
       )}
       {mode === "Schedule" && (
         <>
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="time"
+          <div className="flex flex-wrap items-center gap-2">
+            <TimePicker
               aria-label="Local time"
-              value={time}
-              className={input}
-              onChange={(event) => setTime(event.target.value)}
+              className="w-52 @max-md:w-full"
+              value={minutes}
+              step={1}
+              onValueChange={setMinutes}
             />
-            <select
-              aria-label="Scheduled wallpaper"
+            <Choice
+              label="Scheduled wallpaper"
               value={entry}
-              onChange={(event) => setEntry(event.target.value)}
-              className={input + " flex-1"}
-            >
-              {options}
-            </select>
+              onValueChange={setEntry}
+              options={options}
+              className="min-w-36 flex-1"
+            />
             <Button
-              disabled={!time}
+              size="lg"
+              variant="secondary"
+              className="ml-auto pointer-coarse:h-11"
               onClick={() =>
                 change({
                   schedule: [...r.schedule.filter((slot) => slot.at !== time), { at: time, entry }].sort((a, b) =>

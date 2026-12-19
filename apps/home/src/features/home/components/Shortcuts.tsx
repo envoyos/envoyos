@@ -1,3 +1,9 @@
+/**
+ * Desktop shortcuts, folder drop targets and mobile pages.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Button } from "@envoyos/ui/button"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -6,6 +12,7 @@ import {
   ContextMenuTrigger
 } from "@envoyos/ui/context-menu"
 import { useLayoutEffect, useRef, useState } from "react"
+
 import type { App, Desktop } from "../model/desktop.ts"
 import { DesktopIcon } from "./DesktopIcon.tsx"
 
@@ -237,7 +244,9 @@ export function Shortcuts(
       {visible && pages > 1 && (
         <div className="relative flex justify-center gap-1 md:hidden">
           {Array.from({ length: pages }, (_, i) => (
-            <button
+            <Button
+              variant="unstyled"
+              size="custom"
               className="grid size-7 place-items-center rounded-full bg-black/20 text-white"
               key={i}
               aria-label={"Desktop page " + (i + 1)}
@@ -245,7 +254,7 @@ export function Shortcuts(
               onClick={() => turn(i)}
             >
               {i === current ? "●" : "○"}
-            </button>
+            </Button>
           ))}
         </div>
       )}

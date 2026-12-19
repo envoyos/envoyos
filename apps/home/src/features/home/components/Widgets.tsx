@@ -184,9 +184,16 @@ export function Widgets(
           >
             {item.source === "system" ?
               (
-                <button className={card} type="button" onClick={() => show(id)} aria-label={"Open " + name}>
+                <Button
+                  variant="unstyled"
+                  size="custom"
+                  className={card}
+                  type="button"
+                  onClick={() => show(id)}
+                  aria-label={"Open " + name}
+                >
                   {item.counters ? <Summary items={item.counters} small={compact} /> : <DateCard small={compact} />}
-                </button>
+                </Button>
               ) :
               item.source === "app" ?
               <AppCard item={item} small={compact} card={card} /> :
@@ -299,16 +306,30 @@ function PersonalCard({ widget, small, card, edit }: CardProps & { widget: Perso
   if (widget.kind === "links") {
     return (
       <div className={card}>
-        <button type="button" onClick={edit} className="w-full hover:text-accent" aria-label={"Edit " + widget.name}>
+        <Button
+          variant="unstyled"
+          size="custom"
+          type="button"
+          onClick={edit}
+          className="w-full hover:text-accent"
+          aria-label={"Edit " + widget.name}
+        >
           {heading}
-        </button>
+        </Button>
         <Links links={widget.links} small={small} />
       </div>
     )
   }
 
   return (
-    <button className={card} type="button" onClick={edit} aria-label={"Edit " + widget.name}>
+    <Button
+      variant="unstyled"
+      size="custom"
+      className={card}
+      type="button"
+      onClick={edit}
+      aria-label={"Edit " + widget.name}
+    >
       {heading}
       {widget.kind === "note" ?
         (
@@ -320,7 +341,7 @@ function PersonalCard({ widget, small, card, edit }: CardProps & { widget: Perso
           </span>
         ) :
         <TimeValue widget={widget} small={small} />}
-    </button>
+    </Button>
   )
 }
 

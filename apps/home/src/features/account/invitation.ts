@@ -24,15 +24,15 @@ export function bindInvitation(
   root: HTMLElement,
   link: InvitationLink,
   signal: AbortSignal,
-  run: (task: Effect.Effect<void, unknown>) => void
+  run: (task: Effect.Effect<void, unknown>) => void,
+  showInvite: () => void
 ) {
   const status = root.querySelector<HTMLElement>("#status")!
   const field = root.querySelector<HTMLInputElement>("#secret")!
-  const panel = root.querySelector<HTMLDetailsElement>("#invite-options")!
 
   if (link.kind === "claim") {
     field.value = link.value
-    panel.open = true
+    showInvite()
     status.textContent = "Accept with a new passkey or verify your existing guest passkey."
     return
   }
@@ -60,7 +60,7 @@ export function bindInvitation(
       proof.value = ""
       challenge.hidden = true
       field.value = result.invitation
-      panel.open = true
+      showInvite()
       status.textContent = "Address verified. Accept the invitation with a passkey or use your existing guest account."
     }))
   }, { signal })

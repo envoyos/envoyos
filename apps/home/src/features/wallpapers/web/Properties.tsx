@@ -6,11 +6,15 @@
 import type { Values } from "@envoyos/protocol/Wallpaper"
 import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
+import { ColorPicker } from "@envoyos/ui/color-picker"
+import { FileInput } from "@envoyos/ui/file-input"
+import { Input } from "@envoyos/ui/input"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { Effect, Schema } from "effect"
 import { useMemo } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import type { Preferences } from "../model/catalog.ts"
 import { archive, imagePreview } from "../model/packages.ts"
 import type { Artwork } from "../model/storage.ts"
@@ -55,7 +59,6 @@ export function Properties({ item, library }: { item: Artwork; library: Preferen
       {Object.entries(fields).map(([key, field]) => {
         const value = values[key]!
         const change = (next: number | boolean | string) => save(JSON.stringify({ ...values, [key]: next }))
-        const input = "h-7 min-w-0 max-w-36 rounded-md bg-field px-2"
 
         if (field.type === "slider") {
           return (
@@ -77,18 +80,32 @@ export function Properties({ item, library }: { item: Artwork; library: Preferen
         }
 
         return (
-          <label key={key} className="flex flex-wrap items-center justify-between gap-2 wrap-anywhere">
+          <div key={key} className="flex flex-wrap items-center justify-between gap-2 wrap-anywhere">
             {field.label}
-            {field.type === "toggle" && <Switch checked={value === true} onCheckedChange={change} />}
-            {field.type === "select" && (
-              <select className={input} value={String(value)} onChange={(event) => change(event.target.value)}>
-                {field.options.map((option) => <option key={option}>{option}</option>)}
-              </select>
+            {field.type === "toggle" && (
+              <Switch aria-label={field.label} checked={value === true} onCheckedChange={change} />
             )}
-            {(field.type === "text" || field.type === "color") && (
-              <input
-                type={field.type}
-                className={input}
+            {field.type === "select" && (
+              <Choice
+                label={field.label}
+                className="max-w-40"
+                value={String(value)}
+                onValueChange={change}
+                options={field.options.map((option) => ({ value: option, label: option }))}
+              />
+            )}
+            {field.type === "color" && (
+              <ColorPicker
+                aria-label={field.label}
+                value={String(value)}
+                onValueChange={change}
+                className="pointer-coarse:size-11"
+              />
+            )}
+            {field.type === "text" && (
+              <Input
+                aria-label={field.label}
+                className="max-w-40"
                 value={String(value)}
                 maxLength={512}
                 onChange={(event) => change(event.target.value)}
@@ -97,9 +114,9 @@ export function Properties({ item, library }: { item: Artwork; library: Preferen
             {field.type === "image" && (item.remote ?
               <span>Duplicate to change artwork</span> :
               (
-                <input
+                <FileInput
                   className="max-w-full"
-                  type="file"
+                  aria-label={field.label}
                   disabled={library.busy}
                   accept="image/png,image/jpeg,image/avif,image/webp"
                   onChange={(event) => {
@@ -128,7 +145,7 @@ export function Properties({ item, library }: { item: Artwork; library: Preferen
                   }}
                 />
               ))}
-          </label>
+          </div>
         )
       })}
     </div>

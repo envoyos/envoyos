@@ -42,11 +42,11 @@
     @apply justify-items-center;
   }
 
-  & .access-panel button:not(.access-options, .remove-photo, .edit-workspace) {
+  & .access-panel button:not(.access-trigger, .access-options, .remove-photo, .edit-workspace) {
     @apply w-full min-h-9 rounded-lg text-[13px] font-medium gap-2 pointer-coarse:min-h-11;
   }
 
-  & .access-panel button:not(.access-options, .remove-photo, .edit-workspace) svg {
+  & .access-panel button:not(.access-trigger, .access-options, .remove-photo, .edit-workspace) svg {
     @apply size-4;
   }
 
@@ -95,52 +95,56 @@
   }
 
   & #account:not([hidden]) ~ #invite-options,
-  & .access-panel:has(:is(#recover-options, #pairing-options)[open]) #logout {
+  & .access-panel:has(:is(#recover-options, #pairing-options)[data-open]) #logout {
     @apply hidden;
   }
 
-  & summary {
-    @apply -mx-2 min-h-15 gap-3 p-2 text-[13px] text-ink;
+  & .access-trigger {
+    @apply -mx-2 min-h-15 cursor-pointer gap-3 rounded-lg p-2 text-[13px] text-ink hover:bg-hover;
   }
 
-  & summary > svg {
-    @apply shrink-0;
+  & .access-trigger > svg {
+    @apply shrink-0 text-fg-muted;
   }
 
-  & summary > svg:first-child {
+  & .access-trigger > svg:first-child {
     @apply size-8 rounded-lg bg-field p-2 text-fg shadow-hairline;
   }
 
-  & summary small {
+  & .access-trigger > svg:last-child {
+    @apply ms-auto;
+  }
+
+  & .access-trigger small {
     @apply block mt-0.5 text-xs font-normal text-fg-muted;
   }
 
-  & details[open] {
-    @apply pb-0;
-  }
-
-  & details[open] summary {
+  & .access-option[data-open] .access-trigger {
     @apply relative mx-0 mb-4 flex-col gap-3 px-0 pt-0 pb-1 text-lg font-semibold tracking-tight hover:bg-transparent;
   }
 
-  & details[open] summary > svg:first-child {
+  & .access-option[data-open] .access-trigger > svg:first-child {
     @apply size-12 p-3 rounded-xl;
   }
 
-  & details[open] summary > svg:last-child {
+  & .access-option[data-open] .access-trigger > svg:last-child {
     @apply absolute start-0 top-1 size-9 rotate-180 rounded-lg p-2 rtl:rotate-0;
   }
 
-  & details[open] summary:hover > svg:last-child {
+  & .access-option[data-open] .access-trigger:hover > svg:last-child {
     @apply bg-hover text-ink;
   }
 
-  & details[open] summary small {
+  & .access-option[data-open] .access-trigger small {
     @apply hidden;
   }
 
-  & details[open] > p {
-    @apply text-pretty;
+  & .access-option p {
+    @apply text-left text-pretty;
+  }
+
+  & .access-option > [data-open] {
+    @apply overflow-visible;
   }
 
   & .access-panel input.field-surface {
@@ -173,7 +177,7 @@
     @apply mt-4 text-fg-muted shadow-hairline;
   }
 
-  & :is(summary, .access-options):focus-visible {
+  & :is(.access-trigger, .access-options):focus-visible {
     @apply outline-2 outline-focus outline-offset-2;
   }
 

@@ -68,10 +68,10 @@
     & #welcome:has([aria-expanded="true"]) {
       @apply pb-5 border-b border-hairline mb-2;
     }
-    &:has(#account[hidden]):has(.access-options[aria-expanded="false"]):not(:has(details[open])) details,
-    &:has(details[open]) details:not([open]),
+    &:has(#account[hidden]):has(.access-options[aria-expanded="false"]):not(:has(.access-option[data-open])) .access-option,
+    &:has(.access-option[data-open]) .access-option:not([data-open]),
     &:has(#review:not([hidden])) .access-options {
-      @apply hidden;
+      @apply hidden!;
     }
     & #login,
     & #redeem label {
@@ -81,43 +81,16 @@
       @apply min-w-0;
     }
     &:has(#account:not([hidden])) #welcome,
-    &:not(:has(#account:not([hidden]), #passkeys-options[open])) #logout,
+    &:not(:has(#account:not([hidden]), #passkeys-options[data-open])) #logout,
     &:has(:is(#backup, #invitation-proof):not([hidden])) :is(#passkeys, #pairing-options, #logout),
-    &:has(#review:not([hidden])) :is(details, #account, #logout, #welcome h1, #welcome p, #welcome svg) {
+    &:has(#review:not([hidden])) :is(.access-option, #account, #logout, #welcome h1, #welcome p, #welcome svg) {
       @apply hidden!;
     }
-    &:has(details[open]) :is(#welcome, #account) {
+    &:has(.access-option[data-open]) :is(#welcome, #account) {
       @apply hidden;
     }
     & #logout {
       @apply w-full mt-4 text-fg-muted;
-    }
-    & summary {
-      @apply flex items-center cursor-pointer gap-3 font-[500] min-h-11.5 py-0 px-3 -mx-3 list-none rounded-[0.5rem];
-    }
-    & summary::-webkit-details-marker {
-      @apply hidden;
-    }
-    & summary svg {
-      @apply text-fg-muted;
-    }
-    & summary svg:last-child {
-      @apply ml-auto;
-    }
-    & summary:hover {
-      @apply bg-hover;
-    }
-    & details[open] summary svg:last-child {
-      @apply rotate-90;
-    }
-    & details[open] {
-      @apply pb-5;
-    }
-    & details[open] > :not(summary) {
-      @apply w-full mt-2.5;
-    }
-    & details p {
-      @apply text-left;
     }
     & label {
       @apply block font-[510] text-[0.8125rem];
@@ -147,7 +120,7 @@
     & #proof {
       @apply font-mono tracking-[0.075em];
     }
-    & :is(summary, a):focus-visible {
+    & a:focus-visible {
       @apply outline-2 outline-accent [outline-offset:3px];
     }
     & a {

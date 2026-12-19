@@ -4,7 +4,9 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { Form, type FormProps, FormSummary } from "@envoyos/ui/form"
 import { Input } from "@envoyos/ui/input"
+import { Label } from "@envoyos/ui/label"
 
 const minimumPasswordLength = 12
 
@@ -12,7 +14,7 @@ const minimumPasswordLength = 12
 export function PasswordFields({ create = false }: { create?: boolean }) {
   return (
     <>
-      <label>
+      <Label className="block">
         Username
         <Input
           name="username"
@@ -25,8 +27,8 @@ export function PasswordFields({ create = false }: { create?: boolean }) {
           pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,31}"
           title="3–32 characters. Start with a letter or number. You can also use dots, underscores and hyphens."
         />
-      </label>
-      <label>
+      </Label>
+      <Label className="block">
         {create ? "New password" : "Password"}
         <Input
           name="password"
@@ -37,13 +39,15 @@ export function PasswordFields({ create = false }: { create?: boolean }) {
           maxLength={128}
           placeholder={create ? `At least ${minimumPasswordLength} characters` : undefined}
         />
-      </label>
+      </Label>
+      <FormSummary minErrors={1} />
     </>
   )
 }
 
 /** @internal */
-export function PasswordForm({ action }: {
+export function PasswordForm({ action, onSubmit }: {
+  onSubmit: NonNullable<FormProps["onSubmit"]>
   action: "login" | "verify-review" | "verify-pairing" | "verify-owner" | "recover" | "change"
 }) {
   const create = action === "change" || action === "recover"
@@ -56,11 +60,11 @@ export function PasswordForm({ action }: {
     : "Verify with password"
 
   return (
-    <form method="post" className="w-full text-left" data-password={action}>
+    <Form method="post" onSubmit={onSubmit} className="grid w-full gap-3.5 text-left" data-password={action}>
       <PasswordFields create={create} />
       <Button type="submit" variant={action === "login" || action === "recover" ? "primary" : "secondary"}>
         {label}
       </Button>
-    </form>
+    </Form>
   )
 }

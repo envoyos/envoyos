@@ -1,4 +1,3 @@
-import { Wallpaper } from "../components/Wallpaper.tsx"
 /**
  * Personal start page with keyboard access to the installed system hosts.
  * @stability unstable
@@ -8,31 +7,30 @@ import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
-
 import { installation, origins } from "@envoyos/react/Branding"
-
 import { launchMark, useAtomValue } from "@envoyos/react/Runtime"
+import { Button } from "@envoyos/ui/button"
 import { BookOpen, Boxes, LayersIcon, LayoutGridIcon, MonitorIcon, UserRound } from "@envoyos/ui/icons"
+import { useHotkey } from "@tanstack/react-hotkeys"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { homeAtom, signedOut } from "../../../atoms/home.ts"
-import { example } from "../../../preview/home.ts"
-
-import { useHotkey } from "@tanstack/react-hotkeys"
 import { lazy, Suspense, useEffect, useState } from "react"
+
+import { homeAtom, signedOut } from "../../../atoms/home.ts"
 import { resumeHome } from "../../../lib/homeGrant.ts"
+import { example } from "../../../preview/home.ts"
+import Personal from "../components/Activity.tsx"
 import { DesktopBar } from "../components/DesktopBar.tsx"
 import { DesktopDock } from "../components/DesktopDock.tsx"
 import { DesktopWindow } from "../components/DesktopWindow.tsx"
 import { EditShortcut, Library } from "../components/Library.tsx"
 import { Personalization, usePersonalization } from "../components/Personalization.tsx"
 import { Shortcuts } from "../components/Shortcuts.tsx"
+import { Wallpaper } from "../components/Wallpaper.tsx"
 import { Widgets } from "../components/Widgets.tsx"
 import { usePanels } from "../hooks/usePanels.ts"
 import { useDesktop } from "../model/desktop.ts"
 import { installationWidgets } from "../model/widgets.ts"
-
-import Personal from "../components/Activity.tsx"
 
 const hosts = origins("home")
 
@@ -228,12 +226,14 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
           )}
         </div>
         {query !== signedOut && dashboard._tag === "Failure" && !panels.order.includes("activity") && (
-          <button
+          <Button
+            variant="unstyled"
+            size="custom"
             className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-panel px-4 py-2 shadow-menu"
             onClick={() => show("activity")}
           >
             {summary ? "View previous activity" : "Activity unavailable. View details"}
-          </button>
+          </Button>
         )}
         {windows.filter((w) => visible.some((v) => v.id === w.id)).map(({ id, title }) => (
           <DesktopWindow

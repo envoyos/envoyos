@@ -6,8 +6,8 @@
 import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { Button } from "@envoyos/ui/button"
+import { Form, type FormProps } from "@envoyos/ui/form"
 import {
-  ChevronRight,
   Fingerprint,
   KeyRound,
   Laptop,
@@ -19,21 +19,23 @@ import {
   Ticket
 } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { Label } from "@envoyos/ui/label"
 import { useState } from "react"
 
+import { AccessOption, type useAccessOptions } from "../components/AccessOption.tsx"
 import { OwnerProfile, WorkspaceHeader } from "../components/OwnerProfile.tsx"
 import { PasswordFields, PasswordForm } from "../components/PasswordFields.tsx"
-import { RecoveryCodes } from "../components/RecoveryCodes.tsx"
+import { RecoveryCodes, ReplaceRecoveryCodes } from "../components/RecoveryCodes.tsx"
 
 type Setup = "browser" | "protected" | "recovery"
 
-function SetupForm({ setup }: { setup: Setup }) {
+function SetupForm({ setup, onSubmit }: { setup: Setup; onSubmit: NonNullable<FormProps["onSubmit"]> }) {
   const restore = setup === "recovery"
 
   return (
     <AccessPanel showHeader={false}>
       <div id="passkeys" className="panel-surface">
-        <form id="setup-options" method="post">
+        <Form id="setup-options" className="grid gap-3.5" method="post" onSubmit={onSubmit}>
           {restore ?
             (
               <div className="grid justify-items-center gap-2.5 pb-3">
@@ -44,8 +46,8 @@ function SetupForm({ setup }: { setup: Setup }) {
               </div>
             ) :
             <WorkspaceHeader />}
-          {setup === "browser" ? <input id="secret" type="hidden" /> : (
-            <label>
+          {setup === "browser" ? <Input id="secret" type="hidden" /> : (
+            <Label className="block">
               Enrollment secret
               <Input
                 id="secret"
@@ -55,7 +57,7 @@ function SetupForm({ setup }: { setup: Setup }) {
                 maxLength={512}
                 spellCheck={false}
               />
-            </label>
+            </Label>
           )}
           {restore ?
             (
@@ -67,7 +69,7 @@ function SetupForm({ setup }: { setup: Setup }) {
               </>
             ) :
             <OwnerProfile />}
-        </form>
+        </Form>
       </div>
       <RecoveryCodes signInAgain={restore} />
       <p id="status" role="status"></p>
@@ -79,7 +81,9 @@ function MoreOptions({ expanded }: { expanded: boolean }) {
   const [options, setOptions] = useState(expanded)
 
   return (
-    <button
+    <Button
+      variant="unstyled"
+      size="custom"
       type="button"
       className="access-options"
       aria-controls="recover-options invite-options passkeys-options pairing-options"
@@ -87,7 +91,7 @@ function MoreOptions({ expanded }: { expanded: boolean }) {
       onClick={() => setOptions(!options)}
     >
       {options ? "Hide options" : "More options"}
-    </button>
+    </Button>
   )
 }
 
@@ -97,14 +101,15 @@ function MoreOptions({ expanded }: { expanded: boolean }) {
  * @category components
  * @since 0.0.1
  */
-export function AccountScreen({ owner, setup }: {
+export function AccountScreen({ owner, setup, options, onSubmit, onReplaceCodes }: {
+  options: ReturnType<typeof useAccessOptions>
+  onSubmit: NonNullable<FormProps["onSubmit"]>
+  onReplaceCodes: () => void
   owner?: { readonly name: string | null; readonly image: string | null } | undefined
   setup?: Setup | undefined
 }) {
-  if (setup) return <SetupForm setup={setup} />
+  if (setup) return <SetupForm setup={setup} onSubmit={onSubmit} />
 
-  const parameters = new URLSearchParams(location.search)
-  const page = ["recover", "invite", "passkeys", "pairing"].find((name) => parameters.has(name))
   const brand = identity?.apps.auth
   const workspace = owner?.name ?? (identity?.customName ? identity.name : undefined)
 
@@ -115,10 +120,10 @@ export function AccountScreen({ owner, setup }: {
         <h1>Verify invitation</h1>
         <p>Request a code at the email address on your invitation.</p>
         <Button variant="secondary" id="send-proof">Email me a code</Button>
-        <label>
+        <Label className="block">
           Eight-digit code
           <Input id="proof" placeholder="00000000" autoComplete="one-time-code" inputMode="numeric" maxLength={8} />
-        </label>
+        </Label>
         <Button variant="primary" id="check-proof">Verify code</Button>
       </section>
       <section id="review" hidden>
@@ -126,7 +131,7 @@ export function AccountScreen({ owner, setup }: {
         <h1>Revoke access?</h1>
         <p>Confirm the access you want to remove.</p>
         <p id="target"></p>
-        <PasswordForm action="verify-review" />
+        <PasswordForm onSubmit={onSubmit} action="verify-review" />
         <Button id="verify-review" variant="secondary" data-mode="login">
           <Fingerprint />Verify with passkey
         </Button>
@@ -142,11 +147,11 @@ export function AccountScreen({ owner, setup }: {
           </div>
           <h1>{brand?.title ?? (workspace ? "Sign in to " + workspace : "Sign in")}</h1>
           {brand?.description && <p>{brand.description}</p>}
-          <PasswordForm action="login" />
+          <PasswordForm onSubmit={onSubmit} action="login" />
           <Button block shape="rounded" variant="secondary" id="login" data-mode="login">
             <Fingerprint />Sign in with passkey
           </Button>
-          <MoreOptions expanded={!!page} />
+          <MoreOptions expanded={!!options.page} />
         </div>
         <div id="account" hidden>
           <IdentityMark app="auth" size={44} fallback={owner?.image} />
@@ -155,16 +160,15 @@ export function AccountScreen({ owner, setup }: {
             <p>Security and access</p>
           </div>
         </div>
-        <details name="access" id="recover-options" open={page === "recover" || undefined}>
-          <summary>
-            <KeyRound size={17} />
-            <span>
-              Recover access<small>Use a recovery code</small>
-            </span>
-            <ChevronRight size={15} />
-          </summary>
+        <AccessOption
+          options={options}
+          name="recover"
+          icon={<KeyRound size={17} />}
+          title="Recover access"
+          subtitle="Use a recovery code"
+        >
           <p>Recovery removes your old password and passkeys and signs out other devices.</p>
-          <label>
+          <Label className="block">
             Recovery code
             <Input
               id="recovery-code"
@@ -174,21 +178,20 @@ export function AccountScreen({ owner, setup }: {
               maxLength={512}
               spellCheck={false}
             />
-          </label>
-          <PasswordForm action="recover" />
+          </Label>
+          <PasswordForm onSubmit={onSubmit} action="recover" />
           <Button variant="secondary" data-mode="recover">
             <KeyRound />Recover with a new passkey
           </Button>
-        </details>
-        <details name="access" id="invite-options" open={page === "invite" || undefined}>
-          <summary>
-            <Ticket size={17} />
-            <span>
-              Join a workspace<small>Use a guest invitation</small>
-            </span>
-            <ChevronRight size={15} />
-          </summary>
-          <label>
+        </AccessOption>
+        <AccessOption
+          options={options}
+          name="invite"
+          icon={<Ticket size={17} />}
+          title="Join a workspace"
+          subtitle="Use a guest invitation"
+        >
+          <Label className="block">
             Invitation code
             <Input
               id="secret"
@@ -198,47 +201,43 @@ export function AccountScreen({ owner, setup }: {
               maxLength={512}
               spellCheck={false}
             />
-          </label>
+          </Label>
           <Button variant="primary" data-mode="guest">Accept invitation</Button>
           <Button variant="secondary" id="claim">Use an existing guest account</Button>
-        </details>
-        <details name="access" id="passkeys-options" open={page === "passkeys" || undefined}>
-          <summary>
-            <ShieldCheck size={17} />
-            <span>
-              Manage owner access<small>Password, passkeys and recovery codes</small>
-            </span>
-            <ChevronRight size={15} />
-          </summary>
+        </AccessOption>
+        <AccessOption
+          options={options}
+          name="passkeys"
+          icon={<ShieldCheck size={17} />}
+          title="Manage owner access"
+          subtitle="Password, passkeys and recovery codes"
+        >
           <p>Verify your identity before changing your sign-in details.</p>
-          <PasswordForm action="verify-owner" />
+          <PasswordForm onSubmit={onSubmit} action="verify-owner" />
           <Button variant="secondary" id="verify-owner" data-mode="login">
             <Fingerprint />Verify with passkey
           </Button>
-          <div className="border-t border-hairline pt-3">
+          <div className="grid gap-2.5 border-t border-hairline pt-3">
             <p>Save a new username and password to sign out other owner sessions.</p>
-            <PasswordForm action="change" />
+            <PasswordForm onSubmit={onSubmit} action="change" />
           </div>
           <Button variant="secondary" data-mode="add">
             <PlusIcon />Add passkey
           </Button>
-          <Button variant="secondary" data-mode="codes">
-            <KeyRound />Replace recovery codes
-          </Button>
-        </details>
-        <details name="access" id="pairing-options" open={page === "pairing" || undefined}>
-          <summary>
-            <Laptop size={17} />
-            <span>
-              Pair a device<small>Review device permissions</small>
-            </span>
-            <ChevronRight size={15} />
-          </summary>
-          <label>
+          <ReplaceRecoveryCodes onReplace={onReplaceCodes} />
+        </AccessOption>
+        <AccessOption
+          options={options}
+          name="pairing"
+          icon={<Laptop size={17} />}
+          title="Pair a device"
+          subtitle="Review device permissions"
+        >
+          <Label className="block">
             Pairing code
             <Input id="pairing" autoComplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" />
-          </label>
-          <PasswordForm action="verify-pairing" />
+          </Label>
+          <PasswordForm onSubmit={onSubmit} action="verify-pairing" />
           <Button variant="secondary" id="verify-pairing">
             <Fingerprint />Verify with passkey
           </Button>
@@ -246,7 +245,7 @@ export function AccountScreen({ owner, setup }: {
           <dl id="request"></dl>
           <Button variant="primary" id="approve" hidden>Approve device</Button>
           <Button id="cancel-review" variant="ghost">Cancel</Button>
-        </details>
+        </AccessOption>
       </div>
       <RecoveryCodes signInAgain={false} />
       <Button variant="ghost" id="logout">

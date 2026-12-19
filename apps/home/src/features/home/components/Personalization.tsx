@@ -1,12 +1,20 @@
+/**
+ * Desktop preferences for wallpapers, shortcuts and widgets.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
+import { Button } from "@envoyos/ui/button"
+import { Label } from "@envoyos/ui/label"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { ThemeSwitch, useTheme } from "@envoyos/ui/theme"
 import { useState } from "react"
+
 import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
 import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
 import { picture } from "../model/artwork.ts"
@@ -17,8 +25,11 @@ import { useMotion, WallpaperPicker } from "./WallpaperPicker.tsx"
 import { WidgetSettings } from "./WidgetSettings.tsx"
 
 const wallpaperModes = ["Fixed", "Adaptive", "Daily"]
+
 const iconSizes = ["Small", "Medium", "Large"]
+
 const defaults = installation?.defaults
+
 const initialWallpaper = gallery.find((scene) => scene.id === defaults?.wallpaper)?.name ?? gallery[0].name
 
 /** @internal */
@@ -143,7 +154,7 @@ function Choices(
     </SegmentedControl>
   )
 }
-const row = "flex flex-wrap items-center justify-between gap-2 py-2"
+const row = "flex w-full flex-wrap items-center justify-between gap-2 py-2"
 /** @internal */
 export function Personalization(
   { prefs: p, preview, items, openLibrary }: {
@@ -168,9 +179,9 @@ export function Personalization(
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold">Background</span>
-            <button className="rounded-full surface-control px-3 py-1.5 text-xs font-medium" onClick={openLibrary}>
+            <Button variant="secondary" onClick={openLibrary}>
               Open wallpaper library
-            </button>
+            </Button>
             {p.photo && (
               <Picture
                 id="background"
@@ -221,7 +232,9 @@ export function Personalization(
           <div className={row}>
             Accent<div className="flex gap-2">
               {["blue", "purple", "pink", "orange", "yellow", "green"].map((tone) => (
-                <button
+                <Button
+                  variant="unstyled"
+                  size="custom"
                   key={tone}
                   aria-label={tone + " accent"}
                   aria-pressed={p.accent === tone}
@@ -232,9 +245,9 @@ export function Personalization(
               ))}
             </div>
           </div>
-          <label className={row}>
+          <Label className={row}>
             Show shortcuts<Switch checked={p.icons} onCheckedChange={p.toggleIcons} />
-          </label>
+          </Label>
           <div className={row}>
             Icon size<Choices
               name="Icon size"
@@ -251,19 +264,19 @@ export function Personalization(
               change={p.setEdge}
             />
           </div>
-          <label className={row + " max-sm:hidden"}>
+          <Label className={row + " max-sm:hidden"}>
             Automatically hide dock<Switch
               checked={p.auto === "on"}
               onCheckedChange={(checked) => p.setAuto(checked ? "on" : "off")}
             />
-          </label>
+          </Label>
         </div>
       )}
       {section === "Widgets" && (
         <>
-          <label className={row}>
+          <Label className={row}>
             Show widgets<Switch checked={p.widgets} onCheckedChange={p.toggleWidgets} />
-          </label>
+          </Label>
           <WidgetSettings items={items} />
         </>
       )}

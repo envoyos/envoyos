@@ -4,6 +4,7 @@ import { session } from "@envoyos/sdk/Client"
 import { make } from "@envoyos/sdk/Jobs"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import { grantUntil } from "@envoyos/testing/Access"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { fixtures, provider } from "@envoyos/testing/Fixtures"
 import { Clock, Effect } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -26,7 +27,7 @@ it.effect("requires an unexpired grant for the exact authenticated operation", (
   for (const key of Object.keys(operation)) {
     assert.strictEqual((yield* Effect.flip(authorize({ ...operation, [key]: "other" }, [grant])))._tag, "AccessDenied")
   }
-  assert.isTrue(yield* Effect.isFailure(authorize(operation, [])))
+  yield* authorize(operation, []).pipe(expectFailure({ _tag: "AccessDenied" }))
 
   const unbounded = { ...grant, expiresAt: Infinity }
   const anonymous = { ...operation, actor: "" }
@@ -39,7 +40,7 @@ it.effect("requires an unexpired grant for the exact authenticated operation", (
   yield* authorize(operation, [unbounded, grant])
 
   yield* TestClock.adjust(1000)
-  assert.isTrue(yield* Effect.isFailure(authorize(operation, [grant])))
+  yield* authorize(operation, [grant]).pipe(expectFailure({ _tag: "AccessDenied" }))
 }))
 
 it.effect("revocation stops a previously constructed operation and capability discovery", () => Effect.gen(function*() {

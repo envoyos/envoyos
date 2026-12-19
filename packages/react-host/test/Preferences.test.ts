@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, Option } from "effect"
 import { FetchHttpClient, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { AsyncResult, Atom, AtomRegistry, Reactivity } from "effect/reactivity"
@@ -132,7 +133,17 @@ it.effect("Home retains a desktop on 502 but cannot restore it after a revoked s
     for (const [code, expected] of [[502, desktop], [502, desktop], [401, undefined], [502, undefined]] as const) {
       status = code
       registry.refresh(atom)
-      yield* Effect.flip(AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }))
+
+      const failed = AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true })
+
+      if (code === 401) {
+        yield* failed.pipe(expectFailure({ _tag: "Unauthorized" }))
+      } else {
+        const outage = yield* failed.pipe(expectFailure({ _tag: "HttpClientError" }))
+
+        assert.strictEqual(outage.response?.status, 502)
+      }
+
       const result = registry.get(atom)
       assert.strictEqual(result._tag, "Failure")
       assert.deepStrictEqual(

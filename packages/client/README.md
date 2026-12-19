@@ -4,7 +4,7 @@ Browser applications use this package to call the platform API, manage cached qu
 
 Use `sessionClient(baseUrl)` to read the actor and CSRF proof. The base URL includes the app or system prefix. Only fixture apps need `makeClient`.
 
-Call `registerPush` during a user gesture. Handle browser failures by matching `PushError.reason`. API failures keep their HTTP tags. The app worker opens Console’s Inbox when an alert is clicked.
+Call `registerPush` during a user gesture. Handle browser failures by matching `PushError.reason`. API failures keep their HTTP tags. Add `?console=<Console origin>` to the worker URL. The app worker then opens that Console’s Inbox when an alert is clicked.
 
 ## Refresh a run after cancellation
 

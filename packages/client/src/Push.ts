@@ -29,7 +29,8 @@ export class PushError extends Schema.TaggedError<PushError>()("PushError", {
 }) {}
 
 /**
- * Call directly from a user gesture. The module worker must control the current page.
+ * Call directly from a user gesture. The module worker must control the current page. Add a `console` search
+ * parameter with the Console origin to `workerUrl`, so a clicked alert opens that Console's Inbox.
  *
  * @stability unstable
  * @category operations

@@ -8,6 +8,7 @@ import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { maxBytes } from "@envoyos/protocol/WallpaperArchive"
+import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { charge } from "@envoyos/storage/uploads/Native"
 import { ByteSize, Effect, Layer, Option, Schema, Semaphore } from "effect"
@@ -50,7 +51,7 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
 
         return HttpServerResponse.uint8Array(body, {
           contentType,
-          headers: { "content-disposition": "attachment; filename=\"" + id + ".envoywall\"" }
+          headers: { "content-disposition": contentDisposition("attachment", id + ".envoywall") }
         })
       }
 

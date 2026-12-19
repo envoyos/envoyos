@@ -9,6 +9,7 @@ import { denied } from "@envoyos/identity/Contract"
 import { Clock, Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
 
+import { contentDisposition } from "./ContentDisposition.ts"
 import type { Access } from "./Contract.ts"
 import { lookup } from "./Objects.ts"
 import { StorageProvider } from "./provider/StorageProvider.ts"
@@ -57,12 +58,11 @@ export const download = Effect.fn("Storage.download")(
       return HttpServerResponse.empty({ status: 416, headers: { "content-range": "bytes */" + bytes } })
     }
     const inline = mode === "preview" && safe.test(mediaType)
-    const filename = name.replace(/[^a-zA-Z0-9_. -]/g, "_").slice(0, 150) || "download"
     return HttpServerResponse.stream(yield* provider.read(location, key, range), {
       status: range ? 206 : 200,
       headers: {
         "content-type": inline ? mediaType : "application/octet-stream",
-        "content-disposition": (inline ? "inline" : "attachment") + "; filename=\"" + filename + "\"",
+        "content-disposition": contentDisposition(inline ? "inline" : "attachment", name),
         "content-security-policy": "default-src 'none'; sandbox",
         "accept-ranges": "bytes",
         "cache-control": "private, no-store",

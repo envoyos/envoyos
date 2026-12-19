@@ -53,7 +53,7 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
     const expires = (yield* Clock.currentTimeMillis) + Math.min(expiry, seconds) * 1000
     const payload = typeof value === "number"
       ? { key, method: "PUT", size: value, expires }
-      : { key, method: "GET", name: value.replace(/[^a-zA-Z0-9_. -]/g, "_").slice(0, 150), expires }
+      : { key, method: "GET", name: value.slice(0, 150), expires }
     const iv = randomBytes(12)
     const cipher = createCipheriv("aes-256-gcm", secret, iv)
     const bytes = Buffer.concat([iv, cipher.update(JSON.stringify(payload)), cipher.final(), cipher.getAuthTag()])

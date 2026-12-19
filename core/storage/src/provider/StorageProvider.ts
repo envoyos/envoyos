@@ -18,6 +18,7 @@ import { Config, Context, Effect, Exit, Layer, Option, Stream } from "effect"
 import { createHash } from "node:crypto"
 import { Readable } from "node:stream"
 
+import { contentDisposition } from "../ContentDisposition.ts"
 import { processingLimit } from "../Contract.ts"
 import { invalid, ProviderError, providerError, removed, send } from "./Errors.ts"
 import { filesystemArchive } from "./FilesystemArchive.ts"
@@ -271,11 +272,10 @@ const make = Effect.gen(function*() {
   const signRead = Effect.fnUntraced(function*(id: string, key: string, name: string) {
     if (local && id === "local") return yield* local.sign(key, name)
     const { bucket, prefix, signer } = yield* resolve(id, key)
-    const filename = name.replace(/[^a-zA-Z0-9_. -]/g, "_").slice(0, 150) || "download"
     const command = new GetObjectCommand({
       Bucket: bucket,
       Key: prefix + key,
-      ResponseContentDisposition: "attachment; filename=\"" + filename + "\"",
+      ResponseContentDisposition: contentDisposition("attachment", name),
       ResponseContentType: "application/octet-stream"
     })
 

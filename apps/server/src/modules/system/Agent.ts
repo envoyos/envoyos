@@ -8,6 +8,7 @@ import { Conflict } from "@envoyos/applications/Registry"
 import type { Call } from "@envoyos/identity/Contract"
 import { Agent, type Request, Ticket } from "@envoyos/protocol/Agent"
 import { type ConfigurationEdit, configurationPlan } from "@envoyos/protocol/HostProviders"
+import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { Clock, Config, Effect, FileSystem, Option, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -74,7 +75,7 @@ export const download = Effect.fnUntraced(function*(call: Pick<Call, "actor">, i
   ) return yield* new Conflict()
   return yield* HttpServerResponse.file(root.value + "/out/" + id + ".dump", {
     headers: {
-      "content-disposition": "attachment; filename=\"" + row.slug + ".dump\"",
+      "content-disposition": contentDisposition("attachment", row.slug + ".dump"),
       "cache-control": "no-store",
       "content-type": "application/octet-stream"
     }

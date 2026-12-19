@@ -6,6 +6,7 @@
 import { Conflict } from "@envoyos/applications/Registry"
 import type { Call } from "@envoyos/identity/Contract"
 import { downloadWindow, kitLimit } from "@envoyos/protocol/RecoveryKit"
+import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { Clock, Config, Effect, FileSystem } from "effect"
 import { HttpServerResponse } from "effect/http"
 
@@ -34,7 +35,7 @@ export const downloadKit = Effect.fnUntraced(function*(call: Pick<Call, "actor">
 
   return yield* HttpServerResponse.file(path, {
     headers: {
-      "content-disposition": "attachment; filename=\"envoyos-" + id + ".envoyos\"",
+      "content-disposition": contentDisposition("attachment", "envoyos-" + id + ".envoyos"),
       "cache-control": "private, no-store",
       "content-type": "application/octet-stream",
       "x-content-type-options": "nosniff"

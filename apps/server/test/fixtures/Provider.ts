@@ -27,7 +27,10 @@ export const providerContract = Effect.gen(function*() {
     const read = yield* storage.signRead(location, key, "hello.txt")
     const response = yield* HttpClient.get(read)
     assert.strictEqual(yield* response.text, "hello")
-    assert.strictEqual(response.headers["content-disposition"], "attachment; filename=\"hello.txt\"")
+    assert.strictEqual(
+      response.headers["content-disposition"],
+      "attachment; filename=\"hello.txt\"; filename*=UTF-8''hello.txt"
+    )
 
     const range = yield* storage.read(location, key, { start: 1, end: 3 })
     assert.strictEqual(yield* range.pipe(Stream.decodeText(), Stream.mkString), "ell")

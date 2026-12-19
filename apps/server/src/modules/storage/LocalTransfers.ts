@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Effect, Layer, Stream } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -27,7 +28,7 @@ const transfer = Effect.gen(function*() {
   const { size } = yield* local.head(grant.key)
   return HttpServerResponse.stream(local.read(grant.key), {
     headers: {
-      "content-disposition": "attachment; filename=\"" + (grant.name || "download") + "\"",
+      "content-disposition": contentDisposition("attachment", grant.name),
       "content-type": "application/octet-stream",
       "content-length": String(size)
     }

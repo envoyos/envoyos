@@ -15,8 +15,12 @@ import { applicationIntelligence, intelligenceRoutes } from "../modules/ai/Http.
 import { eventRoutes } from "../modules/events/Http.ts"
 import { fixtureRoutes, productSession } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
+import { accountRoutes, ceremonyRoutes, domainRoutes } from "../modules/identity/Ceremony.ts"
 import { commands } from "../modules/identity/Commands.ts"
+import { deviceRoutes } from "../modules/identity/Devices.ts"
 import { installedRoutes } from "../modules/identity/Installed.ts"
+import { ownerAccountRoutes } from "../modules/identity/Owner.ts"
+import { shareRoutes } from "../modules/identity/Shares.ts"
 import { applicationIntegrations, integrationRoutes } from "../modules/integrations/Http.ts"
 import { live } from "../modules/live/Http.ts"
 import { mcpRoutes } from "../modules/mcp/Http.ts"
@@ -53,6 +57,12 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
   const modules = [
     ...fixtureRoutes(fixtures, revision),
     ...apps.filter((app) => !fixtures.includes(app)).map((app) => productSession(app.id)),
+    ceremonyRoutes(config),
+    domainRoutes,
+    accountRoutes(config),
+    ownerAccountRoutes(config),
+    deviceRoutes(config),
+    shareRoutes(config),
     installationRoutes(ids),
     dashboardBootstrapRoutes(config),
     dashboardRoutes(config),
@@ -86,7 +96,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     ...ids.map(library)
   ]
 
-  const api = HttpApi.make("workspace").add(system, identity, ...modules.map(({ group }) => group)).annotateMerge(
+  const api = HttpApi.make("workspace").add(system, ...modules.map(({ group }) => group), identity).annotateMerge(
     OpenApi.annotations({
       title: "workspace API",
       version: platformVersion,

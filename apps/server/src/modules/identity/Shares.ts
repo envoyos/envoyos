@@ -1,0 +1,124 @@
+/**
+ * Handlers for share redemption and access on the share origin.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { identityShare } from "@envoyos/api/Identity"
+import { CurrentGrant } from "@envoyos/api/Security"
+import { type Installation, listActive } from "@envoyos/applications/Registry"
+import { opaqueToken } from "@envoyos/crypto/Random"
+import { Database } from "@envoyos/database/Database"
+import type { Call } from "@envoyos/identity/Contract"
+import { appCookie, resolve } from "@envoyos/identity/Sessions"
+import {
+  Conflict,
+  Forbidden,
+  Invalid,
+  Missing,
+  PayloadTooLarge,
+  RateLimited,
+  Unauthorized,
+  Unavailable
+} from "@envoyos/sdk/Errors"
+import { accessShare, redeemShare } from "@envoyos/sharing/Shares"
+import { Effect, Redacted } from "effect"
+import { HttpServerRequest } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
+
+import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { dropCookie, grantCookie } from "../storage/Access.ts"
+import { context } from "./BrowserSession.ts"
+import { declareOnly, refusedAs, setCookie, setHeader } from "./HomeSession.ts"
+import { sharedResource } from "./SharedResources.ts"
+
+const declared = declareOnly(Invalid, Missing, Conflict, PayloadTooLarge, RateLimited, Unavailable, Forbidden)
+const grantDeclared = declareOnly(
+  Invalid,
+  Missing,
+  Conflict,
+  PayloadTooLarge,
+  RateLimited,
+  Unavailable,
+  Forbidden,
+  Unauthorized
+)
+
+/**
+ * Runs `work` in one transaction with the share session of a signed-in guest, if any, and the active apps.
+ */
+const shareTransaction = Effect.fnUntraced(function*<A, E, R>(
+  apps: ReadonlyArray<string>,
+  work: (call: Call, installed: ReadonlyArray<Installation>) => Effect.Effect<A, E, R>
+) {
+  const db = yield* Database
+  const request = yield* HttpServerRequest.HttpServerRequest
+
+  // Shared content must never reach a search index, including through an error page.
+  yield* setHeader("x-robots-tag", "noindex, nofollow")
+
+  return yield* db.transaction((tx) =>
+    Effect.gen(function*() {
+      const base = yield* context(tx, request, apps)
+      const session = yield* resolve(base, request.cookies[appCookie("share")], "share", request.headers.host)
+      const call = { ...base, actor: session?.actor }
+
+      const installed = yield* listActive(call)
+
+      return yield* work({ ...call, installed }, installed)
+    })
+  )
+})
+
+/**
+ * Serves share redemption and access. A redeemed file or collection sets `__Host-resource` for 15 minutes, so media
+ * elements can load it. A drop sets `__Host-uploader`, which identifies the uploader across visits.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const shareRoutes = (config: ServerConfig) => {
+  const apps = config.apps.map((app) => app.id)
+
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(identityShare),
+    "identityShare",
+    (handlers) =>
+      handlers.handleAll({
+        "share-redeem": Effect.fnUntraced(
+          function*({ payload }) {
+            const grant = yield* shareTransaction(
+              apps,
+              (call, installed) => redeemShare(call, payload, sharedResource(call, installed))
+            )
+
+            // The refused attempt has already committed its failure count.
+            if ("denied" in grant) return yield* new Forbidden()
+
+            const request = yield* HttpServerRequest.HttpServerRequest
+            if ("drop" in grant) yield* setCookie(dropCookie, request.cookies[dropCookie] ?? opaqueToken())
+            if ("file" in grant || "collectionId" in grant) yield* setCookie(grantCookie, grant.session, "15 minutes")
+
+            return grant
+          },
+          refusedAs(() => new Missing()),
+          declared
+        ),
+        "share-access": ({ payload }) =>
+          Effect.flatMap(
+            CurrentGrant,
+            ({ token }) =>
+              shareTransaction(
+                apps,
+                (call, installed) => accessShare(call, Redacted.value(token), payload, sharedResource(call, installed))
+              )
+          ).pipe(
+            refusedAs(() => new Forbidden()),
+            grantDeclared
+          )
+      })
+  )
+
+  return { group: identityShare, layer }
+}

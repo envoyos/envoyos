@@ -121,7 +121,7 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
   if (challenge.code !== sha256Base64Url(input.link + input.code)) {
     yield* call.tx.update(challenges).set({ attempts: challenge.attempts + 1 }).where(match)
 
-    return { verified: false }
+    return { verified: false as const }
   }
 
   const invitation = opaqueToken()
@@ -136,7 +136,7 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
   yield* call.tx.delete(vault).where(eq(vault.id, challenge.destination))
   yield* audit(call, "invitation.email-verified", grant.id)
 
-  return { verified: true, invitation }
+  return { verified: true as const, invitation }
 })
 
 /**

@@ -18,7 +18,9 @@ import sharp from "sharp"
 import { documentResolver } from "../../../../packages/runtime/src/Sharing.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { documentOperation, resolveDocument } from "../../src/modules/identity/Documents.ts"
+import { domain } from "../fixtures/Applications.ts"
 import { Postgres } from "../setup/Postgres.ts"
+import { identityEndpoints } from "./IdentityEndpoints.ts"
 import { installedContext } from "./InstalledStorage.ts"
 
 const owner: Actor = { id: randomUUID(), kind: "owner", fresh: true }
@@ -141,6 +143,29 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
           })
         )
         assert.strictEqual((yield* Effect.flip(send(99_999)))._tag, "Unauthorized")
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("refuses a wrong passphrase over HTTP without a lost session and counts the failure", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const post = yield* identityEndpoints({ FIXTURES: "true" })
+
+      yield* Effect.gen(function*() {
+        const { db, create } = yield* example
+        // The server reads the live clock, so the share must outlast it.
+        const { id, fragment } = yield* create({ audience: "link", passphrase: randomUUID(), expiresAt: 8.64e15 })
+
+        const response = yield* post(
+          "share-redeem",
+          { fragment, passphrase: randomUUID() },
+          undefined,
+          "share." + domain
+        )
+        const [row] = yield* db.select({ failures: shares.failures }).from(shares).where(eq(shares.id, id))
+
+        assert.strictEqual(response.status, 403)
+        assert.strictEqual(row.failures, 1)
       }).pipe(Effect.provide(runtime))
     }))
 

@@ -336,7 +336,7 @@ export const identityGate = (config: ServerConfig) =>
 
       return (httpEffect, { endpoint }) =>
         Effect.gen(function*() {
-          const operation = endpoint.name
+          const operation = endpoint.identifier
           const request = yield* HttpServerRequest.HttpServerRequest
           const origin = "https://" + request.headers.host
           const share = origin === shareOrigin

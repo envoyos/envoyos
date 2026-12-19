@@ -1,0 +1,255 @@
+/**
+ * Handlers for the public sign-in ceremonies, the domain move handshake and the actions of any signed-in Home
+ * account.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { domainHandoff, identityAccount, identityCeremony } from "@envoyos/api/Identity"
+import { listActive } from "@envoyos/applications/Registry"
+import { suspendAccess } from "@envoyos/identity/access/index"
+import { claim, demoRecords } from "@envoyos/identity/access/Invitations"
+import { type Actor, audit, type Call } from "@envoyos/identity/Contract"
+import { beginCeremony, finishCeremony } from "@envoyos/identity/passkeys/index"
+import { applyPassword, PasswordBusy, provePassword } from "@envoyos/identity/passkeys/Password"
+import { families, flows, vault } from "@envoyos/identity/Schema"
+import { familyCookie, login, resolve } from "@envoyos/identity/Sessions"
+import { verifyInvite } from "@envoyos/notifications/Invitations"
+import { Challenge, type Enrollment } from "@envoyos/protocol/Identity"
+import {
+  Conflict,
+  Forbidden,
+  FreshSignInRequired,
+  Invalid,
+  Missing,
+  PayloadTooLarge,
+  RateLimited,
+  Reauthorize,
+  Unauthorized,
+  Unavailable
+} from "@envoyos/sdk/Errors"
+import { suspendShares } from "@envoyos/sharing/Shares"
+import { eq } from "drizzle-orm"
+import { Effect, Schema } from "effect"
+import { HttpServerRequest } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
+
+import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { transact } from "../../platform/http/Call.ts"
+import { domainAccess } from "../system/DomainAccess.ts"
+import { declareOnly, type HomeSession, homeTransaction, refusedAs, setCookie, setHeader } from "./HomeSession.ts"
+import { savePortrait } from "./PublicProfile.ts"
+
+// The gate adds `Forbidden`. A refused ceremony or proof answers `Unauthorized`: no credential was valid.
+const declared = declareOnly(
+  Invalid,
+  Missing,
+  Conflict,
+  PayloadTooLarge,
+  RateLimited,
+  Unavailable,
+  Forbidden,
+  Unauthorized
+)
+const passwordDeclared = declareOnly(
+  Invalid,
+  Missing,
+  Conflict,
+  PayloadTooLarge,
+  RateLimited,
+  Unavailable,
+  Forbidden,
+  Unauthorized,
+  FreshSignInRequired
+)
+
+// The hasher answers busy before it checks the password, so the caller retries and no denial is recorded.
+const hasherBusy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.catchIf(
+    effect,
+    (error): error is Extract<E, PasswordBusy> => error instanceof PasswordBusy,
+    () => setHeader("retry-after", "1").pipe(Effect.andThen(Effect.fail(new Unavailable())))
+  )
+
+type SignIn = {
+  readonly login?: Actor
+  readonly bootstrap?: boolean
+  readonly changed?: boolean
+  readonly recover?: boolean
+  readonly result: {
+    readonly id: string
+    readonly kind: Actor["kind"]
+    readonly codes?: ReadonlyArray<string> | undefined
+  }
+}
+
+const enrollment = ({ id, kind, codes }: SignIn["result"]): typeof Enrollment.Type => ({
+  id,
+  kind,
+  ...(codes ? { codes } : {})
+})
+
+/**
+ * Applies what a completed ceremony implies, then rotates the Home session. A password change ends the other owner
+ * sessions, and recovery ends every session, suspends every credential and revokes delegated access and shares.
+ */
+const complete = Effect.fnUntraced(function*(
+  call: Call,
+  session: HomeSession | undefined,
+  signIn: SignIn,
+  avatar: string | undefined
+) {
+  const signedIn = signIn.login
+  if (!signedIn) return enrollment(signIn.result)
+
+  if (signIn.bootstrap && avatar !== undefined) yield* savePortrait(call, signedIn.id, avatar)
+  if (signIn.changed) yield* call.tx.delete(families).where(eq(families.subject, signedIn.id))
+  if (signIn.recover) {
+    yield* call.tx.delete(flows)
+    yield* call.tx.delete(families)
+    yield* call.tx.update(vault).set({ suspended: true })
+    yield* suspendAccess(call)
+    yield* suspendShares(call)
+  }
+
+  const request = yield* HttpServerRequest.HttpServerRequest
+  yield* setCookie(familyCookie, yield* login(call, signedIn, session ? request.cookies[familyCookie] : undefined))
+
+  return enrollment(signIn.result)
+})
+
+/**
+ * Serves the passkey and password ceremonies and the mailed invitation proof.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const ceremonyRoutes = (config: ServerConfig) => {
+  const apps = config.apps.map((app) => app.id)
+  const recovery = config.role === "recovery"
+  const installed = (call: Call) => Effect.map(listActive(call), (installed) => ({ ...call, installed }))
+
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(identityCeremony),
+    "identityCeremony",
+    (handlers) =>
+      handlers.handleAll({
+        begin: ({ payload }) =>
+          homeTransaction(apps, (call) =>
+            Effect.gen(function*() {
+              const { result } = yield* beginCeremony(yield* installed(call), payload, payload.expect)
+
+              // WebAuthn options leave unset fields `undefined`, which JSON drops and `Schema.Json` rejects.
+              return yield* Schema.decodeUnknownEffect(Challenge)(JSON.parse(JSON.stringify(result))).pipe(Effect.orDie)
+            })).pipe(declared),
+        finish: ({ payload }) =>
+          homeTransaction(apps, (call, session) =>
+            Effect.gen(function*() {
+              const result = yield* finishCeremony(yield* installed(call), payload, payload.expect)
+
+              // A passkey of the other account kind spent its challenge and recorded a denial, which must commit.
+              return "denied" in result ? undefined : yield* complete(call, session, result, undefined)
+            })).pipe(
+              Effect.flatMap((result) => result ? Effect.succeed(result) : Effect.fail(new Unauthorized())),
+              declared
+            ),
+        password: Effect.fnUntraced(
+          function*({ payload }) {
+            // The recovery server only restores the owner, and the main server never restores.
+            if (recovery !== (payload.mode === "restore")) return yield* new Forbidden()
+
+            if (payload.mode === "change") {
+              const actor = yield* homeTransaction(apps, (_, session) => Effect.succeed(session?.actor))
+              if (actor?.kind !== "owner") return yield* new Unauthorized()
+              if (!actor.fresh) return yield* new FreshSignInRequired()
+            }
+
+            // Hash before the transaction so a slow KDF never holds a pooled connection.
+            const proof = yield* provePassword(payload, payload.expect)
+
+            return yield* homeTransaction(apps, (call, session) =>
+              Effect.gen(function*() {
+                const signIn = yield* applyPassword(call, proof)
+
+                // The isolated recovery server hands the owner back to the main server, which signs them in.
+                return recovery ? enrollment(signIn.result) : yield* complete(call, session, signIn, payload.avatar)
+              }))
+          },
+          hasherBusy,
+          passwordDeclared
+        ),
+        "verify-invite": ({ payload }) =>
+          homeTransaction(apps, (call) => Effect.flatMap(installed(call), (call) => verifyInvite(call, payload))).pipe(
+            refusedAs(() => new Forbidden()),
+            // The mail provider needs reconnecting, which the invited guest cannot do.
+            Effect.catchIf((error) => error instanceof Reauthorize, () => Effect.fail(new Unavailable())),
+            declared
+          )
+      })
+  )
+
+  return { group: identityCeremony, layer }
+}
+
+/**
+ * Serves the domain move handshake on the proposed hosts.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const domainRoutes = {
+  group: domainHandoff,
+  layer: HttpApiBuilder.group(
+    HttpApi.make("workspace").add(domainHandoff),
+    "domainHandoff",
+    (handlers) => handlers.handle("domain", ({ payload }) => domainAccess(payload).pipe(hasherBusy, declared))
+  )
+}
+
+/**
+ * Serves sign-out, invitation claims and demo records for any signed-in Home account.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const accountRoutes = (config: ServerConfig) => {
+  const apps = config.apps.map((app) => app.id)
+
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(identityAccount),
+    "identityAccount",
+    (handlers) =>
+      handlers.handleAll({
+        logout: Effect.fnUntraced(function*() {
+          const request = yield* HttpServerRequest.HttpServerRequest
+
+          yield* transact(apps, (call) =>
+            Effect.gen(function*() {
+              const session = yield* resolve(call, request.cookies[familyCookie])
+              if (!session) return
+
+              yield* call.tx.delete(families).where(eq(families.id, session.id))
+              yield* audit(call, "logout", session.id)
+            }))
+          yield* setCookie(familyCookie, "", "0 seconds")
+
+          return { ok: true } as const
+        }, declared),
+        claim: ({ payload }) =>
+          transact(
+            apps,
+            (call) => Effect.flatMap(listActive(call), (installed) => claim({ ...call, installed }, payload))
+          ).pipe(
+            refusedAs(() => new Forbidden()),
+            declared
+          ),
+        demo: ({ payload }) =>
+          transact(apps, (call) => demoRecords(call, payload)).pipe(refusedAs(() => new Forbidden()), declared)
+      })
+  )
+
+  return { group: identityAccount, layer }
+}

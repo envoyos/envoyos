@@ -92,7 +92,7 @@ const finish = Effect.fnUntraced(
 
       const login: Actor = { id, kind, fresh: true }
       yield* audit({ ...call, actor: login }, "passkey.login", id)
-      return { login, result: { id, kind } }
+      return { login, result: { id, kind: login.kind } }
     }
 
     if (!subject || (mode !== "guest" && subject !== installation.id)) return yield* denied
@@ -130,9 +130,56 @@ const finish = Effect.fnUntraced(
 )
 
 /**
- * Handles enrollment, authentication and recovery within the current identity transaction. With `expect`, a finished
- * ceremony for the other account kind spends its challenge, records a denial and returns `{ denied: true }` instead of
- * a login, so the caller can commit and answer without a session.
+ * Starts a passkey ceremony and stores its challenge for two minutes. `add` needs a fresh owner, `guest` a valid
+ * invitation and `recover` a recovery code. Fails with `Unauthorized`.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
+export const beginCeremony = Effect.fn("Passkeys.begin")(
+  (call: Call, input: unknown, expect?: Actor["kind"]) => begin(call, input, expect)
+)
+
+// Serialize enrollment and sign-in with recovery, including issuance of the new session.
+const lockedOwner = Effect.fnUntraced(function*(call: Call) {
+  const [installation] = yield* call.tx.select(installationFields).from(owner).for("update")
+  if (!installation || installation.bootstrap !== null) return yield* denied
+
+  return installation
+})
+
+/**
+ * Verifies a finished ceremony and returns the login to issue. With `expect`, a ceremony for the other account kind
+ * spends its challenge, records a denial and returns `{ denied: true }` instead of a login, so the caller can commit
+ * and answer without a session. Fails with `Unauthorized`.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
+export const finishCeremony = Effect.fn("Passkeys.finish")(
+  function*(call: Call, input: unknown, expect?: Actor["kind"]) {
+    return yield* finish(call, input, yield* lockedOwner(call), expect)
+  }
+)
+
+/**
+ * Replaces the fresh owner's recovery codes and returns the new ones, shown once. Fails with `Unauthorized`.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
+export const replaceRecoveryCodes = Effect.fn("Passkeys.codes")(function*(call: Call) {
+  const installation = yield* lockedOwner(call)
+  if (!freshOwner(call, installation.id)) return yield* denied
+
+  return { codes: yield* replaceCodes(call, installation.id) }
+})
+
+/**
+ * Handles enrollment, authentication and recovery within the current identity transaction, by operation name.
  *
  * @stability unstable
  * @category running
@@ -141,14 +188,9 @@ const finish = Effect.fnUntraced(
 export const passkeys = Effect.fn("Passkeys.command")(
   function*(call: Call, op: string, input: unknown, expect?: Actor["kind"]) {
     if (op === "begin") return yield* begin(call, input, expect)
-    if (op !== "finish" && op !== "codes") return yield* denied
+    if (op === "finish") return yield* finishCeremony(call, input, expect)
+    if (op === "codes") return { result: yield* replaceRecoveryCodes(call) }
 
-    // Serialize enrollment and sign-in with recovery, including issuance of the new session.
-    const [installation] = yield* call.tx.select(installationFields).from(owner).for("update")
-    if (!installation || installation.bootstrap !== null) return yield* denied
-    if (op === "finish") return yield* finish(call, input, installation, expect)
-
-    if (!freshOwner(call, installation.id)) return yield* denied
-    return { result: { codes: yield* replaceCodes(call, installation.id) } }
+    return yield* denied
   }
 )

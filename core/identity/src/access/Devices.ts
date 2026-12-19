@@ -24,7 +24,15 @@ const details = {
   pairUntil: devices.pairUntil
 }
 
-const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
+/**
+ * Starts pairing a client and returns the code the owner approves and the secret the client polls with. A guest
+ * cannot pair. Fails with `Unauthorized`.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
   if (
     call.actor?.kind === "guest" || !Schema.is(Pair)(input) ||
     (input.kind !== "terminal" && !call.apps.includes(input.app))
@@ -52,7 +60,15 @@ const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
   return { id, code, poll, pairUntil }
 })
 
-const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
+/**
+ * Returns `pending` until the owner approves, then issues the client's 30-day token once. Polls faster than every
+ * 5 seconds, or more than 120 times, fail with `Unauthorized`.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
   if (!Schema.is(Poll)(input)) return yield* denied
 
   const [request] = yield* call.tx.select().from(devices).where(and(
@@ -69,7 +85,7 @@ const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
     if (request.nextPoll > call.now) return yield* denied
 
     yield* call.tx.update(devices).set({ polls: request.polls + 1, nextPoll: call.now + 5_000 }).where(match)
-    return { status: "pending", id: request.id }
+    return { status: "pending" as const, id: request.id }
   }
 
   const token = opaqueToken()
@@ -78,78 +94,102 @@ const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
   yield* call.tx.update(devices).set({ pollDigest: null, tokenDigest: sha256Base64Url(token), expires }).where(match)
   yield* audit(call, "device.issue", request.id)
 
-  return { status: "approved", id: request.id, token, expires }
+  return { status: "approved" as const, id: request.id, token, expires }
 })
 
 /**
- * Handles pairing, token rotation and revocation for clients acting under delegated authority.
+ * Lists the owner's paired clients, newest pairing first. Fails with `Unauthorized` for any other caller.
  *
  * @stability unstable
- * @category running
+ * @category queries
  * @since 0.0.1
  */
-export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, input: unknown) {
-  if (op === "pair") return yield* pair(call, input)
-  if (op === "poll") return yield* poll(call, input)
+export const listDevices = Effect.fnUntraced(function*(call: Call) {
   if (call.actor?.kind !== "owner") return yield* denied
 
-  const owned = eq(devices.owner, call.actor.id)
-  if (op === "devices") {
-    return {
-      devices: yield* call.tx.select({
-        ...details,
-        expires: devices.expires,
-        lastUse: devices.lastUse,
-        revoked: devices.revoked
-      }).from(devices).where(owned).orderBy(desc(devices.pairUntil))
-    }
+  return {
+    devices: yield* call.tx.select({
+      ...details,
+      expires: devices.expires,
+      lastUse: devices.lastUse,
+      revoked: devices.revoked
+    }).from(devices).where(eq(devices.owner, call.actor.id)).orderBy(desc(devices.pairUntil))
+  }
+})
+
+/**
+ * Shows a pending pairing to the fresh owner and, with `approve`, binds it to them so the client's next poll
+ * receives a token. Fails with `Unauthorized` for an unknown, expired or foreign code.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const reviewPairing = Effect.fnUntraced(function*(call: Call, input: unknown, approve: boolean) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(PairingCode)(input)) return yield* denied
+
+  const [request] = yield* call.tx.select(details).from(devices).where(and(
+    eq(devices.codeDigest, sha256Base64Url(input.code)),
+    isNull(devices.owner),
+    eq(devices.revoked, false),
+    gt(devices.pairUntil, call.now),
+    lt(devices.polls, 120)
+  )).for("update")
+  if (!request || (request.kind !== "terminal" && !call.apps.includes(request.app))) return yield* denied
+
+  if (approve) {
+    yield* call.tx.update(devices).set({ owner: call.actor.id, codeDigest: null }).where(eq(devices.id, request.id))
+    yield* audit(call, "device.approve", request.id)
   }
 
-  if (!call.actor.fresh) return yield* denied
-  if (op === "inspect" || op === "approve") {
-    if (!Schema.is(PairingCode)(input)) return yield* denied
+  return request
+})
 
-    const [request] = yield* call.tx.select(details).from(devices).where(and(
-      eq(devices.codeDigest, sha256Base64Url(input.code)),
-      isNull(devices.owner),
+/**
+ * Replaces an active client's token and returns it once. Fails with `Unauthorized` for an unknown, revoked or
+ * expired client.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const rotateDevice = Effect.fnUntraced(function*(call: Call, input: unknown) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(DeviceTarget)(input)) return yield* denied
+
+  const token = opaqueToken()
+  const [row] = yield* call.tx.update(devices).set({ tokenDigest: sha256Base64Url(token) })
+    .where(and(
+      eq(devices.owner, call.actor.id),
+      eq(devices.id, input.id),
       eq(devices.revoked, false),
-      gt(devices.pairUntil, call.now),
-      lt(devices.polls, 120)
-    )).for("update")
-    if (!request || (request.kind !== "terminal" && !call.apps.includes(request.app))) return yield* denied
+      isNotNull(devices.tokenDigest),
+      gt(devices.expires, call.now)
+    ))
+    .returning({ id: devices.id, expires: devices.expires })
+  if (!row) return yield* denied
 
-    if (op === "approve") {
-      yield* call.tx.update(devices).set({ owner: call.actor.id, codeDigest: null }).where(eq(devices.id, request.id))
-      yield* audit(call, "device.approve", request.id)
-    }
+  yield* audit(call, "device.rotate", input.id)
+  return { ...row, token }
+})
 
-    return request
-  }
+/**
+ * Revokes a client. Revoking a client twice succeeds. Fails with `Unauthorized` for a client the owner never paired.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const revokeDevice = Effect.fnUntraced(function*(call: Call, input: unknown) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(DeviceTarget)(input)) return yield* denied
 
-  if (!Schema.is(DeviceTarget)(input)) return yield* denied
-  const active = and(owned, eq(devices.id, input.id), eq(devices.revoked, false))
-  if (op === "rotate") {
-    const token = opaqueToken()
-    const [row] = yield* call.tx.update(devices).set({ tokenDigest: sha256Base64Url(token) })
-      .where(and(active, isNotNull(devices.tokenDigest), gt(devices.expires, call.now)))
-      .returning({ id: devices.id, expires: devices.expires })
-    if (!row) return yield* denied
-
-    yield* audit(call, "device.rotate", input.id)
-    return { ...row, token }
-  }
-
-  if (op !== "revoke") return yield* denied
-
+  const owned = and(eq(devices.owner, call.actor.id), eq(devices.id, input.id))
   const [row] = yield* call.tx.update(devices).set({ revoked: true, tokenDigest: null, pollDigest: null })
-    .where(active).returning({ id: devices.id })
+    .where(and(owned, eq(devices.revoked, false))).returning({ id: devices.id })
 
   if (!row) {
-    const [revoked] = yield* call.tx.select({ id: devices.id }).from(devices).where(and(
-      owned,
-      eq(devices.id, input.id),
-      eq(devices.revoked, true)
-    ))
+    const [revoked] = yield* call.tx.select({ id: devices.id }).from(devices).where(
+      and(owned, eq(devices.revoked, true))
+    )
 
     if (!revoked) return yield* denied
     return revoked
@@ -158,6 +198,33 @@ export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, 
   yield* audit(call, "device.revoke", input.id)
 
   return row
+})
+
+/**
+ * Handles pairing, token rotation and revocation for clients acting under delegated authority, by operation name.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
+export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, input: unknown) {
+  switch (op) {
+    case "pair":
+      return yield* pair(call, input)
+    case "poll":
+      return yield* poll(call, input)
+    case "devices":
+      return yield* listDevices(call)
+    case "inspect":
+    case "approve":
+      return yield* reviewPairing(call, input, op === "approve")
+    case "rotate":
+      return yield* rotateDevice(call, input)
+    case "revoke":
+      return yield* revokeDevice(call, input)
+    default:
+      return yield* denied
+  }
 })
 
 /**

@@ -115,7 +115,15 @@ export const demoAllowed = Effect.fnUntraced(function*(call: Call, id: string, a
   return grant !== undefined
 })
 
-const demo = Effect.fnUntraced(function*(call: Call, body: unknown) {
+/**
+ * Reads the signed-in guest's demo records for one app and, with `message`, adds one when the role is `tester`.
+ * Fails with `Unauthorized` without a confirmed invitation.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const demoRecords = Effect.fnUntraced(function*(call: Call, body: unknown) {
   const input = yield* Schema.decodeUnknownEffect(Demo, { onExcessProperty: "error" })(body).pipe(
     Effect.catch(() => denied)
   )
@@ -138,7 +146,7 @@ const demo = Effect.fnUntraced(function*(call: Call, body: unknown) {
   }
 
   return {
-    environment: "demo",
+    environment: "demo" as const,
     app: input.app,
     role: grant.role,
     items: [{ id: "example", message: "Sample note" }, ...items]
@@ -194,73 +202,104 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
 })
 
 /**
- * Handles guest invitations and access to records isolated by demo grant.
+ * Binds an invitation to the signed-in guest. Fails with `Unauthorized` for any other caller or a spent invitation.
  *
  * @stability unstable
- * @category running
+ * @category mutations
  * @since 0.0.1
  */
-export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: string, input: unknown) {
-  if (op === "demo") return yield* demo(call, input)
-  if (op === "claim") {
-    if (call.actor?.kind !== "guest" || !Schema.is(Claim)(input)) return yield* denied
-    return yield* claimInvitation(call, sha256Base64Url(input.invitation), call.actor.id)
-  }
+export const claim = Effect.fnUntraced(function*(call: Call, input: unknown) {
+  if (call.actor?.kind !== "guest" || !Schema.is(Claim)(input)) return yield* denied
+
+  return yield* claimInvitation(call, sha256Base64Url(input.invitation), call.actor.id)
+})
+
+/**
+ * Lists the owner's invitations with app slugs, latest expiry first. Fails with `Unauthorized` for any other caller.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const listInvitations = Effect.fnUntraced(function*(call: Call) {
   if (call.actor?.kind !== "owner") return yield* denied
 
-  const owned = eq(invitations.owner, call.actor.id)
-  if (op === "invitations") {
-    return {
-      invitations: (yield* call.tx.select({
-        id: invitations.id,
-        app: invitations.app,
-        role: invitations.role,
-        workspace: invitations.workspace,
-        actions: invitations.actions,
-        revision: invitations.revision,
-        label: invitations.label,
-        guestId: invitations.guestId,
-        confirmed: invitations.confirmed,
-        revoked: invitations.revoked,
-        redeemUntil: invitations.redeemUntil,
-        expires: invitations.expires
-      }).from(invitations).where(owned).orderBy(desc(invitations.expires))).map((row) => ({
-        ...row,
-        app: call.installed?.find((app) => app.id === row.app)?.slug ?? row.app
-      }))
-    }
+  const rows = yield* call.tx.select({
+    id: invitations.id,
+    app: invitations.app,
+    role: invitations.role,
+    workspace: invitations.workspace,
+    actions: invitations.actions,
+    revision: invitations.revision,
+    label: invitations.label,
+    guestId: invitations.guestId,
+    confirmed: invitations.confirmed,
+    revoked: invitations.revoked,
+    redeemUntil: invitations.redeemUntil,
+    expires: invitations.expires
+  }).from(invitations).where(eq(invitations.owner, call.actor.id)).orderBy(desc(invitations.expires))
+
+  return {
+    invitations: rows.map((row) => ({
+      ...row,
+      app: call.installed?.find((app) => app.id === row.app)?.slug ?? row.app
+    }))
   }
-  if (!call.actor.fresh) return yield* denied
-  if (op === "invite") return yield* invite(call, input)
+})
 
-  if (op === "narrow") return yield* narrow(call, call.actor.id, input)
-  if (op === "disable") {
-    if (!Schema.is(Disable)(input)) return yield* denied
-    const [guest] = yield* call.tx.update(guests).set({ disabled: true }).where(eq(guests.id, input.guestId)).returning(
-      { id: guests.id }
-    )
-    if (!guest) return yield* denied
+/**
+ * Disables a guest, revokes their invitations and workspace grants. Fails with `Unauthorized` for an unknown guest.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const disableGuest = Effect.fnUntraced(function*(call: Call, input: unknown) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(Disable)(input)) return yield* denied
 
-    yield* call.tx.update(invitations).set({ revoked: true }).where(eq(invitations.guestId, input.guestId))
-    yield* revokeWorkspaces(call, { guest: guest.id })
-    yield* audit(call, "guest.disable", guest.id)
-    return guest
-  }
+  const [guest] = yield* call.tx.update(guests).set({ disabled: true }).where(eq(guests.id, input.guestId)).returning(
+    { id: guests.id }
+  )
+  if (!guest) return yield* denied
 
-  if (!Schema.is(InvitationTarget)(input)) return yield* denied
-  const match = and(owned, eq(invitations.id, input.id))
+  yield* call.tx.update(invitations).set({ revoked: true }).where(eq(invitations.guestId, input.guestId))
+  yield* revokeWorkspaces(call, { guest: guest.id })
+  yield* audit(call, "guest.disable", guest.id)
+  return guest
+})
 
-  if (op === "reset") {
-    const [grant] = yield* call.tx.select({ id: invitations.id, app: invitations.app }).from(invitations).where(match)
-      .for("update")
-    if (!grant || !demoRegistered(call, grant.app)) return yield* denied
+/**
+ * Deletes the records a demo invitation's guest created. Fails with `Unauthorized` for an unknown or installed-app
+ * invitation.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const resetDemo = Effect.fnUntraced(function*(call: Call, input: unknown) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(InvitationTarget)(input)) return yield* denied
 
-    yield* call.tx.delete(demoItems).where(eq(demoItems.grant, grant.id))
-    yield* audit(call, "demo.reset", grant.id)
-    return { id: grant.id }
-  }
-  if (op !== "confirm" && op !== "cancel") return yield* denied
+  const [grant] = yield* call.tx.select({ id: invitations.id, app: invitations.app }).from(invitations)
+    .where(and(eq(invitations.owner, call.actor.id), eq(invitations.id, input.id))).for("update")
+  if (!grant || !demoRegistered(call, grant.app)) return yield* denied
 
+  yield* call.tx.delete(demoItems).where(eq(demoItems.grant, grant.id))
+  yield* audit(call, "demo.reset", grant.id)
+  return { id: grant.id }
+})
+
+/**
+ * Confirms a claimed invitation, which activates an installed app's workspace grant, or cancels an invitation and
+ * revokes its grant. Fails with `Unauthorized` for an unknown, revoked or, on confirm, unclaimed invitation.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const settleInvitation = Effect.fnUntraced(function*(call: Call, op: "confirm" | "cancel", input: unknown) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(InvitationTarget)(input)) return yield* denied
+
+  const match = and(eq(invitations.owner, call.actor.id), eq(invitations.id, input.id))
   const unconfirmed = and(
     isNotNull(invitations.guestId),
     eq(invitations.confirmed, false),
@@ -277,4 +316,36 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
   ).where(match)
   yield* audit(call, "invitation." + op, grant.id)
   return { id: grant.id }
+})
+
+/**
+ * Handles guest invitations and access to records isolated by demo grant, by operation name.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
+export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: string, input: unknown) {
+  switch (op) {
+    case "demo":
+      return yield* demoRecords(call, input)
+    case "claim":
+      return yield* claim(call, input)
+    case "invitations":
+      return yield* listInvitations(call)
+    case "invite":
+      return yield* invite(call, input)
+    case "narrow":
+      if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+      return yield* narrow(call, call.actor.id, input)
+    case "disable":
+      return yield* disableGuest(call, input)
+    case "reset":
+      return yield* resetDemo(call, input)
+    case "confirm":
+    case "cancel":
+      return yield* settleInvitation(call, op, input)
+    default:
+      return yield* denied
+  }
 })

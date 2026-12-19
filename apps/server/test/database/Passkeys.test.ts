@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto"
 import { passkey } from "../fixtures/Assertions.ts"
 import { enrollment } from "../fixtures/Attestations.ts"
 import { Postgres } from "../setup/Postgres.ts"
-import { identityCommands } from "./IdentityCommands.ts"
+import { identityEndpoints } from "./IdentityEndpoints.ts"
 
 const challenge = Schema.decodeUnknownEffect(Schema.Struct({ result: Schema.Struct({ challenge: Schema.String }) }))
 const issued = Schema.decodeUnknownEffect(Schema.Struct({ challenge: Schema.String }))
@@ -123,7 +123,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
   }))
 })
 
-type Post = Effect.Success<ReturnType<typeof identityCommands>>
+type Post = Effect.Success<ReturnType<typeof identityEndpoints>>
 
 // Sets up a new owner over HTTP and returns the password.
 const enrollOwner = Effect.fnUntraced(function*(post: Post) {
@@ -137,11 +137,11 @@ const enrollOwner = Effect.fnUntraced(function*(post: Post) {
 })
 
 // The hasher's 2 second slot wait runs on the server's clock, so this group uses live services.
-layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Identity commands", (it) => {
+layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Identity endpoints", (it) => {
   it.effect("signs in concurrent passwords and answers a saturated hasher without a denial", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const post = yield* identityCommands()
+      const post = yield* identityEndpoints()
 
       yield* Effect.gen(function*() {
         const db = yield* Database
@@ -172,22 +172,34 @@ layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Ide
   it.effect("refuses passkey ceremonies when the installation turns passkeys off", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const on = yield* identityCommands()
-      const off = yield* identityCommands({ OS_PASSKEYS: "off" })
+      const on = yield* identityEndpoints()
+      const off = yield* identityEndpoints({ OS_PASSKEYS: "off" })
 
       yield* Effect.gen(function*() {
         yield* enrollOwner(on)
 
         assert.strictEqual((yield* on("begin", { mode: "login" })).status, 200)
-        assert.strictEqual((yield* off("begin", { mode: "login" })).status, 401)
-        assert.strictEqual((yield* off("finish", { challenge: "unused", credential: {} })).status, 401)
+        // A switched-off feature is refused, not a lost session, so Home never signs the browser out.
+        assert.strictEqual((yield* off("begin", { mode: "login" })).status, 403)
+        assert.strictEqual((yield* off("finish", { challenge: "unused", credential: {} })).status, 403)
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("rejects a malformed ceremony and an owner request without a session", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const post = yield* identityEndpoints()
+
+      yield* Effect.gen(function*() {
+        assert.strictEqual((yield* post("begin", { mode: "nope" })).status, 400)
+        assert.strictEqual((yield* post("sessions", {})).status, 401)
       }).pipe(Effect.provide(runtime))
     }))
 
   it.effect("refuses a sign-in of the wrong account kind before issuing a session", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const post = yield* identityCommands()
+      const post = yield* identityEndpoints()
 
       yield* Effect.gen(function*() {
         const db = yield* Database

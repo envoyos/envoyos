@@ -1,38 +1,46 @@
 import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
-import { identity } from "@envoyos/api/Api"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
-import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { HttpApi, HttpApiBuilder, HttpApiMiddleware } from "effect/http-api"
 import { createServer } from "node:http"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
-import { commands } from "../../src/modules/identity/Commands.ts"
+import { ceremonyRoutes } from "../../src/modules/identity/Ceremony.ts"
+import { ownerAccountRoutes } from "../../src/modules/identity/Owner.ts"
+import { shareRoutes } from "../../src/modules/identity/Shares.ts"
+import * as Security from "../../src/platform/http/Security.ts"
 import { domain } from "../fixtures/Applications.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-/** Serves the identity commands on the Home origin and returns a JSON poster for them. */
-export const identityCommands = Effect.fnUntraced(function*(settings: Readonly<Record<string, string>> = {}) {
+/** Serves the sign-in, owner account and share endpoints and returns a JSON poster for them, on Home by default. */
+export const identityEndpoints = Effect.fnUntraced(function*(settings: Readonly<Record<string, string>> = {}) {
   const { runtime } = yield* Postgres
   const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({ DOMAIN: domain, ...settings }))
   const config = yield* serverConfig.pipe(Effect.provide(environment))
+  const ceremony = ceremonyRoutes(config)
+  const account = ownerAccountRoutes(config)
+  const share = shareRoutes(config)
 
   const server = HttpRouter.serve(
-    HttpApiBuilder.layer(HttpApi.make("workspace").add(identity)).pipe(Layer.provide(commands(config))),
+    HttpApiBuilder.layer(HttpApi.make("workspace").add(ceremony.group, account.group, share.group)).pipe(
+      Layer.provide([ceremony.layer, account.layer, share.layer]),
+      Layer.provide([HttpApiMiddleware.layerProblemDetails(), Security.layer(config)])
+    ),
     { disableListenLog: true, disableLogger: true }
   ).pipe(
     Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
     Layer.provideMerge(runtime),
     Layer.provide([environment, Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer))])
   )
-  // The Node client sends the Home host header that the commands check. The fetch client replaces it.
+  // The Node client sends the Home host header that the identity gate checks. The fetch client replaces it.
   const context = yield* Layer.build(Layer.merge(server, NodeHttpClient.layerNodeHttp))
   const client = yield* Effect.provide(HttpServer.makeTestClient, context)
 
-  return (operation: string, body: object, cookie?: string) =>
+  return (operation: string, body: object, cookie?: string, host = domain) =>
     client.execute(
       HttpClientRequest.post("/identity/" + operation, {
-        headers: { host: domain, origin: "https://" + domain, ...(cookie === undefined ? {} : { cookie }) }
+        headers: { host, origin: "https://" + host, ...(cookie === undefined ? {} : { cookie }) }
       }).pipe(HttpClientRequest.bodyJsonUnsafe(body))
     )
 })

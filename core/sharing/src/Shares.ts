@@ -11,6 +11,7 @@ import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import {
   DocumentDescriptor,
   DocumentView,
+  type ShareAccess,
   type ShareAction,
   ShareCheck,
   SharedFile,
@@ -139,7 +140,15 @@ export const createShare = Effect.fnUntraced(function*(call: Call, input: unknow
   return { id, fragment: token ? id + "." + token : id }
 })
 
-const revoke = Effect.fnUntraced(function*(call: Call, input: unknown) {
+/**
+ * Revokes an active grant and erases its snapshot and secrets. Fails with `Unauthorized` for an unknown or revoked
+ * grant.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const revokeShare = Effect.fnUntraced(function*(call: Call, input: unknown) {
   if (call.actor?.kind !== "owner" || !Schema.is(revokeInput)(input)) return yield* denied
 
   const [revoked] = yield* call.tx.update(shares).set({
@@ -212,7 +221,15 @@ const resource = Effect.fnUntraced(function*(row: Share, resolve: Resolve) {
   return message
 })
 
-const redeem = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown, resolve: Resolve) {
+/**
+ * Redeems a share fragment for a 15-minute share session. A wrong passphrase commits the failure count and returns
+ * `{ denied: true }`, so the caller can commit before it refuses. Other refusals fail with `Unauthorized`.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const redeemShare = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown, resolve: Resolve) {
   if (!Schema.is(ShareRedeem)(input)) return yield* denied
 
   const parts = input.fragment.split(".")
@@ -296,11 +313,11 @@ const access = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
     const row = yield* sessionShare(call, input.session)
     const value = yield* resource(row, resolve)
     if (row.resourceType === "file" && row.live) {
-      return { valid: true, file: yield* decodeFile(value).pipe(Effect.catch(() => denied)) }
+      return { valid: true as const, file: yield* decodeFile(value).pipe(Effect.catch(() => denied)) }
     }
-    if (row.resourceType !== "document") return { valid: true }
+    if (row.resourceType !== "document") return { valid: true as const }
     const view = yield* decodeDocument(value).pipe(Effect.catch(() => denied))
-    return { valid: true, revision: view.revision }
+    return { valid: true as const, revision: view.revision }
   }
   if (!Schema.is(accessInput)(input)) return yield* denied
 
@@ -335,8 +352,18 @@ const access = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
     revision: input.action === "comment" ? input.revision : null
   })
   yield* audit(call, "share." + input.action, row.id)
-  return { id, uploaded: true }
+  return { id, uploaded: true as const }
 })
+
+/**
+ * Checks, reads or adds to the share behind the share session `token`. Every refusal fails with `Unauthorized`.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const accessShare = (call: Call, token: string, input: typeof ShareAccess.Type, resolve: Resolve) =>
+  access(call, { ...input, session: token }, resolve)
 
 /**
  * Handles grant management, redemption and access to shared resources.
@@ -351,9 +378,9 @@ export const sharing = Effect.fn("Sharing.dispatch")(
       case "share-create":
         return yield* createShare(call, input, resolve)
       case "share-revoke":
-        return yield* revoke(call, input)
+        return yield* revokeShare(call, input)
       case "share-redeem":
-        return yield* redeem(call, input, resolve)
+        return yield* redeemShare(call, input, resolve)
       case "share-access":
         return yield* access(call, input, resolve)
       default:

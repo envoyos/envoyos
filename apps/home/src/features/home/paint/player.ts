@@ -8,9 +8,6 @@ import { Effect } from "effect"
 import carriage from "../../../wallpapers/carriage.png"
 // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
 import { prepareCrossing, quietCrossing } from "../../../wallpapers/crossing.mjs"
-// oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
-import { prepareHorizon } from "../../../wallpapers/horizon.mjs"
-import reference from "../../../wallpapers/horizon.png"
 import coast from "../../../wallpapers/kamakura.png"
 import valley from "../../../wallpapers/lauterbrunnen.png"
 import pasture from "../../../wallpapers/pasture.png"
@@ -40,8 +37,7 @@ interface Illustration {
 const illustrations: Record<string, Illustration> = {
   alpine: { assets: [valley, pasture], prepare: prepareValley },
   orbit,
-  garden: { assets: [coast, carriage, signal, traffic], prepare: prepareCrossing },
-  horizon: { assets: [reference], prepare: prepareHorizon }
+  garden: { assets: [coast, carriage, signal, traffic], prepare: prepareCrossing }
 }
 
 const decode = Effect.fnUntraced(function*(url: string) {
@@ -65,6 +61,29 @@ let last = 0
 let next = 0
 
 const initialize = Effect.fnUntraced(function*(id: string) {
+  if (id === "horizon") {
+    const { prepareGargantua } = yield* Effect.tryPromise(() =>
+      // oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
+      import("../../../wallpapers/gargantua.mjs")
+    )
+
+    if (!navigator.gpu) return yield* Effect.fail("WebGPU unavailable")
+
+    const adapter = yield* Effect.tryPromise(() => navigator.gpu.requestAdapter({ powerPreference: "low-power" }))
+
+    if (!adapter) return yield* Effect.fail("WebGPU unavailable")
+
+    const device = yield* Effect.tryPromise(() => adapter.requestDevice())
+    const unavailable = () => self.postMessage("unavailable")
+
+    device.addEventListener("uncapturederror", unavailable)
+    yield* Effect.forkDetach(Effect.promise(() => device.lost).pipe(Effect.tap(() => Effect.sync(unavailable))))
+
+    const render = prepareGargantua(canvas, device)
+
+    return (seconds: number) => render(seconds, disabled, options.fps)
+  }
+
   const artwork = illustrations[id]
   const context = canvas.getContext("2d", { alpha: false })
 

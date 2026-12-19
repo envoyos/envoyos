@@ -20,7 +20,7 @@ import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model
 import { useSound } from "../../wallpapers/sound/Playback.tsx"
 import { Volume } from "../../wallpapers/sound/Volume.tsx"
 import { picture } from "../model/artwork.ts"
-import { gallery } from "../model/gallery.ts"
+import { gallery, migrateScene } from "../model/gallery.ts"
 import type { Widget } from "../model/widgets.ts"
 import { Picture } from "./Picture.tsx"
 import { useMotion, WallpaperPicker } from "./WallpaperPicker.tsx"
@@ -31,10 +31,6 @@ const wallpaperModes = ["Fixed", "Adaptive", "Daily"]
 const iconSizes = ["Small", "Medium", "Large"]
 
 const defaults = installation?.defaults
-
-function migrateScene(name: string) {
-  return name === "Moss garden" || name === "Kyoto crossing" ? gallery[1].name : name
-}
 
 const initialWallpaper = gallery.find((scene) => scene.id === defaults?.wallpaper)?.name ?? gallery[0].name
 
@@ -47,9 +43,8 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
     "home.wallpaperMode",
     wallpaperModes.find((value) => value.toLowerCase() === defaults?.wallpaperMode) ?? "Fixed"
   )
-  const [sample, setSample] = useState(
-    gallery.find((scene) => scene.id === (scenario === "kamakura" ? "garden" : scenario))?.name
-  )
+  const previewId = scenario === "gargantua" ? "horizon" : scenario === "kamakura" ? "garden" : scenario
+  const [sample, setSample] = useState(gallery.find((scene) => scene.id === previewId)?.name)
   const wall = sample ?? migrateScene(savedWall)
   const mode = sample ? "Fixed" : savedMode
 

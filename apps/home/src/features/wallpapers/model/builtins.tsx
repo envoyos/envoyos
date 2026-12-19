@@ -8,7 +8,6 @@ import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 
 import carriage from "../../../wallpapers/carriage.png"
-import reference from "../../../wallpapers/horizon.png"
 import coast from "../../../wallpapers/kamakura.png"
 import valley from "../../../wallpapers/lauterbrunnen.png"
 import pasture from "../../../wallpapers/pasture.png"
@@ -38,20 +37,41 @@ const illustrations: Record<string, CanvasScene> = {
     modules: ["crossing.mjs", "coast.mjs"],
     images: { "kamakura.png": coast, "carriage.png": carriage, "signal.png": signal, "traffic.png": traffic }
   },
-  horizon: { renderer: "prepareHorizon", modules: ["horizon.mjs"], images: { "horizon.png": reference } }
+  horizon: { renderer: "prepareGargantua", modules: ["gargantua.mjs", "accretion.mjs"], images: {} }
 }
 
 function canvasPage(scene: Wallpaper, { renderer, modules, images }: CanvasScene) {
   const paths = Object.keys(images)
   const anchor = scene.id === "horizon" ? "35.65%" : "50%"
 
-  return `<!doctype html>
-<style>canvas{position:absolute;top:${anchor};left:${scene.focus}%;translate:-${scene.focus}% -${anchor};width:max(100vw,177.778vh);aspect-ratio:16/9}</style>
-<canvas width="1920" height="1080"></canvas>
-<script type="module">
-import { wallpaper } from "@envoyos/wallpaper"
-import { ${renderer} } from "./${modules[0]}"
-const context = document.querySelector("canvas").getContext("2d", { alpha: false })
+  const setup = scene.id === "horizon" ?
+    `
+let draw
+function poster() {
+  draw = null
+  if (!canvas.isConnected) return
+
+  const image = new Image()
+  image.src = wallpaper.asset("preview.webp")
+  image.className = "still"
+  canvas.replaceWith(image)
+}
+
+try {
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "low-power" })
+  const device = await adapter?.requestDevice()
+
+  if (device) {
+    device.lost.then(poster)
+    device.addEventListener("uncapturederror", poster)
+    draw = ${renderer}(canvas, device)
+  } else poster()
+} catch {
+  poster()
+}
+` :
+    `
+const context = canvas.getContext("2d", { alpha: false })
 context.scale(1.2,1.2)
 const images = ${JSON.stringify(paths)}.map(path => {
   const img = new Image()
@@ -60,23 +80,37 @@ const images = ${JSON.stringify(paths)}.map(path => {
 })
 await Promise.all(images.map(image => image.decode()))
 const paint = ${renderer}(images)
+const draw = (t, disabled) => paint(context, t, disabled)
+`
+
+  return `<!doctype html>
+<style>canvas,.still{position:absolute;top:${anchor};left:${scene.focus}%;translate:-${scene.focus}% -${anchor};width:max(100vw,177.778vh);aspect-ratio:16/9}</style>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+import { wallpaper } from "@envoyos/wallpaper"
+import { ${renderer} } from "./${modules[0]}"
+const canvas = document.querySelector("canvas")
+${setup}
 let disabled
 let elapsed = 0
 
 function update() {
   disabled = new Set(Object.keys(wallpaper.settings).filter(key => !wallpaper.settings[key]))
-  paint(context,elapsed,disabled)
+  draw?.(elapsed,disabled,wallpaper.fps)
 }
 
 function animate(time) {
+  if (!draw) return
   elapsed = time / 1000
-  if (disabled.size < ${scene.layers.length}) paint(context,elapsed,disabled)
+  if (disabled.size < ${scene.layers.length}) draw(elapsed,disabled,wallpaper.fps)
   requestAnimationFrame(animate)
 }
 
-update()
-wallpaper.onSettingsChange(update)
-requestAnimationFrame(animate)
+if (draw) {
+  update()
+  wallpaper.onSettingsChange(update)
+  requestAnimationFrame(animate)
+}
 </script>`
 }
 
@@ -173,11 +207,22 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
 
   if (illustration) {
     for (const name of illustration.modules) {
-      const script = sources["../../../wallpapers/" + name]!
+      const script = sources["../../../wallpapers/" + name]!.replace("from \"three\"", "from \"./three.core.js\"")
       files.set(name, new Blob([script], { type: "text/javascript" }))
     }
 
     for (const [name, url] of Object.entries(illustration.images)) files.set(name, yield* asset(url))
+  }
+
+  if (scene.id === "horizon") {
+    // Keep the library out of the Home bundle and the portable player independent of a CDN.
+    const [core, license] = yield* Effect.all([
+      Effect.tryPromise(() => import("../../../../node_modules/three/build/three.core.js?raw")),
+      Effect.tryPromise(() => import("../../../../node_modules/three/LICENSE?raw"))
+    ], { concurrency: 2 })
+
+    files.set("three.core.js", new Blob([core.default], { type: "text/javascript" }))
+    files.set("three-license.txt", new Blob([license.default], { type: "text/plain" }))
   }
 
   for (const [index, track] of tracks.entries()) files.set("sound-" + index + ".mp3", yield* asset(track.entry))

@@ -64,7 +64,7 @@ export const Landscape = memo(
       return () => cancelAnimationFrame(frame)
     }, [stopped, speed, muted, fps, scene, fallback])
 
-    if (scene.id && !fallback) {
+    if (scene.id && (!fallback || scene.id === "horizon")) {
       const width = fit === "Fit"
         ? "min(100cqw, 177.778cqh)"
         : fit === "Center"
@@ -79,8 +79,8 @@ export const Landscape = memo(
             className="absolute aspect-video"
             style={{ width, left: focus, top, translate: "-" + focus + " -" + top }}
           >
-            <img alt="" src={scene.still ?? scene.thumbnail} className="size-full object-cover object-[80%_center]" />
-            {!(lowPower && scene.id === "horizon") && (
+            <img alt="" src={scene.thumbnail} className="size-full object-cover object-[80%_center]" />
+            {!fallback && !(lowPower && scene.id === "horizon") && (
               <Surface
                 id={scene.id}
                 onTimeline={onTimeline}
@@ -100,7 +100,7 @@ export const Landscape = memo(
       return (
         <img
           alt=""
-          src={scene.still ?? scene.thumbnail}
+          src={scene.thumbnail}
           className="size-full"
           style={{
             objectPosition: fit === "Fill" ? (scene.focus ?? 50) + "% 50%" : "center",

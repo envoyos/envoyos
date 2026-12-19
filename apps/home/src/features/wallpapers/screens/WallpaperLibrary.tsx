@@ -12,6 +12,7 @@ import { Effect, Schema } from "effect"
 import { lazy, useRef, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
+import { migrateScene } from "../../home/model/gallery.ts"
 import { Details } from "../components/Details.tsx"
 import { Thumbnail } from "../components/Media.tsx"
 import { Rotation } from "../components/Rotation.tsx"
@@ -36,10 +37,12 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
   const [raw, save] = usePreference("home.wallpaperCollections", "{}", "json")
   const uploads = useRef<HTMLInputElement>(null)
   const inspector = useRef<HTMLDivElement>(null)
-  const starred = favorites.split(",").filter(Boolean)
-  const history = recent.split(",")
+  const starred = favorites.split(",").filter(Boolean).map(migrateScene)
+  const history = recent.split(",").map(migrateScene)
   const groups = decode(raw)
-  const collections = groups._tag === "Some" ? groups.value : {}
+  const collections = groups._tag === "Some"
+    ? Object.fromEntries(Object.entries(groups.value).map(([name, group]) => [migrateScene(name), group]))
+    : {}
   const cards = catalog(p)
   const selected = cards.find((card) => card.id === (library.selected || p.active)) ?? cards[0]!
   const names = [...new Set(Object.values(collections).filter(Boolean))]

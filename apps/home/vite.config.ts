@@ -12,5 +12,6 @@ export default defineConfig({
     viteReact()
   ],
   server: { host: "localhost", port: 4001, strictPort: true },
+  worker: { format: "es" },
   build: { outDir: "dist/web", emptyOutDir: true }
 })

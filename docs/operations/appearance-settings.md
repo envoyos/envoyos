@@ -25,7 +25,7 @@ Saved desktop preferences take precedence. Device settings can also reduce motio
 | HOME_DEFAULT_SHORTCUTS        | true    | true, false                    |
 | HOME_DEFAULT_WIDGETS          | true    | true, false                    |
 
-The `garden` setting selects Kamakura crossing. The `horizon` setting selects Event horizon. Daily mode rotates available wallpapers by calendar day. Adaptive mode uses Far orbit in dark mode until the owner chooses another wallpaper. See [installation](installation.md) for app names, artwork and sign-in branding.
+The `garden` setting selects Kamakura crossing. The `horizon` setting selects Gargantua. Daily mode rotates available wallpapers by calendar day. Adaptive mode uses Far orbit in dark mode until the owner chooses another wallpaper. See [installation](installation.md) for app names, artwork and sign-in branding.
 
 ### Wallpaper storage
 

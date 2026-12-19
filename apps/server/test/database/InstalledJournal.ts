@@ -60,7 +60,15 @@ export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
   yield* json(step(2, delay))
 
   const send = { ...batch, name: "notify", mode: "external" } as const
-  yield* json(step(2, send))
+  const issued = yield* json(step(2, send))
+
+  // A worker that lost the reply asks again in the same generation and must get the same key back.
+  assert.deepEqual(yield* json(step(2, send)), issued)
+  assert.containsSubset((yield* inspectJournal(account, id)).steps.find((item) => item.name === send.name), {
+    state: "started",
+    attempts: 1
+  })
+
   yield* TestClock.adjust("46 seconds")
   yield* recoverInstalled()
   assert.isNull(yield* claim)

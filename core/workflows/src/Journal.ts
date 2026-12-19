@@ -110,14 +110,20 @@ export const advance = Effect.fnUntraced(function*(
       yield* tx.update(steps).set({ state: "completed", updated: now, due: null }).where(match)
       return recorded(null)
     }
-    if (prior.state !== "retryable" || prior.generation === row.generation) return yield* conflict
-    yield* tx.update(steps).set({
-      state: "started",
-      generation: row.generation,
-      attempts: prior.attempts + 1,
-      updated: now,
-      due: null
-    }).where(match)
+    // A worker that lost the Execute reply begins again in the same generation. The key is the same either way.
+    const replayed = action._tag === "Begin" && prior.state === "started" && prior.generation === row.generation
+
+    if (!replayed) {
+      if (prior.state !== "retryable" || prior.generation === row.generation) return yield* conflict
+
+      yield* tx.update(steps).set({
+        state: "started",
+        generation: row.generation,
+        attempts: prior.attempts + 1,
+        updated: now,
+        due: null
+      }).where(match)
+    }
   } else {
     if (yield* unfinished(tx, row)) return yield* conflict
 

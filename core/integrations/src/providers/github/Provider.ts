@@ -16,6 +16,15 @@ import { collaboration } from "./Collaboration.ts"
 export { origin } from "./Adapter.ts"
 
 /**
+ * A reconnect must return the same provider account.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const identity = "account"
+
+/**
  * Repository IDs stay distinct even when two organizations use the same repository name.
  *
  * @stability unstable

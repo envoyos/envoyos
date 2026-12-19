@@ -53,6 +53,10 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
         response.end(JSON.stringify(value))
       }
 
+      if (request.headers["x-api-key"]?.toString().startsWith("sk-ant-") && path === "/v1/models") {
+        return reply({ has_more: false, data: [{ id: "model-id", display_name: "Test model" }] })
+      }
+
       if (request.headers.host === "books.example.com") {
         const issuer = "https://books.example.com"
         if (path === "/.well-known/oauth-protected-resource") {

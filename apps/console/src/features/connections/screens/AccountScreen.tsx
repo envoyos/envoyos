@@ -37,7 +37,7 @@ export function AccountScreen() {
             Reconnect account
           </Button>
           <p className="mt-2 text-xs text-fg-muted">
-            Reconnecting disables existing app grants. Review access again after signing in.
+            Reconnecting the same account keeps its app access. If you grant fewer permissions, review app access again.
           </p>
           {failed && <p role="alert">Couldn’t reconnect. Check the client registration and your session.</p>}
         </>

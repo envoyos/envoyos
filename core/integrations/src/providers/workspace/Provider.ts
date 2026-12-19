@@ -21,6 +21,15 @@ import { type Credential, empty, type Operation, operation, ProviderError } from
 export const origin = "workspace:workspace"
 
 /**
+ * A reconnect must return the same provider account.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const identity = "account"
+
+/**
  * The application is selected by the binding authority.
  *
  * @stability unstable

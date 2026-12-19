@@ -6,6 +6,7 @@ import { inspect, list } from "@envoyos/events/History"
 import { publish } from "@envoyos/events/Outbox"
 import { deliveries } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
+import * as Connections from "@envoyos/integrations/Connections"
 import { connections } from "@envoyos/integrations/Schema"
 import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { deliver, enqueue } from "@envoyos/integrations/webhooks/Outgoing"
@@ -18,6 +19,7 @@ import { TestClock } from "effect/testing"
 import { createHmac, randomBytes, randomUUID } from "node:crypto"
 
 import { webhookRoutes } from "../../src/modules/webhooks/Http.ts"
+import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
@@ -145,6 +147,51 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         assert.strictEqual(history.incoming[0].kind, "calendar.changed")
         assert.notInclude(JSON.stringify([facts, history]), "private")
       }).pipe(Effect.provide(server), Effect.provide([runtime, secrets]))
+    }))
+
+  it.effect("accepts relays for an endpoint after its account reconnects", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, key: token, origin, services } = yield* providerReceiver("https://api.os.localhost/callback")
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* HttpClient.HttpClient
+        const secret = key()
+        const account = { origin, label: "Metrics", key: Redacted.make(token) }
+        const connection = yield* Connections.connectToken(owner, account)
+        const endpoint = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const now = yield* Clock.currentTimeMillis
+            const actor = { id: owner.owner, kind: "owner", fresh: true } as const
+            const context = { tx, actor, apps: owner.apps, origin: "local", now, traceId: randomUUID() }
+
+            return yield* Endpoints.create(context, {
+              direction: "incoming",
+              connection: connection.id,
+              label: "Metrics",
+              events: ["calendar.changed"],
+              key: secret
+            })
+          })
+        )
+
+        yield* Connections.connectToken(owner, { ...account, reconnect: connection.id })
+
+        const id = randomUUID()
+        const timestamp = String(Math.floor((yield* Clock.currentTimeMillis) / 1000))
+        const body = "{ \"type\": \"calendar.changed\", \"data\": {} }"
+        const relay = yield* client.post("/webhooks/posthog/" + endpoint.id, {
+          headers: {
+            "webhook-id": id,
+            "webhook-timestamp": timestamp,
+            "webhook-signature": sign(secret, id, timestamp, body)
+          },
+          body: HttpBody.text(body, "application/json")
+        })
+
+        assert.strictEqual(relay.status, 200)
+      }).pipe(Effect.provide(server), Effect.provide([runtime, services]))
     }))
 
   it.effect("keeps one delivery ID across retries and key rotation and fences ambiguous writes", () =>

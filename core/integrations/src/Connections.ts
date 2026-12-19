@@ -26,6 +26,7 @@ import * as OAuth from "./providers/OAuth.ts"
 import { discover, identify } from "./providers/Operations.ts"
 import { adapters, tokenProviders } from "./providers/Registry.ts"
 import { bindings, connections, targets } from "./Schema.ts"
+import { endpoints } from "./webhooks/Schema.ts"
 
 export { credential } from "./Access.ts"
 
@@ -73,7 +74,14 @@ const save = Effect.fnUntraced(function*(
       : []
 
     if (reconnect && !old) return yield* reject("Missing")
-    if (old && (old.subject !== subject || old.origin !== account.origin || old.provider !== account.provider)) {
+
+    // A key-hash subject changes with every key, so reconnecting such a provider rotates its key.
+    const rotatesKey = account.provider !== "openapi" && adapters[account.provider].identity === "credential"
+
+    if (
+      old && (!rotatesKey && old.subject !== subject || old.origin !== account.origin ||
+        old.provider !== account.provider)
+    ) {
       return yield* reject("IdentityChanged")
     }
 
@@ -116,10 +124,20 @@ const save = Effect.fnUntraced(function*(
     }
 
     if (old) {
+      const kept = old.scopes.every((scope) => account.scopes.includes(scope))
+
       yield* tx.update(vault).set({ suspended: true }).where(eq(vault.id, old.credential))
-      yield* tx.update(bindings).set({ active: false, revision: sql`${bindings.revision}+1` }).where(
-        eq(bindings.connection, id)
-      )
+
+      // The same account with every granted scope keeps its grants. Binding revisions stay, so pinned runs continue.
+      if (kept) {
+        yield* tx.update(bindings).set({ connectionRevision: values.revision }).where(eq(bindings.connection, id))
+        yield* tx.update(targets).set({ revision: values.revision }).where(eq(targets.connection, id))
+        yield* tx.update(endpoints).set({ connectionRevision: values.revision }).where(eq(endpoints.connection, id))
+      } else {
+        yield* tx.update(bindings).set({ active: false, revision: sql`${bindings.revision}+1` }).where(
+          eq(bindings.connection, id)
+        )
+      }
     }
 
     const [stored] = old

@@ -21,6 +21,15 @@ import { send } from "../Transport.ts"
 export const origin = "https://api.resend.com"
 
 /**
+ * The subject is a hash of the key, so a reconnect with a new key rotates it on the same connection.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const identity = "credential"
+
+/**
  * Each binding selects one sending domain.
  *
  * @stability unstable
@@ -62,7 +71,7 @@ const domains = Effect.fnUntraced(function*(credential: Credential, limit: numbe
 })
 
 /**
- * Authenticate with a domain list. A replacement key requires a new connection.
+ * Authenticate with a domain list. Reconnecting with a replacement key rotates it on the same connection.
  *
  * @stability unstable
  * @category operations

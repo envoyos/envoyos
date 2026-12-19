@@ -15,6 +15,15 @@ import { zones } from "./Zones.ts"
 export { origin } from "./Adapter.ts"
 
 /**
+ * A reconnect must return the same provider account.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const identity = "account"
+
+/**
  * Account access and zone access require independent grants.
  *
  * @stability unstable

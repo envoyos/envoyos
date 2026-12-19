@@ -29,4 +29,7 @@ export const tokenProviders = { anthropic, cloudflare, github, resend, vercel }
  * @category models
  * @since 0.0.1
  */
-export const adapters = { google, posthog, workspace, ...tokenProviders }
+export const adapters = { google, posthog, workspace, ...tokenProviders } satisfies Record<
+  string,
+  { readonly identity: "account" | "credential" }
+>

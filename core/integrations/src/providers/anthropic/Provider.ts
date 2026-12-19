@@ -20,6 +20,15 @@ import { send } from "../Transport.ts"
 export const origin = "https://api.anthropic.com"
 
 /**
+ * The subject is a hash of the key, so a reconnect with a new key rotates it on the same connection.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const identity = "credential"
+
+/**
  * Each binding selects one available Claude model.
  *
  * @stability unstable

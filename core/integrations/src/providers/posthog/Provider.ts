@@ -9,6 +9,15 @@ import { posthog } from "./Operations.ts"
 export { discover, identify, kinds, nextPage, origin } from "./Discovery.ts"
 
 /**
+ * A reconnect must return the same provider account.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const identity = "account"
+
+/**
  * Operations available for explicit app grants.
  *
  * @stability unstable

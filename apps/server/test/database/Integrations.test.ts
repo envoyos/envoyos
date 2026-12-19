@@ -12,7 +12,7 @@ import * as ApiAuthorization from "@envoyos/integrations/providers/ApiAuthorizat
 import * as ApiClients from "@envoyos/integrations/providers/ApiClients"
 import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
-import { executions } from "@envoyos/integrations/Schema"
+import { bindings, executions } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { save } from "@envoyos/notifications/Preferences"
@@ -338,18 +338,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       const get = "google.calendar.events.get"
 
       yield* Effect.gen(function*() {
-        const request = yield* OAuth.start(owner, session, callback, { label: "Calendar", operations: [list, get] })
-        const consent = new URL(request.url)
+        const connect = Effect.fnUntraced(function*(reconnect?: string) {
+          const request = yield* OAuth.start(owner, session, callback, {
+            label: "Calendar",
+            operations: [list, get],
+            ...reconnect ? { reconnect } : {}
+          })
+          const consent = new URL(request.url)
 
-        challenges.set("work", consent.searchParams.get("code_challenge") ?? "")
+          challenges.set("work", consent.searchParams.get("code_challenge") ?? "")
 
-        const account = yield* Connections.connectOAuth(
-          owner,
-          session,
-          callback,
-          consent.searchParams.get("state") ?? "",
-          "work"
-        )
+          return yield* Connections.connectOAuth(
+            owner,
+            session,
+            callback,
+            consent.searchParams.get("state") ?? "",
+            "work"
+          )
+        })
+        const account = yield* connect()
 
         yield* Connections.discoverTargets(owner, account.id, "calendar")
 
@@ -404,6 +411,49 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         assert.strictEqual(revoked.receipt.reason, "Reauthorize")
         assert.include(yield* current, { state: "reauthorize", health: "consent", revision: 2 })
+
+        failures.tokenStatus = 200
+        failures.tokenError = undefined
+
+        assert.strictEqual((yield* connect(account.id)).id, account.id)
+        assert.deepStrictEqual((yield* Executions.invoke(owner, "alpha", invocation(slot))).data, {
+          items: [{ id: "work" }]
+        })
+
+        failures.reducedScope = true
+
+        yield* connect(account.id)
+
+        yield* Executions.invoke(owner, "alpha", invocation(slot)).pipe(
+          expectFailure({ _tag: "IntegrationError", reason: "Denied" })
+        )
+        const [stored] = yield* (yield* Database).select().from(bindings).where(eq(bindings.id, slot.id))
+
+        assert.include(stored, { active: false, connectionRevision: 3 })
+      }).pipe(Effect.provide([services, runtime]))
+    }))
+
+  it.effect("rotates an Anthropic key by reconnecting the same connection", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, services } = yield* providerReceiver(callback)
+
+      yield* Effect.gen(function*() {
+        const first = yield* Connections.connectToken(owner, {
+          provider: "anthropic",
+          label: "Claude",
+          key: Redacted.make("sk-ant-first")
+        })
+        const rotated = yield* Connections.connectToken(owner, {
+          provider: "anthropic",
+          label: "Claude",
+          key: Redacted.make("sk-ant-second"),
+          reconnect: first.id
+        })
+
+        assert.strictEqual(rotated.id, first.id)
+        assert.include(rotated, { state: "active", revision: 2 })
+        assert.notStrictEqual(rotated.subject, first.subject)
       }).pipe(Effect.provide([services, runtime]))
     }))
 
@@ -642,7 +692,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         failures.reducedScope = false
         const renewed = yield* connect({ reconnect: account.id })
         assert.equal(renewed.id, account.id)
-        yield* call().pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
+        assert.deepStrictEqual((yield* call()).data, { title: "Ocean" })
         assert.equal((yield* Connections.disconnect(owner, account.id)).revocation, "confirmed")
         assert.equal((yield* Connections.list(owner.owner, other.id))[0].state, "active")
       }).pipe(Effect.provide([services, runtime]))

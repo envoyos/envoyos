@@ -211,7 +211,7 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
         </ContextMenu>
         <IconButton
           variant="raised"
-          className={"absolute! top-0 right-0 z-10 size-6 bg-panel text-fg shadow-card transition-[opacity,scale] duration-150 hover:text-accent active:scale-90 " +
+          className={"absolute! -top-1 -right-1 z-10 size-6 bg-panel text-fg shadow-card transition-[opacity,scale] duration-150 hover:text-accent active:scale-90 " +
             (board.editing
               ? ""
               : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100")}
@@ -224,7 +224,7 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
           <Button
             size="custom"
             variant="unstyled"
-            className="absolute! right-0 bottom-0 size-6 touch-none cursor-nwse-resize rounded-full bg-panel text-ink shadow-card"
+            className="absolute! -right-1 -bottom-1 size-6 touch-none cursor-nwse-resize rounded-full bg-panel text-ink shadow-card"
             aria-label={"Resize " + name}
             onPointerDown={(e) => begin(e, true)}
             onPointerMove={move}

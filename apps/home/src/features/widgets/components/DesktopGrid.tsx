@@ -69,8 +69,9 @@ export function DesktopGrid({ board, children, visible, covered, thumbnail, powe
   const height = Math.max(0, ...reserved.map((r) => r.y + r.h))
   return (
     <>
-      <div ref={node} className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
+      <div className="relative -m-2 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:none]">
         <div
+          ref={node}
           className="relative flex min-h-full flex-col"
           style={{ minHeight: mobile ? undefined : "max(100%, " + height + "px)" }}
         >

@@ -9,7 +9,7 @@ import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { capacity } from "@envoyos/limits/Policy"
-import { and, eq } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -17,6 +17,7 @@ import { type Access, event, UploadError } from "../Contract.ts"
 import { placement } from "../maintenance/Schema.ts"
 import { ProviderError, StorageProvider } from "../provider/StorageProvider.ts"
 import { checkCollection } from "./Collections.ts"
+import { cleanup } from "./Lifecycle.ts"
 import { ancestry } from "./Publication.ts"
 import { lockQuota, usage } from "./Quota.ts"
 import { type Upload, uploads } from "./Schema.ts"
@@ -86,21 +87,32 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
   const keyDigest = sha256Base64Url(input.key)
   const requestDigest = sha256Base64Url(JSON.stringify(metadata))
 
-  return yield* db.transaction((tx) => Effect.gen(function*() {
+  const reserved = yield* db.transaction((tx) => Effect.gen(function*() {
     const limit = yield* lockQuota(tx, app, owner)
     if (yield* blocked(tx, "storage", [app])) return yield* denied
+
+    // Only a pending or completed upload holds its key. A retry after success stays idempotent, and a retry after a
+    // terminal failure starts again.
     const [existing] = yield* tx.select().from(uploads).where(and(
       eq(uploads.app, app),
       eq(uploads.owner, owner),
       eq(uploads.principal, principal),
-      eq(uploads.keyDigest, keyDigest)
-    ))
+      eq(uploads.keyDigest, keyDigest),
+      inArray(uploads.state, ["pending", "completed"])
+    )).for("update")
 
-    if (existing) {
+    const now = yield* Clock.currentTimeMillis
+    const overdue = existing?.state === "pending" && existing.expiresAt <= now
+    if (existing && overdue) {
+      yield* tx.update(uploads).set({ state: "expired" }).where(eq(uploads.id, existing.id))
+      yield* event(tx, app, owner, "storage.upload.expired", existing.id, now)
+    }
+
+    if (existing && !overdue) {
       if (existing.dropId !== (dropId ?? null)) return yield* denied
       yield* access.check(tx, "use", bytes)
       if (existing.requestDigest !== requestDigest) return yield* new UploadError({ reason: "Conflict" })
-      return existing
+      return { row: existing, expired: undefined }
     }
 
     yield* access.check(tx, "reserve", bytes)
@@ -110,7 +122,6 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
       return yield* new UploadError({ reason: "QuotaExceeded" })
     }
 
-    const now = yield* Clock.currentTimeMillis
     const id = randomUUID()
     const [target] = provider.local
       ? yield* tx.select().from(placement).where(eq(placement.id, "files")).for("share")
@@ -142,6 +153,11 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
     yield* ancestry(tx, row, now)
     yield* tx.insert(uploads).values(row)
     yield* event(tx, app, owner, "storage.upload.reserved", id, now)
-    return row
+    return { row, expired: overdue ? existing.id : undefined }
   }))
+
+  // Provider cleanup runs after commit, as `terminate` does.
+  if (reserved.expired) yield* cleanup(reserved.expired)
+
+  return reserved.row
 })

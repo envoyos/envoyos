@@ -46,7 +46,7 @@ Console shows used and reserved quota separately from retired physical bytes awa
 
 Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host or `/api/storage` on an app with the proxy enabled. Send credentials and the app session's `X-CSRF` proof on browser writes. Only the owner can manage objects. A guest demo session grants no library access.
 
-1. POST `/uploads` with a unique retry `key`, `name`, `mediaType`, `bytes` and lowercase hex `sha256`. Keep the same key and metadata for a retry. The response includes an attempt ID and the future object ID.
+1. POST `/uploads` with a unique retry `key`, `name`, `mediaType`, `bytes` and lowercase hex `sha256`. Keep the same key and metadata for a retry. A retry after completion returns the completed attempt. After an upload fails, expires or is aborted, the same key starts a new attempt. The response includes an attempt ID and the future object ID.
 2. POST `/uploads/:id/sign` with a one-based `number`. PUT that exact slice to the returned URL without cookies. Use 5 MiB parts except the last. A single part uses one ordinary PUT. The limit is 10,000 parts.
 3. GET `/uploads/:id` for provider-confirmed parts. The browser stores an opaque attempt ID under a caller-supplied slot. Use a distinct slot per account, target and pending transfer. Reselection checks the whole file. Interrupt the Effect fiber to pause. Use `abortUpload` to discard.
 4. POST `/uploads/:id/complete` with `{}`. The server copies staging bytes to an immutable key and streams the copy through SHA-256. Only a matching copy can become visible. Retry completion after an uncertain response. POST `/uploads/:id/abort` to release a pending reservation.

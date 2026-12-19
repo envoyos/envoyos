@@ -121,7 +121,10 @@ export const uploads = storage.table("uploads", {
   state: text({ enum: ["pending", "completed", "failed", "expired", "aborted"] }).notNull(),
   cleanedAt: epochMillis("cleaned_at")
 }, (r) => [
-  uniqueIndex("upload_retry").on(r.app, r.owner, r.principal, r.keyDigest),
+  // A terminal failure releases the key, so a client can retry with it.
+  uniqueIndex("upload_retry").on(r.app, r.owner, r.principal, r.keyDigest).where(
+    sql`${r.state} in ('pending', 'completed')`
+  ),
   index("upload_expiry").on(r.state, r.expiresAt),
   index("upload_drop").on(r.dropId, r.state),
   uniqueIndex("upload_location").on(r.location, r.key),

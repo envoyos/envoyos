@@ -526,6 +526,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
 
         yield* abort(actor, attempt.id)
         yield* abort(actor, attempt.id)
+        const restarted = yield* start(actor, request)
+        assert.notStrictEqual(restarted.id, attempt.id)
+        assert.strictEqual(restarted.state, "pending")
+        yield* abort(actor, restarted.id)
+
         const retry = yield* start(actor, requests[1 - winner])
         const clock = yield* Clock.Clock
         const deadline = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -535,7 +540,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
             currentTimeMillisUnsafe: () => retry.expiresAt
           }))
         assert.deepStrictEqual(yield* deadline(db.transaction((tx) => usage(tx, app, id))), { stored: 0, reserved: 0 })
-        const replacement = yield* deadline(start(actor, proposal(body)))
+        const replacement = yield* deadline(start(actor, requests[1 - winner]))
+        assert.notStrictEqual(replacement.id, retry.id)
+        assert.strictEqual(replacement.state, "pending")
         yield* abort(actor, replacement.id)
 
         assert.strictEqual((yield* deadline(status(actor, retry.id))).state, "expired")

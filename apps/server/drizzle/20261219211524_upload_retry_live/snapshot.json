@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "344c8acf-2304-43a4-badd-044ae323bf53",
+  "prevIds": [
+    "b8b86831-8f16-42ea-a138-a52b632ed533"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "uploads",
+        "upload_retry"
+      ],
+      "writes": [
+        "s|idx|storage.upload_retry",
+        "n|idx|storage.upload_retry",
+        "e|idx|storage.upload_retry",
+        "n|rel|storage.upload_retry"
+      ],
+      "reads": [
+        "n|tbl|storage.uploads",
+        "n|sch|storage",
+        "n|col|storage.uploads.app",
+        "n|col|storage.uploads.owner",
+        "n|col|storage.uploads.principal",
+        "n|col|storage.uploads.key_digest"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|storage.uploads.app.key_digest.owner.principal"
+      ],
+      "sqlHash": "69a2f14c2b89b14f"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"storage\",\"upload_retry\"]",
+      "set": {
+        "where": "\"state\" in ('pending', 'completed')"
+      }
+    }
+  ]
+}

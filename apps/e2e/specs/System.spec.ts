@@ -1,14 +1,15 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 import { generateKeyPairSync, sign } from "node:crypto"
 
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
+import { policyTest } from "../fixtures/Policy.ts"
 import { apiOAuthJourney, toolsJourney } from "../fixtures/Tools.ts"
 
 const home = origins.api.replace("api.", "")
 const kit = origins.api.replace("api.", "ui.")
 
-test("signed-out Home restores browser preferences and opens apps from the dock", async ({ page }) => {
+policyTest("signed-out Home restores browser preferences and opens apps from the dock", async ({ page }) => {
   // The parallel enrollment journey may still be claiming its fresh installation.
   await page.route("**/public/owner.json", (route) => route.fulfill({
     json: { setup: "complete", name: null, image: null }
@@ -57,7 +58,7 @@ test("signed-out Home restores browser preferences and opens apps from the dock"
   await expect(page.locator("[data-scene='Dusk'] img")).toBeVisible()
 })
 
-test("Home preserves codes across failed requests and ignores revoke links", async ({ page }) => {
+policyTest("Home preserves codes across failed requests and ignores revoke links", async ({ page }) => {
   await page.route("**/public/owner.json", (route) => route.fulfill({
     json: { setup: "complete", name: null, image: null }
   }))
@@ -321,7 +322,7 @@ previewTest("Home restores desktop preferences and launches registered actions",
   await expect(page.getByRole("navigation", { name: "Desktop shortcuts" }).getByText("Chapter one")).toBeVisible()
 })
 
-test("catalog keeps the selected theme across deep links and reloads", async ({ page }) => {
+policyTest("catalog keeps the selected theme across deep links and reloads", async ({ page }) => {
   await page.goto(kit + "/components/button")
   await expect(page).toHaveTitle("Button")
   await page.getByLabel("Dark", { exact: true }).click()
@@ -364,7 +365,7 @@ previewTest("carousel page targets remain distinct after a selection", async ({ 
   }
 })
 
-test("mobile catalog search opens a page and returns focus on Escape", async ({ page }) => {
+policyTest("mobile catalog search opens a page and returns focus on Escape", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 })
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(kit + "/components/button")
@@ -1242,7 +1243,7 @@ previewTest("automations validate without executing and pause the saved revision
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible()
 })
 
-test("Console separates an outage, a refused grant, an old shell and a signed-out session", async ({ page }) => {
+policyTest("Console separates an outage, a refused grant, an old shell and a signed-out session", async ({ page }) => {
   const origin = origins.api.replace("api.", "console.")
   let status = 503
   await page.route("**/public/owner.json", (route) => route.fulfill({
@@ -1272,59 +1273,62 @@ test("Console separates an outage, a refused grant, an old shell and a signed-ou
   await expect(page.getByRole("link", { name: "Sign in to Console" })).toBeVisible()
 })
 
-test("Home clears verified shortcuts on a guest switch and keeps them out of signed-out history", async ({ page }) => {
-  let kind = "owner"
-  await page.route("**/public/owner.json", (route) => route.fulfill({
-    json: { setup: "complete", name: null, image: null }
-  }))
-  const headers = { "access-control-allow-origin": home, "access-control-allow-credentials": "true" }
-  const record = {
-    version: 1,
-    installation: origins.api,
-    revision: "test",
-    grants: ["home"],
-    csrf: "fixture",
-    display: {
-      revision: 2,
-      values: {
-        "home.v2.layout": {
-          items: [{ id: "private", name: "Private folder", href: "", folder: true }],
-          parents: {},
-          names: {},
-          cells: {},
-          dock: [],
-          hidden: []
+policyTest(
+  "Home clears verified shortcuts on a guest switch and keeps them out of signed-out history",
+  async ({ page }) => {
+    let kind = "owner"
+    await page.route("**/public/owner.json", (route) => route.fulfill({
+      json: { setup: "complete", name: null, image: null }
+    }))
+    const headers = { "access-control-allow-origin": home, "access-control-allow-credentials": "true" }
+    const record = {
+      version: 1,
+      installation: origins.api,
+      revision: "test",
+      grants: ["home"],
+      csrf: "fixture",
+      display: {
+        revision: 2,
+        values: {
+          "home.v2.layout": {
+            items: [{ id: "private", name: "Private folder", href: "", folder: true }],
+            parents: {},
+            names: {},
+            cells: {},
+            dock: [],
+            hidden: []
+          }
         }
       }
     }
+    await page.route(origins.api + "/system/bootstrap/home", (route) => route.fulfill({
+      status: kind === "signed-out" ? 401 : 200,
+      headers,
+      json: { ...record, actor: { id: kind, kind, fresh: true } }
+    }))
+    await page.route(
+      origins.api + "/system/home",
+      (route) => route.fulfill({ status: 503, headers, json: { _tag: "Unavailable" } })
+    )
+    await page.goto(home + "/?preview=off")
+    const folder = page.getByText("Private folder", { exact: true }).first()
+    await expect(folder).toBeVisible()
+    await expect(page.getByRole("button", { name: "Personalization", exact: true })).toBeEnabled()
+    kind = "guest"
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+    await expect(page.getByRole("heading", { name: "Shared with you" })).toBeVisible()
+    await expect(page.getByRole("link")).toHaveCount(0)
+    await expect(page.getByRole("button", { name: "Personalization", exact: true })).toHaveCount(0)
+    await expect(folder).toHaveCount(0)
+    kind = "signed-out"
+    await page.goto(home + "/auth")
+    await page.goBack()
+    await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible()
+    await expect(folder).toHaveCount(0)
   }
-  await page.route(origins.api + "/system/bootstrap/home", (route) => route.fulfill({
-    status: kind === "signed-out" ? 401 : 200,
-    headers,
-    json: { ...record, actor: { id: kind, kind, fresh: true } }
-  }))
-  await page.route(
-    origins.api + "/system/home",
-    (route) => route.fulfill({ status: 503, headers, json: { _tag: "Unavailable" } })
-  )
-  await page.goto(home + "/?preview=off")
-  const folder = page.getByText("Private folder", { exact: true }).first()
-  await expect(folder).toBeVisible()
-  await expect(page.getByRole("button", { name: "Personalization", exact: true })).toBeEnabled()
-  kind = "guest"
-  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
-  await expect(page.getByRole("heading", { name: "Shared with you" })).toBeVisible()
-  await expect(page.getByRole("link")).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "Personalization", exact: true })).toHaveCount(0)
-  await expect(folder).toHaveCount(0)
-  kind = "signed-out"
-  await page.goto(home + "/auth")
-  await page.goBack()
-  await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible()
-  await expect(folder).toHaveCount(0)
-})
+)
 
-test("Console repairs the exact blocked restore even when the app inventory is missing", async ({ page }) => {
+policyTest("Console repairs the exact blocked restore even when the app inventory is missing", async ({ page }) => {
   const origin = origins.api.replace("api.", "console.")
   const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true" }
   const owner = crypto.randomUUID()

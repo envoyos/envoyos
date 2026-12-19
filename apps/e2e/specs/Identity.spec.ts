@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto"
 import { environment } from "../fixtures/Environment.ts"
 import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
+import { type PolicyViolations, recordPolicyViolations } from "../fixtures/Policy.ts"
 import { recipientJourney } from "../fixtures/Sharing.ts"
 import { storageJourney } from "../fixtures/Storage.ts"
 import { apiOAuthJourney, toolsJourney } from "../fixtures/Tools.ts"
@@ -38,6 +39,8 @@ test.skip(Option.isNone(bootstrap), "Requires a disposable installation with a o
 const api = origins.api + "/alpha"
 const proxy = origins.beta + "/api"
 let owner: Page
+// Journeys open their own contexts, so they record policy violations themselves.
+let ownerPolicy: PolicyViolations
 let recovery: string
 let fragment: string
 let write: { headers: Record<string, string>; data: { id: string; message: string } }
@@ -48,6 +51,7 @@ test.afterAll(async () => {
 
 test("owner enrollment and application sessions", async ({ browser }) => {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
+  ownerPolicy = await recordPolicyViolations(context)
   const page = await context.newPage()
   owner = page
   const password = randomUUID()
@@ -167,9 +171,14 @@ test("owner enrollment and application sessions", async ({ browser }) => {
   expect(session.status()).toBe(200)
   expect((await request.get(proxy + "/session")).status()).toBe(200)
   expect((await request.get(api + "/session", { headers: { origin: origins.beta } })).status()).toBe(403)
+  expect(ownerPolicy.violations, "An owner page violated its Content-Security-Policy").toEqual([])
 })
 
 test("device grants, guest revocation and private links", async ({ browser }) => {
+  ownerPolicy.allow(
+    "blocked eval on " + origins.api + "/docs",
+    "The bundled API reference probes eval and renders without it, so the API origin keeps eval off"
+  )
   const page = owner
   const context = page.context()
   const request = context.request
@@ -327,6 +336,7 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   expect((await request.get(api + "/items/" + id, { headers: writerHeaders })).status()).toBe(401)
 
   const guestContext = await browser.newContext({ ignoreHTTPSErrors: true })
+  const guestPolicy = await recordPolicyViolations(guestContext)
   const guest = await guestContext.newPage()
   const invite = await command("invite", { app: "alpha", label: "Tester", role: "tester", days: 7, redeemHours: 2 })
   await authenticator(guest)
@@ -389,6 +399,8 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   const { invitations } = await command("invitations", {})
   const { guestId } = invitations.find((row: { id: string }) => row.id === invite.id)
   fragment = await recipientJourney(guest, share, command, guestId, data)
+  expect(ownerPolicy.violations, "An owner page violated its Content-Security-Policy").toEqual([])
+  expect(guestPolicy.violations, "A guest page violated its Content-Security-Policy").toEqual([])
 })
 
 test("owners import and run scoped OpenAPI tools", async () => {

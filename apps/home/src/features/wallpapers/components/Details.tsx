@@ -14,6 +14,7 @@ import { Landscape } from "../../home/components/Wallpaper.tsx"
 import { useMotion } from "../../home/components/WallpaperPicker.tsx"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { archive } from "../model/packages.ts"
+import { Properties } from "../web/Properties.tsx"
 import { Player } from "./Media.tsx"
 
 const row = "flex items-center justify-between gap-3 text-xs"
@@ -155,6 +156,7 @@ export function Details({ card, prefs: p, apply, favorite, toggle, collection, c
           </div>
         ) :
         null}
+      {item?.trusted && <Properties item={item} library={p.library} />}
       <div className="space-y-3 border-t border-hairline pt-4">
         <label className={row}>
           Collection<input

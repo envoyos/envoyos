@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from "react"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { frame } from "../model/rotation.ts"
 import type { Artwork } from "../model/storage.ts"
+import { useControls } from "../web/Properties.tsx"
+import { WebWallpaper } from "../web/WebWallpaper.tsx"
 
 function useSource(file: Blob | undefined) {
   const [source, set] = useState("")
@@ -112,6 +114,7 @@ export function Player(
   const [fail] = useState(() => () => setFailed(true))
   const [hidden, setHidden] = useState(document.hidden)
   const [reduced, reduce] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches)
+  const { values } = useControls(item)
   const path = frame(manifest, prefs.dark, prefs.now)
   const source = useSource(files.get(path))
   const fallback = still(item)
@@ -137,6 +140,22 @@ export function Player(
   }, [])
 
   if (!failed) {
+    if (manifest.type === "web" && item.trusted && !(prefs.power === "Low" && poster)) {
+      return (
+        <WebWallpaper
+          files={files}
+          entry={manifest.entry}
+          settings={values}
+          images={Object.keys(manifest.settings ?? {}).filter((key) => manifest.settings?.[key]?.type === "image")}
+          paused={stopped}
+          fps={prefs.fps}
+          dark={prefs.dark}
+          speed={speed}
+          onError={fail}
+        />
+      )
+    }
+
     if (manifest.type === "image" || manifest.type === "dynamic") {
       return source ? <img className={fit} alt="" src={source} onError={fail} /> : null
     }

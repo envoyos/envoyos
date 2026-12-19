@@ -15,6 +15,7 @@ export interface Artwork {
   scene?: Scene
   remote?: string
   trusted?: boolean
+  replacements?: Readonly<Record<string, string>>
 }
 
 function transaction<A>(scope: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<A>) {

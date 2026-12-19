@@ -7,8 +7,20 @@
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 
 /**
+ * How a request may be shared across origins.
+ *
+ * `"credentialed"` echoes the origin with credentials, `"public"` answers any origin with `*` and no
+ * credentials, and `"denied"` refuses the request.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type CorsMode = "credentialed" | "public" | "denied"
+
+/**
  * The proxy preserves the browser Host. Forwarded headers never select a tenant.
- * Builds an origin predicate from the configured hosts and app proxy settings.
+ * Builds a CORS classifier from the configured hosts and app proxy settings.
  *
  * @stability unstable
  * @category operations
@@ -23,7 +35,7 @@ export function origins(config: ServerConfig) {
   const mcp = new URL(addresses.mcp).host
   const endpoints = new Map(config.apps.map((app) => [app.id, { host: app.host + config.suffix, proxy: app.proxy }]))
 
-  return (host: string | undefined, path: string, origin: string | undefined, url = path) => {
+  const credentialed = (host: string | undefined, path: string, origin: string | undefined, url: string) => {
     // The handoff checks the proposed host and its single-use proof against the live host journal.
     if (path === "/identity/domain") return !!host && origin === "https://" + host
     if (path === "/installed/session" || path === "/installed/worker") return host === api && origin === undefined
@@ -35,10 +47,7 @@ export function origins(config: ServerConfig) {
       return url !== null && url.protocol === "https:" && url.origin === origin &&
         (url.host === home || url.host.endsWith("." + config.domain + config.suffix))
     }
-    if (path === "/public/installation.json") {
-      return host === api &&
-        (origin === undefined || origin === "https://" + api || origin.startsWith("chrome-extension://"))
-    }
+    if (path === "/public/installation.json") return false
     if (path.startsWith("/public/branding/")) {
       return (host === api || host === home || host === consoleHost || host === share ||
         Array.from(endpoints.values()).some((entry) => entry.host === host)) &&
@@ -106,5 +115,14 @@ export function origins(config: ServerConfig) {
     }
 
     return host === api && endpoint !== undefined && origin === "https://" + endpoint.host
+  }
+
+  return (host: string | undefined, path: string, origin: string | undefined, url = path): CorsMode => {
+    // Public branding carries no secrets, so credentials would only widen what a page can read.
+    if (host === api && (path === "/public/installation.json" || path.startsWith("/public/branding/"))) {
+      return "public"
+    }
+
+    return credentialed(host, path, origin, url) ? "credentialed" : "denied"
   }
 }

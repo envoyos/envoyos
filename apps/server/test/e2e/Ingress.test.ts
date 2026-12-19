@@ -27,6 +27,19 @@ it.effect("allows each browser origin only on its own prefix and proxies only op
     assert.strictEqual((yield* send("other." + domain, origin, "/alpha/example")).status, 403)
   }))
 
+it.effect("serves public installation data to any origin without credentials", () =>
+  Effect.gen(function*() {
+    const client = yield* http()
+    const result = yield* client.get("/public/installation.json", {
+      headers: { host: api, origin: "chrome-extension://abc" }
+    })
+
+    assert.strictEqual(result.status, 200)
+    assert.strictEqual(result.headers["access-control-allow-origin"], "*")
+    assert.isUndefined(result.headers["access-control-allow-credentials"])
+    assert.notInclude(result.headers.vary ?? "", "Origin")
+  }))
+
 it.effect("returns incomplete Google callbacks to Console without reflecting provider input", () =>
   Effect.gen(function*() {
     const client = yield* http()

@@ -104,8 +104,10 @@ export const ingress = (config: ServerConfig) =>
 
           const reject = (status: number, _tag: string) =>
             HttpServerResponse.jsonUnsafe({ _tag, requestId }, { status })
-          const trusted = /^\/[a-zA-Z0-9./_-]*$/.test(path) && !path.includes("..") && !path.includes("//") &&
-            allowed(host, path, origin, request.url)
+          const cors = /^\/[a-zA-Z0-9./_-]*$/.test(path) && !path.includes("..") && !path.includes("//")
+            ? allowed(host, path, origin, request.url)
+            : "denied"
+          const trusted = cors !== "denied"
 
           const dispatch = Effect.gen(function*() {
             if (!trusted) {
@@ -189,15 +191,19 @@ export const ingress = (config: ServerConfig) =>
               : "no-store",
             "referrer-policy": "no-referrer",
             "x-content-type-options": "nosniff",
-            vary: "Origin",
-            ...(trusted && origin
-              ? {
-                "access-control-allow-credentials": "true",
-                "access-control-allow-origin": origin,
-                "access-control-expose-headers":
-                  "X-Request-Id, X-Trace-Id, Content-Disposition, Content-Range, Accept-Ranges, Retry-After"
-              }
-              : {})
+            ...(cors === "public"
+              ? { "access-control-allow-origin": "*" }
+              : {
+                vary: "Origin",
+                ...(trusted && origin
+                  ? {
+                    "access-control-allow-credentials": "true",
+                    "access-control-allow-origin": origin,
+                    "access-control-expose-headers":
+                      "X-Request-Id, X-Trace-Id, Content-Disposition, Content-Range, Accept-Ranges, Retry-After"
+                  }
+                  : {})
+              })
           })
         }).pipe(Effect.withSpan("http.request", { kind: "server", root: true }))
     }),

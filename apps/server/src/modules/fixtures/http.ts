@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { exampleGroup, sessionGroup } from "@envoyos/api/Api"
+import { CurrentActor } from "@envoyos/api/Security"
 import { Database } from "@envoyos/database/Database"
 import type { Application } from "@envoyos/protocol/Application"
 import { Conflict, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
@@ -37,7 +38,11 @@ export function productSession(id: string) {
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(group),
     id,
-    (handlers) => handlers.handle("session", readSession(id))
+    (handlers) =>
+      handlers.handle(
+        "session",
+        () => Effect.map(CurrentActor, ({ id, kind, fresh, csrf }) => ({ actor: { id, kind, fresh }, csrf }))
+      )
   )
 
   return { group, layer }

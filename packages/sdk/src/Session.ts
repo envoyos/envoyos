@@ -6,7 +6,7 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { PayloadTooLarge, RateLimited, Unauthorized, Unavailable } from "./Errors.ts"
+import { Forbidden, PayloadTooLarge, RateLimited, Unauthorized, Unavailable } from "./Errors.ts"
 
 /**
  * The signed-in owner or guest. `fresh` is true while the owner's last verification is recent enough for sensitive
@@ -49,14 +49,15 @@ export const Session = Schema.Struct({
 export type Session = typeof Session.Type
 
 /**
- * Read the signed-in actor from the server that owns the current grant.
+ * Read the signed-in actor from the server that owns the current grant. A guest without a grant for the app fails
+ * `Forbidden` and stays signed in.
  * @stability unstable
  * @category endpoints
  * @since 0.0.1
  */
 export const sessionEndpoint = HttpApiEndpoint.get("session", "/session", {
   success: Session,
-  error: [Unauthorized, PayloadTooLarge, RateLimited, Unavailable]
+  error: [Unauthorized, Forbidden, PayloadTooLarge, RateLimited, Unavailable]
 }).annotate(OpenApi.Summary, "Read the current app session and CSRF proof")
 
 /**

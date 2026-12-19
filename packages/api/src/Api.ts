@@ -6,7 +6,7 @@
  */
 import { Application } from "@envoyos/protocol/Application"
 import { Unauthorized } from "@envoyos/sdk/Errors"
-import { sessionEndpoint } from "@envoyos/sdk/Session"
+import * as Session from "@envoyos/sdk/Session"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
@@ -14,12 +14,21 @@ import * as OpenApi from "effect/http-api/OpenApi"
 import * as Schema from "effect/Schema"
 
 import { conflict, ingressErrors, operationErrors, uuid } from "./Contract.ts"
-import { OwnerSession } from "./Security.ts"
+import { MemberSession, OwnerSession, Surface } from "./Security.ts"
 
 const failures = ingressErrors
 const protectedErrors = [Unauthorized, ...ingressErrors] as const
 
-export { sessionGroup } from "@envoyos/sdk/Session"
+/**
+ * Mounts the session endpoint for one app behind `MemberSession`, so the app's session cookie must be valid and a
+ * guest without a grant for the app fails `Forbidden` instead of losing the session.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const sessionGroup = <const Id extends string>(id: Id) =>
+  Session.sessionGroup(id).middleware(MemberSession).annotate(Surface, id)
 
 /**
  * Discovery requires the owner.
@@ -70,7 +79,7 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
       success: Schema.Struct({ id: Schema.String, message: Schema.String }),
       error: failures
     }).annotate(OpenApi.Summary, "Echo a nonblank message of up to 256 characters"),
-    sessionEndpoint,
+    Session.sessionEndpoint,
     HttpApiEndpoint.get("readItem", "/items/:id", {
       params: { id: uuid },
       success: Schema.Struct({ id: Schema.String, message: Schema.String }),

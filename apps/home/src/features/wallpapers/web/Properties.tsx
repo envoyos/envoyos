@@ -20,9 +20,9 @@ const decode = Schema.decodeUnknownOption(
 )
 
 /** @internal */
-export function useControls(item: Artwork) {
-  const [saved, save] = usePreference("home.controls." + item.id, "{}", "json")
-  const settings = item.manifest.settings
+export function useControls(item: Artwork | undefined) {
+  const [saved, save] = usePreference("home.controls." + (item?.id ?? "builtin"), "{}", "json")
+  const settings = item?.manifest.settings
   const values = useMemo(() => {
     const parsed = decode(saved)
     const stored: Values = parsed._tag === "Some" ? parsed.value : {}

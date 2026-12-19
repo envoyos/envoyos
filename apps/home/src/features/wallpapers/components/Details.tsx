@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import { CheckIcon, CopyIcon, DownloadIcon, PauseIcon, PlayIcon, StarIcon, Trash2Icon } from "@envoyos/ui/icons"
+import { CheckIcon, PauseIcon, PlayIcon, StarIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { Effect } from "effect"
@@ -13,10 +13,10 @@ import { useState } from "react"
 import { Landscape } from "../../home/components/Wallpaper.tsx"
 import { useMotion } from "../../home/components/WallpaperPicker.tsx"
 import type { Card, Preferences } from "../model/catalog.ts"
-import { archive } from "../model/packages.ts"
 import type { Artwork } from "../model/storage.ts"
 import { Properties } from "../web/Properties.tsx"
 import { Player } from "./Media.tsx"
+import { Sharing } from "./Sharing.tsx"
 
 const row = "flex items-center justify-between gap-3 text-xs"
 
@@ -213,79 +213,51 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
           )
           : <p className="text-xs text-fg-muted">{item.remote ? "Synced copy" : "Stored on this device"}</p>)}
       </div>
-      {item && (
-        <div className="flex flex-wrap items-center gap-1 border-t border-hairline pt-3">
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() =>
-              run(
-                archive(item).pipe(Effect.map((file) => {
-                  const link = document.createElement("a")
-                  link.href = URL.createObjectURL(file)
-                  link.download = file.name
-                  link.click()
-                  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-                }))
-              )}
-          >
-            <DownloadIcon />Export
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              const copy = {
-                ...item,
-                id: "wall-" + crypto.randomUUID(),
-                manifest: { ...item.manifest, name: card.name.slice(0, 90) + " copy" }
-              }
-              delete copy.remote
-              run(store(copy))
-            }}
-          >
-            <CopyIcon />Duplicate
-          </Button>
-          <Button
-            variant="ghost"
-            className="ml-auto text-danger"
-            aria-label="Delete wallpaper"
-            disabled={busy}
-            onClick={() => ask(true)}
-          >
-            <Trash2Icon />
-          </Button>
-          {confirm && (
-            <div className="w-full space-y-2 pt-2 text-xs">
-              <p>
-                {item.remote
-                  ? "Delete this wallpaper from all synced devices?"
-                  : "Delete this wallpaper from this device?"}
-              </p>
-              <Button
-                variant="danger"
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    remove(item).pipe(Effect.tap(() => Effect.sync(() => {
-                      if (p.wall === id) p.choose("Alpine glow")
-                      if (favorite) toggle()
-                      collect("")
-                      p.changeRotation({
-                        playlist: p.rotation.playlist.filter((value) => value !== id),
-                        schedule: p.rotation.schedule.filter((slot) => slot.entry !== id),
-                        dark: p.rotation.dark === id ? "Far orbit" : p.rotation.dark
-                      })
-                    })))
-                  )}
-              >
-                Delete
-              </Button>{" "}
-              <Button variant="ghost" onClick={() => ask(false)}>Cancel</Button>
-            </div>
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-1 border-t border-hairline pt-3">
+        <Sharing card={card} library={p.library} motion={motion} />
+        {item && (
+          <>
+            <Button
+              variant="ghost"
+              className="ml-auto text-danger"
+              aria-label="Delete wallpaper"
+              disabled={busy}
+              onClick={() => ask(true)}
+            >
+              <Trash2Icon />
+            </Button>
+            {confirm && (
+              <div className="w-full space-y-2 pt-2 text-xs">
+                <p>
+                  {item.remote
+                    ? "Delete this wallpaper from all synced devices?"
+                    : "Delete this wallpaper from this device?"}
+                </p>
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      remove(item).pipe(Effect.tap(() => Effect.sync(() => {
+                        if (p.wall === id) p.choose("Alpine glow")
+                        if (favorite) toggle()
+                        collect("")
+                        p.changeRotation({
+                          playlist: p.rotation.playlist.filter((value) => value !== id),
+                          schedule: p.rotation.schedule.filter((slot) => slot.entry !== id),
+                          dark: p.rotation.dark === id ? "Far orbit" : p.rotation.dark
+                        })
+                      })))
+                    )}
+                >
+                  Delete
+                </Button>{" "}
+                <Button variant="ghost" onClick={() => ask(false)}>Cancel</Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   )
 }

@@ -14,6 +14,11 @@ export function Motion({ layer, as: Animation, dur, begin = "0s", ...props }: SV
   const { speed, disabled } = use(Playback)
   if (disabled.has(layer)) return null
   return (
-    <Animation {...props} begin={parseFloat(begin) * 100 / speed + "s"} dur={parseFloat(dur) * 100 / speed + "s"} />
+    <Animation
+      data-motion={layer}
+      {...props}
+      begin={parseFloat(begin) * 100 / speed + "s"}
+      dur={parseFloat(dur) * 100 / speed + "s"}
+    />
   )
 }

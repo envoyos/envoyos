@@ -23,5 +23,8 @@
     "effect": "catalog:",
     "oxc-parser": "0.162.0",
     "vite": "catalog:"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "1.97.0"
   }
 }

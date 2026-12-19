@@ -11,9 +11,6 @@ const refuse = (reason: "Denied" | "Stale"): Effect.Effect<number, Refused | Mis
 
 const mismatch = Effect.fnUntraced(function*<A>(effect: Effect.Effect<A>) {
   const exit = yield* Effect.exit(effect)
-
-  assert.isTrue(Exit.isFailure(exit))
-
   const defect = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
 
   assert.instanceOf(defect, FailureMismatch)
@@ -57,7 +54,6 @@ describe("expectFailure", () => {
         Effect.die("boom").pipe(Effect.andThen(refuse("Denied")), expectFailure({ _tag: "Refused" }))
       )
 
-      assert.isTrue(Exit.isFailure(exit))
       assert.strictEqual(Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined, "boom")
     }))
 

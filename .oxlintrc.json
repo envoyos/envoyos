@@ -5,7 +5,8 @@
     "./node_modules/@interfere/landmines/configs/recommended.json"
   ],
   "jsPlugins": [
-    "@effect-kit/oxc/oxlint"
+    "@effect-kit/oxc/oxlint",
+    "./scripts/lint/Plugin.ts"
   ],
   "ignorePatterns": [
     "**/routeTree.gen.ts",
@@ -20,6 +21,7 @@
     "**/routeTree.gen.ts"
   ],
   "rules": {
+    "envoyos/no-unchecked-failure": "error",
     "effect/no-import-from-barrel-package": [
       "error",
       {
@@ -72,6 +74,56 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": [
+        "apps/server/test/database/AI.test.ts",
+        "apps/server/test/database/Agents.test.ts",
+        "apps/server/test/database/Automations.test.ts",
+        "apps/server/test/database/HostConfiguration.ts",
+        "apps/server/test/database/Installations.test.ts",
+        "apps/server/test/database/InstalledInbox.ts",
+        "apps/server/test/database/InstalledJobs.ts",
+        "apps/server/test/database/InstalledJournal.ts",
+        "apps/server/test/database/InstalledSession.ts",
+        "apps/server/test/database/InstalledStorage.ts",
+        "apps/server/test/database/InstalledTimers.ts",
+        "apps/server/test/database/Integrations.test.ts",
+        "apps/server/test/database/LocalStorage.test.ts",
+        "apps/server/test/database/Mcp.test.ts",
+        "apps/server/test/database/Notifications.test.ts",
+        "apps/server/test/database/Outbox.test.ts",
+        "apps/server/test/database/Passkeys.test.ts",
+        "apps/server/test/database/ProcessingJobs.test.ts",
+        "apps/server/test/database/RecoveryObjects.test.ts",
+        "apps/server/test/database/RecoveryRestore.test.ts",
+        "apps/server/test/database/Schedules.test.ts",
+        "apps/server/test/database/Sharing.test.ts",
+        "apps/server/test/database/StorageAutomations.test.ts",
+        "apps/server/test/database/Telemetry.test.ts",
+        "apps/server/test/database/ToolReleases.ts",
+        "apps/server/test/database/Uploads.test.ts",
+        "apps/server/test/database/Workflows.test.ts",
+        "apps/server/test/integration/Diagnostics.test.ts",
+        "apps/server/test/integration/ErrorReports.test.ts",
+        "apps/server/test/integration/RecoveryPoint.test.ts",
+        "apps/server/test/unit/Agent.test.ts",
+        "apps/server/test/unit/Catalog.test.ts",
+        "apps/server/test/unit/HostProviders.test.ts",
+        "packages/react-host/test/Preferences.test.ts",
+        "packages/runtime/test/Access.test.ts",
+        "scripts/test/AppPoints.ts",
+        "scripts/test/BrowserKit.test.ts",
+        "scripts/test/Domains.test.ts",
+        "scripts/test/PointDatabase.ts",
+        "scripts/test/Release.test.ts",
+        "scripts/test/Starter.test.ts",
+        "scripts/test/StaticApp.ts",
+        "scripts/test/Updates.test.ts"
+      ],
+      "rules": {
+        "envoyos/no-unchecked-failure": "off"
       }
     }
   ]

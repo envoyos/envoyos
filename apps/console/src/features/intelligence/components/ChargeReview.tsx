@@ -111,8 +111,9 @@ export function ChargeReview({ requests }: { requests: ReadonlyArray<Entry> }) {
                   </div>
                   <div className="grid min-w-0 gap-1">
                     <span className="font-medium wrap-anywhere">{String(selected.model)}</span>
-                    <span className="text-xs text-fg-muted">
-                      {providerName(String(selected.provider))} · {display("started", selected.started)}
+                    <span className="flex flex-wrap gap-x-2 text-xs text-fg-muted">
+                      <span>{providerName(String(selected.provider))}</span>
+                      <span>{display("started", selected.started)}</span>
                     </span>
                   </div>
                 </div>

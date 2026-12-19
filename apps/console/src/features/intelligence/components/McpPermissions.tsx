@@ -167,8 +167,8 @@ function PermissionGroup({ app, name, choices, selected, change, searching, revi
                     <span key={section} className={count ? "text-pretty" : "truncate"}>
                       {count > 0
                         ? "Includes reports and a summary prompt for selected tools"
-                        : choices.slice(0, 2).map((item) => item.title).join(" · ") +
-                          (size > 2 ? " +" + (size - 2) : "")}
+                        : choices.slice(0, 2).map((item) => item.title).join(", ") +
+                          (size > 2 ? " and " + (size - 2) + " more" : "")}
                     </span>
                   )
                 }

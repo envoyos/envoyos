@@ -118,8 +118,10 @@ export function Assignment(
               <h3 className="font-medium wrap-anywhere" title={role}>{declaration?.title ?? humanize(role)}</h3>
               {required && (
                 <p className="mt-1 text-xs text-fg-muted">
-                  {[...required.modes, required.tools && "tools", required.streaming && "streaming"].filter(Boolean)
-                    .map(String).map(humanize).join(" · ")}
+                  {"Needs " + new Intl.ListFormat("en", { type: "conjunction" }).format(
+                    [...required.modes, required.tools && "tools", required.streaming && "streaming"].filter(Boolean)
+                      .map((need) => humanize(String(need)).toLowerCase())
+                  )}
                 </p>
               )}
               {current && !current.enabled && <p className="text-xs text-warning-fg">Assigned profile disabled</p>}
@@ -212,7 +214,7 @@ export function Assignment(
             <div className="flex flex-wrap gap-x-2 gap-y-1">
               <span className="text-fg-muted">Data access</span>
               <span>{privacy}</span>
-              {fallbackPrivacy && fallbackPrivacy !== privacy && <span>Fallback · {fallbackPrivacy}</span>}
+              {fallbackPrivacy && fallbackPrivacy !== privacy && <span>Fallback: {fallbackPrivacy}</span>}
             </div>
             {remote && (
               <label className="flex cursor-pointer items-start gap-2">

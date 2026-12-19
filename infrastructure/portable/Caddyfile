@@ -5,65 +5,77 @@
 }
 
 (compression) {
-  @buffered {
-    not header Range *
-    not header Accept *text/event-stream*
-    not path */live
-  }
-  encode @buffered gzip {
-    match {
-      header Content-Type text/html*
-      header Content-Type text/css*
-      header Content-Type text/javascript*
-      header Content-Type text/plain*
-      header Content-Type application/javascript*
-      header Content-Type application/json*
-      header Content-Type application/manifest+json*
-      header Content-Type image/svg+xml*
-    }
-  }
+	@buffered {
+		not header Range *
+		not header Accept *text/event-stream*
+		not path */live
+	}
+	encode @buffered gzip {
+		match {
+			header Content-Type text/html*
+			header Content-Type text/css*
+			header Content-Type text/javascript*
+			header Content-Type text/plain*
+			header Content-Type application/javascript*
+			header Content-Type application/json*
+			header Content-Type application/manifest+json*
+			header Content-Type image/svg+xml*
+		}
+	}
+}
+
+(security) {
+	header {
+		{$HSTS}
+		X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
+		?Permissions-Policy "{$PERMISSIONS_POLICY}"
+		?Cross-Origin-Opener-Policy same-origin
+	}
 }
 
 (ownership) {
-  handle /.well-known/envoyos/* {
-    header Cache-Control no-store
-    header X-EnvoyOS-Host {host}
-    file_server {
-      root /tmp/checks
-    }
-  }
+	handle /.well-known/envoyos/* {
+		header Cache-Control no-store
+		header X-EnvoyOS-Host {host}
+		file_server {
+			root /tmp/checks
+		}
+	}
 }
 
 (handoff) {
-  handle /identity/domain {
-    reverse_proxy {$API_UPSTREAM:server:8080}
-  }
-  @move path /_envoyos/move /_envoyos/confirm /_envoyos/move.js
-  handle @move {
-    header Cache-Control no-store
-    header Referrer-Policy no-referrer
-    header Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-    root * /etc/caddy
-    @script path /_envoyos/move.js
-    route {
-      rewrite @script /move.js
-      @html not path /move.js
-      rewrite @html /handoff.html
-      file_server
-    }
-  }
+	handle /identity/domain {
+		reverse_proxy {$API_UPSTREAM:server:8080}
+	}
+	@move path /_envoyos/move /_envoyos/confirm /_envoyos/move.js
+	handle @move {
+		header Cache-Control no-store
+		header Referrer-Policy no-referrer
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+		root * /etc/caddy
+		@script path /_envoyos/move.js
+		route {
+			rewrite @script /move.js
+			@html not path /move.js
+			rewrite @html /handoff.html
+			file_server
+		}
+	}
 }
 
 import /tmp/routes/*.caddy
 
 # Never answer an unknown issuer host with an empty success during route reconciliation.
 http://:8081 {
-  respond 404
+	import security
+	respond 404
 }
 
 http://mcp.{$DOMAIN}:8080 {
-  import ownership
-  @mcp path /mcp /oauth/authorize /oauth/token /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
+	import ownership
+	import security
+	@mcp path /mcp /oauth/authorize /oauth/token /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
 	handle @mcp {
 		header Cache-Control "private, no-store" {
 			defer
@@ -76,7 +88,8 @@ http://mcp.{$DOMAIN}:8080 {
 }
 
 http://api.{$DOMAIN}:8080 {
-  import ownership
+	import ownership
+	import security
 	header ?Cache-Control "private, no-store"
 	import compression
 	reverse_proxy {$API_UPSTREAM:server:8080}
@@ -86,7 +99,6 @@ http://api.{$DOMAIN}:8080 {
 	root * /srv/{args[0]}
 	import compression
 	header X-Asset-Release {args[1]}
-	header X-Content-Type-Options nosniff
 	handle /public/branding/* {
 		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
@@ -136,13 +148,14 @@ http://api.{$DOMAIN}:8080 {
 }
 
 http://{$HOME_HOST}:8080 {
-  import ownership
-	header Content-Security-Policy "frame-ancestors 'none'"
+	import ownership
+	import security
+	header Content-Security-Policy "{$CSP_HOME}"
 	@signin path /auth /auth/
 	handle @signin {
 		header Cache-Control "no-store"
 		header Referrer-Policy no-referrer
-		header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+		header Content-Security-Policy "{$CSP_AUTH}"
 		rewrite * /index.html
 		file_server {
 			root /tmp/sites/home
@@ -164,7 +177,9 @@ http://{$HOME_HOST}:8080 {
 }
 
 http://console.{$DOMAIN}:8080 {
-  import ownership
+	import ownership
+	import security
+	header Content-Security-Policy "{$CSP_CONSOLE}"
 	@profile path /public/owner.png /public/owner.json
 	handle @profile {
 		header Cache-Control "private, no-store" {
@@ -176,12 +191,14 @@ http://console.{$DOMAIN}:8080 {
 }
 
 http://:8080 {
-  import ownership
+	import ownership
+	import security
 	respond 404
 }
 
 http://share.{$DOMAIN}:8080 {
-  import ownership
+	import ownership
+	import security
 	@services path /identity/* /login /callback /storage/* /search
 	handle @services {
 		header Cache-Control "private, no-store" {
@@ -190,6 +207,6 @@ http://share.{$DOMAIN}:8080 {
 		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	header Referrer-Policy no-referrer
-	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self' https://api.{$DOMAIN} {$SHARE_STORAGE_ORIGIN}; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+	header Content-Security-Policy "{$CSP_SHARE}"
 	import site sites/share
 }

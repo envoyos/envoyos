@@ -8,9 +8,10 @@ import { Address, hostsFor } from "@envoyos/protocol/Domains"
 import { StorageOrigin } from "@envoyos/protocol/HostProviders"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
-import { contentSecurityPolicy } from "@envoyos/protocol/SecurityPolicy"
 import { verifiedAssets } from "@envoyos/runtime/Server"
-import { ConfigProvider, Effect, FileSystem, Schema } from "effect"
+import { Config, ConfigProvider, Effect, FileSystem, Option, Schema } from "effect"
+
+import { applyPolicies, edgePolicies, kitSite, type RenderedSite } from "./EdgePolicies.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -31,18 +32,19 @@ Effect.gen(function*() {
     yield* installationConfig
   let template = yield* fs.readFileString("/etc/caddy/Caddyfile")
   const marker = "/provider-origin/storage"
-  if (yield* fs.exists(marker)) {
-    const storage = yield* fs.readFileString(marker)
-    if (!Schema.is(StorageOrigin)(storage)) {
-      return yield* Effect.fail("Invalid storage origin.")
-    }
-    template = template.replace("{$SHARE_STORAGE_ORIGIN}", storage)
+  const managed = (yield* fs.exists(marker)) ? yield* fs.readFileString(marker) : undefined
+  if (managed !== undefined && !Schema.is(StorageOrigin)(managed)) {
+    return yield* Effect.fail("Invalid storage origin.")
   }
+
+  const configured = Option.getOrUndefined(yield* Config.option(Config.String("SHARE_STORAGE_ORIGIN")))
+  if (configured && URL.parse(configured)?.origin !== configured) {
+    return yield* Effect.fail("SHARE_STORAGE_ORIGIN must be an origin, such as https://storage.example.com.")
+  }
+
+  const storage = managed || configured || undefined
   const home = new URL(config.origins.home).host
-  template = template.replaceAll("{$DOMAIN}", config.domain).replaceAll("{$HOME_HOST}", home).replaceAll(
-    "{$CSP_FRAME}",
-    contentSecurityPolicy("frame", { api: config.origins.api, home: config.origins.home, scripts: [] })
-  )
+  template = template.replaceAll("{$DOMAIN}", config.domain).replaceAll("{$HOME_HOST}", home)
   const staged = "/provider-origin/staged.json"
   if (yield* fs.exists(staged)) {
     const next = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Address))(yield* fs.readFileString(staged))
@@ -52,14 +54,15 @@ Effect.gen(function*() {
       if (template.includes(site)) {
         template = template.replace(site, site + "\n  import handoff\n  header /index.html X-EnvoyOS-Pending true")
       } else {
-        template += "\n" + site + "\n  import ownership\n  import handoff\n  handle {\n    respond 404\n  }\n}\n"
+        template += "\n" + site +
+          "\n  import ownership\n  import security\n  import handoff\n  handle {\n    respond 404\n  }\n}\n"
       }
     }
   }
   yield* fs.writeFileString("/tmp/home-host", home)
   const routes = [template]
-  const sites = ["home", "share", "console"]
-  for (const id of sites) {
+  const rendered: Array<RenderedSite> = []
+  for (const id of ["home", "share", "console"] as const) {
     const app = config.apps[id]!
     const dir = "sites/" + id
     const manifestPath = "/assets/" + (id === "share" ? id : "app") + ".webmanifest"
@@ -71,7 +74,9 @@ Effect.gen(function*() {
     const html = yield* fs.readFileString(root + "/index.html")
     const manifest = yield* fs.readFileString(root + manifestPath)
     yield* fs.makeDirectory("/tmp/" + dir + "/assets", { recursive: true })
-    yield* fs.writeFileString("/tmp/" + dir + "/index.html", documentFor(html, config, id))
+    const document = documentFor(html, config, id)
+    rendered.push({ id, html: document })
+    yield* fs.writeFileString("/tmp/" + dir + "/index.html", document)
     yield* fs.writeFileString("/tmp/" + dir + manifestPath, manifestFor(manifest, app))
     if (id === "home") {
       const auth = "/assets/auth.webmanifest"
@@ -80,9 +85,10 @@ Effect.gen(function*() {
     }
   }
   if (config.developerTools) {
-    routes.push(
-      "http://ui." + config.domain + ":8080 {\n root * /srv/sites/uikit\n try_files {path} /index.html\n file_server\n}"
-    )
+    rendered.push({ id: "uikit", html: yield* fs.readFileString("/srv/sites/uikit/index.html") })
+    routes.push(kitSite(config.domain))
   }
-  yield* fs.writeFileString("/tmp/edge.caddy", routes.join("\n"))
+
+  const policies = edgePolicies(config, rendered, storage)
+  yield* fs.writeFileString("/tmp/edge.caddy", applyPolicies(routes.join("\n"), policies))
 }).pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)

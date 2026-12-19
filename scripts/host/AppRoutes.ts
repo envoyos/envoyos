@@ -151,6 +151,7 @@ export const route = Effect.fn("Host.route")(
         path,
         `http://${label}.${host.domain}:8080 {
   import ownership
+  import security
   handle /health {
     reverse_proxy ${name}:4100
   }

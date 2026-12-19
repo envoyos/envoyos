@@ -13,7 +13,7 @@ import { write, writeText } from "./Installation.ts"
 
 /** @internal */
 export const applicationProxy = (origin: string, upstream: string, managed = false) => `${origin} {
-  ${managed ? "import ownership" : ""}
+  ${managed ? "import ownership\n  import security" : ""}
   @buffered {
     not header Range *
     not header Accept *text/event-stream*

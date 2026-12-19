@@ -59,6 +59,7 @@ export const stageStatic = Effect.fn("Applications.stageStatic")(
     const health = JSON.stringify({ format: 1, ready: true, id: app.slug, version: app.version })
     return `http://${app.origin.slice(8)}:8080 {
   import ownership
+  import security
   root * ${root}
   encode gzip
   header {

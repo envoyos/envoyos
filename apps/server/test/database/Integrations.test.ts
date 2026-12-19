@@ -582,6 +582,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       yield* Executions.decide(owner, receipt.id, { digest: receipt.digest, action: "approve" })
       yield* Executions.resume(owner, "alpha", binding.id, receipt.id, "app")
       assert.deepStrictEqual(writes, [JSON.stringify({ title: "New title" })])
+
+      const db = yield* Database
+      const started = yield* Clock.currentTimeMillis
+      const [interrupted] = yield* db.insert(executions).values({
+        owner: owner.owner,
+        app: "alpha",
+        binding: binding.id,
+        revision: binding.revision,
+        connection: account.id,
+        target: grant.target,
+        operation: operations[0],
+        key: randomUUID(),
+        digest: randomUUID(),
+        state: "running",
+        source: "app",
+        started,
+        updated: started,
+        trace: randomUUID(),
+        attempts: 1
+      }).returning()
+
+      yield* TestClock.adjust("121 seconds")
+      yield* Executions.sweep
+
+      const [swept] = yield* db.select({ state: executions.state }).from(executions).where(
+        eq(executions.id, interrupted.id)
+      )
+
+      assert.strictEqual(swept.state, "failed")
       yield* Connections.disconnect(owner, account.id)
       assert.isEmpty(yield* Catalogue.imported(owner.owner))
       yield* read("42", "").pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))

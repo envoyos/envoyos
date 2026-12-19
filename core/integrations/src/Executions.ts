@@ -19,6 +19,7 @@ import { resolve } from "./Bindings.ts"
 import { credential } from "./Connections.ts"
 import { classify, connectionPatch } from "./Failures.ts"
 import { dailyRemaining, permittedInput, project } from "./Policy.ts"
+import { compileRoute } from "./providers/OpenApi.ts"
 import { execute, registered, validate } from "./providers/Operations.ts"
 import { LocalTools } from "./providers/workspace/Provider.ts"
 import { stored } from "./Review.ts"
@@ -432,12 +433,15 @@ export const sweep = Effect.gen(function*() {
     }
   }))
 
-  const rows = yield* db.select().from(executions).where(
-    and(eq(executions.state, "running"), lt(executions.updated, now - 120000))
-  ).limit(50)
+  const rows = yield* db.select({ row: executions, routes: connections.routes, origin: connections.origin })
+    .from(executions)
+    .innerJoin(connections, eq(connections.id, executions.connection))
+    .where(and(eq(executions.state, "running"), lt(executions.updated, now - 120000)))
+    .limit(50)
 
-  for (const row of rows) {
-    const operation = registered.get(row.operation)
+  for (const { row, routes, origin } of rows) {
+    const route = routes?.find((item) => item.id === row.operation)
+    const operation = registered.get(row.operation) ?? (route && compileRoute(route, origin))
     const interrupted = Math.max(120000, Duration.toMillis(operation?.timeout ?? 0) + 30000)
 
     // A long provider call is still running until its own timeout has passed.

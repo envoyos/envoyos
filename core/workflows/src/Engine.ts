@@ -6,6 +6,7 @@
  */
 import type { Database } from "@envoyos/database/Database"
 import { type Polling, repeatPoll } from "@envoyos/database/Polling"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Layer, Schema } from "effect"
 import { Singleton } from "effect/cluster"
 import { Workflow, type WorkflowEngine } from "effect/workflow"
@@ -14,7 +15,7 @@ import { cluster, runnerAddress } from "./engine/Cluster.ts"
 
 // Only opaque references enter the engine database. The worker resolves current access on every attempt.
 const attempt = Workflow.make("workspace.attempt.v1", {
-  payload: { run: Schema.String.check(Schema.isUUID()), generation: Schema.Int.check(Schema.isGreaterThan(0)) },
+  payload: { run: Uuid, generation: Schema.Int.check(Schema.isGreaterThan(0)) },
   error: Schema.Literal("ExecutionFailed"),
   idempotencyKey: ({ run, generation }) => run + ":" + generation
 })
@@ -29,24 +30,26 @@ const attempt = Workflow.make("workspace.attempt.v1", {
 export const dispatch = (run: string, generation: number) => attempt.execute({ run, generation }, { discard: true })
 
 /**
- * Scheduler and worker operations supplied by the application runtime.
+ * Scheduler and worker operations supplied by the application runtime. `tick` succeeds with whether it found work.
+ * The engine logs a failure of either and retries on the next pass or attempt, so the error types stay visible to
+ * the runtime that supplies them.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export interface Operations {
-  readonly tick: Effect.Effect<unknown, unknown, Database | WorkflowEngine.WorkflowEngine>
-  readonly execute: (run: string, generation: number, runner: string) => Effect.Effect<unknown, unknown, Database>
+export interface Operations<TickError, ExecuteError> {
+  readonly tick: Effect.Effect<boolean, TickError, Database | WorkflowEngine.WorkflowEngine>
+  readonly execute: (run: string, generation: number, runner: string) => Effect.Effect<void, ExecuteError, Database>
 }
 
-const scheduler = (tick: Operations["tick"], interval: number, polling?: Polling) =>
+const scheduler = <E>(tick: Operations<E, unknown>["tick"], interval: number, polling?: Polling) =>
   Singleton.make(
     "workspace.scheduler",
     repeatPoll(
       tick.pipe(
         Effect.withSpan("Workflows.tick"),
-        Effect.catchCause(() => Effect.logError("Scheduler pass failed. Retrying on the next pass."))
+        Effect.catchCause((cause) => Effect.logError("Scheduler pass failed. Retrying on the next pass.", cause))
       ),
       interval,
       polling
@@ -54,13 +57,13 @@ const scheduler = (tick: Operations["tick"], interval: number, polling?: Polling
     { shardGroup: "scheduler" }
   )
 
-const worker = (execute: Operations["execute"], runner: string) =>
+const worker = <E>(execute: Operations<unknown, E>["execute"], runner: string) =>
   attempt.toLayer(({ run, generation }) =>
     execute(run, generation, runner).pipe(
       Effect.asVoid,
       Effect.withSpan("Workflows.execute", { attributes: { run, generation, runner } }),
-      Effect.catchCause(() =>
-        Effect.logError("Workflow dispatch failed").pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError("Workflow dispatch failed", cause).pipe(
           Effect.annotateLogs({ run, generation, runner }),
           Effect.andThen(Effect.fail("ExecutionFailed" as const))
         )
@@ -75,9 +78,9 @@ const worker = (execute: Operations["execute"], runner: string) =>
  * @category layers
  * @since 0.0.1
  */
-export const engine = <E = never, R = never>(
+export const engine = <TickError, ExecuteError, E = never, R = never>(
   role: "scheduler" | "worker" | "all",
-  operations: Operations,
+  operations: Operations<TickError, ExecuteError>,
   extensions: Layer.Layer<never, E, R> = Layer.empty,
   { schedulerPollMs, workerPollMs } = { schedulerPollMs: 1000, workerPollMs: 1000 },
   polling?: Polling

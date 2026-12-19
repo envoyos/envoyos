@@ -70,7 +70,14 @@ const finish = Effect.fnUntraced(
   }
 )
 
-class Restoring extends Schema.TaggedError<Restoring>()("Restoring", {}) {}
+/**
+ * A worker presented the credential of an installation that a restore is activating. It waits and polls again.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class Restoring extends Schema.TaggedError<Restoring>()("Restoring", {}) {}
 
 /** @internal A valid worker starting under the candidate credentials must wait for activation. */
 export const workerCredential = Effect.fnUntraced(function*(call: Call, id: string, token: string) {

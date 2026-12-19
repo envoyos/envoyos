@@ -7,6 +7,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { owner as owners } from "@envoyos/identity/passkeys/Schema"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Result, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -25,7 +26,17 @@ import { policy } from "./WorkerPolicies.ts"
 type Schedule = typeof schedules.$inferSelect
 type Request = Pick<Schedule, "owner" | "app" | "job" | "input">
 
-type Dispatch = (tx: Transaction, request: Request & { readonly key: string }) => Effect.Effect<string, unknown>
+/**
+ * Records one platform run for a due occurrence and returns its ID. Installation jobs bypass it. The scheduler
+ * keeps the dispatcher's own error type, so a caller sees what a failed pass can fail with.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Dispatch<E> = (tx: Transaction, request: Request & { readonly key: string }) => Effect.Effect<string, E>
+
+const installation = Schema.is(Uuid)
 
 interface Definition {
   readonly app: string
@@ -49,7 +60,7 @@ const prepare = Effect.fnUntraced(function*(tx: Transaction, definition: Definit
 
   const [nextAt] = yield* preview(rule, yield* Clock.currentTimeMillis)
 
-  if (Schema.is(Schema.String.check(Schema.isUUID()))(app)) {
+  if (installation(app)) {
     const installation = yield* workload(tx, app, job)
     if (installation.definition.intervalMinutes !== undefined || installation.definition.recurring) {
       return yield* new ScheduleError({ reason: "Invalid" })
@@ -224,9 +235,9 @@ const target = Effect.fnUntraced(function*(tx: Transaction, schedule: Schedule) 
 })
 
 const submit = Effect.fnUntraced(
-  function*(
+  function*<D extends Dispatch<unknown>>(
     tx: Transaction,
-    dispatch: Dispatch,
+    dispatch: D,
     schedule: Schedule,
     version: number | undefined,
     key: string,
@@ -268,7 +279,13 @@ const submit = Effect.fnUntraced(
  * @since 0.0.1
  */
 export const trigger = Effect.fn("Schedules.trigger")(
-  function*(owner: string, id: string, key: string, dispatch: Dispatch, apps?: ReadonlyArray<string>) {
+  function*<D extends Dispatch<unknown>>(
+    owner: string,
+    id: string,
+    key: string,
+    dispatch: D,
+    apps?: ReadonlyArray<string>
+  ) {
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const [existing] = yield* tx.select().from(schedules).where(active(owner, id))
@@ -321,13 +338,75 @@ const ready = (now: number, apps: ReadonlyArray<string> | undefined) =>
  * @category operations
  * @since 0.0.1
  */
-export const tick = Effect.fn("Schedules.tick")(function*(dispatch: Dispatch, apps?: ReadonlyArray<string>) {
+export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unknown>>(
+  dispatch: D,
+  apps?: ReadonlyArray<string>
+) {
   const db = yield* Database
   yield* reconcileSchedules()
   const now = yield* Clock.currentTimeMillis
+
+  // One due schedule in its own transaction. A failure keeps the due time, and the scan moves on.
+  const advance = (id: string, app: string, installed: number | null) =>
+    db.transaction((tx) => Effect.gen(function*() {
+      // Acquire the same installation lock as workers before locking the schedule.
+      const limits = installed !== null ? yield* policy(tx, app) : undefined
+      const [schedule] = yield* tx.select().from(schedules).where(and(ready(now, apps), eq(schedules.id, id)))
+        .for("update", { skipLocked: true })
+      if (!schedule || schedule.nextAt === null) return false
+
+      if (installed !== null) {
+        const [actor] = yield* tx.select({ id: owners.id }).from(owners).where(eq(owners.id, schedule.owner)).for(
+          "share"
+        )
+        if (!actor) {
+          yield* invalidate(tx, id, schedule.owner)
+          yield* tx.update(schedules).set({
+            paused: true,
+            revision: schedule.revision + 1,
+            skipReason: "Owner unavailable",
+            lastSkippedAt: schedule.nextAt
+          }).where(eq(schedules.id, id))
+          return
+        }
+      }
+      const job = yield* target(tx, schedule)
+      // A job that owns its own periodic windows must never also receive owner-defined occurrences.
+      if (job?.intervalMinutes !== undefined || job?.recurring && !schedule.declared) {
+        yield* tx.update(schedules).set({ paused: true, revision: schedule.revision + 1 }).where(eq(schedules.id, id))
+        return
+      }
+
+      const catchUpLimit = Math.min(schedule.catchUpLimit, limits?.capacity ?? schedule.catchUpLimit)
+      const { times, nextAt } = yield* due({ ...schedule, catchUpLimit }, schedule.nextAt, now)
+      const overlap = times.length > 0 && (yield* busy(tx, schedule))
+      let skipped = times[0] !== schedule.nextAt
+        ? { lastSkippedAt: schedule.nextAt, skipReason: times.length ? "Latest only" : "Missed" }
+        : undefined
+      if (limits && times.length && !overlap) {
+        const [used] = yield* tx.select({ n: count() }).from(runs).where(
+          and(eq(runs.app, app), notInArray(runs.status, terminal))
+        )
+        const eligible = times.filter((at) => schedule.expiresAfterMs === null || at + schedule.expiresAfterMs > now)
+        if (used.n + eligible.length > limits.capacity) return false
+      }
+      for (const at of times) {
+        if (overlap || schedule.expiresAfterMs !== null && at + schedule.expiresAfterMs <= now) {
+          skipped = { lastSkippedAt: at, skipReason: overlap ? "Previous run active" : "Expired" }
+          continue
+        }
+        yield* submit(tx, dispatch, schedule, job?.version, String(schedule.revision) + ":" + at, now, at)
+      }
+      if (schedule.misfire === "catch_up_all" && times.length === catchUpLimit && schedule.rule.kind !== "once") {
+        const [extra] = yield* preview(schedule.rule, times[times.length - 1])
+        if (extra <= now) skipped = { lastSkippedAt: extra, skipReason: "Catch-up limit" }
+      }
+      yield* tx.update(schedules).set({ nextAt, ...skipped }).where(eq(schedules.id, id))
+    }))
+
   let cursor: { id: string; at: number } | undefined
   let remaining = 32
-  let failed: { failure: unknown } | undefined
+  let failed: Result.Failure<unknown, Effect.Error<ReturnType<typeof advance>>> | undefined
 
   // Failed transactions retain their due time. Advance the scan independently so they
   // cannot monopolize a full batch and starve unrelated applications.
@@ -345,61 +424,7 @@ export const tick = Effect.fn("Schedules.tick")(function*(dispatch: Dispatch, ap
     for (const { id, at, app, installed } of pending) {
       if (at === null) continue
       cursor = { id, at }
-      const result = yield* db.transaction((tx) => Effect.gen(function*() {
-        // Acquire the same installation lock as workers before locking the schedule.
-        const limits = installed !== null ? yield* policy(tx, app) : undefined
-        const [schedule] = yield* tx.select().from(schedules).where(and(ready(now, apps), eq(schedules.id, id)))
-          .for("update", { skipLocked: true })
-        if (!schedule || schedule.nextAt === null) return false
-
-        if (installed !== null) {
-          const [actor] = yield* tx.select({ id: owners.id }).from(owners).where(eq(owners.id, schedule.owner)).for(
-            "share"
-          )
-          if (!actor) {
-            yield* invalidate(tx, id, schedule.owner)
-            yield* tx.update(schedules).set({
-              paused: true,
-              revision: schedule.revision + 1,
-              skipReason: "Owner unavailable",
-              lastSkippedAt: schedule.nextAt
-            }).where(eq(schedules.id, id))
-            return
-          }
-        }
-        const job = yield* target(tx, schedule)
-        // A job that owns its own periodic windows must never also receive owner-defined occurrences.
-        if (job?.intervalMinutes !== undefined || job?.recurring && !schedule.declared) {
-          yield* tx.update(schedules).set({ paused: true, revision: schedule.revision + 1 }).where(eq(schedules.id, id))
-          return
-        }
-
-        const catchUpLimit = Math.min(schedule.catchUpLimit, limits?.capacity ?? schedule.catchUpLimit)
-        const { times, nextAt } = yield* due({ ...schedule, catchUpLimit }, schedule.nextAt, now)
-        const overlap = times.length > 0 && (yield* busy(tx, schedule))
-        let skipped = times[0] !== schedule.nextAt
-          ? { lastSkippedAt: schedule.nextAt, skipReason: times.length ? "Latest only" : "Missed" }
-          : undefined
-        if (limits && times.length && !overlap) {
-          const [used] = yield* tx.select({ n: count() }).from(runs).where(
-            and(eq(runs.app, app), notInArray(runs.status, terminal))
-          )
-          const eligible = times.filter((at) => schedule.expiresAfterMs === null || at + schedule.expiresAfterMs > now)
-          if (used.n + eligible.length > limits.capacity) return false
-        }
-        for (const at of times) {
-          if (overlap || schedule.expiresAfterMs !== null && at + schedule.expiresAfterMs <= now) {
-            skipped = { lastSkippedAt: at, skipReason: overlap ? "Previous run active" : "Expired" }
-            continue
-          }
-          yield* submit(tx, dispatch, schedule, job?.version, String(schedule.revision) + ":" + at, now, at)
-        }
-        if (schedule.misfire === "catch_up_all" && times.length === catchUpLimit && schedule.rule.kind !== "once") {
-          const [extra] = yield* preview(schedule.rule, times[times.length - 1])
-          if (extra <= now) skipped = { lastSkippedAt: extra, skipReason: "Catch-up limit" }
-        }
-        yield* tx.update(schedules).set({ nextAt, ...skipped }).where(eq(schedules.id, id))
-      })).pipe(Effect.result)
+      const result = yield* advance(id, app, installed).pipe(Effect.result)
       if (Result.isFailure(result)) failed ??= result
       else if (result.success !== false) remaining--
     }

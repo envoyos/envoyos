@@ -71,7 +71,10 @@ const poll = <A, E, R>(name: PollOperation, work: Effect.Effect<A, E, R>, delay:
  * @category layers
  * @since 0.0.1
  */
-export const runtime = (config: ServerConfig, operations: Operations) =>
+export const runtime = <TickError, ExecuteError>(
+  config: ServerConfig,
+  operations: Operations<TickError, ExecuteError>
+) =>
   Layer.unwrap(Effect.gen(function*() {
     yield* checkSchema(config.fixtures)
 

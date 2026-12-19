@@ -42,7 +42,7 @@ Use `GET /items/<uuid>` under the same prefix to read a fixture. Append `/stream
 
 ## Administer access
 
-Send JSON to `POST /identity/<operation>` from the Home origin. Send `{}` for lists. The API reference lists operation names at `/docs`. Sensitive changes require password or passkey verification in the last five minutes. Sign in again to renew it.
+Send JSON to `POST /identity/<operation>` from the Home origin. Send `{}` for lists. With developer tools on, the API reference at `/docs` on the API origin lists operation names. Sensitive changes require password or passkey verification in the last five minutes. Sign in again to renew it.
 
 | Operations                                  | Inputs and effect                                                                                     |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |

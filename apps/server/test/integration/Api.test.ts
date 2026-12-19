@@ -24,6 +24,18 @@ it.effect("exposes only enabled fixtures in the live routes and reference", () =
   assert.notInclude(spec, "\"/beta/example\"")
 }))
 
+it.effect("serves the API reference only with developer tools or fixtures", () => Effect.gen(function*() {
+  const closed = yield* http("", undefined, "all", { FIXTURES: "false" })
+
+  assert.strictEqual((yield* closed.get("/openapi.json", { headers })).status, 404)
+  assert.strictEqual((yield* closed.get("/docs", { headers })).status, 404)
+
+  const developer = yield* http("", undefined, "all", { FIXTURES: "false", OS_DEVELOPER_TOOLS: "true" })
+
+  assert.strictEqual((yield* developer.get("/openapi.json", { headers })).status, 200)
+  assert.strictEqual((yield* developer.get("/docs", { headers })).status, 200)
+}))
+
 it.effect("restricts the isolated enrollment server to the owner ceremony", () => Effect.gen(function*() {
   const client = yield* http("", undefined, "recovery")
   const auth = { host: domain }

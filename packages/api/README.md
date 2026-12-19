@@ -16,4 +16,4 @@ For an endpoint change, update the domain group and its server implementation to
 
 ## Check the result
 
-Start `pnpm dev` and open `/docs` on the API origin. Find the operation by path. Compare the documented payload and response with the browser request. Exercise both an authorized call and a call from a session without the required grant.
+Start `pnpm dev` and open `/docs` on the API origin. The reference and `/openapi.json` exist only with developer tools on (`OS_DEVELOPER_TOOLS=true`) or with `FIXTURES=true`. Otherwise both answer 404. Find the operation by path. Compare the documented payload and response with the browser request. Exercise both an authorized call and a call from a session without the required grant.

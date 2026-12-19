@@ -91,8 +91,11 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     })
   )
 
+  // The reference lists every route, including operator and recovery routes, so only developers get it.
+  const reference = config.branding.developerTools || config.fixtures
+
   return Layer.mergeAll(
-    HttpApiBuilder.layer(api, { openapiPath: "/openapi.json" }).pipe(
+    HttpApiBuilder.layer(api, reference ? { openapiPath: "/openapi.json" } : {}).pipe(
       Layer.provide([ownerRoutes(config), commands(config), ...modules.map(({ layer }) => layer)]),
       Layer.provide(HttpApiMiddleware.layerProblemDetails())
     ),
@@ -101,6 +104,8 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     installedRoutes(config),
     workerRoutes(config, workers),
     ...fixtures.map((a) => reads(a.id)),
-    HttpApiScalar.layer(api, { path: "/docs", scalar: { withDefaultFonts: false, agent: { disabled: true } } })
+    reference
+      ? HttpApiScalar.layer(api, { path: "/docs", scalar: { withDefaultFonts: false, agent: { disabled: true } } })
+      : Layer.empty
   )
 }

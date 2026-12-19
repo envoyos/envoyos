@@ -27,15 +27,17 @@ export const http = Effect.fnUntraced(
       RATE_LIMIT_WEBHOOKS_RPM?: string
       RATE_LIMIT_SECURITY_RPM?: string
       HTTP_BODY_BUDGET_BYTES?: string
+      FIXTURES?: string
+      OS_DEVELOPER_TOOLS?: string
     } = {}
   ) {
     const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({
-      ...settings,
       DOMAIN: domain,
       ROLE: role,
       FIXTURES: "true",
       REVISION: "test-release",
-      DISABLED: disabled
+      DISABLED: disabled,
+      ...settings
     }))
     const config = yield* serverConfig.pipe(Effect.provide(environment))
 

@@ -84,7 +84,7 @@ const isWire = <E>(error: E): error is Extract<E, Wire> => wire.some((declared) 
 export const declare =
   <W extends Wire>(map: (error: unknown) => W | undefined) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, W | Extract<E, Wire>, R> =>
-    Effect.catch(effect, (error) => {
+    Effect.catch(effect, (error): Effect.Effect<never, W | Extract<E, Wire>> => {
       if (isWire(error)) return Effect.fail(error)
 
       const declared = map(error)

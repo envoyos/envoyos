@@ -1413,6 +1413,9 @@ importers:
       '@envoyos/react':
         specifier: workspace:*
         version: link:../react
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../ui

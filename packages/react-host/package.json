@@ -12,6 +12,7 @@
     "@envoyos/api": "workspace:*",
     "@envoyos/client": "workspace:*",
     "@envoyos/react": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
     "@envoyos/ui": "workspace:*",
     "@tanstack/react-pacer": "0.24.1",
     "@types/react": "19.3.3",

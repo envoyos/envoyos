@@ -12,7 +12,7 @@ import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { usage } from "@envoyos/storage/uploads/Quota"
 import { reserve } from "@envoyos/storage/uploads/Reservation"
-import { blobs, objects, quotas, uploadParts, uploads } from "@envoyos/storage/uploads/Schema"
+import { blobs, collections, objects, quotas, uploadParts, uploads } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
@@ -373,6 +373,46 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       assert.strictEqual((yield* totals()).reclaimable, 0)
     }).pipe(Effect.provide(runtime))
   }))
+
+  it.effect("checks the target collection's media types, byte limit and retention on move", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = owner()
+        const upload = Effect.fnUntraced(function*(bytes: Uint8Array, mediaType: string) {
+          const attempt = yield* start(actor, { ...proposal(bytes), mediaType })
+          yield* send((yield* sign(actor, attempt.id, 1)).url, bytes)
+          return (yield* complete(actor, attempt.id)).id
+        })
+        const collectionId = randomUUID()
+        const retentionMs = 3600000
+        yield* db.insert(collections).values({
+          app: actor.app,
+          owner: actor.owner,
+          id: collectionId,
+          mediaTypes: ["application/pdf"],
+          limitBytes: 1024,
+          retentionMs
+        })
+
+        const binary = yield* upload(body, "application/octet-stream")
+        yield* mutate(actor, binary, { collectionId }).pipe(expectFailure({ _tag: "UploadError", reason: "Invalid" }))
+
+        const large = yield* upload(new Uint8Array(2048).fill(1), "application/pdf")
+        yield* mutate(actor, large, { collectionId }).pipe(
+          expectFailure({ _tag: "UploadError", reason: "QuotaExceeded" })
+        )
+
+        const small = yield* upload(body, "application/pdf")
+        const before = yield* Clock.currentTimeMillis
+        assert.deepStrictEqual(yield* mutate(actor, small, { collectionId }), { ok: true })
+        const [moved] = yield* db.select().from(objects).where(eq(objects.id, small))
+        assert.strictEqual(moved.collectionId, collectionId)
+        assert.isAtLeast(moved.expiresAt!, before + retentionMs)
+        assert.isAtMost(moved.expiresAt!, (yield* Clock.currentTimeMillis) + retentionMs)
+      }).pipe(Effect.provide(runtime))
+    }))
 
   it.effect("serializes quota reservations, scopes retries and frees abandoned bytes once", () =>
     Effect.gen(function*() {

@@ -15,6 +15,7 @@ import { type LocalCall, LocalTools } from "@envoyos/integrations/providers/work
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { search } from "@envoyos/search/Documents"
 import { readUncached } from "@envoyos/settings/Settings"
+import { UploadError } from "@envoyos/storage/Contract"
 import * as Objects from "@envoyos/storage/Objects"
 import * as Runs from "@envoyos/workflows/Runs"
 import { Clock, Effect, Layer, Schema } from "effect"
@@ -123,7 +124,18 @@ export const localTools = Layer.effect(
       execute(call).pipe(
         Effect.provideService(ReadCache, cache),
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Json)),
-        Effect.mapError((error) => new ProviderError({ reason: error instanceof Unauthorized ? "Denied" : "Unknown" }))
+        Effect.mapError((error) => {
+          if (error instanceof Unauthorized) return new ProviderError({ reason: "Denied" })
+
+          // A move refused by the target collection's policy is a definite refusal, not an unknown outcome.
+          if (error instanceof UploadError && error.reason === "Invalid") {
+            return new ProviderError({ reason: "Invalid" })
+          }
+          if (error instanceof UploadError && error.reason === "QuotaExceeded") {
+            return new ProviderError({ reason: "Rejected" })
+          }
+          return new ProviderError({ reason: "Unknown" })
+        })
       )
   })
 ).pipe(Layer.provide(ReadCache.layer))

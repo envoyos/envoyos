@@ -10,6 +10,7 @@ import { and, desc, eq, inArray, isNull, notExists, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { type Access, event } from "./Contract.ts"
+import { checkCollection } from "./uploads/Collections.ts"
 import { liveObject, lockQuota, usage } from "./uploads/Quota.ts"
 import { blobs, collections, objects, processingJobs, quotas, uploads } from "./uploads/Schema.ts"
 
@@ -114,7 +115,9 @@ export const statistics = Effect.fnUntraced(function*(tx: Transaction, scope: Sc
 })
 
 /**
- * Changes collection membership or deletes an object while holding the quota lock.
+ * Changes collection membership or deletes an object while holding the quota lock. A move checks the target
+ * collection's media types and byte limit, failing `UploadError` `Invalid` or `QuotaExceeded`, and applies its
+ * retention. Moving to the current collection changes nothing and publishes no event.
  *
  * @stability unstable
  * @category mutations
@@ -169,7 +172,13 @@ export const mutate = Effect.fnUntraced(
           if (file.id !== id) yield* event(tx, app, owner, "storage.object.deleted", file.id, now)
         }
       } else {
-        yield* tx.update(objects).set(change).where(eq(objects.id, id))
+        if (change.collectionId === row.collectionId) return { ok: true }
+
+        // The target collection's policy applies as it does on upload, under the same quota lock.
+        const target = { app, owner, collectionId: change.collectionId }
+        const retention = yield* checkCollection(tx, target, row.mediaType, row.bytes)
+        const expiresAt = retention ? Math.min(row.expiresAt ?? Infinity, now + retention) : row.expiresAt
+        yield* tx.update(objects).set({ collectionId: change.collectionId, expiresAt }).where(eq(objects.id, id))
       }
       yield* event(tx, app, owner, change === "delete" ? "storage.object.deleted" : "storage.object.moved", id, now)
       return { ok: true }

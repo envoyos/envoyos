@@ -142,6 +142,7 @@
       }
     },
     {
+      // Entry points may launch a runtime.
       "files": [
         "apps/console/src/client.tsx",
         "apps/share/src/client.tsx",
@@ -159,6 +160,7 @@
       }
     },
     {
+      // The container healthcheck spawns this file. It must not load Effect, so it reads the environment directly.
       "files": [
         "apps/server/src/Healthcheck.ts"
       ],
@@ -167,6 +169,7 @@
       }
     },
     {
+      // The perf harness reads its settings through Config after phase 01.9. Remove this override then.
       "files": [
         "apps/e2e/perf/fixture.ts",
         "apps/e2e/perf/run.ts"
@@ -176,40 +179,44 @@
       }
     },
     {
+      // Baseline: remove a path when its file is fixed. Never add one. Phase 17 empties this list.
+      // Each path names the phase that rewrites it.
       "files": [
-        "apps/home/src/features/account/account.ts",
-        "apps/home/src/features/account/components/OwnerProfile.tsx",
-        "apps/home/src/features/account/components/RecoveryCodes.tsx",
-        "apps/home/src/features/account/screens/AccountDesktop.tsx",
-        "apps/home/src/features/wallpapers/scenes/ScenePlayer.tsx",
-        "apps/home/src/features/wallpapers/hooks/useLibrary.ts",
-        "apps/share/src/features/share/share.ts",
-        "apps/home/src/features/widgets/hooks/useBoard.ts",
-        "apps/home/src/features/wallpapers/hooks/usePacks.ts",
-        "apps/home/src/features/widgets/native/System.tsx",
-        "apps/home/src/features/widgets/native/Media.tsx",
-        "apps/home/src/features/widgets/web/useWebWidgets.ts",
-        "apps/home/src/features/home/screens/GuestHome.tsx",
-        "apps/home/src/features/widgets/builder/Builder.tsx",
-        "apps/uikit/src/pages/components/*.tsx",
-        "apps/uikit/src/docs/clipboard.ts",
-        "apps/console/src/features/data/components/RecoveryKit.tsx",
-        "packages/react-host/src/Owner.tsx"
+        "apps/home/src/features/account/account.ts", // phase 13
+        "apps/home/src/features/account/components/OwnerProfile.tsx", // phase 13
+        "apps/home/src/features/account/components/RecoveryCodes.tsx", // phase 13
+        "apps/home/src/features/account/screens/AccountDesktop.tsx", // phase 13
+        "apps/home/src/features/wallpapers/scenes/ScenePlayer.tsx", // phase 13
+        "apps/home/src/features/wallpapers/hooks/useLibrary.ts", // phase 13
+        "apps/share/src/features/share/share.ts", // phase 13
+        "apps/home/src/features/widgets/hooks/useBoard.ts", // phase 11
+        "apps/home/src/features/wallpapers/hooks/usePacks.ts", // phase 11
+        "apps/home/src/features/widgets/native/System.tsx", // phase 11
+        "apps/home/src/features/widgets/native/Media.tsx", // phase 11
+        "apps/home/src/features/widgets/web/useWebWidgets.ts", // phase 11
+        "apps/home/src/features/home/screens/GuestHome.tsx", // phase 11
+        "apps/home/src/features/widgets/builder/Builder.tsx", // phase 14
+        "apps/uikit/src/pages/components/*.tsx", // phase 14
+        "apps/uikit/src/docs/clipboard.ts", // phase 14
+        "apps/console/src/features/data/components/RecoveryKit.tsx", // phase 12
+        "packages/react-host/src/Owner.tsx" // phase 16
       ],
       "rules": {
         "eslint/no-restricted-properties": "off"
       }
     },
     {
+      // Baseline: remove a path when its file is fixed. Never add one. Phase 17 empties this list.
+      // Each path names the phase that rewrites it.
       "files": [
-        "apps/uikit/src/pages/components/*.tsx",
-        "apps/uikit/src/docs/sidebar-demo.tsx",
-        "packages/ui/src/form.tsx",
-        "packages/runtime/src/Storage.ts",
-        "packages/runtime/src/Readiness.ts",
-        "scripts/host/AppCompose.ts",
-        "scripts/host/RouteProof.ts",
-        "apps/cli/src/Remote.ts"
+        "apps/uikit/src/pages/components/*.tsx", // phase 14
+        "apps/uikit/src/docs/sidebar-demo.tsx", // phase 14
+        "packages/ui/src/form.tsx", // phase 04
+        "packages/runtime/src/Storage.ts", // phase 07
+        "packages/runtime/src/Readiness.ts", // phase 16
+        "scripts/host/AppCompose.ts", // phase 10
+        "scripts/host/RouteProof.ts", // phase 16
+        "apps/cli/src/Remote.ts" // phase 16
       ],
       "rules": {
         "envoyos/no-async-function": "off"

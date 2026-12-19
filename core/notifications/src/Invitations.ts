@@ -7,7 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import type { Transaction } from "@envoyos/database/Database"
-import { invite as createInvitation } from "@envoyos/identity/access/Invitations"
+import { invitationAppActive, invite as createInvitation } from "@envoyos/identity/access/Invitations"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
@@ -83,7 +83,7 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
       gt(invitations.expires, call.now)
     )).for("update")
 
-  if (!current || !call.apps.includes(current.grant.app)) return yield* denied
+  if (!current || !invitationAppActive(call, current.grant.app)) return yield* denied
 
   const { challenge, grant } = current
   const match = eq(challenges.invitation, grant.id)

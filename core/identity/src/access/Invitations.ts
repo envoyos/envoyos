@@ -35,6 +35,16 @@ const Demo = Schema.Struct({
 
 const demoRegistered = (call: Call, app: string) => (app === "alpha" || app === "beta") && call.apps.includes(app)
 
+/**
+ * Checks whether an invitation targets a registered demo app or an active installed app.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
+export const invitationAppActive = (call: Call, app: string): boolean =>
+  demoRegistered(call, app) || !!call.installed?.some((installed) => installed.id === app)
+
 const redeemable = (call: Call, invitationDigest: string) =>
   and(
     eq(invitations.digest, invitationDigest),
@@ -55,7 +65,7 @@ export const invitationValid = Effect.fnUntraced(function*(call: Call, invitatio
   const [invite] = yield* call.tx.select({ app: invitations.app }).from(invitations)
     .where(redeemable(call, invitationDigest))
 
-  return !!invite && (demoRegistered(call, invite.app) || !!call.installed?.some((app) => app.id === invite.app))
+  return !!invite && invitationAppActive(call, invite.app)
 })
 
 /**

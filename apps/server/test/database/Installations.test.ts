@@ -6,6 +6,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import type { Call } from "@envoyos/identity/Contract"
+import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
 import { blobs, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -16,6 +17,7 @@ import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 import { setup } from "../../src/modules/agents/Http.ts"
 import { homeApps } from "../../src/modules/system/Dashboard.ts"
 import { serviceUsage } from "../../src/modules/workspace/ServiceUsage.ts"
+import { receiver } from "../fixtures/NotificationReceiver.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseConfiguration } from "./HostConfiguration.ts"
 import { exerciseSession } from "./InstalledSession.ts"
@@ -359,6 +361,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           yield* invitationAccess(owner, "disable", { guestId: guest.actor.id })
           assert.isUndefined(yield* guestGrant(guest, edited))
         }))
+
+        yield* Effect.gen(function*() {
+          const { mail, services } = yield* receiver
+          const installed = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
+            db.transaction((tx) =>
+              work({ actor, tx, now: 1234, apps: [], traceId: randomUUID(), origin: "local", installed: [edited] })
+            )
+          // The vault key lives in the layer, so one build must serve the invite and both verifications.
+          const verified = yield* Effect.gen(function*() {
+            yield* installed((call) =>
+              emailInvite(call, {
+                email: "guest@example.com",
+                app: "tasks",
+                role: "contributor",
+                days: 0,
+                workspace: "family",
+                actions: ["entries.read"],
+                redeemHours: 1,
+                label: "Mailed guest"
+              })
+            )
+            const link = mail[0]?.match(/#invite=([\w-]{43})/)?.[1] ?? ""
+            yield* installed((call) => verifyInvite({ ...call, actor: undefined }, { link }))
+            const code = mail[1]?.match(/\b[0-9]{8}\b/)?.[0] ?? ""
+            return yield* installed((call) => verifyInvite({ ...call, actor: undefined }, { link, code }))
+          }).pipe(Effect.provide(services))
+          assert.isTrue("verified" in verified && verified.verified)
+          assert.isString("invitation" in verified ? verified.invitation : undefined)
+        }).pipe(Effect.scoped)
 
         const file = Effect.fnUntraced(function*(app: string, owner: string) {
           const id = randomUUID()

@@ -145,6 +145,7 @@ export const commands = (config: ServerConfig) =>
                 "invite",
                 "claim",
                 "email-invite",
+                "verify-invite",
                 "invitations",
                 "share-redeem",
                 "share-access"

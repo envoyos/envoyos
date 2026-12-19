@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 import { charge } from "@envoyos/ai/budgets/Price"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { catalogPrices, pricedProfile, pricesFrom, resolveProfile } from "../../src/modules/ai/Catalog.ts"
 
 it.effect("keeps provider-specific microdollar rates and skips incomplete model entries", () => Effect.gen(function*() {
@@ -101,7 +102,10 @@ it.effect("allows disabled drafts during a catalog outage without enabling unpri
     )
 
     assert.deepStrictEqual(yield* resolveProfile(config, offline), config)
-    assert.isTrue(yield* Effect.isFailure(resolveProfile({ ...config, enabled: true }, offline)))
+    const outage = yield* resolveProfile({ ...config, enabled: true }, offline).pipe(
+      expectFailure({ _tag: "HttpClientError" })
+    )
+    assert.strictEqual(outage.reason._tag, "StatusCodeError")
 
     const price = { revision: 1, input: 1000, output: 3000 }
     const explicit = { ...config, enabled: true, pricing: price }

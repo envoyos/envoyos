@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { list, publish, read, seal } from "@envoyos/recovery/archive/Repository"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
 
@@ -47,13 +48,25 @@ it.effect("rejects a substituted release, an incomplete point and even a signed 
       assert.deepStrictEqual(yield* list, [])
       yield* publish(id, "json", signed)
       assert.deepStrictEqual(yield* list, [id])
-      assert.isTrue(yield* Effect.isFailure(publish(id, "json", "overwritten")))
+
+      const overwrite = yield* publish(id, "json", "overwritten").pipe(expectFailure({ _tag: "PlatformError" }))
+
+      assert.strictEqual(overwrite.reason._tag, "AlreadyExists")
       assert.deepStrictEqual(yield* read(id), point)
-      assert.isTrue(yield* Effect.isFailure(load(signed.replace("release", "substitution"))))
-      assert.isTrue(yield* Effect.isFailure(load(yield* seal({ ...point, state: "Pending" }))))
+
+      yield* load(signed.replace("release", "substitution")).pipe(
+        expectFailure({ _tag: "RecoveryError", reason: "Signature" })
+      )
+
+      const pending = yield* load(yield* seal({ ...point, state: "Pending" })).pipe(
+        expectFailure({ _tag: "SchemaError" })
+      )
+
+      assert.strictEqual(pending.message, "Expected \"Verified\"\n  at [\"state\"]")
 
       const objects = { ...point.objects, targetTime: "2026-12-12T15:40:26.057148Z" }
+      const mismatch = yield* load(yield* seal({ ...point, objects })).pipe(expectFailure({ _tag: "SchemaError" }))
 
-      assert.isTrue(yield* Effect.isFailure(load(yield* seal({ ...point, objects }))))
+      assert.strictEqual(mismatch.message, "Expected <filter>")
     }).pipe(Effect.provide(StorageProvider.layer.pipe(Layer.provideMerge(settings))))
   }).pipe(Effect.provide(NodeServices.layer)))

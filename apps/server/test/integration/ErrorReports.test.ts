@@ -5,6 +5,7 @@ import { transport } from "@envoyos/telemetry/errors/Transport"
 import { deliveryHealth } from "@envoyos/telemetry/operations/Health"
 import { createHistory, LocalHistory } from "@envoyos/telemetry/operations/Local"
 import { telemetry } from "@envoyos/telemetry/Telemetry"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Cause, ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -147,7 +148,10 @@ it.effect("sends only sanitized fault fields to the Axiom error dataset and hono
       assert.lengthOf(events, 1)
       assert.notInclude(events[0], marker)
       assert.strictEqual(JSON.parse(events[0])[0].type, "TypeError")
-      assert.isTrue(yield* Effect.isFailure(report("unknown")))
+
+      const unknown = yield* report("unknown").pipe(expectFailure({ _tag: "ConfigError" }))
+
+      assert.match(unknown.message, /at \["ERROR_PROVIDER"\]/)
     }).pipe(Effect.provide(receiver))
   }).pipe(Effect.provide(NodeServices.layer)))
 

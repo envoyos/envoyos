@@ -7,6 +7,7 @@ import { requests } from "@envoyos/telemetry/operations/Axiom"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
 import { snapshot } from "@envoyos/telemetry/operations/Process"
 import { observeHttp, telemetry } from "@envoyos/telemetry/Telemetry"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -125,7 +126,7 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
 
       const search = (app: string) =>
         read({ kind: "search", mode: "all", app }).pipe(Effect.provide(ConfigProvider.layer(local)))
-      assert.isTrue(yield* Effect.isFailure(search("tide\" || true")))
+      yield* search("tide\" || true").pipe(expectFailure({ _tag: "IntegrationError", reason: "Invalid" }))
       const recent = yield* search("tide")
       assert.strictEqual(recent.rows[0].app, "tide")
       assert.strictEqual(recent.rows[0].durationMs, 9)
@@ -160,7 +161,7 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
           Effect.provide(ConfigProvider.layer(hosted))
         )
 
-      assert.isTrue(yield* Effect.isFailure(lookup("invalid | query")))
+      yield* lookup("invalid | query").pipe(expectFailure({ _tag: "IntegrationError", reason: "Invalid" }))
 
       const result = yield* lookup(trace)
 
@@ -268,13 +269,13 @@ it.effect("serves correlated local logs and traces even with stale remote settin
     const installation = randomUUID()
     const timing = { outcome: "Success", durationMs: 14.75 }
 
-    assert.isTrue(
-      yield* Effect.isFailure(emitInstalled(installation, "journal", "document.write", {
-        ...timing,
-        app: "system",
-        prompt: marker
-      }))
-    )
+    const extra = yield* emitInstalled(installation, "journal", "document.write", {
+      ...timing,
+      app: "system",
+      prompt: marker
+    }).pipe(expectFailure({ _tag: "SchemaError" }))
+
+    assert.strictEqual(extra.message, "Expected no excess property\n  at [\"app\"]")
     assert.isTrue(yield* emitInstalled(installation, "journal", "document.write", timing))
 
     const observed = yield* read({ kind: "logs", app: "journal" })

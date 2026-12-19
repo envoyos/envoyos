@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest"
 import { unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Ticket } from "@envoyos/protocol/Agent"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, ConfigProvider, Effect, FileSystem, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -42,9 +43,9 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
       queue({ actor: { kind: "owner", id: owner, fresh } }, request).pipe(
         Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_AGENT_DIR: root })))
       )
-    yield* Effect.flip(submit(false))
+    yield* submit(false).pipe(expectFailure({ _tag: "Conflict" }))
     const { id } = yield* submit(true)
-    yield* Effect.flip(submit(true))
+    yield* submit(true).pipe(expectFailure({ _tag: "Conflict" }))
     const envelope = yield* fs.readFileString(root + "/in/request")
     assert.notInclude(envelope, "private-value")
     const ticket = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Ticket))(unseal(key, envelope))
@@ -67,17 +68,17 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
       assert.notInclude(JSON.stringify(proposal), marker)
 
       const change = { action: "configuration", edit, operation: randomUUID(), approveRestart: true } as const
-      yield* Effect.flip(queue(ownerCall, { ...change, approveRestart: false }))
-      yield* Effect.flip(queue(ownerCall, { ...change, edit: { ...edit, revision: 1 } }))
-      yield* Effect.flip(queue({ actor: { ...ownerCall.actor, fresh: false } }, change))
-      yield* Effect.flip(queue({ actor: { ...ownerCall.actor, kind: "guest" } }, change))
-      yield* Effect.flip(queue({ actor: undefined }, change))
+      yield* queue(ownerCall, { ...change, approveRestart: false }).pipe(expectFailure({ _tag: "Conflict" }))
+      yield* queue(ownerCall, { ...change, edit: { ...edit, revision: 1 } }).pipe(expectFailure({ _tag: "Conflict" }))
+      yield* queue({ actor: { ...ownerCall.actor, fresh: false } }, change).pipe(expectFailure({ _tag: "Conflict" }))
+      yield* queue({ actor: { ...ownerCall.actor, kind: "guest" } }, change).pipe(expectFailure({ _tag: "Conflict" }))
+      yield* queue({ actor: undefined }, change).pipe(expectFailure({ _tag: "Conflict" }))
       assert.strictEqual((yield* queue(ownerCall, change)).id, change.operation)
       assert.notInclude(yield* fs.readFileString(root + "/in/request"), marker)
 
       const status = JSON.parse(yield* fs.readFileString(root + "/out/status.json"))
       yield* fs.writeFileString(root + "/out/status.json", JSON.stringify({ ...status, at: status.at - 91000 }))
-      yield* Effect.flip(reviewConfiguration(edit))
+      yield* reviewConfiguration(edit).pipe(expectFailure({ _tag: "Conflict" }))
     }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_AGENT_DIR: root }))))
     assert.throws(() => unseal(key, envelope.slice(0, 30) + (envelope[30] === "a" ? "b" : "a") + envelope.slice(31)))
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

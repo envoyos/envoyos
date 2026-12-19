@@ -30,6 +30,29 @@ export const RecordInput = Schema.Struct({
 })
 
 /**
+ * Removes NUL characters and cuts the title and text to their limits on a code point boundary. Only the key,
+ * owner and revision can still make the record invalid.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
+export const normalizeRecord = (row: RecordInput): RecordInput => ({
+  ...row,
+  title: cut(row.title, 1024),
+  text: cut(row.text, 65536)
+})
+
+// Limits count UTF-16 code units, as `Schema.isMaxLength` does. A cut never leaves half of a surrogate pair.
+function cut(value: string, limit: number) {
+  const clean = value.replaceAll("\0", "")
+  if (clean.length <= limit) return clean
+
+  const end = /[\uD800-\uDBFF]/.test(clean[limit - 1]) ? limit - 1 : limit
+  return clean.slice(0, end)
+}
+
+/**
  * A provider's projection of one searchable resource at a particular revision.
  *
  * @stability unstable

@@ -37,9 +37,13 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
       )
       if (!current && (!stored || stored.deleted)) return
       const row = current ?? { id, owner: stored.owner, title: "", text: "", revision: stored.revision, deleted: true }
-      if (yield* write(tx, provider, row, models)) {
-        yield* advance(tx, active)
-      }
+      // Retrying cannot repair an invalid key, so the delivery completes and the record stays out of the index.
+      const changed = yield* write(tx, provider, row, models).pipe(Effect.catchTag("SearchError", (error) => {
+        if (error.reason !== "InvalidRecord") return Effect.fail(error)
+
+        return Effect.logWarning("Skipped an invalid search record", { app, kind: resource, id }).pipe(Effect.as(false))
+      }))
+      if (changed) yield* advance(tx, active)
     })).pipe(Effect.as("completed" as const))
 
   const notify: Consumer = ({ event }) =>

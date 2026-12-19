@@ -9,7 +9,7 @@ import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { embed, initialModel } from "./Embeddings.ts"
-import { fingerprint, type Provider, RecordInput, registered, SearchError } from "./Providers.ts"
+import { fingerprint, normalizeRecord, type Provider, RecordInput, registered, SearchError } from "./Providers.ts"
 import { documents, embeddings, rebuilds, state } from "./Schema.ts"
 
 /**
@@ -52,9 +52,10 @@ export const advance = Effect.fnUntraced(function*(tx: Transaction, active: stri
 })
 
 /**
- * Applies a record under the index lock and preserves deletion markers against older revisions. Every write embeds
- * each model in `models`, so a live change never drops the vectors a running rebuild already wrote. An unchanged
- * record only fills in missing vectors.
+ * Applies a record under the index lock and preserves deletion markers against older revisions. Content is
+ * normalized first, so only an invalid `id`, `owner` or `revision` fails `InvalidRecord`, before any SQL runs.
+ * Every write embeds each model in `models`, so a live change never drops the vectors a running rebuild already
+ * wrote. An unchanged record only fills in missing vectors.
  *
  * @stability unstable
  * @category mutations
@@ -64,11 +65,13 @@ export const write = Effect.fnUntraced(
   function*(
     tx: Transaction,
     provider: Pick<Provider, "app" | "kind">,
-    row: RecordInput,
+    input: RecordInput,
     models: ReadonlyArray<string>,
     local?: { path: string; semantic: boolean }
   ) {
+    const row = normalizeRecord(input)
     if (!Schema.is(RecordInput)(row)) return yield* new SearchError({ reason: "InvalidRecord" })
+
     const key = { app: provider.app, kind: provider.kind, id: row.id }
     const deleted = row.deleted ?? false
     const incoming = {

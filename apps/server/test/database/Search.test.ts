@@ -6,7 +6,9 @@ import { search, upsert } from "@envoyos/search/Documents"
 import { externalStatus, pendingBatch, pendingRemoval } from "@envoyos/search/External"
 import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
 import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
-import { sql } from "drizzle-orm"
+import { documents } from "@envoyos/search/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
+import { eq, sql } from "drizzle-orm"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
@@ -93,9 +95,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.strictEqual(first.processed, 2)
         assert.strictEqual((yield* Effect.flip(activate("fixture-v2")))._tag, "SearchError")
         assert.strictEqual((yield* diagnostics()).activeModel, "fixture-v1")
-        const invalid = { ...corpus, enumerate: () => Effect.succeed([file("3", "x".repeat(1025))]) }
-        assert.strictEqual((yield* Effect.flip(rebuild([invalid], "fixture-v2", 2)))._tag, "SearchError")
-        assert.strictEqual((yield* diagnostics()).failed, 1)
+        const invalid = { ...corpus, enumerate: () => Effect.succeed([file("4", "Novel"), file("3", "Garden")]) }
+        yield* rebuild([invalid], "fixture-v2", 2).pipe(expectFailure({ _tag: "SearchError", reason: "InvalidPage" }))
+        assert.strictEqual((yield* diagnostics()).rebuilds.find((job) => job.model === "fixture-v2")?.phase, "failed")
         const finished = yield* rebuild([corpus], "fixture-v2", 2, 2)
         assert.strictEqual(finished.processed, 4)
         assert.strictEqual(finished.phase, "complete")
@@ -168,6 +170,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.strictEqual(active.covered, active.documents)
 
         yield* activate("fixture-v1")
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
+  it.effect("cuts oversized content and skips records with invalid keys during a rebuild", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* db.execute(sql`delete from search.documents`)
+        yield* db.execute(sql`delete from search.rebuilds`)
+
+        const corpus = provider("drafts", [
+          { ...file("bad id", "Bill"), id: "bad id" },
+          file("long", "Invoice " + "x".repeat(1992)),
+          file("short", "Bill\0 paid")
+        ])
+        const finished = yield* rebuild([corpus], "fixture-v1", 2, 5, true)
+        assert.strictEqual(finished.phase, "complete")
+        assert.strictEqual((yield* diagnostics()).failed, 1)
+
+        const rows = yield* db.select({ id: documents.id, title: documents.title }).from(documents).where(
+          eq(documents.app, "drafts")
+        ).orderBy(documents.id)
+        assert.deepStrictEqual(rows.map((row) => [row.id, row.title.length]), [["long", 1024], ["short", 9]])
       }).pipe(Effect.provide([runtime, local]))
     }))
 

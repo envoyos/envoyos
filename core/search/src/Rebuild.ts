@@ -158,20 +158,36 @@ const step = Effect.fnUntraced(function*(providers: ReadonlyArray<Provider>, job
     // The checkpoint predicate fences concurrent steps. The revision guard in `write` keeps rows read before the
     // lock from overwriting newer documents.
     const { active, models } = yield* lockIndex(tx)
+
+    // A record with an invalid key fails before any SQL, so skipping it leaves the transaction usable.
+    let skipped = 0
+    for (const row of rows) {
+      yield* write(tx, provider, row, models).pipe(Effect.catchTag("SearchError", (error) => {
+        if (error.reason !== "InvalidRecord") return Effect.fail(error)
+
+        skipped++
+        return Effect.logWarning("Skipped an invalid search record", {
+          app: provider.app,
+          kind: provider.kind,
+          id: row.id
+        })
+      }))
+    }
+
     const index = job.provider + Number(rows.length < batch)
     const next: Job = {
       ...job,
       provider: index,
       cursor: index === job.provider ? rows.at(-1)?.id ?? null : null,
       phase: index >= providers.length ? "complete" : "running",
-      failed: 0,
+      failed: job.failed + skipped,
       processed: job.processed + rows.length,
       updatedAt: yield* Clock.currentTimeMillis
     }
     const [won] = yield* tx.update(rebuilds).set(next).where(checkpoint(job)).returning({ model: rebuilds.model })
     if (!won) return yield* new SearchError({ reason: "Busy" })
-    for (const row of rows) yield* write(tx, provider, row, models)
     if (rows.length) yield* advance(tx, active)
+
     return next
   }))
 })
@@ -195,7 +211,7 @@ export const rebuild = Effect.fn("Search.rebuild")(
     for (let index = 0; index < steps && job.phase !== "complete"; index++) {
       job = yield* step(providers, job, batch).pipe(Effect.tapError((error) => Effect.gen(function*() {
         if (error instanceof SearchError && error.reason === "Busy") return
-        yield* db.update(rebuilds).set({ phase: "failed", failed: 1, updatedAt: yield* Clock.currentTimeMillis }).where(
+        yield* db.update(rebuilds).set({ phase: "failed", updatedAt: yield* Clock.currentTimeMillis }).where(
           checkpoint(job)
         )
       })))

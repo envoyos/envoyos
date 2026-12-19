@@ -80,6 +80,8 @@ const providers = Effect.fnUntraced(function*(config: string, environment: Recor
   for (const [key, value] of Object.entries(model.services.server.environment)) {
     if (value !== null) env[key] = Redacted.make(value)
   }
+  // Installations require private proof by default. A development checkout lets the browser claim the owner.
+  env.OWNER_SETUP_MODE ??= "browser"
   if (!connected) {
     for (const key of ["DISABLED", "REVISION", "AI_FIXTURE_ORIGIN", "PROVIDER_FIXTURE_ORIGIN"]) {
       const value = yield* Config.String(key).pipe(Config.withDefault(""))
@@ -108,7 +110,7 @@ export const enroll = Effect.fn("Dev.enroll")(function*(
   const { OWNER_SETUP_MODE } = yield* providers(config, environment, connected)
   const code = yield* spawner.exitCode(node("Bootstrap", {
     DATABASE_URL: connection(settings, "runtime"),
-    ...OWNER_SETUP_MODE && { OWNER_SETUP_MODE }
+    OWNER_SETUP_MODE
   }, reopen ? ["--reopen"] : []))
   if (code !== 0) return yield* Effect.fail("Check that the database is running and no owner has enrolled.")
 })

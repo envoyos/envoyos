@@ -620,7 +620,6 @@ it.effect("rejects obsolete app selection and preserves a configured installatio
       "--home-subdomain",
       "--routing",
       "wildcard",
-      "--protected-setup",
       "--name",
       "Studio #1",
       ...(apps ? ["--apps", apps] : [])
@@ -633,7 +632,7 @@ it.effect("rejects obsolete app selection and preserves a configured installatio
     const values = Redacted.value(yield* readEnvironment(cwd))
     assert.strictEqual(values.OS_UPDATE_CHANNEL, "rc")
     assert.isUndefined(values.OS_APPS)
-    assert.strictEqual(values.OWNER_SETUP_MODE, "protected")
+    assert.isUndefined(values.OWNER_SETUP_MODE)
     assert.strictEqual(values.OS_NAME, "Studio #1")
     assert.strictEqual(values.OS_HOME_SUBDOMAIN, "home")
     assert.strictEqual(values.OS_ROUTING, "wildcard")

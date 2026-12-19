@@ -42,9 +42,9 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
         Flag.withDefault(""),
         Flag.withDescription("Comma-separated app labels to include in managed HTTPS")
       ),
-      protectedSetup: Flag.Boolean("protected-setup").pipe(
+      browserSetup: Flag.Boolean("browser-setup").pipe(
         Flag.withDefault(false),
-        Flag.withDescription("Require private proof before creating the owner account")
+        Flag.withDescription("Let the first visitor create the owner account without private proof")
       ),
       name: Flag.String("name").pipe(Flag.withDescription("Workspace display name"), Flag.optional),
       port: Flag.Int("port").pipe(Flag.withDescription("Loopback HTTP port (default 8080)"), Flag.optional),
@@ -202,7 +202,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
         backup,
         domain,
         name: name.trim(),
-        protectedSetup: options.protectedSetup,
+        browserSetup: options.browserSetup,
         https: options.https,
         httpsApps: options.httpsApps,
         valkey,
@@ -223,7 +223,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
               : "Add each app hostname separately.")
       )
       if (after) {
-        if (!options.protectedSetup) {
+        if (options.browserSetup) {
           yield* Console.log("The first visitor to complete setup within 10 minutes of startup becomes the owner.")
         }
         yield* after

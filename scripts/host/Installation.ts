@@ -58,7 +58,7 @@ export const initialize = Effect.fnUntraced(
       name: string
       https?: boolean
       httpsApps?: string
-      protectedSetup?: boolean
+      browserSetup?: boolean
       homeSubdomain?: boolean
       routing?: "explicit" | "wildcard"
       storage?: Redacted.Redacted<string>
@@ -66,7 +66,7 @@ export const initialize = Effect.fnUntraced(
     }
   ) {
     const fs = yield* FileSystem.FileSystem
-    const { pem, name, https, httpsApps, protectedSetup, homeSubdomain, routing, storage, backup, ...choices } = input
+    const { pem, name, https, httpsApps, browserSetup, homeSubdomain, routing, storage, backup, ...choices } = input
     const config = yield* Schema.decodeUnknownEffect(settings)({
       ...choices,
       project: "os-" + randomBytes(8).toString("hex")
@@ -90,7 +90,7 @@ export const initialize = Effect.fnUntraced(
       // The private installer address has no stable relying party, so passkeys stay off there.
       (config.domain === "workspace.localhost" ? "OS_PASSKEYS=off\n" : "") +
       (httpsApps ? "OS_HTTPS_APPS=" + httpsApps + "\n" : "") +
-      (protectedSetup ? "OWNER_SETUP_MODE=protected\n" : "") +
+      (browserSetup ? "OWNER_SETUP_MODE=browser\n" : "") +
       "OS_ROUTING=" + (routing ?? "explicit") + "\n" +
       (storage ? Redacted.value(storage) : "") + (backup ? Redacted.value(backup) : "")
     yield* resolveEnvironment(config.project, yield* validateEnvironment(yield* readEnvironment(".", environment)))

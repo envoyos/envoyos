@@ -6,12 +6,12 @@ Use a Linux AMD64 or ARM64 host with Docker Engine, Compose v2 and tar. Run host
 
 ## First install
 
-For managed HTTPS or a private trial without DNS, [install with curl](quick-install.md). The script requires private proof of ownership. If you invoke the CLI directly, use `--protected-setup` on a public host. Otherwise anyone can claim a new installation during the first 10 minutes.
+For managed HTTPS or a private trial without DNS, [install with curl](quick-install.md). Owner setup requires private proof by default. `--browser-setup` lets anyone claim a new installation during the first 10 minutes, so use it only on a private network.
 
 Follow the [first installation checklist](setup.md) for both methods. For Dokploy, use the [signed Compose template](dokploy.md). For a standalone VPS, verify the CLI below and run these commands in an empty private directory. Replace the example domain with yours. Omit `--home-subdomain` to use the apex.
 
 ```sh
-envoyos install --domain example.org --home-subdomain --routing explicit --protected-setup
+envoyos install --domain example.org --home-subdomain --routing explicit
 # Configure DNS and the HTTPS proxy before continuing.
 envoyos setup
 envoyos bootstrap

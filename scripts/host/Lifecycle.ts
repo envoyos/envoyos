@@ -187,7 +187,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       if (host.state) return yield* Effect.fail("Already installed. Use update plan or start.")
       yield* install(host, yield* check(host))
       return yield* Console.log(
-        Redacted.value(host.source).OWNER_SETUP_MODE === "protected"
+        Redacted.value(host.source).OWNER_SETUP_MODE !== "browser"
           ? "Run envoyos bootstrap privately, then open https://" + effectiveHome(host) + "/auth?setup"
           : "Open https://" + effectiveHome(host) + "/ or https://console." +
             (host.address?.domain ?? host.config.domain) +

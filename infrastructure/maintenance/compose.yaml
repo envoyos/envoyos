@@ -59,7 +59,7 @@ services:
       <<: *site
       ENVIRONMENT: production
       ROLE: all
-      OWNER_SETUP_MODE: ${OWNER_SETUP_MODE:-browser}
+      OWNER_SETUP_MODE: ${OWNER_SETUP_MODE:-protected}
       FIXTURES: "false"
       RUNTIME_PASSWORD_FILE: /keys/server/runtime_password
       ENGINE_PASSWORD_FILE: /keys/server/engine_password

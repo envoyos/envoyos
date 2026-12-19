@@ -11,7 +11,7 @@ import { initializeSetup, reopenSetup } from "@envoyos/identity/passkeys/Setup"
 import { events, families } from "@envoyos/identity/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq } from "drizzle-orm"
-import { Clock, Effect, Redacted, Schema, Semaphore } from "effect"
+import { Clock, ConfigProvider, Effect, Redacted, Schema, Semaphore } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { passkey } from "../fixtures/Assertions.ts"
@@ -24,6 +24,19 @@ const issued = Schema.decodeUnknownEffect(Schema.Struct({ challenge: Schema.Stri
 const origin = "https://os.localhost"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
+  it.effect("requires private proof for owner setup when no mode is set", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+
+    yield* Effect.gen(function*() {
+      const db = yield* Database
+      yield* initializeSetup.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))))
+      const [setup] = yield* db.select().from(owner)
+      assert.strictEqual(setup.setupMode, "protected")
+      assert.strictEqual(setup.expiresAt, 0)
+      yield* db.delete(owner)
+    }).pipe(Effect.provide(runtime))
+  }))
+
   it.effect("accepts one owner under concurrent enrollment and invalidates bootstrap", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
 
@@ -104,7 +117,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       assert.deepStrictEqual((yield* access(signIn)).login, login)
       const [reset] = yield* db.select().from(owner)
       assert.notStrictEqual(enrolled.passwordHash, reset.passwordHash)
-    }).pipe(Effect.provide(runtime))
+    }).pipe(
+      Effect.provide([ConfigProvider.layer(ConfigProvider.fromUnknown({ OWNER_SETUP_MODE: "browser" })), runtime])
+    )
   }))
 })
 

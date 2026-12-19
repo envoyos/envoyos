@@ -220,7 +220,6 @@ workspace() (
       --install-docker) packages=yes ;;
       --home-subdomain) subdomain=yes ;;
       --external-proxy) proxy=external ;;
-      --protected-setup) : ;; # Server installs always require private proof.
       --valkey) valkey=yes ;;
       --help) echo 'No flags: install the CLI only.
 Server: (--domain example.org | --local) [--check] [--dir /absolute/path] [--install-docker]
@@ -259,7 +258,6 @@ Recovery: --recover [--check] [--dir /absolute/path] [--port 28443] [--install-d
   if [ -n "$apps" ]; then set -- "$@" --https-apps "$apps"; fi
   if [ "$subdomain" = yes ]; then set -- "$@" --home-subdomain; fi
   if [ "$valkey" = yes ]; then set -- "$@" --valkey; fi
-  set -- "$@" --protected-setup
   mkdir -m 700 "$directory"
   cd "$directory"
   echo "Run future commands in $directory with $cli"

@@ -12,7 +12,9 @@ import { randomUUID } from "node:crypto"
 import { denied } from "../Contract.ts"
 import { owner } from "./Schema.ts"
 
-const mode = Config.Literals(["browser", "protected"], "OWNER_SETUP_MODE").pipe(Config.withDefault("browser" as const))
+const mode = Config.Literals(["browser", "protected"], "OWNER_SETUP_MODE").pipe(
+  Config.withDefault("protected" as const)
+)
 const duration = 10 * 60_000
 
 /**

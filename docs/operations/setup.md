@@ -14,7 +14,7 @@ Choose **explicit** on a shared domain. Add each name to DNS, TLS and your proxy
 
 Run `envoyos install` for the guided CLI or set `OS_DOMAIN` and `OS_ROUTING=explicit` or `wildcard` in Dokploy. The CLI equivalent is `--routing explicit` or `--routing wildcard`. Leave app storage unset until needed or use a private R2 bucket. Database backups use an encrypted local archive by default. Choose a separate [backup bucket](installation.md#automatic-backups) for off-host copies. Keep its credentials separate from app storage. For R2, supply a separate read-only key when prompted so the backup job can list and copy files.
 
-**Before deploying**, choose `--protected-setup` or `OWNER_SETUP_MODE=protected` on a public host. Otherwise the first visitor who completes setup can claim the workspace for 10 minutes from API startup. [Managed HTTPS](quick-install.md) handles the proxy on a dedicated server.
+Owner setup requires a private secret from `envoyos bootstrap` by default. `--browser-setup` or `OWNER_SETUP_MODE=browser` lets the first visitor who completes setup claim the workspace for 10 minutes from API startup. Use it only on a private network. [Managed HTTPS](quick-install.md) handles the proxy on a dedicated server.
 
 ## Verify and enroll
 

@@ -4,7 +4,7 @@ Use a release that includes `dokploy.yaml`. This beta starts with an empty datab
 
 ## Start a workspace
 
-On public hosts set `OWNER_SETUP_MODE=protected` before deploying. Without this setting the first visitor who completes setup can claim the workspace for 10 minutes. After expiry, verify the routes and run `docker compose exec -T agent node /opt/agent.mjs setup --reopen` to open another window.
+Owner setup requires a private secret by default. Run `docker compose exec -T agent node /opt/agent.mjs bootstrap` privately to issue it. `OWNER_SETUP_MODE=browser` lets the first visitor who completes setup claim the workspace for 10 minutes, so use it only on a private network. In browser mode, after the window closes, verify the routes and run `docker compose exec -T agent node /opt/agent.mjs setup --reopen` to open another.
 
 1. Download `dokploy.yaml`, `checksums.txt` and `checksums.sig` from the same release. [Verify the publisher key](publishing.md#verify-the-first-download) independently. With that public key in `publisher.pem`, run the checks below.
 2. Create a Compose project with the verified YAML. Set `OS_DOMAIN=example.org` to your permanent domain. Add `OS_HOME_SUBDOMAIN=home` to leave the apex free. Set `OS_NAME` to change the workspace name. Choose the [routing method](setup.md#choose-the-addresses) with `OS_ROUTING=explicit` (default) or `wildcard`. Leave optional providers unset.

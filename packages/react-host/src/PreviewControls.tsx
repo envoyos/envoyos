@@ -8,25 +8,14 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import { CheckIcon, SlidersHorizontalIcon, XIcon } from "@envoyos/ui/icons"
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "@envoyos/ui/sheet"
 import { ThemeSwitch } from "@envoyos/ui/theme"
-import { useEffect, useState } from "react"
 
 import type { PreviewProps } from "./Preview.tsx"
 
 /** @internal */
-export function PreviewControls({ app, scenarios, state }: PreviewProps) {
-  const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    const toggle = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key !== ".") return
-      event.preventDefault()
-      setOpen((current) => !current)
-    }
-
-    window.addEventListener("keydown", toggle)
-    return () => window.removeEventListener("keydown", toggle)
-  }, [])
-
+export function PreviewControls({ app, scenarios, state, open, setOpen }: PreviewProps & {
+  open: boolean
+  setOpen: (open: boolean) => void
+}) {
   return (
     <>
       <Button

@@ -51,9 +51,11 @@ export const Release = Schema.Struct({
 /** @internal */
 export type Release = typeof Release.Type
 
+const applicationBytes = 128 * 1024
+
 /** @internal */
 export const SignedRelease = Schema.Struct({
-  descriptor: Schema.String.check(Schema.isMaxLength(65536)),
+  descriptor: Schema.String.check(Schema.isMaxLength(applicationBytes)),
   publicKey: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{59}$/)),
   signature: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{86}$/))
 })
@@ -75,12 +77,12 @@ export const signingBytes = (descriptor: string) => Buffer.from("envoyos.app.v1\
  * @category operations
  * @since 0.0.1
  */
-export const authenticate = Effect.fn("Release.authenticate")(function*(signed: SignedRelease) {
+export const authenticate = Effect.fn("Release.authenticate")(function*(signed: SignedRelease, limit = 64 * 1024) {
   const { descriptor, publicKey, signature } = yield* Schema.decodeUnknownEffect(SignedRelease)(signed, {
     onExcessProperty: "error"
   })
     .pipe(Effect.mapError(() => new ReleaseError({ reason: "Invalid" })))
-  if (Buffer.byteLength(descriptor) > 65536) return yield* new ReleaseError({ reason: "Invalid" })
+  if (Buffer.byteLength(descriptor) > limit) return yield* new ReleaseError({ reason: "Invalid" })
   const bytes = Buffer.from(publicKey, "base64url")
   const valid = yield* Effect.try({
     try: () => {
@@ -98,7 +100,7 @@ export const authenticate = Effect.fn("Release.authenticate")(function*(signed: 
 
 /** @internal */
 export const verify = Effect.fn("Release.verify")(function*(signed: SignedRelease) {
-  const { descriptor, publisher, digest } = yield* authenticate(signed)
+  const { descriptor, publisher, digest } = yield* authenticate(signed, applicationBytes)
   const release = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Release))(descriptor, {
     onExcessProperty: "error"
   })

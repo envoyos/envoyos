@@ -665,6 +665,15 @@ it.effect("binds application authority and the image to the publisher before ins
     assert.strictEqual(verified.publisher, publisher)
     assert.deepStrictEqual(verified.release.manifest, manifest)
 
+    const withGuides = (instructions: string) => ({
+      ...manifest,
+      capabilities: { ...manifest.capabilities, optional: ["mcp.skills"] },
+      mcp: { skills: ["reading", "writing", "editing"].map((name) => ({ name, description: name, instructions })) }
+    })
+    const guided = yield* signRelease(withGuides("a".repeat(24000)), image, 1, 2, key)
+    assert.strictEqual((yield* verify(guided.signed)).publisher, publisher)
+    yield* Effect.flip(signRelease(withGuides("é".repeat(24000)), image, 1, 2, key))
+
     const origin = "https://media.example.org"
     const declared = yield* signRelease({ ...manifest, outbound: [origin] }, image, 1, 2, key)
     assert.deepStrictEqual((yield* verify(declared.signed)).release.manifest.outbound, [origin])

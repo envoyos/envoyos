@@ -11,11 +11,13 @@ import { Argument, Command, Flag } from "effect/cli"
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto"
 import { staticFiles } from "./StaticBundle.ts"
 
+const fileLimit = 150000
+
 /** @internal */
 export const readSigned = Effect.fn("Applications.readSigned")(function*(path: string) {
   const fs = yield* FileSystem.FileSystem
   const stat = yield* fs.stat(path)
-  if (stat.type !== "File" || stat.size > 150000n) {
+  if (stat.type !== "File" || stat.size > BigInt(fileLimit)) {
     return yield* Effect.fail("Provide a signed release file under 150 kB.")
   }
   const signed = yield* fs.readFileString(path).pipe(
@@ -151,7 +153,9 @@ export const authorCommands = [
           ...notes ? { notes } : {}
         }
       )
-      yield* fs.writeFileString(output, JSON.stringify(signed) + "\n", { flag: "wx" })
+      const source = JSON.stringify(signed) + "\n"
+      if (Buffer.byteLength(source) > fileLimit) return yield* Effect.fail("Reduce the signed release to 150 kB.")
+      yield* fs.writeFileString(output, source, { flag: "wx" })
       yield* Console.log(JSON.stringify({ output, publisher, digest }, null, 2))
     })
   ).pipe(Command.withDescription("Sign a built application and immutable registry image digest.")),

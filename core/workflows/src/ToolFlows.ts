@@ -61,13 +61,15 @@ const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: 
 })
 
 /**
- * Open an eligible input for review before granting background access.
+ * Open an eligible input for review before granting background access. A stale session fails with `Reauthorize`,
+ * which keeps the owner signed in, because the Console reads this while the owner builds a flow.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
 export const inspect = Effect.fn("ToolFlows.inspect")(function*(actor: Principal, id: string) {
-  yield* fresh(actor)
+  if (!actor.fresh) return yield* reject("Reauthorize")
+
   const db = yield* Database
   return yield* db.transaction((tx) => read(tx, actor, id))
 })

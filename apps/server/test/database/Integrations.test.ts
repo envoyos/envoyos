@@ -206,7 +206,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         const call = yield* Executions.invoke(owner, "alpha", invocation(first), "owner")
         const source = call.receipt.id
         assert.strictEqual((yield* Flows.inspect(owner, source)).request.binding, first.id)
-        yield* Flows.inspect({ ...owner, fresh: false }, source).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* Flows.inspect({ ...owner, fresh: false }, source).pipe(
+          expectFailure({ _tag: "IntegrationError", reason: "Reauthorize" })
+        )
         yield* Flows.inspect(owner, id).pipe(expectFailure({ _tag: "IntegrationError", reason: "Missing" }))
         const flow = yield* Flows.save(owner, {
           name: "Calendar",

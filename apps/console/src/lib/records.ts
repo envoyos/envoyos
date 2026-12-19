@@ -219,6 +219,7 @@ export function state(row: Entry) {
   if (row.confirmed === false) return row.guest ? "Awaiting approval" : "Pending"
   if (row.state === "disconnected") return "Disconnected"
   if (row.state === "reauthorize") return "Reconnect"
+  if (row.state === "active" && row.health === "degraded") return "Degraded"
   if (row.online === false) return "Offline"
   return String(
     row.status ?? row.health ?? row.state ?? row.outcome ?? row.decision ?? row.severity ?? row.freshness ??
@@ -256,7 +257,7 @@ export function display(key: string, value: unknown): string {
     if (key === "expires" && value === 253402300799999) return "Ongoing"
     if (
       value > 1e11 && value <= 8.64e15 &&
-      /at$|redeemUntil|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|revoked|occurred|detected|acknowledged|resolved|^target$|^to$|^from$/i
+      /at$|redeemUntil|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|revoked|occurred|detected|acknowledged|resolved|cooldown|^target$|^to$|^from$/i
         .test(key)
     ) return readableTime(value)
     if (key === "bytes") return value.toLocaleString() + " B"

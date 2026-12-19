@@ -9,9 +9,10 @@ import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { oauthProvider } from "@envoyos/protocol/Integrations"
 import { and, eq } from "drizzle-orm"
-import { Clock, Effect, Redacted, Schema } from "effect"
+import { Clock, Effect, Random, Redacted, Schema } from "effect"
 
-import { context, type Principal, reject } from "./Authority.ts"
+import { context, IntegrationError, type Principal, reject } from "./Authority.ts"
+import { classify, connectionPatch } from "./Failures.ts"
 import * as ApiClients from "./providers/ApiClients.ts"
 import * as OAuth from "./providers/OAuth.ts"
 import { connections } from "./Schema.ts"
@@ -46,9 +47,32 @@ export const read = Effect.fnUntraced(function*(tx: Transaction, principal: Prin
   )
 })
 
+const recordFailure = Effect.fnUntraced(
+  function*(principal: Principal, id: string, revision: number, failure: IntegrationError) {
+    const db = yield* Database
+    const now = yield* Clock.currentTimeMillis
+    const jitter = yield* Random.nextBetween(1, 1.25)
+
+    yield* db.transaction((tx) => Effect.gen(function*() {
+      const [row] = yield* tx.select().from(connections).where(
+        and(owned(principal.owner, id), eq(connections.revision, revision), eq(connections.state, "active"))
+      ).for("update")
+
+      if (!row) return
+
+      const patch = connectionPatch(row, classify(failure), now, jitter)
+
+      yield* tx.update(connections).set(patch).where(eq(connections.id, id))
+
+      if (patch.health !== row.health) yield* publish(tx, { app: "system", name: "connection.health", id })
+    }))
+  }
+)
+
 /**
  * One caller owns refresh for up to 15 seconds. OAuth calls time out after 10 seconds.
- * A reconnect, disconnect or expired lease invalidates late provider responses.
+ * A reconnect, disconnect or expired lease invalidates late provider responses. A rate-limited or unavailable token
+ * endpoint keeps the current token while it lasts, and otherwise cools the connection down without revoking it.
  *
  * @stability unstable
  * @category operations
@@ -65,19 +89,21 @@ export const credential = Effect.fn("Accounts.credential")(
       if (!row || row.state !== "active" || revision !== undefined && row.revision !== revision) {
         return yield* reject("Denied")
       }
-      if ((row.cooldown ?? 0) > now) return yield* reject("Limited")
+      if (row.cooldown !== null && row.cooldown > now) {
+        return yield* new IntegrationError({ reason: "Limited", retryAfter: Math.ceil((row.cooldown - now) / 1000) })
+      }
       if ((row.refreshUntil ?? 0) > now) return
 
       const token = yield* read(tx, principal, row)
       const stale = row.oauthClient && rejected && token.access === Redacted.value(rejected)
       if (!stale && (row.expires === null || row.expires > now + (token.refresh ? 60000 : 0))) {
-        return { row, token, lease: null }
+        return { row, token, lease: null, stale }
       }
 
       const lease = now + 15000
       yield* tx.update(connections).set({ refreshUntil: lease }).where(eq(connections.id, id))
 
-      return { row, token, lease }
+      return { row, token, lease, stale }
     }))
 
     let access = yield* claim
@@ -86,15 +112,17 @@ export const credential = Effect.fn("Accounts.credential")(
       access = yield* claim
     }
 
-    const { row, token, lease } = access
-    if (lease === null) return { account: summary(row), origin: row.origin, token: Redacted.make(token.access) }
+    const { row, token, lease, stale } = access
+    const current = { account: summary(row), origin: row.origin, token: Redacted.make(token.access) }
+
+    if (lease === null) return current
 
     const leased = and(
       owned(principal.owner, id),
       eq(connections.revision, row.revision),
       eq(connections.refreshUntil, lease)
     )
-    const rotated = yield* Effect.gen(function*() {
+    const refreshed = yield* Effect.gen(function*() {
       if (!token.refresh) return null
       if (row.oauthClient) return yield* ApiClients.refresh(principal, row.oauthClient, token.refresh)
       if (Schema.is(oauthProvider)(row.provider)) return yield* OAuth.refresh(row.provider, token.refresh)
@@ -104,23 +132,39 @@ export const credential = Effect.fn("Accounts.credential")(
         (error) => error._tag === "IntegrationError" && error.reason === "Reauthorize",
         () => Effect.succeed(null)
       ),
-      Effect.onError(() => db.update(connections).set({ refreshUntil: null }).where(leased).pipe(Effect.orDie))
+      Effect.onError(() => db.update(connections).set({ refreshUntil: null }).where(leased).pipe(Effect.orDie)),
+      Effect.result
     )
+
+    if (refreshed._tag === "Failure") {
+      const failure = refreshed.failure
+      const transient = failure._tag === "IntegrationError" &&
+        (failure.reason === "Limited" || failure.reason === "Unavailable")
+
+      if (!transient) return yield* Effect.fail(failure)
+
+      const now = yield* Clock.currentTimeMillis
+
+      // Refresh starts a minute early, so a busy token endpoint costs nothing while the current token lasts.
+      if (!stale && row.expires !== null && row.expires > now) return current
+
+      yield* recordFailure(principal, id, row.revision, failure)
+
+      return yield* failure
+    }
+
+    const rotated = refreshed.success
 
     const result = yield* db.transaction((tx) => Effect.gen(function*() {
       const [current] = yield* tx.select().from(connections).where(leased).for("update")
-      if (!current || current.state !== "active" || lease <= (yield* Clock.currentTimeMillis)) {
-        return yield* reject("Conflict")
-      }
+      const now = yield* Clock.currentTimeMillis
+
+      if (!current || current.state !== "active" || lease <= now) return yield* reject("Conflict")
 
       if (!rotated || rotated.scopes && row.scopes.some((scope) => !rotated.scopes?.includes(scope))) {
-        yield* tx.update(connections).set({
-          state: "reauthorize",
-          health: "consent",
-          revision: row.revision + 1,
-          refreshUntil: null
-        })
-          .where(eq(connections.id, id))
+        yield* tx.update(connections).set(connectionPatch(row, { _tag: "Consent" }, now, 1)).where(
+          eq(connections.id, id)
+        )
         yield* publish(tx, { app: "system", name: "connection.health", id })
 
         return null

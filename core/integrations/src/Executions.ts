@@ -12,11 +12,12 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { decision, invocation } from "@envoyos/protocol/Integrations"
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm"
-import { Clock, Effect, Metric, Redacted } from "effect"
+import { Clock, Effect, Metric, Random, Redacted } from "effect"
 
 import { context, fresh, type IntegrationError, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { credential } from "./Connections.ts"
+import { classify, connectionPatch } from "./Failures.ts"
 import { dailyRemaining, permittedInput, project } from "./Policy.ts"
 import { execute, registered, validate } from "./providers/Operations.ts"
 import { LocalTools } from "./providers/workspace/Provider.ts"
@@ -283,24 +284,21 @@ export const invoke = Effect.fn("Integrations.invoke")(
       if (!updated) return yield* reject("Conflict")
 
       const [account] = yield* tx.select().from(connections).where(eq(connections.id, row.connection)).for("update")
-      const count = error ? account.failures + 1 : 0
-      const retry = error?._tag === "ProviderError" && error.reason === "Limited"
-        ? error.retryAfter ?? 60
-        : count >= 3
-        ? 60
-        : 0
-      const revoked = reason === "Unauthorized" || reason === "Reauthorize"
+
+      // Credential reads record their own refresh failures, so only the provider's answer changes health here.
+      const consequence = error === null
+        ? classify(null)
+        : error._tag === "ProviderError"
+        ? classify(error)
+        : null
+      const patch = consequence ? connectionPatch(account, consequence, now, yield* Random.nextBetween(1, 1.25)) : {}
 
       if (account.state === "active" && account.revision === connectionRevision) {
-        yield* tx.update(connections).set({
-          lastUsed: now,
-          failures: count,
-          health: revoked ? "consent" : error ? "degraded" : "healthy",
-          ...(revoked ? { state: "reauthorize", revision: account.revision + 1 } : {}),
-          ...(retry ? { cooldown: now + retry * 1000 } : {})
-        }).where(eq(connections.id, account.id))
+        yield* tx.update(connections).set({ lastUsed: now, ...patch }).where(eq(connections.id, account.id))
 
-        if (revoked) yield* publish(tx, { app: "system", name: "connection.health", id: account.id })
+        if (patch.health !== undefined && patch.health !== account.health) {
+          yield* publish(tx, { app: "system", name: "connection.health", id: account.id })
+        }
       }
 
       yield* publish(tx, {

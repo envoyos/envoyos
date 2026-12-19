@@ -29,7 +29,13 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   const refreshes = new Array<string>()
   const writes = new Array<string>()
   const reports = new Array<string>()
-  const failures = { reportStatus: 200, reducedScope: false, expireRead: false }
+  const failures = {
+    reportStatus: 200,
+    reducedScope: false,
+    expireRead: false,
+    tokenStatus: 200,
+    tokenError: undefined as string | undefined
+  }
 
   const server = createServer((request, response) => {
     const chunks = new Array<Buffer>()
@@ -42,8 +48,8 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
       const token = request.headers.authorization?.slice("Bearer ".length)
       const subject = token && tokens.get(token)
 
-      const reply = (value: unknown, status = 200) => {
-        response.writeHead(status, { "content-type": "application/json" })
+      const reply = (value: unknown, status = 200, headers: Record<string, string> = {}) => {
+        response.writeHead(status, { "content-type": "application/json", ...headers })
         response.end(JSON.stringify(value))
       }
 
@@ -114,6 +120,12 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
 
         if (!account) return reply({}, 400)
 
+        if (refresh && failures.tokenStatus !== 200) {
+          const headers: Record<string, string> = failures.tokenStatus === 429 ? { "retry-after": "120" } : {}
+
+          return reply(failures.tokenError ? { error: failures.tokenError } : {}, failures.tokenStatus, headers)
+        }
+
         if (
           code && (fields.get("redirect_uri") !== callback ||
             sha256Base64Url(fields.get("code_verifier") ?? "") !== challenges.get(code))
@@ -173,6 +185,7 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
           })
         }
         if (path === "/calendar/v3/users/me/calendarList") return reply({ items: [{ id: "primary" }] })
+        if (path === "/calendar/v3/calendars/primary/events/deleted") return reply({}, 404)
 
         if (path === "/calendar/v3/calendars/primary/events") {
           if (request.method === "POST") {
@@ -188,7 +201,11 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
       }
 
       if (token === key) {
-        if (path === "/api/users/@me/") return reply({ uuid: owner.owner, organization: { id: "org" } })
+        if (path === "/api/users/@me/") {
+          if (failures.reportStatus === 401) return reply({}, 401)
+
+          return reply({ uuid: owner.owner, organization: { id: "org" } })
+        }
         if (path === "/api/organizations/org/projects/") return reply({ results: [{ id: 11 }, { id: 22 }] })
 
         if (path === "/api/projects/11/dashboards/" && request.method === "POST") {

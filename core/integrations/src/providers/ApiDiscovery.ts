@@ -9,8 +9,11 @@ import { Effect, Schema } from "effect"
 import { request as http } from "node:http"
 import { request as https } from "node:https"
 
-import { reject } from "../Authority.ts"
+import { IntegrationError, reject } from "../Authority.ts"
+import { retryAfterSeconds, tokenFailure } from "../Failures.ts"
 import { destination } from "./OpenApi.ts"
+
+const tokenError = Schema.fromJsonString(Schema.Struct({ error: Schema.optionalKey(Schema.String) }))
 
 /** @internal */
 export const request = Effect.fnUntraced(
@@ -21,7 +24,10 @@ export const request = Effect.fnUntraced(
 
     const { address, port, local } = yield* destination(url)
 
-    const result = yield* Effect.callback<{ status: number; body: string }, ReturnType<typeof reject>>(
+    const result = yield* Effect.callback<
+      { status: number; body: string; retryAfter: string | undefined },
+      ReturnType<typeof reject>
+    >(
       (resume, signal) => {
         const fail = () => resume(Effect.fail(reject("Unavailable")))
         const req = (local ? http : https)({
@@ -52,7 +58,12 @@ export const request = Effect.fnUntraced(
           })
           res.on(
             "end",
-            () => resume(Effect.succeed({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8") }))
+            () =>
+              resume(Effect.succeed({
+                status: res.statusCode ?? 0,
+                body: Buffer.concat(chunks).toString("utf8"),
+                retryAfter: res.headers["retry-after"]
+              }))
           )
         })
 
@@ -62,11 +73,18 @@ export const request = Effect.fnUntraced(
     )
 
     if (result.status === 404 && !post) return null
+    if ((result.status < 200 || result.status >= 300) && !post) return yield* reject("Unavailable")
     if (result.status < 200 || result.status >= 300) {
-      if (post && result.status >= 400 && result.status < 500 && result.status !== 429) {
-        return yield* reject("Reauthorize")
-      }
-      return yield* reject("Unavailable")
+      const code = yield* Schema.decodeUnknownEffect(tokenError)(result.body).pipe(
+        Effect.map((body) => body.error),
+        Effect.orElseSucceed(() => undefined)
+      )
+      const reason = tokenFailure(result.status, code, "registered")
+
+      return yield* new IntegrationError({
+        reason,
+        ...reason === "Limited" && { retryAfter: retryAfterSeconds(result.retryAfter) }
+      })
     }
 
     return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.JsonObject))(result.body || "{}").pipe(

@@ -331,6 +331,82 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       }).pipe(Effect.provide([services, runtime]))
     }))
 
+  it.effect("keeps a connection through token rate limits and missing records until consent is lost", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, session, services, challenges, failures } = yield* providerReceiver(callback)
+      const get = "google.calendar.events.get"
+
+      yield* Effect.gen(function*() {
+        const request = yield* OAuth.start(owner, session, callback, { label: "Calendar", operations: [list, get] })
+        const consent = new URL(request.url)
+
+        challenges.set("work", consent.searchParams.get("code_challenge") ?? "")
+
+        const account = yield* Connections.connectOAuth(
+          owner,
+          session,
+          callback,
+          consent.searchParams.get("state") ?? "",
+          "work"
+        )
+
+        yield* Connections.discoverTargets(owner, account.id, "calendar")
+
+        const slot = yield* Bindings.assign(owner, {
+          app: "alpha",
+          connection: account.id,
+          slot: "work",
+          environment: "development",
+          target: "primary",
+          kind: "calendar",
+          operations: [list, get]
+        })
+        const current = Connections.list(owner.owner, account.id).pipe(Effect.map((rows) => rows[0]))
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const missing = yield* Executions.invoke(owner, "alpha", {
+            ...invocation(slot, get),
+            input: { id: "deleted" }
+          })
+
+          assert.strictEqual(missing.receipt.reason, "Missing")
+        }
+
+        assert.include(yield* current, { state: "active", health: "healthy", cooldown: null, revision: 1 })
+
+        failures.tokenStatus = 429
+
+        yield* TestClock.adjust("3550 seconds")
+
+        assert.deepStrictEqual((yield* Executions.invoke(owner, "alpha", invocation(slot))).data, {
+          items: [{ id: "work" }]
+        })
+
+        yield* TestClock.adjust("60 seconds")
+
+        const limited = yield* Executions.invoke(owner, "alpha", invocation(slot))
+
+        assert.strictEqual(limited.receipt.reason, "Limited")
+        assert.include(yield* current, {
+          state: "active",
+          health: "degraded",
+          cooldown: (yield* Clock.currentTimeMillis) + 120000,
+          revision: 1
+        })
+
+        failures.tokenStatus = 400
+        failures.tokenError = "invalid_grant"
+
+        yield* TestClock.adjust("121 seconds")
+
+        const revoked = yield* Executions.invoke(owner, "alpha", invocation(slot))
+
+        assert.strictEqual(revoked.receipt.reason, "Reauthorize")
+        assert.include(yield* current, { state: "reauthorize", health: "consent", revision: 2 })
+      }).pipe(Effect.provide([services, runtime]))
+    }))
+
   it.effect("binds imported OpenAPI routes to their reviewed host, input and approval", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     const { owner, services, key, writes } = yield* providerReceiver(callback)
@@ -742,8 +818,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         const { delayed, reply } = yield* pause(report(first))
 
         assert.strictEqual((yield* report(second)).receipt.reason, "Unauthorized")
+        assert.strictEqual((yield* report(second)).receipt.reason, "Unauthorized")
+        assert.strictEqual((yield* Connections.list(owner.owner, account.id))[0].state, "active")
+
+        yield* probe(owner.apps)
+
+        assert.strictEqual((yield* Connections.list(owner.owner, account.id))[0].state, "reauthorize")
         yield* report(first).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
-        assert.deepStrictEqual(reports, ["11", "22", "11", "22"])
+        assert.deepStrictEqual(reports, ["11", "22", "11", "22", "22"])
+
+        failures.reportStatus = 200
 
         const reconnect = Connections.connectToken(owner, {
           origin,
@@ -764,7 +848,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* Fiber.join(stale.delayed).pipe(expectFailure({ _tag: "IntegrationError", reason: "Conflict" }))
         assert.deepStrictEqual((yield* Connections.list(owner.owner, account.id))[0], latest)
 
-        // The first binding failed twice and the second once. Repeats share an item and page the owner once.
+        // Each binding failed twice. Repeats share an item and page the owner once.
         const db = yield* Database
 
         yield* db.insert(passkeyOwner).values({ id: owner.owner }).onConflictDoNothing()
@@ -797,8 +881,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         const repeated = items.find((item) => item.count === 2)!
         const { history } = yield* Inbox.inspect(recipient.id, repeated.id)
 
-        assert.lengthOf(events, 3)
-        assert.sameMembers(items.map((item) => item.count), [1, 2])
+        assert.lengthOf(events, 4)
+        assert.sameMembers(items.map((item) => item.count), [2, 2])
         assert.sameMembers(history.map((row) => row.reason), ["Grouped with an unread alert", "Ready"])
       }).pipe(Effect.provide([services, runtime]))
     }))

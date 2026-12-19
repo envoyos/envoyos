@@ -74,6 +74,20 @@ export const tokenFailure = (
 }
 
 /**
+ * Reads a token endpoint's `Retry-After` delta in seconds. A missing or malformed value waits 60 seconds, the same
+ * default `classify` uses.
+ *
+ * @stability unstable
+ * @category classification
+ * @since 0.0.1
+ */
+export const retryAfterSeconds = (header: string | undefined) => {
+  const seconds = Number(header)
+
+  return header && Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 60
+}
+
+/**
  * The connection columns to write for one consequence. From the third consecutive transient failure the cooldown
  * doubles from 30 seconds up to 15 minutes, stretched by `jitter` (1 to 1.25). Times are Unix milliseconds.
  *

@@ -52,6 +52,18 @@ These controls apply to requests through EnvoyOS. Restrict network egress at the
 
 Owner and app integration routes return HTTP 401 `Unauthorized` only for a missing, expired or revoked session. Console signs out on that response. A grant, policy or kill switch refusal returns HTTP 403 `Forbidden`. A connection that lost consent or scopes returns HTTP 403 `Reauthorize`. Neither ends the session. Reconnect the account and retry.
 
+### Connection health
+
+A provider failure never ends a connection on its own.
+
+- A rate limit marks the connection degraded and pauses calls until the provider's `Retry-After`, from 1 second to 1 hour. Without the header it waits 60 seconds.
+- A server error, timeout or network failure counts as a failure and marks it degraded. From the third failure in a row, calls pause for 30 seconds, then double up to 15 minutes. A success clears the count.
+- A missing record, a refused request or invalid input fails only that call.
+- A 401 counts as a failure and asks the next health check to confirm the credential.
+- A token endpoint that is rate limited or unavailable keeps the current token while it lasts. Refresh starts a minute before expiry.
+
+Only lost consent moves a connection to `reauthorize`: the token endpoint answers `invalid_grant` or `invalid_scope`, a registered OpenAPI client is refused, a refresh drops a granted scope, a health check gets a 401 for a credential that read successfully, or the account's identity changed. A built-in provider that refuses its own client has a server configuration problem, so the connection stays active and the server logs the client ID setting to check. Console shows a degraded connection with its next retry time and a lost one as **Reconnect**.
+
 Use `reconnect` with the connection ID for the same remote identity. Reconnection invalidates prior bindings. A different identity needs a separate connection. Ordinary Google token refresh preserves bindings. Check health with `POST /system/connections/:id/test`. Disconnect at `POST /system/connections/:id/disconnect`. Local access stops first. Check the remote revocation status and revoke API keys at their issuer.
 
 ## Call an operation

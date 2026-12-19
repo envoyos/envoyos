@@ -12,7 +12,8 @@ import { and, eq, gt, lt } from "drizzle-orm"
 import { ByteSize, Clock, Config, Effect, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http"
 
-import { fresh, type Principal, reject } from "../Authority.ts"
+import { fresh, IntegrationError, type Principal, reject } from "../Authority.ts"
+import { retryAfterSeconds, tokenFailure } from "../Failures.ts"
 import { authorizations, connections } from "../Schema.ts"
 import { operations } from "./Operations.ts"
 
@@ -79,6 +80,8 @@ const tokenResponse = Schema.Struct({
   scope: Schema.optionalKey(Schema.String)
 })
 
+const tokenError = Schema.Struct({ error: Schema.optionalKey(Schema.String) })
+
 const post = Effect.fnUntraced(
   function*(provider: Provider, path: "token" | "revoke", fields: Record<string, string>) {
     const endpoint = (yield* endpoints(provider))[path]
@@ -102,7 +105,21 @@ const post = Effect.fnUntraced(
     )
 
     if (response.status < 200 || response.status >= 300) {
-      return yield* reject(response.status >= 500 ? "Unavailable" : "Reauthorize")
+      const code = yield* response.json.pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(tokenError)),
+        Effect.map((body) => body.error),
+        Effect.orElseSucceed(() => undefined)
+      )
+      const reason = tokenFailure(response.status, code, "provider")
+
+      if (code === "invalid_client" || code === "unauthorized_client") {
+        yield* Effect.logError("The provider rejected its OAuth client. Check " + keysFor(provider).id + ".")
+      }
+
+      return yield* new IntegrationError({
+        reason,
+        ...reason === "Limited" && { retryAfter: retryAfterSeconds(response.headers["retry-after"]) }
+      })
     }
     if (path === "revoke") return {}
 

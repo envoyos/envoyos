@@ -83,6 +83,7 @@ const fields = [
   ["modes", "Modes"],
   ["schedule", "Schedule"],
   ["checked", "Checked"],
+  ["cooldown", "Next retry"],
   ["lastUse", "Last used"],
   ["target", "Target"],
   ["id", "ID"]
@@ -120,6 +121,7 @@ export function raw(row: Entry, field: string) {
         : "")
   }
   if (field === "name") return title(row)
+  if (field === "cooldown") return typeof row.cooldown === "number" && row.cooldown > Date.now() ? row.cooldown : ""
   if (field === "id") return keyOf(row)
   const value = row[field]
   return typeof value === "string" || typeof value === "number" ? value : ""

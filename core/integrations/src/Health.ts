@@ -6,12 +6,13 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
-import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { type Principal, reject } from "./Authority.ts"
 import { credential } from "./Connections.ts"
+import { connectionPatch } from "./Failures.ts"
 import { identify } from "./providers/Operations.ts"
 import { connections } from "./Schema.ts"
 
@@ -41,6 +42,9 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
     )
   )
   const checked = yield* Clock.currentTimeMillis
+
+  // Only two answers prove lost consent: a different subject, or a 401 for a credential that read successfully.
+  // Credential failures are never `ProviderError`, so an `Unauthorized` here came from `identify`.
   const revoked = result._tag === "Success" ?
     !(row.provider === "resend" && row.expires !== null) && result.success.subject !== row.subject :
     result.failure._tag === "ProviderError" && result.failure.reason === "Unauthorized"
@@ -56,7 +60,7 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
     const [current] = yield* tx.update(connections).set({
       checked,
       health,
-      ...(revoked ? { state: "reauthorize", revision: row.revision + 1 } : {})
+      ...revoked && connectionPatch(row, { _tag: "Consent" }, checked, 1)
     }).where(and(eq(connections.id, id), eq(connections.revision, row.revision))).returning({
       health: connections.health
     })
@@ -72,7 +76,8 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
 })
 
 /**
- * Reserve periodic checks and expiring imported credentials across scheduler instances.
+ * Reserve periodic checks and expiring imported credentials across scheduler instances. A connection whose `checked`
+ * was cleared, as a 401 does, is checked first.
  *
  * @stability unstable
  * @category operations
@@ -93,7 +98,7 @@ export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<s
           or(isNull(connections.checked), lt(connections.checked, now - 15000))
         )
       )
-    )).limit(concurrency * 2).for("update", { skipLocked: true })
+    )).orderBy(sql`${connections.checked} asc nulls first`).limit(concurrency * 2).for("update", { skipLocked: true })
 
     for (const row of rows) yield* tx.update(connections).set({ checked: now }).where(eq(connections.id, row.id))
 

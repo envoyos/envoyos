@@ -4,7 +4,8 @@
  * @since 0.0.1
  */
 import { type releaseAction, releaseStatus } from "@envoyos/protocol/Installation"
-import { Config, Effect, FileSystem, Option, Schema } from "effect"
+import { Config, Effect, FileSystem, Option, Redacted, Schema } from "effect"
+import { createHmac } from "node:crypto"
 import { join } from "node:path"
 
 /** @internal */
@@ -54,9 +55,16 @@ export const requestInstallationChange = Effect.fnUntraced(function*(payload: ty
   }
 
   const fs = yield* FileSystem.FileSystem
+  const file = yield* Config.NonEmptyString("CONTROL_KEY_FILE")
+  const key = Redacted.make(Buffer.from((yield* fs.readFileString(file)).trim(), "hex"))
+
+  // Other local accounts can write to the control directory. The MAC proves the request came from the server.
+  const body = JSON.stringify(payload)
+  const mac = createHmac("sha256", Redacted.value(key)).update(body).digest("base64url")
+
   // Link a complete file so a simultaneous host read never sees partial JSON or a replaced request.
   const temporary = yield* fs.makeTempFileScoped({ directory, prefix: ".request-" })
-  yield* fs.writeFileString(temporary, JSON.stringify(payload))
+  yield* fs.writeFileString(temporary, JSON.stringify({ payload: body, mac }))
   yield* fs.chmod(temporary, 0o644)
   yield* fs.link(temporary, request).pipe(
     Effect.mapError((error) => error.reason._tag === "AlreadyExists" ? new InstallationConflict() : error)

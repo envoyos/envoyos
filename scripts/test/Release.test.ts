@@ -3,14 +3,15 @@ import { assert, it } from "@effect/vitest"
 import { verify } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Config, Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
+import { Config, ConfigProvider, Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
-import { createHash, generateKeyPairSync } from "node:crypto"
+import { createHash, createHmac, generateKeyPairSync, randomBytes } from "node:crypto"
 import { createServer } from "node:http"
 import process from "node:process"
 
+import { requestInstallationChange } from "../../apps/server/src/modules/workspace/Installation.ts"
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
 import { composeFile } from "../host/AppCompose.ts"
@@ -214,9 +215,11 @@ const serviceFixture = Effect.fnUntraced(function*(failMigration = true) {
     migrations: [...release.migrations, "20261214000000_next:" + digest]
   }, privateKey)
 
-  for (const name of ["state/applications/" + project, "control", "backups", "releases"]) {
+  for (const name of ["state/applications/" + project, "control", "backups", "releases", "secrets"]) {
     yield* fs.makeDirectory(path.join(cwd, name), { recursive: true })
   }
+  const key = randomBytes(32).toString("hex")
+  yield* fs.writeFileString(path.join(cwd, "secrets/control_key"), key)
   yield* fs.writeFileString(path.join(cwd, "publisher.pem"), publicKey)
   yield* fs.writeFileString(
     path.join(cwd, "state/installation.json"),
@@ -252,11 +255,17 @@ const serviceFixture = Effect.fnUntraced(function*(failMigration = true) {
 
     return JSON.parse(yield* status).approval
   })
-  const request = (body: object) => fs.writeFileString(path.join(cwd, "control/request.json"), JSON.stringify(body))
+  const raw = (text: string) => fs.writeFileString(path.join(cwd, "control/request.json"), text)
+  const request = (body: object) => {
+    const payload = JSON.stringify(body)
+    const mac = createHmac("sha256", Buffer.from(key, "hex")).update(payload).digest("base64url")
+
+    return raw(JSON.stringify({ payload, mac }))
+  }
   const replace = (version: string) => {
     next = encodeRelease({ ...local, version, revision: "b".repeat(40) }, privateKey)
   }
-  return { fs, path, cwd, cli, run: cli("service", "--once"), calls, status, checked, review, request, replace }
+  return { fs, path, cwd, cli, run: cli("service", "--once"), calls, status, checked, review, request, raw, replace }
 })
 
 it.effect("requires an installation-aware agent before requesting an enrollment secret", () =>
@@ -374,6 +383,36 @@ it.effect("rejects a replaced immediate release and rolls back a reviewed compat
     assert.strictEqual(JSON.parse(yield* status).version, "1.0.0")
     assert.strictEqual(JSON.parse(yield* state).current.volume, volume)
     assert.strictEqual((yield* fs.readFileString(calls)).match(/-T migrate/g)?.length, 1)
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("removes control requests without a valid MAC and applies one the server signed", () =>
+  Effect.gen(function*() {
+    const { fs, path, cwd, run, calls, status, review, raw } = yield* serviceFixture(false)
+    const approval = yield* review
+    const payload = JSON.stringify({ action: "apply", version: "1.1.0", approval })
+    const migrated = Effect.gen(function*() {
+      if (!(yield* fs.exists(calls))) return false
+
+      return (yield* fs.readFileString(calls)).includes("-T migrate")
+    })
+
+    for (const forged of [payload, JSON.stringify({ payload, mac: "A".repeat(43) })]) {
+      yield* raw(forged)
+      assert.strictEqual(yield* run, 0)
+      assert.isFalse(yield* fs.exists(path.join(cwd, "control/request.json")))
+      assert.isFalse(yield* migrated)
+    }
+
+    const server = ConfigProvider.fromUnknown({
+      OS_CONTROL_DIR: path.join(cwd, "control"),
+      CONTROL_KEY_FILE: path.join(cwd, "secrets/control_key")
+    })
+    yield* requestInstallationChange({ action: "apply", version: "1.1.0", approval }).pipe(
+      Effect.provide(ConfigProvider.layer(server))
+    )
+    assert.strictEqual(yield* run, 0)
+    assert.strictEqual(JSON.parse(yield* status).version, "1.1.0")
+    assert.isTrue(yield* migrated)
   }).pipe(Effect.provide(NodeServices.layer)))
 
 it.effect("restarts the committed release after a killed migration without replaying the Console request", () =>

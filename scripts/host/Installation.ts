@@ -98,8 +98,9 @@ export const initialize = Effect.fnUntraced(
     yield* fs.chmod(".", 0o700)
     yield* fs.makeDirectory("secrets", { mode: 0o700 })
     yield* fs.makeDirectory("control")
-    // Only this directory is shared with the non-root server. Its contents never authorize host commands.
-    yield* fs.chmod("control", 0o733)
+    // Only this directory is shared with the non-root server. The sticky bit stops other accounts from removing or
+    // replacing its files, and only requests carrying the control_key MAC authorize host commands.
+    yield* fs.chmod("control", 0o1733)
     yield* fs.makeDirectory("releases")
     yield* fs.makeDirectory("backups", { mode: 0o700 })
     for (const name of ["postgres", "runtime", "engine", "migrator", "valkey", "backup"]) {
@@ -108,6 +109,7 @@ export const initialize = Effect.fnUntraced(
       yield* fs.chmod(file, 0o444)
     }
     yield* writeText("secrets/archive_key", secretHex(), 0o444)
+    yield* writeText("secrets/control_key", secretHex(), 0o444)
     yield* write("secrets/vault", { current: "v1", keys: { v1: secretHex() } })
     yield* fs.chmod("secrets/vault", 0o444)
     yield* fs.makeDirectory("env", { mode: 0o700 })

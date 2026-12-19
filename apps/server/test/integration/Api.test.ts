@@ -114,7 +114,11 @@ it.effect("queues one reviewed release and refuses stale or competing installati
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const directory = yield* fs.makeTempDirectoryScoped()
-    const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_CONTROL_DIR: directory }))
+    const key = (yield* fs.makeTempDirectoryScoped()) + "/control_key"
+    yield* fs.writeFileString(key, "c".repeat(64))
+    const environment = ConfigProvider.layer(
+      ConfigProvider.fromUnknown({ OS_CONTROL_DIR: directory, CONTROL_KEY_FILE: key })
+    )
     const approval = "a".repeat(64)
     const request = (version: string, digest = approval) =>
       requestInstallationChange({ action: "apply", version, approval: digest }).pipe(Effect.provide(environment))
@@ -146,7 +150,7 @@ it.effect("queues one reviewed release and refuses stale or competing installati
 
     assert.strictEqual(simultaneous.filter((exit) => exit._tag === "Success").length, 1)
     assert.isTrue((yield* status)?.pending)
-    assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(directory + "/request.json")), {
+    assert.deepStrictEqual(JSON.parse(JSON.parse(yield* fs.readFileString(directory + "/request.json")).payload), {
       action: "apply",
       version: "0.2.0",
       approval

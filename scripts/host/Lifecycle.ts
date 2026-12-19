@@ -359,11 +359,14 @@ export const tick = Effect.gen(function*() {
   if (yield* resumeCore(host)) return
 
   if (yield* fs.exists(requestFile)) {
-    const { raw, inode } = yield* readRequest.pipe(
+    const request = yield* readRequest.pipe(
       Effect.tapError(() => fs.remove(requestFile, { force: true }))
     )
+    if (!request) return
 
-    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(releaseAction))(raw).pipe(
+    const { payload, inode } = request
+
+    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(releaseAction))(payload).pipe(
       Effect.flatMap((request) => operate(host, request, inode)),
       Effect.tapError(() => publish("Request failed. Check the host logs.")),
       Effect.ensuring(removeRequest(inode).pipe(Effect.orDie))

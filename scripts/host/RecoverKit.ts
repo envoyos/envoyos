@@ -3,11 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { secretHex } from "@envoyos/crypto/Random"
 import { Console, Effect, FileSystem, Path, Redacted, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { decodeRelease } from "../distribution/Manifest.ts"
 import { docker } from "./AppOperator.ts"
-import { download, installation, write } from "./Installation.ts"
+import { download, installation, write, writeText } from "./Installation.ts"
 import { enrollRecovery, freshVolume, recoverArchive } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
 
@@ -175,7 +176,9 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
     yield* fs.makeDirectory("backups", { mode: 0o700 })
     yield* fs.makeDirectory("releases")
     yield* fs.makeDirectory("control")
-    yield* fs.chmod("control", 0o733)
+    yield* fs.chmod("control", 0o1733)
+    // A new key only invalidates a request that was in flight on the lost host.
+    if (!(yield* fs.exists("secrets/control_key"))) yield* writeText("secrets/control_key", secretHex(), 0o444)
     const current = { ...host.state.current, volume: freshVolume(host) }
     const db = yield* runtime(host, current)
     yield* db.compose("config", "--quiet")

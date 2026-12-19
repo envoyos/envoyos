@@ -5,7 +5,8 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { releaseSchedule, releaseStatus } from "@envoyos/protocol/Installation"
-import { Clock, Console, Effect, FileSystem, Schema } from "effect"
+import { Clock, Console, Effect, FileSystem, Option, Schema } from "effect"
+import { createHmac, timingSafeEqual } from "node:crypto"
 import { constants, open } from "node:fs/promises"
 
 import { compareVersions, type Release } from "../distribution/Manifest.ts"
@@ -103,9 +104,8 @@ export const publish = Effect.fnUntraced(function*(message: string, running = fa
 export const requestFile = "control/request.json"
 
 // Keep the queue occupied until completion and inspect the same inode we read.
-/** @internal */
 // oxlint-disable-next-line envoyos/no-async-function -- adapts node:fs/promises, since FileSystem cannot open with O_NOFOLLOW
-export const readRequest = Effect.tryPromise(async () => {
+const readFile = Effect.tryPromise(async () => {
   const fd = await open(requestFile, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const info = await fd.stat({ bigint: true })
@@ -117,6 +117,32 @@ export const readRequest = Effect.tryPromise(async () => {
   } finally {
     await fd.close()
   }
+})
+
+const envelope = Schema.fromJsonString(Schema.Struct({ payload: Schema.String, mac: Schema.String }))
+
+/**
+ * Read the pending request and return its payload only when its MAC proves the server wrote it. Any local account
+ * can create files in `control/`, so a request without a valid MAC is removed and triggers nothing.
+ * @internal
+ */
+export const readRequest = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const { raw, inode } = yield* readFile
+  const key = Buffer.from((yield* fs.readFileString("secrets/control_key")).trim(), "hex")
+  const body = Schema.decodeUnknownOption(envelope)(raw)
+
+  if (Option.isSome(body)) {
+    const expected = createHmac("sha256", key).update(body.value.payload).digest()
+    const mac = Buffer.from(body.value.mac, "base64url")
+
+    if (mac.length === expected.length && timingSafeEqual(mac, expected)) return { payload: body.value.payload, inode }
+  }
+
+  yield* removeRequest(inode)
+  yield* Console.error("Removed a control request that failed authentication.")
+
+  return null
 })
 
 const journal = "state/core-transition.json"

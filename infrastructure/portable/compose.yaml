@@ -81,6 +81,7 @@ services:
       ENGINE_PASSWORD_FILE: /run/secrets/engine_password
       VAULT_FILE: /run/secrets/vault
       ARCHIVE_KEY_FILE: /run/secrets/archive_key
+      CONTROL_KEY_FILE: /run/secrets/control_key
       OS_CONTROL_DIR: /run/control
       BACKUP_REPORTS: core
       OS_AGENT_DIR: /exchange
@@ -104,7 +105,7 @@ services:
         target: /run/control
         bind:
           create_host_path: false
-    secrets: [runtime_password, engine_password, vault, archive_key]
+    secrets: [runtime_password, engine_password, vault, archive_key, control_key]
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
@@ -244,6 +245,8 @@ secrets:
     file: ./secrets/engine_password
   archive_key:
     file: ./secrets/archive_key
+  control_key:
+    file: ./secrets/control_key
   vault:
     file: ./secrets/vault
 

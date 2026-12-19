@@ -59,18 +59,21 @@ export function documentFor(source: string, installation: Branding, id: string) 
   const app = installation.apps[id]!
   const original = (property: string) =>
     source.match(new RegExp("<meta (?:name|property)=\"" + property + "\" content=\"([^\"]*)\""))?.[1]
-  const title = app.seoTitle ?? source.match(/<title>([^<]*)<\/title>/)?.[1] ?? app.name
+  // A title read from the source is already HTML text. Escaping it again would show entities such as `&amp;`.
+  const sourceTitle = source.match(/<title>([^<]*)<\/title>/)?.[1]
+  const title = app.seoTitle !== undefined ? escape(app.seoTitle) : sourceTitle ?? escape(app.name)
   const description = app.seoDescription ?? app.description ?? original("description") ?? ""
   const image = new URL(app.seoImage ?? app.icon ?? original("og:image") ?? "/assets/icon-512.png", app.origin).href
+  // Values are attribute-safe markup.
   const metadata: Record<string, string> = {
-    "og:title": title,
-    "og:description": description,
-    description,
-    "og:site_name": app.name,
-    "og:image": image,
-    "og:image:alt": app.seoImageAlt ?? app.name,
-    "twitter:image": image,
-    "theme-color": app.themeColor ?? "#101012"
+    "og:title": title.replaceAll("\"", "&quot;"),
+    "og:description": escape(description),
+    description: escape(description),
+    "og:site_name": escape(app.name),
+    "og:image": escape(image),
+    "og:image:alt": escape(app.seoImageAlt ?? app.name),
+    "twitter:image": escape(image),
+    "theme-color": escape(app.themeColor ?? "#101012")
   }
   const structured = {
     "@context": "https://schema.org",
@@ -130,12 +133,12 @@ export function documentFor(source: string, installation: Branding, id: string) 
       /<html lang="[^"]*"/,
       () => "<html lang=\"" + escape(installation.locale) + "\" data-default-theme=\"" + installation.theme + "\""
     )
-    .replace(/<title>[^<]*<\/title>/, () => "<title>" + escape(title) + "</title>")
+    .replace(/<title>[^<]*<\/title>/, () => "<title>" + title + "</title>")
     .replace(
       /<meta (name|property)="([^"]+)" content="[^"]*"[^>]*>/g,
       (tag, attr: string, key: string) =>
         Object.hasOwn(metadata, key)
-          ? "<meta " + attr + "=\"" + key + "\" content=\"" + escape(metadata[key]!) + "\">"
+          ? "<meta " + attr + "=\"" + key + "\" content=\"" + metadata[key] + "\">"
           : tag
     )
     .replace(

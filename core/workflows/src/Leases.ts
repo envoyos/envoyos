@@ -381,7 +381,7 @@ export const recoverInstalled = Effect.fn("Workers.recover")(function*() {
       .limit(100).for("update", { of: runs, skipLocked: true })
 
     for (const { row, revision, restoreGeneration, release } of rows) {
-      const job = release?.manifest.jobs?.find((item) => item.name === row.job)
+      const job = release?.manifest.jobs?.find((item) => item.name === row.job && item.version === row.version)
       const revoked = revision !== row.installationRevision || restoreGeneration !== row.restoreGeneration
       yield* finish(
         tx,

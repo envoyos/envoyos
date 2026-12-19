@@ -156,6 +156,7 @@ const finish = Effect.fnUntraced(
     const overdue = now >= run.deadline
     yield* tx.update(attempts).set({
       finished: now,
+      lease: null,
       outcome: cancelled ? "cancelled" : overdue ? "timed_out" : outcome
     }).where(match(run))
 

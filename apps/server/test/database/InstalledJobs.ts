@@ -354,6 +354,22 @@ const exercise = Effect.fnUntraced(function*(account: string) {
   const [{ release }] = yield* db.select({ release: installations.release }).from(installations).where(
     eq(installations.id, app)
   )
+
+  // A release that adds a stricter version keeps the older one for runs already in flight. Each run keeps its own
+  // version's retry budget when its lease expires.
+  const older = yield* submit(app, account, { ...request, key: randomUUID() })
+  assert.containsSubset(yield* claim, { id: older.id, version: 1 })
+  yield* db.update(installations).set({
+    release: {
+      ...release,
+      manifest: { ...release.manifest, jobs: [{ ...contract, version: 2, attempts: 1 }, ...release.manifest.jobs!] }
+    }
+  }).where(eq(installations.id, app))
+  yield* TestClock.adjust("46 seconds")
+  yield* recoverInstalled()
+  assert.containsSubset(yield* inspect(app, account, older.id), { status: "retrying", failure: "LeaseExpired" })
+  yield* db.update(installations).set({ release }).where(eq(installations.id, app))
+  yield* cancel(app, account, older.id)
   const periodic = make({
     name: "document.tick",
     version: 1,

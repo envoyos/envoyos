@@ -433,7 +433,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       }).pipe(Effect.provide([services, runtime]))
     }))
 
-  it.effect("rotates an Anthropic key by reconnecting the same connection", () =>
+  it.effect("rotates an Anthropic key by reconnecting and lets a long Claude reply run", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       const { owner, services } = yield* providerReceiver(callback)
@@ -454,6 +454,48 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual(rotated.id, first.id)
         assert.include(rotated, { state: "active", revision: 2 })
         assert.notStrictEqual(rotated.subject, first.subject)
+
+        yield* Connections.discoverTargets(owner, first.id, "model")
+
+        const slot = yield* Bindings.assign(owner, {
+          app: "alpha",
+          connection: first.id,
+          slot: "claude",
+          environment: "development",
+          target: "model-id",
+          kind: "model",
+          operations: ["anthropic.messages.create"]
+        })
+        const db = yield* Database
+        const now = yield* Clock.currentTimeMillis
+        const [running] = yield* db.insert(executions).values({
+          owner: owner.owner,
+          app: "alpha",
+          binding: slot.id,
+          revision: slot.revision,
+          connection: first.id,
+          target: "model-id",
+          operation: "anthropic.messages.create",
+          key: randomUUID(),
+          digest: randomUUID(),
+          state: "running",
+          source: "app",
+          started: now,
+          updated: now,
+          trace: randomUUID(),
+          attempts: 1
+        }).returning()
+        const state = db.select({ state: executions.state }).from(executions).where(eq(executions.id, running.id))
+
+        yield* TestClock.adjust("5 minutes")
+        yield* Executions.sweep
+
+        assert.deepStrictEqual(yield* state, [{ state: "running" }])
+
+        yield* TestClock.adjust("6 minutes")
+        yield* Executions.sweep
+
+        assert.deepStrictEqual(yield* state, [{ state: "unknown" }])
       }).pipe(Effect.provide([services, runtime]))
     }))
 

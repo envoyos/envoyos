@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Config, Effect, Option, Redacted, Schema, Stream } from "effect"
+import { Config, type Duration, Effect, Option, Redacted, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { type Credential, type Operation, ProviderError, type Request } from "./Contract.ts"
@@ -62,7 +62,8 @@ const base = Effect.fnUntraced(function*(provider: Operation["provider"], origin
 }, Effect.catchTag("ConfigError", () => Effect.fail(new ProviderError({ reason: "Denied" }))))
 
 /**
- * Sends one request without following redirects or propagating private URL parameters to traces.
+ * Sends one request without following redirects or propagating private URL parameters to traces. A request that
+ * outlives `timeout` fails `Unknown` for a write and `Temporary` for a read.
  *
  * @stability unstable
  * @category operations
@@ -73,7 +74,8 @@ export const send = Effect.fn("Provider.send")(function*(
   credential: Credential,
   host: string,
   request: Request,
-  write = false
+  write = false,
+  timeout: Duration.Input = "12 seconds"
 ) {
   yield* Effect.annotateCurrentSpan("provider", provider)
 
@@ -190,7 +192,7 @@ export const send = Effect.fn("Provider.send")(function*(
     Effect.provideService(HttpClient.TracerPropagationEnabled, false),
     Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
     Effect.provide(FetchHttpClient.layer),
-    Effect.timeout("12 seconds"),
+    Effect.timeout(timeout),
     Effect.mapError((error) => error instanceof ProviderError ? error : new ProviderError({ reason: failureReason }))
   )
 })

@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { tokenProvider } from "@envoyos/protocol/Integrations"
-import { type Redacted, Schema } from "effect"
+import { type Duration, type Redacted, Schema } from "effect"
 
 /**
  * Safe failure categories for retries and reconciliation. Retry delays use seconds.
@@ -73,6 +73,8 @@ export interface Operation {
   readonly output: Schema.Codec<Schema.JsonObject>
   readonly paged: boolean
   readonly host: string
+  /** How long the provider may take to answer. Defaults to 12 seconds. */
+  readonly timeout?: Duration.Input
   readonly request: (target: string, input: Schema.JsonObject) => Request
 }
 

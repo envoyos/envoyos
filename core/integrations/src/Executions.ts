@@ -12,7 +12,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { decision, invocation } from "@envoyos/protocol/Integrations"
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm"
-import { Clock, Effect, Metric, Random, Redacted } from "effect"
+import { Clock, Duration, Effect, Metric, Random, Redacted } from "effect"
 
 import { context, fresh, type IntegrationError, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
@@ -406,7 +406,8 @@ export const history = Effect.fn("Integrations.history")(function*(owner: string
 })
 
 /**
- * Never repeat a write after an interrupted process unless the owner reconciles its outcome.
+ * Never repeat a write after an interrupted process unless the owner reconciles its outcome. A running receipt counts as
+ * interrupted after 2 minutes, or 30 seconds past its operation's timeout when that is longer.
  *
  * @stability unstable
  * @category operations
@@ -436,7 +437,13 @@ export const sweep = Effect.gen(function*() {
   ).limit(50)
 
   for (const row of rows) {
-    const state = registered.get(row.operation)?.risk === "read" ? "failed" : "unknown"
+    const operation = registered.get(row.operation)
+    const interrupted = Math.max(120000, Duration.toMillis(operation?.timeout ?? 0) + 30000)
+
+    // A long provider call is still running until its own timeout has passed.
+    if (row.updated > now - interrupted) continue
+
+    const state = operation?.risk === "read" ? "failed" : "unknown"
 
     yield* db.update(executions).set({ state, reason: "Interrupted", updated: now }).where(and(
       eq(executions.id, row.id),

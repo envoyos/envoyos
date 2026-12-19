@@ -31,7 +31,7 @@ Use a [developer API key](https://platform.claude.com/docs/en/manage-claude/api-
 
 - `anthropic.models.get` reads the [model's capabilities](https://platform.claude.com/docs/en/api/models/retrieve).
 - `anthropic.messages.countTokens` [estimates input tokens](https://platform.claude.com/docs/en/api/messages/count_tokens). This read sends the conversation to Anthropic. Grant it only to apps allowed to share that text.
-- `anthropic.messages.create` generates a [paid reply](https://platform.claude.com/docs/en/api/messages/create) after approval. Set `maxTokens` from 1 through 8192. The model can impose a lower limit.
+- `anthropic.messages.create` generates a [paid reply](https://platform.claude.com/docs/en/api/messages/create) after approval. Set `maxTokens` from 1 through 8192. The model can impose a lower limit. A reply may take up to 10 minutes. Other provider calls time out after 12 seconds.
 
 Both message operations take text turns and an optional system prompt. Leave out `maxTokens` when counting tokens.
 

@@ -1,8 +1,9 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { discover, execute, identify, registered, validate } from "@envoyos/integrations/providers/Operations"
-import { ConfigProvider, Effect, Layer, Redacted } from "effect"
+import { ConfigProvider, Deferred, Effect, Fiber, Layer, Redacted } from "effect"
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+import { TestClock } from "effect/testing"
 import { createServer } from "node:http"
 
 const domainId = "491a46fe-ef04-4d06-b5c3-c5c7b9b67c7a"
@@ -10,6 +11,9 @@ const domainId = "491a46fe-ef04-4d06-b5c3-c5c7b9b67c7a"
 const mail = { origin: "https://api.resend.com", token: Redacted.make("mail-only") }
 
 const claude = { origin: "https://api.anthropic.com", token: Redacted.make("model-only") }
+
+// A held reply lets a test move the clock while the provider is still answering.
+let hold: { readonly received: Deferred.Deferred<void>; readonly release: Deferred.Deferred<void> } | undefined
 
 const receiver = HttpRouter.serve(
   HttpRouter.add(
@@ -44,6 +48,11 @@ const receiver = HttpRouter.serve(
         }
 
         if (pathname === "/v1/messages" && request.method === "POST") {
+          if (hold) {
+            yield* Deferred.succeed(hold.received, undefined)
+            yield* Deferred.await(hold.release)
+          }
+
           return reply({
             id: "message-id",
             usage: { input_tokens: 8, output_tokens: 5 },
@@ -119,5 +128,29 @@ layer(receiver)("Email and model bindings", (it) => {
         usage: { input_tokens: 8, output_tokens: 5 },
         received: { model: "model-id", max_tokens: 20, messages: input.messages }
       })
+    }))
+
+  it.effect("waits for a long Claude reply instead of timing out the paid request", () =>
+    Effect.gen(function*() {
+      const services = yield* environment
+      const operation = registered.get("anthropic.messages.create")!
+      const input = { messages: [{ role: "user", content: "Write a long answer" }], maxTokens: 8192 }
+      const held = { received: yield* Deferred.make<void>(), release: yield* Deferred.make<void>() }
+
+      hold = held
+
+      const reply = yield* Effect.forkChild(
+        execute(operation, { ...claude, target: "model-id", input }).pipe(Effect.provide(services))
+      )
+
+      yield* Deferred.await(held.received)
+      yield* TestClock.adjust("90 seconds")
+      yield* Deferred.succeed(held.release, undefined)
+
+      const result = yield* Fiber.join(reply)
+
+      hold = undefined
+
+      assert.include(result.data, { id: "message-id" })
     }))
 })

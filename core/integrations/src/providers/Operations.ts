@@ -120,7 +120,8 @@ export const execute = Effect.fn("Provider.execute")(
       choice,
       operation.host,
       { ...request, ...query && { query } },
-      operation.risk !== "read"
+      operation.risk !== "read",
+      operation.timeout
     )
 
     const next = operation.paged ? yield* nextPage(operation.provider, response, cursor) : null

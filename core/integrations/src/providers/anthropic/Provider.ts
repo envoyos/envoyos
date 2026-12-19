@@ -137,6 +137,8 @@ export const operations: ReadonlyArray<Operation> = [
     name: "anthropic.messages.create",
     description: "Generate a paid Claude reply with an explicit output token limit.",
     risk: "write",
+    // A reply of thousands of tokens takes minutes. Timing out would leave a billed call unknown.
+    timeout: "10 minutes",
     input: Schema.Struct({
       ...conversation,
       maxTokens: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8192 }))

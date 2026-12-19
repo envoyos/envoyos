@@ -26,7 +26,6 @@ export const scenarios = {
   passkeys: "Manage access",
   pairing: "Pair device",
   codes: "Recovery codes",
-  revoke: "Revoke access",
   denied: "Verification failed",
   signed: "Signed in"
 } as const
@@ -95,10 +94,6 @@ function bindExample(root: HTMLElement, state: string) {
     const examples = Array.from({ length: 8 }, (_, i) => `preview-0${i + 1}-abcdefghijklmnopqrstuvwxyz-ABCDEF`)
     renderRecoveryCodes(target("codes"), examples)
   }
-  if (state === "revoke") {
-    visible("review")
-    target("target").textContent = "Read-only access for Studio laptop"
-  }
   if (state === "denied") {
     status.dataset.error = "true"
     status.textContent = "Unable to verify access. Check your credentials and try again."
@@ -123,8 +118,6 @@ function bindExample(root: HTMLElement, state: string) {
     approve: "signed",
     "cancel-review": "auth",
     "check-proof": "invite",
-    revoke: "auth",
-    "cancel-revoke": "auth",
     add: "signed"
   }
 

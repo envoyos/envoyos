@@ -48,7 +48,7 @@ export function PasswordFields({ create = false }: { create?: boolean }) {
 /** @internal */
 export function PasswordForm({ action, onSubmit }: {
   onSubmit: NonNullable<FormProps["onSubmit"]>
-  action: "login" | "verify-review" | "verify-pairing" | "verify-owner" | "recover" | "change"
+  action: "login" | "verify-pairing" | "verify-owner" | "recover" | "change"
 }) {
   const create = action === "change" || action === "recover"
   const label = action === "login" ?

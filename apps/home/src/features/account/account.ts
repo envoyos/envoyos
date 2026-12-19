@@ -171,7 +171,7 @@ export function bindAccount(
     if (result.codes) {
       renderRecoveryCodes(codes, result.codes)
       backup.hidden = false
-    } else if (mode !== "guest" && source !== "verify-review") {
+    } else if (mode !== "guest") {
       resume()
     }
   })
@@ -351,7 +351,7 @@ export function bindAccount(
       return
     }
 
-    const button = event.target.closest<HTMLButtonElement>(":is(#review, #passkeys) button[data-mode]")
+    const button = event.target.closest<HTMLButtonElement>("#passkeys button[data-mode]")
     if (!button || button.form || button.disabled) return
     const mode = button.dataset.mode
     if (!passkeys && mode === "guest") {
@@ -367,36 +367,7 @@ export function bindAccount(
     () => run(access("login", "verify-pairing"), "Verify with an owner passkey to pair this device.")
   )
 
-  if (link) {
-    bindInvitation(root, link, events.signal, run, () => setPage("invite"))
-    return controls
-  }
-
-  const review = new URLSearchParams(location.search)
-  const target = review.get("id")
-  const operation = review.get("revoke")
-  const revision = Number(review.get("revision"))
-
-  if (
-    target && Schema.is(Schema.String.check(Schema.isUUID()))(target) && operation &&
-    ["revoke", "cancel", "share-revoke", "binding-revoke"].includes(operation)
-  ) {
-    const section = root.querySelector<HTMLElement>("#review")!
-
-    section.hidden = false
-    root.querySelector<HTMLElement>("#target")!.textContent = operation + " (" + target + ")"
-    click(root.querySelector<HTMLButtonElement>("#cancel-revoke")!, () => location.replace("/auth"))
-    click(root.querySelector<HTMLButtonElement>("#revoke")!, () =>
-      run(
-        Effect.gen(function*() {
-          yield* post(operation, operation === "binding-revoke" ? { id: target, revision } : { id: target })
-
-          section.hidden = true
-          status.textContent = "Access revoked."
-        }),
-        "Could not revoke access. Verify your identity and check that the access is still active."
-      ))
-  }
+  if (link) bindInvitation(root, link, events.signal, run, () => setPage("invite"))
 
   return controls
 }

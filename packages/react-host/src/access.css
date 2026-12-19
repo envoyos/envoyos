@@ -69,8 +69,7 @@
       @apply pb-5 border-b border-hairline mb-2;
     }
     &:has(#account[hidden]):has(.access-options[aria-expanded="false"]):not(:has(.access-option[data-open])) .access-option,
-    &:has(.access-option[data-open]) .access-option:not([data-open]),
-    &:has(#review:not([hidden])) .access-options {
+    &:has(.access-option[data-open]) .access-option:not([data-open]) {
       @apply hidden!;
     }
     & #login {
@@ -81,8 +80,7 @@
     }
     &:has(#account:not([hidden])) #welcome,
     &:not(:has(#account:not([hidden]), #passkeys-options[data-open])) #logout,
-    &:has(:is(#backup, #invitation-proof):not([hidden])) :is(#passkeys, #pairing-options, #logout),
-    &:has(#review:not([hidden])) :is(.access-option, #account, #logout, #welcome h1, #welcome p, #welcome svg) {
+    &:has(:is(#backup, #invitation-proof):not([hidden])) :is(#passkeys, #pairing-options, #logout) {
       @apply hidden!;
     }
     &:has(.access-option[data-open]) :is(#welcome, #account) {

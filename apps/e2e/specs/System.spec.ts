@@ -57,7 +57,7 @@ test("signed-out Home restores browser preferences and opens apps from the dock"
   await expect(page.locator("[data-scene='Dusk'] img")).toBeVisible()
 })
 
-test("Home preserves codes across failed requests and offers passkey verification before revoking", async ({ page }) => {
+test("Home preserves codes across failed requests and ignores revoke links", async ({ page }) => {
   await page.route("**/public/owner.json", (route) => route.fulfill({
     json: { setup: "complete", name: null, image: null }
   }))
@@ -102,7 +102,9 @@ test("Home preserves codes across failed requests and offers passkey verificatio
   await expect(invitation).toHaveValue("")
   await expect(recovery).toHaveValue("")
   await page.goto(home + "/auth?revoke=revoke&id=79efb8ed-cb82-4ff8-b58e-4d74106d3d4d")
-  await expect(page.locator("#verify-review")).toBeVisible()
+  await expect(page.locator("#passkeys")).toBeVisible()
+  await expect(page.locator("#review")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Revoke access" })).toHaveCount(0)
   await expect(page.locator("#status")).toBeEmpty()
 })
 

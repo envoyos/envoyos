@@ -189,19 +189,6 @@
     @apply text-center text-base tracking-[0.32em];
   }
 
-  & #review > svg {
-    @apply text-danger-fg;
-  }
-
-  & #target {
-    @apply rounded-lg bg-field px-3 py-2.5 text-fg;
-  }
-
-  & .access-panel:has(#review:not([hidden])) #passkeys,
-  & .access-panel:has(:is(#backup, #invitation-proof):not([hidden])) #review {
-    @apply hidden;
-  }
-
   & #status:not(:empty) {
     @apply mt-4 p-2.5 rounded-lg text-xs text-fg-muted bg-field;
   }

@@ -7,17 +7,7 @@ import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { Button } from "@envoyos/ui/button"
 import { Form, type FormProps } from "@envoyos/ui/form"
-import {
-  Fingerprint,
-  KeyRound,
-  Laptop,
-  LogOut,
-  Mail,
-  PlusIcon,
-  ShieldCheck,
-  ShieldOff,
-  Ticket
-} from "@envoyos/ui/icons"
+import { Fingerprint, KeyRound, Laptop, LogOut, Mail, PlusIcon, ShieldCheck, Ticket } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Label } from "@envoyos/ui/label"
 import { useState } from "react"
@@ -125,20 +115,6 @@ export function AccountScreen({ owner, setup, options, onSubmit, onReplaceCodes 
           <Input id="proof" placeholder="00000000" autoComplete="one-time-code" inputMode="numeric" maxLength={8} />
         </Label>
         <Button variant="primary" id="check-proof">Verify code</Button>
-      </section>
-      <section id="review" hidden>
-        <ShieldOff />
-        <h1>Revoke access?</h1>
-        <p>Confirm the access you want to remove.</p>
-        <p id="target"></p>
-        <PasswordForm onSubmit={onSubmit} action="verify-review" />
-        <Button id="verify-review" variant="secondary" data-mode="login">
-          <Fingerprint />Verify with passkey
-        </Button>
-        <div className="grid grid-cols-2 gap-2 mt-2">
-          <Button id="cancel-revoke" variant="secondary">Cancel</Button>
-          <Button id="revoke" variant="danger">Revoke access</Button>
-        </div>
       </section>
       <div id="passkeys" className="panel-surface">
         <div id="welcome">

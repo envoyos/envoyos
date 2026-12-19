@@ -1,27 +1,6 @@
-import { Breakdown } from "../../../components/Breakdown.tsx"
-import { ResourceList } from "../../../components/ResourceList.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
+import { IncidentList } from "../components/IncidentList.tsx"
 
-/**
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
+/** @stability unstable */
 export function IncidentsScreen() {
-  const { rows } = useScreen()
-  const resolved = rows.filter((row) => row.resolved).length
-  const acknowledged = rows.filter((row) => !row.resolved && row.acknowledged).length
-
-  return (
-    <ResourceList>
-      <Breakdown
-        label="Incident response"
-        groups={[
-          ["Open", rows.length - resolved - acknowledged],
-          ["Acknowledged", acknowledged],
-          ["Resolved", resolved]
-        ]}
-      />
-    </ResourceList>
-  )
+  return <IncidentList />
 }

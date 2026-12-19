@@ -61,6 +61,18 @@ test("a keyboard-selected log interval opens its trace on a narrow screen", asyn
   await expect(histogram.getByRole("button", { name: "Clear range" })).toBeVisible()
   expect(await results.locator("[data-record]").count()).toBeLessThan(count)
 
-  await results.getByRole("link", { name: /^[a-f0-9]{32}$/ }).first().click()
+  await results.getByRole("link", { name: "Open trace" }).first().click()
   await expect(page.getByRole("complementary", { name: "Span inspector" })).toBeVisible()
+})
+
+test("incident history keeps silenced and resolved incidents out of active alerts", async ({ page, baseURL }) => {
+  await page.goto((baseURL ?? consoleOrigin) + "/incidents?preview=workspace")
+  const status = page.getByRole("group", { name: "Response status" })
+  await status.getByRole("button", { name: /Silenced/ }).click()
+  await expect(page.getByRole("heading", { name: "Backups are running late" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Account sync failed" })).toHaveCount(0)
+  await page.getByRole("link", { name: "View active alerts" }).click()
+  await expect(page.locator("[data-record]")).toHaveCount(1)
+  await page.getByRole("link", { name: /Account sync failed/ }).click()
+  await expect(page.getByRole("button", { name: "Acknowledge", exact: true }).first()).toBeVisible()
 })

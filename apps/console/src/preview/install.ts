@@ -61,8 +61,7 @@ export function preview(scenario: string) {
           if (view.page !== "metrics") return items
 
           const traces = records({ ...view, page: "traces" })
-          const period = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[view.since] * minute
-          const logs = records({ ...view, page: "logs" }).filter((row) => Number(row.at) >= now - period)
+          const logs = records({ ...view, page: "logs" })
           if (view.app) return metricCharts(traces, logs)
           const metrics = Object.entries({
             requests: 18324,

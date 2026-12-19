@@ -5,33 +5,10 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 /** @internal */
 export function SignalCharts() {
   return (
-    <div className="mx-3 mt-4 mb-3 grid gap-3 @min-[720px]:mx-[22px] @min-[860px]:grid-cols-2">
-      {[0, 1].map((index) => (
-        <div key={index} className="@container rounded-lg border border-hairline bg-panel/50">
-          <div
-            className={"grid h-full grid-rows-[auto_1fr_auto] gap-4 p-4 " +
-              (index === 0 ? "min-h-[311px] @min-[390px]:min-h-[255px] @min-[460px]:min-h-[239px]" : "min-h-[274px]")}
-          >
-            {index === 0 ?
-              (
-                <div className="grid grid-cols-2 gap-3 @min-[390px]:grid-cols-4">
-                  {[44, 32, 36, 52].map((width) => (
-                    <div key={width} className="grid gap-2">
-                      <SkeletonBox width="65%" height={12} />
-                      <SkeletonBox width={width} height={17} />
-                    </div>
-                  ))}
-                </div>
-              ) :
-              <SkeletonBox width="36%" height={14} />}
-            <SkeletonBox width="100%" height="100%" />
-            <div className="flex justify-between">
-              <SkeletonBox width={60} height={10} />
-              <SkeletonBox width={60} height={10} />
-            </div>
-          </div>
-        </div>
-      ))}
+    <div className="mx-3 mt-4 mb-2 grid gap-3 rounded-xl border border-hairline p-4 @min-[720px]:mx-[22px]">
+      <SkeletonBox width="50%" height={16} />
+      <SkeletonBox width="30%" height={12} />
+      <SkeletonBox width="100%" height={76} />
     </div>
   )
 }

@@ -1,10 +1,11 @@
+import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { useState } from "react"
+
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { measurementName, measurementScope } from "../../../lib/measurements.ts"
 import { display, keyOf, title } from "../../../lib/records.ts"
-import { MetricGrid } from "../components/MetricPlot.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
-import { metricCharts } from "../model/metrics.ts"
 
 /** @stability unstable */
 export function ErrorsScreen() {
@@ -16,23 +17,25 @@ export function ErrorsScreen() {
     row.name !== "Failed traces"
   )
   const missing = rows.some((row) => row.name === "Failed traces" && row.freshness === "unavailable")
-  const charts = metricCharts(failures, []).filter((chart) =>
-    chart.name === "Traces by operation" || chart.unit === "ms"
-  )
+  const [operation, setOperation] = useState("")
+  const operations = new Set(failures.map(title))
+  const selected = operations.has(operation) ? operation : ""
+  const visible = selected ? failures.filter((row) => title(row) === selected) : failures
+
   return (
     <>
       <section className="grid gap-3 p-3 @min-[720px]:p-[22px]">
         {view.app && (
           <p className="text-xs text-fg-muted">Clear the app filter to see workspace errors and internal reports.</p>
         )}
-        <div className="empty:hidden grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,185px),1fr))]">
+        <div className="empty:hidden flex flex-wrap gap-x-8 gap-y-3 rounded-xl border border-hairline bg-panel/40 px-4 py-3">
           {summaries.map((row) => (
             <article
               key={keyOf(row)}
-              className="min-w-0 rounded-lg border border-hairline bg-panel/50 p-3 @min-[720px]:p-4"
+              className="min-w-0"
             >
               <h2 className="text-xs text-fg-muted">{measurementName(title(row))}</h2>
-              <p className="mt-2 min-h-7 text-xl font-medium tabular-nums wrap-anywhere">
+              <p className="mt-1 text-lg font-medium tabular-nums wrap-anywhere">
                 {row.freshness === "unavailable"
                   ? <StatusValue name="Unavailable" />
                   : display(String(row.name), row.value ?? row.count ?? row.values)}
@@ -53,12 +56,21 @@ export function ErrorsScreen() {
           <h2 className="flex items-center gap-2 font-medium">
             Failed traces {missing ? <StatusValue name="Unavailable" /> : "(" + failures.length + ")"}
           </h2>
-          <span className="text-xs text-fg-muted">Sampled over the last {view.since} (UTC)</span>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
+            <span>Samples from the last {view.since}</span>
+            {operations.size > 1 && (
+              <ViewMenu
+                label="Failed operation"
+                value={selected || "All operations"}
+                options={["All operations", ...[...operations].sort()]}
+                change={(name) => setOperation(name === "All operations" ? "" : name)}
+              />
+            )}
+          </div>
         </header>
-        <MetricGrid charts={charts} />
         {!missing && !failures.length && <p className="text-fg-muted">No failed traces in this time range.</p>}
       </section>
-      {failures.length > 0 && <SignalRows rows={failures} />}
+      {failures.length > 0 && <SignalRows rows={visible} />}
       {reported.length > 0 && (
         <>
           <h2 className="px-3 @min-[720px]:px-[22px] py-4 font-medium">Internal reports ({reported.length})</h2>

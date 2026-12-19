@@ -1,10 +1,6 @@
-import { ResourceList } from "../../../components/ResourceList.tsx"
+import { IncidentList } from "../components/IncidentList.tsx"
 
-/**
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
+/** @stability unstable */
 export function AlertsScreen() {
-  return <ResourceList />
+  return <IncidentList />
 }

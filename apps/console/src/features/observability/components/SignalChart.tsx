@@ -8,8 +8,6 @@ import { useState } from "react"
 import { display, type Entry } from "../../../lib/records.ts"
 
 import { distribution } from "../model/distribution.ts"
-import { metricCharts } from "../model/metrics.ts"
-import { MetricPlot } from "./MetricPlot.tsx"
 
 type Range = readonly [number, number]
 
@@ -30,45 +28,52 @@ export function SignalChart({ rows, traces, range, select }: {
   if (!summary) return null
 
   const { warnings, samples, first, last, width, buckets, durations, peak, errors } = summary
-  const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hourCycle: "h23", timeZone: "UTC" })
+  const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hourCycle: "h23" })
   const active = hover === undefined ? buckets.find((bucket) => bucket.start === range?.[0]) : buckets[hover]
-  const chart = traces ? metricCharts(rows, [])[0] : metricCharts([], rows)[0]
   const stats = [
     [traces ? "Traces" : "Log entries", samples.length],
-    ["Errors", errors],
+    [traces ? "Failed" : "Errors", errors],
     ...traces
       ? []
       : [
         ["Warnings", warnings],
-        ["Applications", new Set(samples.map((row) => row.app).filter(Boolean)).size]
+        ["Apps", new Set(samples.map((row) => row.app).filter(Boolean)).size]
       ],
     ...(traces && durations.length
       ? [
-        ["Median", display("durationMs", durations[Math.ceil(durations.length / 2) - 1])],
-        ["P95", display("durationMs", durations[Math.ceil(durations.length * .95) - 1])]
+        ["Typical duration", display("durationMs", durations[Math.ceil(durations.length / 2) - 1])],
+        ["95% finished within", display("durationMs", durations[Math.ceil(durations.length * .95) - 1])]
       ]
       : [])
   ]
 
   return (
-    <div className="mx-3 mt-4 mb-3 grid gap-3 @min-[720px]:mx-[22px] @min-[860px]:grid-cols-2">
+    <div className="mx-3 mt-4 mb-2 @min-[720px]:mx-[22px]">
       <section
         aria-label="Signal distribution"
-        className="@container min-w-0 rounded-lg border border-hairline bg-panel/50 tabular-nums"
+        className="@container min-w-0 rounded-xl border border-hairline bg-panel/40 tabular-nums"
       >
-        <dl className="grid grid-cols-2 gap-3 px-4 pt-3 @min-[390px]:grid-cols-4">
+        <dl className="flex flex-wrap gap-x-6 gap-y-1 px-4 pt-3">
           {stats.map(([label, value]) => (
-            <div key={label}>
+            <div key={label} className="flex items-baseline gap-1.5">
               <dt className="text-xs text-fg-muted">{label}</dt>
-              <dd className="mt-1 text-base font-medium tracking-tight wrap-anywhere">{value}</dd>
+              <dd
+                className={value && (label === "Errors" || label === "Failed")
+                  ? "font-semibold text-danger"
+                  : value && label === "Warnings"
+                  ? "font-semibold text-warning-fg"
+                  : "font-semibold text-fg"}
+              >
+                {value}
+              </dd>
             </div>
           ))}
         </dl>
-        <div className="flex h-14 items-center justify-between gap-2 px-4 text-xs text-fg-muted @min-[460px]:h-10">
+        <div className="flex h-12 items-center justify-between gap-2 px-4 text-xs text-fg-muted @min-[460px]:h-9">
           {active ?
             (
               <span className="flex flex-wrap gap-x-2 gap-y-0.5">
-                <time>{clock(active.start)} UTC</time>
+                <time>{clock(active.start)}</time>
                 <span>{active.count} {active.count === 1 ? "record" : "records"}</span>
                 {!!active.errors && (
                   <span className="text-danger">{active.errors} {active.errors === 1 ? "error" : "errors"}</span>
@@ -80,7 +85,7 @@ export function SignalChart({ rows, traces, range, select }: {
                 )}
               </span>
             ) :
-            <span>Select a time range (UTC)</span>}
+            <span>Select a bar to filter by local time</span>}
           {range && (
             <button
               className="focus-ring rounded-md px-1.5 py-1 shrink-0 text-fg hover:bg-hover active:bg-pressed"
@@ -91,7 +96,7 @@ export function SignalChart({ rows, traces, range, select }: {
           )}
         </div>
         <div
-          className="relative mx-4 flex h-28 items-stretch gap-px border-b border-hairline bg-[linear-gradient(to_bottom,var(--color-hairline)_1px,transparent_1px)] bg-size-[100%_33%]"
+          className="relative mx-4 flex h-16 items-stretch gap-px border-b border-hairline bg-[linear-gradient(to_bottom,var(--color-hairline)_1px,transparent_1px)] bg-size-[100%_33%]"
           onMouseLeave={() => setHover(undefined)}
         >
           {buckets.map(({ start, count, errors, warnings, slowest }, index) => {
@@ -101,7 +106,7 @@ export function SignalChart({ rows, traces, range, select }: {
                 key={start}
                 disabled={!count}
                 aria-pressed={selected}
-                aria-label={clock(start) + " UTC, " + count + " records, " + errors + " errors, " + warnings +
+                aria-label={clock(start) + ", " + count + " records, " + errors + " errors, " + warnings +
                   " warnings"}
                 title={traces && slowest ? "Longest span " + display("durationMs", slowest) : clock(start)}
                 tabIndex={index === buckets.findIndex((item) => item.count > 0) ? 0 : -1}
@@ -128,15 +133,15 @@ export function SignalChart({ rows, traces, range, select }: {
                   (range && !selected ? "opacity-40" : "")}
               >
                 <span
-                  className="w-full max-w-7 rounded-t-[2px] bg-danger/85"
+                  className="w-full max-w-10 rounded-t-[2px] bg-danger/85"
                   style={{ height: errors / peak * 95 + "%" }}
                 />
                 <span
-                  className="w-full max-w-7 bg-warning"
+                  className="w-full max-w-10 bg-warning"
                   style={{ height: warnings / peak * 95 + "%" }}
                 />
                 <span
-                  className="w-full max-w-7 rounded-t-[2px] bg-accent-solid/85"
+                  className="w-full max-w-10 rounded-t-[2px] bg-accent-solid/85"
                   style={{ height: (count - errors - warnings) / peak * 95 + "%" }}
                 />
               </button>
@@ -148,7 +153,6 @@ export function SignalChart({ rows, traces, range, select }: {
           <time>{clock(last)}</time>
         </div>
       </section>
-      {chart && <MetricPlot chart={chart} />}
     </div>
   )
 }

@@ -609,14 +609,53 @@ export function createWorld(scenario: string) {
     })),
     traces: traceSpans(trace, now - 180000),
     metrics: samples,
-    errors: [{ name: "Authorization expired", app: "tide", count: 3, trace }],
+    errors: [
+      ...["reported", "rejected", "dropped", "unmapped"].map((name) => ({
+        name,
+        value: name === "reported" ? 3 : 0,
+        scope: "axiom",
+        freshness: "current"
+      })),
+      {
+        section: "Reported",
+        app: "tide",
+        operation: "Sync account",
+        reason: "Authorization expired",
+        outcome: "error",
+        at: now - 2 * minute,
+        trace
+      }
+    ],
     incidents: [{
       id: "incident-12",
       rule: "Account sync failed",
       app: "tide",
       severity: "high",
       started: now - 7 * minute,
-      trace
+      detected: now - 6 * minute,
+      acknowledged: null,
+      resolved: null,
+      silencedUntil: null
+    }, {
+      id: "incident-11",
+      rule: "Backups are running late",
+      app: null,
+      severity: "warning",
+      started: now - 34 * minute,
+      detected: now - 33 * minute,
+      acknowledged: now - 25 * minute,
+      resolved: null,
+      silencedUntil: now + 10 * minute
+    }, {
+      id: "incident-10",
+      rule: "Search index fell behind",
+      app: "drive",
+      severity: "warning",
+      started: now - 48 * minute,
+      detected: now - 46 * minute,
+      acknowledged: now - 43 * minute,
+      resolved: now - 39 * minute,
+      silencedUntil: null
     }],
     alerts: [],
     guests: [{
@@ -773,14 +812,14 @@ export function createWorld(scenario: string) {
   }
 
   const records = ({ page, id, before, mode, level, since, app, trace: filterTrace }: View) => {
-    if (page === "logs" && (level || app || filterTrace)) {
+    const period = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[since] * minute
+    if (page === "logs") {
       return fixtures.logs.filter((row) =>
-        (!filterTrace || row.trace === filterTrace) &&
+        Number(row.at) >= now - period && (!filterTrace || row.trace === filterTrace) &&
         (!app || app.split(",").includes(String(row.app))) &&
         (!level || level === "info" || row.outcome === "error" || row.outcome === level)
       )
     }
-    const period = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[since] * minute
     if (page === "traces" && id !== trace) {
       const roots: Array<Entry> = Array.from({ length: scenario === "large" ? 100 : 40 }, (_, index) => ({
         id: String(index),
@@ -814,7 +853,9 @@ export function createWorld(scenario: string) {
 
     if (page === "ai-access") return fixtures.models
     if (page === "queues") return runs.filter((run) => ["queued", "running"].includes(run.status))
-    if (page === "alerts") return fixtures.incidents
+    if (page === "alerts") {
+      return fixtures.incidents.filter((row) => !row.resolved && Number(row.silencedUntil) <= Date.now())
+    }
     const rows = fixtures[page === "activity" ? "events" : page]
     const size = pageSizes[page]
     if (scenario !== "large" || !size) return rows

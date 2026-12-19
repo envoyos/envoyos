@@ -135,7 +135,7 @@ const exercise = Effect.fnUntraced(function*(account: string) {
         }
       )
     )
-  yield* goal("document.create").pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* goal("document.create").pipe(expectFailure({ _tag: "Missing" }))
   yield* goal("complete", 2).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
   assert.isNull(yield* goal("complete"))
   assert.isNull(yield* goal("complete"))

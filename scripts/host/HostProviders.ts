@@ -14,6 +14,7 @@ import { Effect, FileSystem, Schedule, Schema } from "effect"
 
 import { docker, type OperatorHost } from "./AppOperator.ts"
 import { reload } from "./AppRoutes.ts"
+import { writeText } from "./Installation.ts"
 import { provisionCache, removeCache, verifyCache } from "./ManagedCache.ts"
 import { proveRoutes } from "./RouteProof.ts"
 
@@ -49,10 +50,7 @@ const read = Effect.gen(function*() {
 export const write = Effect.fnUntraced(function*(path: string, text: string | null, mode = 0o644) {
   const fs = yield* FileSystem.FileSystem
   if (text === null) return yield* fs.remove(path, { force: true })
-  const tmp = path + ".next"
-  yield* fs.writeFileString(tmp, text, { mode })
-  yield* fs.chmod(tmp, mode)
-  yield* fs.rename(tmp, path)
+  yield* writeText(path, text, mode)
 })
 
 const edgeOrigin = Effect.fnUntraced(

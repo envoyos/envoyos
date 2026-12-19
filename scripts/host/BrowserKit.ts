@@ -183,9 +183,7 @@ export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Typ
       return yield* Effect.fail("This kit does not match the current installation. Download and verify a new kit.")
     }
 
-    yield* fs.writeFileString("evidence/saved.tmp", generation, { mode: 0o644 })
-    yield* fs.chmod("evidence/saved.tmp", 0o644)
-    yield* fs.rename("evidence/saved.tmp", "evidence/saved")
+    yield* writeText("evidence/saved", generation, 0o644)
     yield* writeText("kit-saved", generation)
     yield* remove(current.id)
     yield* fs.remove(pending)

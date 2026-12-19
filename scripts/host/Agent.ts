@@ -11,7 +11,7 @@ import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { pendingDomain } from "@envoyos/protocol/Domains"
 import { UpdateRequest } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Clock, Config, ConfigProvider, Effect, FileSystem, Schedule, Schema, Semaphore } from "effect"
+import { Clock, Config, ConfigProvider, Effect, FileSystem, type Path, Schedule, Schema, Semaphore } from "effect"
 
 import { docker, operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
@@ -20,6 +20,7 @@ import { expireKit, runKit } from "./BrowserKit.ts"
 import { diagnostics, setResources } from "./DiagnosticsHost.ts"
 import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
 import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
+import { writeText } from "./Installation.ts"
 import { invalidateKit, kitStatus } from "./Kit.ts"
 import { inspectManaged, perform } from "./ManagedApps.ts"
 import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
@@ -58,6 +59,8 @@ const initial = Effect.gen(function*() {
     (state.updates?.platform && state.updates.platform !== platformVersion)
   ) yield* invalidateKit
 
+  // The operator host admits only process services in requests, so status writes carry their own file services.
+  const files = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
   const statusLock = Semaphore.makeUnsafe(1)
   const publish = (receipt?: typeof Receipt.Type) => statusLock.withPermits(1)(Effect.gen(function*() {
     const at = yield* Clock.currentTimeMillis
@@ -65,8 +68,7 @@ const initial = Effect.gen(function*() {
       ? [receipt, ...state.history.filter((row) => row.id !== receipt.id)].slice(0, 100)
       : state.history
     state = { ...state, at, history, catalog: apps }
-    yield* fs.writeFileString(status + ".tmp", JSON.stringify(state), { mode: 0o644 })
-    yield* fs.rename(status + ".tmp", status)
+    yield* writeText(status, JSON.stringify(state), 0o644).pipe(Effect.provideContext(files))
   }))
   const refresh = Effect.gen(function*() {
     yield* recoverDomain(project)

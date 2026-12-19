@@ -153,19 +153,11 @@ const transition = Schema.Struct({
   request: Schema.NullOr(Schema.String)
 })
 
-const persist = Effect.fnUntraced(function*(file: string, value: typeof transition.Type | State) {
-  const fs = yield* FileSystem.FileSystem
-
-  yield* write(file, value)
-  yield* (yield* fs.open(file)).sync
-  yield* (yield* fs.open(file === journal ? "state" : ".")).sync
-}, Effect.scoped)
+/** @internal */
+export const beginTransition = (entry: typeof transition.Type) => write(journal, entry)
 
 /** @internal */
-export const beginTransition = (entry: typeof transition.Type) => persist(journal, entry)
-
-/** @internal */
-export const commitSlot = (state: State) => persist("state.json", state)
+export const commitSlot = (state: State) => write("state.json", state)
 
 /** @internal */
 export const removeRequest = Effect.fnUntraced(function*(request: string) {

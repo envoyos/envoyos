@@ -6,16 +6,14 @@
 import { Effect, FileSystem } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { writeText } from "./Installation.ts"
+
 /** @internal */
 export const invalidateKit = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   yield* fs.makeDirectory("evidence", { recursive: true })
   yield* fs.chmod("evidence", 0o755)
-  // The Dokploy marker directory may be a separate volume. Rename within it.
-  const pending = "evidence/" + randomUUID()
-  yield* fs.writeFileString(pending, randomUUID(), { flag: "wx" })
-  yield* fs.chmod(pending, 0o644)
-  yield* fs.rename(pending, "evidence/generation")
+  yield* writeText("evidence/generation", randomUUID(), 0o644)
 })
 
 /** @internal */

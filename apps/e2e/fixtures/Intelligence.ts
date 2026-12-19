@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test"
-import { Config, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { environment } from "./Environment.ts"
 import { origins } from "./Origins.ts"
 
-const fixtures = await Effect.runPromise(Config.Boolean("TEST_AI_FIXTURES").pipe(Config.withDefault(false)))
+const fixtures = environment.aiFixtures
 
 export async function intelligenceJourney(
   page: Page,

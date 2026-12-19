@@ -1,7 +1,8 @@
 import { expect, type Page, request as playwrightRequest, test } from "@playwright/test"
-import { Config, Effect, Option, Redacted } from "effect"
+import { Option, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { environment } from "../fixtures/Environment.ts"
 import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { recipientJourney } from "../fixtures/Sharing.ts"
@@ -11,9 +12,7 @@ import { workspaceJourney } from "../fixtures/Workspace.ts"
 
 const auth = origins.api.replace("api.", "")
 const share = origins.api.replace("api.", "share.")
-const bootstrap = await Effect.runPromise(Effect.gen(function*() {
-  return yield* Config.option(Config.Redacted("TEST_BOOTSTRAP"))
-}))
+const { bootstrap } = environment
 
 async function authenticator(page: Page) {
   const client = await page.context().newCDPSession(page)
@@ -394,7 +393,7 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
 
 test("owners import and run scoped OpenAPI tools", async () => {
   test.skip(
-    !(await Effect.runPromise(Config.Boolean("TEST_TOOL_FIXTURES").pipe(Config.withDefault(false)))),
+    !environment.toolFixtures,
     "Requires the loopback API"
   )
   const operator = await owner.context().newPage()
@@ -404,7 +403,7 @@ test("owners import and run scoped OpenAPI tools", async () => {
 
 test("owners sign in and reconnect an imported OAuth account", async () => {
   test.skip(
-    !(await Effect.runPromise(Config.Boolean("TEST_TOOL_FIXTURES").pipe(Config.withDefault(false)))),
+    !environment.toolFixtures,
     "Requires the loopback API"
   )
   const operator = await owner.context().newPage()

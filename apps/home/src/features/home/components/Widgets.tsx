@@ -91,7 +91,7 @@ function DateCard({ small }: { small: boolean }) {
       </span>
       {!small && (
         <span
-          className="mt-4 grid w-full grid-cols-7 justify-items-center gap-y-1.5 border-t border-current/10 pt-3 text-xs tabular-nums"
+          className="mt-3 grid w-full flex-1 grid-cols-7 place-items-center gap-y-1 border-t border-current/10 pt-3 text-xs tabular-nums"
           aria-hidden="true"
         >
           {Array.from({ length: 7 }, (_, index) => (
@@ -117,13 +117,13 @@ function DateCard({ small }: { small: boolean }) {
 
 function Summary({ items, small }: { items: ReadonlyArray<Counter>; small: boolean }) {
   return (
-    <span className="grid w-full gap-2 text-xs">
-      {!small && <span className="hidden font-medium md:block">Activity</span>}
+    <div className="flex h-full flex-col justify-between gap-1.5 text-[13px]">
+      {!small && <span className="font-medium">Summary</span>}
       {items.map(({ id, name, value }, index) => {
         const Icon = [InboxIcon, CircleCheckIcon, ZapIcon][index] ?? ActivityIcon
 
         return (
-          <span key={id} className="flex items-center gap-2">
+          <span key={id} className="flex min-h-6 flex-1 items-center gap-2.5 border-b border-current/10 last:border-0">
             <Icon
               size={16}
               className={["shrink-0 text-sky-500", "shrink-0 text-emerald-500", "shrink-0 text-orange-500"][index]}
@@ -133,7 +133,7 @@ function Summary({ items, small }: { items: ReadonlyArray<Counter>; small: boole
           </span>
         )
       })}
-    </span>
+    </div>
   )
 }
 
@@ -145,15 +145,17 @@ export function ClassicCard(
     "group/card flex min-h-full w-full flex-col items-start justify-center rounded-xl text-left text-[13px] whitespace-normal transition-colors hover:bg-current/5 active:bg-current/10"
   if (item.source === "app") return <AppCard item={item} small={small} card={card} />
   if (item.source === "personal") return <PersonalCard widget={item.widget} small={small} card={card} edit={edit} />
+  if (item.counters) return <Summary items={item.counters} small={small} />
+
   return (
     <Button
       variant="unstyled"
       size="custom"
-      className={card}
+      className={card + (small ? "" : " h-full")}
       onClick={() => show(item.id)}
       aria-label={"Open " + item.name}
     >
-      {item.counters ? <Summary items={item.counters} small={small} /> : <DateCard small={small} />}
+      <DateCard small={small} />
     </Button>
   )
 }

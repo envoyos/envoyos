@@ -34,7 +34,6 @@ const defaults: Record<string, [number, number]> = {
   wallpapers: [1000, 670],
   settings: [720, 544],
   launcher: [660, 448],
-  activity: [556, 520],
   about: [410, 330],
   shortcuts: [480, 408],
   folder: [528, 380]

@@ -6,7 +6,6 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@envoyos/ui/dropdown-menu"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
-  ActivityIcon,
   CopyIcon,
   EllipsisIcon,
   FolderIcon,
@@ -47,7 +46,6 @@ const handles = {
 const marks: Record<string, typeof SettingsIcon> = {
   settings: SettingsIcon,
   launcher: LayoutGridIcon,
-  activity: ActivityIcon,
   folder: FolderIcon
 }
 

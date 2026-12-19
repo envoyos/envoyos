@@ -9,7 +9,6 @@ import { useOwner } from "@envoyos/react-host/Owner"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { installation, origins } from "@envoyos/react/Branding"
 import { launchMark, useAtomValue } from "@envoyos/react/Runtime"
-import { Button } from "@envoyos/ui/button"
 import { BookOpen, Boxes, LayersIcon, LayoutGridIcon, MonitorIcon, UserRound } from "@envoyos/ui/icons"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Option } from "effect"
@@ -23,7 +22,6 @@ import { Soundtrack, useTimeline } from "../../wallpapers/sound/Playback.tsx"
 import { DesktopGrid } from "../../widgets/components/DesktopGrid.tsx"
 import { WidgetDialogs } from "../../widgets/components/WidgetDialogs.tsx"
 import { useBoard } from "../../widgets/hooks/useBoard.ts"
-import Personal from "../components/Activity.tsx"
 import { DesktopBar } from "../components/DesktopBar.tsx"
 import { DesktopDock } from "../components/DesktopDock.tsx"
 import { DesktopWindow } from "../components/DesktopWindow.tsx"
@@ -48,7 +46,6 @@ const WallpaperLibrary = lazy(() => import("../../wallpapers/screens/WallpaperLi
  * @since 0.0.1
  */
 export function Home({ scenario }: { readonly scenario: string | null }) {
-  const [open, setOpen] = useState(scenario === "launcher")
   const preview = scenario !== null
   const scope = useHomeScope()
   useEffect(() => {
@@ -162,9 +159,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     if (!personal.widgets) personal.toggleWidgets()
   })
   const brand = owner?.name ?? installation?.name ?? "Workspace"
-  const search = () => setOpen(true)
   useHotkey("Mod+Shift+U", () => show("gallery"))
-  useHotkey("Mod+K", search)
   useHotkey("Mod+,", () => show("settings"))
   const front = visible.at(-1)?.id
   const windows = panels.windows.map((w) => ({
@@ -204,10 +199,6 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             brand={brand}
             image={owner?.image}
             show={show}
-            search={search}
-            windows={windows}
-            unread={unread}
-            hide={panels.hide}
             icons={personal.icons}
             widgets={personal.widgets}
             toggleIcons={personal.toggleIcons}
@@ -216,7 +207,6 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
           <DesktopDock
             apps={desktop.dock}
             show={show}
-            search={search}
             active={panels.order}
             position={personal.position}
             autoHide={personal.auto === "on"}
@@ -247,22 +237,11 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                 show={show}
                 edit={panels.editItem}
                 folder={panels.openFolder}
-                search={search}
               />
             )}
           </DesktopGrid>
         </div>
         <WidgetDialogs board={board} />
-        {query !== signedOut && dashboard._tag === "Failure" && !panels.order.includes("activity") && (
-          <Button
-            variant="unstyled"
-            size="custom"
-            className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-panel px-4 py-2 shadow-menu"
-            onClick={() => show("activity")}
-          >
-            {summary ? "View previous activity" : "Activity unavailable. View details"}
-          </Button>
-        )}
         {windows.filter((w) => visible.some((v) => v.id === w.id)).map(({ id, title }) => (
           <DesktopWindow
             key={id}
@@ -323,7 +302,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                 <a href={apps.at(-1)?.href} className="text-accent">Manage account ↗</a>
                 <dl className="mt-3 grid w-full gap-3 text-xs">
                   {[
-                    ["Search", "⌘ / Ctrl K"],
+                    ["Widget gallery", "⌘ / Ctrl Shift U"],
                     ["Personalization", "⌘ / Ctrl ,"],
                     ["Move selected icon", "Alt + arrow keys"],
                     ["Rename", "F2"],
@@ -337,33 +316,8 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                 </dl>
               </section>
             )}
-            {id === "activity" && (
-              <div className="p-5">
-                <Personal query={query} preview={preview} consoleUrl={consoleUrl} />
-              </div>
-            )}
           </DesktopWindow>
         ))}
-        {open && (
-          <Personal
-            query={query}
-            preview={preview}
-            consoleUrl={consoleUrl}
-            close={() => setOpen(false)}
-            entries={[
-              ...apps.map(({ id, name, href, icon }) => ({
-                name: desktop.layout.names[id] || name,
-                href,
-                icon,
-                app: icon && !customMark(id) ? undefined : id
-              })),
-              ...desktop.apps.filter((a) => a.id.startsWith("user:") && !a.folder),
-              ...links,
-              ...resources
-            ]}
-            show={show}
-          />
-        )}
       </main>
     </AppIdentities>
   )

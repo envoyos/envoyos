@@ -31,7 +31,6 @@ const scenarios = {
   gargantua: "Gargantua",
   kamakura: "Kamakura crossing",
   launcher: "Launcher",
-  activity: "Activity",
   empty: "No installed apps",
   offline: "Offline",
   loading: "Loading"

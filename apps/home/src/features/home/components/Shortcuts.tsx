@@ -19,7 +19,7 @@ import { DesktopIcon } from "./DesktopIcon.tsx"
 
 /** @internal */
 export function Shortcuts(
-  { desktop, visible, show, edit, folder, size, search, reserved }: {
+  { desktop, visible, show, edit, folder, size, reserved }: {
     reserved: Array<Rect>
     desktop: Desktop
     visible: boolean
@@ -27,7 +27,6 @@ export function Shortcuts(
     edit: (id: string) => void
     folder: (id: string) => void
     size: number
-    search: () => void
   }
 ) {
   const { layout, update, apps } = desktop
@@ -107,10 +106,6 @@ export function Shortcuts(
         ) {
           turn(Math.max(0, Math.min(pages - 1, current + (point.clientX < start.current.x ? 1 : -1))))
         }
-        if (
-          start.current && point.clientY - start.current.y > 84 && Math.abs(point.clientX - start.current.x) < 45 &&
-          grid.current?.parentElement?.scrollTop === 0
-        ) search()
         start.current = null
       }}
       onDragOver={(e) => {

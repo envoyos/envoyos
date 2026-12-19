@@ -161,7 +161,8 @@ function Choices(
 ) {
   return (
     <SegmentedControl
-      size="sm"
+      size={name === "Personalization" ? "md" : "sm"}
+      className="max-w-full gap-1"
       aria-label={name}
       value={value}
       onValueChange={(next) => {
@@ -169,7 +170,9 @@ function Choices(
       }}
     >
       {options.map((option) => (
-        <SegmentedControlItem className="capitalize px-2" key={option} value={option}>{option}</SegmentedControlItem>
+        <SegmentedControlItem className="flex-none px-2.5 capitalize @min-[360px]:px-4" key={option} value={option}>
+          {option}
+        </SegmentedControlItem>
       ))}
     </SegmentedControl>
   )
@@ -186,8 +189,8 @@ export function Personalization(
 ) {
   const [section, setSection] = useState("Wallpaper")
   return (
-    <div className="p-5 text-[13px]">
-      <div className="mb-4 flex justify-center">
+    <div className="@container px-3 py-4 text-[13px] sm:p-5">
+      <div className="mb-5 flex justify-center">
         <Choices
           name="Personalization"
           value={section}
@@ -250,7 +253,7 @@ export function Personalization(
       {section === "Desktop" && (
         <div className="divide-y divide-hairline">
           <div className={row}>
-            Theme<ThemeSwitch className="w-32" />
+            Theme<ThemeSwitch className="w-44 max-w-full" />
           </div>
           <div className={row}>
             Accent<div className="flex gap-2">
@@ -295,14 +298,7 @@ export function Personalization(
           </Label>
         </div>
       )}
-      {section === "Widgets" && (
-        <>
-          <Label className={row}>
-            Show widgets<Switch checked={p.widgets} onCheckedChange={p.toggleWidgets} />
-          </Label>
-          <WidgetSettings board={board} />
-        </>
-      )}
+      {section === "Widgets" && <WidgetSettings board={board} visible={p.widgets} toggleVisible={p.toggleWidgets} />}
     </div>
   )
 }

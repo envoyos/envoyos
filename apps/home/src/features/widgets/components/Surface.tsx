@@ -85,7 +85,7 @@ export function Surface(
       style={style}
       data-contrast={plain || (!solid && tile.opacity < 38) ? bright ? "dark" : "light" : undefined}
       className={"home-widget @container relative size-full overflow-auto overscroll-contain rounded-[22px] text-[13px] text-ink [scrollbar-width:none] " +
-        (tile.template.startsWith("web-") ? "" : "p-3.5 ") +
+        (tile.template.startsWith("web-") ? "" : "px-4 py-3 ") +
         (stacked ? " pb-8! " : "") +
         (plain
           ? ""

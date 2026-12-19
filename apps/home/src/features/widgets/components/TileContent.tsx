@@ -33,7 +33,6 @@ export function TileContent({ board, tile, sample = false, active = true, config
     active: active && !sample,
     preview: board.preview,
     items: board.items,
-    show: board.show,
     onConfigure: () => board.select(id),
     save: configure ?? ((next: Record<string, string>) => {
       if (!sample) board.patch(tile, { settings: next })

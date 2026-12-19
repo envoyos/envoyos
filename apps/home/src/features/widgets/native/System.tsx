@@ -5,9 +5,7 @@
  */
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { useAtomValue } from "@envoyos/react/Runtime"
-import { Button } from "@envoyos/ui/button"
 import {
-  ArrowUpRight,
   CpuIcon,
   HardDriveIcon,
   InboxIcon,
@@ -165,7 +163,7 @@ const names: Record<string, string> = {
 }
 
 /** @internal */
-export function Workspace({ active, preview, sample, show, kind, size }: NativeProps) {
+export function Workspace({ active, preview, sample, kind, size }: NativeProps) {
   const scope = useHomeScope()
   const query = sample ? example("workspace") : preview
     ? example(new URLSearchParams(location.search).get("preview") ?? "")
@@ -196,24 +194,11 @@ export function Workspace({ active, preview, sample, show, kind, size }: NativeP
   }
 
   return (
-    <Button
-      variant="unstyled"
-      size="custom"
-      className="group/activity flex min-h-full w-full flex-col items-stretch justify-center gap-2 rounded-xl text-left whitespace-normal hover:text-accent"
-      onClick={() => !sample && show("activity")}
-      aria-label={"Open activity for " + heading}
-    >
+    <div className="flex min-h-full flex-col items-stretch justify-between gap-2 text-left">
       <span className="flex items-center gap-1.5 text-xs font-medium @min-[155px]:pr-2">
         <detail.icon className={detail.color} size={16} />
         <span className="mr-auto">{heading}</span>
-        {sample
-          ? <span className="text-[10px]">Sample</span>
-          : (
-            <ArrowUpRight
-              size={14}
-              className="hidden @min-[155px]:block opacity-60 transition-transform group-hover/activity:opacity-100 motion-safe:group-hover/activity:translate-x-0.5 motion-safe:group-hover/activity:-translate-y-0.5"
-            />
-          )}
+        {sample && <span className="text-[10px]">Sample</span>}
       </span>
       {kind === "health" && first ?
         (
@@ -248,6 +233,6 @@ export function Workspace({ active, preview, sample, show, kind, size }: NativeP
           </>
         )}
       {status._tag === "Failure" && <span className="text-xs">Last known values</span>}
-    </Button>
+    </div>
   )
 }

@@ -42,7 +42,7 @@ export function installationWidgets(summary: Dashboard | null, unread: number): 
   widgets.push({
     source: "system",
     id: "activity",
-    name: "Activity",
+    name: "Summary",
     counters: [
       { id: "inbox", name: "Unread", value: String(unread) },
       { id: "approvals", name: "Approvals", value: String(summary.approvals.length) },

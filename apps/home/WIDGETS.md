@@ -1,6 +1,6 @@
 # Home widgets
 
-Choose **Desktop → Add widgets** or open **Personalization → Widgets**. Search by name or category. Select a preview to change its size and options, or use **+** to add it immediately. Star favorites for quick access. **On desktop** lists each copy.
+Right-click the desktop and choose **Add widgets** or open **Personalization → Widgets**. Search by name or category. Select a preview to change its size and options, or use **+** to add it immediately. Star favorites for quick access. **On desktop** lists each copy.
 
 ## Arrange the desktop
 

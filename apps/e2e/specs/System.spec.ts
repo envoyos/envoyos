@@ -7,7 +7,7 @@ import { apiOAuthJourney, toolsJourney } from "../fixtures/Tools.ts"
 const home = origins.api.replace("api.", "")
 const kit = origins.api.replace("api.", "ui.")
 
-test("signed-out Home restores browser preferences and supports keyboard app search", async ({ page }) => {
+test("signed-out Home restores browser preferences and opens apps from the dock", async ({ page }) => {
   // The parallel enrollment journey may still be claiming its fresh installation.
   await page.route("**/public/owner.json", (route) => route.fulfill({
     json: { setup: "complete", name: null, image: null }
@@ -25,13 +25,10 @@ test("signed-out Home restores browser preferences and supports keyboard app sea
 
   await expect(gargantua).toHaveAttribute("aria-pressed", "true")
   await settings.getByRole("button", { name: "Close window" }).click()
-  await page.getByRole("button", { name: "Open app search", exact: true }).click()
-  await page.keyboard.press("ArrowDown")
-  await expect(page.getByRole("dialog").getByRole("link", { name: "UI kit" })).toBeFocused()
-  await page.keyboard.press("ArrowUp")
-  await expect(page.getByRole("textbox")).toBeFocused()
-  await page.getByRole("textbox").fill("kit")
-  await page.getByRole("dialog").getByRole("link", { name: "UI kit" }).click()
+  await page.keyboard.press("ControlOrMeta+k")
+  await expect(page.getByRole("dialog", { name: "Open", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Open app search" })).toHaveCount(0)
+  await page.getByRole("navigation", { name: "Dock" }).getByRole("link", { name: "UI kit" }).click()
   await expect(page).toHaveURL(kit + "/")
 })
 
@@ -261,13 +258,9 @@ test("Home restores desktop preferences and launches registered actions", async 
   await folder.getByLabel("Name").fill("Reading")
   await folder.getByRole("button", { name: "Create" }).click()
   await expect(page.getByRole("navigation", { name: "Desktop shortcuts" }).getByText("Reading")).toBeVisible()
-  await page.getByRole("button", { name: "Open app search", exact: true }).click()
-  await page.getByRole("textbox").fill("Write an entry")
-  await expect(page.getByRole("dialog", { name: "Open", exact: true }).getByRole("link", { name: /Write an entry/ }))
-    .toHaveAttribute("href", "https://journal.example.com/new")
-  await page.keyboard.press("Escape")
-
   const library = page.getByRole("dialog", { name: "Applications", exact: true })
+  await expect(library.getByRole("link", { name: /Write an entry/ }))
+    .toHaveAttribute("href", "https://journal.example.com/new")
   await library.getByRole("button", { name: /Reading Folder/ }).click()
   await page.getByRole("dialog", { name: "Reading" }).getByRole("button", { name: "New shortcut" }).click()
   const shortcut = page.getByRole("dialog", { name: "New shortcut" })
@@ -1253,12 +1246,12 @@ test("Home clears verified shortcuts on a guest switch and keeps them out of sig
   await page.goto(home + "/?preview=off")
   const folder = page.getByText("Private folder", { exact: true }).first()
   await expect(folder).toBeVisible()
-  await expect(page.getByRole("button", { name: "Open app search", exact: true })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "Personalization", exact: true })).toBeEnabled()
   kind = "guest"
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
   await expect(page.getByRole("heading", { name: "Shared with you" })).toBeVisible()
   await expect(page.getByRole("link")).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "Open app search" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Personalization", exact: true })).toHaveCount(0)
   await expect(folder).toHaveCount(0)
   kind = "signed-out"
   await page.goto(home + "/auth")

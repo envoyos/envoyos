@@ -1,5 +1,5 @@
 /**
- * Desktop commands, open windows and the installation clock.
+ * Workspace menu and the installation clock.
  * @stability unstable
  * @since 0.0.1
  */
@@ -9,14 +9,11 @@ import { installation, origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
-  BellIcon,
-  CalendarIcon,
   FolderPlusIcon,
   InfoIcon,
   LayoutGridIcon,
   LinkIcon,
   MonitorIcon,
-  Search,
   SettingsIcon,
   SlidersHorizontalIcon
 } from "@envoyos/ui/icons"
@@ -40,10 +37,6 @@ interface DesktopBarProps {
   brand: string
   image?: string | null | undefined
   show: (id: string) => void
-  search: () => void
-  windows: ReadonlyArray<{ id: string; title: string }>
-  unread: number
-  hide: () => void
   toggleIcons: () => void
   toggleWidgets: () => void
   icons: boolean
@@ -73,10 +66,6 @@ export function DesktopBar(
     brand,
     image,
     show,
-    search,
-    windows,
-    unread,
-    hide,
     toggleIcons,
     toggleWidgets,
     icons,
@@ -101,8 +90,6 @@ export function DesktopBar(
   )
   function command(id: string) {
     if (id === "icons" || id === "widgets") return
-    if (id === "search") return search()
-    if (id === "hide") return hide()
     show(id)
   }
 
@@ -122,41 +109,9 @@ export function DesktopBar(
             <MenubarSeparator />
             <MenubarItem value="launcher" icon={<LayoutGridIcon />}>Applications</MenubarItem>
             <MenubarItem value="settings" icon={<SettingsIcon />}>Personalization…</MenubarItem>
-            <div className="sm:hidden">
-              <MenubarSeparator />
-              {desktopItems}
-            </div>
-          </MenubarContent>
-        </MenubarMenu>
-        <MenubarMenu onAction={command}>
-          <MenubarTrigger className="max-sm:hidden pointer-coarse:h-8">Desktop</MenubarTrigger>
-          <MenubarContent align="start">
-            {desktopItems}
-            <MenubarSeparator />
             <MenubarItem value="wallpapers" icon={<MonitorIcon />}>Wallpapers…</MenubarItem>
-            <MenubarItem value="settings" icon={<SlidersHorizontalIcon />}>Personalization…</MenubarItem>
-          </MenubarContent>
-        </MenubarMenu>
-        <MenubarMenu onAction={command}>
-          <MenubarTrigger className="max-sm:hidden pointer-coarse:h-8">Go</MenubarTrigger>
-          <MenubarContent align="start">
-            <MenubarItem value="search" icon={<Search />} shortcut="mod+k">Find an app…</MenubarItem>
             <MenubarSeparator />
-            <MenubarItem value="launcher" icon={<LayoutGridIcon />}>Applications</MenubarItem>
-            <MenubarItem value="activity" icon={<BellIcon />}>Activity</MenubarItem>
-            <MenubarItem value="calendar" icon={<CalendarIcon />}>Calendar</MenubarItem>
-          </MenubarContent>
-        </MenubarMenu>
-        <MenubarMenu onAction={command}>
-          <MenubarTrigger className="max-sm:hidden pointer-coarse:h-8">Window</MenubarTrigger>
-          <MenubarContent align="start">
-            <MenubarItem value="hide" disabled={windows.length === 0} icon={<MonitorIcon />}>Show desktop</MenubarItem>
-            {windows.length > 0 && <MenubarSeparator />}
-            {windows.map(({ id, title }) => (
-              <MenubarItem value={id} key={id}>
-                <span className="max-w-60 truncate">{title}</span>
-              </MenubarItem>
-            ))}
+            {desktopItems}
           </MenubarContent>
         </MenubarMenu>
       </Menubar>
@@ -170,19 +125,6 @@ export function DesktopBar(
             Sign in
           </a>
         )}
-        <IconButton
-          aria-label={unread ? "Activity, " + unread + " unread" : "Activity"}
-          className="relative size-8 text-fg"
-          onClick={() => show("activity")}
-        >
-          <BellIcon size={17} />
-          {unread > 0 && (
-            <span className="absolute top-1 right-1.5 size-1.5 rounded-full bg-accent-solid ring-1 ring-panel" />
-          )}
-        </IconButton>
-        <IconButton aria-label="Open app search" className="size-8 text-fg" onClick={search} shortcut="mod+k">
-          <Search size={17} />
-        </IconButton>
         <IconButton aria-label="Personalization" className="size-8 text-fg" onClick={() => show("settings")}>
           <SlidersHorizontalIcon size={17} />
         </IconButton>

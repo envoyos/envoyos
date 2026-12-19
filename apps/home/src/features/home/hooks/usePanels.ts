@@ -7,7 +7,6 @@ const titles = new Map([
   ["launcher", "Applications"],
   ["settings", "Personalization"],
   ["about", "About this workspace"],
-  ["activity", "Activity"],
   ["folder", "Folder"],
   ["shortcuts", "Edit shortcut"]
 ])
@@ -19,7 +18,7 @@ export function usePanels(scenario: string | null, folders: ReadonlySet<string>)
   const [order, set] = useState<Array<string>>(() => {
     if (scenario === "widgets") return ["gallery"]
     if (scenario === "wallpapers") return ["wallpapers"]
-    if (scenario && ["activity", "offline", "loading", "empty"].includes(scenario)) return ["activity"]
+    if (scenario === "launcher") return ["launcher"]
     try {
       return [...new Set((sessionStorage.getItem(key) ?? "").split(",").filter((id) => titles.has(id)))]
     } catch {

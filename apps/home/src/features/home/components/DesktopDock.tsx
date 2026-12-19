@@ -13,7 +13,6 @@ import { DesktopIcon } from "./DesktopIcon.tsx"
 interface DockProps {
   apps: ReadonlyArray<App>
   show: (id: string) => void
-  search: () => void
   active: ReadonlyArray<string>
   autoHide: boolean
   position: "bottom" | "left" | "right"
@@ -21,7 +20,7 @@ interface DockProps {
 }
 
 /** @internal */
-export function DesktopDock({ apps, show, search, active, autoHide, position, reorder }: DockProps) {
+export function DesktopDock({ apps, show, active, autoHide, position, reorder }: DockProps) {
   const [target, setTarget] = useState("")
   const side = position !== "bottom"
   const pinned = apps.slice(0, 5)
@@ -47,14 +46,14 @@ export function DesktopDock({ apps, show, search, active, autoHide, position, re
     />
   )
 
-  function control(id: string, name: string, visible = "") {
+  function control(id: string, name: string) {
     return (
       <Tooltip key={id} delay={320}>
         <TooltipTrigger
           aria-label={name}
-          className={slot + " " + visible}
+          className={slot}
           data-window={id}
-          onClick={() => id === "search" ? search() : show(id)}
+          onClick={() => show(id)}
         >
           <span className={artwork}>
             <DesktopIcon id={id} name={name} />
@@ -87,7 +86,6 @@ export function DesktopDock({ apps, show, search, active, autoHide, position, re
             (side ? "sm:flex-col sm:overflow-y-auto sm:[scrollbar-width:none]" : "")}
         >
           {control("launcher", "Applications")}
-          {control("search", "Search", "max-sm:hidden")}
           {pinned.length > 0 && separator}
           {pinned.map(({ id, name, href, src }, i) => {
             const visibility = i === 3 ? "max-[346px]:hidden" : i === 4 ? "max-[390px]:hidden" : ""
@@ -135,7 +133,6 @@ export function DesktopDock({ apps, show, search, active, autoHide, position, re
             )
           })}
           {separator}
-          {control("activity", "Activity")}
           {control("settings", "Settings")}
         </div>
       </nav>

@@ -117,26 +117,6 @@ function Illustration({ id, name }: { id: string; name: string }) {
           <rect x="34" y="35" width="15" height="15" rx="4.5" opacity=".78" />
         </Tile>
       )
-    case "search":
-      return (
-        <Tile colors={["#fff", "#edf1f8", "#cbd0df"]}>
-          <path d="m39 39 10 10" stroke="#454961" strokeWidth="6" strokeLinecap="round" />
-          <circle cx="28" cy="28" r="13" stroke="#454961" strokeWidth="5" fill="#b9caff" fillOpacity=".46" />
-        </Tile>
-      )
-    case "activity":
-      return (
-        <Tile colors={["#48d8be", "#00aa86", "#007659"]}>
-          <path
-            d="M11 35h10l6-16 9 26 6-16 3 6h8"
-            fill="none"
-            stroke="white"
-            strokeWidth="4.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Tile>
-      )
     case "settings":
       return (
         <Tile colors={["#b7bece", "#7a8498", "#535a70"]}>

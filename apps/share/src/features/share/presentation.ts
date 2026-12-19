@@ -14,6 +14,16 @@ export function fileSize(bytes: number) {
   return value + " " + ["bytes", "KB", "MB", "GB", "TB"][scale]
 }
 
+/** The server's buffered scan limit, `processingLimit` in `@envoyos/storage/Contract`. @internal */
+export const scanLimit = 16 * 1024 ** 2
+
+/** @internal */
+export function uploadFailure(code: string | undefined) {
+  if (code === "Unscannable") return "This file is larger than the 16 MiB scan limit."
+
+  return "Upload failed. Check your link and file, then try again."
+}
+
 /** @internal */
 export function showFileInfo(file: { name: string; bytes: number }, download?: string) {
   document.getElementById("name")!.textContent = file.name

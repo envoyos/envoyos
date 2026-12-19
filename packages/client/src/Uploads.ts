@@ -11,11 +11,13 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
+import * as Option from "effect/Option"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 
 /**
- * Transfer failure with an optional response status and a safe reason.
+ * Transfer failure with an optional response status and a safe reason. `code` is the server's error tag when the
+ * response carried one, such as `QuotaExceeded` or `Unscannable`.
  *
  * @stability unstable
  * @category errors
@@ -23,8 +25,11 @@ import * as Schema from "effect/Schema"
  */
 export class UploadError extends Schema.TaggedError<UploadError>()("UploadError", {
   reason: Schema.Literals(["network", "response", "file", "mismatch", "storage", "expired"]),
-  status: Schema.optional(Schema.Number)
+  status: Schema.optional(Schema.Number),
+  code: Schema.optional(Schema.String)
 }) {}
+
+const failureTag = Schema.decodeUnknownOption(Schema.Struct({ _tag: Schema.String }))
 
 /**
  * Byte counts distinguish transferred bytes from verified bytes.
@@ -94,7 +99,10 @@ const request = Effect.fnUntraced(
     }
 
     if (response.status < 200 || response.status >= 300) {
-      return yield* new UploadError({ reason: "response", status: response.status })
+      // Signed part responses come from the object store and carry no tag.
+      const body = yield* response.json.pipe(Effect.timeout("5 seconds"), Effect.option)
+      const code = Option.flatMap(body, failureTag).pipe(Option.map((failure) => failure._tag), Option.getOrUndefined)
+      return yield* new UploadError({ reason: "response", status: response.status, code })
     }
 
     return response

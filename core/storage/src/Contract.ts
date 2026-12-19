@@ -45,14 +45,24 @@ export const event = Effect.fnUntraced(
 )
 
 /**
- * An invalid upload, quota violation, conflicting state or content verification failure.
+ * An invalid upload, quota violation, conflicting state or content verification failure. `Rejected` is the
+ * scanner's malware verdict. `Unscannable` means a configured scanner could not read the file because it is larger
+ * than `processingLimit`.
  *
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export class UploadError extends Schema.TaggedError<UploadError>()("UploadError", {
-  reason: Schema.Literals(["Invalid", "QuotaExceeded", "Conflict", "Incomplete", "Integrity", "Rejected"])
+  reason: Schema.Literals([
+    "Invalid",
+    "QuotaExceeded",
+    "Conflict",
+    "Incomplete",
+    "Integrity",
+    "Rejected",
+    "Unscannable"
+  ])
 }) {}
 
 /**

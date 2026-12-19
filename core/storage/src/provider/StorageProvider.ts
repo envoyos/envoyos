@@ -151,14 +151,17 @@ const make = Effect.gen(function*() {
       const digest = { size, sha256: hash.digest("hex") }
       if (!upload || !scan || upload.bytes !== size || upload.sha256 !== digest.sha256) return digest
 
-      if (!size || size > processingLimit) return { ...digest, cleared: false }
+      // An empty file has nothing to scan. A file over the buffered limit cannot be scanned, which is not a verdict.
+      if (!size) return { ...digest, scan: "clean" as const, body: new Uint8Array(0) }
+      if (size > processingLimit) return { ...digest, scan: "unscannable" as const }
+
       const body = Buffer.concat(chunks)
-      const cleared = yield* scan(body).pipe(
-        Effect.as(true),
-        Effect.catch((error) => error.reason === "Denied" ? Effect.succeed(false) : Effect.fail(error))
+      const verdict = yield* scan(body).pipe(
+        Effect.as("clean" as const),
+        Effect.catch((error) => error.reason === "Denied" ? Effect.succeed("infected" as const) : Effect.fail(error))
       )
 
-      return { ...digest, cleared, body }
+      return { ...digest, scan: verdict, body }
     }
   )
 

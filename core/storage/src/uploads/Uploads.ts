@@ -156,9 +156,9 @@ export const complete = Effect.fn("Uploads.complete")(function*<E = never, R = n
       return yield* new UploadError({ reason: "Integrity" })
     }
 
-    if ("cleared" in verified && !verified.cleared) {
+    if ("scan" in verified && verified.scan !== "clean") {
       yield* terminate(id, "failed", yield* Clock.currentTimeMillis, key)
-      return yield* new UploadError({ reason: "Rejected" })
+      return yield* new UploadError({ reason: verified.scan === "infected" ? "Rejected" : "Unscannable" })
     }
 
     const outputs = prepare ? yield* prepare(row, key, "body" in verified ? verified.body : undefined) : []

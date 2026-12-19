@@ -25,7 +25,12 @@ const failure = (error: unknown) => {
   const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
   if (error instanceof Unauthorized) return reject(401, "Unauthorized")
   if (error instanceof Uploads.UploadError) {
-    return reject(error.reason === "QuotaExceeded" ? 413 : error.reason === "Invalid" ? 400 : 409, error.reason)
+    const status = error.reason === "QuotaExceeded" || error.reason === "Unscannable"
+      ? 413
+      : error.reason === "Invalid"
+      ? 400
+      : 409
+    return reject(status, error.reason)
   }
   return reject(503, "Unavailable")
 }

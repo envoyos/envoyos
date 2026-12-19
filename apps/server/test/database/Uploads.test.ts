@@ -228,6 +228,53 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       }).pipe(Effect.provide(services))
     }))
 
+  it.effect(
+    "accepts empty files without a scan and refuses files over the scan limit as unscannable",
+    () =>
+      Effect.gen(function*() {
+        const { connection } = yield* Postgres
+        const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+          ...connection,
+          SCAN_PROVIDER: "managed",
+          PROCESSING_URL: "https://worker.example",
+          PROCESSING_TOKEN: randomUUID()
+        }))
+        const services = Layer.mergeAll(Credentials.optionalLayer, Database.layer, applicationStorage).pipe(
+          Layer.provideMerge([NodeServices.layer, settings])
+        )
+
+        yield* Effect.gen(function*() {
+          const db = yield* Database
+          const actor = owner()
+          yield* db.insert(quotas).values({ app: actor.app, owner: actor.owner, limitBytes: 64 * 1024 ** 2 })
+
+          let scans = 0
+          const finish = (id: string) =>
+            complete(actor, id, prepareUpload).pipe(Effect.provideService(FetchHttpClient.Fetch, () => {
+              scans++
+              return Promise.resolve(Response.json({ clean: true }))
+            }))
+
+          const empty = new Uint8Array(0)
+          const blank = yield* start(actor, proposal(empty))
+          yield* send((yield* sign(actor, blank.id, 1)).url, empty)
+          assert.deepStrictEqual(yield* finish(blank.id), { id: blank.objectId })
+          assert.strictEqual(scans, 0)
+
+          const bytes = new Uint8Array(16 * 1024 ** 2 + 1).fill(7)
+          const large = yield* start(actor, proposal(bytes))
+          for (const number of [1, 2, 3, 4]) {
+            const { url } = yield* sign(actor, large.id, number)
+            yield* send(url, bytes.subarray((number - 1) * large.partSize, number * large.partSize))
+          }
+          yield* finish(large.id).pipe(expectFailure({ _tag: "UploadError", reason: "Unscannable" }))
+          assert.strictEqual((yield* status(actor, large.id)).state, "failed")
+          assert.strictEqual(scans, 0)
+        }).pipe(Effect.provide(services))
+      }),
+    30000
+  )
+
   it.effect("resumes a copied blob, rolls back by digest and reclaims only old unreferenced keys", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

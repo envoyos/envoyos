@@ -6,7 +6,7 @@
 import { PreviewPanel } from "@envoyos/react-host/Preview"
 import { useLayoutEffect, useRef } from "react"
 
-import { showCollection, showFileInfo } from "../features/share/presentation.ts"
+import { scanLimit, showCollection, showFileInfo, uploadFailure } from "../features/share/presentation.ts"
 import { ShareScreen } from "../features/share/screens/ShareScreen.tsx"
 
 /** @internal */
@@ -18,6 +18,7 @@ export const scenarios = {
   collection: "Collection",
   drop: "Upload file",
   uploading: "Upload progress",
+  unscannable: "File too large to scan",
   upload: "Send text",
   empty: "Empty collection",
   expired: "Expired link",
@@ -126,6 +127,11 @@ function bindExample(root: HTMLElement, state: string) {
     target("verify").addEventListener("click", () => open("file"), { signal })
   }
 
+  if (state === "unscannable") {
+    target("drop").hidden = false
+    message.textContent = uploadFailure("Unscannable")
+  }
+
   if (state === "uploading" || state === "drop") {
     target("drop").hidden = false
     let timer: number | undefined
@@ -151,6 +157,7 @@ function bindExample(root: HTMLElement, state: string) {
     }, { signal })
     target("drop").addEventListener("submit", (event) => {
       event.preventDefault()
+      const selected = root.querySelector<HTMLInputElement>("#source")!.files?.[0]
       let percent = transfer.hidden ? 0 : Math.round(transfer.value * 100)
 
       progress(percent)
@@ -163,7 +170,10 @@ function bindExample(root: HTMLElement, state: string) {
         target("discard").hidden = true
         target("send-label").textContent = "Send file"
         root.querySelector<HTMLFormElement>("#drop")!.reset()
-        message.textContent = "Preview complete. No file was sent."
+        // The preview scans every file, as an installation with a scanner configured does.
+        message.textContent = selected && selected.size > scanLimit
+          ? uploadFailure("Unscannable")
+          : "Preview complete. No file was sent."
       }, 150)
     }, { signal })
     target("pause").addEventListener("click", () => {

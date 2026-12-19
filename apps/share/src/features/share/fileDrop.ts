@@ -12,6 +12,8 @@ import {
 } from "@envoyos/client/Uploads"
 import * as Effect from "effect/Effect"
 
+import { uploadFailure } from "./presentation.ts"
+
 /**
  * Bind progress and cancellation to the session granted by this link.
  * @stability unstable
@@ -114,7 +116,7 @@ export function bindFileDrop(
             transfer.hidden = true
             message.textContent = error.reason === "mismatch"
               ? "Select the original file to resume."
-              : "Upload failed. Check your link and file, then try again."
+              : uploadFailure(error.code)
           }
         })
       )

@@ -15,7 +15,7 @@ const error = [
   Schema.Struct({ _tag: Schema.Literals(["Conflict", "Incomplete", "Integrity", "Rejected"]) }).annotate({
     httpApiStatus: 409
   }),
-  Schema.TaggedStruct("QuotaExceeded", {}).annotate({ httpApiStatus: 413 }),
+  Schema.Struct({ _tag: Schema.Literals(["QuotaExceeded", "Unscannable"]) }).annotate({ httpApiStatus: 413 }),
   unavailable
 ]
 const params = { id: uuid }

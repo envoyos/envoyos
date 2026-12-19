@@ -16,6 +16,7 @@ import { Context, Effect } from "effect"
 
 import { invalid, type ProviderError, send } from "./Errors.ts"
 import type { Resolve } from "./Locations.ts"
+import { expiry } from "./Multipart.ts"
 
 /**
  * Require clean bytes before publishing a transfer or native object.
@@ -106,7 +107,10 @@ export const productObjects = (resolve: Resolve, location: string, app: string, 
     }),
     download: Effect.fn("Product.download")(function*(key: string, seconds: number) {
       const { signer, input } = yield* address(key)
-      return yield* send(() => getSignedUrl(signer, new GetObjectCommand(input), { expiresIn: seconds }))
+      // Local signing caps links at the same expiry, so no provider lets an app mint a long-lived link.
+      const expiresIn = Math.min(expiry, Math.max(1, Math.floor(seconds)))
+
+      return yield* send(() => getSignedUrl(signer, new GetObjectCommand(input), { expiresIn }))
     })
   }
 }

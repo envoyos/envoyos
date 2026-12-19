@@ -30,6 +30,14 @@ it.effect("signs R2 requests for the configured bucket and isolates locations by
     assert.strictEqual(second.pathname, "/workspace-test/archive/alpha/staging/example")
     assert.strictEqual(url.searchParams.get("X-Amz-Expires"), "300")
     assert.strictEqual((yield* Effect.flip(storage.signWrite("archive", "../r2/example", 7))).reason, "Invalid")
+
+    const download = (seconds: number) =>
+      storage.product("tide").download("media.png", seconds).pipe(
+        Effect.map((signed) => new URL(signed).searchParams.get("X-Amz-Expires"))
+      )
+
+    assert.strictEqual(yield* download(86400), "300")
+    assert.strictEqual(yield* download(0.5), "1")
   }).pipe(Effect.provide(configured([location, { ...location, id: "archive" }]))))
 
 it.effect("rejects ambiguous or insecure storage configuration without printing credentials", () =>

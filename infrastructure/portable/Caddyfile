@@ -148,6 +148,11 @@ http://{$HOME_HOST}:8080 {
 			root /tmp/sites/home
 		}
 	}
+	handle /frames/* {
+		header Content-Security-Policy "{$CSP_FRAME}"
+		header Cache-Control "no-cache"
+		file_server
+	}
 	@account path /auth/authorize /identity/* /public/owner.png /public/owner.json
 	handle @account {
 		header Cache-Control "private, no-store" {

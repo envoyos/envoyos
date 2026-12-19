@@ -8,6 +8,7 @@ import { Address, hostsFor } from "@envoyos/protocol/Domains"
 import { StorageOrigin } from "@envoyos/protocol/HostProviders"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
+import { contentSecurityPolicy } from "@envoyos/protocol/SecurityPolicy"
 import { verifiedAssets } from "@envoyos/runtime/Server"
 import { ConfigProvider, Effect, FileSystem, Schema } from "effect"
 
@@ -38,7 +39,10 @@ Effect.gen(function*() {
     template = template.replace("{$SHARE_STORAGE_ORIGIN}", storage)
   }
   const home = new URL(config.origins.home).host
-  template = template.replaceAll("{$DOMAIN}", config.domain).replaceAll("{$HOME_HOST}", home)
+  template = template.replaceAll("{$DOMAIN}", config.domain).replaceAll("{$HOME_HOST}", home).replaceAll(
+    "{$CSP_FRAME}",
+    contentSecurityPolicy("frame", { api: config.origins.api, home: config.origins.home, scripts: [] })
+  )
   const staged = "/provider-origin/staged.json"
   if (yield* fs.exists(staged)) {
     const next = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Address))(yield* fs.readFileString(staged))

@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import type { Values } from "@envoyos/protocol/Wallpaper"
-import { wallpaperFrame, widgetFrame } from "@envoyos/protocol/WallpaperFrame"
 import { useEffect, useEffectEvent, useRef } from "react"
 
 interface Props {
@@ -72,7 +71,7 @@ export function WebWallpaper(
     }
     frame.referrerPolicy = "no-referrer"
     frame.className = "block size-full border-0"
-    frame.srcdoc = title ? widgetFrame : wallpaperFrame
+    frame.src = title ? "/frames/widget.html" : "/frames/wallpaper.html"
     frame.onerror = fallback
     frame.onload = () => {
       frame.onload = fallback

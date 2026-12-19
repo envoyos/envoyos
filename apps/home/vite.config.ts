@@ -1,7 +1,36 @@
+import { contentSecurityPolicy } from "@envoyos/protocol/SecurityPolicy"
+import { wallpaperFrame, widgetFrame } from "@envoyos/protocol/WallpaperFrame"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import viteReact from "@vitejs/plugin-react"
-import { defineConfig } from "vite"
+import { defineConfig, type Plugin } from "vite"
+
+// Packages run in frame documents loaded by URL, so they take the frame policy instead of inheriting Home's.
+const frames: Record<string, string> = {
+  "frames/wallpaper.html": wallpaperFrame,
+  "frames/widget.html": widgetFrame
+}
+
+const frameDocuments = (): Plugin => ({
+  name: "envoyos-frames",
+  generateBundle() {
+    for (const [fileName, source] of Object.entries(frames)) this.emitFile({ type: "asset", fileName, source })
+  },
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      const source = frames[(request.url ?? "").split("?")[0]!.slice(1)]
+      if (source === undefined) return next()
+
+      const scheme = request.headers["x-forwarded-proto"] === "https" ? "https" : "http"
+      const home = scheme + "://" + request.headers.host
+
+      response.setHeader("content-type", "text/html; charset=utf-8")
+      response.setHeader("cache-control", "no-cache")
+      response.setHeader("content-security-policy", contentSecurityPolicy("frame", { api: "", home, scripts: [] }))
+      response.end(source)
+    })
+  }
+})
 
 export default defineConfig({
   envDir: false,
@@ -9,7 +38,8 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double", semicolons: false }),
-    viteReact()
+    viteReact(),
+    frameDocuments()
   ],
   server: { host: "localhost", port: 4001, strictPort: true },
   worker: { format: "es" },

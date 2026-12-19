@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { fixtureApplications } from "@envoyos/protocol/Application"
+import { contentSecurityPolicy } from "@envoyos/protocol/SecurityPolicy"
 import { verifiedAssets } from "@envoyos/runtime/Server"
 import { Config, Effect, FileSystem } from "effect"
 import { createHash } from "node:crypto"
@@ -57,6 +58,12 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
 }`)
     }
 
+    const frame = contentSecurityPolicy("frame", {
+      api: "https://api.os.localhost:{$HTTPS_PORT}",
+      home: "https://os.localhost:{$HTTPS_PORT}",
+      scripts: []
+    })
+
     sites.push(
       `console.os.localhost {
   @profile path /public/owner.png /public/owner.json
@@ -74,6 +81,11 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
     header Referrer-Policy no-referrer
     header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     rewrite * /index.html
+    file_server
+  }
+  handle /frames/* {
+    header Content-Security-Policy "${frame}"
+    header Cache-Control "no-cache"
     file_server
   }
   @account path /auth/authorize /identity/* /public/owner.png /public/owner.json

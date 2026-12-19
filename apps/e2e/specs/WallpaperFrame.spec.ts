@@ -4,25 +4,36 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { contentSecurityPolicy } from "@envoyos/protocol/SecurityPolicy"
 import { wallpaperFrame } from "@envoyos/protocol/WallpaperFrame"
 import { expect, test } from "@playwright/test"
+
+const home = "https://home.invalid"
+const input = { api: "https://api.home.invalid", home, scripts: [] }
 
 test("web wallpapers receive playback changes, stay offline and cannot read Home", async ({ page }) => {
   const requests: Array<string> = []
   await page.route("**/*", (route) => {
-    if (route.request().url() === "https://home.invalid/") {
+    if (route.request().url() === home + "/") {
       return route.fulfill({
-        headers: { "Content-Security-Policy": "frame-ancestors 'none'" },
+        headers: { "Content-Security-Policy": contentSecurityPolicy("home", input) },
         contentType: "text/html",
         body: "<!doctype html><body></body>"
+      })
+    }
+    if (route.request().url() === home + "/frames/wallpaper.html") {
+      return route.fulfill({
+        headers: { "Content-Security-Policy": contentSecurityPolicy("frame", input) },
+        contentType: "text/html",
+        body: wallpaperFrame
       })
     }
     requests.push(route.request().url())
 
     return route.abort()
   })
-  await page.goto("https://home.invalid/")
-  await page.evaluate((html) => {
+  await page.goto(home + "/")
+  await page.evaluate(() => {
     const source = `<link href="styles/main.css" rel="stylesheet">
       <script type="module">
         import { wallpaper } from "@envoyos/wallpaper"
@@ -53,7 +64,7 @@ test("web wallpapers receive playback changes, stay offline and cannot read Home
     port1.onmessage = log
     frame.inert = true
     frame.sandbox.add("allow-scripts")
-    frame.srcdoc = html
+    frame.src = "/frames/wallpaper.html"
     frame.onload = () => {
       frame.contentWindow!.postMessage({ files, entry: "index.html", options }, "*", [port2])
     }
@@ -65,7 +76,7 @@ test("web wallpapers receive playback changes, stay offline and cannot read Home
       () => port1.postMessage({ ...options, dark: true, settings: { caption: "Sky" } })
     )
     document.body.append(frame)
-  }, wallpaperFrame)
+  })
 
   const body = page.locator("body")
   await expect(body).toContainText("ready")

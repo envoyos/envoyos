@@ -382,8 +382,9 @@ window.addEventListener("message", receive)
 }
 
 /**
- * Interactive srcdoc for installed widgets. Sandbox the outer iframe with allow-scripts alone.
- * Pass a MessagePort and the same payload as wallpaperFrame, including the widget size in options.
+ * Frame document for installed widgets. Serve it by URL with framePolicy and load it in an iframe sandboxed
+ * with allow-scripts alone. Pass a MessagePort and the same payload as wallpaperFrame, including the widget size
+ * in options.
  * @stability unstable
  * @category Widgets
  * @since 0.0.1
@@ -391,8 +392,9 @@ window.addEventListener("message", receive)
 export const widgetFrame: string = frameDocument(true)
 
 /**
- * Set as srcdoc on an inert iframe sandboxed with allow-scripts alone. Pass a MessagePort
- * and {files, entry, options} after load. The port accepts options and reports ready or error.
+ * Frame document for web wallpapers. Serve it by URL with framePolicy, because a srcdoc frame would inherit the
+ * parent's policy. Load it in an inert iframe sandboxed with allow-scripts alone. Pass a MessagePort and
+ * {files, entry, options} after load. The port accepts options and reports ready or error.
  *
  * @stability unstable
  * @category Wallpaper

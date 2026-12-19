@@ -143,7 +143,8 @@ export function liveRoutes(apps: ReadonlyArray<LocalApp>) {
   tls internal
   header Cache-Control no-store
   header Referrer-Policy no-referrer
-  header Content-Security-Policy "frame-ancestors 'none'"
+  @document not path /frames/*
+  header @document Content-Security-Policy "frame-ancestors 'none'"
   @api path /public/* ${paths}
   handle @api {
     reverse_proxy {$API_UPSTREAM}

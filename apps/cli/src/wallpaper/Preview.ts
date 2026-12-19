@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { NodeHttpServer } from "@effect/platform-node"
+import { contentSecurityPolicy } from "@envoyos/protocol/SecurityPolicy"
 import { wallpaperFrame } from "@envoyos/protocol/WallpaperFrame"
 import { Console, Effect, FileSystem } from "effect"
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -17,7 +18,7 @@ const html = `<!doctype html>
 <style>body{background:#151515;color:white;font:14px system-ui;margin:0}iframe{display:block;border:0;width:100vw;height:100vh}
 aside{position:fixed;bottom:16px;left:16px;background:#111c;border-radius:12px;padding:10px;display:flex;align-items:center;gap:10px}
 button,select{color:inherit;background:#333;border:0;padding:6px 12px;border-radius:6px}</style>
-<iframe inert sandbox="allow-scripts"></iframe>
+<iframe inert sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
 <aside><span id="status">Loading…</span><button>Pause</button><button>Theme</button><select><option>15</option><option selected>30</option><option>60</option></select> FPS</aside>
 <script type="module">
 const frame=document.querySelector("iframe")
@@ -50,7 +51,7 @@ try{
   const update=()=>bridge.port1.postMessage(options())
   bridge.port1.onmessage=({data})=>status.textContent=data==="ready"?manifest.name:"Wallpaper failed to load"
   frame.onload=()=>frame.contentWindow.postMessage({files,entry:manifest.entry,options:options()},"*",[bridge.port2])
-  frame.srcdoc=${JSON.stringify(wallpaperFrame).replaceAll("<", "\\u003c")}
+  frame.src="/frame"
   pause.onclick=()=>{paused=!paused;pause.textContent=paused?"Resume":"Pause";update()}
   theme.onclick=()=>{dark=!dark;update()}
   rate.onchange=update
@@ -77,6 +78,15 @@ export const preview = Effect.fnUntraced(function*(directory: string, port: numb
     const request = yield* HttpServerRequest.HttpServerRequest
     if (request.headers.host !== host || request.method !== "GET") return HttpServerResponse.empty({ status: 403 })
     if (request.url === "/") return HttpServerResponse.text(html, { contentType: "text/html", headers })
+    if (request.url === "/frame") {
+      return HttpServerResponse.text(wallpaperFrame, {
+        contentType: "text/html",
+        headers: {
+          ...headers,
+          "content-security-policy": contentSecurityPolicy("frame", { api: "", home: "http://" + host, scripts: [] })
+        }
+      })
+    }
     if (request.headers["sec-fetch-site"] !== "same-origin") return HttpServerResponse.empty({ status: 403 })
     if (request.url === "/version") {
       const snapshot = yield* revision(directory)

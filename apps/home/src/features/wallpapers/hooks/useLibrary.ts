@@ -22,6 +22,7 @@ export function useLibrary(scope: string) {
   const storage = useMemo(() => deviceStorage(scope), [scope])
   const cloud = useWallpaperCloud()
   const [index, updateIndex] = usePreference("home.wallpaperSync", "{}", "json")
+  const [loading, setLoading] = useState(true)
   const [items, setItems] = useState<ReadonlyArray<Artwork>>([])
   const [error, report] = useState("")
   const [busy, setBusy] = useState(false)
@@ -62,7 +63,10 @@ export function useLibrary(scope: string) {
         )
       }
     })
-    const task = Effect.runFork(load.pipe(Effect.catch((message) => Effect.sync(() => report(message)))))
+    const task = Effect.runFork(load.pipe(
+      Effect.catch((message) => Effect.sync(() => report(message))),
+      Effect.tap(() => Effect.sync(() => setLoading(false)))
+    ))
 
     return () => {
       Effect.runFork(Fiber.interrupt(task))
@@ -146,6 +150,7 @@ export function useLibrary(scope: string) {
   }
 
   return {
+    loading,
     items,
     error,
     report,

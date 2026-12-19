@@ -24,7 +24,7 @@ Right-click the desktop and choose **Add widgets** or press Ctrl+Shift+U or Cmd+
 
 ## Account screens
 
-Sign-in uses the first bundled wallpaper before authentication. Use **More options** for invitations, account recovery, passkey management and device pairing.
+Sign-in uses the last built-in wallpaper shown in this browser. Preview choices stay in the tab. For private photos and imported wallpapers, sign-in uses the installation default. Use **More options** for invitations, account recovery, passkey management and device pairing.
 
 ## Run locally
 

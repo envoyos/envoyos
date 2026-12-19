@@ -24,12 +24,19 @@ test("signed-out Home restores browser preferences and opens apps from the dock"
   await page.reload()
 
   await expect(gargantua).toHaveAttribute("aria-pressed", "true")
+  await expect(page.locator("[data-scene='Gargantua'] img")).toBeVisible()
   await settings.getByRole("button", { name: "Close window" }).click()
   await page.keyboard.press("ControlOrMeta+k")
   await expect(page.getByRole("dialog", { name: "Open", exact: true })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Open app search" })).toHaveCount(0)
   await page.getByRole("navigation", { name: "Dock" }).getByRole("link", { name: "UI kit" }).click()
   await expect(page).toHaveURL(kit + "/")
+
+  await page.goto(home + "/auth")
+  await expect(page.locator("[data-scene='Gargantua'] img")).toBeVisible()
+
+  await page.goto(home + "/auth?preview")
+  await expect(page.locator("[data-scene='Kamakura crossing'] img")).toBeVisible()
 })
 
 test("Home preserves codes across failed requests and offers passkey verification before revoking", async ({ page }) => {

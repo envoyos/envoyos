@@ -88,6 +88,8 @@ export function Wallpaper(
     onTimeline?: (seconds: number) => void
   }
 ) {
+  if (p.scenePending) return null
+
   return (
     <div
       aria-hidden="true"

@@ -1,10 +1,9 @@
 import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { useOwner } from "@envoyos/react-host/Owner"
-import { previewState } from "@envoyos/react-host/Preview"
 import { brandImageAt, installation } from "@envoyos/react/Branding"
 import { useLayoutEffect, useRef, useState } from "react"
 
-import { Preview, scenarios } from "../../../preview/AccountPreview.tsx"
+import { Preview } from "../../../preview/AccountPreview.tsx"
 import { bindAccount } from "../account.ts"
 import { useAccessOptions } from "../components/AccessOption.tsx"
 import { type InvitationLink, readInvitation } from "../invitation.ts"
@@ -137,13 +136,10 @@ function Ceremony({ owner, setup, remaining, proof, link }: {
 }
 
 /** @internal */
-export function SignIn() {
+export function SignIn({ scenario, localPreview }: { scenario: string | null; localPreview: boolean }) {
   const parameters = new URLSearchParams(location.search)
   const setupLink = (!location.hash || /^#setup=[a-zA-Z0-9_-]{43}$/.test(location.hash)) && parameters.has("setup") &&
     [...parameters.keys()].every((key) => key === "setup" || key === "destination")
-  const previewOnly = [...parameters.keys()].every((key) => key === "preview")
-  const scenario = previewState("auth", scenarios, previewOnly)
-  const localPreview = import.meta.env.DEV && location.hostname === "localhost"
   const profile = useOwner(!!scenario || localPreview, "auth")
   const setup = profile ? profile.setup !== "complete" : setupLink || scenario === "setup"
   const restoring = profile?.setup === "recovery"

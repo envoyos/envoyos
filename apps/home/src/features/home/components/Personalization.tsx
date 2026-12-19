@@ -13,7 +13,7 @@ import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-co
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { ThemeSwitch, useTheme } from "@envoyos/ui/theme"
-import { useState } from "react"
+import { useLayoutEffect, useState } from "react"
 
 import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
 import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
@@ -21,7 +21,7 @@ import { useSound } from "../../wallpapers/sound/Playback.tsx"
 import { Volume } from "../../wallpapers/sound/Volume.tsx"
 import type { DesktopBoard } from "../../widgets/hooks/useBoard.ts"
 import { picture } from "../model/artwork.ts"
-import { gallery, migrateScene } from "../model/gallery.ts"
+import { defaultScene, gallery, migrateScene, rememberScene } from "../model/gallery.ts"
 import { Picture } from "./Picture.tsx"
 import { useMotion, WallpaperPicker } from "./WallpaperPicker.tsx"
 import { WidgetSettings } from "./WidgetSettings.tsx"
@@ -32,12 +32,10 @@ const iconSizes = ["Small", "Medium", "Large"]
 
 const defaults = installation?.defaults
 
-const initialWallpaper = gallery.find((scene) => scene.id === defaults?.wallpaper)?.name ?? gallery[0].name
-
 /** @internal */
 export function usePersonalization(preview: boolean, scenario?: string | null) {
   const scope = useHomeScope()
-  const [savedWall, choose] = usePreference("home.background", initialWallpaper)
+  const [savedWall, choose] = usePreference("home.background", defaultScene.name)
   const [photo, setPhoto] = useState(() => picture("background", preview, scope))
   const [savedMode, saveMode] = usePreference(
     "home.wallpaperMode",
@@ -99,18 +97,25 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
     ? rotation.dark
     : wall
   const artwork = library.items.find((item) => item.id === active)
+  const scenePending = library.loading &&
+    (mode === "Daily" || mode === "Playlist" || (!artwork && active.startsWith("wall-")))
   const scene = artwork
     ? { name: artwork.id, thumbnail: "", layers: [] }
-    : bundled.find((item) => item.name === active) ?? gallery[0]
+    : bundled.find((item) => item.name === active) ?? defaultScene
   const [power, setPower] = usePreference("home.wallpaperPower", "Normal")
   const [rate, setRate] = usePreference("home.wallpaperRate", "30")
   const fps = rate === "15" || rate === "60" ? Number(rate) : 30
+
+  useLayoutEffect(() => {
+    if (!scenePending) rememberScene(active, preview)
+  }, [active, preview, scenePending])
 
   const sound = useSound()
   const motion = useMotion(scene)
   const position: "left" | "right" | "bottom" = edge === "left" || edge === "right" ? edge : "bottom"
   return {
     scene,
+    scenePending,
     sound,
     library,
     artwork,
@@ -211,7 +216,7 @@ export function Personalization(
                 preview={preview}
                 change={(url) => {
                   p.setPhoto(url)
-                  p.choose(url ? "Photo" : initialWallpaper)
+                  p.choose(url ? "Photo" : defaultScene.name)
                   p.setMode("Fixed")
                 }}
               />

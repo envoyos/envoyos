@@ -167,13 +167,12 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
     mimeType: "text/plain",
     buffer: Buffer.from("Hello from a guest")
   }
-  await visitor.evaluate((slot) => {
-    localStorage.setItem("workspace:upload:" + location.origin + "/storage:" + slot, crypto.randomUUID())
+  // A checkpoint the server no longer holds is dropped, and the upload starts again without asking.
+  const checkpoint = await visitor.evaluate((slot) => {
+    const key = "workspace:upload:" + location.origin + "/storage:" + slot
+    localStorage.setItem(key, crypto.randomUUID())
+    return key
   }, drop)
-  await visitor.getByLabel("File to send").setInputFiles(guestFile)
-  await visitor.getByText("Send file").click()
-  await visitor.locator("#discard").click()
-  await expect(visitor.locator("#message")).toHaveText("Saved upload removed from this browser.")
   await visitor.getByLabel("File to send").setInputFiles(guestFile)
   await visitor.route("**/storage/uploads/*/sign", async (route) => {
     await visitor.getByRole("button", { name: "Pause upload" }).click()
@@ -182,6 +181,7 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   await visitor.getByText("Send file").click()
   await visitor.getByRole("button", { name: "Resume upload" }).click()
   await expect(visitor.locator("#message")).toHaveText("File sent.", { timeout: 10000 })
+  expect(await visitor.evaluate((key) => localStorage.getItem(key), checkpoint)).toBeNull()
   await visitor.getByLabel("File to send").setInputFiles({
     name: "extra.txt",
     mimeType: "text/plain",

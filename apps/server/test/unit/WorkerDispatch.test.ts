@@ -27,16 +27,30 @@ it.effect("checks committed work before parking and cannot lose a notification d
     const during = yield* workers.poll("notes", "one", available, workers.wake("notes").pipe(Effect.as(null)))
 
     assert.strictEqual(during?.generation, 1)
-    const ready = yield* Deferred.make<void>()
-    const check = Deferred.succeed(ready, undefined).pipe(Effect.as(null))
-    const waiting = yield* Effect.forkChild(workers.poll("notes", "two", available, check))
-    yield* Deferred.await(ready)
+
+    const notesChecked = yield* Deferred.make<void>()
+    const driveChecked = yield* Deferred.make<void>()
+    const notes = yield* Effect.forkChild(
+      workers.poll("notes", "two", available, Deferred.succeed(notesChecked, undefined).pipe(Effect.as(null)))
+    )
+    const drive = yield* Effect.forkChild(
+      workers.poll("drive", "two", available, Deferred.succeed(driveChecked, undefined).pipe(Effect.as(null)))
+    )
+    yield* Deferred.await(notesChecked)
+    yield* Deferred.await(driveChecked)
+
+    assert.isUndefined(yield* workers.poll("notes", "two", available, Effect.die("duplicate wait")))
+
+    yield* workers.wake("notes")
+    yield* TestClock.adjust(0)
+
+    assert.isDefined(notes.pollUnsafe())
+    assert.isUndefined(drive.pollUnsafe())
+    assert.strictEqual((yield* Fiber.join(notes))?.generation, 1)
+
     yield* workers.wake("drive")
 
-    assert.isUndefined(waiting.pollUnsafe())
-    assert.isUndefined(yield* workers.poll("notes", "two", available, Effect.die("duplicate wait")))
-    yield* workers.wake("notes")
-    assert.strictEqual((yield* Fiber.join(waiting))?.generation, 1)
+    assert.strictEqual((yield* Fiber.join(drive))?.generation, 1)
   }))
 
 it.effect("reconciles dropped hints, wakes for deadlines and removes interrupted or draining waiters", () =>

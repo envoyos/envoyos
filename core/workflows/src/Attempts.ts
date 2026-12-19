@@ -8,7 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { and, eq, isNull, lte } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Result } from "effect"
 
-import { approved, request } from "./Approvals.ts"
+import { released, request } from "./Approvals.ts"
 import { authorize } from "./Authority.ts"
 import { definition, JobError } from "./Jobs.ts"
 import { attempts, reports, type Run, runs } from "./Schema.ts"
@@ -57,7 +57,7 @@ export const begin = Effect.fn("Attempts.begin")(
       }
       if (
         !(yield* permitted(tx, row, apps)) ||
-        (row.job === "report.generate" && row.checkpoint && !(yield* approved(tx, row)))
+        (row.job === "report.generate" && row.checkpoint && !(yield* released(tx, row)))
       ) {
         yield* transition(tx, row, runner, "authorization changed", {
           status: "failed",
@@ -131,7 +131,7 @@ const close = Effect.fnUntraced(
         })
       case "complete": {
         if (row.job === "report.generate") {
-          if (!(yield* approved(tx, row))) return yield* failed(tx, row, actor, "ExpiredApproval", false, now)
+          if (!(yield* released(tx, row))) return yield* failed(tx, row, actor, "ExpiredApproval", false, now)
           yield* tx.update(reports).set({ published: now }).where(eq(reports.run, row.id))
         }
         return yield* transition(tx, row, actor, "completed", {

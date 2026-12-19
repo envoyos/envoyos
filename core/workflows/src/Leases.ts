@@ -14,7 +14,7 @@ import type { Assignment, Command } from "@envoyos/sdk/Jobs"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Schema } from "effect"
 
-import { approved } from "./Approvals.ts"
+import { released } from "./Approvals.ts"
 import { dispatchOrder } from "./DispatchPolicy.ts"
 import { AutomationProof, ScheduleProof, submitIn, TelegramProof, ToolProof, validatePayload } from "./Installed.ts"
 import { conflict, denied } from "./Jobs.ts"
@@ -168,7 +168,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       return true
     }
     if (!Schema.is(ToolProof)(row.checkpoint) || !installation.grants.includes("mcp.tools")) return false
-    if (row.checkpoint.write && !(yield* approved(tx, row))) return false
+    if (row.checkpoint.write && !(yield* released(tx, row))) return false
 
     return yield* allowed(tx, app, row.principal, row.checkpoint)
   })

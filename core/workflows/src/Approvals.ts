@@ -60,22 +60,25 @@ export const request = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
 })
 
 /**
- * Checks whether the current action still has an unexpired matching approval.
+ * Whether the newest approval request for the run approved this exact action.
+ * Execution is bounded by the run deadline and the attempt lease, not by the decision window.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const approved = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
-  const [decision] = yield* tx.select().from(approvals).where(
-    and(
-      eq(approvals.run, row.id),
-      eq(approvals.approver, row.principal),
-      eq(approvals.digest, action(row)),
-      eq(approvals.decision, "approve")
-    )
-  ).orderBy(desc(approvals.generation)).limit(1)
-  return decision !== undefined && decision.expires > (yield* Clock.currentTimeMillis)
+export const released = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
+  const [latest] = yield* tx.select().from(approvals)
+    .where(eq(approvals.run, row.id))
+    .orderBy(desc(approvals.generation))
+    .limit(1)
+
+  return latest !== undefined &&
+    latest.decision === "approve" &&
+    latest.decided !== null &&
+    latest.approver === row.principal &&
+    latest.digest === action(row) &&
+    latest.generation < row.generation
 })
 
 /**

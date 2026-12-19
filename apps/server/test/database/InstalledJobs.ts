@@ -15,6 +15,7 @@ import { exchange, recoverInstalled } from "@envoyos/workflows/Leases"
 import { submitScheduled } from "@envoyos/workflows/Runs"
 import { change as revise, create, history, list, tick, trigger } from "@envoyos/workflows/Schedules"
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
+import { approvals } from "@envoyos/workflows/Schema"
 import { change, inspect as workerStatus } from "@envoyos/workflows/WorkerPolicies"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber, FileSystem, Layer, Schema, type Scope } from "effect"
@@ -92,7 +93,7 @@ const exercise = Effect.fnUntraced(function*(account: string) {
           contract,
           { ...contract, name: "document.export", outbox: true },
           { ...contract, name: "document.restricted", outbox: true, capabilities: ["telegram.commands"] },
-          { ...contract, name: "document.tool", capabilities: ["mcp.tools"] }
+          { ...contract, name: "document.tool", timeout: 3600000, capabilities: ["mcp.tools"] }
         ],
         tools: [{ name: "create", job: "document.tool", description: "Create", risk: "write" }]
       }
@@ -310,11 +311,40 @@ const exercise = Effect.fnUntraced(function*(account: string) {
     window: 0,
     expires: (yield* Clock.currentTimeMillis) + 9999999
   })
-  const tool = yield* submit(app, account, { ...request, job: "document.tool" }, proof)
-  assert.strictEqual(tool.status, "waiting_approval")
+  const approve = Effect.fnUntraced(function*() {
+    const run = yield* submit(app, account, { ...request, key: randomUUID(), job: "document.tool" }, proof)
+    assert.strictEqual(run.status, "waiting_approval")
+    assert.isNull(yield* claim)
+
+    const approval = (yield* Approvals.list(account)).find((a) => a.run === run.id)!
+    yield* Approvals.decide(approval.id, account, approval.digest, "approve")
+    return run
+  })
+
+  // The decision window closes 15 minutes after the request. An approved write runs until the run deadline.
+  const late = yield* approve()
+  yield* TestClock.adjust("14 minutes")
+  assert.containsSubset(yield* claim, { id: late.id, generation: 2 })
+  for (let step = 0; step < 4; step++) {
+    yield* TestClock.adjust("30 seconds")
+    assert.strictEqual(yield* poll({ _tag: "Renew", id: late.id, generation: 2 }), true)
+  }
+  assert.strictEqual(yield* poll({ ...complete, id: late.id }), true)
+  assert.containsSubset(yield* inspect(app, account, late.id), { status: "completed", output: { id: row.id } })
+
+  // A newer undecided request overrides the earlier approval.
+  const superseded = yield* approve()
+  yield* db.insert(approvals).values({
+    run: superseded.id,
+    generation: 2,
+    digest: randomUUID(),
+    approver: account,
+    expires: (yield* Clock.currentTimeMillis) + 900000
+  })
   assert.isNull(yield* claim)
-  const approval = (yield* Approvals.list(account)).find((a) => a.run === tool.id)!
-  yield* Approvals.decide(approval.id, account, approval.digest, "approve")
+  assert.containsSubset(yield* inspect(app, account, superseded.id), { status: "failed", failure: "Denied" })
+
+  const tool = yield* approve()
   assert.containsSubset(yield* claim, { id: tool.id, generation: 2, owner: account, tool: proof })
   yield* db.update(clients).set({ revoked: true }).where(eq(clients.id, proof.client))
   yield* poll({ ...complete, id: tool.id }).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))

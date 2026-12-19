@@ -91,7 +91,8 @@ export const attempts = workflowSchema.table("attempts", {
 }, (r) => [primaryKey({ columns: [r.run, r.generation] })])
 
 /**
- * Expiring decisions bound to an action digest and approver.
+ * Decisions bound to an action digest and approver. `expires` is the decision deadline.
+ * Execution never reads it: an approved run is bounded by its own deadline.
  *
  * @stability unstable
  * @category schemas

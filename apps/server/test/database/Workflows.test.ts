@@ -16,7 +16,7 @@ import { begin, finish, recover } from "@envoyos/workflows/Attempts"
 import { reserve, sweep } from "@envoyos/workflows/Queue"
 import { expireSteps, prune } from "@envoyos/workflows/Retention"
 import { cancel, get, inspect, retry, submit } from "@envoyos/workflows/Runs"
-import { runs, steps } from "@envoyos/workflows/Schema"
+import { reports, runs, steps } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
@@ -219,6 +219,31 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       assert.strictEqual(replacement.parent, run.id)
       assert.strictEqual((yield* retry(run.id, key)).id, replacement.id)
       yield* cancel(replacement.id, account)
+    }).pipe(Effect.provide(runtime))
+  }))
+  it.effect("publishes an approved draft after the decision window closes", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      const db = yield* enrollment
+      const run = yield* submit(report())
+
+      yield* reserve(apps)
+      yield* begin(run.id, 1, "primary", apps)
+      yield* finish(run.id, 1, { kind: "approval", checkpoint: { draft: true } }, apps)
+      const decision = (yield* Approvals.list(account)).find((item) => item.run === run.id)!
+      yield* Approvals.decide(decision.id, account, decision.digest, "approve")
+
+      yield* reserve(apps)
+      yield* begin(run.id, 2, "primary", apps)
+      yield* TestClock.adjust("16 minutes")
+      yield* finish(run.id, 2, { kind: "complete", output: { published: true } }, apps)
+
+      const result = yield* get(run.id)
+      assert.strictEqual(result.status, "completed")
+      assert.deepStrictEqual(result.output, { published: true })
+
+      const [published] = yield* db.select().from(reports).where(eq(reports.run, run.id))
+      assert.isNotNull(published.published)
     }).pipe(Effect.provide(runtime))
   }))
   it.effect("stops a retry after guest revocation or a changed integration binding", () => Effect.gen(function*() {

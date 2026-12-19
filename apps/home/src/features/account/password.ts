@@ -3,21 +3,35 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { post } from "@envoyos/protocol/Consent"
+import { identity } from "./identity.ts"
 
 /** @internal */
-export function submitPassword(form: HTMLFormElement, mode: string, secret: string, expect?: "owner") {
+export function submitPassword(
+  form: HTMLFormElement,
+  mode: "bootstrap" | "login" | "change" | "recover" | "restore",
+  secret: string,
+  expect?: "owner"
+) {
   const fields = new FormData(form)
-  return post("password", {
-    mode: mode === "bootstrap" ? "setup" : mode,
-    username: fields.get("username"),
-    password: fields.get("password"),
-    secret: secret || undefined,
-    expect,
-    ...(mode === "bootstrap" && {
-      workspaceName: form.querySelector<HTMLInputElement>("#workspace-name")!.value.trim(),
-      displayName: form.querySelector<HTMLInputElement>("#owner-name")!.value.trim() || undefined,
-      avatar: form.querySelector<HTMLInputElement>("#owner-photo")!.value || undefined
+  const displayName = form.querySelector<HTMLInputElement>("#owner-name")?.value.trim()
+  const avatar = form.querySelector<HTMLInputElement>("#owner-photo")?.value
+
+  return identity((client) =>
+    client.identityCeremony.password({
+      payload: {
+        mode: mode === "bootstrap" ? "setup" : mode,
+        username: String(fields.get("username") ?? ""),
+        password: String(fields.get("password") ?? ""),
+        ...(secret ? { secret } : {}),
+        ...(expect ? { expect } : {}),
+        ...(mode === "bootstrap" ?
+          {
+            workspaceName: form.querySelector<HTMLInputElement>("#workspace-name")!.value.trim(),
+            ...(displayName ? { displayName } : {}),
+            ...(avatar ? { avatar } : {})
+          } :
+          {})
+      }
     })
-  })
+  )
 }

@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@envoyos/api": "workspace:*",
     "@envoyos/client": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/react-host": "workspace:*",

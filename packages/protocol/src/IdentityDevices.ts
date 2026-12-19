@@ -94,7 +94,6 @@ export const PairingCode = Schema.Struct({
  * @since 0.0.1
  */
 export const PairingRequest = Schema.Struct({
-  id: Uuid,
   app: Schema.String,
   label: Schema.String,
   kind: Schema.String,

@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { post } from "@envoyos/protocol/Consent"
 import { useLaunch } from "@envoyos/react-host/Launch"
 import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
@@ -13,6 +12,7 @@ import { useEffect, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { renewOnReturn } from "../../../lib/homeGrant.ts"
+import { identity } from "../../account/identity.ts"
 import { usePersonalization } from "../components/Personalization.tsx"
 import { Wallpaper } from "../components/Wallpaper.tsx"
 
@@ -51,7 +51,7 @@ export function GuestHome() {
 
   function signOut() {
     Effect.runFork(
-      post("logout", {}).pipe(Effect.match({
+      identity((client) => client.identityAccount.logout({ payload: {} })).pipe(Effect.match({
         onSuccess: () => {
           renewOnReturn(false)
           location.replace("/auth")

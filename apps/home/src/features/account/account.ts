@@ -4,17 +4,25 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { post } from "@envoyos/protocol/Consent"
 import { installation, origins } from "@envoyos/react/Branding"
-import { Effect, Fiber, Schema } from "effect"
+import { Effect, Fiber } from "effect"
 
 import { renewOnReturn } from "../../lib/homeGrant.ts"
 import type { AccessPage } from "./components/AccessOption.tsx"
 import { renderPairingReview } from "./components/PairingReview.ts"
 import { renderRecoveryCodes } from "./components/RecoveryCodes.tsx"
+import { identity, unavailableCopy } from "./identity.ts"
 import { bindInvitation, type InvitationLink } from "./invitation.ts"
 import { authenticate } from "./passkeys.ts"
 import { submitPassword } from "./password.ts"
+
+type Enrolled = { readonly kind?: string; readonly id?: string; readonly codes?: ReadonlyArray<string> }
+
+const passwordModes = ["bootstrap", "login", "change", "recover", "restore"] as const
+const passkeyModes = ["guest", "recover", "add", "login"] as const
+
+const isOneOf = <const T extends string>(list: ReadonlyArray<T>, value: string): value is T =>
+  list.some((item) => item === value)
 
 /** @internal */
 export function bindAccount(
@@ -74,20 +82,6 @@ export function bindAccount(
 
   const guestHome = root.querySelector<HTMLButtonElement>("#guest-home")!
   let openHome = false
-  const enrollment = Schema.Struct({
-    kind: Schema.optionalKey(Schema.String),
-    id: Schema.optionalKey(Schema.String),
-    codes: Schema.optionalKey(Schema.Array(Schema.String))
-  })
-  const requested = Schema.Struct({
-    app: Schema.String,
-    actions: Schema.Array(Schema.String),
-    resource: Schema.NullOr(Schema.String),
-    label: Schema.String,
-    kind: Schema.String,
-    pairUntil: Schema.Number
-  })
-
   let pendingPairing: string | undefined
 
   function clear() {
@@ -129,12 +123,14 @@ export function bindAccount(
 
     // The server refuses another account kind before it issues a session.
     const expect = source.startsWith("verify-") ? "owner" : undefined
-    const request = form ?
+    const request: Effect.Effect<Enrolled, unknown> = form && isOneOf(passwordModes, mode) ?
       submitPassword(form, mode, secret, expect) :
       mode === "codes"
-      ? post("codes", {})
-      : authenticate(mode, secret, expect)
-    const result = yield* request.pipe(Effect.flatMap(Schema.decodeUnknownEffect(enrollment)))
+      ? identity((client) => client.identityOwner.codes({ payload: {} }))
+      : isOneOf(passkeyModes, mode)
+      ? authenticate(mode, secret, expect)
+      : Effect.die(new Error("Unknown sign-in mode " + mode))
+    const result = yield* request
 
     const pair = source === "verify-pairing" ? pendingPairing ?? pairing.value : undefined
     clear()
@@ -190,9 +186,9 @@ export function bindAccount(
     pending = Effect.runFork(task.pipe(
       Effect.catch((error) => Effect.sync(() => {
         status.dataset.error = "true"
-        status.textContent = error === "Passkey required"
+        status.textContent = unavailableCopy(error) ?? (error === "Passkey required"
           ? "Passkey verification didn’t finish. If no prompt appeared, open this page in Chrome or Safari."
-          : failure
+          : failure)
       })),
       Effect.ensuring(Effect.sync(() => {
         pending = undefined
@@ -281,7 +277,7 @@ export function bindAccount(
 
   const inspect = Effect.gen(function*() {
     const code = pairing.value.trim().toUpperCase()
-    const request = yield* post("inspect", { code }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(requested)))
+    const request = yield* identity((client) => client.identityOwner.inspect({ payload: { code } }))
     clear()
     renderPairingReview(details, code, location.host, request)
 
@@ -296,7 +292,7 @@ export function bindAccount(
 
     run(
       Effect.gen(function*() {
-        yield* post("approve", { code })
+        yield* identity((client) => client.identityOwner.approve({ payload: { code } }))
         clear()
         status.textContent = "Device approved."
       }),
@@ -306,12 +302,9 @@ export function bindAccount(
 
   const claim = Effect.gen(function*() {
     const invitation = field.value.trim()
-    const account = yield* authenticate("login", "", "guest").pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(enrollment))
-    )
-    if (!account.id) return yield* Effect.fail("Guest required")
+    const account = yield* authenticate("login", "", "guest")
     renewOnReturn(true)
-    yield* post("claim", { invitation })
+    yield* identity((client) => client.identityAccount.claim({ payload: { invitation } }))
     clear()
     status.textContent = "Waiting for owner approval. Confirm your guest ID with the owner: " + account.id
     guestHome.hidden = false
@@ -319,7 +312,7 @@ export function bindAccount(
 
   const logout = Effect.gen(function*() {
     clear()
-    yield* post("logout", {})
+    yield* identity((client) => client.identityAccount.logout({ payload: {} }))
     renewOnReturn(false)
     showAccount(false)
     status.textContent = "Signed out."

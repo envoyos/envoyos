@@ -6,14 +6,16 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { DocumentView, SharedFile, ShareGrant } from "@envoyos/protocol/Sharing"
+import { identityShare } from "@envoyos/api/Identity"
+import { DocumentView, type ShareAccess, SharedFile, type ShareRedeem } from "@envoyos/protocol/Sharing"
 import { identity } from "@envoyos/react-host/IdentityMark"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
+import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
-import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Schema from "effect/Schema"
 
@@ -26,7 +28,6 @@ history.replaceState(null, "", "/")
 window.addEventListener("hashchange", () => location.reload())
 mount()
 
-const granted = Schema.decodeUnknownEffect(ShareGrant)
 const checked = Schema.decodeUnknownEffect(Schema.Struct({
   valid: Schema.Literal(true),
   file: Schema.optionalKey(SharedFile),
@@ -92,15 +93,34 @@ const main = Effect.gen(function*() {
     return authorized(response)
   }
 
-  const post = (operation: "access" | "redeem", input: unknown, validate = authorized) =>
-    client.post(new URL("/identity/share-" + operation, location.origin), {
-      body: HttpBody.jsonUnsafe(input)
-    }).pipe(
-      Effect.flatMap(validate),
-      Effect.flatMap((response) => response.json),
+  // The share session travels in `x-share`, never in a body that a log could keep.
+  const shareApi = (session?: string) =>
+    HttpApiClient.fromGroup(identityShare, {
+      baseUrl: location.origin,
+      transformClient: (client) =>
+        session ? HttpClient.mapRequest(client, HttpClientRequest.setHeader("x-share", session)) : client
+    })
+
+  const exchange = <A, E extends { readonly _tag: string }>(
+    request: Effect.Effect<A, E, HttpClient.HttpClient>,
+    endOnRefusal: boolean
+  ) =>
+    request.pipe(
+      Effect.tapError((error) =>
+        endOnRefusal && (error._tag === "Unauthorized" || error._tag === "Forbidden")
+          ? Effect.sync(discard)
+          : Effect.void
+      ),
       Effect.provideService(FetchHttpClient.RequestInit, { cache: "no-store", redirect: "error" }),
+      Effect.provideService(HttpClient.HttpClient, client),
       Effect.timeout(identity?.defaults?.shareRequestTimeoutMs ?? 15000)
     )
+
+  const access = (session: string, payload: typeof ShareAccess.Type, endOnRefusal = true) =>
+    exchange(Effect.flatMap(shareApi(session), (api) => api["share-access"]({ payload })), endOnRefusal)
+
+  const redeemShare = (payload: typeof ShareRedeem.Type) =>
+    exchange(Effect.flatMap(shareApi(), (api) => api["share-redeem"]({ payload })), false)
 
   const submit = (
     pending: string,
@@ -163,7 +183,7 @@ const main = Effect.gen(function*() {
       if (checking || document.hidden || signal.aborted) return
       checking = true
       run(
-        post("access", { session, check: true }).pipe(
+        access(session, { check: true }).pipe(
           Effect.flatMap(checked),
           Effect.flatMap(refresh),
           Effect.match({
@@ -203,8 +223,7 @@ const main = Effect.gen(function*() {
   }
 
   const open = Effect.gen(function*() {
-    const input = { fragment, passphrase: passphrase.value || undefined }
-    const grant = yield* post("redeem", input, HttpClientResponse.filterStatusOk).pipe(Effect.flatMap(granted))
+    const grant = yield* redeemShare({ fragment, ...(passphrase.value ? { passphrase: passphrase.value } : {}) })
     const { session, actions, file, drop, dropId, collectionId, document: note, live, expiresAt } = grant
 
     fragment = ""
@@ -228,7 +247,7 @@ const main = Effect.gen(function*() {
 
     let revision: string | undefined
     const showDocument = Effect.gen(function*() {
-      const view = yield* post("access", { session, action: "preview" }).pipe(Effect.flatMap(readDocument))
+      const view = yield* access(session, { action: "preview" }).pipe(Effect.flatMap(readDocument))
       if (signal.aborted) return
       if (revision && revision !== view.revision) {
         message.textContent = feedback.value
@@ -323,7 +342,7 @@ const main = Effect.gen(function*() {
       submit(
         "Preparing download…",
         Effect.gen(function*() {
-          const response = yield* post("access", { session, action: "download" })
+          const response = yield* access(session, { action: "download" })
           const result = note ? yield* readDocument(response) : yield* opened(response)
           const text = "title" in result ? result.title + "\n\n" + result.content : result.content
 
@@ -346,10 +365,10 @@ const main = Effect.gen(function*() {
           return
         }
 
-        const body = { session, action: "comment", content: feedback.value, revision }
+        const body = { action: "comment" as const, content: feedback.value, ...(revision ? { revision } : {}) }
         submit(
           "Sending comment…",
-          post("access", body, HttpClientResponse.filterStatusOk).pipe(
+          access(session, body, false).pipe(
             Effect.flatMap(uploaded),
             Effect.match({
               onSuccess: () => {
@@ -375,7 +394,7 @@ const main = Effect.gen(function*() {
       submit(
         "Sending text…",
         Effect.gen(function*() {
-          yield* post("access", { session, action: "upload", content: content.value }).pipe(Effect.flatMap(uploaded))
+          yield* access(session, { action: "upload", content: content.value }).pipe(Effect.flatMap(uploaded))
           upload.reset()
           message.textContent = "Text sent."
         }),
@@ -385,7 +404,7 @@ const main = Effect.gen(function*() {
 
     if (actions.includes("preview")) {
       yield* loadPreview(Effect.gen(function*() {
-        const result = yield* post("access", { session, action: "preview" }).pipe(Effect.flatMap(opened))
+        const result = yield* access(session, { action: "preview" }).pipe(Effect.flatMap(opened))
         preview.textContent = result.content
       }))
     }

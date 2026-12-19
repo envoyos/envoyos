@@ -263,6 +263,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -539,6 +542,9 @@ importers:
 
   apps/share:
     dependencies:
+      '@envoyos/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@envoyos/client':
         specifier: workspace:*
         version: link:../../packages/client

@@ -4,7 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { identityDevice } from "@envoyos/api/Identity"
 import { Clock, Config, Console, Effect, FileSystem, Schema } from "effect"
+import { HttpApiClient } from "effect/http-api"
 
 import { post, WorkerError } from "./Transport.ts"
 
@@ -28,12 +30,6 @@ export const hosts = Effect.gen(function*() {
   }
 })
 
-const Pair = Schema.Struct({ code: Schema.String, poll: Schema.String, pairUntil: Schema.Int })
-const Poll = Schema.Union([
-  Schema.Struct({ status: Schema.Literal("pending") }),
-  Schema.Struct({ status: Schema.Literal("approved"), id: Schema.String, token: Schema.String })
-])
-
 /**
  * Displays the pairing code and stores the approved credential once.
  *
@@ -47,12 +43,28 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
   if (yield* fs.exists(file)) return yield* new WorkerError({ reason: "FileExists" })
 
   const { auth, server } = yield* hosts
-  const request = yield* post(auth + "pair", { app, label, kind: "worker", actions: ["execute"] }, Pair)
+  const client = yield* HttpApiClient.fromGroup(identityDevice, { baseUrl: new URL(auth).origin })
+  const send = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.timeout("10 seconds"),
+      Effect.mapError((error) =>
+        new WorkerError({
+          reason: error._tag === "SchemaError"
+            ? "InvalidResponse"
+            : error._tag === "Forbidden"
+            ? "Unauthorized"
+            : "Unavailable"
+        })
+      )
+    )
+  const request = yield* send(
+    client.pair({ payload: { app, label, kind: "worker", actions: ["execute"] } })
+  )
   yield* Console.log("Approve the worker code", request.code, "for", app, "as", label)
 
   while ((yield* Clock.currentTimeMillis) < request.pairUntil) {
     yield* Effect.sleep("10 seconds")
-    const result = yield* post(auth + "poll", { poll: request.poll }, Poll)
+    const result = yield* send(client.poll({ payload: { poll: request.poll } }))
     if (result.status === "pending") continue
 
     yield* fs.writeFileString(file, JSON.stringify({ server, token: result.token }), { mode: 0o600, flag: "wx" })

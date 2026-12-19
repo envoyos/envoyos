@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef } from "react"
 import { useAccessOptions } from "../features/account/components/AccessOption.tsx"
 import { renderPairingReview } from "../features/account/components/PairingReview.ts"
 import { renderRecoveryCodes } from "../features/account/components/RecoveryCodes.tsx"
+import { unavailableCopy } from "../features/account/identity.ts"
 import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
 
 /**
@@ -27,6 +28,8 @@ export const scenarios = {
   pairing: "Pair device",
   codes: "Recovery codes",
   denied: "Verification failed",
+  limited: "Too many attempts",
+  unavailable: "Server busy",
   signed: "Signed in"
 } as const
 
@@ -97,6 +100,10 @@ function bindExample(root: HTMLElement, state: string) {
   if (state === "denied") {
     status.dataset.error = "true"
     status.textContent = "Unable to verify access. Check your credentials and try again."
+  }
+  if (state === "limited" || state === "unavailable") {
+    status.dataset.error = "true"
+    status.textContent = unavailableCopy({ _tag: state === "limited" ? "RateLimited" : "Unavailable" }) ?? ""
   }
   if (state === "signed") {
     visible("account")

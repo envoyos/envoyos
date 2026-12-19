@@ -3,16 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { identityDevice } from "@envoyos/api/Identity"
+import { TerminalCommand } from "@envoyos/protocol/IdentityDevices"
 import { Console, Effect, Redacted, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { HttpApiClient } from "effect/http-api"
 
 import { apiOrigin, resolveOrigin } from "./Contexts.ts"
 import { credential } from "./Credential.ts"
-
-const pair = Schema.decodeUnknownEffect(Schema.Struct({ code: Schema.String, poll: Schema.String }))
-const poll = Schema.decodeUnknownEffect(Schema.Union([
-  Schema.Struct({ status: Schema.Literal("pending") }),
-  Schema.Struct({ status: Schema.Literal("approved"), token: Schema.String })
-]))
 
 const denied = "Denied. Check device approval or sign in again."
 
@@ -28,48 +26,57 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
   const auth = origin + "/auth"
   const credentials = credential(auth)
 
-  const request = Effect.fnUntraced(function*(operation: string, body: unknown, token?: Redacted.Redacted<string>) {
-    const response = yield* Effect.tryPromise({
-      try: (signal) => fetch(origin + "/identity/" + operation, {
-        method: "POST",
-        signal,
-        redirect: "error",
-        headers: {
-          "content-type": "application/json",
-          ...(token ? { Authorization: "Bearer " + Redacted.value(token) } : {})
-        },
-        body: JSON.stringify(body)
-      }),
-      catch: () => "Cannot reach " + auth
-    }).pipe(Effect.timeout("15 seconds"), Effect.mapError(() => "Cannot reach " + auth))
+  const client = (token?: Redacted.Redacted<string>) =>
+    HttpApiClient.fromGroup(identityDevice, {
+      baseUrl: origin,
+      transformClient: (client) =>
+        token ? HttpClient.mapRequest(client, HttpClientRequest.bearerToken(Redacted.value(token))) : client
+    }).pipe(Effect.provide(FetchHttpClient.layer))
 
-    if (response.status === 401) return yield* Effect.fail(denied)
-    if (!response.ok) return yield* Effect.fail("Service returned HTTP " + response.status)
+  const send = <A, E extends { readonly _tag: string }>(effect: Effect.Effect<A, E>) =>
+    effect.pipe(
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.timeout("15 seconds"),
+      Effect.mapError((error) => {
+        switch (error._tag) {
+          case "Unauthorized":
+          case "Forbidden":
+            return denied
+          case "RateLimited":
+            return "Too many requests. Wait a minute and try again."
+          case "Unavailable":
+            return "The service is busy. Try again in a moment."
+          case "HttpClientError":
+          case "TimeoutError":
+            return "Cannot reach " + auth
+          default:
+            return "The service refused the request (" + error._tag + ")."
+        }
+      })
+    )
 
-    return yield* Effect.tryPromise({
-      try: () => response.json() as Promise<unknown>,
-      catch: () => "Invalid service response."
-    })
-  })
+  const terminal = (command: unknown, token: Redacted.Redacted<string>) =>
+    Schema.decodeUnknownEffect(TerminalCommand)(command).pipe(
+      Effect.mapError(() => "Unknown command."),
+      Effect.flatMap((payload) => send(Effect.flatMap(client(token), (api) => api.terminal({ payload }))))
+    )
 
   const login = Effect.gen(function*() {
-    const challenge = yield* request("pair", {
-      app: "system",
-      kind: "terminal",
-      label: "EnvoyOS CLI",
-      actions: ["inspect"]
-    }).pipe(Effect.flatMap(pair))
+    const api = yield* client()
+    const challenge = yield* send(
+      api.pair({ payload: { app: "system", kind: "terminal", label: "EnvoyOS CLI", actions: ["inspect"] } })
+    )
 
     yield* Console.error("Open " + auth + " → Pair a device → " + challenge.code)
 
     while (true) {
       yield* Effect.sleep("6 seconds")
-      const result = yield* request("poll", { poll: challenge.poll }).pipe(Effect.flatMap(poll))
+      const result = yield* send(api.poll({ payload: { poll: challenge.poll } }))
 
       if (result.status === "approved") {
         yield* credentials.save(result.token).pipe(
           Effect.catch((error) =>
-            request("terminal", { command: "logout" }, Redacted.make(result.token)).pipe(
+            terminal({ command: "logout" }, Redacted.make(result.token)).pipe(
               Effect.mapError(() => error + " Revoke the new terminal in Console."),
               Effect.flatMap(() => Effect.fail(error))
             )
@@ -87,7 +94,7 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
   const read = Effect.fnUntraced(function*(command: string, options: object = {}) {
     const secret = yield* credentials.read
 
-    return yield* request("terminal", { command, options }, secret)
+    return yield* terminal({ command, options }, secret)
   })
 
   // A 401 means the server already revoked the token, so the local copy is useless. Any other failure keeps it, so
@@ -95,7 +102,7 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
   const logout = Effect.gen(function*() {
     const secret = yield* credentials.read
 
-    const revoked = yield* request("terminal", { command: "logout" }, secret).pipe(
+    const revoked = yield* terminal({ command: "logout" }, secret).pipe(
       Effect.as(true),
       Effect.catchIf((error) => error === denied, () => Effect.succeed(false))
     )

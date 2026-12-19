@@ -3,8 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { invitation } from "@envoyos/protocol/Consent"
 import { Effect } from "effect"
+
+import { identity } from "./identity.ts"
 
 /** @internal */
 export type InvitationLink = { kind: "claim" | "invite"; value: string }
@@ -39,15 +40,18 @@ export function bindInvitation(
 
   const challenge = root.querySelector<HTMLElement>("#invitation-proof")!
   const proof = root.querySelector<HTMLInputElement>("#proof")!
-  const email = invitation(link.value)
+  const verify = (code?: string) =>
+    identity((client) =>
+      client.identityCeremony["verify-invite"]({ payload: { link: link.value, ...(code ? { code } : {}) } })
+    )
   challenge.hidden = false
 
   root.querySelector<HTMLButtonElement>("#send-proof")!.addEventListener("click", () => {
     run(Effect.gen(function*() {
-      const result = yield* email.request
+      const result = yield* verify()
       proof.value = ""
 
-      status.textContent = result.delivery === "accepted"
+      status.textContent = "delivery" in result && result.delivery === "accepted"
         ? "Check your email for a new code. Earlier codes have expired."
         : "Could not confirm delivery. Wait a minute before requesting another code."
     }))
@@ -55,7 +59,8 @@ export function bindInvitation(
 
   root.querySelector<HTMLButtonElement>("#check-proof")!.addEventListener("click", () => {
     run(Effect.gen(function*() {
-      const result = yield* email.verify(proof.value)
+      const result = yield* verify(proof.value)
+      if (!("invitation" in result)) return yield* Effect.fail("Wrong code")
 
       proof.value = ""
       challenge.hidden = true

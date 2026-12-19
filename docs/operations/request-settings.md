@@ -57,11 +57,12 @@ RATE_LIMIT_DOCS_RPM=60
 RATE_LIMIT_SECURITY_RPM=30
 RATE_LIMIT_WEBHOOKS_RPM=120
 RATE_LIMIT_MCP_RPM=120
+RATE_LIMIT_OAUTH_RPM=30
 RATE_LIMIT_INSTALLED_RPM=1200
 RATE_LIMIT_CLIENT=peer
 ```
 
-Each budget applies per client. A second ceiling of ten times the budget applies across clients. Rejected requests from one client do not consume that shared allowance. Webhooks, MCP and installed app traffic have separate budgets.
+Each budget applies per client. A second ceiling of ten times the budget applies across clients. Rejected requests from one client do not consume that shared allowance. Webhooks, MCP and installed app traffic have separate budgets. The `/oauth/*` authorize and token endpoints have their own smaller budget, because an anonymous authorize request can make the server fetch a client document.
 
 Home and Console share a separate budget for their two bootstrap routes. Opening either page can still verify the session when other reads are limited. Local development with fixtures on a `.localhost` domain defaults to 1,800 reads per minute for rapid reloads. An explicit `RATE_LIMIT_READ_RPM` takes precedence.
 

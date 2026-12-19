@@ -147,14 +147,27 @@ export const authorization = (
 
           if (!client) return { status: 401 } as const
 
+          // One denied row per client per minute keeps a retrying client from growing the activity log.
           const reject = Effect.fnUntraced(function*(status: number) {
-            yield* tx.insert(invocations).values({
-              client: client.id,
-              operation: "access",
-              state: "denied",
-              trace,
-              started: now
-            })
+            const recent = yield* tx.$count(
+              invocations,
+              and(
+                eq(invocations.client, client.id),
+                eq(invocations.operation, "access"),
+                eq(invocations.state, "denied"),
+                gt(invocations.started, now - 60000)
+              )
+            )
+
+            if (recent === 0) {
+              yield* tx.insert(invocations).values({
+                client: client.id,
+                operation: "access",
+                state: "denied",
+                trace,
+                started: now
+              })
+            }
 
             return { status }
           })

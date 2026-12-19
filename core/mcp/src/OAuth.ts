@@ -20,13 +20,22 @@ export const accessLifetime = 900
 /** @internal */
 export const idleLifetime = 90 * 86400000
 
-/** @internal */
+/**
+ * Stores a pending consent request. Returns nothing while the client already holds ten unexpired requests.
+ * @internal
+ */
 export const begin = Effect.fn("Mcp.begin")(function*(input: Omit<typeof requests.$inferInsert, "digest" | "expires">) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   const request = opaqueToken()
+
   yield* db.delete(requests).where(lte(requests.expires, now))
+
+  // A soft cap: concurrent requests may pass the count together, and admission bounds how many arrive.
+  if ((yield* db.$count(requests, eq(requests.clientId, input.clientId))) >= 10) return
+
   yield* db.insert(requests).values({ ...input, digest: sha256Base64Url(request), expires: now + 600000 })
+
   return request
 })
 

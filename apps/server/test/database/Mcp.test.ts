@@ -2,9 +2,10 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { opaqueToken } from "@envoyos/crypto/Random"
+import { opaqueToken, secretHex } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
+import { Credentials } from "@envoyos/identity/Credentials"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
@@ -13,11 +14,12 @@ import { connections } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
 import { authorizationRoutes } from "@envoyos/mcp/Authorization"
 import * as Clients from "@envoyos/mcp/Clients"
+import { clients, invocations, requests } from "@envoyos/mcp/Schema"
 import { server } from "@envoyos/mcp/Server"
 import { expectFailure } from "@envoyos/testing/Failures"
 
 import { eq } from "drizzle-orm"
-import { Effect, Layer, Redacted, Schema } from "effect"
+import { ConfigProvider, Effect, FileSystem, Layer, Redacted, Schema } from "effect"
 import { McpClient, McpProtocol, McpSchema } from "effect/ai"
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -33,6 +35,8 @@ const audience = "https://mcp.os.localhost/mcp"
 const operation = "posthog.analytics.summary"
 
 const mutation = "posthog.dashboards.create"
+
+const metadataHost = "client.example.com"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
   it.effect("limits discovery, invocation and report reads to current client grants", () => Effect.gen(function*() {
@@ -416,6 +420,109 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         assert.containsSubset(revokedCall.reason, { _tag: "HttpError", status: 401 })
         assert.strictEqual((yield* Executions.history(owner.owner, receipt.id))[0]?.attempts, 0)
       }).pipe(Effect.provide(modern))
+    }).pipe(Effect.provide(api))
+  }))
+
+  it.effect("fetches a client document once and refuses repeated authorization cheaply", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    const owner = { owner: randomUUID(), fresh: true, trace: randomUUID(), apps: ["alpha"] }
+    const clientId = "https://" + metadataHost + "/client.json"
+    const redirect = "https://" + metadataHost + "/callback"
+    let fetches = 0
+
+    const metadata = createServer((_, response) => {
+      fetches++
+      response.writeHead(200, { "content-type": "application/json" })
+      response.end(JSON.stringify({ client_id: clientId, client_name: "Example", redirect_uris: [redirect] }))
+    })
+
+    yield* Effect.acquireRelease(
+      Effect.callback<void>((resume) => {
+        metadata.listen(0, "127.0.0.1", () => resume(Effect.void))
+      }),
+      () => Effect.sync(() => metadata.close())
+    )
+
+    const address = metadata.address()
+
+    if (!address || typeof address === "string") return yield* Effect.die("Failed to start the metadata server")
+
+    // Fixture mode sends outbound client document requests to the loopback metadata server.
+    const services = Credentials.optionalLayer.pipe(
+      Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        FIXTURES: "true",
+        DEV_VAULT_KEY: secretHex(),
+        PROVIDER_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port,
+        ENVIRONMENT: "development"
+      }))),
+      Layer.provide(FileSystem.layerNoop({}))
+    )
+
+    const api = HttpRouter.serve(
+      Layer.merge(authorizationRoutes(audience, "https://console.os.localhost"), server(audience, owner.apps)),
+      { disableListenLog: true, disableLogger: true }
+    ).pipe(
+      Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
+      Layer.provideMerge([runtime, services])
+    )
+
+    yield* Effect.gen(function*() {
+      const base = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address))
+      const db = yield* Database
+
+      const authorize = () =>
+        Effect.tryPromise(() =>
+          fetch(
+            base + "/oauth/authorize?" + new URLSearchParams({
+              response_type: "code",
+              client_id: clientId,
+              redirect_uri: redirect,
+              resource: audience,
+              code_challenge: sha256Base64Url(opaqueToken()),
+              code_challenge_method: "S256"
+            }),
+            { redirect: "manual" }
+          )
+        )
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        assert.strictEqual((yield* authorize()).status, 303)
+      }
+
+      const refused = yield* authorize()
+
+      assert.strictEqual(fetches, 1)
+      assert.strictEqual(yield* db.$count(requests, eq(requests.clientId, clientId)), 10)
+      assert.strictEqual(refused.status, 503)
+      assert.deepEqual(yield* Effect.tryPromise(() => refused.json()), { error: "temporarily_unavailable" })
+
+      const bearer = opaqueToken()
+      const [revoked] = yield* db.insert(clients).values({
+        owner: owner.owner,
+        name: "Revoked",
+        scopes: [{ app: "alpha", prompts: false, resources: false }],
+        discovery: "direct",
+        audience,
+        clientId: "envoyos-desktop",
+        redirect: "http://127.0.0.1:9123/callback",
+        ongoing: false,
+        challenge: sha256Base64Url(opaqueToken()),
+        digest: sha256Base64Url(bearer),
+        accessExpires: Date.UTC(2100, 0, 1),
+        created: 0,
+        expires: Date.UTC(2100, 0, 1),
+        revoked: true,
+        window: 0
+      }).returning()
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const denied = yield* Effect.tryPromise(() =>
+          fetch(base + "/mcp", { headers: { authorization: "Bearer " + bearer } })
+        )
+        assert.strictEqual(denied.status, 401)
+      }
+
+      assert.strictEqual(yield* db.$count(invocations, eq(invocations.client, revoked.id)), 1)
     }).pipe(Effect.provide(api))
   }))
 })

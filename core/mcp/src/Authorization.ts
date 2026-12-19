@@ -3,10 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { publicAddress } from "@envoyos/integrations/PublicAddress"
-import { Effect, Layer, Schema } from "effect"
+import { destination } from "@envoyos/integrations/providers/OpenApi"
+import { Cache, Effect, Exit, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { request } from "node:https"
+import { request as http } from "node:http"
+import { request as https } from "node:https"
 import { isIP } from "node:net"
 
 import { begin, exchange } from "./OAuth.ts"
@@ -18,13 +19,15 @@ const metadata = Schema.Struct({
   token_endpoint_auth_method: Schema.optionalKey(Schema.Literal("none"))
 })
 
-const document = Effect.fnUntraced(function*(url: URL) {
-  const resolved = yield* publicAddress(url.hostname)
-  if (resolved.failure) return
+const document = Effect.fnUntraced(function*(client: string) {
+  const url = new URL(client)
+  const target = yield* destination(url).pipe(Effect.orElseSucceed(() => undefined))
+  if (!target) return
   // No redirects, ambient credentials or second DNS lookup.
   const body = yield* Effect.callback<string | undefined>((resume, signal) => {
-    const outgoing = request({
-      hostname: resolved.address,
+    const outgoing = (target.local ? http : https)({
+      hostname: target.address,
+      port: target.port,
       servername: url.hostname,
       agent: false,
       signal,
@@ -57,7 +60,11 @@ const document = Effect.fnUntraced(function*(url: URL) {
   )
 })
 
-const identify = Effect.fnUntraced(function*(client: string, redirect: string) {
+const identify = Effect.fnUntraced(function*(
+  documents: Cache.Cache<string, typeof metadata.Type | undefined>,
+  client: string,
+  redirect: string
+) {
   const target = URL.parse(redirect)
   if (
     !target || target.href !== redirect || target.username || target.password || redirect.includes("#") ||
@@ -74,7 +81,7 @@ const identify = Effect.fnUntraced(function*(client: string, redirect: string) {
     url.pathname === "/" || !url.hostname.includes(".") || isIP(url.hostname) || url.hostname.startsWith("[") ||
     (target.protocol !== "https:" && !loopback)
   ) return
-  const info = yield* document(url)
+  const info = yield* Cache.get(documents, client)
   if (info?.client_id === client && info.redirect_uris.includes(redirect)) return info.client_name
 })
 
@@ -83,7 +90,22 @@ const error = (error: string, status = 400) => HttpServerResponse.jsonUnsafe({ e
 const duplicate = (params: URLSearchParams) => new Set(params.keys()).size !== params.size
 
 /** @internal */
-export function authorizationRoutes(audience: string, consoleOrigin: string) {
+export const authorizationRoutes = (audience: string, consoleOrigin: string) =>
+  Layer.unwrap(Effect.gen(function*() {
+    // Repeated authorize requests for one client reuse its document instead of fetching it again.
+    const documents = yield* Cache.makeWith(document, {
+      capacity: 256,
+      timeToLive: (exit) => Exit.isSuccess(exit) && exit.value ? "5 minutes" : "1 minute"
+    })
+
+    return routes(audience, consoleOrigin, documents)
+  }))
+
+function routes(
+  audience: string,
+  consoleOrigin: string,
+  documents: Cache.Cache<string, typeof metadata.Type | undefined>
+) {
   const issuer = new URL(audience).origin
   const resource = Effect.succeed(HttpServerResponse.jsonUnsafe({
     resource: audience,
@@ -102,9 +124,10 @@ export function authorizationRoutes(audience: string, consoleOrigin: string) {
       query.get("code_challenge_method") !== "S256" || !challenge || !/^[\w-]{43}$/.test(challenge)
     ) return error("invalid_request")
     if (query.get("scope")) return error("invalid_scope")
-    const name = yield* identify(clientId, redirect)
+    const name = yield* identify(documents, clientId, redirect)
     if (!name) return error("invalid_client")
     const nonce = yield* begin({ audience, name, clientId, redirect, challenge, state: query.get("state") })
+    if (!nonce) return error("temporarily_unavailable", 503)
     const destination = new URL("/mcp", consoleOrigin)
     destination.searchParams.set("authorize", nonce)
     return HttpServerResponse.redirect(destination.href, { headers, status: 303 })

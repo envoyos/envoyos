@@ -219,3 +219,16 @@ test("a new search returns the table to its first page", async ({ page }) => {
   await expect(current).toHaveText("1")
   await expect(bulk.getByRole("cell", { name: "INV-1042" })).toBeVisible()
 })
+
+test("a server error that arrives after an edit is still shown", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+  const handle = page.getByLabel("Handle")
+
+  await handle.fill("envoy")
+  await page.getByRole("button", { name: "Claim" }).click()
+  await handle.pressSequentially("s")
+  await page.getByRole("button", { name: "Finish submit" }).click()
+
+  await expect(page.getByText("That handle is taken.")).toBeVisible()
+  await expect(handle).toHaveAttribute("aria-invalid", "true")
+})

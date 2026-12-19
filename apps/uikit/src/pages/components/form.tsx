@@ -75,9 +75,10 @@ function RetryForm() {
     await wait(900)
     attempts.current += 1
     if (attempts.current % 2 === 1) {
-      throw new Error("Couldn't reach the server. Check your connection and try again.")
+      return { form: "Couldn't reach the server. Check your connection and try again." }
     }
     toast.success(`Sent: ${text(values, "note")}`)
+    return undefined
   }, [])
   return (
     <Form onSubmit={send} className="w-full max-w-[400px]">
@@ -139,7 +140,7 @@ const PROPS = [
   {
     name: "onSubmit",
     type: "(values, form) => void | FormIssues | Promise<…>",
-    description: "Runs with valid values. Throw to show errors."
+    description: "Runs with valid values. Return FormIssues to show errors. A throw shows a generic form error."
   },
   { name: "FormField name", type: "string", description: "Wires a Field to the form's error for that name." },
   { name: "FormFieldError", type: "", description: "The field's message, under its control." },
@@ -195,7 +196,7 @@ export default function FormPage() {
 
       <Section title="Form error">
         <Preview
-          code={`<Form onSubmit={async () => { throw new Error("Couldn't reach the server…") }}>\n  <FormSummary />\n  …\n  <FormSubmit>Send</FormSubmit>\n</Form>`}
+          code={`<Form onSubmit={async () => ({ form: "Couldn't reach the server…" })}>\n  <FormSummary />\n  …\n  <FormSubmit>Send</FormSubmit>\n</Form>`}
         >
           <RetryForm />
         </Preview>

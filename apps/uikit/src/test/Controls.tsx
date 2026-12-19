@@ -5,7 +5,9 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { DataTable } from "@envoyos/ui/data-table"
-import { Form, FormSubmit } from "@envoyos/ui/form"
+import { FieldLabel } from "@envoyos/ui/field"
+import { Form, FormField, FormFieldError, type FormIssues, FormSubmit } from "@envoyos/ui/form"
+import { Input } from "@envoyos/ui/input"
 import { smoothPath } from "@envoyos/ui/lib/data-chart"
 import { Slider } from "@envoyos/ui/slider"
 import { ThemeSwitch } from "@envoyos/ui/theme"
@@ -21,6 +23,7 @@ function Controls() {
   const [saved, setSaved] = useState("")
   const [release, setRelease] = useState<(() => void) | undefined>()
   const [invoices, setInvoices] = useState(INVOICES)
+  const [answer, setAnswer] = useState<((issues: FormIssues) => void) | undefined>()
 
   return (
     <main>
@@ -60,6 +63,23 @@ function Controls() {
         Finish validation
       </Button>
       <output aria-label="Saved">{saved}</output>
+      <Form onSubmit={() => new Promise<FormIssues>((resolve) => setAnswer(() => resolve))}>
+        <FormField name="handle">
+          <FieldLabel>Handle</FieldLabel>
+          <Input name="handle" />
+          <FormFieldError />
+        </FormField>
+        <FormSubmit>Claim</FormSubmit>
+      </Form>
+      <Button
+        disabled={!answer}
+        onClick={() => {
+          answer?.({ fields: { handle: "That handle is taken." } })
+          setAnswer(undefined)
+        }}
+      >
+        Finish submit
+      </Button>
       {["First", "Second"].map((label) => (
         <DataTable key={label} label={label} data={INVOICES} columns={COLUMNS} getRowId={getRowId} pageSize={2} />
       ))}

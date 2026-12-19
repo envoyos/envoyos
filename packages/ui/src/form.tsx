@@ -104,7 +104,8 @@ export type FormProps = Omit<ComponentProps<"form">, "onSubmit"> & {
   readonly validate?: (values: FormValues) => FormFieldErrors | undefined | Promise<FormFieldErrors | undefined>
   /**
    * Runs with valid values. While its Promise is pending the submit button shows a spinner and
-   * further submits are ignored. Return `FormIssues` or throw to show errors.
+   * further submits are ignored. Return `FormIssues` to show errors. They show even if the owner edits a
+   * field meanwhile; only a reset drops them. A throw shows a generic form error, never its message.
    */
   readonly onSubmit?: (values: FormValues, form: HTMLFormElement) => void | FormIssues | Promise<void | FormIssues>
 }
@@ -119,6 +120,7 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
   const [pending, setPending] = useState(false)
   const busy = useRef(false)
   const revision = useRef(0)
+  const submission = useRef(0)
   const form = useRef<HTMLFormElement>(null)
 
   const show = useCallback((element: HTMLFormElement, issues: FormIssues) => {
@@ -141,9 +143,11 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
       if (busy.current) return
       const element = event.currentTarget
       const submitted = revision.current
+      const ticket = ++submission.current
       const values = readValues(new FormData(element))
       const native = nativeErrors(element)
       busy.current = true
+      let sent = false
       try {
         const checked = validate?.(values)
         if (checked instanceof Promise) setPending(true)
@@ -157,14 +161,17 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
         setErrors({})
         setFormError(undefined)
         setPending(true)
+        sent = true
         const result = await onSubmit?.(values, element)
-        if (submitted !== revision.current || form.current !== element) return
+        // The write may already have happened, so an edit must not hide its answer. Only a reset does.
+        if (ticket !== submission.current || form.current !== element) return
         if (result && (result.form !== undefined || Object.keys(onlyErrors(result.fields ?? {})).length > 0)) {
           show(element, result)
         }
-      } catch (error) {
-        if (submitted !== revision.current || form.current !== element) return
-        show(element, { form: error instanceof Error ? error.message : "Something went wrong. Try again." })
+      } catch {
+        const stale = sent ? ticket !== submission.current : submitted !== revision.current
+        if (stale || form.current !== element) return
+        show(element, { form: "Couldn’t submit this form. Try again." })
       } finally {
         busy.current = false
         setPending(false)
@@ -205,6 +212,7 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
     (event: FormEvent<HTMLFormElement>) => {
       onReset?.(event)
       revision.current++
+      submission.current++
       setErrors({})
       setFormError(undefined)
     },

@@ -514,6 +514,26 @@ previewTest(
   }
 )
 
+previewTest("Console shows a focus ring on its icon buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(origins.api.replace("api.", "console.") + "/overview?preview=workspace")
+  const search = page.getByRole("button", { name: "Search Console" })
+  await expect(search).toBeVisible()
+
+  for (let stop = 0; stop < 20 && !await search.evaluate((element) => element === document.activeElement); stop++) {
+    await page.keyboard.press("Tab")
+  }
+
+  const ring = await search.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { focused: element.matches(":focus-visible"), style: style.outlineStyle, width: style.outlineWidth }
+  })
+
+  expect(ring.focused).toBe(true)
+  expect(ring.style).not.toBe("none")
+  expect(Number.parseFloat(ring.width)).toBeGreaterThan(0)
+})
+
 previewTest("Console shows a reconciling run as waiting for the owner", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/runs/run-8235?preview=workspace")
 

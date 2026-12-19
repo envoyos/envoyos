@@ -201,7 +201,7 @@ export function Workspace(
     >
       <AppIdentities value={identities}>
         <div
-          className="flex h-dvh overflow-hidden bg-sidebar text-fg text-[13px] font-[450] tracking-[-.01em] [&_:is(a,button,summary,select)]:cursor-pointer [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-focus [&_:focus-visible]:-outline-offset-2"
+          className="flex h-dvh overflow-hidden bg-sidebar text-fg text-[13px] font-[450] tracking-[-.01em] [&_:is(a,button,summary,select)]:cursor-pointer"
           onKeyDown={(event) => {
             if (
               event.defaultPrevented || document.querySelector("dialog[open]") ||

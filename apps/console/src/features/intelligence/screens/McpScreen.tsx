@@ -55,7 +55,7 @@ function Review({ request, valid, close }: { request: string; valid: boolean; cl
   const { identities } = useInstalledApps(operator)
 
   return (
-    <main className="@container flex h-dvh flex-col overflow-auto bg-sidebar px-2 py-4 text-[13px] font-[450] text-fg tracking-[-.01em] sm:px-5 sm:py-10 [&_:is(button,summary)]:cursor-pointer [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-focus">
+    <main className="@container flex h-dvh flex-col overflow-auto bg-sidebar px-2 py-4 text-[13px] font-[450] text-fg tracking-[-.01em] sm:px-5 sm:py-10 [&_:is(button,summary)]:cursor-pointer">
       <title>Review MCP access</title>
       <div className="m-auto w-full max-w-3xl rounded-2xl border border-hairline bg-bg shadow-sm">
         <AppIdentities value={identities}>

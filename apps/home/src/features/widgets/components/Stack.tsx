@@ -60,10 +60,14 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
   }, [])
   useEffect(() => {
     if (!active || power || tiles.length < 2) return
-    if (rotation === "Activity" && activity !== previous.current) turn((n) => n + 1)
+    const advance = () => {
+      if (node.current?.matches(":hover, :focus-within") || document.querySelector("[role=\"dialog\"]")) return
+      turn((n) => n + 1)
+    }
+    if (rotation === "Activity" && activity !== previous.current) advance()
     previous.current = activity
     if (rotation !== "Minute" && rotation !== "Hourly") return
-    const timer = setInterval(() => turn((n) => n + 1), rotation === "Minute" ? 60000 : 3600000)
+    const timer = setInterval(advance, rotation === "Minute" ? 60000 : 3600000)
     return () => clearInterval(timer)
   }, [active, activity, power, rotation, tiles.length])
 
@@ -129,7 +133,7 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
     <>
       {target && (
         <div
-          className="absolute z-10 rounded-[22px] border-2 border-white/80 bg-accent-solid/30"
+          className="pointer-events-none absolute z-10 rounded-[22px] border-2 border-white bg-accent-solid/30 shadow-menu"
           style={{
             left: target.x * unit,
             top: target.y * unit,
@@ -141,7 +145,7 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
       <div
         ref={node}
         data-tile={name}
-        className="group/tile pointer-events-auto absolute"
+        className="group/tile pointer-events-auto absolute rounded-[22px] transition-shadow duration-150 hover:shadow-[0_7px_22px_#0003,inset_0_0_0_2px_#fff8] has-focus-visible:ring-2 has-focus-visible:ring-accent-solid"
         style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
       >
         <ContextMenu onAction={command}>
@@ -161,7 +165,7 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
               touch.current = null
             }}
           >
-            <Surface tile={tile} bright={bright}>
+            <Surface tile={tile} bright={bright} stacked={tiles.length > 1 && !edit}>
               <div className="size-full" inert={edit}>
                 <TileContent key={tile.id} board={board} tile={tile} active={active} />
               </div>
@@ -170,7 +174,7 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
               <Button
                 size="custom"
                 variant="unstyled"
-                className="absolute! inset-0 touch-none cursor-move rounded-[22px] border-2 border-dashed border-white/75 shadow-menu"
+                className="absolute! inset-0 touch-none cursor-grab rounded-[22px] border-2 border-dashed border-white/75 shadow-menu hover:bg-accent-solid/10 active:cursor-grabbing active:border-solid active:bg-accent-solid/20"
                 aria-label={"Move " + name}
                 onPointerDown={(e) => begin(e, false)}
                 onPointerMove={move}
@@ -207,9 +211,10 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
         </ContextMenu>
         <IconButton
           variant="raised"
-          className={"absolute! top-0.5 right-0.5 z-10 bg-panel shadow-card " + (board.editing
-            ? ""
-            : "opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100")}
+          className={"absolute! top-0 right-0 z-10 size-6 bg-panel text-fg shadow-card transition-[opacity,scale] duration-150 hover:text-accent active:scale-90 " +
+            (board.editing
+              ? ""
+              : "opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100")}
           aria-label={"Configure " + name}
           onClick={() => board.select(tile.id)}
         >
@@ -219,7 +224,7 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
           <Button
             size="custom"
             variant="unstyled"
-            className="absolute! right-1 bottom-1 size-7 touch-none cursor-nwse-resize rounded-full bg-panel text-ink shadow-card"
+            className="absolute! right-0 bottom-0 size-6 touch-none cursor-nwse-resize rounded-full bg-panel text-ink shadow-card"
             aria-label={"Resize " + name}
             onPointerDown={(e) => begin(e, true)}
             onPointerMove={move}
@@ -228,20 +233,39 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
               gesture.current = null
               snap(undefined)
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") board.select(tile.id)
+            onClick={(e) => {
+              if (e.detail === 0) board.select(tile.id)
             }}
           >
             <ArrowDownRightIcon size={16} />
           </Button>
         )}
-        {tiles.length > 1 && (
-          <div className="absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-panel/90 text-[11px] tabular-nums shadow-card">
-            <IconButton aria-label="Previous widget" onClick={() => turn(index + tiles.length - 1)}>
+        {tiles.length > 1 && !edit && (
+          <div
+            role="group"
+            aria-label="Widget stack"
+            className="absolute bottom-0.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-panel/95 text-[11px] tabular-nums shadow-card"
+          >
+            <IconButton
+              className="size-6 rounded-full"
+              aria-label="Previous widget"
+              onClick={() => turn(index + tiles.length - 1)}
+            >
               <ChevronLeftIcon size={13} />
             </IconButton>
-            {current + 1}/{tiles.length}
-            <IconButton aria-label="Next widget" onClick={() => turn(index + 1)}>
+            <span className="sr-only" role="status">{name}, {current + 1} of {tiles.length}</span>
+            <span aria-hidden className="flex items-center gap-1">
+              {tiles.length > 4
+                ? (current + 1) + "/" + tiles.length
+                : tiles.map((t, i) => (
+                  <span
+                    key={t.id}
+                    className={"h-1.5 rounded-full motion-safe:transition-[width] " +
+                      (i === current ? "w-3 bg-accent-solid" : "w-1.5 bg-fg-muted/45")}
+                  />
+                ))}
+            </span>
+            <IconButton className="size-6 rounded-full" aria-label="Next widget" onClick={() => turn(index + 1)}>
               <ChevronRightIcon size={13} />
             </IconButton>
           </div>

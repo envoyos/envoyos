@@ -18,6 +18,7 @@ export interface NativeProps {
   active: boolean
   preview: boolean
   items: ReadonlyArray<Widget>
+  onConfigure: () => void
   show: (id: string) => void
 }
 

@@ -76,8 +76,10 @@ function DateCard({ small }: { small: boolean }) {
 
   return (
     <>
-      <span className="flex w-full items-center gap-2.5">
-        <span className="text-[28px] leading-none font-medium tracking-tight tabular-nums">{day}</span>
+      <span className="flex w-full flex-wrap items-center gap-2.5">
+        <span className="text-[clamp(28px,15cqw,52px)] leading-none font-medium tracking-tight tabular-nums">
+          {day}
+        </span>
         <span className="min-w-0 text-xs">
           <span className="block truncate font-semibold text-accent">
             {now.toLocaleDateString(locale, { ...zone, weekday: "long" })}
@@ -89,7 +91,7 @@ function DateCard({ small }: { small: boolean }) {
       </span>
       {!small && (
         <span
-          className="mt-3 grid w-full grid-cols-7 justify-items-center gap-y-1 text-xs tabular-nums"
+          className="mt-4 grid w-full grid-cols-7 justify-items-center gap-y-1.5 border-t border-current/10 pt-3 text-xs tabular-nums"
           aria-hidden="true"
         >
           {Array.from({ length: 7 }, (_, index) => (
@@ -102,7 +104,7 @@ function DateCard({ small }: { small: boolean }) {
               key={index}
               style={index === 0 ? { gridColumnStart: first + 1 } : undefined}
               aria-current={day === index + 1 ? "date" : undefined}
-              className="grid size-5 place-items-center rounded-full aria-[current=date]:bg-accent-solid aria-[current=date]:font-medium aria-[current=date]:text-white"
+              className="grid size-[clamp(18px,8cqw,28px)] place-items-center rounded-full aria-[current=date]:bg-accent-solid aria-[current=date]:font-medium aria-[current=date]:text-white"
             >
               {index + 1}
             </span>
@@ -122,9 +124,12 @@ function Summary({ items, small }: { items: ReadonlyArray<Counter>; small: boole
 
         return (
           <span key={id} className="flex items-center gap-2">
-            <Icon size={14} className="shrink-0 text-icon" />
+            <Icon
+              size={16}
+              className={["shrink-0 text-sky-500", "shrink-0 text-emerald-500", "shrink-0 text-orange-500"][index]}
+            />
             <span className="min-w-0 truncate text-fg-muted">{name}</span>
-            <span className="ml-auto font-medium tabular-nums">{value}</span>
+            <span className="ml-auto text-sm font-semibold tabular-nums">{value}</span>
           </span>
         )
       })}
@@ -136,7 +141,8 @@ function Summary({ items, small }: { items: ReadonlyArray<Counter>; small: boole
 export function ClassicCard(
   { item, small, show, edit }: { item: Widget; small: boolean; show: (id: string) => void; edit: () => void }
 ) {
-  const card = "flex h-full w-full flex-col items-start justify-center text-left text-[13px]"
+  const card =
+    "group/card flex min-h-full w-full flex-col items-start justify-center rounded-xl text-left text-[13px] whitespace-normal transition-colors hover:bg-current/5 active:bg-current/10"
   if (item.source === "app") return <AppCard item={item} small={small} card={card} />
   if (item.source === "personal") return <PersonalCard widget={item.widget} small={small} card={card} edit={edit} />
   return (
@@ -164,7 +170,10 @@ function AppCard({ item, small, card }: CardProps & { item: Extract<Widget, { so
   const heading = (
     <span className="flex w-full items-center gap-2 text-xs font-medium">
       <span className="min-w-0 truncate" title={name}>{name}</span>
-      <ArrowUpRight size={14} className="ml-auto shrink-0 text-icon" />
+      <ArrowUpRight
+        size={14}
+        className="ml-auto shrink-0 text-icon transition-transform motion-safe:group-hover/card:translate-x-0.5 motion-safe:group-hover/card:-translate-y-0.5"
+      />
     </span>
   )
   const href = new URL(widget.path, origin).href
@@ -197,7 +206,10 @@ function AppContent(
     case "trend":
       return (
         <span className="mt-2 grid w-full gap-1">
-          <span className="truncate text-xl font-medium tracking-tight tabular-nums" title={widget.value}>
+          <span
+            className="truncate text-[clamp(18px,11cqw,46px)] font-medium tracking-tight tabular-nums"
+            title={widget.value}
+          >
             {widget.value}
           </span>
           {!small && widget.caption && (
@@ -234,7 +246,7 @@ function Links({ links, small }: { links: ReadonlyArray<{ name: string; href: st
           key={index}
           href={href}
           draggable={false}
-          className="flex min-w-0 items-center gap-2 rounded py-1 text-fg-muted hover:text-accent"
+          className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-fg-muted transition-colors hover:bg-current/5 hover:text-accent active:bg-current/10"
         >
           <span className="truncate" title={name}>{name}</span>
           <ArrowUpRight size={12} className="ml-auto shrink-0" />
@@ -310,7 +322,9 @@ function TimeValue(
 
   return (
     <>
-      <span className="mt-2 text-[22px] leading-7 font-medium tracking-tight tabular-nums">{value}</span>
+      <span className="mt-2 text-[clamp(18px,10cqw,46px)] leading-tight font-medium tracking-tight tabular-nums">
+        {value}
+      </span>
       {!small && (
         <span className="mt-1 text-xs text-fg-muted">
           {date.toLocaleDateString(locale, {

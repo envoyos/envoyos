@@ -12,6 +12,39 @@
   }
 }
 
+.home-widget :is(button, a, input, [tabindex]):focus-visible,
+[data-tile] > button:focus-visible {
+  outline: 2px solid var(--color-accent-solid);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-panel);
+}
+.home-widget :is(button, a) {
+  -webkit-tap-highlight-color: transparent;
+}
+.home-widget :is(button, a, input) {
+  scroll-margin: 6px;
+}
+.home-widget img {
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+}
+@media (hover: hover) {
+  .home-widget a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-widget button:enabled:active,
+  .home-widget a:active {
+    scale: 0.97;
+  }
+}
+@media (forced-colors: active) {
+  .home-widget {
+    border: 1px solid CanvasText;
+  }
+}
 .home-widget[data-contrast] {
   --color-fg: currentColor;
   --color-fg-muted: currentColor;

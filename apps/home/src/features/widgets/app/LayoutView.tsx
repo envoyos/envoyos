@@ -71,10 +71,11 @@ function Slides({ images, label }: { images: ReadonlyArray<string>; label: strin
         alt={label + " " + (index + 1) + " of " + images.length}
       />
       {images.length > 1 && (
-        <div className="absolute bottom-1 right-1 flex rounded-full bg-panel">
+        <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-panel/95 text-ink shadow-card">
           <IconButton aria-label="Previous image" onClick={() => setPage((index + images.length - 1) % images.length)}>
             <ChevronRight className="rotate-180" size={14} />
           </IconButton>
+          <span aria-hidden className="text-[11px] tabular-nums">{index + 1}/{images.length}</span>
           <IconButton aria-label="Next image" onClick={() => setPage(index + 1)}>
             <ChevronRight size={14} />
           </IconButton>
@@ -221,7 +222,7 @@ function content(block: Tile, props: Props, children: () => ReactNode) {
     case "toggle":
     case "checkbox":
       return (
-        <div className="flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-lg px-1 py-1.5 text-xs transition-colors focus-within:bg-current/5 has-enabled:hover:bg-current/5">
           <span>{label}</span>
           {kind === "checkbox"
             ? <Checkbox aria-label={label} checked={checked} disabled={!send} onCheckedChange={(v) => send?.(v)} />
@@ -251,7 +252,14 @@ function content(block: Tile, props: Props, children: () => ReactNode) {
       )
     case "button":
       return href
-        ? <a className="font-medium hover:underline" href={href}>{label}</a>
+        ? (
+          <a
+            className="inline-flex min-h-6 items-center rounded-md font-medium text-accent hover:underline"
+            href={href}
+          >
+            {label}
+          </a>
+        )
         : <Button size="sm" variant="secondary" disabled={!send} onClick={() => send?.(true)}>{label}</Button>
   }
 }
@@ -267,11 +275,20 @@ export function LayoutView(props: Props) {
 
       return (
         <div key={block.id} className={block.kind === "spacer" ? "min-h-1 flex-1" : "min-w-0"}>
-          {link ? <a href={new URL(block.path!, props.origin).href} className="hover:underline">{body}</a> : body}
+          {link
+            ? (
+              <a
+                href={new URL(block.path!, props.origin).href}
+                className="block rounded-lg hover:text-accent hover:underline"
+              >
+                {body}
+              </a>
+            )
+            : body}
         </div>
       )
     })
   }
 
-  return <div className="flex min-w-0 flex-col gap-2 text-[13px]">{draw()}</div>
+  return <div className="flex min-w-0 flex-col gap-2 text-[13px] wrap-anywhere">{draw()}</div>
 }

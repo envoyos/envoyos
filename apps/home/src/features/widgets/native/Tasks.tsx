@@ -6,8 +6,21 @@
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger } from "@envoyos/ui/date-picker"
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@envoyos/ui/dialog"
 import { IconButton } from "@envoyos/ui/icon-button"
-import { CheckIcon, PauseIcon, PlayIcon, PlusIcon, RotateCcwIcon, XIcon } from "@envoyos/ui/icons"
+import {
+  CalendarIcon,
+  CheckIcon,
+  ComposeIcon,
+  HeartIcon,
+  ListIcon,
+  PauseIcon,
+  PlayIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  TimerIcon,
+  XIcon
+} from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Progress } from "@envoyos/ui/progress"
 import { TimePicker } from "@envoyos/ui/time-picker"
@@ -35,30 +48,37 @@ export function Focus({ settings, save, active, sample }: NativeProps) {
   }
 
   return (
-    <div className="flex size-full flex-col justify-center gap-2">
+    <div className="flex min-h-full flex-col justify-center gap-2">
       <div className="flex items-center justify-between gap-1 text-xs">
-        <span>{left === 0 ? "Time’s up" : rest ? "Break" : "Focus"}</span>
-        <IconButton
-          className="text-current"
-          aria-label="Reset timer"
-          onClick={() => save({ ...settings, end: "", left: "" })}
-        >
-          <RotateCcwIcon size={14} />
-        </IconButton>
+        <span className="flex items-center gap-1.5 font-medium" role="status">
+          <TimerIcon size={16} className={rest ? "text-teal-500" : "text-orange-500"} />
+          {left === 0 ? "Time’s up" : rest ? "Break" : "Focus"}
+          {!end && left > 0 && left < total && <span className="opacity-75">Paused</span>}
+        </span>
       </div>
-      <div className="flex items-center justify-between gap-1">
-        <time className="text-[clamp(18px,15cqw,36px)] leading-none tracking-tighter tabular-nums">
+      <div className="flex flex-wrap items-center gap-1">
+        <time className="mr-auto text-[clamp(26px,16cqw,52px)] font-medium leading-none tracking-tighter tabular-nums">
           {digits(left / 60)}:{digits(left % 60)}
         </time>
-        <Button
-          size={left ? "icon" : "sm"}
-          variant="primary"
-          shape="pill"
-          aria-label={!left ? next : end ? "Pause timer" : "Start timer"}
-          onClick={change}
-        >
-          {!left ? next : end ? <PauseIcon /> : <PlayIcon />}
-        </Button>
+        <span className="flex items-center gap-1">
+          <IconButton
+            className="text-current"
+            aria-label="Reset timer"
+            onClick={() => save({ ...settings, end: "", left: "" })}
+          >
+            <RotateCcwIcon size={14} />
+          </IconButton>
+
+          <Button
+            size={left ? "icon" : "sm"}
+            variant="primary"
+            shape="pill"
+            aria-label={!left ? next : end ? "Pause timer" : "Start timer"}
+            onClick={change}
+          >
+            {!left ? next : end ? <PauseIcon /> : <PlayIcon className="translate-x-px fill-current" />}
+          </Button>
+        </span>
       </div>
       <Progress size="sm" value={100 * (1 - left / total)} aria-label="Time elapsed" />
     </div>
@@ -86,6 +106,13 @@ const titles: Record<string, string> = {
   agenda: "Agenda",
   capture: "Quick capture"
 }
+const empty = {
+  checklist: "What’s first on your list?",
+  habits: "Add a habit to track it this week.",
+  agenda: "No events scheduled.",
+  capture: "Save an idea for later."
+}
+const markers = { checklist: ListIcon, habits: HeartIcon, agenda: CalendarIcon, capture: ComposeIcon }
 const samples: Record<string, Array<string>> = {
   checklist: ["Water the herbs", "Pick up film", "Return books"],
   habits: ["Read", "Cycle"],
@@ -94,7 +121,7 @@ const samples: Record<string, Array<string>> = {
 }
 
 /** @internal */
-export function Organizer({ kind, settings, save, active, sample }: NativeProps) {
+export function Organizer({ kind, settings, save, active, sample, size }: NativeProps) {
   const now = useClock(active && !sample && (kind === "habits" || kind === "agenda"))
   const today = day(now)
   const [date, setDate] = useState(today)
@@ -111,6 +138,7 @@ export function Organizer({ kind, settings, save, active, sample }: NativeProps)
     : parsed._tag === "Some"
     ? parsed.value
     : []
+  const Marker = markers[kind as keyof typeof markers]
   const habits = kind === "habits"
   const agenda = kind === "agenda"
   const commit = (entries: typeof records.Type) => save({ ...settings, entries: JSON.stringify(entries) })
@@ -126,16 +154,27 @@ export function Organizer({ kind, settings, save, active, sample }: NativeProps)
     write("")
   }
 
-  return (
-    <div className="flex h-full flex-col gap-2 overflow-auto text-xs">
-      <div className="flex justify-between gap-1 font-medium">
-        <span>{titles[kind]}</span>
-        <span className="opacity-65">{rows.length}/8</span>
+  const compact = size.endsWith("x1") || size.startsWith("1x")
+  const editor = (
+    <div className="flex h-full flex-col gap-2 overflow-y-auto overscroll-contain p-1 text-xs [scrollbar-width:thin]">
+      <div className="flex flex-wrap items-center gap-1.5 pr-3 font-medium">
+        <Marker
+          size={15}
+          className={agenda
+            ? "text-red-500"
+            : habits
+            ? "text-emerald-500"
+            : kind === "capture"
+            ? "text-orange-500"
+            : "text-accent"}
+        />
+        <span className="text-[13px]">{compact ? "Entries" : titles[kind]}</span>
+        <span className="ml-auto text-[11px] tabular-nums opacity-75">{rows.length}/8</span>
       </div>
       {rows.length < 8 && (
-        <div className="grid gap-1.5">
+        <div className="grid shrink-0 gap-1.5">
           {agenda && (
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="grid min-w-0 grid-cols-1 gap-1.5 @min-[310px]:grid-cols-2">
               <DatePicker
                 value={date || null}
                 onValueChange={(value) => setDate(typeof value === "string" ? value : "")}
@@ -147,7 +186,7 @@ export function Organizer({ kind, settings, save, active, sample }: NativeProps)
               <TimePicker aria-label="Event time" value={time} onValueChange={setTime} />
             </div>
           )}
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Input
               className="min-w-0 flex-1"
               aria-label={"New entry for " + titles[kind]}
@@ -180,9 +219,18 @@ export function Organizer({ kind, settings, save, active, sample }: NativeProps)
           </div>
         </div>
       )}
+      {!rows.length && (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-3 text-center">
+          <Marker className="opacity-45" size={26} />
+          <p className="text-pretty opacity-80">{empty[kind as keyof typeof empty]}</p>
+        </div>
+      )}
       <div className="min-h-0 shrink-0">
         {rows.map((row, i) => (
-          <div key={i} className="flex items-center gap-2 border-b border-current/10 py-1 last:border-0">
+          <div
+            key={i}
+            className="group/entry flex items-center gap-2 rounded-lg px-1 py-1.5 transition-colors hover:bg-current/5 focus-within:bg-current/5"
+          >
             {kind === "checklist" && (
               <Checkbox
                 aria-label={row.name}
@@ -192,7 +240,7 @@ export function Organizer({ kind, settings, save, active, sample }: NativeProps)
             )}
             <div className="min-w-0 flex-1">
               {agenda && (
-                <div className="text-[11px] font-medium opacity-70">
+                <div className="mb-0.5 text-[11px] font-medium text-accent tabular-nums">
                   {new Date(row.date).toLocaleString(undefined, {
                     month: "short",
                     day: "numeric",
@@ -201,11 +249,14 @@ export function Organizer({ kind, settings, save, active, sample }: NativeProps)
                   })}
                 </div>
               )}
-              <p className={"break-words " + (row.done && kind === "checklist" ? "line-through opacity-55" : "")}>
+              <p
+                className={"break-words transition-opacity " +
+                  (row.done && kind === "checklist" ? "line-through opacity-55" : "")}
+              >
                 {row.name}
               </p>
               {habits && (
-                <div className="mt-1 flex max-w-60 gap-0.5">
+                <div className="mt-1.5 grid max-w-60 grid-cols-[repeat(auto-fit,minmax(24px,1fr))] gap-1 @min-[240px]:grid-cols-7">
                   {dates.map((key) => {
                     const checked = row.days.includes(key)
                     const filtered = row.days.filter((d) => dates.includes(d) && d !== key)
@@ -217,7 +268,7 @@ export function Organizer({ kind, settings, save, active, sample }: NativeProps)
                         variant={checked ? "primary" : "soft"}
                         aria-label={row.name + " " + key}
                         aria-pressed={checked}
-                        className="aspect-square min-w-0 flex-1 rounded-full p-0 text-[10px]"
+                        className="aspect-square min-w-0 rounded-full p-0 text-[11px] hover:ring-1 hover:ring-accent-solid/60 pointer-coarse:before:inset-0"
                         onClick={() => commit(rows.with(i, { ...row, days: checked ? filtered : [...filtered, key] }))}
                       >
                         {checked
@@ -230,7 +281,7 @@ export function Organizer({ kind, settings, save, active, sample }: NativeProps)
               )}
             </div>
             <IconButton
-              className="shrink-0 text-current opacity-65"
+              className="shrink-0 text-current transition-opacity hover:bg-danger/10 hover:text-danger [@media(hover:hover)]:opacity-0 group-hover/entry:opacity-100 group-focus-within/entry:opacity-100"
               aria-label={"Remove " + row.name}
               onClick={() => commit(rows.filter((_, n) => n !== i))}
             >
@@ -240,5 +291,32 @@ export function Organizer({ kind, settings, save, active, sample }: NativeProps)
         ))}
       </div>
     </div>
+  )
+
+  if (!compact) return editor
+
+  const first = rows.find((row) => kind !== "checklist" || !row.done)
+
+  return (
+    <Dialog>
+      <DialogTrigger
+        variant="unstyled"
+        size="custom"
+        className="flex min-h-full w-full flex-col items-start gap-1 rounded-lg text-left text-xs whitespace-normal hover:text-accent"
+        aria-label={"Open " + titles[kind]}
+      >
+        <Marker className="text-accent" size={18} />
+        <span className="font-semibold">{titles[kind]}</span>
+        <span className="line-clamp-2 w-full break-words opacity-80">
+          {first?.name ?? (rows.length ? "All done" : empty[kind as keyof typeof empty])}
+        </span>
+      </DialogTrigger>
+      <DialogContent className="max-w-[410px]">
+        <DialogHeader>
+          <DialogTitle>{titles[kind]}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="@container">{editor}</DialogBody>
+      </DialogContent>
+    </Dialog>
   )
 }

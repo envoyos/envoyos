@@ -5,7 +5,7 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { CloudIcon } from "@envoyos/ui/icons"
+import { CloudIcon, DeployIcon, GitCommitVerticalIcon, SunIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Label } from "@envoyos/ui/label"
 import { Switch } from "@envoyos/ui/switch"
@@ -135,19 +135,26 @@ const feeds = Atom.family((url: string) =>
 
 type Report = Effect.Success<ReturnType<typeof read>>
 
-function Reading({ report, title, sample }: { report: Report; title: string; sample?: boolean }) {
+function Reading({ report, title, sample, kind }: { report: Report; title: string; sample?: boolean; kind: string }) {
   if (!Array.isArray(report)) {
     return (
-      <div className="flex size-full flex-col justify-center gap-1">
-        <div className="flex items-center gap-2 text-2xl font-medium tabular-nums">
-          <CloudIcon className="text-sky-500" size={30} />
+      <div className="flex min-h-full flex-col justify-center gap-1">
+        <div className="flex flex-wrap items-center gap-2 text-[clamp(24px,15cqw,52px)] leading-tight font-medium tracking-tight tabular-nums">
           {report.temperature_2m}°C
+          <span aria-hidden className="relative ml-auto hidden h-11 w-14 @min-[180px]:block">
+            {report.cloud_cover < 80 && (
+              <SunIcon size={32} className="absolute top-0 right-1 fill-amber-300 text-amber-500" />
+            )}
+            {report.cloud_cover > 10 && (
+              <CloudIcon className="absolute bottom-0 left-0 fill-sky-100 text-sky-500" size={34} />
+            )}
+          </span>
         </div>
         <div className="text-xs">{report.cloud_cover}% cloud cover</div>
         <div className="flex flex-wrap justify-between gap-1 text-[11px] opacity-80">
           <span>Wind {report.wind_speed_10m} km/h</span>
           {sample
-            ? <span>Open-Meteo</span>
+            ? <span>Open-Meteo sample</span>
             : <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">Open-Meteo</a>}
         </div>
       </div>
@@ -155,20 +162,26 @@ function Reading({ report, title, sample }: { report: Report; title: string; sam
   }
 
   return (
-    <div className="grid max-h-full gap-1 overflow-y-auto text-xs">
-      <div className="mb-1 truncate font-medium">{title}</div>
+    <div className="grid max-h-full grid-cols-1 gap-1 overflow-y-auto overscroll-contain text-xs">
+      <div className="mb-1 flex items-center gap-1.5 text-xs font-medium @min-[180px]:text-[13px]">
+        {kind === "deployments"
+          ? <DeployIcon size={16} className="text-teal-500" />
+          : <GitCommitVerticalIcon size={16} className="text-violet-500" />}
+        <span className="min-w-0 truncate">{title}</span>
+        {sample && <span className="ml-auto hidden pr-2 text-[10px] opacity-70 @min-[180px]:block">Sample</span>}
+      </div>
       {!report.length && <p>No public entries.</p>}
       {report.map((item, i) => (
-        <div key={i} className="grid min-w-0 border-t border-current/10 py-1">
-          <span className="truncate">{item.name}</span>
-          <span className="truncate text-[11px] opacity-70">{item.caption}</span>
+        <div key={i} className="grid min-w-0 gap-1 border-t border-current/10 py-1.5 @min-[180px]:py-2.5">
+          <span className="truncate font-medium" title={item.name}>{item.name}</span>
+          <span className="truncate text-xs opacity-75" title={item.caption}>{item.caption}</span>
         </div>
       ))}
     </div>
   )
 }
 
-function PublicFeed({ url, title }: { url: string; title: string }) {
+function PublicFeed({ url, title, kind }: { url: string; title: string; kind: string }) {
   const atom = feeds(url)
   const status = useAtomValue(atom)
   const retry = useAtomRefresh(atom)
@@ -181,13 +194,13 @@ function PublicFeed({ url, title }: { url: string; title: string }) {
           {result ? "Last reading" : "Feed unavailable"} <Button size="xs" onClick={() => retry()}>Retry</Button>
         </p>
       )}
-      {result ? <Reading report={result} title={title} /> : status._tag !== "Failure" && "Checking…"}
+      {result ? <Reading kind={kind} report={result} title={title} /> : status._tag !== "Failure" && "Checking…"}
     </div>
   )
 }
 
 /** @internal */
-export function Feed({ kind, settings, preview, sample, active }: NativeProps) {
+export function Feed({ kind, settings, preview, sample, active, onConfigure }: NativeProps) {
   const url = endpoint(kind, settings)
   const title = kind === "deployments" ? "Deployments" : "GitHub activity"
 
@@ -200,17 +213,31 @@ export function Feed({ kind, settings, preview, sample, active }: NativeProps) {
 
     return (
       <div className="relative size-full">
-        <Reading report={report} title={title} sample />
-        <span className="absolute top-0 right-0 text-[10px] opacity-70">Sample</span>
+        <Reading kind={kind} report={report} title={title} sample />
+        {kind === "weather" && (
+          <span className="absolute top-0 right-3 hidden text-[10px] opacity-70 @min-[320px]:block">Sample</span>
+        )}
       </div>
     )
   }
 
   if (!url || settings.allowed !== "yes") {
-    return <p className="text-xs">Connect {kind === "weather" ? "Open-Meteo" : "GitHub"} in widget settings.</p>
+    return (
+      <div className="flex min-h-full flex-col items-center justify-center gap-2 text-center text-xs">
+        {kind === "weather"
+          ? <CloudIcon size={22} className="text-sky-500" />
+          : kind === "github"
+          ? <GitCommitVerticalIcon size={22} />
+          : <DeployIcon size={22} />}
+        <p>{kind === "weather" ? "Local weather" : title}</p>
+        <Button size="sm" variant="secondary" className="h-auto whitespace-normal py-1" onClick={onConfigure}>
+          Connect {kind === "weather" ? "Open-Meteo" : "GitHub"}
+        </Button>
+      </div>
+    )
   }
 
   return active
-    ? <PublicFeed url={url} title={settings.account} />
+    ? <PublicFeed kind={kind} url={url} title={settings.account} />
     : <span className="text-xs">{kind === "weather" ? "Weather" : title} paused</span>
 }

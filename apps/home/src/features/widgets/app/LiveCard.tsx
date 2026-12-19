@@ -198,7 +198,7 @@ export function LiveCard({ item, size, settings, preview, sample, active }: Prop
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="truncate text-xs font-medium opacity-80">
+      <div className="truncate border-b border-current/10 pb-2 pr-3 text-[13px] font-medium">
         {sample || preview
           ? item.name
           : <a className="hover:underline" href={new URL(widget.path, origin).href}>{item.name}</a>}

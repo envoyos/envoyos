@@ -6,7 +6,9 @@ Choose **Desktop → Add widgets** or open **Personalization → Widgets**. Sear
 
 Choose **Edit layout**. Drag a widget or focus it and use the arrow keys. Drag its lower corner to resize. Home snaps to supported sizes and keeps separate positions for phones and larger screens. **Lock layout** prevents moves and resizing. Press Escape or choose **Done**.
 
-Open the settings button on a widget to change its appearance, duplicate it or remove it. Glass, tinted and monochrome finishes have opacity and blur controls. Select **Stack with** to share another widget’s space. Swipe sideways or use the arrows to switch cards. Reopen settings to rotate every minute, every hour or when the desktop activity counts change. Only the visible card runs.
+Open the settings button on a widget to change its appearance, duplicate it or remove it. Glass, tinted and monochrome finishes have opacity and blur controls. Select **Stack with** to share another widget’s space. Swipe sideways or use the arrows to switch cards. The settings preview shows your changes before you save. Reopen settings to rotate every minute, every hour or when the desktop activity counts change. Rotation waits while you hover or focus a widget in the stack. Only the visible card runs.
+
+In single-row layouts, select an organizer to open its editor. Larger organizers support inline edits. Hover over a slideshow or focus its controls to pause it, change photos or choose new files.
 
 ## Create a widget
 

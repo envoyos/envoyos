@@ -15,6 +15,7 @@ import { type Draft, templates, WidgetEditor } from "../../home/components/Widge
 import type { DesktopBoard } from "../hooks/useBoard.ts"
 import { finishes, type Tile } from "../model/board.ts"
 import { TileContent } from "./TileContent.tsx"
+import { WidgetPreview } from "./WidgetPreview.tsx"
 
 /** @internal */
 export function SizePicker({ board, tile, change }: { board: DesktopBoard; tile: Tile; change: (t: Tile) => void }) {
@@ -93,8 +94,8 @@ function Configure({ board, initial }: { board: DesktopBoard; initial: Tile }) {
           ) :
           (
             <>
-              <DialogBody className="grid gap-4 text-[13px]">
-                <div className="flex items-center gap-2">
+              <DialogBody className="grid grid-cols-1 gap-4 overscroll-contain text-[13px]">
+                <div className="flex flex-wrap items-center gap-2">
                   <div className="mr-auto min-w-0 truncate font-medium">{board.title(initial)}</div>
                   {(original?.source === "personal" || tile.template === "custom") && (
                     <Button
@@ -119,6 +120,12 @@ function Configure({ board, initial }: { board: DesktopBoard; initial: Tile }) {
                   >
                     <CopyIcon size={14} />Duplicate
                   </Button>
+                </div>
+                <div
+                  aria-hidden
+                  className="grid min-h-32 place-items-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-300 via-indigo-400 to-orange-200 p-3 dark:from-sky-800 dark:via-indigo-900 dark:to-orange-700"
+                >
+                  <WidgetPreview tile={tile} board={board} live />
                 </div>
                 <TileContent tile={tile} board={board} sample configure={(settings) => change({ ...tile, settings })} />
                 {tile.template === "custom" && (

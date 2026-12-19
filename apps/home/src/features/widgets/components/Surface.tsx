@@ -35,21 +35,48 @@ export function useBackdrop(src: string) {
   }
 }
 
+const washes: Record<string, string> = {
+  "native/day": "#ef9c39",
+  "native/digital": "#8693fa",
+  "native/sun": "#ffb433",
+  "native/weather": "#36aff8",
+  "native/moon": "#8d86ee",
+  "native/focus": "#fb7662",
+  "native/habits": "#2bc496",
+  "native/agenda": "#ff6966",
+  "native/quote": "#ac83e6",
+  "native/capture": "#eeb442",
+  "native/photos": "#4ab8e9",
+  "native/music": "#f6689c",
+  "native/network": "#1bcf95"
+}
+
 /** @internal */
-export function Surface({ tile, bright = false, children }: { tile: Tile; bright?: boolean; children: ReactNode }) {
+export function Surface(
+  { tile, bright = false, stacked = false, children }: {
+    tile: Tile
+    bright?: boolean
+    stacked?: boolean
+    children: ReactNode
+  }
+) {
   const plain = tile.finish === "Transparent"
   const solid = tile.finish === "Solid" || tile.finish === "Original"
   const color = tile.finish === "Tinted"
     ? "color-mix(in srgb,var(--color-accent-solid) 25%,var(--color-panel))"
     : "var(--color-panel)"
+  const wash = washes[tile.template]
+  const glow = wash && (tile.finish === "Glass" || tile.finish === "Original")
+    ? "radial-gradient(ellipse at 90% 0%," + wash + (solid ? "55" : "29") + ",transparent 82%),"
+    : ""
   const style: CSSProperties = {
-    background: tile.finish === "Original" ?
+    background: glow + (tile.finish === "Original" ?
       "linear-gradient(145deg,color-mix(in srgb,var(--color-accent-solid) 18%,var(--color-panel)),var(--color-panel))" :
       plain
       ? "transparent"
       : solid
       ? color
-      : "color-mix(in srgb," + color + " " + tile.opacity + "%,transparent)",
+      : "color-mix(in srgb," + color + " " + tile.opacity + "%,transparent)"),
     backdropFilter: plain || solid || !tile.blur ? undefined : "blur(" + tile.blur + "px) saturate(135%)",
     filter: tile.finish === "Monochrome" ? "grayscale(1)" : undefined
   }
@@ -59,7 +86,10 @@ export function Surface({ tile, bright = false, children }: { tile: Tile; bright
       data-contrast={plain || (!solid && tile.opacity < 38) ? bright ? "dark" : "light" : undefined}
       className={"home-widget @container relative size-full overflow-auto overscroll-contain rounded-[22px] text-[13px] text-ink [scrollbar-width:none] " +
         (tile.template.startsWith("web-") ? "" : "p-3.5 ") +
-        (plain ? "" : "shadow-[0_4px_20px_#0000001c,inset_0_0_0_1px_#ffffff26]")}
+        (stacked ? " pb-8! " : "") +
+        (plain
+          ? ""
+          : "shadow-[0_1px_3px_#0002,0_6px_18px_#00000018,inset_0_1px_0_#ffffff40,inset_0_0_0_1px_#ffffff17]")}
     >
       {children}
     </div>

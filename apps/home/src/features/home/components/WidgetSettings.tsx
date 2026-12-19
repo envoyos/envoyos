@@ -67,6 +67,9 @@ export function WidgetSettings({ board }: { board: DesktopBoard }) {
       <div className="divide-y divide-hairline">
         {widgets.map((item, index) => {
           const { id, name } = item
+          const tile = board.tiles.find((t) => t.id === id)
+          const compact = tile ? tile.size.endsWith("x1") : small.has(id)
+          const next = compact ? "2x2" : "2x1"
           const Icon = item.source === "personal"
             ? templates[item.widget.kind].icon
             : item.source === "app"
@@ -85,17 +88,14 @@ export function WidgetSettings({ board }: { board: DesktopBoard }) {
                 </IconButton>
               )}
               <IconButton
-                disabled={locked ||
-                  item.source === "app" && item.widget.kind === "live" && !!item.widget.sizes &&
-                    !item.widget.sizes.includes(small.has(id) ? "2x2" : "2x1")}
-                aria-label={(small.has(id) ? "Expand " : "Compact ") + name}
+                disabled={locked || !(tile ? board.allowed(tile) : board.options(id)).includes(next)}
+                aria-label={(compact ? "Expand " : "Compact ") + name}
                 onClick={() => {
-                  const tile = board.tiles.find((t) => t.id === id)
-                  if (tile) board.place(tile, { size: small.has(id) ? "2x2" : "2x1" })
-                  resize(id)
+                  if (tile) board.place(tile, { size: next })
+                  if (small.has(id) === compact) resize(id)
                 }}
               >
-                {small.has(id) ? <PlusIcon size={15} /> : <MinusIcon size={15} />}
+                {compact ? <PlusIcon size={15} /> : <MinusIcon size={15} />}
               </IconButton>
               <IconButton
                 aria-label={"Move " + name + " up"}

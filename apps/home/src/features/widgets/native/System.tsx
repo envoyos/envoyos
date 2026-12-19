@@ -6,7 +6,17 @@
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { ArrowUpRight, CpuIcon, HardDriveIcon, OfflineIcon, ServerIcon, WifiIcon } from "@envoyos/ui/icons"
+import {
+  ArrowUpRight,
+  CpuIcon,
+  HardDriveIcon,
+  InboxIcon,
+  OfflineIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  WifiIcon,
+  ZapIcon
+} from "@envoyos/ui/icons"
 import { Progress } from "@envoyos/ui/progress"
 import { Effect, Fiber, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -53,13 +63,16 @@ function Storage({ active, sample }: Pick<NativeProps, "active" | "sample">) {
   return (
     <>
       <div className="flex items-center gap-2 text-xs">
-        <HardDriveIcon size={16} />Site storage
+        <HardDriveIcon className="text-sky-500" size={16} />Site storage
       </div>
       {usage !== undefined && quota ?
         (
           <>
-            <div className="text-sm font-medium tabular-nums">
-              {(usage / mib).toFixed(1)} MiB of {(quota / (1024 * mib)).toFixed(1)} GiB
+            <div className="text-xs tabular-nums">
+              <span className="text-[clamp(16px,9cqw,30px)] font-medium leading-tight tracking-tight">
+                {(usage / mib).toFixed(1)} MiB
+              </span>{" "}
+              of {(quota / (1024 * mib)).toFixed(1)} GiB
             </div>
             <Progress size="sm" value={Math.min(100, 100 * usage / quota)} aria-label="Site storage used" />
           </>
@@ -89,15 +102,21 @@ function Network({ active }: { active: boolean }) {
   }, [active, connection])
 
   return (
-    <>
-      <span className="flex items-center gap-2 text-base font-medium">
-        {online ? <WifiIcon className="text-emerald-500" /> : <OfflineIcon />}
-        {online ? "Online" : "Offline"}
+    <div role="status" className="flex flex-wrap items-center gap-3">
+      <span
+        className={"grid size-10 place-items-center rounded-full @min-[200px]:size-14 " + (online
+          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+          : "bg-orange-500/15 text-orange-600 dark:text-orange-400")}
+      >
+        {online ? <WifiIcon size={24} /> : <OfflineIcon size={24} />}
       </span>
-      <p className="text-xs opacity-75">
-        {online && downlink ? "Est. " + downlink + " Mbps" : "Browser connection"}
-      </p>
-    </>
+      <div>
+        <p className="text-xl font-medium tracking-tight">{online ? "Online" : "Offline"}</p>
+        <p className="text-xs opacity-80 tabular-nums">
+          {online && downlink ? "Est. " + downlink + " Mbps" : "Browser connection"}
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -106,7 +125,7 @@ export function Device({ kind, active, sample }: NativeProps) {
   const ram = (navigator as Browser).deviceMemory
 
   return (
-    <div className="flex size-full flex-col justify-center gap-2">
+    <div className="flex min-h-full flex-col justify-center gap-2">
       {kind === "storage" ?
         <Storage active={active} sample={sample} /> :
         kind === "network" ?
@@ -116,10 +135,12 @@ export function Device({ kind, active, sample }: NativeProps) {
             <div className="flex items-center gap-2 text-xs font-medium">
               <CpuIcon className="text-indigo-500" size={16} />Device
             </div>
-            <div className="text-base font-medium tabular-nums">{navigator.hardwareConcurrency} CPU threads</div>
-            <div className="flex gap-1" aria-hidden>
+            <div className="text-[clamp(13px,8cqw,28px)] leading-tight tracking-tight font-medium tabular-nums">
+              {navigator.hardwareConcurrency} CPU threads
+            </div>
+            <div className="hidden gap-1 @min-[170px]:flex" aria-hidden>
               {Array.from({ length: Math.min(32, navigator.hardwareConcurrency) }, (_, i) => (
-                <span key={i} className="h-2 flex-1 rounded-sm bg-indigo-500/75" />
+                <span key={i} className="h-2.5 flex-1 rounded-sm bg-indigo-500/75" />
               ))}
             </div>
             {ram && <p className="text-xs opacity-75">About {ram} GiB memory</p>}
@@ -127,6 +148,13 @@ export function Device({ kind, active, sample }: NativeProps) {
         )}
     </div>
   )
+}
+
+const details = {
+  inbox: { icon: InboxIcon, color: "text-sky-500", empty: "All caught up" },
+  approvals: { icon: ShieldCheckIcon, color: "text-emerald-500", empty: "No requests waiting" },
+  runs: { icon: ZapIcon, color: "text-orange-500", empty: "No recent jobs" },
+  health: { icon: ServerIcon, color: "text-violet-500", empty: "No machines connected" }
 }
 
 const names: Record<string, string> = {
@@ -156,6 +184,7 @@ export function Workspace({ active, preview, sample, show, kind, size }: NativeP
   const first = machines[0]
   const count = kind === "health" ? machines.length : events?.length ?? 0
   const heading = names[kind]
+  const detail = details[kind as keyof typeof details]
 
   if (!summary) {
     return (
@@ -170,20 +199,29 @@ export function Workspace({ active, preview, sample, show, kind, size }: NativeP
     <Button
       variant="unstyled"
       size="custom"
-      className="flex size-full min-h-0 flex-col items-stretch justify-center gap-1 text-left"
+      className="group/activity flex min-h-full w-full flex-col items-stretch justify-center gap-2 rounded-xl text-left whitespace-normal hover:text-accent"
       onClick={() => !sample && show("activity")}
       aria-label={"Open activity for " + heading}
     >
-      <span className="flex items-center justify-between gap-1 text-xs opacity-80">
-        {heading}
-        {sample ? <span className="text-[10px]">Sample</span> : <ArrowUpRight size={14} />}
+      <span className="flex items-center gap-1.5 text-xs font-medium @min-[155px]:pr-2">
+        <detail.icon className={detail.color} size={16} />
+        <span className="mr-auto">{heading}</span>
+        {sample
+          ? <span className="text-[10px]">Sample</span>
+          : (
+            <ArrowUpRight
+              size={14}
+              className="hidden @min-[155px]:block opacity-60 transition-transform group-hover/activity:opacity-100 motion-safe:group-hover/activity:translate-x-0.5 motion-safe:group-hover/activity:-translate-y-0.5"
+            />
+          )}
       </span>
       {kind === "health" && first ?
         (
           <>
             <span className="flex min-w-0 items-center gap-1.5">
-              <ServerIcon size={16} />
-              <span className="truncate text-sm font-medium">{first.name}</span>
+              <span className="truncate text-sm @min-[155px]:text-xl font-medium tracking-tight" title={first.name}>
+                {first.name}
+              </span>
               {count > 1 ? "+" + (count - 1) : ""}
             </span>
             <span className="text-xs opacity-80">
@@ -191,16 +229,21 @@ export function Workspace({ active, preview, sample, show, kind, size }: NativeP
                 ? "Draining"
                 : !first.heartbeat
                 ? "No heartbeat"
-                : "Last seen " + Math.max(0, Math.floor((now.getTime() - first.heartbeat) / 60000)) + " min ago"}
+                : now.getTime() - first.heartbeat < 60000
+                ? "Seen just now"
+                : "Last seen " + Math.floor((now.getTime() - first.heartbeat) / 60000) + " min ago"}
             </span>
           </>
         ) :
         (
           <>
-            <span className="text-2xl leading-none font-medium tabular-nums">{count}</span>
+            <span className="text-[clamp(24px,13cqw,48px)] leading-none tracking-tight font-medium tabular-nums">
+              {count}
+            </span>
+            {!count && <span className="text-xs opacity-80">{detail.empty}</span>}
             {kind !== "health" &&
               events?.slice(0, size.endsWith("x1") ? 1 : 4).map((item) => (
-                <span key={item.id} className="truncate text-xs opacity-80">{item.title}</span>
+                <span key={item.id} title={item.title} className="truncate text-xs opacity-80">{item.title}</span>
               ))}
           </>
         )}

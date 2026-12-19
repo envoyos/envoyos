@@ -10,6 +10,7 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ImageIcon,
   MusicIcon,
   PauseIcon,
   PlayIcon,
@@ -69,6 +70,7 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
   const [files, set] = useState<Array<File>>([])
   const [index, select] = useState(0)
   const [playing, play] = useState(false)
+  const [paused, pause] = useState(false)
   const [busy, wait] = useState(!sample)
   const [error, fail] = useState("")
   const [url, source] = useState("")
@@ -105,12 +107,12 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
       play(false)
       return
     }
-    if (!photo || files.length < 2 || sample) return
+    if (!photo || files.length < 2 || sample || paused) return
 
     const timer = setInterval(() => select((i) => (i + 1) % files.length), interval * 1000)
 
     return () => clearInterval(timer)
-  }, [active, photo, files, interval, sample])
+  }, [active, photo, files, interval, sample, paused])
 
   useEffect(() => {
     const audio = player.current
@@ -152,6 +154,7 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
         onFailure: fail,
         onSuccess: () => {
           set(list)
+          pause(false)
           select(0)
         }
       }),
@@ -165,10 +168,10 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
     select((index + amount + files.length) % files.length)
   }
 
-  if (sample && photo) return <img src={coast} alt="" className="size-full rounded-lg object-cover" />
+  if (sample && photo) return <img src={coast} alt="" className="size-full rounded-[10px] object-cover" />
 
   return (
-    <div className="group/media relative flex size-full flex-col justify-center gap-1">
+    <div className="group/media relative flex size-full flex-col justify-center-safe gap-2">
       {!sample && (
         <FileInput
           hidden
@@ -185,6 +188,9 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
       {!file && !sample ?
         (
           <div className="grid justify-items-center gap-2">
+            {photo
+              ? <ImageIcon size={26} className="text-sky-500" />
+              : <MusicIcon size={22} className="text-pink-500" />}
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
               <PlusIcon />
               {photo ? "Add photos" : "Add music"}
@@ -199,18 +205,20 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
                 <img
                   src={url || undefined}
                   alt={file.name}
-                  className="size-full rounded-lg object-cover"
+                  className="size-full rounded-[10px] object-cover"
                   onError={() => fail("Can’t display this photo.")}
                 />
               ) :
               (
                 <>
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-linear-to-br from-indigo-500 to-fuchsia-400 text-white">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-rose-400 via-pink-500 to-violet-600 text-white shadow-card">
                       <MusicIcon size={18} />
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-medium">{file?.name ?? "Now playing"}</div>
+                      <div className="truncate text-[13px] font-medium" title={file?.name}>
+                        {file?.name ?? "Now playing"}
+                      </div>
                       <div className="text-[11px] opacity-70">
                         {sample ? "Local playlist" : (index + 1) + " of " + files.length}
                       </div>
@@ -232,24 +240,33 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
               )}
             <div
               className={photo
-                ? "absolute inset-x-1 bottom-1 flex justify-center gap-1 rounded-lg bg-black/60 text-white opacity-0 transition-opacity focus-within:opacity-100 group-hover/media:opacity-100 [@media(hover:none)]:opacity-100"
-                : "flex items-center justify-center gap-1"}
+                ? "absolute inset-x-1 bottom-1 flex flex-wrap justify-center gap-0.5 rounded-lg bg-black/70 py-0.5 text-white opacity-0 transition-opacity focus-within:opacity-100 group-hover/media:opacity-100 [@media(hover:none)]:opacity-100 [&_button:hover]:bg-white/20 [&_button:hover]:text-white"
+                : "flex flex-wrap items-center justify-center gap-1"}
             >
               {files.length > 1 && (
                 <IconButton className="text-current" aria-label="Previous item" onClick={() => step(-1)}>
                   <ChevronLeftIcon />
                 </IconButton>
               )}
-              {!photo && (
+              {photo && files.length > 1 && (
                 <IconButton
                   className="text-current"
+                  aria-label={paused ? "Resume slideshow" : "Pause slideshow"}
+                  onClick={() => pause(!paused)}
+                >
+                  {paused ? <PlayIcon size={15} /> : <PauseIcon size={15} />}
+                </IconButton>
+              )}
+              {!photo && (
+                <IconButton
+                  className="rounded-full bg-current/10 text-current hover:bg-current/15"
                   aria-label={playing ? "Pause music" : "Play music"}
                   onClick={() => {
                     fail("")
                     play(!playing)
                   }}
                 >
-                  {playing ? <PauseIcon /> : <PlayIcon />}
+                  {playing ? <PauseIcon /> : <PlayIcon className="translate-x-px fill-current" />}
                 </IconButton>
               )}
               {files.length > 1 && (
@@ -266,7 +283,7 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
                 <PlusIcon size={16} />
               </IconButton>
               <IconButton
-                className="text-current"
+                className="text-current hover:bg-danger/10 hover:text-danger"
                 aria-label="Clear local files"
                 disabled={busy}
                 onClick={() => replace([])}

@@ -21,9 +21,9 @@ import { useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { templates } from "../../home/components/WidgetEditor.tsx"
 import { Builder } from "../builder/Builder.tsx"
-import { Surface } from "../components/Surface.tsx"
 import { TileContent } from "../components/TileContent.tsx"
 import { SizePicker } from "../components/WidgetDialogs.tsx"
+import { WidgetPreview } from "../components/WidgetPreview.tsx"
 import type { DesktopBoard } from "../hooks/useBoard.ts"
 import type { Tile } from "../model/board.ts"
 import { nativeTemplates } from "../native/catalog.tsx"
@@ -65,38 +65,17 @@ function catalog(board: DesktopBoard): Array<Entry> {
   ]
 }
 
-function Preview({ board, tile, large = false }: { board: DesktopBoard; tile: Tile; large?: boolean }) {
-  const [w, h] = tile.size.split("x").map(Number)
-  const width = w * 150 - 14
-  const height = h * 150 - 14
-  const ratio = large ? Math.min(1, 360 / width, 360 / height) : Math.min(1, 204 / width, 170 / height)
-
-  return (
-    <div
-      inert
-      className="pointer-events-none shrink-0 text-left"
-      style={{ width: width * ratio, height: height * ratio }}
-    >
-      <div style={{ width, height, transform: "scale(" + ratio + ")", transformOrigin: "top left" }}>
-        <Surface tile={{ ...tile, blur: 0 }}>
-          <TileContent board={board} tile={tile} sample />
-        </Surface>
-      </div>
-    </div>
-  )
-}
-
 function Detail({ board, entry, back }: { board: DesktopBoard; entry: Entry; back: () => void }) {
   const [tile, set] = useState(() => board.defaults(entry.key))
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-auto p-5">
+    <div className="flex h-full flex-col gap-4 overflow-auto overscroll-contain p-5">
       <Button size="sm" variant="ghost" className="self-start" onClick={back}>
         <ChevronLeftIcon size={14} />Gallery
       </Button>
       <div className="grid min-h-fit items-center gap-6 @3xl:flex-1 @3xl:grid-cols-[1.2fr_1fr]">
-        <div className="grid min-h-56 place-items-center overflow-auto rounded-3xl bg-gradient-to-br from-sky-300/40 via-indigo-400/25 to-orange-200/50 p-5 @3xl:h-full">
-          <Preview board={board} tile={tile} large />
+        <div className="grid min-h-56 place-items-center overflow-auto overscroll-contain rounded-3xl bg-gradient-to-br from-sky-300/40 via-indigo-400/25 to-orange-200/50 p-5 @3xl:h-full">
+          <WidgetPreview board={board} tile={tile} large />
         </div>
         <div className="grid min-w-0 gap-5 text-[13px]">
           <div>
@@ -137,7 +116,7 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
     ? board.tiles.map((tile) => ({
       key: tile.id,
       name: board.title(tile),
-      description: tile.size.replace("x", " × ") + " · " + tile.finish,
+      description: tile.size.replace("x", " × ") + " " + tile.finish,
       category,
       tile
     }))
@@ -170,6 +149,7 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
           <div className="relative min-w-28 max-@2xl:flex-1">
             <SearchIcon className="absolute left-2.5 top-1/2 z-10 -translate-y-1/2 text-fg-muted" size={14} />
             <Input
+              type="search"
               className="pl-8"
               placeholder="Search widgets"
               aria-label="Search widgets"
@@ -187,7 +167,7 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
           </div>
           <nav
             aria-label="Widget categories"
-            className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-auto @2xl:flex"
+            className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-auto overscroll-contain @2xl:flex"
           >
             {categories.map((item, i) => {
               const Icon = symbols[i] ?? nativeTemplates.find((t) => t.category === item)?.icon ?? LayersIcon
@@ -197,7 +177,7 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
                   variant="unstyled"
                   size="custom"
                   aria-pressed={category === item}
-                  className={"flex min-h-8 shrink-0 items-center justify-start gap-2 rounded-lg px-2.5 text-[13px] hover:bg-field-2 " +
+                  className={"flex min-h-8 shrink-0 items-center justify-start gap-2 rounded-lg px-2.5 text-[13px] transition-colors hover:bg-field-2 active:bg-pressed " +
                     (item === category ? "bg-accent-solid/15 font-medium text-accent" : "") + (i === 3 ? " mt-3" : "")}
                   onClick={() => browse(item)}
                 >
@@ -211,7 +191,7 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
             <SparklesIcon size={14} />Create widget
           </Button>
         </div>
-        <section key={category} className="min-h-0 min-w-0 flex-1 overflow-auto p-4 @2xl:p-5">
+        <section key={category} className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain p-4 @2xl:p-5">
           {category === "Web widgets" ?
             <WebLibrary library={board.library} add={(id) => board.add(board.defaults(id))} /> :
             (
@@ -235,27 +215,28 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
               return (
                 <article key={key} className="min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_238px]">
                   <div
-                    className={"relative grid h-48 w-full place-items-center overflow-hidden rounded-2xl bg-gradient-to-br transition-shadow hover:ring-2 hover:ring-accent-solid/40 " +
+                    className={"group/preview relative grid h-48 w-full place-items-center overflow-hidden rounded-2xl bg-gradient-to-br transition-shadow duration-150 hover:ring-2 hover:ring-accent-solid/40 has-focus-visible:ring-2 has-focus-visible:ring-accent-solid " +
                       mats[i % 4]}
                   >
                     {personal
                       ? <personal.icon className={personal.color} size={44} />
-                      : <Preview tile={tile ?? board.defaults(key, key)} board={board} />}
+                      : <WidgetPreview tile={tile ?? board.defaults(key, key)} board={board} />}
                     <Button
                       size="custom"
                       variant="unstyled"
-                      className="absolute! inset-0 size-full rounded-2xl"
+                      className="absolute! inset-0 size-full rounded-2xl active:bg-black/5"
                       aria-label={(tile ? "Configure desktop " : "Preview ") + name}
                       onClick={inspect}
                     />
                   </div>
-                  <div className="mt-2 flex items-center gap-1 px-1">
+                  <div className="mt-2 flex items-start gap-1 px-1">
                     <div className="mr-auto min-w-0">
                       <h3 className="truncate font-medium">{name}</h3>
                       <p className="line-clamp-2 text-xs text-fg-muted" title={description}>{description}</p>
                     </div>
                     {!tile && (
                       <IconButton
+                        className="shrink-0 rounded-full transition-colors hover:text-amber-500 active:bg-amber-400/20 aria-pressed:bg-amber-400/10"
                         aria-label={"Favorite " + name}
                         aria-pressed={starred}
                         onClick={() => board.favorite(key)}
@@ -265,6 +246,7 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
                     )}
                     <IconButton
                       variant="raised"
+                      className="shrink-0 transition-colors hover:bg-accent-solid hover:text-white active:bg-accent-solid-hover"
                       aria-label={(tile ? "Edit " : "Add ") + name}
                       onClick={() => tile || personal ? inspect() : board.add(board.defaults(key))}
                     >

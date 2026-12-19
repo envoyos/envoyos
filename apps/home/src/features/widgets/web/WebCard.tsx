@@ -98,8 +98,8 @@ export function WebCard({ library, id, instance, size, settings, sample, active 
 
   if (sample || !active || document.hidden) {
     return (
-      <div className="grid size-full place-content-center justify-items-center gap-2 text-center text-xs wrap-anywhere">
-        <Boxes size={20} />
+      <div className="grid min-h-full place-content-center p-3 justify-items-center gap-2 text-center text-xs wrap-anywhere">
+        <Boxes size={24} className="text-accent" />
         {item.name}
       </div>
     )
@@ -107,7 +107,7 @@ export function WebCard({ library, id, instance, size, settings, sample, active 
 
   if (failed) {
     return (
-      <div role="alert" className="grid size-full place-content-center gap-2 text-center text-xs">
+      <div role="alert" className="grid min-h-full place-content-center p-3 gap-2 text-center text-xs">
         Couldn’t run {item.name}.
         <Button size="sm" variant="secondary" onClick={() => fail(false)}>Retry</Button>
       </div>

@@ -1,5 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
+import { apiPolicy, referencePolicy } from "@envoyos/protocol/SecurityPolicy"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
 import { ConfigProvider, Effect, FileSystem, Tracer } from "effect"
 import { HttpBody } from "effect/http"
@@ -15,6 +16,7 @@ it.effect("exposes only enabled fixtures in the live routes and reference", () =
   const example = yield* client.get("/alpha/example", { headers })
 
   assert.deepStrictEqual(yield* example.json, { id: "alpha", name: "Alpha", revision: "test-release" })
+  assert.strictEqual(example.headers["content-security-policy"], apiPolicy)
   assert.strictEqual((yield* client.get("/beta/example", { headers })).status, 404)
 
   const reference = yield* client.get("/openapi.json", { headers })
@@ -22,6 +24,10 @@ it.effect("exposes only enabled fixtures in the live routes and reference", () =
   assert.include(spec, "\"/system/recovery/status\"")
   assert.include(spec, "\"/alpha/example\"")
   assert.notInclude(spec, "\"/beta/example\"")
+
+  const page = yield* client.get("/docs", { headers })
+  assert.strictEqual(page.status, 200)
+  assert.strictEqual(page.headers["content-security-policy"], referencePolicy)
 }))
 
 it.effect("serves the API reference only with developer tools or fixtures", () => Effect.gen(function*() {

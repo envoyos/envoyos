@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { fixtureApplications } from "@envoyos/protocol/Application"
+import { apiPolicy, referencePolicy } from "@envoyos/protocol/SecurityPolicy"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { httpLog } from "@envoyos/telemetry/LogPolicy"
 import { observeHttp } from "@envoyos/telemetry/Telemetry"
@@ -213,6 +214,9 @@ export const ingress = (config: ServerConfig) =>
                 (response.status === 200 || response.status === 304)
               ? response.headers["cache-control"] ?? "no-store"
               : "no-store",
+            // Routes that set their own policy, such as sandboxed downloads, keep it.
+            "content-security-policy": response.headers["content-security-policy"] ??
+              (path === "/docs" ? referencePolicy : apiPolicy),
             "referrer-policy": "no-referrer",
             "x-content-type-options": "nosniff",
             ...(cors === "public"

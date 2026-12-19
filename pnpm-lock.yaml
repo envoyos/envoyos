@@ -521,6 +521,9 @@ importers:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.12)
     devDependencies:
+      '@envoyos/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
       '@envoyos/testing':
         specifier: workspace:*
         version: link:../../packages/testing

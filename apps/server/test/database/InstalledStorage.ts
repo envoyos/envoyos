@@ -5,6 +5,8 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { InstalledSession } from "@envoyos/runtime/Installed"
+import * as Storage from "@envoyos/runtime/Storage"
 import { sharing } from "@envoyos/sharing/Shares"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -14,8 +16,7 @@ import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import sharp from "sharp"
-import { InstalledSession } from "../../../../packages/runtime/src/Installed.ts"
-import * as Storage from "../../../../packages/runtime/src/Storage.ts"
+
 import { resourceVersion } from "../../src/modules/storage/Access.ts"
 import {
   installedStorageOperation,

@@ -12,7 +12,7 @@ import { submit } from "@envoyos/workflows/Installed"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
 import { recoverInstalled } from "@envoyos/workflows/Leases"
 import { retry, submitScheduled } from "@envoyos/workflows/Runs"
-import { history, tick, trigger } from "@envoyos/workflows/Schedules"
+import { change, history, tick, trigger } from "@envoyos/workflows/Schedules"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
@@ -118,6 +118,24 @@ export const exerciseTimers = Effect.fnUntraced(function*<E, R, F, S>(
     nextAt: null
   })
   assert.isNull(yield* claim)
+
+  // An owner's pause holds when the app replaces its timer.
+  const held = { ...timer, key: "held", rule: { kind: "once", at: (yield* Clock.currentTimeMillis) + 5000 } }
+  const registeredHeld = yield* jobs(app, account, request.job, { _tag: "Register", timer: held })
+  if (typeof registeredHeld !== "object" || registeredHeld === null || !("id" in registeredHeld)) {
+    return assert.fail("Missing held timer")
+  }
+  const paused = yield* change(account, String(registeredHeld.id), 1, "pause")
+  yield* jobs(app, account, request.job, { _tag: "Replace", timer: held, revision: paused.revision })
+  assert.containsSubset(yield* jobs(app, account, held.key, { _tag: "InspectTimer", key: held.key }), {
+    paused: true,
+    revision: paused.revision + 1
+  })
+  yield* TestClock.adjust("6 seconds")
+  yield* tick(submitScheduled)
+  assert.isEmpty(yield* history(account, String(registeredHeld.id)))
+  assert.isNull(yield* claim)
+  yield* stop(held.key, paused.revision + 1)
 })
 
 export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(

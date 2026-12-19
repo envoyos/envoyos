@@ -89,7 +89,12 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
   if (limits.state === "draining" || limits.state === "stopped") return yield* denied
   const [nextAt] = yield* preview(rule, now)
   if (old) {
-    const [updated] = yield* tx.update(schedules).set({ ...fields, nextAt, paused: false, revision: old.revision + 1 })
+    const [updated] = yield* tx.update(schedules).set({
+      ...fields,
+      nextAt,
+      paused: old.paused,
+      revision: old.revision + 1
+    })
       .where(eq(schedules.id, old.id)).returning()
     yield* invalidate(tx, old.id, principal)
     return yield* view(updated)

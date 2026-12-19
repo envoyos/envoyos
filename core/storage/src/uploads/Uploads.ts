@@ -34,7 +34,7 @@ const inspect = Effect.fnUntraced(function*(row: Upload) {
   const now = yield* Clock.currentTimeMillis
   if (expiresAt <= now) {
     yield* terminate(id, "expired", now)
-    return { ...details, state: "expired", received: [] }
+    return { ...details, state: "expired" as const, received: [] }
   }
 
   const staged = yield* head(row.location, row.key)

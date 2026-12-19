@@ -5,6 +5,8 @@
  */
 import { Schema } from "effect"
 
+import { ShareId, Uuid } from "./Identifiers.ts"
+
 /**
  * Grants pin a version unless the owner opts into following replacements.
  * @stability unstable
@@ -15,7 +17,7 @@ export const Grant = Schema.Struct({
   expiresAt: Schema.Int,
   limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000_000 }))),
   passphrase: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(8, 256))),
-  guestId: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
+  guestId: Schema.optionalKey(Uuid),
   live: Schema.optionalKey(Schema.Boolean),
   actions: Schema.optionalKey(Schema.NonEmptyArray(Schema.Literals(["preview", "download"])))
 })
@@ -26,9 +28,9 @@ export const Grant = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const Link = Schema.Struct({ id: Schema.String.check(Schema.isUUID()), token: Schema.NonEmptyString })
+export const Link = Schema.Struct({ id: ShareId, token: Schema.NonEmptyString })
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 const revision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
 const documentActions = Schema.NonEmptyArray(Schema.Literals(["preview", "download", "comment"])).check(
   Schema.isMaxLength(3)

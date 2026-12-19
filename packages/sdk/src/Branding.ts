@@ -16,18 +16,18 @@ export const Brand = Schema.Struct({
   name: Schema.String,
   shortName: Schema.String,
   origin: Schema.String,
-  icon: Schema.optional(Schema.String),
-  logo: Schema.optional(Schema.String),
-  logoDark: Schema.optional(Schema.String),
-  accent: Schema.optional(Schema.String),
-  themeColor: Schema.optional(Schema.String),
-  backgroundColor: Schema.optional(Schema.String),
-  title: Schema.optional(Schema.String),
-  description: Schema.optional(Schema.String),
-  seoTitle: Schema.optional(Schema.String),
-  seoDescription: Schema.optional(Schema.String),
-  seoImage: Schema.optional(Schema.String),
-  seoImageAlt: Schema.optional(Schema.String)
+  icon: Schema.optionalKey(Schema.String),
+  logo: Schema.optionalKey(Schema.String),
+  logoDark: Schema.optionalKey(Schema.String),
+  accent: Schema.optionalKey(Schema.String),
+  themeColor: Schema.optionalKey(Schema.String),
+  backgroundColor: Schema.optionalKey(Schema.String),
+  title: Schema.optionalKey(Schema.String),
+  description: Schema.optionalKey(Schema.String),
+  seoTitle: Schema.optionalKey(Schema.String),
+  seoDescription: Schema.optionalKey(Schema.String),
+  seoImage: Schema.optionalKey(Schema.String),
+  seoImageAlt: Schema.optionalKey(Schema.String)
 })
 
 /**
@@ -45,21 +45,21 @@ export type Brand = typeof Brand.Type
  * @since 0.0.1
  */
 export const BrowserDefaults = Schema.Struct({
-  wallpaper: Schema.optional(Schema.Literals(["still", "garden", "orbit", "horizon"])),
-  wallpaperMode: Schema.optional(Schema.Literals(["fixed", "daily", "adaptive"])),
-  wallpaperMotion: Schema.optional(Schema.Boolean),
-  dockPosition: Schema.optional(Schema.Literals(["bottom", "left", "right"])),
-  dockAutoHide: Schema.optional(Schema.Boolean),
-  iconSize: Schema.optional(Schema.Literals(["small", "medium", "large"])),
-  shortcuts: Schema.optional(Schema.Boolean),
-  widgets: Schema.optional(Schema.Boolean),
-  sidebar: Schema.optional(Schema.Literals(["open", "closed"])),
-  timeRange: Schema.optional(Schema.Literals(["5m", "15m", "1h", "6h", "24h"])),
-  logLevel: Schema.optional(Schema.Literals(["all", "info", "warning", "error"])),
-  invitationHint: Schema.optional(Schema.Boolean),
-  textPreviewBytes: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1048576 }))),
-  shareRequestTimeoutMs: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 120000 }))),
-  sharePreviewTimeoutMs: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 120000 })))
+  wallpaper: Schema.optionalKey(Schema.Literals(["still", "garden", "orbit", "horizon"])),
+  wallpaperMode: Schema.optionalKey(Schema.Literals(["fixed", "daily", "adaptive"])),
+  wallpaperMotion: Schema.optionalKey(Schema.Boolean),
+  dockPosition: Schema.optionalKey(Schema.Literals(["bottom", "left", "right"])),
+  dockAutoHide: Schema.optionalKey(Schema.Boolean),
+  iconSize: Schema.optionalKey(Schema.Literals(["small", "medium", "large"])),
+  shortcuts: Schema.optionalKey(Schema.Boolean),
+  widgets: Schema.optionalKey(Schema.Boolean),
+  sidebar: Schema.optionalKey(Schema.Literals(["open", "closed"])),
+  timeRange: Schema.optionalKey(Schema.Literals(["5m", "15m", "1h", "6h", "24h"])),
+  logLevel: Schema.optionalKey(Schema.Literals(["all", "info", "warning", "error"])),
+  invitationHint: Schema.optionalKey(Schema.Boolean),
+  textPreviewBytes: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1048576 }))),
+  shareRequestTimeoutMs: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 120000 }))),
+  sharePreviewTimeoutMs: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 120000 })))
 })
 
 /**
@@ -77,13 +77,13 @@ export const Branding = Schema.Struct({
   customName: Schema.Boolean,
   developerTools: Schema.Boolean,
   passkeys: Schema.Boolean,
-  defaultApp: Schema.optional(Schema.String),
-  defaults: Schema.optional(BrowserDefaults),
-  docs: Schema.optional(Schema.String),
-  support: Schema.optional(Schema.String),
-  privacy: Schema.optional(Schema.String),
-  terms: Schema.optional(Schema.String),
-  contact: Schema.optional(Schema.String),
+  defaultApp: Schema.optionalKey(Schema.String),
+  defaults: Schema.optionalKey(BrowserDefaults),
+  docs: Schema.optionalKey(Schema.String),
+  support: Schema.optionalKey(Schema.String),
+  privacy: Schema.optionalKey(Schema.String),
+  terms: Schema.optionalKey(Schema.String),
+  contact: Schema.optionalKey(Schema.String),
   origins: Schema.Struct({
     home: Schema.String,
     account: Schema.String,

@@ -3,16 +3,34 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
-const id = Schema.String.check(Schema.isUUID())
+import { ObjectId, Uuid } from "./Identifiers.ts"
+
 const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
 const file = {
-  name: Schema.NonEmptyString.check(Schema.isMaxLength(255)),
+  name: Schema.NonEmptyString.check(Schema.isMaxLength(255), Schema.isPattern(/^[^\p{Cc}]+$/u)),
   mediaType: Schema.String.check(Schema.isPattern(/^[\w+.-]{1,127}\/[\w+.-]{1,127}$/)),
   bytes: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5 * 1024 ** 2 * 10_000 })),
   sha256: digest
 }
+
+/**
+ * One upload request: file metadata, the expected SHA-256 hex digest and a request key. Reuse a key only to resume
+ * identical input. `sourceId` and `variant` name a derivative together. `previousId` names the version it replaces.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Upload = Schema.Struct({
+  ...file,
+  key: Schema.NonEmptyString.check(Schema.isMaxLength(256)),
+  previousId: Schema.optionalKey(Uuid),
+  sourceId: Schema.optionalKey(Uuid),
+  variant: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w.-]{1,80}$/))),
+  collectionId: Schema.optionalKey(Uuid),
+  temporary: Schema.optionalKey(Schema.Boolean)
+})
 
 /**
  * Declare expected bytes before sending content. Reuse a key only to resume identical input.
@@ -20,22 +38,18 @@ const file = {
  * @category schemas
  * @since 0.0.1
  */
-export const Reservation = Schema.Struct({
-  ...file,
-  key: Schema.NonEmptyString.check(Schema.isMaxLength(256)),
-  previousId: Schema.optionalKey(id)
-})
+export const Reservation = Upload.mapFields(Struct.pick(["key", "name", "mediaType", "bytes", "sha256", "previousId"]))
 
 /**
- * A resumable transfer with one-based part numbers.
+ * A resumable transfer with one-based part numbers. `partSize` is in bytes.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Transfer = Schema.Struct({
-  id,
-  objectId: id,
-  partSize: Schema.Int,
+  id: Uuid,
+  objectId: Uuid,
+  partSize: Schema.Int.check(Schema.isGreaterThan(0)),
   bytes: Schema.Int,
   sha256: digest,
   expiresAt: Schema.Int,
@@ -49,7 +63,7 @@ export const Transfer = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const StoredFile = Schema.Struct({ ...file, id, version: Schema.Int })
+export const StoredFile = Schema.Struct({ ...file, id: ObjectId, version: Schema.Int })
 
 /**
  * Collection limits in bytes and milliseconds. Zero retention means no scheduled expiry.

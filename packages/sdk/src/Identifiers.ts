@@ -62,17 +62,185 @@ export const applicationId = Schema.String.check(
 export const modelName = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/))
 
 /**
- * Generate one UUID per logical mutation. Persist it with the request and reuse it on retry.
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const OperationId = Schema.String.check(Schema.isUUID())
-
-/**
  * A UUID of any version, as the platform generates for database rows and connected accounts.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Uuid = Schema.String.check(Schema.isUUID())
+
+/**
+ * Generate one UUID per logical mutation. Persist it with the request and reuse it on retry.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const OperationId = Uuid
+
+/**
+ * A dedupe, category, group or choice key chosen by the application. Reuse the same key on retry.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Key = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/))
+
+/**
+ * One installation of an application for one owner.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const InstallationId = Uuid.pipe(Schema.brand("InstallationId"))
+
+/**
+ * A decoded `InstallationId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type InstallationId = typeof InstallationId.Type
+
+/**
+ * The owner, member or guest an action runs for.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const PrincipalId = Uuid.pipe(Schema.brand("PrincipalId"))
+
+/**
+ * A decoded `PrincipalId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type PrincipalId = typeof PrincipalId.Type
+
+/**
+ * One durable job run. It stays fixed across retries.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RunId = Uuid.pipe(Schema.brand("RunId"))
+
+/**
+ * A decoded `RunId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type RunId = typeof RunId.Type
+
+/**
+ * One owner-approved account binding.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const BindingId = Uuid.pipe(Schema.brand("BindingId"))
+
+/**
+ * A decoded `BindingId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type BindingId = typeof BindingId.Type
+
+/**
+ * One operation receipt recorded by the platform.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ReceiptId = Uuid.pipe(Schema.brand("ReceiptId"))
+
+/**
+ * A decoded `ReceiptId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type ReceiptId = typeof ReceiptId.Type
+
+/**
+ * One immutable stored object version.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ObjectId = Uuid.pipe(Schema.brand("ObjectId"))
+
+/**
+ * A decoded `ObjectId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type ObjectId = typeof ObjectId.Type
+
+/**
+ * One owner share grant.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ShareId = Uuid.pipe(Schema.brand("ShareId"))
+
+/**
+ * A decoded `ShareId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type ShareId = typeof ShareId.Type
+
+/**
+ * One signed-in browser or device.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const DeviceId = Uuid.pipe(Schema.brand("DeviceId"))
+
+/**
+ * A decoded `DeviceId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type DeviceId = typeof DeviceId.Type
+
+/**
+ * One owner-approved agent definition.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AgentId = Uuid.pipe(Schema.brand("AgentId"))
+
+/**
+ * A decoded `AgentId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type AgentId = typeof AgentId.Type
+
+/**
+ * One agent run.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AgentRunId = Uuid.pipe(Schema.brand("AgentRunId"))
+
+/**
+ * A decoded `AgentRunId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type AgentRunId = typeof AgentRunId.Type

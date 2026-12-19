@@ -6,6 +6,7 @@
 import { JsonSchema, Schema, SchemaRepresentation } from "effect"
 
 import { capability } from "./Capability.ts"
+import { InstallationId, PrincipalId, RunId, Uuid } from "./Identifiers.ts"
 
 const contract = Schema.JsonObject.check(Schema.makeFilter((schema) => {
   if (JSON.stringify(schema).length > 65536) return "Job schema too large"
@@ -147,7 +148,29 @@ export const Submission = Schema.Struct({
  */
 export const leaseMs = 45_000
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
+
+/**
+ * States visible while a durable run waits, executes or reaches a final outcome.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const JobStatus = Schema.Literals([
+  "queued",
+  "dispatching",
+  "waiting_capacity",
+  "waiting_signal",
+  "waiting_approval",
+  "running",
+  "retrying",
+  "reconciling",
+  "cancelling",
+  "cancelled",
+  "completed",
+  "failed",
+  "timed_out"
+])
 
 /**
  * The run ID stays fixed across retries. A generation identifies one lease.
@@ -156,16 +179,12 @@ const id = Schema.String.check(Schema.isUUID())
  * @since 0.0.1
  */
 export const Assignment = Schema.Struct({
-  owner: id,
-  installation: id,
-  installationRevision: version,
-  restoreGeneration: version,
-  operationKey: Schema.NonEmptyString,
-  inputDigest: Schema.NonEmptyString,
+  owner: PrincipalId,
+  installation: InstallationId,
   schedule: Schema.optionalKey(Schema.Struct({ id, revision: version, scheduledAt: Schema.NullOr(Schema.Int) })),
   tool: Schema.optionalKey(Schema.Struct({ client: id, tool: Schema.String, write: Schema.Boolean })),
   telegram: Schema.optionalKey(Schema.Struct({ link: id, photo: Schema.optionalKey(Schema.Literal(true)) })),
-  id,
+  id: RunId,
   generation: version,
   job,
   version,
@@ -176,10 +195,23 @@ export const Assignment = Schema.Struct({
 })
 
 /**
+ * One granted assignment on the worker wire, with the installation revision and restore generation it was granted
+ * under. The runtime keeps both and hands only the `Assignment` to application code.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Lease = Schema.Struct({
+  ...Assignment.fields,
+  installationRevision: version,
+  restoreGeneration: version
+})
+
+/**
  * One worker advertises its free slots. The availability cursor never authorizes a run.
  * @stability unstable
  * @category schemas
- * @since 0.1.0
+ * @since 0.0.1
  */
 export const Availability = Schema.Struct({
   capacity: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 32 })),
@@ -190,11 +222,11 @@ export const Availability = Schema.Struct({
  * A wake with no assignments asks the coordinator to check again.
  * @stability unstable
  * @category schemas
- * @since 0.1.0
+ * @since 0.0.1
  */
 export const Batch = Schema.Struct({
   generation: Availability.fields.observed,
-  assignments: Schema.Array(Assignment).check(Schema.isMaxLength(8))
+  assignments: Schema.Array(Lease).check(Schema.isMaxLength(8))
 })
 
 const lease = { id, generation: version }
@@ -277,10 +309,10 @@ export const Command = Schema.Struct({
  * @since 0.0.1
  */
 export const Result = Schema.Struct({
-  id,
+  id: RunId,
   job,
   version,
-  status: Schema.String,
+  status: JobStatus,
   progress: Schema.Int,
   output: Schema.Json,
   failure: Schema.NullOr(Schema.String)

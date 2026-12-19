@@ -17,6 +17,14 @@ export const capability = Schema.String.check(
 )
 
 /**
+ * A decoded capability name.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Capability = typeof capability.Type
+
+/**
  * Reasons are safe for feature controls and do not include provider credentials.
  * @stability unstable
  * @category schemas
@@ -47,5 +55,5 @@ export type Availability = typeof Availability.Type
  * @since 0.0.1
  */
 export class Discovery extends Context.Service<Discovery, {
-  readonly lookup: (name: string, resource?: string) => Effect.Effect<Availability>
+  readonly lookup: (name: Capability, resource?: string) => Effect.Effect<Availability>
 }>()("@envoyos/sdk/Discovery") {}

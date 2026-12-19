@@ -5,6 +5,9 @@
  */
 import { Context, type Effect, Schema } from "effect"
 
+import { capability } from "./Capability.ts"
+import { Key } from "./Identifiers.ts"
+
 /**
  * Identify one authenticated action on one resource within an installation.
  * @stability unstable
@@ -12,10 +15,10 @@ import { Context, type Effect, Schema } from "effect"
  * @since 0.0.1
  */
 export const Operation = Schema.Struct({
-  installation: Schema.NonEmptyString,
-  app: Schema.NonEmptyString,
-  actor: Schema.NonEmptyString,
-  capability: Schema.NonEmptyString,
+  installation: Key,
+  app: Key,
+  actor: Key,
+  capability,
   resource: Schema.NonEmptyString
 })
 

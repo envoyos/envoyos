@@ -5,7 +5,50 @@
  */
 import { Context, Effect, Layer, Schema, Stream } from "effect"
 
-import { modelName } from "./Identifiers.ts"
+import { modelName, Uuid } from "./Identifiers.ts"
+
+const count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000000000000 }))
+const positive = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000000 }))
+
+/**
+ * Supported model providers with independent credentials.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Provider = Schema.Literals([
+  "openai",
+  "anthropic",
+  "google",
+  "openrouter",
+  "cloudflare",
+  "ollama",
+  "compatible"
+])
+
+/**
+ * Maximum disclosure authorized by the caller.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Privacy = Schema.Literals(["public", "internal", "confidential", "private", "restricted"])
+
+/**
+ * Image formats a prompt may attach.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ImageMediaType = Schema.Literals(["image/jpeg", "image/png", "image/webp"])
+
+/**
+ * A tool the model may propose to call. `input` is a JSON Schema object.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Tool = Schema.Struct({ name: modelName, description: Schema.String, input: Schema.JsonObject })
 
 /**
  * The budget that blocked a call. `resetsAt` is in Unix milliseconds.
@@ -14,9 +57,9 @@ import { modelName } from "./Identifiers.ts"
  * @since 0.0.1
  */
 export const Constraint = Schema.Struct({
-  id: Schema.String,
-  kind: Schema.String,
-  period: Schema.String,
+  id: Uuid,
+  kind: Schema.Literals(["paused", "perRequest", "spend", "requests", "tokens"]),
+  period: Schema.Literals(["day", "week", "month"]),
   resetsAt: Schema.Int
 })
 
@@ -67,25 +110,41 @@ export const Prompt = Schema.Struct({
   assignment: Schema.optionalKey(assignment),
   key: modelName,
   input: Schema.NonEmptyString,
-  privacy: Schema.Literals(["public", "internal", "confidential", "private", "restricted"]),
+  privacy: Privacy,
   maxOutputTokens: Schema.optionalKey(Schema.Int),
   system: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(100000))),
   maxCost: Schema.optionalKey(Schema.Int),
   image: Schema.optionalKey(Schema.Struct({
-    mime: Schema.Literals(["image/jpeg", "image/png", "image/webp"]),
+    mime: ImageMediaType,
     base64: Schema.NonEmptyString.check(Schema.isMaxLength(6666668))
   })),
-  tools: Schema.optionalKey(Schema.Array(Schema.Struct({
-    name: modelName,
-    description: Schema.String,
-    input: Schema.JsonObject
-  })))
+  tools: Schema.optionalKey(Schema.Array(Tool))
 })
 
-const proposal = Schema.Struct({ id: Schema.String, name: modelName, input: Schema.JsonObject })
+/**
+ * A tool call the model proposed. The application decides whether to run it.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Proposal = Schema.Struct({ id: Schema.String, name: modelName, input: Schema.JsonObject })
 
 /**
- * A null cost means the provider charge still needs reconciliation.
+ * Token counts reported by the provider.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const TokenUsage = Schema.Struct({
+  input: Schema.Int,
+  output: Schema.Int,
+  cached: Schema.Int,
+  cacheWrite: Schema.optionalKey(Schema.Int),
+  reasoning: Schema.Int
+})
+
+/**
+ * A null cost means the provider charge still needs reconciliation. `reserved` and `cost` are in microdollars.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -93,23 +152,18 @@ const proposal = Schema.Struct({ id: Schema.String, name: modelName, input: Sche
 export const Generation = Schema.Struct({
   model: Schema.NonEmptyString,
   charge: Schema.Literals(["settled", "unresolved"]),
-  id: Schema.String,
+  id: Uuid,
   profile: modelName,
-  revision: Schema.Int,
-  provider: Schema.String,
+  revision: positive,
+  provider: Provider,
   text: Schema.String,
   object: Schema.optionalKey(Schema.Json),
   vector: Schema.optionalKey(Schema.Array(Schema.Finite)),
-  tools: Schema.Array(proposal),
-  usage: Schema.optionalKey(Schema.Struct({
-    input: Schema.Int,
-    output: Schema.Int,
-    cached: Schema.Int,
-    cacheWrite: Schema.optionalKey(Schema.Int),
-    reasoning: Schema.Int
-  })),
-  reserved: Schema.Int,
-  cost: Schema.NullOr(Schema.Int)
+  image: Schema.optionalKey(Schema.String),
+  tools: Schema.Array(Proposal),
+  usage: Schema.optionalKey(TokenUsage),
+  reserved: count,
+  cost: Schema.NullOr(count)
 })
 
 /**
@@ -119,9 +173,9 @@ export const Generation = Schema.Struct({
  * @since 0.0.1
  */
 export const Chunk = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("started"), id: Schema.String, profile: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("started"), id: Uuid, profile: modelName }),
   Schema.Struct({ type: Schema.Literal("text"), text: Schema.String }),
-  Schema.Struct({ type: Schema.Literal("tool"), proposal }),
+  Schema.Struct({ type: Schema.Literal("tool"), proposal: Proposal }),
   Schema.Struct({ type: Schema.Literal("completed"), result: Generation })
 ])
 

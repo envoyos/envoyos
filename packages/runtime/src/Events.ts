@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { Publication } from "@envoyos/sdk/Events"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
 import { InstalledSession } from "./Installed.ts"
@@ -18,5 +19,5 @@ export const publish = Effect.fn("Events.publish")(function*(record: typeof Publ
   const session = yield* InstalledSession
   const value = yield* session.invoke("events.publish", record.name, record)
 
-  return yield* Schema.decodeUnknownEffect(Schema.String.check(Schema.isUUID()))(value)
+  return yield* Schema.decodeUnknownEffect(Uuid)(value)
 })

@@ -5,6 +5,8 @@
  */
 import { Schema } from "effect"
 
+import { Uuid } from "./Identifiers.ts"
+
 /**
  * Remote processing requires affirmative consent to send the file off host.
  * @stability unstable
@@ -12,7 +14,7 @@ import { Schema } from "effect"
  * @since 0.0.1
  */
 export const Job = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
+  id: Uuid,
   kind: Schema.Literals(["scan", "metadata", "thumbnail", "pdf", "ocr", "derivative"]),
   consent: Schema.Boolean
 })
@@ -24,7 +26,7 @@ export const Job = Schema.Struct({
  * @since 0.0.1
  */
 export const Receipt = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
+  id: Uuid,
   state: Schema.Literals(["completed", "retry", "rejected"]),
   implementation: Schema.String,
   attempts: Schema.Int,

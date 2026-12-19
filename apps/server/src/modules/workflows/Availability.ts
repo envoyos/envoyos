@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.1.0
  */
-import type { Assignment, Availability } from "@envoyos/sdk/Jobs"
+import type { Availability, Lease } from "@envoyos/sdk/Jobs"
 import { Clock, Deferred, Effect, Metric, Option, Semaphore } from "effect"
 
 interface Group {
@@ -12,7 +12,7 @@ interface Group {
   generation: number
 }
 
-type Check = { assignments: ReadonlyArray<typeof Assignment.Type>; next: number | undefined } | null
+type Check = { assignments: ReadonlyArray<typeof Lease.Encoded>; next: number | undefined } | null
 
 /** @internal */
 export const workerDispatch = (maximum = 12000) => {

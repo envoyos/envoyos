@@ -1147,6 +1147,9 @@ importers:
       '@envoyos/limits':
         specifier: workspace:*
         version: link:../limits
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

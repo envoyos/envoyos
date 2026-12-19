@@ -13,22 +13,11 @@ import { pushGroup } from "@envoyos/api/Notifications"
 import { recovery } from "@envoyos/api/Recovery"
 import { telemetry } from "@envoyos/api/Telemetry"
 import { workspaceGroup } from "@envoyos/api/Workspace"
+import { credentials } from "@envoyos/sdk/Client"
 import * as Effect from "effect/Effect"
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { HttpClient, HttpClientRequest } from "effect/http"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
-
-/**
- * Include the host-scoped browser cookie on cross-origin API calls.
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export const credentials = (client: HttpClient.HttpClient) =>
-  HttpClient.transformResponse(
-    client,
-    (response) => Effect.provideService(response, FetchHttpClient.RequestInit, { credentials: "include" })
-  )
 
 /**
  * Supply the central API origin to request protected system operations.
@@ -201,3 +190,5 @@ export const recoveryClient = (baseUrl: string | URL, csrf: string) =>
   }).pipe(Effect.map(({ recovery }) => recovery))
 
 export { SystemBootstrap } from "@envoyos/api/Dashboard"
+
+export { credentials } from "@envoyos/sdk/Client"

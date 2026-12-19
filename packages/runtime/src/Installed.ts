@@ -6,6 +6,7 @@
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Discovery } from "@envoyos/sdk/Capability"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { type BrowserSession, Exchange, Reply } from "@envoyos/sdk/Installation"
 import { Clock, Config, Context, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -63,7 +64,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
   const clock = yield* Clock.Clock
   const issuer = yield* Config.schema(originSchema, "ENVOYOS_ISSUER")
   const origin = yield* Config.schema(originSchema, "ENVOYOS_ORIGIN")
-  const installation = yield* Config.schema(Schema.String.check(Schema.isUUID()), "ENVOYOS_INSTALLATION")
+  const installation = yield* Config.schema(Uuid, "ENVOYOS_INSTALLATION")
   const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
   if (!issuer.startsWith("https://api.") || issuer === origin || !/^[\w.-]{32,256}$/.test(Redacted.value(credential))) {
     return yield* new AccessDenied()

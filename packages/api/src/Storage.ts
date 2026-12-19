@@ -4,8 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Upload } from "@envoyos/sdk/Storage"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+
 import { invalid, unauthorized, unavailable, uuid } from "./Contract.ts"
 import { signedLink, uploadAttempt } from "./Transfers.ts"
 
@@ -20,8 +22,26 @@ const error = [
 ]
 const params = { id: uuid }
 const payload = Schema.Struct({})
-const optionalId = Schema.optionalKey(uuid)
 const ok = Schema.Struct({ ok: Schema.Boolean })
+
+/**
+ * The verified object an upload produced.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const completed = Schema.Struct({ id: uuid })
+
+/**
+ * An upload was aborted, or was already closed.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const aborted = Schema.Struct({ ok: Schema.Literal(true) })
+
 const file = Schema.Struct({
   id: uuid,
   name: Schema.String,
@@ -49,18 +69,7 @@ const files = Schema.Array(file)
 export const storageGroup = <const Id extends string>(id: Id) =>
   HttpApiGroup.make(id).add(
     HttpApiEndpoint.post("start", "/uploads", {
-      payload: Schema.Struct({
-        key: Schema.String,
-        name: Schema.String,
-        bytes: Schema.Int,
-        mediaType: Schema.String,
-        sha256: Schema.String,
-        previousId: optionalId,
-        sourceId: optionalId,
-        variant: Schema.optionalKey(Schema.String),
-        collectionId: optionalId,
-        temporary: Schema.optionalKey(Schema.Boolean)
-      }),
+      payload: Upload,
       error,
       success: uploadAttempt
     }),
@@ -71,12 +80,12 @@ export const storageGroup = <const Id extends string>(id: Id) =>
       error,
       success: signedLink
     }),
-    HttpApiEndpoint.post("abort", "/uploads/:id/abort", { params, payload, error, success: ok }),
+    HttpApiEndpoint.post("abort", "/uploads/:id/abort", { params, payload, error, success: aborted }),
     HttpApiEndpoint.post("complete", "/uploads/:id/complete", {
       params,
       payload,
       error,
-      success: Schema.Struct({ id: uuid })
+      success: completed
     }),
     HttpApiEndpoint.get("content", "/objects/:id/content", { params, error, success: Schema.Unknown }).annotate(
       OpenApi.Summary,

@@ -5,7 +5,7 @@
  */
 import { Context, type Effect, Schema } from "effect"
 
-import { modelName } from "./Identifiers.ts"
+import { Key, Uuid } from "./Identifiers.ts"
 import type { ServiceError } from "./Intelligence.ts"
 import { Interaction } from "./Telegram.ts"
 
@@ -15,7 +15,7 @@ import { Interaction } from "./Telegram.ts"
  * @category schemas
  * @since 0.0.1
  */
-export const Categories = Schema.Array(modelName).check(
+export const Categories = Schema.Array(Key).check(
   Schema.isMaxLength(64),
   Schema.makeFilter((items) => new Set(items).size === items.length)
 )
@@ -27,12 +27,12 @@ export const Categories = Schema.Array(modelName).check(
  * @since 0.0.1
  */
 export const Alert = Schema.Struct({
-  category: modelName,
+  category: Key,
   title: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(160)),
   summary: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(1024)),
   urgency: Schema.Literals(["normal", "high", "urgent"]),
-  dedupe: modelName,
-  group: Schema.optionalKey(modelName),
+  dedupe: Key,
+  group: Schema.optionalKey(Key),
   interaction: Schema.optionalKey(Interaction)
 })
 
@@ -44,8 +44,8 @@ export const Alert = Schema.Struct({
  * @since 0.0.1
  */
 export const Receipt = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
-  occurrence: Schema.String.check(Schema.isUUID()),
+  id: Uuid,
+  occurrence: Uuid,
   recordedAt: Schema.Int
 })
 

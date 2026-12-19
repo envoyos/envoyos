@@ -7,7 +7,7 @@
 import * as Integrations from "@envoyos/protocol/Integrations"
 import { importApi } from "@envoyos/protocol/OpenApi"
 import { apiSignIn, discovery, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
-import { Setup } from "@envoyos/sdk/Connections"
+import { Preview, Receipt, Setup } from "@envoyos/sdk/Connections"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -85,7 +85,9 @@ const catalogue = Schema.Array(Schema.Struct({
 
 const description = Schema.Struct({ name: Schema.String, input: Schema.JsonObject, output: Schema.JsonObject })
 
+// The owner view keeps a plain ID until the receipt column carries the branded type.
 const receipt = Schema.Struct({
+  ...Receipt.fields,
   id: uuid,
   app: Schema.String,
   binding: uuid,
@@ -94,9 +96,7 @@ const receipt = Schema.Struct({
   operation: Schema.String,
   target: Schema.String,
   source: Schema.String,
-  state: Schema.String,
   digest: Schema.String,
-  reason: nullable,
   started: Schema.Int,
   updated: Schema.Int,
   trace: Schema.String,
@@ -143,14 +143,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
     error,
     params: { app: Schema.String },
     payload: Integrations.invocation,
-    success: Schema.Struct({
-      provider: Schema.String,
-      target: Schema.String,
-      operation: Schema.String,
-      inputFields: names,
-      approval: Schema.Boolean,
-      dailyRemaining: timestamp
-    })
+    success: Preview
   }),
   HttpApiEndpoint.post("resumeOperation", "/system/integrations/:app/resume", {
     error,
@@ -308,7 +301,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   }),
   HttpApiEndpoint.get("flowInput", "/system/tool-flows/input/:id", {
     error,
-    params: { id: Schema.String.check(Schema.isUUID()) },
+    params: { id: uuid },
     success: Schema.Struct({
       app: Schema.String,
       target: Schema.String,

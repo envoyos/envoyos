@@ -20,6 +20,9 @@
     },
     {
       "path": "../../core/crypto"
+    },
+    {
+      "path": "../../packages/sdk"
     }
   ],
   "compilerOptions": {

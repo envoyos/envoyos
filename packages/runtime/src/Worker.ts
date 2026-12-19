@@ -6,8 +6,9 @@
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
-import { type Assignment, Batch, Command, leaseMs } from "@envoyos/sdk/Jobs"
+import { type Assignment, Batch, Command, type Lease, leaseMs } from "@envoyos/sdk/Jobs"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import {
   Cause,
@@ -102,7 +103,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
   requested = 2
 ) {
   const issuer = yield* Config.schema(Schema.NonEmptyString, "ENVOYOS_ISSUER")
-  const installation = yield* Config.schema(Schema.String.check(Schema.isUUID()), "ENVOYOS_INSTALLATION")
+  const installation = yield* Config.schema(Uuid, "ENVOYOS_INSTALLATION")
   const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
   const post = yield* issuerClient(issuer, credential)
   const worker = randomUUID()
@@ -177,7 +178,8 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     Effect.mapError((error) => error instanceof WorkerError ? error : new WorkerError({ reason: "Unavailable" }))
   )
 
-  const execute = Effect.fnUntraced(function*(assignment: typeof Assignment.Type, confirmedAt: number) {
+  const execute = Effect.fnUntraced(function*(lease: typeof Lease.Type, confirmedAt: number) {
+    const { installationRevision, restoreGeneration: _, ...assignment } = lease
     const { id, generation, job, deadline, traceId, parentSpanId } = assignment
 
     const remaining = deadline - (yield* Clock.currentTimeMillis)
@@ -223,7 +225,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     const session = InstalledSession.of({
       installation,
       name: manifest.name,
-      revision: assignment.installationRevision,
+      revision: installationRevision,
       actor: { id: assignment.owner, kind: "owner", fresh: false },
       csrf: "",
       check: () => Effect.fail(new AccessDenied()),

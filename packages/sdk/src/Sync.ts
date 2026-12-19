@@ -4,9 +4,9 @@
  * @since 0.0.1
  */
 import { Schema } from "effect"
-import { OperationId } from "./Identifiers.ts"
+import { OperationId, Uuid } from "./Identifiers.ts"
 
-const uuid = Schema.String.check(Schema.isUUID())
+const uuid = Uuid
 const offset = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
 /**

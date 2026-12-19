@@ -10,7 +10,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { executions, rules } from "@envoyos/events/Schema"
 import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import type { Assignment, Command } from "@envoyos/sdk/Jobs"
+import type { Command, Lease } from "@envoyos/sdk/Jobs"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Schema } from "effect"
 
@@ -210,7 +210,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       ).pipe(Effect.catchTag("JobError", (error) => error.reason === "Busy" ? Effect.void : Effect.fail(error)))
     }
 
-    const assignments: Array<typeof Assignment.Type> = []
+    const assignments: Array<typeof Lease.Encoded> = []
     const capacity = Math.min(8, operation.availability?.capacity ?? 1, limits.concurrency - busy.length)
     let next = definitions.some((job) => job.intervalMinutes) ? now + (60000 - now % 60000) : undefined
 
@@ -260,8 +260,6 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
         installation: app,
         installationRevision: installation.revision,
         restoreGeneration: row.restoreGeneration,
-        operationKey: row.key,
-        inputDigest: row.digest,
         ...(Schema.is(ScheduleProof)(row.checkpoint) &&
           {
             schedule: {

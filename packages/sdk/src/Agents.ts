@@ -5,7 +5,10 @@
  */
 import { Context, type Effect, Schema } from "effect"
 import { capability } from "./Capability.ts"
+import { AgentId, AgentRunId } from "./Identifiers.ts"
 import type { ServiceError } from "./Intelligence.ts"
+
+const name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/))
 
 /**
  * A signed starting point for an owner review. Operations are suggestions and grant no access.
@@ -14,7 +17,7 @@ import type { ServiceError } from "./Intelligence.ts"
  * @since 0.0.1
  */
 export const Template = Schema.Struct({
-  name: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/)),
+  name,
   description: Schema.NonEmptyString.check(Schema.isMaxLength(512), Schema.isPattern(/\S/)),
   instructions: Schema.NonEmptyString.check(Schema.isMaxLength(32768), Schema.isPattern(/\S/)),
   operations: Schema.optionalKey(
@@ -32,7 +35,7 @@ export const Template = Schema.Struct({
  * @since 0.0.1
  */
 export const Preflight = Schema.Struct({
-  id: Schema.String,
+  id: AgentId,
   name: Schema.String,
   revision: Schema.Int,
   paused: Schema.Boolean,
@@ -50,14 +53,43 @@ export const Preflight = Schema.Struct({
 })
 
 /**
+ * Stable run statuses for polling and live invalidation.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RunStatus = Schema.Literals([
+  "queued",
+  "waiting_children",
+  "running",
+  "waiting_approval",
+  "completed",
+  "failed",
+  "cancelled",
+  "timed_out"
+])
+
+/**
+ * Idempotent submission to the definition revision the caller inspected. Reuse the key on retry.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Submission = Schema.Struct({
+  key: name,
+  task: Schema.NonEmptyString.check(Schema.isMaxLength(32768)),
+  revision: Schema.Int.check(Schema.isGreaterThan(0))
+})
+
+/**
  * Poll the run until it completes, fails, times out or is cancelled.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Run = Schema.Struct({
-  id: Schema.String,
-  status: Schema.String,
+  id: AgentRunId,
+  status: RunStatus,
   cost: Schema.Int,
   answer: Schema.NullOr(Schema.String),
   steps: Schema.Array(
@@ -74,9 +106,11 @@ export const Run = Schema.Struct({
 export class Agents extends Context.Service<Agents, {
   readonly list: Effect.Effect<ReadonlyArray<typeof Preflight.Type>, ServiceError>
   readonly submit: (
-    id: string,
-    input: { readonly key: string; readonly task: string; readonly revision: number }
-  ) => Effect.Effect<{ readonly id: string; readonly status: string }, ServiceError>
-  readonly inspect: (id: string) => Effect.Effect<typeof Run.Type, ServiceError>
-  readonly cancel: (id: string) => Effect.Effect<number, ServiceError>
+    id: AgentId,
+    input: typeof Submission.Type
+  ) => Effect.Effect<{ readonly id: AgentRunId; readonly status: typeof RunStatus.Type }, ServiceError>
+  readonly inspect: (id: AgentRunId) => Effect.Effect<typeof Run.Type, ServiceError>
+  readonly cancel: (
+    id: AgentRunId
+  ) => Effect.Effect<{ readonly id: AgentRunId; readonly status: typeof RunStatus.Type }, ServiceError>
 }>()("@envoyos/sdk/Agents") {}

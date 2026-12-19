@@ -4,7 +4,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { type RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
-import type { Assignment, Command, Submission, Timer } from "@envoyos/sdk/Jobs"
+import type { Command, Lease, Submission, Timer } from "@envoyos/sdk/Jobs"
 import { shares } from "@envoyos/sharing/Schema"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -27,7 +27,7 @@ export const exerciseTimers = Effect.fnUntraced(function*<E, R, F, S>(
   account: string,
   app: string,
   request: typeof Submission.Type,
-  poll: (operation: Operation) => Effect.Effect<typeof Assignment.Type | true | null, E, R>,
+  poll: (operation: Operation) => Effect.Effect<typeof Lease.Encoded | true | null, E, R>,
   post: (operation: Operation) => Effect.Effect<Response, F, S>
 ) {
   const claim = poll({ _tag: "Claim" })
@@ -142,7 +142,7 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   account: string,
   app: string,
   request: typeof Submission.Type,
-  poll: (operation: Operation) => Effect.Effect<typeof Assignment.Type | true | null, E, R>,
+  poll: (operation: Operation) => Effect.Effect<typeof Lease.Encoded | true | null, E, R>,
   post: (operation: Operation) => Effect.Effect<Response, F, S>,
   rotate: (credential: string) => void
 ) {

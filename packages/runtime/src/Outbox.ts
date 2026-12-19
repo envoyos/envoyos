@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
 import { Clock, Effect, Option, Result, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -32,7 +33,7 @@ CREATE TABLE job_receipts (
 CREATE INDEX job_receipts_expiry ON job_receipts (deadline);
 END $$`
 
-const identifier = Schema.String.check(Schema.isUUID())
+const identifier = Uuid
 
 /**
  * Bind a reference-only job request to the owner and installation revision that authorized the domain write.

@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Effect, type Redacted, Schema } from "effect"
+import { Uuid } from "@envoyos/sdk/Identifiers"
+import { Config, Effect, type Redacted } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 /** @internal */
@@ -11,7 +12,7 @@ export const issuerTransport = Effect.fnUntraced(function*(issuer: string) {
   const mode = yield* Config.Literals(["public", "private"], "ENVOYOS_TRANSPORT").pipe(Config.withDefault("public"))
   if (mode === "public") return { mode, address: issuer }
 
-  const id = yield* Config.schema(Schema.String.check(Schema.isUUID()), "ENVOYOS_INSTALLATION")
+  const id = yield* Config.schema(Uuid, "ENVOYOS_INSTALLATION")
   return { mode, address: "http://" + id + ".issuer.invalid:8081" }
 })
 

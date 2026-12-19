@@ -6,6 +6,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { aborted, completed } from "@envoyos/api/Storage"
 import { signedLink, uploadAttempt } from "@envoyos/api/Transfers"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
@@ -25,8 +26,8 @@ import * as Schema from "effect/Schema"
  */
 export class UploadError extends Schema.TaggedError<UploadError>()("UploadError", {
   reason: Schema.Literals(["network", "response", "file", "mismatch", "storage", "expired"]),
-  status: Schema.optional(Schema.Number),
-  code: Schema.optional(Schema.String)
+  status: Schema.optionalKey(Schema.Number),
+  code: Schema.optionalKey(Schema.String)
 }) {}
 
 const failureTag = Schema.decodeUnknownOption(Schema.Struct({ _tag: Schema.String }))
@@ -75,9 +76,6 @@ export interface Destination {
   readonly temporary?: boolean
 }
 
-const completed = Schema.Struct({ id: Schema.String })
-const aborted = Schema.Struct({ ok: Schema.Literal(true) })
-
 const request = Effect.fnUntraced(
   function*(message: HttpClientRequest.HttpClientRequest, credentials: "omit" | "include") {
     // Signed part URLs must never enter tracing or receive application credentials.
@@ -102,7 +100,7 @@ const request = Effect.fnUntraced(
       // Signed part responses come from the object store and carry no tag.
       const body = yield* response.json.pipe(Effect.timeout("5 seconds"), Effect.option)
       const code = Option.flatMap(body, failureTag).pipe(Option.map((failure) => failure._tag), Option.getOrUndefined)
-      return yield* new UploadError({ reason: "response", status: response.status, code })
+      return yield* new UploadError({ reason: "response", status: response.status, ...(code ? { code } : {}) })
     }
 
     return response

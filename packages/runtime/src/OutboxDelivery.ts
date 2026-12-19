@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { Manifest } from "@envoyos/sdk/Application"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -18,7 +19,7 @@ import { type Intent, OutboxError, run } from "./Outbox.ts"
  */
 export const sender = Effect.fn("Outbox.sender")(function*(manifest: Manifest) {
   const issuer = yield* Config.schema(Schema.NonEmptyString, "ENVOYOS_ISSUER")
-  const installation = yield* Config.schema(Schema.String.check(Schema.isUUID()), "ENVOYOS_INSTALLATION")
+  const installation = yield* Config.schema(Uuid, "ENVOYOS_INSTALLATION")
   const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
   if (!URL.canParse(issuer) || new URL(issuer).origin !== issuer || !issuer.startsWith("https://api.")) {
     return yield* new OutboxError({ reason: "Invalid" })
@@ -47,7 +48,7 @@ export const sender = Effect.fn("Outbox.sender")(function*(manifest: Manifest) {
             : "Unavailable"
         })
       }
-      return yield* Schema.decodeUnknownEffect(Schema.String.check(Schema.isUUID()))(yield* response.json)
+      return yield* Schema.decodeUnknownEffect(Uuid)(yield* response.json)
     },
     Effect.timeout("18 seconds"),
     Effect.mapError((error) => error instanceof OutboxError ? error : new OutboxError({ reason: "Unavailable" }))

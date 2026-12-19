@@ -45,6 +45,18 @@ const fields = [
 ]
 const prefix = (id: string) => id.toUpperCase().replaceAll("-", "_")
 
+// Branding fields are exact optional, so an unset value must be absent rather than undefined.
+const present = <A extends Record<string, string | undefined>>(values: A) => {
+  const result: { -readonly [K in keyof A]?: NonNullable<A[K]> } = {}
+
+  for (const key in values) {
+    const value = values[key]
+    if (value !== undefined && value !== null) result[key] = value
+  }
+
+  return result
+}
+
 /**
  * List the public environment fields supported by a release.
  * @stability unstable
@@ -155,11 +167,7 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
     const display = text(key + "NAME") ?? label
     const fallback = (field: string, read = text) => read(key + field) ?? read("OS_" + field)
     const image = (field: string) => fallback(field, (k) => url(k, true))
-    apps[id] = {
-      id,
-      name: display,
-      shortName: text(key + "SHORT_NAME") ?? (id === "home" ? text("OS_SHORT_NAME") : undefined) ?? display,
-      origin: address,
+    const optional = {
       title: text(key + "TITLE"),
       description: text(key + "DESCRIPTION") ?? (id === "home" ? text("OS_DESCRIPTION") : undefined),
       icon: image("ICON"),
@@ -172,6 +180,14 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
       seoDescription: text(key + "SEO_DESCRIPTION") ?? (id === "home" ? text("OS_SEO_DESCRIPTION") : undefined),
       seoImage: image("SEO_IMAGE"),
       seoImageAlt: fallback("SEO_IMAGE_ALT")
+    }
+
+    apps[id] = {
+      id,
+      name: display,
+      shortName: text(key + "SHORT_NAME") ?? (id === "home" ? text("OS_SHORT_NAME") : undefined) ?? display,
+      origin: address,
+      ...present(optional)
     }
   }
   add("home", builtins.home, origins.home)
@@ -186,15 +202,17 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
     theme,
     apps,
     origins,
-    contact,
-    defaultApp,
+    ...present({
+      contact,
+      defaultApp,
+      docs: url("OS_DOCUMENTATION_URL"),
+      support: url("OS_SUPPORT_URL"),
+      privacy: url("OS_PRIVACY_URL"),
+      terms: url("OS_TERMS_URL")
+    }),
     ...(Object.keys(defaults).length ? { defaults: Schema.decodeUnknownSync(BrowserDefaults)(defaults) } : {}),
     customName: Boolean(text("OS_NAME")),
     developerTools: dev === "true",
-    passkeys: passkeys === "on",
-    docs: url("OS_DOCUMENTATION_URL"),
-    support: url("OS_SUPPORT_URL"),
-    privacy: url("OS_PRIVACY_URL"),
-    terms: url("OS_TERMS_URL")
+    passkeys: passkeys === "on"
   }
 }

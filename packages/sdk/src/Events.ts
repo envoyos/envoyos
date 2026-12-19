@@ -5,6 +5,8 @@
  */
 import { Schema } from "effect"
 
+import { Uuid } from "./Identifiers.ts"
+
 const name = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,47}$/))
 const topic = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$/), Schema.isMaxLength(96))
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
@@ -29,7 +31,7 @@ export const Topics = Schema.Array(Schema.Struct({
  * @since 0.0.1
  */
 export const Publication = Schema.Struct({
-  key: Schema.String.check(Schema.isUUID()),
+  key: Uuid,
   name: topic,
   version,
   id: Schema.NonEmptyString.check(Schema.isMaxLength(128)),

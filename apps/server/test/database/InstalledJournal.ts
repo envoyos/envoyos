@@ -1,5 +1,5 @@
 import { assert } from "@effect/vitest"
-import type { Assignment, Command, JournalAction, Submission } from "@envoyos/sdk/Jobs"
+import type { Command, JournalAction, Lease, Submission } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { signal } from "@envoyos/workflows/Approvals"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
@@ -15,7 +15,7 @@ export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
   account: string,
   app: string,
   original: typeof Submission.Type,
-  poll: (operation: Operation) => Effect.Effect<typeof Assignment.Type | true | null, E, R>,
+  poll: (operation: Operation) => Effect.Effect<typeof Lease.Encoded | true | null, E, R>,
   post: (operation: Operation) => Effect.Effect<Response, F, S>
 ) {
   const request = { ...original, job: "document.export", key: randomUUID() }

@@ -5,16 +5,17 @@
  * @since 0.0.1
  */
 import { Conflict, Invalid, Missing, PayloadTooLarge, RateLimited, Unavailable } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 /**
- * Schema for UUIDs in paths and payloads.
+ * Schema for UUIDs in paths and payloads. The SDK owns it as `Identifiers.Uuid`.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const uuid = Schema.String.check(Schema.isUUID())
+export const uuid = Uuid
 
 /**
  * Invalid request fields, reported as HTTP 400.

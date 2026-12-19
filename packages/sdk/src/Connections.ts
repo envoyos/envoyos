@@ -4,7 +4,11 @@
  * @since 0.0.1
  */
 import { Context, type Effect, Schema } from "effect"
+
+import { BindingId, ReceiptId, Uuid } from "./Identifiers.ts"
 import type { ServiceError } from "./Intelligence.ts"
+
+const name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159}$/))
 
 /**
  * A signed account request. Optional operations need a separate owner decision.
@@ -48,7 +52,7 @@ export const Setup = Schema.Struct({
  * @since 0.0.1
  */
 export const Binding = Schema.Struct({
-  id: Schema.String,
+  id: BindingId,
   slot: Schema.String,
   revision: Schema.Int,
   provider: Schema.String,
@@ -63,12 +67,12 @@ export const Binding = Schema.Struct({
  * @since 0.0.1
  */
 export const Invocation = Schema.Struct({
-  binding: Schema.String,
-  revision: Schema.Int,
-  operation: Schema.String,
-  key: Schema.String,
-  input: Schema.JsonObject,
-  cursor: Schema.optionalKey(Schema.String)
+  binding: Uuid,
+  revision: Schema.Int.check(Schema.isGreaterThan(0)),
+  operation: name,
+  input: Schema.Record(Schema.String, Schema.Json),
+  key: name,
+  cursor: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(2048)))
 })
 
 /**
@@ -92,8 +96,16 @@ export const Preview = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
+export const Receipt = Schema.Struct({ id: ReceiptId, state: Schema.String, reason: Schema.NullOr(Schema.String) })
+
+/**
+ * The receipt, the provider data and the next page cursor, if any.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Response = Schema.Struct({
-  receipt: Schema.Struct({ id: Schema.String, state: Schema.String, reason: Schema.NullOr(Schema.String) }),
+  receipt: Receipt,
   data: Schema.Json,
   next: Schema.NullOr(Schema.String)
 })
@@ -109,7 +121,7 @@ export class Connections extends Context.Service<Connections, {
   readonly account: (slot: string) => Effect.Effect<ReadonlyArray<typeof Binding.Type>, ServiceError>
   readonly setup: (slot: string) => Effect.Effect<typeof Setup.Type, ServiceError>
   readonly status: (id: string) => Effect.Effect<typeof Setup.Type, ServiceError>
-  readonly resume: (binding: string, receipt: string) => Effect.Effect<typeof Response.Type, ServiceError>
+  readonly resume: (binding: BindingId, receipt: ReceiptId) => Effect.Effect<typeof Response.Type, ServiceError>
   readonly preview: (input: typeof Invocation.Type) => Effect.Effect<typeof Preview.Type, ServiceError>
   readonly execute: (input: typeof Invocation.Type) => Effect.Effect<typeof Response.Type, ServiceError>
 }>()("@envoyos/sdk/Connections") {}

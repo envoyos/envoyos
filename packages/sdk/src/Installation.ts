@@ -7,12 +7,12 @@ import { Schema } from "effect"
 
 import { displayName, Manifest } from "./Application.ts"
 import { Availability, capability } from "./Capability.ts"
-import { applicationId } from "./Identifiers.ts"
+import { applicationId, Uuid } from "./Identifiers.ts"
 import { Session } from "./Session.ts"
 
 const token = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/))
 const binding = {
-  installation: Schema.String.check(Schema.isUUID()),
+  installation: Uuid,
   application: applicationId,
   issuer: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
   origin: Schema.NonEmptyString.check(Schema.isMaxLength(512))
@@ -38,7 +38,7 @@ export const Exchange = Schema.Union([
     ...binding,
     token: Schema.Union([
       token,
-      Schema.Struct({ backend: Schema.String.check(Schema.isUUID()), release: Schema.String })
+      Schema.Struct({ backend: Uuid, release: Schema.String })
     ]),
     operation: capability,
     resource: Schema.NonEmptyString.check(Schema.isMaxLength(512)),

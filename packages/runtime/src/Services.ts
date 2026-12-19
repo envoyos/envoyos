@@ -4,11 +4,15 @@
  * @since 0.0.1
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
-import { Agents, Preflight, Run } from "@envoyos/sdk/Agents"
+import { Agents, Preflight, Run, RunStatus } from "@envoyos/sdk/Agents"
 import { Binding, Connections, Preview, Response, Setup } from "@envoyos/sdk/Connections"
+import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { Chunk, Estimate, Generation, Intelligence, ServiceError, Usage } from "@envoyos/sdk/Intelligence"
 import { Context, Effect, Layer, Schema, Stream } from "effect"
+
 import { InstalledSession } from "./Installed.ts"
+
+const accepted = Schema.Struct({ id: AgentRunId, status: RunStatus })
 
 const decode = <A>(schema: Schema.Decoder<A>, value: Schema.Json) => {
   if (
@@ -128,10 +132,9 @@ export const services = Layer.effectContext(Effect.gen(function*() {
   })
   const agents = Agents.of({
     list: call(Schema.Array(Preflight), "agents.run", "definitions", { action: "list" }),
-    submit: (id, input) =>
-      call(Schema.Struct({ id: Schema.String, status: Schema.String }), "agents.run", id, { action: "submit", input }),
+    submit: (id, input) => call(accepted, "agents.run", id, { action: "submit", input }),
     inspect: (id) => call(Run, "agents.run", id, { action: "inspect" }),
-    cancel: (id) => call(Schema.Int, "agents.run", id, { action: "cancel" })
+    cancel: (id) => call(accepted, "agents.run", id, { action: "cancel" })
   })
 
   return Context.make(Intelligence, intelligence).pipe(

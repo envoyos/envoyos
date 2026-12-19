@@ -4,26 +4,17 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Transfer } from "@envoyos/sdk/Storage"
 import { Schema } from "effect"
-import { uuid } from "./Contract.ts"
 
 /**
- * Schema for a resumable reservation with one-based part numbers and byte sizes.
+ * Schema for a resumable reservation with one-based part numbers and byte sizes. The SDK owns the shape.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const uploadAttempt = Schema.Struct({
-  id: uuid,
-  objectId: uuid,
-  bytes: Schema.Int,
-  sha256: Schema.String,
-  partSize: Schema.Int.check(Schema.isGreaterThan(0)),
-  received: Schema.Array(Schema.Int),
-  expiresAt: Schema.Int,
-  state: Schema.String
-})
+export const uploadAttempt = Transfer
 
 /**
  * Schema for a short-lived object URL that must stay out of logs.

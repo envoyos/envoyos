@@ -9,6 +9,7 @@ import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { capacity } from "@envoyos/limits/Policy"
+import { Upload } from "@envoyos/sdk/Storage"
 import { and, eq, inArray } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -20,7 +21,7 @@ import { checkCollection } from "./Collections.ts"
 import { cleanup } from "./Lifecycle.ts"
 import { ancestry } from "./Publication.ts"
 import { lockQuota, usage } from "./Quota.ts"
-import { type Upload, uploads } from "./Schema.ts"
+import { type Upload as UploadRow, uploads } from "./Schema.ts"
 
 const ttl = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 * 86_400_000 })),
@@ -28,19 +29,6 @@ const ttl = Config.schema(
 ).pipe(Config.withDefault(86_400_000))
 
 const partSize = 5 * 1024 ** 2
-const identifier = Schema.String.check(Schema.isUUID())
-const Request = Schema.Struct({
-  key: Schema.NonEmptyString.check(Schema.isMaxLength(256)),
-  name: Schema.NonEmptyString.check(Schema.isMaxLength(255), Schema.isPattern(/^[^\p{Cc}]+$/u)),
-  mediaType: Schema.String.check(Schema.isPattern(/^[\w+.-]{1,127}\/[\w+.-]{1,127}$/)),
-  bytes: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: partSize * 10_000 })),
-  sha256: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)),
-  previousId: Schema.optionalKey(identifier),
-  sourceId: Schema.optionalKey(identifier),
-  variant: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w.-]{1,80}$/))),
-  collectionId: Schema.optionalKey(identifier),
-  temporary: Schema.optionalKey(Schema.Boolean)
-})
 
 /**
  * File metadata, expected checksum and request key for a resumable upload.
@@ -49,7 +37,7 @@ const Request = Schema.Struct({
  * @category models
  * @since 0.0.1
  */
-export type UploadInput = typeof Request.Type
+export type UploadInput = typeof Upload.Type
 
 /**
  * Validates metadata and reserves quota once per matching upload request.
@@ -60,7 +48,7 @@ export type UploadInput = typeof Request.Type
  */
 export const reserve = Effect.fnUntraced(function*(access: Access, input: UploadInput) {
   if (
-    !Schema.is(Request)(input) || Boolean(input.sourceId) !== Boolean(input.variant) ||
+    !Schema.is(Upload)(input) || Boolean(input.sourceId) !== Boolean(input.variant) ||
     (input.previousId && input.sourceId) || input.variant?.startsWith("auto-")
   ) return yield* new UploadError({ reason: "Invalid" })
 
@@ -128,7 +116,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
       : []
     const location = target?.destination ?? provider.primary
     if (!provider.locations.includes(location)) return yield* new ProviderError({ reason: "Unavailable" })
-    const row: Upload = {
+    const row: UploadRow = {
       id,
       app,
       owner,

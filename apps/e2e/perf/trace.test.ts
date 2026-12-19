@@ -23,10 +23,22 @@ it("retains only known paths, numeric timing fields and benchmark IDs", () => {
   )
 })
 
-it("keeps timeouts in the nearest-rank percentile and reports an unbounded tail as null", () => {
-  const launches = Array.from({ length: 30 }, (_, i) => ({ ok: i < 28, action: i + 1 }))
+it("reports p95 only from 100 launches and keeps timeouts as unbounded ranks", () => {
+  const short = summary(Array.from({ length: 30 }, (_, i) => ({ ok: i < 28, action: i + 1 })), 1)
+  const full = summary(Array.from({ length: 100 }, (_, i) => ({ ok: true, action: i + 1 })), 1)
 
-  assert.deepEqual(summary(launches), { count: 30, failed: 2, p50: 15, p95: null })
+  assert.strictEqual(short.count, 30)
+  assert.strictEqual(short.failed, 2)
+  assert.strictEqual(short.p90, 27)
+  assert.strictEqual(short.p95, null)
+  assert.deepStrictEqual([full.p50, full.p90, full.p95], [50, 90, 95])
+})
+
+it("reproduces bootstrap intervals from the recorded seed", () => {
+  const launches = Array.from({ length: 100 }, (_, i) => ({ ok: true, action: (i * 37) % 101 }))
+
+  assert.deepStrictEqual(summary(launches, 7).ci, summary(launches, 7).ci)
+  assert.notDeepEqual(summary(launches, 7).ci, summary(launches, 8).ci)
 })
 
 it.effect("refuses a perf project name that could reach a shell", () =>

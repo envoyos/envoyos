@@ -60,11 +60,57 @@ export function record(response: Response, start: number) {
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) row.id = id
   return row
 }
-export function summary(rows: ReadonlyArray<{ ok: boolean; action?: number }>) {
-  const times = rows.map((r) => r.ok ? r.action ?? Infinity : Infinity).sort((a, b) => a - b)
-  const percentile = (q: number) => {
-    const t = times[Math.ceil(times.length * q) - 1]
-    return Number.isFinite(t) ? t : null
+/** Deterministic PRNG (mulberry32) so a recorded seed reproduces scenario order and bootstrap intervals. */
+export function generator(seed: number) {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
-  return { count: times.length, failed: rows.filter((r) => !r.ok).length, p50: percentile(.5), p95: percentile(.95) }
+}
+
+export function shuffle<A>(items: ReadonlyArray<A>, random: () => number) {
+  const copy = [...items]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    const swap = copy[i]
+    copy[i] = copy[j]
+    copy[j] = swap
+  }
+  return copy
+}
+
+// Nearest rank over sorted values. Failures are Infinity, so a rank that lands on one has no bound.
+const rank = (sorted: ReadonlyArray<number>, q: number) => sorted[Math.ceil(sorted.length * q) - 1]
+const bounded = (t: number) => Number.isFinite(t) ? t : null
+
+const resamples = 1000
+
+// Percentile bootstrap: resample with replacement and take the 2.5% and 97.5% ranks of the resampled percentile.
+function interval(times: ReadonlyArray<number>, q: number, random: () => number) {
+  const estimates = Array.from({ length: resamples }, () => {
+    const sample = Array.from({ length: times.length }, () => times[Math.floor(random() * times.length)])
+    return rank(sample.sort((a, b) => a - b), q)
+  }).sort((a, b) => a - b)
+  return [bounded(rank(estimates, .025)), bounded(rank(estimates, .975))]
+}
+
+/**
+ * Nearest-rank p50 and p90 with bootstrap 95% intervals. p95 is reported only from 100 samples, because below that it
+ * is one of the few worst values.
+ */
+export function summary(rows: ReadonlyArray<{ ok: boolean; action?: number }>, seed: number) {
+  const times = rows.map((r) => r.ok ? r.action ?? Infinity : Infinity).sort((a, b) => a - b)
+  const random = generator(seed)
+  return {
+    count: times.length,
+    failed: rows.filter((r) => !r.ok).length,
+    p50: bounded(rank(times, .5)),
+    p90: bounded(rank(times, .9)),
+    p95: times.length >= 100 ? bounded(rank(times, .95)) : null,
+    ci: { p50: interval(times, .5, random), p90: interval(times, .9, random) }
+  }
 }

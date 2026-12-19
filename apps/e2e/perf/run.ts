@@ -4,16 +4,26 @@ import { Effect } from "effect"
 import { execFileSync } from "node:child_process"
 import { createHash, randomBytes } from "node:crypto"
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { availableParallelism, loadavg } from "node:os"
 import { setTimeout as pause } from "node:timers/promises"
 
 import { launch, origin, requireFixture, seed, sql as query } from "./fixture.ts"
 import { loadSettings } from "./Settings.ts"
-import { record, summary } from "./trace.ts"
+import { generator, record, shuffle, summary } from "./trace.ts"
 
 type State = Awaited<ReturnType<BrowserContext["storageState"]>>
 type Trial = {
   scenario: string
   round: number
+  /** Position of this scenario in the round's shuffled order. */
+  order: number
+  server: "restarted" | "warm"
+  /** One-minute load average per logical CPU when the trial started. */
+  hostLoad: number
+  /** CPU time of every browser process during the trial. Concurrent burst trials share it. */
+  browserCpuMs?: number
+  /** Response size reads that failed. Their entries carry no `bodyBytes`. */
+  sizeFailures: number
   ok: boolean
   trace: Array<ReturnType<typeof record>>
   overflow: number
@@ -28,7 +38,7 @@ type Trial = {
   elapsed?: number
 }
 
-const [name, rounds = "30", ...requested] = process.argv.slice(2)
+const [name, rounds = "100", ...requested] = process.argv.slice(2)
 const cases = [
   "cold",
   "warm",
@@ -44,13 +54,14 @@ const cases = [
   "delayed",
   "intercepted",
   "mobile",
+  "homemobile",
   "burst"
 ]
 if (
   !name || !/^[a-z0-9-]+$/.test(name) || requested.length > cases.length ||
   new Set(requested).size !== requested.length ||
-  !Number.isInteger(+rounds) || +rounds < 1 || +rounds > 100 || requested.some((x) => !cases.includes(x))
-) throw Error("Expected run name, rounds (1-100) and optional scenarios")
+  !Number.isInteger(+rounds) || +rounds < 1 || +rounds > 500 || requested.some((x) => !cases.includes(x))
+) throw Error("Expected run name, rounds (1-500) and optional scenarios")
 const { settings, fixture } = await loadSettings.pipe(
   Effect.flatMap((settings) => Effect.map(requireFixture(settings), (fixture) => ({ settings, fixture }))),
   Effect.provide(NodeServices.layer),
@@ -68,6 +79,7 @@ mkdirSync(dir + "/runs", { recursive: true })
 mkdirSync(run)
 const trials = run + "/trials.jsonl"
 const browser = await launch(fixture)
+const cpu = await browser.newBrowserCDPSession()
 const role = (p: Page, type: Parameters<Page["getByRole"]>[0], name: string) =>
   p.getByRole(type, { name, exact: true }).first()
 const hash = (s: string | Buffer) => createHash("sha256").update(s).digest("base64url")
@@ -91,8 +103,13 @@ function session(state: State, expired: boolean) {
   if (added !== "1") throw Error("Missing seed session")
   return copy
 }
-async function trial(scenario: string, state: State, share: string, round: number) {
-  const mobile = scenario === "mobile"
+const browserCpu = async () => {
+  const { processInfo } = await cpu.send("SystemInfo.getProcessInfo")
+  return processInfo.reduce((sum, process) => sum + process.cpuTime, 0) * 1000
+}
+type Placement = Pick<Trial, "round" | "order" | "server">
+async function trial(scenario: string, state: State, share: string, placement: Placement) {
+  const mobile = scenario === "mobile" || scenario === "homemobile"
   const ctx = await browser.newContext({
     ignoreHTTPSErrors: true,
     ...(["share", "signedout", "denied"].includes(scenario) ? {} : { storageState: state }),
@@ -101,7 +118,17 @@ async function trial(scenario: string, state: State, share: string, round: numbe
     hasTouch: mobile
   })
   const p = await ctx.newPage()
-  const row: Trial = { scenario, round, ok: false, trace: [], overflow: 0 }
+  const row: Trial = {
+    scenario,
+    ...placement,
+    hostLoad: Math.round(loadavg()[0] / availableParallelism() * 100) / 100,
+    sizeFailures: 0,
+    ok: false,
+    trace: [],
+    overflow: 0
+  }
+  const pending: Array<Promise<void>> = []
+  const cpuStart = await browserCpu()
   let start = 0
   p.setDefaultTimeout(6000)
   p.on("response", (r) => {
@@ -113,11 +140,13 @@ async function trial(scenario: string, state: State, share: string, round: numbe
     const entry = record(r, start)
     row.trace.push(entry)
     if (entry.release) {
-      void r.request().sizes().then((size) => {
-        entry.bodyBytes = Math.max(0, size.responseBodySize)
-      }, () => {
-        entry.bodyBytes = -1
-      })
+      pending.push(
+        r.request().sizes().then((size) => {
+          entry.bodyBytes = Math.max(0, size.responseBodySize)
+        }, () => {
+          row.sizeFailures++
+        })
+      )
     }
   })
   try {
@@ -166,7 +195,7 @@ async function trial(scenario: string, state: State, share: string, round: numbe
       await locator.waitFor()
       mark(key)
     }
-    if (scenario === "home" || scenario === "warmhome") {
+    if (scenario === "home" || scenario === "warmhome" || scenario === "homemobile") {
       await navigate("home")
       const open = role(p, "button", "Applications")
       await visible(open, "nav")
@@ -243,10 +272,13 @@ async function trial(scenario: string, state: State, share: string, round: numbe
     row.failure = e instanceof Error && e.name === "TimeoutError" ? "timeout" : "interaction"
     row.elapsed = start ? Date.now() - start : 0
   } finally {
+    await Promise.allSettled(pending)
+    // Read before closing: a closed context's renderer leaves the process list with its CPU time.
+    row.browserCpuMs = Math.round(await browserCpu() - cpuStart)
     await ctx.close()
   }
   appendFileSync(trials, JSON.stringify(row) + "\n")
-  if (!row.ok) process.stderr.write(JSON.stringify({ scenario, round, failure: row.failure }) + "\n")
+  if (!row.ok) process.stderr.write(JSON.stringify({ scenario, round: row.round, failure: row.failure }) + "\n")
   return row
 }
 try {
@@ -270,7 +302,7 @@ try {
         profiles: {
           desktop: [1440, 900],
           mobile: [390, 844],
-          mobileCpu: 4,
+          cpuThrottleRelativeToHost: 4,
           mobileLatency: 70,
           mobileDownload: 1250000,
           mobileUpload: 250000
@@ -297,7 +329,8 @@ try {
   const { state, share }: { state: State; share: string } = JSON.parse(readFileSync(dir + "/seed.json", "utf8"))
   const expired = session(state, true)
   const begin = Date.now()
-  const results: Array<Pick<Trial, "scenario" | "action" | "ok">> = []
+  const results: Array<Pick<Trial, "scenario" | "action" | "ok" | "hostLoad">> = []
+  const random = generator(settings.seed)
   for (let n = 1; n <= +rounds; n++) {
     await pause(Math.max(0, begin + (n - 1) * settings.interval - Date.now()))
     const owner = settings.restart ? state : session(state, false)
@@ -307,18 +340,25 @@ try {
     if (settings.restart) {
       read("docker", ["restart", "-t", "3", project + "-tide"])
       read("docker", ["exec", project + "-tide", "node", "/ready.mjs"])
+    } else {
+      // Unmeasured, so cold trials measure a cold browser against a warm server.
+      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, storageState: owner })
+      await (await ctx.newPage()).goto(origin("tide")).finally(() => ctx.close())
     }
-    for (const scenario of scenarios) {
+    for (const [order, scenario] of shuffle(scenarios, random).entries()) {
       const batch = scenario === "burst" ? sessions : scenario === "expired" ? [expired] : [owner]
-      for (const { ok, action } of await Promise.all(batch.map((s) => trial(scenario, s, share, n)))) {
-        results.push({ scenario, ok, ...(action === undefined ? {} : { action }) })
+      const placement = { round: n, order, server: settings.restart && order === 0 ? "restarted" : "warm" } as const
+      for (
+        const { ok, action, hostLoad } of await Promise.all(batch.map((s) => trial(scenario, s, share, placement)))
+      ) {
+        results.push({ scenario, ok, hostLoad, ...(action === undefined ? {} : { action }) })
       }
     }
   }
   for (const scenario of scenarios) {
-    process.stdout.write(
-      JSON.stringify({ scenario, ...summary(results.filter((r) => r.scenario === scenario)) }) + "\n"
-    )
+    const rows = results.filter((r) => r.scenario === scenario)
+    const loaded = rows.filter((r) => r.hostLoad > 0.7).length
+    process.stdout.write(JSON.stringify({ scenario, ...summary(rows, settings.seed), loaded }) + "\n")
   }
   if (results.some((r) => !r.ok)) process.exitCode = 1
 } finally {

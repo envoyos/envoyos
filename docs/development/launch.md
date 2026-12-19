@@ -15,8 +15,8 @@ docker build -t envoyos-perf-web -f infrastructure/portable/web.Dockerfile .
 docker build -t envoyos-perf-maintenance -f infrastructure/maintenance/Dockerfile .
 export PERF_PROJECT=eosperf201 PERF_PORT=43201
 PERF_TIMING=1 bash scripts/perf/stack.sh setup 1
-PERF_RESTART=1 pnpm perf:launch first 30
-PERF_RESTART=1 pnpm perf:launch repeat 30
+PERF_RESTART=1 pnpm perf:launch first 100
+PERF_RESTART=1 pnpm perf:launch repeat 100
 bash scripts/perf/stack.sh restart
 pnpm perf:launch recovery 1 cold warmhome console share
 bash scripts/perf/stack.sh clean
@@ -30,24 +30,24 @@ Use `PERF_SERVER`, `PERF_WEB` and `PERF_MAINTENANCE` at setup to select existing
 
 The optional Node preload instruments only these test containers. It checks specific source expressions in the compiled services and PostgreSQL driver. Recheck the hooks after dependency upgrades. Omit `PERF_TIMING` for an uninstrumented control. With `PERF_OUTAGE=1` at setup the export target is a closed loopback port. The default uses local history.
 
-`perf:launch` takes a run name, 1–100 rounds and optional scenario names. Each round uses fresh browser contexts. With `PERF_RESTART=1` the runner restarts Tide before each round, waits for readiness, then uses the same owner session. The restart itself is outside the measurements. Otherwise each round gets a distinct synthetic Tide session for the same owner. Use `PERF_INTERVAL=20000` to space round starts by at least 20 seconds on average. Avoid running repeated share tests faster than 30 redemptions per minute. Run builds in alternating order when comparing changes.
+`perf:launch` takes a run name, 1–500 rounds (default 100) and optional scenario names. Each round uses fresh browser contexts and shuffles the scenario order with `PERF_SEED`. Each row records its position as `order`. With `PERF_RESTART=1` the runner restarts Tide before each round, waits for readiness, then uses the same owner session. The restart itself is outside the measurements. Only the first trial of the round records `server: "restarted"`. Otherwise each round gets a distinct synthetic Tide session for the same owner and one unmeasured navigation warms the server, so `cold` measures a cold browser against a warm server. Use `PERF_INTERVAL=20000` to space round starts by at least 20 seconds on average. Avoid running repeated share tests faster than 30 redemptions per minute. Run builds in alternating order when comparing changes.
 
 ## What counts as a launch
 
 Times are milliseconds from navigation or the Home dock click. Paint is Chromium's first contentful paint when available. Navigation and content record when Playwright first observes the relevant control and content. Action includes the click and the expected response. A quick failure page never qualifies as a working app.
 
-| Scenarios                     | Starting state and completion                                                                                                                                               |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| cold, warm, reload            | Tide in an empty browser cache, reopened in the same context, or reloaded with cache disabled. Wait for the account, click its waiting count and verify the People heading. |
-| home, warmhome                | Fresh or primed Home. Wait for Tide in the dock and find it in Applications.                                                                                                |
-| dock                          | Click Tide from an authenticated Home desktop and open People.                                                                                                              |
-| console, intercepted, delayed | Wait for System health and open Inbox. The last two open diagnostics first and intercept the errors request with zero or 2,000 ms added delay.                              |
-| mobile                        | Cold Tide with 390 × 844 touch emulation, 4× CPU slowdown, 70 ms latency, 10 Mbps down and 2 Mbps up. Desktop is 1440 × 900 on local HTTPS.                                 |
-| burst                         | Four independent session families for the same owner open Tide together. Each attempt counts separately.                                                                    |
-| share, denied                 | Open the item as a visitor and verify its text, or change the secret and require a refusal and the error message.                                                           |
-| expired, signedout            | An expired family or no cookie must yield a session 401 and the sign-in link. The expected terminal state is timed separately from successful launches.                     |
+| Scenarios                     | Starting state and completion                                                                                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| cold, warm, reload            | Tide in an empty browser cache, reopened in the same context, or reloaded with cache disabled. Wait for the account, click its waiting count and verify the People heading.       |
+| home, warmhome                | Fresh or primed Home. Wait for Tide in the dock and find it in Applications.                                                                                                      |
+| dock                          | Click Tide from an authenticated Home desktop and open People.                                                                                                                    |
+| console, intercepted, delayed | Wait for System health and open Inbox. The last two open diagnostics first and intercept the errors request with zero or 2,000 ms added delay.                                    |
+| mobile, homemobile            | Cold Tide or the Home flow with 390 × 844 touch emulation, 4× CPU slowdown relative to the host, 70 ms latency, 10 Mbps down and 2 Mbps up. Desktop is 1440 × 900 on local HTTPS. |
+| burst                         | Four independent session families for the same owner open Tide together. Each attempt counts separately.                                                                          |
+| share, denied                 | Open the item as a visitor and verify its text, or change the secret and require a refusal and the error message.                                                                 |
+| expired, signedout            | An expired family or no cookie must yield a session 401 and the sign-in link. The expected terminal state is timed separately from successful launches.                           |
 
-Nearest-rank p50 and p95 include failures as unbounded durations. A null percentile means the rank has no successful bound. Check the expected row count before using any interrupted run. A step times out after six seconds. Compare repeated runs before claiming a gain. The initial desktop p95 goals are 300 ms for warm Home, 500 ms for warm Tide and 1,500 ms for cold Tide.
+Nearest-rank p50 and p90 include failures as unbounded durations. Each comes with a bootstrap 95% interval from 1,000 resamples seeded by `PERF_SEED`. p95 is reported only from 100 attempts. A null percentile means the rank has no successful bound or too few attempts. Each row records `hostLoad`, the one-minute load average per logical CPU at its start, and `browserCpuMs`, the CPU time of all browser processes during the trial. Burst trials share that figure. The summary counts rows with `hostLoad` above 0.7 as `loaded`. Discard or repeat runs with many loaded rows. Response sizes are awaited before the context closes. `sizeFailures` counts the entries whose size could not be read. Check the expected row count before using any interrupted run. A step times out after six seconds. Compare repeated runs before claiming a gain. The initial desktop p95 goals are 300 ms for warm Home, 500 ms for warm Tide and 1,500 ms for cold Tide.
 
 Home and Console report `envoyos.frame`, `envoyos.navigation` and `envoyos.useful` in milliseconds from the document time origin. These mark public frame insertion, authorized navigation and the first usable screen. The browser runner measures the completed action separately. See [app bootstrap](bootstrap.md).
 

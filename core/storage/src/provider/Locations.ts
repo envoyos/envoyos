@@ -120,7 +120,8 @@ const client = (settings: Settings, endpoint: string) =>
       requestChecksumCalculation: "WHEN_REQUIRED",
       responseChecksumValidation: "WHEN_REQUIRED",
       requestHandler: { connectionTimeout: 5000, socketTimeout: 30000, throwOnRequestTimeout: true },
-      maxAttempts: 1
+      // Writes are conditional (`IfNoneMatch: "*"`) or idempotent parts, and the SDK never retries a streamed body.
+      maxAttempts: 3
     })),
     (s3) => Effect.sync(() => s3.destroy())
   )

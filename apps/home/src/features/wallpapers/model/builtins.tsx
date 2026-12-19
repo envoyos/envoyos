@@ -7,10 +7,11 @@ import { Effect } from "effect"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 
-import alpine from "../../../wallpapers/alpine-full.webp"
 import carriage from "../../../wallpapers/carriage.png"
 import reference from "../../../wallpapers/horizon.png"
 import coast from "../../../wallpapers/kamakura.png"
+import valley from "../../../wallpapers/lauterbrunnen.png"
+import pasture from "../../../wallpapers/pasture.png"
 import signal from "../../../wallpapers/signal.png"
 import traffic from "../../../wallpapers/traffic.png"
 import type { Wallpaper } from "../../home/model/gallery.ts"
@@ -20,17 +21,36 @@ import type { Artwork } from "./storage.ts"
 // Ship the same browser modules that the worker runs, without a second renderer.
 const sources = import.meta.glob<string>("../../../wallpapers/*.mjs", { eager: true, query: "?raw", import: "default" })
 
-function canvasPage(scene: Wallpaper) {
-  const kamakura = scene.id === "garden"
-  const paths = kamakura ? ["kamakura.png", "carriage.png", "signal.png", "traffic.png"] : ["horizon.png"]
-  const anchor = kamakura ? "50%" : "35.65%"
+interface CanvasScene {
+  renderer: string
+  modules: ReadonlyArray<string>
+  images: Record<string, string>
+}
+
+const illustrations: Record<string, CanvasScene> = {
+  alpine: {
+    renderer: "prepareValley",
+    modules: ["valley.mjs", "alpine-water.mjs"],
+    images: { "lauterbrunnen.png": valley, "pasture.png": pasture }
+  },
+  garden: {
+    renderer: "prepareCrossing",
+    modules: ["crossing.mjs", "coast.mjs"],
+    images: { "kamakura.png": coast, "carriage.png": carriage, "signal.png": signal, "traffic.png": traffic }
+  },
+  horizon: { renderer: "prepareHorizon", modules: ["horizon.mjs"], images: { "horizon.png": reference } }
+}
+
+function canvasPage(scene: Wallpaper, { renderer, modules, images }: CanvasScene) {
+  const paths = Object.keys(images)
+  const anchor = scene.id === "horizon" ? "35.65%" : "50%"
 
   return `<!doctype html>
 <style>canvas{position:absolute;top:${anchor};left:${scene.focus}%;translate:-${scene.focus}% -${anchor};width:max(100vw,177.778vh);aspect-ratio:16/9}</style>
 <canvas width="1920" height="1080"></canvas>
 <script type="module">
 import { wallpaper } from "@envoyos/wallpaper"
-import { ${kamakura ? "prepareCrossing" : "prepareHorizon"} } from "./${kamakura ? "crossing" : "horizon"}.mjs"
+import { ${renderer} } from "./${modules[0]}"
 const context = document.querySelector("canvas").getContext("2d", { alpha: false })
 context.scale(1.2,1.2)
 const images = ${JSON.stringify(paths)}.map(path => {
@@ -39,7 +59,7 @@ const images = ${JSON.stringify(paths)}.map(path => {
   return img
 })
 await Promise.all(images.map(image => image.decode()))
-const paint = ${kamakura ? "prepareCrossing" : "prepareHorizon"}(images)
+const paint = ${renderer}(images)
 let disabled
 let elapsed = 0
 
@@ -93,8 +113,6 @@ function render(scene: Wallpaper) {
       )
     )
 
-    for (const image of container.querySelectorAll("image")) image.setAttribute("href", "landscape.webp")
-
     return "<!doctype html><meta charset=utf-8><style>svg{display:block}</style>" + container.innerHTML + controls
   } finally {
     root.unmount()
@@ -147,31 +165,22 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
     ...(tracks.length ? { soundtrack: tracks.map((track, i) => ({ ...track, entry: "sound-" + i + ".mp3" })) } : {}),
     settings
   } as const
+  const illustration = illustrations[scene.id]
   const files = new Map([
     ["preview.webp", poster],
-    ["index.html", new Blob([scene.art ? render(scene) : canvasPage(scene)], { type: "text/html" })]
+    ["index.html", new Blob([illustration ? canvasPage(scene, illustration) : render(scene)], { type: "text/html" })]
   ])
 
-  const modules = scene.id === "garden"
-    ? ["crossing.mjs", "coast.mjs"]
-    : scene.id === "horizon"
-    ? ["horizon.mjs"]
-    : []
-  for (const name of modules) {
-    const script = sources["../../../wallpapers/" + name]!
-    files.set(name, new Blob([script], { type: "text/javascript" }))
+  if (illustration) {
+    for (const name of illustration.modules) {
+      const script = sources["../../../wallpapers/" + name]!
+      files.set(name, new Blob([script], { type: "text/javascript" }))
+    }
+
+    for (const [name, url] of Object.entries(illustration.images)) files.set(name, yield* asset(url))
   }
 
-  if (scene.id === "alpine") files.set("landscape.webp", yield* asset(alpine))
-
-  if (scene.id === "horizon") files.set("horizon.png", yield* asset(reference))
-  if (scene.id === "garden") {
-    files.set("kamakura.png", yield* asset(coast))
-    files.set("carriage.png", yield* asset(carriage))
-    files.set("signal.png", yield* asset(signal))
-    files.set("traffic.png", yield* asset(traffic))
-    for (const [index, track] of tracks.entries()) files.set("sound-" + index + ".mp3", yield* asset(track.entry))
-  }
+  for (const [index, track] of tracks.entries()) files.set("sound-" + index + ".mp3", yield* asset(track.entry))
 
   return { id, manifest, files, trusted: true } satisfies Artwork
 })

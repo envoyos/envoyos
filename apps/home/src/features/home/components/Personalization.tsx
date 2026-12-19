@@ -48,7 +48,7 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
     wallpaperModes.find((value) => value.toLowerCase() === defaults?.wallpaperMode) ?? "Fixed"
   )
   const [sample, setSample] = useState(
-    scenario === "horizon" ? gallery[3].name : scenario === "kamakura" ? gallery[1].name : undefined
+    gallery.find((scene) => scene.id === (scenario === "kamakura" ? "garden" : scenario))?.name
   )
   const wall = sample ?? migrateScene(savedWall)
   const mode = sample ? "Fixed" : savedMode

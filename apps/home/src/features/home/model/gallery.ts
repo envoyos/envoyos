@@ -4,7 +4,6 @@ import reference from "../../../wallpapers/horizon.png"
 import horizon from "../../../wallpapers/horizon.webp"
 import crossing from "../../../wallpapers/kamakura.webp"
 import space from "../../../wallpapers/space.webp"
-import { Alpine } from "../scenes/Alpine.tsx"
 import { Space } from "../scenes/Space.tsx"
 
 /** @internal */
@@ -24,9 +23,8 @@ export const gallery = [
     id: "alpine",
     name: "Alpine glow",
     thumbnail: alpine,
-    art: Alpine,
-    focus: 96,
-    layers: ["Smoke", "Birds", "Pines", "Reflections", "Hearth", "Sunset", "Trout"]
+    focus: 83,
+    layers: ["Waterfall", "Stream", "Paragliders", "Flag", "Cows", "Birds", "Breeze", "Butterflies", "Smoke"]
   },
   {
     id: "garden",

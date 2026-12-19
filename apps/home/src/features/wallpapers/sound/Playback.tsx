@@ -165,7 +165,7 @@ export function Soundtrack({ prefs: p, timeline }: { prefs: Preferences; timelin
     if (artwork && !file) return null
 
     const layer = track.label === "Crossing bell" ? "Train" : track.label
-    if (builtIn === "garden" && p.motion.disabled.includes(layer)) return null
+    if (builtIn && p.motion.disabled.includes(layer)) return null
 
     const level = sound.levels[p.active + "/" + index] ?? track.volume
 

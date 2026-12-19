@@ -12,9 +12,12 @@ import { prepareCrossing, quietCrossing } from "../../../wallpapers/crossing.mjs
 import { prepareHorizon } from "../../../wallpapers/horizon.mjs"
 import reference from "../../../wallpapers/horizon.png"
 import coast from "../../../wallpapers/kamakura.png"
+import valley from "../../../wallpapers/lauterbrunnen.png"
+import pasture from "../../../wallpapers/pasture.png"
 import signal from "../../../wallpapers/signal.png"
 import traffic from "../../../wallpapers/traffic.png"
-import * as alpine from "./alpine.ts"
+// oxlint-disable-next-line effect/no-js-extension-imports -- Portable packages run this ES module directly in browsers.
+import { prepareValley } from "../../../wallpapers/valley.mjs"
 import * as orbit from "./orbit.ts"
 
 /** @internal */
@@ -35,7 +38,7 @@ interface Illustration {
 }
 
 const illustrations: Record<string, Illustration> = {
-  alpine,
+  alpine: { assets: [valley, pasture], prepare: prepareValley },
   orbit,
   garden: { assets: [coast, carriage, signal, traffic], prepare: prepareCrossing },
   horizon: { assets: [reference], prepare: prepareHorizon }

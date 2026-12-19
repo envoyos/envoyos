@@ -139,8 +139,8 @@ case "$query" in *"$INTERRUPT"*) kill -KILL "$PPID";; esac
   const points = yield* storedPoints(pg)
   assert.equal(points.length, 1)
   const backup = points[0].name
-  yield* Effect.flip(query(backup, "SELECT 1;", db))
-  yield* Effect.flip(previewSpace(pg, other, point))
+  assert.match(String(yield* Effect.flip(query(backup, "SELECT 1;", db))), /Docker exec failed/)
+  assert.match(String(yield* Effect.flip(previewSpace(pg, other, point))), /not owned by this application/)
   assert.ok((yield* previewSpace(pg, id, point)) > 67108864)
 
   // Leave 48 MiB in this fixture's private tmpfs, then reclaim the test file.

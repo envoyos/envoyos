@@ -122,15 +122,7 @@
         "apps/server/test/database/Schedules.test.ts",
         "apps/server/test/database/StorageAutomations.test.ts",
         "apps/server/test/database/Uploads.test.ts",
-        "apps/server/test/database/Workflows.test.ts",
-        "scripts/test/AppPoints.ts",
-        "scripts/test/BrowserKit.test.ts",
-        "scripts/test/Domains.test.ts",
-        "scripts/test/PointDatabase.ts",
-        "scripts/test/Release.test.ts",
-        "scripts/test/Starter.test.ts",
-        "scripts/test/StaticApp.ts",
-        "scripts/test/Updates.test.ts"
+        "apps/server/test/database/Workflows.test.ts"
       ],
       "rules": {
         "envoyos/no-unchecked-failure": "off"

@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { verify } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
@@ -497,7 +498,10 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     assert.strictEqual(initial.edge, "OS_DOMAIN=test.example.org\nOS_NAME=Studio 42\n")
     assert.notInclude(Redacted.value(initial.server), "TIDE_AUDIT_IP_SALT")
     assert.include(Redacted.value(initial.server), "AXIOM_TOKEN=private")
-    assert.isTrue(yield* Effect.isFailure(readEnvironment(root, input + "OS_NAME=Duplicate\n")))
+    assert.strictEqual(
+      yield* Effect.flip(readEnvironment(root, input + "OS_NAME=Duplicate\n")),
+      "Duplicate setting OS_NAME in .env"
+    )
 
     const project = "os-0123456789abcdef"
     const defaults = { ...Redacted.value(source), OS_UPDATE_FEED: "https://example.org/feed" }
@@ -509,17 +513,19 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     const privateHost = yield* resolveEnvironment(project, Redacted.make(local))
     assert.deepStrictEqual(privateHost.httpsHosts, addresses(local.OS_DOMAIN, false))
     for (const invalid of [{ OS_HTTPS: "external" }, { OS_HOME_SUBDOMAIN: "home" }, { OS_HTTPS_APPS: "app" }]) {
-      assert.isTrue(yield* Effect.isFailure(resolveEnvironment(project, Redacted.make({ ...local, ...invalid }))))
+      assert.strictEqual(
+        yield* Effect.flip(resolveEnvironment(project, Redacted.make({ ...local, ...invalid }))),
+        "The private setup hostname requires local HTTPS without app or Home labels."
+      )
     }
     const managed = { ...defaults, OS_HTTPS: "managed", OS_HTTPS_APPS: "tide" }
     const secure = yield* resolveEnvironment(project, Redacted.make(managed))
     assert.deepStrictEqual(secure.httpsHosts, [...addresses(host.config.domain, false), "tide.test.example.org"])
     assert.notInclude(composeEnvironment(Redacted.make(managed)).edge, "OS_HTTPS")
     for (const labels of ["api", "a,b,a", "foo.test", "foo\nlocalhost"]) {
-      assert.isTrue(
-        yield* Effect.isFailure(
-          resolveEnvironment(project, Redacted.make({ ...managed, OS_HTTPS_APPS: labels }))
-        )
+      assert.strictEqual(
+        yield* Effect.flip(resolveEnvironment(project, Redacted.make({ ...managed, OS_HTTPS_APPS: labels }))),
+        "Use distinct app labels in OS_HTTPS_APPS, for example tide,notes."
       )
     }
     assert.deepStrictEqual(host.limits, { OS_LOG_MAX_SIZE_MB: 10, OS_LOG_MAX_FILES: 3, OS_VALKEY_MEMORY_MB: 128 })
@@ -554,24 +560,33 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     assert.include(Redacted.value(output.backup), "BACKUP_OBJECT_SECRET_ACCESS_KEY=reader-only")
     assert.notInclude(Redacted.value(output.server), "reader-only")
     assert.notInclude(output.edge, "reader-only")
-    for (const change of [
-      { RESTORE_OBJECT_BUCKET: "replacement" },
-      { BACKUP_OBJECT_BUCKET: "private-archive" },
-      { BACKUP_MAX_MB: "0" }
-    ]) {
-      assert.isTrue(
-        yield* Effect.isFailure(validateEnvironment(Redacted.make({ ...Redacted.value(custom), ...change })))
+
+    const objects = "Supply the storage bucket, HTTPS origin and read-only credentials for object backups."
+    for (
+      const [change, message] of [
+        [
+          { RESTORE_OBJECT_BUCKET: "replacement" },
+          "Supply replacement credentials only in the archive restore-files shell."
+        ],
+        [{ BACKUP_OBJECT_BUCKET: "private-archive" }, objects],
+        [{ BACKUP_MAX_MB: "0" }, "BACKUP_MAX_MB must be a positive integer below 1000000000."],
+        [{ STORAGE_BUCKET: "private-archive" }, objects]
+      ] as const
+    ) {
+      assert.strictEqual(
+        yield* Effect.flip(validateEnvironment(Redacted.make({ ...Redacted.value(custom), ...change }))),
+        message
       )
     }
-    assert.isTrue(
-      yield* Effect.isFailure(
-        validateEnvironment(Redacted.make({ ...Redacted.value(custom), STORAGE_BUCKET: "private-archive" }))
-      )
-    )
+
     for (const key of Object.keys(next.limits)) {
       assert.notInclude(output.edge, key)
       assert.notInclude(Redacted.value(output.server), key)
-      assert.isTrue(yield* Effect.isFailure(resolveEnvironment(project, Redacted.make({ ...defaults, [key]: "0" }))))
+
+      const error = yield* resolveEnvironment(project, Redacted.make({ ...defaults, [key]: "0" })).pipe(
+        expectFailure({ _tag: "ConfigError" })
+      )
+      assert.include(error.message, key)
     }
   }).pipe(Effect.provide(NodeServices.layer)))
 
@@ -659,7 +674,10 @@ it.effect("binds application authority and the image to the publisher before ins
     } as const
     const image = "ghcr.io/author/journal@sha256:" + "f".repeat(64)
     const { profile: _profile, ...missing } = manifest
-    assert.isTrue(yield* Effect.isFailure(signRelease({ ...missing, surfaces: ["web"] }, image, 1, 2, key)))
+    yield* signRelease({ ...missing, surfaces: ["web"] }, image, 1, 2, key).pipe(
+      expectFailure("Invalid application manifest, image digest or schema range.")
+    )
+
     const { signed, publisher } = yield* signRelease(manifest, image, 1, 2, key)
     const verified = yield* verify(signed)
     assert.strictEqual(verified.publisher, publisher)
@@ -672,7 +690,9 @@ it.effect("binds application authority and the image to the publisher before ins
     })
     const guided = yield* signRelease(withGuides("a".repeat(24000)), image, 1, 2, key)
     assert.strictEqual((yield* verify(guided.signed)).publisher, publisher)
-    yield* Effect.flip(signRelease(withGuides("é".repeat(24000)), image, 1, 2, key))
+    yield* signRelease(withGuides("é".repeat(24000)), image, 1, 2, key).pipe(
+      expectFailure("Application release rejected: Invalid")
+    )
 
     const origin = "https://media.example.org"
     const declared = yield* signRelease({ ...manifest, outbound: [origin] }, image, 1, 2, key)
@@ -680,7 +700,9 @@ it.effect("binds application authority and the image to the publisher before ins
     for (
       const outbound of [[origin, origin], ["http://example.org"], [origin + "/path"], ["https://user@example.org"]]
     ) {
-      assert.isTrue(yield* Effect.isFailure(signRelease({ ...manifest, outbound }, image, 1, 2, key)))
+      yield* signRelease({ ...manifest, outbound }, image, 1, 2, key).pipe(
+        expectFailure("Invalid application manifest.")
+      )
     }
 
     for (const descriptor of [
@@ -690,7 +712,9 @@ it.effect("binds application authority and the image to the publisher before ins
       assert.strictEqual((yield* Effect.flip(verify({ ...signed, descriptor }))).reason, "Signature")
     }
     for (const invalid of ["ghcr.io/author/journal:latest", image.replace("ghcr.io", "127.0.0.1")]) {
-      assert.isTrue(yield* Effect.isFailure(signRelease(manifest, invalid, 1, 2, key)))
+      yield* signRelease(manifest, invalid, 1, 2, key).pipe(
+        expectFailure("Invalid application manifest, image digest or schema range.")
+      )
     }
   }))
 
@@ -758,7 +782,9 @@ it.effect("pins the Tide publisher and retains the signed extension and private 
     const fields = signed.release.manifest.settings!
     const { extensionId: _id, ...unbound } = settings[0]
 
-    yield* Effect.flip(signRelease({ ...manifest, settings: [unbound] }, image, 1, 1, key))
+    yield* signRelease({ ...manifest, settings: [unbound] }, image, 1, 1, key).pipe(
+      expectFailure("Invalid application manifest.")
+    )
 
     const fs = yield* FileSystem.FileSystem
     yield* fs.makeDirectory("research/scratchpad", { recursive: true })
@@ -795,10 +821,16 @@ it.effect("pins the Tide publisher and retains the signed extension and private 
     yield* retainVersion(next, { app, dir }, update.digest)
     assert.strictEqual((yield* previousVersion(next, app))?.digest, signed.digest)
 
-    yield* Effect.flip(environment(fields, {}, { NODE_OPTIONS: "bad" }))
-    yield* Effect.flip(environment(fields, previous, { TIDE_AUDIT_IP_SALT: "" }))
-    yield* Effect.flip(environment(fields, previous, { TIDE_EXTENSION_ORIGIN: "chrome-extension://" + "b".repeat(32) }))
-    yield* Effect.flip(environment([{ ...fields[0], extensionId: "b".repeat(32) }], previous, {}))
+    yield* environment(fields, {}, { NODE_OPTIONS: "bad" }).pipe(expectFailure("Unknown setting."))
+    yield* environment(fields, previous, { TIDE_AUDIT_IP_SALT: "" }).pipe(
+      expectFailure("The host sets TIDE_AUDIT_IP_SALT.")
+    )
+    yield* environment(fields, previous, { TIDE_EXTENSION_ORIGIN: "chrome-extension://" + "b".repeat(32) }).pipe(
+      expectFailure("The host sets TIDE_EXTENSION_ORIGIN.")
+    )
+    yield* environment([{ ...fields[0], extensionId: "b".repeat(32) }], previous, {}).pipe(
+      expectFailure("Check the value for TIDE_EXTENSION_ORIGIN.")
+    )
   }).pipe(Effect.provide(NodeServices.layer)))
 
 it.effect("recovers an interrupted first configuration only until the host commits it", () =>
@@ -827,7 +859,10 @@ it.effect("recovers an interrupted first configuration only until the host commi
 
     files.set(pending, journal)
     files.set(active, candidate)
-    yield* Effect.flip(recoverProviders("os-other").pipe(Effect.provide(disk)))
+    assert.strictEqual(
+      yield* Effect.flip(recoverProviders("os-other").pipe(Effect.provide(disk))),
+      "Provider rollback belongs to a different project."
+    )
     assert.isTrue(files.has(pending))
     yield* recoverProviders(project).pipe(Effect.provide(disk))
     assert.isFalse(files.has(active))
@@ -878,14 +913,19 @@ it.effect("requires an approved point, fencing, the exact workspace and matching
     const input = { address, snapshot, username: "owner", password, confirm: password, fenced: true, cutover: true }
     const decide = (edit: object) => authorizeRecovery(JSON.stringify({ ...input, ...edit }), preview)
 
-    for (const edit of [
-      { address: "elsewhere.org" },
-      { snapshot: "f".repeat(64) },
-      { fenced: false },
-      { cutover: false },
-      { confirm: "different" },
-      { password: "small", confirm: "small" }
-    ]) yield* Effect.flip(decide(edit))
+    const offline = "Confirm the old host is offline, the snapshot and the new owner credentials."
+    const point = "Select a point from the current preview and type the exact workspace address."
+    const credentials = "Enter the same new password twice. Use 12 to 128 characters."
+    for (
+      const [edit, message] of [
+        [{ address: "elsewhere.org" }, point],
+        [{ snapshot: "f".repeat(64) }, point],
+        [{ fenced: false }, offline],
+        [{ cutover: false }, offline],
+        [{ confirm: "different" }, credentials],
+        [{ password: "small", confirm: "small" }, credentials]
+      ] as const
+    ) yield* decide(edit).pipe(expectFailure(message))
 
     const approved = yield* decide({})
     assert.strictEqual(approved.snapshot, snapshot)

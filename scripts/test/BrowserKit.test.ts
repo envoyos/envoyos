@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { confirmKit, prepareKit } from "@envoyos/protocol/RecoveryKit"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -16,7 +17,8 @@ it.effect("opens Console kits offline and rejects altered bytes, wrong passphras
     const proof = yield* confirmKit(first, password)
     assert.notStrictEqual((yield* confirmKit(next, replacement)).proof, proof.proof)
     assert.deepStrictEqual(yield* openKit(first, password), raw)
-    yield* Effect.flip(openKit(next, password))
+    yield* openKit(next, password).pipe(expectFailure("Check the recovery kit and passphrase."))
+
     next[next.length - 1] ^= 1
-    yield* Effect.flip(confirmKit(next, replacement))
+    assert.strictEqual(yield* Effect.flip(confirmKit(next, replacement)), "Check the recovery kit and passphrase.")
   }))

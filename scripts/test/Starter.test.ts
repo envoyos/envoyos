@@ -69,17 +69,22 @@ it.effect("only accepts bounded public assets without links or server credential
     const script = cwd + "/assets/index-abcdefgh.js"
     yield* fs.writeFileString(script, "export {}")
     assert.strictEqual((yield* staticFiles(cwd)).length, 2)
+
+    const invalid = "Expected index.html and hashed files in assets/ only, up to 128 files and 16 MiB."
     yield* fs.writeFileString(script, "process.env.DATABASE_URL")
-    assert.isTrue(yield* Effect.isFailure(staticFiles(cwd)))
+    assert.strictEqual(yield* Effect.flip(staticFiles(cwd)), "Remove server credentials from the public bundle.")
+
     yield* fs.remove(script)
     yield* fs.symlink(index, script)
-    assert.isTrue(yield* Effect.isFailure(staticFiles(cwd)))
+    assert.strictEqual(yield* Effect.flip(staticFiles(cwd)), invalid)
+
     yield* fs.remove(script)
     yield* fs.writeFileString(cwd + "/assets/main.js", "export {}")
-    assert.isTrue(yield* Effect.isFailure(staticFiles(cwd)))
+    assert.strictEqual(yield* Effect.flip(staticFiles(cwd)), invalid)
+
     yield* fs.remove(cwd + "/assets/main.js")
     yield* fs.truncate(index, 16777217)
-    assert.isTrue(yield* Effect.isFailure(staticFiles(cwd)))
+    assert.strictEqual(yield* Effect.flip(staticFiles(cwd)), invalid)
   }).pipe(Effect.provide(NodeServices.layer)))
 
 it.effect("keeps app data across rebuilds without sharing migration credentials with Vite or the app", () =>
@@ -113,7 +118,10 @@ it.effect("keeps app data across rebuilds without sharing migration credentials 
     assert.strictEqual(Redacted.value(first.password), Redacted.value(rebuilt.password))
     assert.notStrictEqual(other.id, first.id)
     assert.notStrictEqual(Redacted.value(other.password), Redacted.value(first.password))
-    assert.isTrue(yield* Effect.isFailure(localApplication(input, declaration("console"))))
+    assert.strictEqual(
+      yield* Effect.flip(localApplication(input, declaration("console"))),
+      "Invalid SDK declaration in " + cwd
+    )
 
     const compose = yield* overlay("workspace-test", [first, other], input.port, false)
     const { services } = JSON.parse(compose)

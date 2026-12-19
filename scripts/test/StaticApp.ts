@@ -103,11 +103,11 @@ exec caddy run --config /tmp/edge.caddy --adapter caddyfile`
   `
   ])
   yield* start(host, "", app, undefined, true)
-  assert.ok(yield* Effect.isFailure(verify))
+  assert.match(String(yield* Effect.flip(verify)), /Docker exec failed/)
   yield* route(host, app, true)
   yield* verify
   yield* route(host, app, false)
-  assert.ok(yield* Effect.isFailure(verify))
+  assert.match(String(yield* Effect.flip(verify)), /Docker exec failed/)
   yield* start(host, "", app)
   yield* verify
   yield* route(host, app, false)

@@ -241,15 +241,21 @@ Effect.gen(function*() {
   yield* runPoint(host, { action: "snapshot", slug, id, revision: 1 }, point)
   const restore = { action: "restore", slug, id, revision: 1, point, confirm: slug } as const
   assert.equal(JSON.stringify(yield* points(host)).includes("TIDE_EXTENSION_ORIGIN"), false)
-  yield* Effect.flip(replace(pg, other, point))
-  yield* Effect.flip(runPoint(host, { ...restore, confirm: "other" }, randomUUID()))
-  yield* Effect.flip(runPoint(host, { ...restore, revision: 2 }, randomUUID()))
+  assert.match(String(yield* Effect.flip(replace(pg, other, point))), /not owned by this application/)
+  assert.match(
+    String(yield* Effect.flip(runPoint(host, { ...restore, confirm: "other" }, randomUUID()))),
+    /Type the exact application name/
+  )
+  assert.match(
+    String(yield* Effect.flip(runPoint(host, { ...restore, revision: 2 }, randomUUID()))),
+    /Refresh the active application/
+  )
   yield* writeText(dir + "/settings.env", managed)
   yield* query(db, "INSERT INTO rehearsal VALUES (2);", db)
   const operation = randomUUID()
   yield* beforeUpdate(host, app, operation)
   yield* query(db, "DROP TABLE rehearsal;", db + "_m")
-  yield* Effect.flip(query(db, "SELECT * FROM rehearsal;", db))
+  assert.match(String(yield* Effect.flip(query(db, "SELECT * FROM rehearsal;", db))), /Docker exec failed/)
   yield* rollbackUpdate(host, app, randomUUID())
   assert.equal(yield* query(db, "SELECT to_regclass('rehearsal');"), "")
   yield* rollbackUpdate(host, app, operation)
@@ -305,7 +311,7 @@ Effect.gen(function*() {
     assert.equal(interrupted._tag, "Failure")
     assert.equal((yield* readRestore(root))?.receipt.stage, stage)
   }
-  yield* Effect.flip(runPoint(host, restore, ticket))
+  assert.match(String(yield* Effect.flip(runPoint(host, restore, ticket))), /Restore blocked/)
   assert.equal((yield* readRestore(root))?.receipt.stage, "blocked")
   yield* runPoint(host, { ...restore, action: "repairRestore", ticket }, randomUUID())
   yield* runPoint(host, restore, ticket)
@@ -330,7 +336,10 @@ Effect.gen(function*() {
   yield* query(db, "UPDATE app_migrations SET digest = 'invalid'; INSERT INTO rehearsal VALUES (3);", db + "_m")
   yield* runPoint(host, { action: "snapshot", slug, id, revision: 1 }, divergent)
   yield* runPoint(host, restore, randomUUID())
-  yield* Effect.flip(runPoint(host, { ...restore, point: divergent }, randomUUID()))
+  assert.match(
+    String(yield* Effect.flip(runPoint(host, { ...restore, point: divergent }, randomUUID()))),
+    /safety copy is active/
+  )
   assert.equal(yield* query(db, "SELECT * FROM rehearsal;", db), "1")
   assert.equal(yield* fs.readFileString(dir + "/settings.env"), settings)
   assert.equal((yield* readRestore(root))?.receipt.stage, "recovered")

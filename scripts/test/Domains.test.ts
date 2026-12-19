@@ -69,7 +69,10 @@ it.effect("never writes before approval and leaves changed or unrelated DNS reco
     assert.lengthOf(edits, 6)
     assert.lengthOf(writes, 0)
     records.set(old.name, { ...old, modified_on: "other" })
-    assert.isTrue(yield* Effect.isFailure(reconcileDns(client, "move", edits, false)))
+    assert.strictEqual(
+      yield* Effect.flip(reconcileDns(client, "move", edits, false)),
+      "DNS changed after review. Cancel and review " + old.name + " again."
+    )
     records.set(old.name, old)
     yield* reconcileDns(client, "move", edits, false)
     const tide = "tide." + next.domain

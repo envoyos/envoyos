@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect } from "effect"
 import { generateKeyPairSync } from "node:crypto"
 import { signRelease } from "../host/AppRelease.ts"
@@ -36,9 +37,12 @@ it.effect("binds the release feed to the installed publisher, app, tag and signe
     for (const attempt of [
       authenticate(source, "journal", "0".repeat(64), "1.2.0"),
       authenticate(source, "example", publisher, "1.2.0"),
-      authenticate(source, "journal", publisher, "1.3.0"),
-      authenticate(source.replace("New search", "New permissions"), "journal", publisher, "1.2.0")
-    ]) assert.isTrue(yield* Effect.isFailure(attempt))
+      authenticate(source, "journal", publisher, "1.3.0")
+    ]) assert.strictEqual(yield* Effect.flip(attempt), "Publisher, app or release tag changed.")
+
+    yield* authenticate(source.replace("New search", "New permissions"), "journal", publisher, "1.2.0").pipe(
+      expectFailure({ _tag: "ReleaseError", reason: "Signature" })
+    )
   }))
 
 it("keeps automatic releases within the selected channel and maintenance hour", () => {

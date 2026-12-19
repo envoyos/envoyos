@@ -8,10 +8,10 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Envelope } from "@envoyos/events/Events"
 import { publish } from "@envoyos/events/Outbox"
-import { denied } from "@envoyos/identity/Contract"
 import { owner as account } from "@envoyos/identity/passkeys/Schema"
 import { executions } from "@envoyos/integrations/Schema"
 import { type Notification, notification } from "@envoyos/protocol/Notifications"
+import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { and, count, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -143,11 +143,11 @@ const alerts = {
  * @since 0.0.1
  */
 export const enqueue = Effect.fn("Notifications.enqueue")(function*(tx: Transaction, event: Envelope) {
-  if (!Object.hasOwn(alerts, event.name)) return yield* denied
+  if (!Object.hasOwn(alerts, event.name)) return yield* new Invalid()
 
   const [owner] = yield* tx.select({ id: account.id }).from(account)
 
-  if (!owner) return yield* denied
+  if (!owner) return yield* new Missing()
 
   const { type, ...alert } = alerts[event.name as keyof typeof alerts]
 
@@ -207,7 +207,7 @@ export const list = Effect.fn("Notifications.list")(
 
     const [cursor] = query.before ? yield* db.select().from(inbox).where(and(scope, eq(inbox.id, query.before))) : []
 
-    if (!cursor && query.before) return yield* denied
+    if (!cursor && query.before) return yield* new Missing()
 
     return yield* db.select({
       id: inbox.id,
@@ -241,7 +241,7 @@ export const inspect = Effect.fn("Notifications.inspect")(function*(owner: strin
 
   const [item] = yield* db.select().from(inbox).where(and(eq(inbox.owner, owner), eq(inbox.id, id)))
 
-  if (!item) return yield* denied
+  if (!item) return yield* new Missing()
 
   const actions = {
     approval: { label: "Review approval", path: "/system/approvals/" },

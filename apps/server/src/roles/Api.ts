@@ -22,7 +22,7 @@ import { installedRoutes } from "../modules/identity/Installed.ts"
 import { ownerAccountRoutes } from "../modules/identity/Owner.ts"
 import { shareRoutes } from "../modules/identity/Shares.ts"
 import { applicationIntegrations, integrationRoutes } from "../modules/integrations/Http.ts"
-import { live } from "../modules/live/Http.ts"
+import { live, systemLiveRoutes } from "../modules/live/Http.ts"
 import { mcpRoutes } from "../modules/mcp/Http.ts"
 import { notifications, pushRegistration } from "../modules/notifications/Http.ts"
 import { recoveryRoutes } from "../modules/recovery/Http.ts"
@@ -83,7 +83,8 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     webhookRelayRoutes(ids),
     notifications(ids),
     ...ids.map((app) => pushRegistration(ids, app)),
-    ...[...ids, "system"].map((app) => live(ids, app)),
+    ...ids.map((app) => live(ids, app)),
+    systemLiveRoutes(ids),
     ...ids.map(runRoutes),
     ...[...ids, "system"].map(submissionRoutes),
     machineRoutes(ids),

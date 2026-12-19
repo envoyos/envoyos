@@ -4,30 +4,28 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { inbox, pushGroup } from "@envoyos/api/Notifications"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import { notifications as group, pushGroup } from "@envoyos/api/Notifications"
+import { CurrentActor } from "@envoyos/api/Security"
+import type { Call } from "@envoyos/identity/Contract"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { save } from "@envoyos/notifications/Preferences"
 import { preferences } from "@envoyos/notifications/Schema"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
+import { Conflict, Forbidden, Unavailable } from "@envoyos/sdk/Errors"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { eq } from "drizzle-orm"
 import { Clock, Config, Effect } from "effect"
-import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { session } from "../identity/BrowserSession.ts"
-import { access, failure, owner } from "../system/Access.ts"
+import { transact } from "../../platform/http/Call.ts"
+import * as Failure from "../../platform/http/Failure.ts"
 
-const transact =
-  (apps: ReadonlyArray<string>, app: string) =>
-  <A, E, R>(
-    work: (call: Call, id: string) => Effect.Effect<A, E, R>
-  ) =>
-    session<A, unknown, R>(apps, app, (call) => call.actor?.kind === "owner" ? work(call, call.actor.id) : denied).pipe(
-      Effect.catch(failure)
-    )
+const failure = Failure.declare(Failure.tooLarge)
+
+const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
+  Effect.flatMap(CurrentActor, (actor) => work(actor.id)).pipe(failure)
 
 /**
  * Registers operator controls on the authenticated system prefix.
@@ -37,19 +35,19 @@ const transact =
  * @since 0.0.1
  */
 export const notifications = (apps: ReadonlyArray<string>) => {
-  const authorized = owner(apps)
-  const write = transact(apps, "system")
+  const write = <A, E, R>(work: (call: Call, owner: string) => Effect.Effect<A, E, R>) =>
+    owner((id) => transact(apps, (call) => work(call, id)))
 
   const layer = HttpApiBuilder.group(
-    HttpApi.make("workspace").add(inbox),
+    HttpApi.make("workspace").add(group),
     "notifications",
     (handlers) => handlers.handleAll({
-      list: ({ query }) => authorized((id) => Inbox.list(id, query)),
-      unread: () => authorized((id) => Inbox.unread(id)),
-      inspect: ({ params }) => authorized((id) => Inbox.inspect(id, params.id)),
+      list: ({ query }) => owner((id) => Inbox.list(id, query)),
+      unread: () => owner((id) => Inbox.unread(id)),
+      inspect: ({ params }) => owner((id) => Inbox.inspect(id, params.id)),
       read: ({ params }) => write((call, id) => Inbox.markRead(call.tx, id, params.id)),
       readAll: () => write((call, id) => Inbox.markRead(call.tx, id)),
-      test: () => authorized(Inbox.test),
+      test: () => owner(Inbox.test),
       preferences: () =>
         write((call, id) =>
           call.tx.select({ app: preferences.app, category: preferences.category, rule: preferences.rule }).from(
@@ -57,29 +55,37 @@ export const notifications = (apps: ReadonlyArray<string>) => {
           ).where(eq(preferences.owner, id))
         ),
       save: ({ payload }) => write((call, id) => save(call.tx, id, payload)),
-      channels: () => authorized(Channels.list),
-      telegramCheck: () => authorized((id) => Effect.gen(function*() {
-        const state = yield* Pairing.check(yield* Pairing.linked(id))
+      channels: () => owner(Channels.list),
+      telegramCheck: () =>
+        owner((id) =>
+          Effect.gen(function*() {
+            const state = yield* Pairing.check(yield* Pairing.linked(id))
 
-        return { state, checkedAt: yield* Clock.currentTimeMillis }
-      })),
-      telegramInvite: () => access(apps, "system")((actor) =>
-        Effect.gen(function*() {
-          if (!actor.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "Forbidden" }, { status: 403 })
+            return { state, checkedAt: yield* Clock.currentTimeMillis }
+          })
+        ),
+      telegramInvite: () =>
+        owner((id) =>
+          Effect.gen(function*() {
+            const state = yield* Pairing.check(undefined)
 
-          const state = yield* Pairing.check(undefined)
-          if (state !== "unlinked") return yield* Effect.fail("Telegram unavailable")
-          const link = yield* Pairing.invite(actor.id)
-          return link ?? (yield* Effect.fail("Telegram unavailable"))
-        }).pipe(Effect.provide(TelegramConfig.layer))
-      ),
+            // Only an unlinked bot accepts a new chat. A linked one must be unlinked first.
+            if (state === "unconfigured" || state === "unavailable") return yield* new Unavailable()
+            if (state !== "unlinked") return yield* new Conflict()
+
+            const link = yield* Pairing.invite(id)
+            if (!link) return yield* new Unavailable()
+
+            return link
+          }).pipe(Effect.provide(TelegramConfig.layer))
+        ),
       register: ({ payload }) => write((call) => Channels.register(call, payload, call.origin)),
       verify: ({ params, payload }) => write((call) => Channels.verify(call, params.id, payload.code)),
       disable: ({ params }) => write((call) => Channels.disable(call, params.id))
     })
   )
 
-  return { group: inbox, layer }
+  return { group, layer }
 }
 
 /**
@@ -90,21 +96,29 @@ export const notifications = (apps: ReadonlyArray<string>) => {
  * @since 0.0.1
  */
 export const pushRegistration = (apps: ReadonlyArray<string>, app: string) => {
-  const name = "push:" + app
-  const group = pushGroup(name).prefix(`/${app}`)
-  const write = transact(apps, app)
+  const group = pushGroup(app).prefix(`/${app}`)
 
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), name, (handlers) => handlers.handleAll({
-    key: () => write(() => Effect.map(Config.NonEmptyString("VAPID_PUBLIC_KEY"), (publicKey) => ({ publicKey }))),
-    subscribe: ({ payload }) => write(Effect.fnUntraced(function*(call) {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const origin = request.headers.origin
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(group),
+    group.identifier,
+    (handlers) =>
+      handlers.handleAll({
+        key: () => Effect.map(Config.NonEmptyString("VAPID_PUBLIC_KEY"), (publicKey) => ({ publicKey })).pipe(failure),
+        subscribe: ({ payload }) =>
+          transact(
+            apps,
+            Effect.fnUntraced(function*(call) {
+              const request = yield* HttpServerRequest.HttpServerRequest
+              const origin = request.headers.origin
 
-      if (!origin) return yield* denied
+              // OwnerSession already requires an Origin on POST, so this only guards a misrouted request.
+              if (!origin) return yield* new Forbidden()
 
-      return yield* Channels.register(call, payload, origin)
-    }))
-  }))
+              return yield* Channels.register(call, payload, origin)
+            })
+          ).pipe(failure)
+      })
+  )
 
   return { group, layer }
 }

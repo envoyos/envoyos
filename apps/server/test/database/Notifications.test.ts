@@ -1,3 +1,4 @@
+import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
@@ -6,7 +7,10 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { outbox } from "@envoyos/events/Schema"
 import { invitationAccess, invitationValid } from "@envoyos/identity/access/Invitations"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { families, sessions } from "@envoyos/identity/Schema"
+import { appCookie, proof as csrfProof } from "@envoyos/identity/Sessions"
 import { digest, overview } from "@envoyos/notifications/Bot"
 import * as Channels from "@envoyos/notifications/Channels"
 import { tick } from "@envoyos/notifications/Dispatcher"
@@ -25,14 +29,17 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { ConfigProvider, Deferred, Effect, Schema } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { ConfigProvider, Deferred, Effect, FileSystem, Layer, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import * as Redacted from "effect/Redacted"
 import { TestClock } from "effect/testing"
 import { createECDH, randomBytes, randomUUID } from "node:crypto"
 
+import { notifications } from "../../src/modules/notifications/Http.ts"
 import { notify } from "../../src/modules/notifications/Installed.ts"
 import { recordRecovery } from "../../src/modules/recovery/Alerts.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { receiver, webhook } from "../fixtures/NotificationReceiver.ts"
 import { botApp } from "../fixtures/Telegram.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -659,4 +666,50 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       assert.strictEqual((yield* Inbox.unread(account.id, "recovery")).count, 2)
     }).pipe(Effect.provide(runtime))
   }))
+
+  it.effect("asks a stale owner to sign in again before inviting a Telegram chat", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const routes = notifications([])
+      const server = HttpRouter.serve(
+        HttpApiBuilder.layer(HttpApi.make("workspace").add(routes.group)).pipe(
+          Layer.provide(routes.layer),
+          Layer.provide([ownerSession([]), freshSignIn])
+        ),
+        { disableListenLog: true, disableLogger: true }
+      ).pipe(
+        Layer.provide(Credentials.optionalLayer.pipe(Layer.provide(FileSystem.layerNoop({})))),
+        Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provideMerge(runtime)
+      )
+
+      yield* TestClock.setTime(now)
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* HttpClient.HttpClient
+        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+        const token = randomUUID()
+        const [family] = yield* db.insert(families).values({
+          subject: randomUUID(),
+          digest: randomUUID(),
+          kind: "owner",
+          verified: now - 3600000,
+          expires: now + 600000
+        }).returning()
+        yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
+
+        const response = yield* client.execute(HttpClientRequest.post("/system/notifications/telegram", {
+          headers: {
+            host,
+            origin: "https://console.example.test",
+            cookie: appCookie("system") + "=" + token,
+            "x-csrf": csrfProof(token, "system")
+          }
+        }))
+
+        assert.strictEqual(response.status, 403)
+        assert.deepStrictEqual(yield* response.json, { _tag: "FreshSignInRequired" })
+      }).pipe(Effect.provide(server))
+    }).pipe(Effect.scoped))
 })

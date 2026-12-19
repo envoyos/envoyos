@@ -1,5 +1,6 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { inArray } from "drizzle-orm"
 import { Effect, Layer, Schema } from "effect"
 import { Chat, ChatHandler, ChatInteraction } from "effect/chat"
@@ -60,7 +61,7 @@ export const digest = Effect.fn("Telegram.digest")(function*(owner: string, appr
   const shown = rows.slice(0, 5)
 
   // Installed apps store their installation ID. Show the slug the owner types in commands.
-  const ids = shown.map(({ content }) => content.app).filter(Schema.is(Schema.String.check(Schema.isUUID())))
+  const ids = shown.map(({ content }) => content.app).filter(Schema.is(Uuid))
   const apps = ids.length
     ? yield* db.select({ id: installations.id, slug: installations.slug }).from(installations)
       .where(inArray(installations.id, ids)).pipe(Effect.orDie)

@@ -13,7 +13,7 @@ import { integrations } from "@envoyos/api/Integrations"
 import { intelligence } from "@envoyos/api/Intelligence"
 import { machines } from "@envoyos/api/Machines"
 import { mcp } from "@envoyos/api/Mcp"
-import { inbox } from "@envoyos/api/Notifications"
+import { notifications } from "@envoyos/api/Notifications"
 import { recovery } from "@envoyos/api/Recovery"
 import { schedules } from "@envoyos/api/Schedules"
 import { telemetry } from "@envoyos/api/Telemetry"
@@ -34,7 +34,7 @@ const api = HttpApi.make("workspace").add(
   events,
   schedules,
   machines,
-  inbox,
+  notifications,
   agents,
   installations,
   integrations,

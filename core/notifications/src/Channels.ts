@@ -6,10 +6,11 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { registration } from "@envoyos/protocol/Notifications"
+import { Forbidden, FreshSignInRequired, Invalid, Missing, RateLimited } from "@envoyos/sdk/Errors"
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomInt, randomUUID } from "node:crypto"
@@ -53,7 +54,8 @@ export const list = Effect.fn("Notifications.channels")(function*(owner: string)
 })
 
 /**
- * Adds a destination or restarts verification. Only a fresh session can change delivery targets.
+ * Adds a destination or restarts verification. Only a fresh owner session can change delivery targets: a stale one
+ * fails `FreshSignInRequired`. Registering the same destination again within a minute fails `RateLimited`.
  *
  * @stability unstable
  * @category operations
@@ -61,9 +63,9 @@ export const list = Effect.fn("Notifications.channels")(function*(owner: string)
  */
 export const register = Effect.fn("Notifications.register")(
   function*(call: Call, input: typeof registration.Type, origin: string) {
-    if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(registration)(input)) {
-      return yield* denied
-    }
+    if (call.actor?.kind !== "owner") return yield* new Forbidden()
+    if (!call.actor.fresh) return yield* new FreshSignInRequired()
+    if (!Schema.is(registration)(input)) return yield* new Invalid()
 
     const owner = call.actor.id
     const target = input.destination
@@ -74,7 +76,9 @@ export const register = Effect.fn("Notifications.register")(
       and(eq(channels.owner, owner), eq(channels.fingerprint, fingerprint))
     ).for("update")
 
-    if (previous && previous.created + 60000 > call.now) return yield* denied
+    if (previous && previous.created + 60000 > call.now) {
+      return yield* new RateLimited({ retryAfter: Math.ceil((previous.created + 60000 - call.now) / 1000) })
+    }
 
     const id = previous?.id ?? randomUUID()
     const challenge = code()
@@ -122,14 +126,16 @@ export const register = Effect.fn("Notifications.register")(
 )
 
 /**
- * Returns false on an incorrect proof so the transaction commits its failed-attempt counter.
+ * Returns false on an incorrect proof so the transaction commits its failed-attempt counter. A channel that is not
+ * awaiting verification fails `Missing`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const verify = Effect.fn("Notifications.verify")(function*(call: Call, id: string, proof: string) {
-  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
 
   const [row] = yield* call.tx.select().from(channels).where(
     and(
@@ -142,7 +148,7 @@ export const verify = Effect.fn("Notifications.verify")(function*(call: Call, id
     )
   ).for("update")
 
-  if (!row) return yield* denied
+  if (!row) return yield* new Missing()
 
   const verified = sha256Base64Url(id + proof) === row.code
 
@@ -162,7 +168,8 @@ export const verify = Effect.fn("Notifications.verify")(function*(call: Call, id
  * @since 0.0.1
  */
 export const disable = Effect.fn("Notifications.disable")(function*(call: Call, id: string) {
-  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
 
   const [row] = yield* call.tx.update(channels).set({ disabled: call.now, code: null }).where(
     and(eq(channels.owner, call.actor.id), eq(channels.id, id), isNull(channels.disabled))

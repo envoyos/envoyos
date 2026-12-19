@@ -6,6 +6,7 @@
  */
 import { LiveHint } from "@envoyos/api/Live"
 import { cacheConfig, connect } from "@envoyos/cache/Valkey"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { connect as openNats } from "@nats-io/transport-node"
 import {
   type Cause,
@@ -57,7 +58,7 @@ const nats = Effect.gen(function*() {
 })
 
 const packet = Schema.fromJsonString(
-  Schema.Struct({ source: Schema.String.check(Schema.isUUID()), hint: Schema.optionalKey(LiveHint) })
+  Schema.Struct({ source: Uuid, hint: Schema.optionalKey(LiveHint) })
 )
 const decode = Schema.decodeUnknownOption(packet, { onExcessProperty: "error" })
 const encode = Schema.encodeSync(packet)

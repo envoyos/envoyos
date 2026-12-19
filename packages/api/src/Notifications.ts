@@ -12,14 +12,17 @@ import {
   registration,
   verificationCode
 } from "@envoyos/protocol/Notifications"
+import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { uuid, workflowErrors } from "./Contract.ts"
+import { operationErrors as error, uuid } from "./Contract.ts"
+import { FreshSignIn, OwnerSession, Surface } from "./Security.ts"
 
 const params = { id: uuid }
 
-const error = workflowErrors
+// Changing a delivery target requires a recent sign-in, which the channel registry checks.
+const destinationErrors = [...error, FreshSignInRequired]
 
 const id = Schema.Struct(params)
 
@@ -77,7 +80,7 @@ const channel = Schema.Struct({
  * @category models
  * @since 0.0.1
  */
-export const inbox = HttpApiGroup.make("notifications").add(
+export const notifications = HttpApiGroup.make("notifications").add(
   HttpApiEndpoint.get("list", "/system/notifications", {
     query: {
       app: optional,
@@ -108,39 +111,47 @@ export const inbox = HttpApiGroup.make("notifications").add(
   HttpApiEndpoint.post("telegramInvite", "/system/notifications/telegram", {
     error,
     success: Schema.Struct({ url: Schema.String, expires: Schema.Int })
-  }),
+  }).middleware(FreshSignIn),
   HttpApiEndpoint.post("register", "/system/notifications/channels", {
     payload: registration,
-    error,
+    error: destinationErrors,
     success: registered
   }),
   HttpApiEndpoint.post("verify", "/system/notifications/channels/:id/verify", {
     params,
     payload: Schema.Struct({ code: verificationCode }),
-    error,
+    error: destinationErrors,
     success: Schema.Struct({ verified: Schema.Boolean })
   }),
-  HttpApiEndpoint.post("disable", "/system/notifications/channels/:id/disable", { params, error, success: id }),
+  HttpApiEndpoint.post("disable", "/system/notifications/channels/:id/disable", {
+    params,
+    error: destinationErrors,
+    success: id
+  }),
   HttpApiEndpoint.get("inspect", "/system/notifications/:id", { params, error, success: detail }),
   HttpApiEndpoint.post("read", "/system/notifications/:id/read", { params, error, success: total })
-)
+).middleware(OwnerSession)
 
 /**
- * Push registrations belong to one trusted application origin and device.
+ * Push registrations belong to one trusted application origin and device. Only the owner registers a device. The
+ * group is named `push:<app>`.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export const pushGroup = (name: string) =>
-  HttpApiGroup.make(name).add(
+export const pushGroup = <const App extends string>(app: App) =>
+  HttpApiGroup.make(`push:${app}`).add(
     HttpApiEndpoint.get("key", "/notifications/push-key", {
       error,
       success: Schema.Struct({ publicKey: Schema.NonEmptyString })
     }),
     HttpApiEndpoint.post("subscribe", "/notifications/push", {
       payload: Schema.Struct({ label: registration.fields.label, destination: pushDestination }),
-      error,
+      error: destinationErrors,
       success: registered
     })
+  ).middleware(OwnerSession).annotate(Surface, app).annotate(
+    OpenApi.Description,
+    "Send the __Host-" + app + " session cookie, and x-csrf on POST."
   )

@@ -201,7 +201,10 @@ export const authorization = (
           }
 
           return { client }
-        })).pipe(Effect.catch(() => Effect.succeed({ status: 503 })))
+        })).pipe(
+          Effect.tapCause((cause) => Effect.logWarning("MCP admission failed", cause)),
+          Effect.catch(() => Effect.succeed({ status: 503 }))
+        )
 
         if ("status" in admission) return refuse(admission.status, trace)
 

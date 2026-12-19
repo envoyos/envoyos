@@ -9,13 +9,21 @@ import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { context, reject } from "@envoyos/integrations/Authority"
+import { context, type IntegrationError, reject } from "@envoyos/integrations/Authority"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
 import { Current, recheck } from "./Access.ts"
 import type { Entry } from "./Catalogue.ts"
 import { programs } from "./Schema.ts"
+
+const refusals = new Set<IntegrationError["reason"]>([
+  "Denied",
+  "Missing",
+  "Reauthorize",
+  "UnsupportedScope",
+  "IdentityChanged"
+])
 
 const field = Schema.NonEmptyString.check(
   Schema.isMaxLength(128),
@@ -127,7 +135,12 @@ export const runProgram = Effect.fn("Mcp.program")(
         revision: entry.revision,
         operation: entry.operation,
         key: "program." + purpose
-      }, "program").pipe(Effect.mapError(() => reject("Denied")))
+      }, "program").pipe(
+        // Only a refusal proves nothing was sent. Any other failure may have happened after dispatch.
+        Effect.mapError((error) =>
+          error._tag === "IntegrationError" && refusals.has(error.reason) ? reject("Denied") : reject("Unknown")
+        )
+      )
       yield* check
       const { id, state, reason } = result.receipt
       receipts.push(id)

@@ -27,6 +27,7 @@ import { createServer } from "node:http"
 
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { oauthClient } from "../fixtures/McpOAuth.ts"
+import { withoutTable } from "../fixtures/TableOutage.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { verifyReleases } from "./ToolReleases.ts"
 
@@ -143,6 +144,28 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         assert.deepEqual(done.data, ["11"])
         assert.lengthOf(done.receipts, 2)
         assert.deepEqual(yield* run, done)
+
+        // A failure inside the provider call may follow dispatch, so it must not read as a refusal.
+        const programStates = Effect.map(
+          Clients.history(owner.owner),
+          (rows) => rows.filter((row) => row.operation === "workspace.program").map((row) => row.state)
+        )
+        const before = yield* programStates
+        const lost = yield* withoutTable(
+          "integrations.executions",
+          client.callTool({ tool: code, arguments: { ...args, key: randomUUID() } })
+        )
+        assert.isTrue(lost.isError)
+        const after = yield* programStates
+        assert.strictEqual(
+          after.filter((state) => state === "failed").length,
+          before.filter((state) => state === "failed").length + 1
+        )
+        assert.strictEqual(
+          after.filter((state) => state === "denied").length,
+          before.filter((state) => state === "denied").length
+        )
+
         for (const bad of [
           { ...args, steps: [step] },
           { key: randomUUID(), steps: [{ ...step, binding: other.id }] },

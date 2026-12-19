@@ -17,11 +17,13 @@ interface Props {
   readonly dark: boolean
   readonly speed: number
   readonly onError: () => void
+  /** Called once when the package navigates its frame. The frame is already removed. */
+  readonly onNavigate: () => void
 }
 
 /** @internal */
 export function WebWallpaper(
-  { files, images, entry, settings, paused, fps, dark, speed, onError, title, size }: Props & {
+  { files, images, entry, settings, paused, fps, dark, speed, onError, onNavigate, title, size }: Props & {
     title?: string
     size?: string
   }
@@ -29,6 +31,7 @@ export function WebWallpaper(
   const host = useRef<HTMLDivElement>(null)
   const bridge = useRef<MessagePort | undefined>(undefined)
   const fail = useEffectEvent(onError)
+  const navigated = useEffectEvent(onNavigate)
   const options = useEffectEvent(() => ({
     settings,
     images,
@@ -82,6 +85,10 @@ export function WebWallpaper(
     port1.onmessage = ({ data }) => {
       if (data === "ready") clearTimeout(timeout)
       if (data === "error") fallback()
+      if (data === "navigated") {
+        stop()
+        navigated()
+      }
     }
 
     container.append(frame)

@@ -98,6 +98,14 @@ export function useLibrary(scope: string) {
     select(item.id)
   })
 
+  // Runs outside `run`, so a busy library still turns a navigating package off.
+  function quarantine(item: Artwork) {
+    const next = { ...item, trusted: false, quarantined: true }
+
+    replace(next)
+    Effect.runFork(storage.save(next).pipe(Effect.catch((reason) => Effect.sync(() => report(reason)))))
+  }
+
   const sync = Effect.fnUntraced(function*(item: Artwork) {
     if (!cloud) return
 
@@ -159,6 +167,7 @@ export function useLibrary(scope: string) {
     select,
     run,
     store,
+    quarantine,
     remove,
     sync,
     importFiles,

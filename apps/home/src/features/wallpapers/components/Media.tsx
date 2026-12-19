@@ -139,6 +139,7 @@ export function Player(
           dark={prefs.dark}
           speed={speed}
           onError={fail}
+          onNavigate={() => prefs.library.quarantine(item)}
         />
       )
     }

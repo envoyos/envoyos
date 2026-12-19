@@ -341,17 +341,45 @@ const player = `${shell}<script>
     const fail = () => port.postMessage("error")
     window.addEventListener("error", fail, true)
     window.addEventListener("unhandledrejection", fail)
-    for (const key of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
-      Object.defineProperty(window, key, { value: undefined, configurable: false, writable: false })
-    }
+    const seal = (target, key) =>
+      Object.defineProperty(target, key, { value: undefined, configurable: false, writable: false })
+    for (const key of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel"]) seal(window, key)
+
+    // The frame policy stops URL frames and workers, but a srcdoc frame needs no request and would hand package
+    // code a fresh realm with the constructors above. Remove nested frames before they load, in shadow trees too,
+    // and remove the parsers that build shadow trees without attachShadow.
+    const roots = [document]
+    const nested = "iframe,frame,object,embed,fencedframe"
+    const guard = new MutationObserver(() => {
+      for (const root of roots) for (const tag of root.querySelectorAll(nested)) tag.remove()
+    })
+    const attach = Element.prototype.attachShadow
+    Object.defineProperty(Element.prototype, "attachShadow", {
+      configurable: false,
+      writable: false,
+      value(init) {
+        const root = attach.call(this, init)
+        roots.push(root)
+        guard.observe(root, { childList: true, subtree: true })
+
+        return root
+      }
+    })
+    for (const key of ["write", "writeln", "open"]) seal(Document.prototype, key)
+    seal(Element.prototype, "setHTMLUnsafe")
+    seal(ShadowRoot.prototype, "setHTMLUnsafe")
+    seal(Document, "parseHTMLUnsafe")
+    guard.observe(document, { childList: true, subtree: true })
+
     mount(event.data, port).catch(fail)
   }
   window.addEventListener("message", receive)
 })()
 </script></body></html>`
 
-// A sandboxed document can navigate itself. Its parent's frame-src blocks that request.
-// Keep the parent free of package code and never interpolate any package bytes into srcdoc.
+// A sandboxed document can navigate itself. Its parent's frame-src blocks that request, and the second load
+// reports "navigated" so Home can turn the package off. Keep the parent free of package code and never
+// interpolate any package bytes into srcdoc.
 function frameDocument(interactive: boolean) {
   return `${shell}<script>
 function receive(event) {
@@ -371,7 +399,7 @@ function receive(event) {
   }
   port.onmessage = ({ data }) => channel.port1.postMessage(data)
   frame.onload = () => {
-    frame.onload = () => port.postMessage("error")
+    frame.onload = () => port.postMessage("navigated")
     frame.contentWindow.postMessage(event.data, "*", [channel.port2])
   }
   frame.srcdoc = ${JSON.stringify(player).replaceAll("</", "<\\/")}

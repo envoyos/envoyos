@@ -18,6 +18,8 @@ export interface LocalWidget {
   manifest: Manifest
   files: ReadonlyMap<string, Blob>
   original: File
+  /** Set when the package navigated its frame. Only a reinstall, which creates a new ID, clears it. */
+  quarantined?: boolean
 }
 
 const inspect = Effect.fnUntraced(function*(file: File) {
@@ -112,9 +114,19 @@ export function useWebWidgets(onRemove?: (id: string) => void) {
     }))
   }
 
+  function quarantine(id: string) {
+    const item = items.find((widget) => widget.id === id)
+    if (!item || item.quarantined) return
+
+    const next = { ...item, quarantined: true }
+
+    update({ scope, items: items.map((widget) => widget.id === id ? next : widget) })
+    Effect.runFork(storage.save(next).pipe(Effect.catch((reason) => Effect.sync(() => report(reason)))))
+  }
+
   function inspectFile(file: File, review: (item: LocalWidget) => void) {
     run(inspect(file).pipe(Effect.tap((item) => Effect.sync(() => review(item))), Effect.asVoid))
   }
 
-  return { items, busy, error, ready: catalog?.scope === scope, install, remove, inspectFile }
+  return { items, busy, error, ready: catalog?.scope === scope, install, remove, quarantine, inspectFile }
 }

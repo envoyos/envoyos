@@ -15,6 +15,8 @@ export interface Artwork {
   scene?: Scene
   remote?: string
   trusted?: boolean
+  /** Set when the package navigated its frame. Only a reinstall, which creates a new ID, clears it. */
+  quarantined?: boolean
   replacements?: Readonly<Record<string, string>>
 }
 

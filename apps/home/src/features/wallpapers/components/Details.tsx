@@ -118,7 +118,9 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
         </Button>
       </div>
       {packId && <PackControls id={packId} packs={p.packs} />}
-      {missing ? null : locked ?
+      {missing ? null : item?.quarantined ?
+        <p role="alert" className="text-xs">This wallpaper tried to leave its frame, so Home turned it off.</p> :
+        locked ?
         (
           <div className="space-y-2 text-xs">
             <p>This package runs scripts in an isolated frame. Only enable creators you trust.</p>

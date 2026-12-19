@@ -7,6 +7,10 @@
 import { contentSecurityPolicy } from "@envoyos/protocol/SecurityPolicy"
 import { wallpaperFrame } from "@envoyos/protocol/WallpaperFrame"
 import { expect, test } from "@playwright/test"
+import { crc32 } from "node:zlib"
+
+import { previewTest } from "../fixtures/Isolation.ts"
+import { origins } from "../fixtures/Origins.ts"
 
 const home = "https://home.invalid"
 const input = { api: "https://api.home.invalid", home, scripts: [] }
@@ -45,6 +49,12 @@ test("web wallpapers receive playback changes, stay offline and cannot read Home
           try { localStorage.length; report("Storage exposed"); return } catch {}
           try { await fetch("https://outside.invalid/"); report("Network exposed"); return } catch {}
           report("isolated")
+          report("webrtc " + typeof RTCPeerConnection + " " + typeof RTCDataChannel)
+          const nested = document.createElement("iframe")
+          nested.srcdoc = "<scr" + "ipt>top.postMessage('nested ' + typeof RTCPeerConnection, '*')</scr" + "ipt>"
+          document.body.append(nested)
+          await new Promise((resolve) => setTimeout(resolve, 500))
+          report("frames " + document.querySelectorAll("iframe").length)
           location.href = "https://outside.invalid/navigation"
         })
         report(wallpaper.paused && getComputedStyle(document.body).color)
@@ -86,6 +96,70 @@ test("web wallpapers receive playback changes, stay offline and cannot read Home
   await expect(body).toContainText("playing")
   await page.evaluate(() => document.dispatchEvent(new Event("pause")))
   await expect(body).toContainText("isolated")
-  await expect(body).toContainText("error")
+  await expect(body).toContainText("frames 0")
+  await expect(body).toContainText("webrtc undefined undefined")
+  await expect(body).toContainText("navigated")
+  await expect(body).not.toContainText("nested")
   expect(requests).toEqual([])
+})
+
+// A stored ZIP with one file. Home reads widget packages with fflate, which accepts the stored method.
+function storedZip(name: string, content: string) {
+  const data = Buffer.from(content)
+  const file = Buffer.from(name)
+  const local = Buffer.alloc(30)
+  local.writeUInt32LE(0x04034b50, 0)
+  local.writeUInt16LE(20, 4)
+  local.writeUInt32LE(crc32(data), 14)
+  local.writeUInt32LE(data.length, 18)
+  local.writeUInt32LE(data.length, 22)
+  local.writeUInt16LE(file.length, 26)
+
+  const central = Buffer.alloc(46)
+  central.writeUInt32LE(0x02014b50, 0)
+  central.writeUInt16LE(20, 4)
+  central.writeUInt16LE(20, 6)
+  central.writeUInt32LE(crc32(data), 16)
+  central.writeUInt32LE(data.length, 20)
+  central.writeUInt32LE(data.length, 24)
+  central.writeUInt16LE(file.length, 28)
+
+  const offset = local.length + file.length + data.length
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(1, 8)
+  end.writeUInt16LE(1, 10)
+  end.writeUInt32LE(central.length + file.length, 12)
+  end.writeUInt32LE(offset, 16)
+
+  return Buffer.concat([local, file, data, central, file, end])
+}
+
+previewTest("Home turns off a web widget that navigates its frame and keeps it off", async ({ page }) => {
+  const homePage = origins.api.replace("api.", "")
+  const notice = "This widget tried to leave its frame, so Home turned it off."
+  const widget = "<script type=\"module\">location.href = \"https://outside.invalid/leak\"</script>"
+  const outside: Array<string> = []
+  page.on("request", (request) => {
+    if (request.url().startsWith("https://outside.invalid")) outside.push(request.url())
+  })
+
+  await page.goto(homePage + "/?preview=widgets")
+  await page.getByRole("button", { name: "Web widgets", exact: true }).click()
+  await page.getByLabel("Import web widget").setInputFiles({
+    name: "Leaky.zip",
+    mimeType: "application/zip",
+    buffer: storedZip("index.html", widget)
+  })
+  await page.getByRole("button", { name: "Install and add" }).click()
+  await page.getByRole("button", { name: "Close window" }).click()
+
+  const widgets = page.getByRole("region", { name: "Widgets" })
+  await expect(widgets.getByText(notice)).toBeVisible()
+
+  await page.reload()
+  await page.getByRole("button", { name: "Close window" }).click()
+  await expect(widgets.getByText(notice)).toBeVisible()
+  await expect(widgets.locator("iframe")).toHaveCount(0)
+  expect(outside).toEqual([])
 })

@@ -105,6 +105,14 @@ export function WebCard({ library, id, instance, size, settings, sample, active 
     )
   }
 
+  if (item.quarantined) {
+    return (
+      <p role="alert" className="grid min-h-full place-content-center p-3 text-center text-xs">
+        This widget tried to leave its frame, so Home turned it off.
+      </p>
+    )
+  }
+
   if (failed) {
     return (
       <div role="alert" className="grid min-h-full place-content-center p-3 gap-2 text-center text-xs">
@@ -128,6 +136,7 @@ export function WebCard({ library, id, instance, size, settings, sample, active 
       speed={100}
       dark={resolved === "dark"}
       onError={() => fail(true)}
+      onNavigate={() => library.quarantine(item.id)}
     />
   )
 }

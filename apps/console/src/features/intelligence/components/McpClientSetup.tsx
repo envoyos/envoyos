@@ -4,16 +4,19 @@
  * @since 0.0.1
  */
 import { consentLimits, type registration } from "@envoyos/protocol/Mcp"
-import { origins } from "@envoyos/react/Branding"
+import { IdentityMark } from "@envoyos/react-host/IdentityMark"
+import { installation, origins } from "@envoyos/react/Branding"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRightIcon, KeyRoundIcon, MonitorIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useForm } from "@tanstack/react-form"
+import { useRouteContext } from "@tanstack/react-router"
 import { Schema } from "effect"
 
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
-import { useScreen } from "../../../hooks/useScreen.ts"
+import { useEffect, useEffectEvent } from "react"
+
+import type { ConsoleContext } from "../../../routes/__root.tsx"
 import { consentAtom } from "../atoms/intelligence.ts"
 import { applicationPermissions, connectedPermissions } from "../model/mcpPermissions.ts"
 import { McpPermissions } from "./McpPermissions.tsx"
@@ -27,7 +30,8 @@ const receipt = Schema.Struct({ redirect: Schema.String })
  * @since 0.0.1
  */
 export function McpClientSetup({ request, close }: { request: string; close: () => void }) {
-  const { operator, view } = useScreen()
+  const { operator }: ConsoleContext = useRouteContext({ from: "__root__" })
+  const view = { page: "mcp", since: "1h", mode: "all", id: "", before: "" } as const
   const command = operator.command("consentMcp")
   const atom = consentAtom(request)
   const { result: pending } = useQuery({
@@ -37,9 +41,9 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
     resource: "consent",
     invalidate: () => command.registry.refresh(atom)
   })
-  const { result: catalogue, refresh: refreshTools } = useQuery(operator.list({ ...view, id: "", before: "" }))
+  const { result: catalogue, refresh: refreshTools } = useQuery(operator.list(view))
   const { result: bindings, refresh: refreshBindings } = useQuery(
-    operator.list({ ...view, page: "bindings", id: "", before: "" })
+    operator.list({ ...view, page: "bindings" })
   )
   const unavailable = catalogue._tag === "Failure" || bindings._tag === "Failure"
   const loading = catalogue._tag === "Initial" || bindings._tag === "Initial"
@@ -63,10 +67,16 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
 
   const { result, submit } = useMutation(command)
 
-  useSavedChange(result._tag === "Success" && !result.waiting, undefined, () => {
-    if (operator.preview) close()
-    else if (result._tag === "Success" && Schema.is(receipt)(result.value)) location.replace(result.value.redirect)
+  const finish = useEffectEvent(() => {
+    if (operator.preview) {
+      operator.list(view).invalidate()
+      close()
+    } else if (result._tag === "Success" && Schema.is(receipt)(result.value)) location.replace(result.value.redirect)
   })
+
+  useEffect(() => {
+    if (result._tag === "Success" && !result.waiting) finish()
+  }, [result._tag, result.waiting])
 
   const form = useForm({
     defaultValues: { selected: [] as Array<string> },
@@ -119,7 +129,7 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
   return (
     <form
       aria-label="Review MCP access"
-      className="min-w-0 px-3 pb-16 @min-[720px]:px-[22px]"
+      className="@container min-w-0"
       onSubmit={(event) => {
         event.preventDefault()
         void form.handleSubmit()
@@ -132,57 +142,33 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
 
           return (
             <>
-              <header className="sticky top-0 z-10 mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-bg py-3">
-                <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
-                  <ShieldCheckIcon size={18} className="text-icon" />Review MCP access
-                </h2>
-                <div className="flex w-full items-center justify-end gap-2 @min-[620px]:w-auto">
-                  <span role="status" className="mr-auto min-w-0 text-xs text-fg-muted tabular-nums @min-[620px]:mr-2">
-                    <span>{selected.size} selected</span>{" "}
-                    {writes > 0 && (
-                      <span className="block text-warning-fg @min-[380px]:ml-2 @min-[380px]:inline">
-                        {writes} write {writes === 1 ? "tool" : "tools"}
-                      </span>
-                    )}
-                  </span>
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                    disabled={result.waiting}
-                    onClick={() => submit({ key: crypto.randomUUID(), value: "", row: { request, deny: true } })}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    size="sm"
-                    loading={result.waiting}
-                    disabled={!client.fresh || result.waiting || unavailable || loading || !selected.size || !!limit}
-                  >
-                    Allow access
-                  </Button>
-                </div>
-                {limit && <p role="alert" className="w-full text-xs text-warning-fg">{limit}</p>}
-              </header>
               {(!client.fresh || result._tag === "Failure") && (
-                <p role="alert" className="mb-4 text-danger">
+                <p role="alert" className="px-4 pt-4 text-danger">
                   {client.fresh ? "Couldn’t complete the request. " : "Verify your identity to allow access. "}
                   <a href={login} className="underline">Sign in again</a>
                 </p>
               )}
-              <div className={"grid min-w-0 gap-5 " + (limit ? "[--review-header:73px]" : "[--review-header:49px]")}>
-                <section
-                  aria-label="Client"
-                  className="mx-auto my-2 flex w-full max-w-md min-w-0 flex-col items-center gap-3 rounded-2xl border border-hairline bg-panel p-4 pt-5 wrap-anywhere"
-                >
-                  <span className="grid size-12 place-items-center rounded-2xl bg-accent-solid/10 text-accent">
-                    <MonitorIcon size={24} />
-                  </span>
-                  <h3 className="max-w-full text-center text-base font-semibold tracking-tight">
+              <div className="grid min-w-0 gap-6 px-3 py-6 @min-[480px]:p-6">
+                <section aria-label="Client" className="flex min-w-0 flex-col items-center gap-2 wrap-anywhere">
+                  <div className="mb-2 flex items-center" aria-hidden="true">
+                    <span className="grid size-14 place-items-center rounded-2xl border border-hairline bg-panel text-accent shadow-sm">
+                      <MonitorIcon size={26} />
+                    </span>
+                    <span className="w-6 border-t border-dashed border-icon" />
+                    <ShieldCheckIcon size={18} className="mx-1 text-fg-muted" />
+                    <span className="w-6 border-t border-dashed border-icon" />
+                    <span className="grid size-14 place-items-center rounded-2xl border border-hairline bg-panel shadow-sm">
+                      <IdentityMark app="home" size={34} />
+                    </span>
+                  </div>
+                  <h1 className="max-w-full text-center text-xl font-semibold tracking-tight">
                     <bdi>{client.name}</bdi>
-                  </h3>
-                  <dl className="mt-1 grid w-full min-w-0 gap-3 rounded-xl bg-bg px-3.5 py-3 text-xs">
+                  </h1>
+                  <p className="text-center text-fg-muted">
+                    Requests MCP access to{" "}
+                    <strong className="font-medium text-fg">{installation?.name ?? "your workspace"}</strong>
+                  </p>
+                  <dl className="mt-3 grid w-full min-w-0 gap-3 rounded-xl bg-panel px-4 py-3 text-xs">
                     <div className="flex flex-col gap-1.5 @min-[480px]:flex-row @min-[480px]:justify-between">
                       <dt className="flex shrink-0 items-center gap-2 text-fg-muted">
                         <KeyRoundIcon size={14} />Client ID
@@ -244,6 +230,34 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
                     />
                   )}
               </div>
+              <header className="sticky bottom-0 z-10 rounded-b-2xl border-t border-hairline bg-panel px-3 py-3 @min-[480px]:px-6">
+                <div className="flex w-full flex-wrap items-center justify-end gap-2">
+                  <span role="status" className="mr-auto min-w-0 text-xs text-fg-muted tabular-nums">
+                    <span>{selected.size} selected</span>{" "}
+                    {writes > 0 && (
+                      <span className="block text-warning-fg @min-[380px]:ml-2 @min-[380px]:inline">
+                        {writes} write {writes === 1 ? "tool" : "tools"}
+                      </span>
+                    )}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={result.waiting}
+                    onClick={() => submit({ key: crypto.randomUUID(), value: "", row: { request, deny: true } })}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={result.waiting}
+                    disabled={!client.fresh || result.waiting || unavailable || loading || !selected.size || !!limit}
+                  >
+                    Allow access
+                  </Button>
+                </div>
+                {limit && <p role="alert" className="w-full text-xs text-warning-fg">{limit}</p>}
+              </header>
             </>
           )
         }}

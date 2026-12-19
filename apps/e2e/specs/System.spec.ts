@@ -894,6 +894,8 @@ test("MCP preview requires explicit consent and allows revocation", async ({ pag
 
   await page.getByRole("button", { name: "Preview consent" }).click()
   const setup = page.getByRole("form", { name: "Review MCP access" })
+  await expect(page).toHaveURL(/authorize=preview/)
+  await expect(page.getByRole("navigation")).toHaveCount(0)
   const allow = setup.getByRole("button", { name: "Allow access" })
   await expect(allow).toBeDisabled()
   const tide = setup.getByRole("region", { name: "Tide", exact: true })

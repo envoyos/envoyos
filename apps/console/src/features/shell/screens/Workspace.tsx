@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Installed } from "@envoyos/api/Installations"
 import { AppIdentities, appName } from "@envoyos/react-host/AppLabel"
 import { Launcher } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
@@ -15,10 +14,11 @@ import { MenuIcon, PanelLeftIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
-import { Predicate, Schema } from "effect"
+import { Predicate } from "effect"
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { useMachineRows } from "../../platform/components/MachineIdentity.tsx"
 
+import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { type Change, receipts } from "../../../lib/actions.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
 import { type Entry, keyOf, recordName, title } from "../../../lib/records.ts"
@@ -72,29 +72,11 @@ export function Workspace(
   }, [result])
 
   const initial = { id: "", before: "", mode: "all", since: "1h" } as const
-  const applications = useQuery(operator.list({ ...initial, page: "applications" })).result
   const providers = useQuery(operator.list({ ...initial, page: "providers" })).result
   const inbox = useQuery(operator.list(unreadView)).result
   const unread = inbox._tag === "Success" ? Number(inbox.value[0]?.count ?? 0) : 0
   const intelligence = providers._tag === "Success" && !providers.value.length ? "providers" : "usage"
-  const installed = applications._tag === "Success"
-    ? applications.value.map((row) => row.installation).filter(Schema.is(Installed))
-    : []
-  const available = installed.filter((app) => app.web && app.status === "active" && app.healthy)
-  const identities = new Map<
-    string,
-    { slug: string; name: string; origin: string | undefined; icon: string | undefined }
-  >(
-    installed.flatMap((app) => {
-      const identity = {
-        slug: app.slug,
-        name: app.name,
-        origin: available.includes(app) ? app.origin : undefined,
-        icon: app.icon
-      }
-      return [[app.slug, identity] as const, [app.id, identity] as const]
-    })
-  )
+  const { available, identities } = useInstalledApps(operator)
   const records = result._tag === "Success" ? result.value : []
   const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
   const rows = page === "machines" ? machines : records

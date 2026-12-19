@@ -302,7 +302,7 @@ export function McpPermissions({ items, connected, selected, change }: {
 
   return (
     <div className="@container grid min-w-0 gap-3">
-      <div className="flex flex-wrap items-center gap-2 bg-bg @min-[680px]:sticky @min-[680px]:top-(--review-header) @min-[680px]:z-1 @min-[680px]:-my-3 @min-[680px]:py-3">
+      <div className="flex flex-wrap items-center gap-2 bg-bg @min-[680px]:sticky @min-[680px]:top-0 @min-[680px]:z-1 @min-[680px]:-my-3 @min-[680px]:py-3">
         <h3 className="mr-auto text-sm font-semibold">Permissions</h3>
         <SearchField
           className="order-last w-full @min-[600px]:order-none @min-[600px]:w-56"

@@ -2,7 +2,7 @@
 
 Open **Intelligence → MCP** in Console. Copy the server URL into an OAuth-capable Streamable HTTP client. The URL looks like `https://mcp.example.com/mcp`. For local development, use the HTTPS port printed by `pnpm dev`.
 
-Sign in as the owner and check the client ID and return address. Start with an empty selection.
+Sign in as the owner. The access request opens on a separate page. Check the workspace, client ID and return address. Permissions start empty.
 
 - **Select all** includes the current app permissions and connected tools. Future permissions require new consent.
 - For one app, **Read only** includes read tools, skills, resources and prompts. **All** also includes write tools. Expand the app to adjust a category or an individual item. Search by name or description and expand an item to see its identifier.

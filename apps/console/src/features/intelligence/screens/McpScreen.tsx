@@ -3,13 +3,15 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { installation } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { CopyIcon, PlugIcon } from "@envoyos/ui/icons"
-import { useRouterState } from "@tanstack/react-router"
+import { useRouteContext, useRouter, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
 
 import { ResourceList } from "../../../components/ResourceList.tsx"
+import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { McpClientSetup } from "../components/McpClientSetup.tsx"
 
@@ -19,21 +21,59 @@ import { McpClientSetup } from "../components/McpClientSetup.tsx"
  * @since 0.0.1
  */
 export function McpScreen() {
+  const { operator } = useRouteContext({ from: "__root__" })
+  const router = useRouter()
+  const search = useRouterState({ select: (state) => state.location.searchStr })
+  const params = new URLSearchParams(search)
+  const request = params.get("authorize")
+  if (request === null) {
+    return (
+      <McpDashboard
+        open={() => {
+          params.set("authorize", "preview")
+          router.history.push("/mcp?" + params)
+        }}
+      />
+    )
+  }
+
+  return (
+    <Review
+      key={request}
+      request={request}
+      valid={operator.preview ? request === "preview" : /^[\w-]{43}$/.test(request)}
+      close={() => {
+        params.delete("authorize")
+        router.history.replace("/mcp?" + params)
+      }}
+    />
+  )
+}
+
+function Review({ request, valid, close }: { request: string; valid: boolean; close: () => void }) {
+  const { operator } = useRouteContext({ from: "__root__" })
+  const { identities } = useInstalledApps(operator)
+
+  return (
+    <main className="@container flex h-dvh flex-col overflow-auto bg-sidebar px-2 py-4 text-[13px] font-[450] text-fg tracking-[-.01em] sm:px-5 sm:py-10 [&_:is(button,summary)]:cursor-pointer [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-focus">
+      <title>Review MCP access</title>
+      <div className="m-auto w-full max-w-3xl rounded-2xl border border-hairline bg-bg shadow-sm">
+        <AppIdentities value={identities}>
+          {valid
+            ? <McpClientSetup request={request} close={close} />
+            : <p role="alert" className="p-5">Start a new connection from your MCP client.</p>}
+        </AppIdentities>
+      </div>
+    </main>
+  )
+}
+
+function McpDashboard({ open }: { open: () => void }) {
   const { operator, notify, rows } = useScreen()
   const [section, setSection] = useState("Connections")
-  const [preview, setPreview] = useState(false)
-  const consent = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("authorize") })
-  const request = operator.preview ? preview ? "preview" : null : consent
   const url = operator.preview
     ? "https://mcp.example.invalid/mcp"
     : (installation?.origins.mcp ?? location.origin.replace("://console.", "://mcp.")) + "/mcp"
-
-  if (request) {
-    if (!operator.preview && !/^[\w-]{43}$/.test(request)) {
-      return <p role="alert" className="p-5">Start a new connection from your MCP client.</p>
-    }
-    return <McpClientSetup key={request} request={request} close={() => setPreview(false)} />
-  }
 
   const groups = [
     { label: "Connections", rows: rows.filter((row) => row.section === "Clients" || row.section === "Sessions") },
@@ -54,9 +94,7 @@ export function McpScreen() {
           </h2>
           <code className="wrap-anywhere text-xs text-fg-muted">{url}</code>
         </div>
-        {operator.preview && (
-          <Button size="sm" variant="secondary" onClick={() => setPreview(true)}>Preview consent</Button>
-        )}
+        {operator.preview && <Button size="sm" variant="secondary" onClick={open}>Preview consent</Button>}
         <Button
           size="sm"
           onClick={() =>

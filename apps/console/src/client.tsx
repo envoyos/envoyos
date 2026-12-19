@@ -12,7 +12,7 @@ import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { installation, origins } from "@envoyos/react/Branding"
 import { SkeletonProvider } from "@envoyos/ui/skeleton"
 import { bindTheme, initializeTheme } from "@envoyos/ui/theme"
-import { RouterProvider } from "@tanstack/react-router"
+import { RouterProvider, useRouterState } from "@tanstack/react-router"
 import { Effect } from "effect"
 import { type ReactNode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
@@ -42,6 +42,14 @@ const origin = origins("app").api
 const consoleName = installation?.apps.console?.name ?? "Console"
 const controls = scenario && <PreviewPanel app="Console" scenarios={scenarios} state={scenario} />
 
+const opening = location.pathname === "/mcp" && new URLSearchParams(location.search).has("authorize")
+  ? (
+    <main role="status" className="grid min-h-dvh place-items-center text-sm text-fg-muted">
+      Loading access request…
+    </main>
+  )
+  : <OpeningWorkspace />
+
 function ConsoleEntry({ fallback }: { fallback?: ReactNode }) {
   const owner = useOwner(false, "console")
   const setup = owner && owner.setup !== "complete"
@@ -51,7 +59,7 @@ function ConsoleEntry({ fallback }: { fallback?: ReactNode }) {
   }, [setup])
 
   if (owner === undefined || setup) {
-    return <OpeningWorkspace />
+    return opening
   }
   return fallback ?? <Denied />
 }
@@ -80,6 +88,10 @@ function Denied() {
 function Console({ create }: { create: () => ReturnType<typeof bind> }) {
   const [operator] = useState(create)
   const [router] = useState(() => getRouter({ operator, scenario, origin }))
+  const review = useRouterState({
+    router,
+    select: ({ location }) => location.pathname === "/mcp" && new URLSearchParams(location.searchStr).has("authorize")
+  })
   const { Boundary, revoke } = operator.runtime
   useEffect(() => revoke, [revoke])
 
@@ -92,7 +104,7 @@ function Console({ create }: { create: () => ReturnType<typeof bind> }) {
           </SkeletonProvider>
         </Preferences>
       </Boundary>
-      {controls}
+      {!review && controls}
     </>
   )
 }
@@ -108,7 +120,7 @@ const start = Effect.gen(function*() {
     return
   }
   if (scenario) {
-    root.render(<OpeningWorkspace />)
+    root.render(opening)
     const { preview } = yield* Effect.tryPromise(() => import("./preview/install.ts"))
     const operator = preview(scenario)
     root.render(<Console create={() => operator} />)
@@ -139,7 +151,7 @@ const start = Effect.gen(function*() {
   root.render(
     <Launch
       surface="console"
-      opening={<OpeningWorkspace />}
+      opening={opening}
       signedOut={<ConsoleEntry />}
       unavailable={(fallback) => <ConsoleEntry fallback={fallback} />}
     >

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useRouteContext } from "@tanstack/react-router"
+import { Outlet, useRouteContext, useRouterState } from "@tanstack/react-router"
 import { Workspace } from "./Workspace.tsx"
 
 /**
@@ -14,5 +14,9 @@ import { Workspace } from "./Workspace.tsx"
  */
 export function WorkspaceRoute() {
   const context = useRouteContext({ from: "__root__" })
+  const review = useRouterState({
+    select: ({ location }) => location.pathname === "/mcp" && new URLSearchParams(location.searchStr).has("authorize")
+  })
+  if (review) return <Outlet />
   return <Workspace {...context} />
 }

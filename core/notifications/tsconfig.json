@@ -35,6 +35,9 @@
     },
     {
       "path": "../integrations"
+    },
+    {
+      "path": "../../packages/sdk"
     }
   ],
   "compilerOptions": {

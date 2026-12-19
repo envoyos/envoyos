@@ -978,6 +978,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/telegram':
         specifier: workspace:*
         version: link:../telegram
@@ -1051,6 +1054,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/sharing':
         specifier: workspace:*
         version: link:../sharing

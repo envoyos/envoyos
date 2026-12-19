@@ -20,6 +20,7 @@
     "@envoyos/identity": "workspace:*",
     "@envoyos/integrations": "workspace:*",
     "@envoyos/protocol": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
     "@envoyos/telegram": "workspace:*",
     "@envoyos/workflows": "workspace:*",
     "@types/node": "catalog:",

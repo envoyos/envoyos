@@ -163,7 +163,19 @@ export const operations = (apps: ReadonlyArray<string>) => {
     "workspaceMaintenance",
     (h) => h.handleAll({
       installation: () => owner(installationStatus),
-      requestChange: ({ payload }) => owner(requestInstallationChange(payload)),
+      requestChange: Effect.fnUntraced(
+        function*({ payload }) {
+          const fresh = yield* session(apps, "system", (call) => Effect.succeed(call.actor?.fresh === true))
+
+          // Check and cancel never move the running release, so a stolen session gains nothing from them.
+          if (!fresh && payload.action !== "check" && payload.action !== "cancel") {
+            return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
+          }
+
+          return yield* requestInstallationChange(payload)
+        },
+        Effect.catch(failure)
+      ),
       infrastructure: () => owner(infrastructure),
       workloads: () => session(apps, "system", (call) => workloads(call)).pipe(Effect.catch(failure)),
       capability: ({ payload }) =>

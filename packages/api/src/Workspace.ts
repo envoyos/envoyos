@@ -116,7 +116,7 @@ const model = Schema.Literals(["fixture-v1", "fixture-v2"])
 export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
   HttpApiEndpoint.get("installation", "/system/installation", { error, success: Schema.NullOr(installation) }),
   HttpApiEndpoint.post("requestChange", "/system/installation", {
-    error,
+    error: [...error, Schema.TaggedStruct("FreshSignInRequired", {}).annotate({ httpApiStatus: 403 })],
     payload: releaseAction,
     success: installation
   }),

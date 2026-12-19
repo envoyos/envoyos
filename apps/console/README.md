@@ -48,3 +48,5 @@ In a signed-in workspace, connect a provider, create a model profile, then choos
 In [Activity](http://localhost:4004/activity?preview=workspace), select a row or a point to see its details. Press W, M, Q or Y to switch between week, month, quarter and year. Choose **Today** to return to the current date.
 
 Use Ctrl+. or Cmd+. in preview to switch scenarios. Preview requests use sample records and wait 300 ms so you can see loading states. Test persistence by reloading the live workspace after a save.
+
+Preview has no session age, so it never asks for a fresh sign-in. On a live workspace, installing, scheduling or rolling back a release, changing the domain and changing host providers need a sign-in from the last five minutes. Console links to the sign-in page when one is older.

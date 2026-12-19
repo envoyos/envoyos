@@ -19,6 +19,7 @@ import { serviceUsage } from "../../src/modules/workspace/ServiceUsage.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseConfiguration } from "./HostConfiguration.ts"
 import { exerciseSession } from "./InstalledSession.ts"
+import { exerciseReleaseFreshness } from "./ReleaseChanges.ts"
 
 const desktop = {
   shortcuts: [{ id: "entries", name: "Entries", path: "/entries?sort=new#recent" }],
@@ -137,6 +138,8 @@ const secret = Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.Str
 layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) => {
   it.effect("keeps host secrets out of owner responses and audit rows and rejects revoked sessions", () =>
     exerciseConfiguration)
+
+  it.effect("requires a fresh sign-in to change the release but not to cancel one", () => exerciseReleaseFreshness)
 
   it.effect("isolates releases and preserves the running version through a failed update", () =>
     Effect.gen(function*() {

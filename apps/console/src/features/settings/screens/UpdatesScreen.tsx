@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { installation, type releaseAction } from "@envoyos/protocol/Installation"
+import { origins } from "@envoyos/react/Branding"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {
@@ -31,6 +32,7 @@ import { useEffect, useState } from "react"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { failureTag } from "../../../lib/accessFailure.ts"
 import { display } from "../../../lib/records.ts"
 import { ApplicationHost } from "../../platform/components/ApplicationHost.tsx"
 import { installationQuery } from "../atoms/installation.ts"
@@ -57,6 +59,7 @@ function Release({ status }: { status: typeof installation.Type }) {
   const zones = Array.from(new Set(["UTC", zone, ...Intl.supportedValuesOf("timeZone")]))
   const busy = loading || result.waiting || pending
   const failed = result._tag === "Failure" && !result.waiting
+  const verify = failed && failureTag(result) === "FreshSignInRequired"
 
   const close = () => {
     setReview(undefined)
@@ -79,11 +82,18 @@ function Release({ status }: { status: typeof installation.Type }) {
     return () => window.clearInterval(timer)
   }, [operator, pending, scheduled])
 
-  const problem = failed && (
-    <p role="alert" className="text-xs text-danger">
-      Couldn’t queue this change. Refresh to check for another request or a newer release.
-    </p>
-  )
+  const problem = verify ?
+    (
+      <p role="alert" className="text-xs text-danger">
+        Release changes need a recent sign-in.{" "}
+        <a className="underline" href={origins("app").account + "?destination=console"}>Sign in again to continue</a>
+      </p>
+    ) :
+    failed && (
+      <p role="alert" className="text-xs text-danger">
+        Couldn’t queue this change. Refresh to check for another request or a newer release.
+      </p>
+    )
 
   const state = available ? "Update available" : checkedAt ? "No update available" : "Ready to check"
 

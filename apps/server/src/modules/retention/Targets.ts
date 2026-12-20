@@ -74,7 +74,6 @@ export const targets: ReadonlyArray<Target> = [
   { name: "mcp.expired", category: day, prune: Mcp.pruneExpired },
   { name: "notifications.expired", category: day, prune: Notifications.pruneExpired },
   { name: "notifications.telegram_updates", category: 2 * day, prune: Notifications.pruneUpdates },
-  { name: "storage.events", category: 7 * day, prune: Storage.pruneEvents },
   { name: "storage.uploads", category: 30 * day, prune: Storage.pruneUploads },
   { name: "storage.moves", category: 30 * day, prune: Storage.pruneMoves }
 ]

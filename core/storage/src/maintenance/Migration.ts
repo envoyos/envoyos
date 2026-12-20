@@ -9,7 +9,6 @@ import { and, eq, isNull, lte, ne } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { event } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
 import { blobs } from "../uploads/Schema.ts"
 import { moves } from "./Schema.ts"
@@ -132,14 +131,6 @@ export const switchLocation = Effect.fn("Storage.switchLocation")(
         and(eq(moves.id, id), eq(moves.state, move.state))
       ).returning({ id: moves.id })
       if (!changed) return yield* new MigrationError({ reason: "Conflict", blob: blob.id })
-      yield* event(
-        tx,
-        blob.app,
-        blob.owner,
-        rollback ? "storage.location.rolledBack" : "storage.location.switched",
-        blob.id,
-        now
-      )
     }))
   }
 )

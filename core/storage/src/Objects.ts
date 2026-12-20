@@ -10,7 +10,7 @@ import type { ObjectId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray, isNull, notExists, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { type Access, event } from "./Contract.ts"
+import type { Access } from "./Contract.ts"
 import { checkCollection } from "./uploads/Collections.ts"
 import { liveObject, lockQuota, usage } from "./uploads/Quota.ts"
 import { blobs, collections, nativeObjects, objects, processingJobs, quotas, uploads } from "./uploads/Schema.ts"
@@ -170,7 +170,6 @@ export const mutate = Effect.fnUntraced(
         for (const file of retired) {
           const refs = yield* tx.$count(objects, and(eq(objects.blobId, file.blobId), isNull(objects.deletedAt)))
           if (!refs) yield* tx.update(blobs).set({ deletedAt: now }).where(eq(blobs.id, file.blobId))
-          if (file.id !== id) yield* event(tx, app, owner, "storage.object.deleted", file.id, now)
         }
       } else {
         if (change.collectionId === row.collectionId) return { ok: true }
@@ -181,7 +180,6 @@ export const mutate = Effect.fnUntraced(
         const expiresAt = retention ? Math.min(row.expiresAt ?? Infinity, now + retention) : row.expiresAt
         yield* tx.update(objects).set({ collectionId: change.collectionId, expiresAt }).where(eq(objects.id, id))
       }
-      yield* event(tx, app, owner, change === "delete" ? "storage.object.deleted" : "storage.object.moved", id, now)
       return { ok: true }
     }))
   }

@@ -90,13 +90,13 @@ An event stays while any delivery is unfinished or completed inside the window, 
 
 Fixed windows are protocol and security lifetimes the owner cannot change. Each is a registry row whose category is a window in milliseconds, and the API lists them read-only.
 
-| Target                                                                        | Window             |
-| ----------------------------------------------------------------------------- | ------------------ |
-| `core.idempotency`                                                            | 7 days             |
-| Expired credentials, codes, challenges and sessions                           | 1 day after expiry |
-| `notifications.telegram_updates`                                              | 2 days             |
-| Workflow step content                                                         | 30 days            |
-| `storage.events` published, `storage.uploads` cleaned, `storage.moves` closed | 7, 30 and 30 days  |
+| Target                                              | Window             |
+| --------------------------------------------------- | ------------------ |
+| `core.idempotency`                                  | 7 days             |
+| Expired credentials, codes, challenges and sessions | 1 day after expiry |
+| `notifications.telegram_updates`                    | 2 days             |
+| Workflow step content                               | 30 days            |
+| `storage.uploads` cleaned, `storage.moves` closed   | 30 and 30 days     |
 
 To add a growing table:
 

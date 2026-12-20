@@ -83,7 +83,7 @@ pnpm storage rollback --move <move-id>
 
 Run reconciliation daily. Inspect missing IDs and incorrect sizes before applying. Reconciliation does not restore missing files. It expires temporary records and overdue upload reservations, retries unfinished cleanup and aborts abandoned multipart transfers after an extra day. It only collects generated keys after a one-day grace period and a fresh reference check. Closing an expired rollback window can make retained copies eligible in the same pass.
 
-Rerun the migration command after interruption. It resumes a recorded move and verifies the destination before switching the pointer. History lists move IDs. Rollback verifies the retained source and switches the pointer back. Keep both locations configured through the seven-day retention window and reconciliation. Finish one move per blob before starting another. A new migration of a rolled-back blob closes the earlier move and makes a fresh copy. A failed migration names the blob it stopped at. The database records object and migration events in `storage.events`. Dispatch and recurring jobs are future platform work.
+Rerun the migration command after interruption. It resumes a recorded move and verifies the destination before switching the pointer. History lists move IDs. Rollback verifies the retained source and switches the pointer back. Keep both locations configured through the seven-day retention window and reconciliation. Finish one move per blob before starting another. A new migration of a rolled-back blob closes the earlier move and makes a fresh copy. A failed migration names the blob it stopped at.
 
 ## Configure R2
 

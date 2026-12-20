@@ -11,7 +11,7 @@ import { ObjectId, OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
 import { migrate, switchLocation } from "@envoyos/storage/maintenance/Migration"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
-import { events, moves } from "@envoyos/storage/maintenance/Schema"
+import { moves } from "@envoyos/storage/maintenance/Schema"
 import { verifyFiles } from "@envoyos/storage/maintenance/Verification"
 import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -662,7 +662,6 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         stored: body.length,
         reserved: 0
       })
-      assert.lengthOf(yield* db.select().from(events).where(eq(events.target, objectId)), 1)
 
       const bad = yield* start(actor, proposal(body))
       yield* send((yield* sign(actor, bad.id, 1)).url, body.slice().reverse())

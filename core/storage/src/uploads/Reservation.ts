@@ -15,7 +15,7 @@ import { and, eq, inArray } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { type Access, event, UploadError } from "../Contract.ts"
+import { type Access, UploadError } from "../Contract.ts"
 import { placement } from "../maintenance/Schema.ts"
 import { ProviderError, StorageProvider } from "../provider/StorageProvider.ts"
 import { checkCollection } from "./Collections.ts"
@@ -96,7 +96,6 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
     const overdue = existing?.state === "pending" && existing.expiresAt <= now
     if (existing && overdue) {
       yield* tx.update(uploads).set({ state: "expired" }).where(eq(uploads.id, existing.id))
-      yield* event(tx, app, owner, "storage.upload.expired", existing.id, now)
     }
 
     if (existing && !overdue) {
@@ -143,7 +142,6 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
     yield* checkCollection(tx, row, mediaType, bytes)
     yield* ancestry(tx, row, now)
     yield* tx.insert(uploads).values(row)
-    yield* event(tx, app, owner, "storage.upload.reserved", id, now)
     return { row, expired: overdue ? existing.id : undefined }
   }))
 

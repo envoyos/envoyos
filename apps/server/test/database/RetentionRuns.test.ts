@@ -6,8 +6,8 @@ import { requests, usageDays } from "@envoyos/ai/Schema"
 import { Database } from "@envoyos/database/Database"
 import { vault } from "@envoyos/identity/Schema"
 import { type AgentId, type AgentRunId, type ObjectId, OwnerId, type RunId } from "@envoyos/sdk/Identifiers"
-import { pruneEvents, pruneMoves, pruneUploads } from "@envoyos/storage/maintenance/Retention"
-import { events, moves } from "@envoyos/storage/maintenance/Schema"
+import { pruneMoves, pruneUploads } from "@envoyos/storage/maintenance/Retention"
+import { moves } from "@envoyos/storage/maintenance/Schema"
 import { blobs, uploads } from "@envoyos/storage/uploads/Schema"
 import { pruneIncidents } from "@envoyos/telemetry/incidents/Retention"
 import { incidents, notes } from "@envoyos/telemetry/incidents/Schema"
@@ -324,35 +324,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and i
           [open.id]
         )
         assert.isEmpty(yield* db.select().from(notes).where(eq(notes.incident, resolved.id)))
-      }).pipe(Effect.provide(runtime))
-    }))
-
-  it.effect("prunes published storage events and keeps unpublished ones", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-
-      yield* Effect.gen(function*() {
-        const db = yield* Database
-        const old = now - 8 * day
-        const event = (publishedAt: number | null) => ({
-          id: randomUUID(),
-          app: "retention",
-          owner,
-          kind: "storage.upload.completed",
-          target: randomUUID(),
-          createdAt: old,
-          publishedAt
-        })
-        const published = event(old)
-        const unpublished = event(null)
-
-        yield* db.insert(events).values([published, unpublished])
-
-        assert.strictEqual(yield* pruneEvents(now - 7 * day, 500), 1)
-        assert.deepStrictEqual(
-          (yield* db.select({ id: events.id }).from(events).where(eq(events.app, "retention"))).map((row) => row.id),
-          [unpublished.id]
-        )
       }).pipe(Effect.provide(runtime))
     }))
 

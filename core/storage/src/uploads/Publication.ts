@@ -14,7 +14,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { type Access, event, UploadError } from "../Contract.ts"
+import { type Access, UploadError } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
 import { checkCollection } from "./Collections.ts"
 import { lockQuota, usage } from "./Quota.ts"
@@ -167,7 +167,6 @@ export const publish = Effect.fnUntraced(
           createdAt: now,
           expiresAt
         })
-        yield* event(tx, app, owner, "storage.object.created", objectId, now)
 
         return Boolean(existing)
       })

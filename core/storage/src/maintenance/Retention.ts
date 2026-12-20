@@ -1,5 +1,5 @@
 /**
- * Retention targets for storage delivery and cleanup bookkeeping. Soft-deleted objects and blobs are not pruned here.
+ * Retention targets for storage cleanup bookkeeping. Soft-deleted objects and blobs are not pruned here.
  *
  * @stability unstable
  * @since 0.0.1
@@ -11,27 +11,7 @@ import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect } from "effect"
 
 import { uploads } from "../uploads/Schema.ts"
-import { events, moves } from "./Schema.ts"
-
-/**
- * Deletes storage events published before `before`, oldest first. An unpublished event has no `publishedAt`, so it
- * stays until it is delivered.
- *
- * @stability unstable
- * @category maintenance
- * @since 0.0.1
- */
-export const pruneEvents: Prune<EffectDrizzleQueryError> = Effect.fn("Storage.pruneEvents")(
-  function*(before: number, limit: number) {
-    const db = yield* Database
-
-    const batch = db.select({ id: events.id }).from(events).where(lt(events.publishedAt, before))
-      .orderBy(events.publishedAt).limit(limit).for("update", { skipLocked: true })
-
-    const deleted = yield* db.delete(events).where(inArray(events.id, batch)).returning({ id: events.id })
-    return deleted.length
-  }
-)
+import { moves } from "./Schema.ts"
 
 /**
  * Deletes upload reservations cleaned up before `before`, oldest first. Their parts go by cascade. A pending upload

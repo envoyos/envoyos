@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { epochMillis, oneOf } from "@envoyos/database/Columns"
-import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { index, text, uuid } from "drizzle-orm/pg-core"
 
 import { blobs, storage } from "../uploads/Schema.ts"
@@ -36,24 +35,6 @@ export const placementDestinations = ["local", "primary"] as const
  * @since 0.0.1
  */
 export const placementStates = ["moving", "failed", "ready"] as const
-
-/**
- * Object lifecycle changes recorded with their owner and app.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const events = storage.table("events", {
-  id: uuid().primaryKey(),
-  app: text().notNull(),
-  owner: text().notNull().$type<PrincipalId>(),
-  // Open set: event names such as `storage.upload.<state>` grow with the storage API.
-  kind: text().notNull(),
-  target: text().notNull(),
-  createdAt: epochMillis("created_at").notNull(),
-  publishedAt: epochMillis("published_at")
-}, (r) => [index("storage_dispatch").on(r.publishedAt, r.createdAt)])
 
 /**
  * Source and destination copies tracked across migration and rollback.

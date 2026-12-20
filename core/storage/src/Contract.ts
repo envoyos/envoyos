@@ -1,17 +1,14 @@
 /**
- * Access scopes, audit events and safe storage failures.
+ * Access scopes and safe storage failures.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
 import type { Conflict, Forbidden, Missing, QuotaExceeded, Unauthorized } from "@envoyos/sdk/Errors"
-import type { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Effect, Schema } from "effect"
-import { randomUUID } from "node:crypto"
-
-import { events } from "./maintenance/Schema.ts"
+import { type Effect, Schema } from "effect"
 
 /**
  * The storage owner, acting principal and authorization check for each upload or access step. A check fails
@@ -33,19 +30,6 @@ export type Access = {
     bytes: number
   ) => Effect.Effect<void, Unauthorized | Forbidden | Missing | Conflict | QuotaExceeded | EffectDrizzleQueryError>
 }
-
-/**
- * Records a storage change in the same transaction as the affected resource.
- *
- * @stability unstable
- * @category mutations
- * @since 0.0.1
- */
-export const event = Effect.fnUntraced(
-  function*(tx: Transaction, app: string, owner: PrincipalId, kind: string, target: string, now: number) {
-    yield* tx.insert(events).values({ id: randomUUID(), app, owner, kind, target, createdAt: now })
-  }
-)
 
 /**
  * An invalid upload, quota violation, conflicting state or content verification failure. `Rejected` is the

@@ -11,7 +11,7 @@ import { Uuid } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-import { type Access, event, UploadError } from "../Contract.ts"
+import { type Access, UploadError } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
 import { type Upload, uploads } from "./Schema.ts"
 
@@ -89,7 +89,6 @@ export const terminate = Effect.fnUntraced(
       if (expectedKey && expectedKey !== row.candidateKey) return yield* new UploadError({ reason: "Conflict" })
 
       yield* tx.update(uploads).set({ state }).where(eq(uploads.id, id))
-      yield* event(tx, row.app, row.owner, "storage.upload." + state, id, now)
     }))
 
     yield* cleanup(id)

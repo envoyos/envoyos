@@ -98,26 +98,32 @@ export const Ack = Schema.Struct({ run: uuid })
  * @since 0.0.1
  */
 export const machines = HttpApiGroup.make("machines").add(
-  HttpApiEndpoint.get("list", "/system/machines", { error, success: Schema.Array(details) }),
-  HttpApiEndpoint.get("inspect", "/system/machines/:id", { params, error, success: inspection }),
+  HttpApiEndpoint.get("list", "/system/machines", { error, success: Schema.Array(details) }).annotate(
+    OpenApi.Summary,
+    "List paired machines"
+  ),
+  HttpApiEndpoint.get("inspect", "/system/machines/:id", { params, error, success: inspection }).annotate(
+    OpenApi.Summary,
+    "Read one machine"
+  ),
   HttpApiEndpoint.post("configure", "/system/machines/:id/capabilities", {
     params,
     payload: Schema.Struct({ capabilities, capacity }),
     error,
     success: result
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Set a machine's capabilities and capacity"),
   HttpApiEndpoint.post("drain", "/system/machines/:id/drain", {
     params,
     payload: Schema.Struct({ draining: Schema.Boolean }),
     error,
     success: result
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Drain a machine or return it to service"),
   HttpApiEndpoint.post("revoke", "/system/machines/:id/revoke", {
     params,
     payload: Schema.Struct({}),
     error,
     success: result
-  }).middleware(FreshSignIn)
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Revoke a machine's worker credential")
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
 
 /**
@@ -132,30 +138,30 @@ export const machineWorker = HttpApiGroup.make("machineWorker").add(
     payload: Schema.Struct({}),
     error: workerErrors,
     success: Status
-  }),
+  }).annotate(OpenApi.Summary, "Read the calling machine's status"),
   HttpApiEndpoint.post("heartbeat", "/worker/heartbeat", {
     payload: Schema.Struct({ capacity }),
     error: workerErrors,
     success: Status
-  }),
+  }).annotate(OpenApi.Summary, "Report a heartbeat with current capacity"),
   HttpApiEndpoint.post("claim", "/worker/claim", {
     payload: Schema.Struct({}),
     error: workerErrors,
     success: Assignment
-  }),
+  }).annotate(OpenApi.Summary, "Claim the next job, if one is waiting"),
   HttpApiEndpoint.post("progress", "/worker/progress", {
     payload: Schema.Struct({ ...lease, percent: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 99 })) }),
     error: workerErrors,
     success: Ack
-  }),
+  }).annotate(OpenApi.Summary, "Report progress on a leased job"),
   HttpApiEndpoint.post("complete", "/worker/complete", {
     payload: Schema.Struct({ ...lease, sha256: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)) }),
     error: workerErrors,
     success: Ack
-  }),
+  }).annotate(OpenApi.Summary, "Complete a leased job with its result hash"),
   HttpApiEndpoint.post("fail", "/worker/fail", {
     payload: Schema.Struct(lease),
     error: workerErrors,
     success: Ack
-  })
+  }).annotate(OpenApi.Summary, "Report that a leased job failed")
 ).middleware(WorkerBearer)

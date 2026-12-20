@@ -40,8 +40,11 @@ export const mcp = HttpApiGroup.make("mcp").add(
         description: Schema.String
       })
     )
-  }),
-  HttpApiEndpoint.get("clients", "/system/mcp/clients", { error, success: Schema.Array(client) }),
+  }).annotate(OpenApi.Summary, "List the MCP tools, prompts and resources apps expose"),
+  HttpApiEndpoint.get("clients", "/system/mcp/clients", { error, success: Schema.Array(client) }).annotate(
+    OpenApi.Summary,
+    "List MCP clients"
+  ),
   HttpApiEndpoint.get("request", "/system/mcp/requests/:request", {
     error,
     params: { request: mcpRegistration.fields.request },
@@ -51,23 +54,35 @@ export const mcp = HttpApiGroup.make("mcp").add(
       name: Schema.String,
       redirect: Schema.String
     })
-  }),
+  }).annotate(OpenApi.Summary, "Read a pending MCP client authorization request"),
   HttpApiEndpoint.post("approve", "/system/mcp/approve", {
     error,
     payload: mcpRegistration,
     success: Schema.Struct({ redirect: Schema.String })
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Approve an MCP client authorization request"),
   HttpApiEndpoint.post("deny", "/system/mcp/deny", {
     error,
     payload: Schema.Struct({ request: mcpRegistration.fields.request }),
     success: Schema.Struct({ redirect: Schema.String })
-  }),
-  HttpApiEndpoint.post("revoke", "/system/mcp/clients/:id/revoke", { error, params, success }),
+  }).annotate(OpenApi.Summary, "Deny an MCP client authorization request"),
+  HttpApiEndpoint.post("revoke", "/system/mcp/clients/:id/revoke", { error, params, success }).annotate(
+    OpenApi.Summary,
+    "Revoke an MCP client"
+  ),
   HttpApiEndpoint.get("grants", "/system/mcp/grants", {
     error,
     success: Schema.Array(Schema.Struct({ ...grant.fields, app: Schema.String, client: Uuid }))
-  }),
-  HttpApiEndpoint.get("sessions", "/system/mcp/sessions", { error, success: Schema.Array(session) }),
-  HttpApiEndpoint.post("close", "/system/mcp/sessions/:id/close", { error, params, success }),
-  HttpApiEndpoint.get("history", "/system/mcp/invocations", { error, success: Schema.Array(activity) })
+  }).annotate(OpenApi.Summary, "List MCP grants"),
+  HttpApiEndpoint.get("sessions", "/system/mcp/sessions", { error, success: Schema.Array(session) }).annotate(
+    OpenApi.Summary,
+    "List MCP sessions"
+  ),
+  HttpApiEndpoint.post("close", "/system/mcp/sessions/:id/close", { error, params, success }).annotate(
+    OpenApi.Summary,
+    "Close an MCP session"
+  ),
+  HttpApiEndpoint.get("history", "/system/mcp/invocations", { error, success: Schema.Array(activity) }).annotate(
+    OpenApi.Summary,
+    "List MCP invocations"
+  )
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")

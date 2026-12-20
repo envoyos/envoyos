@@ -64,12 +64,15 @@ const change = { params, error, payload: Schema.Struct({ revision }), success: s
  * @since 0.0.1
  */
 export const schedules = HttpApiGroup.make("schedules").add(
-  HttpApiEndpoint.get("list", "/system/schedules", { error, success: Schema.Array(schedule) }),
+  HttpApiEndpoint.get("list", "/system/schedules", { error, success: Schema.Array(schedule) }).annotate(
+    OpenApi.Summary,
+    "List schedules"
+  ),
   HttpApiEndpoint.get("history", "/system/schedules/:id/runs", {
     params,
     error,
     success: Schema.Array(occurrence)
-  }),
+  }).annotate(OpenApi.Summary, "List a schedule's runs"),
   HttpApiEndpoint.post("preview", "/system/schedules/preview", {
     error,
     payload: Schema.Struct({ rule: scheduleRule }),
@@ -79,16 +82,16 @@ export const schedules = HttpApiGroup.make("schedules").add(
     error,
     payload: Schema.Struct(definition),
     success: schedule
-  }),
+  }).annotate(OpenApi.Summary, "Create a schedule"),
   HttpApiEndpoint.post("update", "/system/schedules/:id/update", {
     params,
     error,
     payload: Schema.Struct({ ...definition, revision }),
     success: schedule
-  }),
-  HttpApiEndpoint.post("pause", "/system/schedules/:id/pause", change),
-  HttpApiEndpoint.post("resume", "/system/schedules/:id/resume", change),
-  HttpApiEndpoint.post("remove", "/system/schedules/:id/delete", change),
+  }).annotate(OpenApi.Summary, "Update a schedule"),
+  HttpApiEndpoint.post("pause", "/system/schedules/:id/pause", change).annotate(OpenApi.Summary, "Pause a schedule"),
+  HttpApiEndpoint.post("resume", "/system/schedules/:id/resume", change).annotate(OpenApi.Summary, "Resume a schedule"),
+  HttpApiEndpoint.post("remove", "/system/schedules/:id/delete", change).annotate(OpenApi.Summary, "Delete a schedule"),
   HttpApiEndpoint.post("trigger", "/system/schedules/:id/trigger", {
     params,
     error,

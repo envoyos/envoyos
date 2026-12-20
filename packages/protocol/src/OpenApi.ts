@@ -12,7 +12,9 @@ import { Schema } from "effect"
  * @since 0.0.1
  */
 export const importApi = Schema.Struct({
-  document: Schema.JsonObject,
+  document: Schema.JsonObject.annotate({
+    description: "Open by design: an OpenAPI document, checked by the importer."
+  }),
   label: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
   namespace: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,39}$/)),
   server: Schema.NonEmptyString.check(Schema.isMaxLength(1024)),

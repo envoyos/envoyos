@@ -54,7 +54,12 @@ export const webhookRegistration = Schema.Union([
  * @category schemas
  * @since 0.0.1
  */
-export const relayEvent = Schema.Struct({ type: eventName, data: Schema.Record(Schema.String, Schema.Unknown) })
+export const relayEvent = Schema.Struct({
+  type: eventName,
+  data: Schema.Record(Schema.String, Schema.Unknown).annotate({
+    description: "Open by design: event fields the sender defines. The relay checks the signature before decoding."
+  })
+})
 
 /**
  * Confirm a previously uncertain delivery or authorize manual recovery.

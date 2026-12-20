@@ -48,7 +48,11 @@ export const ImageMediaType = Schema.Literals(["image/jpeg", "image/png", "image
  * @category schemas
  * @since 0.0.1
  */
-export const Tool = Schema.Struct({ name: modelName, description: Schema.String, input: Schema.JsonObject })
+export const Tool = Schema.Struct({
+  name: modelName,
+  description: Schema.String,
+  input: Schema.JsonObject.annotate({ description: "Open by design: a JSON Schema document for the tool's arguments." })
+})
 
 /**
  * The budget that blocked a call. `resetsAt` is in Unix milliseconds.
@@ -140,7 +144,13 @@ export const Prompt = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const Proposal = Schema.Struct({ id: Schema.String, name: modelName, input: Schema.JsonObject })
+export const Proposal = Schema.Struct({
+  id: Schema.String,
+  name: modelName,
+  input: Schema.JsonObject.annotate({
+    description: "Open by design: the arguments the model proposed. Check them against the tool's input schema."
+  })
+})
 
 /**
  * Token counts reported by the provider.
@@ -170,7 +180,9 @@ export const Generation = Schema.Struct({
   revision: positive,
   provider: Provider,
   text: Schema.String,
-  object: Schema.optionalKey(Schema.Json),
+  object: Schema.optionalKey(
+    Schema.Json.annotate({ description: "Open by design: structured output shaped by the caller's JSON Schema." })
+  ),
   vector: Schema.optionalKey(Schema.Array(Schema.Finite)),
   image: Schema.optionalKey(Schema.String),
   tools: Schema.Array(Proposal),

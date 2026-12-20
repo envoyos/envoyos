@@ -287,7 +287,11 @@ export const request = Schema.Struct({
   maxTokens: Schema.optionalKey(positive),
   system: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(100000))),
   maxCost: Schema.optionalKey(count),
-  schema: Schema.optionalKey(Schema.JsonObject),
+  schema: Schema.optionalKey(
+    Schema.JsonObject.annotate({
+      description: "Open by design: a JSON Schema document the structured output must match."
+    })
+  ),
   media: Schema.optionalKey(Schema.Struct({
     mime: Schema.Literals([...ImageMediaType.literals, "audio/mpeg", "audio/wav"]),
     base64: Schema.NonEmptyString.check(Schema.isMaxLength(12000000), Schema.isPattern(/^[a-zA-Z0-9+/]+={0,2}$/))

@@ -147,12 +147,15 @@ const model = Schema.NonEmptyString.check(Schema.isMaxLength(128))
  * @since 0.0.1
  */
 export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").add(
-  HttpApiEndpoint.get("installation", "/system/installation", { error, success: Schema.NullOr(installation) }),
+  HttpApiEndpoint.get("installation", "/system/installation", { error, success: Schema.NullOr(installation) }).annotate(
+    OpenApi.Summary,
+    "Read the current installation"
+  ),
   HttpApiEndpoint.post("requestChange", "/system/installation", {
     error: [...error, FreshSignInRequired],
     payload: releaseAction,
     success: installation
-  }),
+  }).annotate(OpenApi.Summary, "Request a release change for the installation"),
   HttpApiEndpoint.get("infrastructure", "/system/infrastructure/providers", {
     error,
     success: Schema.Array(
@@ -165,7 +168,7 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
         lastSuccess: Schema.NullOr(Schema.Int)
       })
     )
-  }),
+  }).annotate(OpenApi.Summary, "List infrastructure providers and their health"),
   HttpApiEndpoint.get("workloads", "/system/workloads", {
     error,
     success: Schema.Array(Schema.Struct({
@@ -189,22 +192,22 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
         nextRun: Schema.NullOr(Schema.Int)
       }))
     }))
-  }),
+  }).annotate(OpenApi.Summary, "List each application's workloads and capabilities"),
   HttpApiEndpoint.post("capability", "/system/workloads/capability", {
     error,
     payload: CapabilityControl,
     success: CapabilityControl
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Block or allow a capability for an application"),
   HttpApiEndpoint.post("schedule", "/system/workloads/schedule", {
     error,
     payload: scheduleControl,
     success: scheduleControl
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Pause or resume an application's schedule"),
   HttpApiEndpoint.post("quota", "/system/storage/quota", {
     error,
     payload: Schema.Struct({ app: Schema.NonEmptyString, limit: bytes, previous: bytes }),
     success: storageQuota
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Set an application's storage quota"),
   HttpApiEndpoint.get("cache", "/system/cache", {
     error,
     success: Schema.Struct({
@@ -222,8 +225,11 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
       loads: Schema.Int,
       size: Schema.Int
     })
-  }),
-  HttpApiEndpoint.get("status", "/system/search/status", { error, success: diagnostics }),
+  }).annotate(OpenApi.Summary, "Read cache statistics"),
+  HttpApiEndpoint.get("status", "/system/search/status", { error, success: diagnostics }).annotate(
+    OpenApi.Summary,
+    "Read search index diagnostics"
+  ),
   HttpApiEndpoint.post("rebuild", "/system/search/rebuild", {
     error,
     payload: Schema.Struct({
@@ -233,12 +239,12 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
       steps: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })))
     }),
     success: progress
-  }),
+  }).annotate(OpenApi.Summary, "Rebuild the search index with a model"),
   HttpApiEndpoint.post("activate", "/system/search/activate", {
     error,
     payload: Schema.Struct({ model }),
     success: diagnostics
-  })
+  }).annotate(OpenApi.Summary, "Activate a search model")
 ).middleware(OwnerSession)
 
 /**

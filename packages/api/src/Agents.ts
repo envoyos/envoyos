@@ -84,7 +84,7 @@ export const agents = HttpApiGroup.make("agents").add(
   HttpApiEndpoint.get("setup", "/system/agents/setup", {
     error,
     success: Schema.Array(agentApplication)
-  }),
+  }).annotate(OpenApi.Summary, "List apps and templates available to agents"),
   HttpApiEndpoint.get("list", "/system/agents", {
     error,
     success: Schema.Array(
@@ -95,22 +95,34 @@ export const agents = HttpApiGroup.make("agents").add(
         definition: Schema.optionalKey(Agents.definition)
       })
     )
-  }),
+  }).annotate(OpenApi.Summary, "List agents with their definitions"),
   HttpApiEndpoint.post("configure", "/system/agents", {
     error,
     payload: Agents.configure,
     success: Schema.Struct(reference)
-  }),
+  }).annotate(OpenApi.Summary, "Create or update an agent"),
   HttpApiEndpoint.post("revoke", "/system/agents/:id/revoke", {
     error,
     params,
     payload: Schema.Struct({ revision: Schema.Int }),
     success: Schema.Struct({ id: Uuid, revision: Schema.Int, active: Schema.Boolean })
-  }),
-  HttpApiEndpoint.post("stop", "/system/agents/stop", { error, payload: stop, success: stop }),
-  HttpApiEndpoint.get("history", "/system/agents/runs", { error, success: history }),
-  HttpApiEndpoint.get("inspect", "/system/agents/runs/:id", { error, params, success: detail }),
-  HttpApiEndpoint.post("cancel", "/system/agents/runs/:id/cancel", { error, params, success: cancelled })
+  }).annotate(OpenApi.Summary, "Revoke an agent"),
+  HttpApiEndpoint.post("stop", "/system/agents/stop", { error, payload: stop, success: stop }).annotate(
+    OpenApi.Summary,
+    "Pause or resume agents for all apps or one app"
+  ),
+  HttpApiEndpoint.get("history", "/system/agents/runs", { error, success: history }).annotate(
+    OpenApi.Summary,
+    "List agent runs"
+  ),
+  HttpApiEndpoint.get("inspect", "/system/agents/runs/:id", { error, params, success: detail }).annotate(
+    OpenApi.Summary,
+    "Read one agent run"
+  ),
+  HttpApiEndpoint.post("cancel", "/system/agents/runs/:id/cancel", { error, params, success: cancelled }).annotate(
+    OpenApi.Summary,
+    "Cancel an agent run"
+  )
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
 
 /**
@@ -123,11 +135,24 @@ export const agents = HttpApiGroup.make("agents").add(
  */
 export const forApplication = <const App extends string>(app: App) =>
   HttpApiGroup.make(`agents:${app}`).add(
-    HttpApiEndpoint.get("list", "/agents", { error, success: Schema.Array(Schema.Struct(reference)) }),
-    HttpApiEndpoint.post("run", "/agents/:id/run", { error, params, payload: Agents.submission, success: receipt }),
-    HttpApiEndpoint.get("history", "/agents/runs", { error, success: history }),
-    HttpApiEndpoint.get("inspect", "/agents/runs/:id", { error, params, success: detail }),
-    HttpApiEndpoint.post("cancel", "/agents/runs/:id/cancel", { error, params, success: cancelled })
+    HttpApiEndpoint.get("list", "/agents", { error, success: Schema.Array(Schema.Struct(reference)) }).annotate(
+      OpenApi.Summary,
+      "List the app's agents"
+    ),
+    HttpApiEndpoint.post("run", "/agents/:id/run", { error, params, payload: Agents.submission, success: receipt })
+      .annotate(OpenApi.Summary, "Run one of the app's agents"),
+    HttpApiEndpoint.get("history", "/agents/runs", { error, success: history }).annotate(
+      OpenApi.Summary,
+      "List the app's agent runs"
+    ),
+    HttpApiEndpoint.get("inspect", "/agents/runs/:id", { error, params, success: detail }).annotate(
+      OpenApi.Summary,
+      "Read one of the app's agent runs"
+    ),
+    HttpApiEndpoint.post("cancel", "/agents/runs/:id/cancel", { error, params, success: cancelled }).annotate(
+      OpenApi.Summary,
+      "Cancel one of the app's agent runs"
+    )
   )
     .prefix(`/${app}`)
     .middleware(OwnerSession)

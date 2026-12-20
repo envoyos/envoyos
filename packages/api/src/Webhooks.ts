@@ -72,27 +72,34 @@ const fresh = [...error, FreshSignInRequired]
  * @since 0.0.1
  */
 export const webhooks = HttpApiGroup.make("webhooks").add(
-  HttpApiEndpoint.get("list", "/system/webhooks", { error, success: Schema.Array(endpoint) }),
-  HttpApiEndpoint.post("create", "/system/webhooks", { error: fresh, payload: webhookRegistration, success: receipt }),
+  HttpApiEndpoint.get("list", "/system/webhooks", { error, success: Schema.Array(endpoint) }).annotate(
+    OpenApi.Summary,
+    "List webhook endpoints"
+  ),
+  HttpApiEndpoint.post("create", "/system/webhooks", { error: fresh, payload: webhookRegistration, success: receipt })
+    .annotate(OpenApi.Summary, "Register a webhook endpoint"),
   HttpApiEndpoint.post("configure", "/system/webhooks/:id/configure", {
     error: fresh,
     params,
     payload: Schema.Struct({ enabled: Schema.Boolean }),
     success: receipt
-  }),
+  }).annotate(OpenApi.Summary, "Enable or disable a webhook endpoint"),
   HttpApiEndpoint.post("rotate", "/system/webhooks/:id/rotate", {
     error: fresh,
     params,
     payload: Schema.Struct({ key: signingKey }),
     success: receipt
-  }),
-  HttpApiEndpoint.get("history", "/system/webhooks/:id/deliveries", { error, params, success: history }),
+  }).annotate(OpenApi.Summary, "Rotate a webhook endpoint's signing key"),
+  HttpApiEndpoint.get("history", "/system/webhooks/:id/deliveries", { error, params, success: history }).annotate(
+    OpenApi.Summary,
+    "List a webhook endpoint's deliveries"
+  ),
   HttpApiEndpoint.post("replay", "/system/webhooks/deliveries/:id/replay", {
     error: fresh,
     params,
     payload: Schema.Struct({ action: replayAction }),
     success: Schema.Struct({ id: uuid, state: Schema.String })
-  })
+  }).annotate(OpenApi.Summary, "Retry or settle a webhook delivery")
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
 
 /**
@@ -113,5 +120,5 @@ export const webhookRelay = HttpApiGroup.make("webhookRelay").add(
     .annotate(
       OpenApi.Description,
       "Signed relay only. Send webhook-id, webhook-timestamp in Unix seconds and webhook-signature over the original bytes. Identical retries return the same response."
-    )
+    ).annotate(OpenApi.Summary, "Receive a signed webhook relay delivery")
 ).middleware(SignedRelay)

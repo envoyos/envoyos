@@ -13,6 +13,10 @@ const body = Schema.NonEmptyString.check(Schema.isMaxLength(32768))
 
 const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
+const instructionSchema = Schema.JsonObject.annotate({
+  description: "Open by design: a JSON Schema document for the instruction's input or output."
+})
+
 /**
  * Instruction revisions belong to the platform owner and an explicit application audience.
  *
@@ -33,8 +37,8 @@ export const instruction = Schema.Struct({
   references: Schema.optionalKey(Schema.Array(name)),
   capabilities: Schema.optionalKey(Schema.Array(name)),
   profiles: Schema.optionalKey(Schema.Array(name)),
-  input: Schema.optionalKey(Schema.JsonObject),
-  output: Schema.optionalKey(Schema.JsonObject)
+  input: Schema.optionalKey(instructionSchema),
+  output: Schema.optionalKey(instructionSchema)
 })
 
 /**

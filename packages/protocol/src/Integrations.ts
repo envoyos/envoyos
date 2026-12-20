@@ -168,7 +168,9 @@ export const schedule = Schema.Struct({
   binding: id,
   revision: positive,
   operation: name,
-  input: Schema.Record(Schema.String, Schema.Json),
+  input: Schema.Record(Schema.String, Schema.Json).annotate({
+    description: "Open by design: operation input, checked against the operation's input schema."
+  }),
   interval: Schema.Int.check(Schema.isBetween({ minimum: 60000, maximum: 2147483647 }))
 })
 

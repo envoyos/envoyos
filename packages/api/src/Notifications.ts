@@ -90,46 +90,65 @@ export const notifications = HttpApiGroup.make("notifications").add(
     },
     error,
     success: Schema.Array(item)
-  }),
-  HttpApiEndpoint.get("unread", "/system/notifications/unread", { error, success: total }),
-  HttpApiEndpoint.post("readAll", "/system/notifications/read-all", { error, success: total }),
-  HttpApiEndpoint.post("test", "/system/notifications/test", { error, success: id }),
-  HttpApiEndpoint.get("preferences", "/system/notifications/preferences", { error, success: Schema.Array(preference) }),
+  }).annotate(OpenApi.Summary, "List the owner's notifications"),
+  HttpApiEndpoint.get("unread", "/system/notifications/unread", { error, success: total }).annotate(
+    OpenApi.Summary,
+    "Count unread notifications"
+  ),
+  HttpApiEndpoint.post("readAll", "/system/notifications/read-all", { error, success: total }).annotate(
+    OpenApi.Summary,
+    "Mark all notifications read"
+  ),
+  HttpApiEndpoint.post("test", "/system/notifications/test", { error, success: id }).annotate(
+    OpenApi.Summary,
+    "Send a test notification"
+  ),
+  HttpApiEndpoint.get("preferences", "/system/notifications/preferences", { error, success: Schema.Array(preference) })
+    .annotate(OpenApi.Summary, "List notification preferences"),
   HttpApiEndpoint.post("save", "/system/notifications/preferences", {
     payload: preference,
     error,
     success: preference
-  }),
-  HttpApiEndpoint.get("channels", "/system/notifications/channels", { error, success: Schema.Array(channel) }),
+  }).annotate(OpenApi.Summary, "Save a notification preference"),
+  HttpApiEndpoint.get("channels", "/system/notifications/channels", { error, success: Schema.Array(channel) }).annotate(
+    OpenApi.Summary,
+    "List delivery channels"
+  ),
   HttpApiEndpoint.post("telegramCheck", "/system/notifications/telegram/check", {
     error,
     success: Schema.Struct({
       state: Schema.Literals(["unconfigured", "identity", "callback", "unlinked", "chat", "ready", "unavailable"]),
       checkedAt: Schema.Int
     })
-  }),
+  }).annotate(OpenApi.Summary, "Check the Telegram link status"),
   HttpApiEndpoint.post("telegramInvite", "/system/notifications/telegram", {
     error,
     success: Schema.Struct({ url: Schema.String, expires: Schema.Int })
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Create a Telegram link invite"),
   HttpApiEndpoint.post("register", "/system/notifications/channels", {
     payload: destinationRegistration,
     error: destinationErrors,
     success: registered
-  }),
+  }).annotate(OpenApi.Summary, "Register a delivery channel"),
   HttpApiEndpoint.post("verify", "/system/notifications/channels/:id/verify", {
     params,
     payload: Schema.Struct({ code: verificationCode }),
     error: destinationErrors,
     success: Schema.Struct({ verified: Schema.Boolean })
-  }),
+  }).annotate(OpenApi.Summary, "Verify a delivery channel with its code"),
   HttpApiEndpoint.post("disable", "/system/notifications/channels/:id/disable", {
     params,
     error: destinationErrors,
     success: id
-  }),
-  HttpApiEndpoint.get("inspect", "/system/notifications/:id", { params, error, success: detail }),
-  HttpApiEndpoint.post("read", "/system/notifications/:id/read", { params, error, success: total })
+  }).annotate(OpenApi.Summary, "Disable a delivery channel"),
+  HttpApiEndpoint.get("inspect", "/system/notifications/:id", { params, error, success: detail }).annotate(
+    OpenApi.Summary,
+    "Read one notification"
+  ),
+  HttpApiEndpoint.post("read", "/system/notifications/:id/read", { params, error, success: total }).annotate(
+    OpenApi.Summary,
+    "Mark one notification read"
+  )
 ).middleware(OwnerSession)
 
 /**
@@ -145,12 +164,12 @@ export const pushGroup = <const App extends string>(app: App) =>
     HttpApiEndpoint.get("key", "/notifications/push-key", {
       error,
       success: Schema.Struct({ publicKey: Schema.NonEmptyString })
-    }),
+    }).annotate(OpenApi.Summary, "Read the web push public key"),
     HttpApiEndpoint.post("subscribe", "/notifications/push", {
       payload: Schema.Struct({ label: destinationRegistration.fields.label, destination: pushDestination }),
       error: destinationErrors,
       success: registered
-    })
+    }).annotate(OpenApi.Summary, "Register this device for push notifications")
   ).middleware(OwnerSession).annotate(Surface, app).annotate(
     OpenApi.Description,
     "Send the __Host-" + app + " session cookie, and x-csrf on POST."

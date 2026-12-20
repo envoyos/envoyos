@@ -11,6 +11,7 @@ const label = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 const topic = Schema.NonEmptyString.check(Schema.isMaxLength(160))
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
 const mapping = Schema.Record(Schema.String.check(Schema.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)), label)
+const jobSchema = Schema.JsonObject.annotate({ description: "Open by design: the job's JSON Schema document." })
 
 /**
  * One step of an automation rule.
@@ -97,14 +98,16 @@ export const Inventory = Schema.Struct({
     revision: version,
     grants: Schema.Array(Schema.String),
     events: Schema.Array(Schema.Struct({ name: topic, resource: label, version, fields: Schema.Array(label) })),
-    jobs: Schema.Array(Schema.Struct({ name: label, version, input: Schema.JsonObject, output: Schema.JsonObject })),
+    jobs: Schema.Array(Schema.Struct({ name: label, version, input: jobSchema, output: jobSchema })),
     connections: Schema.Array(
       Schema.Struct({
         binding: id,
         revision: version,
         slot: Schema.String,
         operation: Schema.String,
-        input: Schema.JsonObject
+        input: Schema.JsonObject.annotate({
+          description: "Open by design: operation input, checked against the operation's input schema."
+        })
       })
     ),
     collections: Schema.Array(label),

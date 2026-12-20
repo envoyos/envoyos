@@ -20,11 +20,13 @@ import { MemberSession, Surface } from "./Security.ts"
  * @since 0.0.1
  */
 export const browserGroup = <const App extends string>(app: App) =>
-  HttpApiGroup.make(`browser:${app}`).add(HttpApiEndpoint.post("report", "/telemetry/browser", {
-    payload: batch,
-    success: Schema.Struct({ accepted: Schema.Int }),
-    error: operationErrors
-  })).middleware(MemberSession).annotate(Surface, app).annotate(
+  HttpApiGroup.make(`browser:${app}`).add(
+    HttpApiEndpoint.post("report", "/telemetry/browser", {
+      payload: batch,
+      success: Schema.Struct({ accepted: Schema.Int }),
+      error: operationErrors
+    }).annotate(OpenApi.Summary, "Report a batch of browser performance and error observations")
+  ).middleware(MemberSession).annotate(Surface, app).annotate(
     OpenApi.Description,
     "Send the __Host-" + app + " session cookie, and x-csrf on POST."
   )

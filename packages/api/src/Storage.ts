@@ -55,22 +55,37 @@ const files = Schema.Array(file)
 
 const transfers = <const Id extends string>(id: Id) =>
   HttpApiGroup.make(id).add(
-    HttpApiEndpoint.post("start", "/uploads", { payload: Upload, error, success: uploadAttempt }),
-    HttpApiEndpoint.get("status", "/uploads/:id", { params, error, success: uploadAttempt }),
+    HttpApiEndpoint.post("start", "/uploads", { payload: Upload, error, success: uploadAttempt }).annotate(
+      OpenApi.Summary,
+      "Start an upload"
+    ),
+    HttpApiEndpoint.get("status", "/uploads/:id", { params, error, success: uploadAttempt }).annotate(
+      OpenApi.Summary,
+      "Read an upload's status"
+    ),
     HttpApiEndpoint.post("sign", "/uploads/:id/sign", {
       params,
       payload: Schema.Struct({ number: Schema.Int }),
       error,
       success: signedLink
-    }),
-    HttpApiEndpoint.post("abort", "/uploads/:id/abort", { params, payload, error, success: aborted }),
-    HttpApiEndpoint.post("complete", "/uploads/:id/complete", { params, payload, error, success: completed }),
+    }).annotate(OpenApi.Summary, "Sign one upload part"),
+    HttpApiEndpoint.post("abort", "/uploads/:id/abort", { params, payload, error, success: aborted }).annotate(
+      OpenApi.Summary,
+      "Abort an upload"
+    ),
+    HttpApiEndpoint.post("complete", "/uploads/:id/complete", { params, payload, error, success: completed }).annotate(
+      OpenApi.Summary,
+      "Complete an upload and verify the object"
+    ),
     HttpApiEndpoint.get("content", "/objects/:id/content", {
       params,
       error,
       success: HttpApiSchema.StreamUint8Array()
     }).annotate(OpenApi.Summary, "Stream one range or the full file. Use ?download=1 for attachments."),
-    HttpApiEndpoint.get("collection", "/collections/:id", { params, error, success: files })
+    HttpApiEndpoint.get("collection", "/collections/:id", { params, error, success: files }).annotate(
+      OpenApi.Summary,
+      "List the files in a collection"
+    )
   )
 
 /**
@@ -108,7 +123,10 @@ export const shareStorage = transfers("shareStorage").middleware(ShareGrant).ann
  */
 export const libraryGroup = <const App extends string>(app: App) =>
   HttpApiGroup.make(`library:${app}`).add(
-    HttpApiEndpoint.get("objects", "/objects", { error, success: files }),
+    HttpApiEndpoint.get("objects", "/objects", { error, success: files }).annotate(
+      OpenApi.Summary,
+      "List stored files"
+    ),
     HttpApiEndpoint.get("usage", "/usage", {
       error,
       success: Schema.Struct({
@@ -119,9 +137,15 @@ export const libraryGroup = <const App extends string>(app: App) =>
         reclaimable: Schema.Int,
         locations: Schema.Array(Schema.String)
       })
-    }),
-    HttpApiEndpoint.get("versions", "/objects/:id/versions", { params, error, success: files }),
-    HttpApiEndpoint.get("derivatives", "/objects/:id/derivatives", { params, error, success: files }),
+    }).annotate(OpenApi.Summary, "Read storage usage"),
+    HttpApiEndpoint.get("versions", "/objects/:id/versions", { params, error, success: files }).annotate(
+      OpenApi.Summary,
+      "List a file's versions"
+    ),
+    HttpApiEndpoint.get("derivatives", "/objects/:id/derivatives", { params, error, success: files }).annotate(
+      OpenApi.Summary,
+      "List a file's derivatives"
+    ),
     HttpApiEndpoint.post("direct", "/objects/:id/download", { params, payload, error, success: signedLink }).annotate(
       OpenApi.Summary,
       "Issue an owner download URL valid for five minutes"
@@ -131,8 +155,11 @@ export const libraryGroup = <const App extends string>(app: App) =>
       payload: Schema.Struct({ collectionId: Schema.NullOr(uuid) }),
       error,
       success: ok
-    }),
-    HttpApiEndpoint.post("remove", "/objects/:id/delete", { params, payload, error, success: ok })
+    }).annotate(OpenApi.Summary, "Move a file to a collection"),
+    HttpApiEndpoint.post("remove", "/objects/:id/delete", { params, payload, error, success: ok }).annotate(
+      OpenApi.Summary,
+      "Delete a file"
+    )
   ).middleware(OwnerSession).annotate(Surface, app).annotate(
     OpenApi.Description,
     `Send the __Host-${app} session cookie, and the CSRF proof as x-csrf on POST.`

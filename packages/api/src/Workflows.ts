@@ -107,7 +107,7 @@ export const submissions = (app: string) =>
       .annotate(
         OpenApi.Description,
         "Reuse a key only for identical input. Priority ranges from 0 (background) through 4 (critical)."
-      )
+      ).annotate(OpenApi.Summary, "Submit a job run with a replay key")
   ).middleware(MemberSession).annotate(Surface, app).annotate(OpenApi.Description, cookie(app))
 
 /**
@@ -119,8 +119,14 @@ export const submissions = (app: string) =>
  */
 export const applicationRuns = (app: string) =>
   HttpApiGroup.make("runs:" + app).add(
-    HttpApiEndpoint.get("list", "/runs", { error, success: Schema.Array(run) }),
-    HttpApiEndpoint.get("inspect", "/runs/:id", { params, error, success: run })
+    HttpApiEndpoint.get("list", "/runs", { error, success: Schema.Array(run) }).annotate(
+      OpenApi.Summary,
+      "List the caller's runs"
+    ),
+    HttpApiEndpoint.get("inspect", "/runs/:id", { params, error, success: run }).annotate(
+      OpenApi.Summary,
+      "Read one of the caller's runs"
+    )
   ).middleware(MemberSession).annotate(Surface, app).annotate(OpenApi.Description, cookie(app))
 
 /**
@@ -134,53 +140,74 @@ export const execution = HttpApiGroup.make("execution").add(
   HttpApiEndpoint.get("policies", "/system/worker-policies", {
     error,
     success: Schema.Array(Schema.Struct({ ...workerPolicy, app: uuid, name: Schema.String, dispatch: workerStatus }))
-  }),
+  }).annotate(OpenApi.Summary, "List worker policies for each job"),
   HttpApiEndpoint.post("policy", "/system/worker-policies/:id", {
     params,
     payload: Schema.Struct(workerPolicy),
     error,
     success: Schema.Struct({ ...workerPolicy, app: uuid })
-  }),
-  HttpApiEndpoint.get("jobs", "/system/jobs", { error, success: Schema.Array(job) }),
+  }).annotate(OpenApi.Summary, "Update a job's worker policy"),
+  HttpApiEndpoint.get("jobs", "/system/jobs", { error, success: Schema.Array(job) }).annotate(
+    OpenApi.Summary,
+    "List registered jobs"
+  ),
   HttpApiEndpoint.get("job", "/system/jobs/:name", {
     params: { name: Schema.String },
     error,
     success: job
-  }),
-  HttpApiEndpoint.get("runs", "/system/runs", { error, success: Schema.Array(run) }),
-  HttpApiEndpoint.get("inspect", "/system/runs/:id", { params, error, success: run }),
-  HttpApiEndpoint.get("journal", "/system/runs/:id/journal", { params, error, success: runJournal }),
+  }).annotate(OpenApi.Summary, "Read one registered job"),
+  HttpApiEndpoint.get("runs", "/system/runs", { error, success: Schema.Array(run) }).annotate(
+    OpenApi.Summary,
+    "List all runs"
+  ),
+  HttpApiEndpoint.get("inspect", "/system/runs/:id", { params, error, success: run }).annotate(
+    OpenApi.Summary,
+    "Read one run"
+  ),
+  HttpApiEndpoint.get("journal", "/system/runs/:id/journal", { params, error, success: runJournal }).annotate(
+    OpenApi.Summary,
+    "Read a run's journal"
+  ),
   HttpApiEndpoint.post("resolveJournal", "/system/runs/:id/resolve", {
     params,
     payload: journalResolution,
     error,
     success: Schema.Void
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Resolve a run's journal conflict"),
   HttpApiEndpoint.get("attempts", "/system/runs/:id/attempts", {
     params,
     error,
     success: Schema.Array(attempt)
-  }),
+  }).annotate(OpenApi.Summary, "List a run's attempts"),
   HttpApiEndpoint.get("progress", "/system/runs/:id/progress", {
     params,
     error,
     success: Schema.Array(progress)
-  }),
-  HttpApiEndpoint.post("cancel", "/system/runs/:id/cancel", { params, error, success: run }),
+  }).annotate(OpenApi.Summary, "List a run's progress events"),
+  HttpApiEndpoint.post("cancel", "/system/runs/:id/cancel", { params, error, success: run }).annotate(
+    OpenApi.Summary,
+    "Cancel a run"
+  ),
   HttpApiEndpoint.post("retry", "/system/runs/:id/retry", {
     params,
     error,
     payload: Schema.Struct({ key }),
     success: run
-  }),
+  }).annotate(OpenApi.Summary, "Retry a run with a new replay key"),
   HttpApiEndpoint.post("signal", "/system/runs/:id/signal", {
     params,
     error,
     payload: Schema.Struct({ generation: Schema.Int, kind: Schema.Literals(["continue", "confirmed", "absent"]) }),
     success: run
-  }),
-  HttpApiEndpoint.get("approvals", "/system/approvals", { error, success: Schema.Array(approval) }),
-  HttpApiEndpoint.get("approval", "/system/approvals/:id", { params, error, success: approval }),
-  HttpApiEndpoint.post("approve", "/system/approvals/:id/approve", decide),
-  HttpApiEndpoint.post("reject", "/system/approvals/:id/reject", decide)
+  }).annotate(OpenApi.Summary, "Send a signal to a waiting run"),
+  HttpApiEndpoint.get("approvals", "/system/approvals", { error, success: Schema.Array(approval) }).annotate(
+    OpenApi.Summary,
+    "List pending approvals"
+  ),
+  HttpApiEndpoint.get("approval", "/system/approvals/:id", { params, error, success: approval }).annotate(
+    OpenApi.Summary,
+    "Read one approval"
+  ),
+  HttpApiEndpoint.post("approve", "/system/approvals/:id/approve", decide).annotate(OpenApi.Summary, "Approve a run"),
+  HttpApiEndpoint.post("reject", "/system/approvals/:id/reject", decide).annotate(OpenApi.Summary, "Reject a run")
 ).middleware(OwnerSession)

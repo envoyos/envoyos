@@ -7,6 +7,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { Forbidden, PayloadTooLarge, RateLimited, Unauthorized, Unavailable } from "./Errors.ts"
+import { InstallationId } from "./Identifiers.ts"
 
 /**
  * The signed-in owner or guest. `fresh` is true while the owner's last verification is recent enough for sensitive
@@ -78,12 +79,14 @@ export const sessionGroup = <const Id extends string>(id: Id) => HttpApiGroup.ma
 export const bootstrapSchema = <S extends Schema.Schema<Schema.Json>>(summary: S) => Schema.Struct({
   version: Schema.Literal(1),
   ...Session.fields,
-  installation: Schema.NonEmptyString,
+  installation: InstallationId,
   grants: Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(128)),
   revision: Schema.NonEmptyString,
   display: Schema.Struct({
     revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-    values: Schema.Record(Schema.String, Schema.Json)
+    values: Schema.Record(Schema.String, Schema.Json).annotate({
+      description: "Open by design: display values that each application defines."
+    })
   }),
   summary: Schema.optionalKey(summary.check(Schema.makeFilter((value) => {
     const json = JSON.stringify(value)

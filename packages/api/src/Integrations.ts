@@ -141,31 +141,34 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.get("providers", "/system/integrations/providers", {
     error,
     success: Schema.Array(Schema.Struct({ id: Schema.String, authentication: names, targets: names }))
-  }),
-  HttpApiEndpoint.get("operations", "/system/integrations/operations", { error, query, success: catalogue }),
+  }).annotate(OpenApi.Summary, "List supported providers and their authentication methods"),
+  HttpApiEndpoint.get("operations", "/system/integrations/operations", { error, query, success: catalogue }).annotate(
+    OpenApi.Summary,
+    "Search the operation catalogue"
+  ),
   HttpApiEndpoint.get("describe", "/system/integrations/operations/:name", {
     error,
     params: { name: Schema.String },
     success: description
-  }),
+  }).annotate(OpenApi.Summary, "Describe an operation's input and output schemas"),
   HttpApiEndpoint.post("previewOperation", "/system/integrations/:app/preview", {
     error,
     params: { app: Schema.String },
     payload: Integrations.invocation,
     success: Preview
-  }),
+  }).annotate(OpenApi.Summary, "Preview an operation before it runs"),
   HttpApiEndpoint.post("resumeOperation", "/system/integrations/:app/resume", {
     error,
     params: { app: Schema.String },
     payload: Schema.Struct({ binding: Uuid, receipt: Uuid }),
     success: result
-  }),
+  }).annotate(OpenApi.Summary, "Resume an approved operation from its receipt"),
   HttpApiEndpoint.post("testOperation", "/system/integrations/:app/execute", {
     error,
     params: { app: Schema.String },
     payload: Integrations.invocation,
     success: result
-  })
+  }).annotate(OpenApi.Summary, "Run an operation with an application's grants")
     .annotate(
       OpenApi.Description,
       "Runs with the application's grants. A write returns a pending receipt. Review, approve and resend the identical request."
@@ -174,53 +177,63 @@ export const integrations = HttpApiGroup.make("integrations").add(
     error,
     payload: discovery,
     success: providerSetup
-  }),
+  }).annotate(OpenApi.Summary, "Discover the OAuth setup of an imported API"),
   HttpApiEndpoint.post("authorizeApi", "/system/connections/openapi/authorize", {
     error,
     payload: apiSignIn,
     success: Schema.Struct({ url: Schema.String })
-  }),
+  }).annotate(OpenApi.Summary, "Start OAuth sign-in for an imported API"),
   HttpApiEndpoint.post("importOpenApi", "/system/connections/openapi", {
     error,
     payload: importApi,
     success: Schema.Struct({ id: Uuid })
-  }),
-  HttpApiEndpoint.get("connections", "/system/connections", { error, success: Schema.Array(listedAccount) }),
-  HttpApiEndpoint.get("connection", "/system/connections/:id", { error, params, success: listedAccount }),
+  }).annotate(OpenApi.Summary, "Import an OpenAPI document as a connection"),
+  HttpApiEndpoint.get("connections", "/system/connections", { error, success: Schema.Array(listedAccount) }).annotate(
+    OpenApi.Summary,
+    "List connected provider accounts"
+  ),
+  HttpApiEndpoint.get("connection", "/system/connections/:id", { error, params, success: listedAccount }).annotate(
+    OpenApi.Summary,
+    "Read one connected provider account"
+  ),
   HttpApiEndpoint.get("registrations", "/system/integrations/registrations", {
     error,
     success: Schema.Array(
       Schema.Struct({ provider: Integrations.oauthProvider, callback: Schema.String, missing: names })
     )
-  }),
+  }).annotate(OpenApi.Summary, "List OAuth provider registrations and missing settings"),
   HttpApiEndpoint.post("oauth", "/system/connections/oauth", {
     error,
     payload: Integrations.authorize,
     success: Schema.Struct({ url: Schema.String })
-  }),
-  HttpApiEndpoint.post("workspace", "/system/connections/workspace", { error, success: connection }),
+  }).annotate(OpenApi.Summary, "Start OAuth sign-in for a provider account"),
+  HttpApiEndpoint.post("workspace", "/system/connections/workspace", { error, success: connection }).annotate(
+    OpenApi.Summary,
+    "Connect the local workspace identity"
+  ),
   HttpApiEndpoint.post("token", "/system/connections/token", {
     error,
     payload: Integrations.tokenConnection,
     success: connection
-  }),
+  }).annotate(OpenApi.Summary, "Connect a provider account with an access token"),
   HttpApiEndpoint.post("posthog", "/system/connections/posthog", {
     error,
     payload: Integrations.posthog,
     success: connection
-  }),
+  }).annotate(OpenApi.Summary, "Connect a PostHog project with an API key"),
   HttpApiEndpoint.post("label", "/system/connections/:id/label", {
     error,
     params,
     payload: Integrations.rename,
     success: connection
-  }),
+  }).annotate(OpenApi.Summary, "Rename a connected account"),
   HttpApiEndpoint.post("test", "/system/connections/:id/test", {
     error,
     params,
     success: Schema.Struct({ id: Uuid, health: Schema.String, checked: Schema.Int })
-  }),
-  HttpApiEndpoint.post("disconnect", "/system/connections/:id/disconnect", { error, params, success: connection }),
+  }).annotate(OpenApi.Summary, "Check the health of a connected account"),
+  HttpApiEndpoint.post("disconnect", "/system/connections/:id/disconnect", { error, params, success: connection })
+    .annotate(OpenApi.Summary, "Disconnect a provider account"),
   HttpApiEndpoint.post("targets", "/system/connections/:id/targets", {
     error,
     params,
@@ -234,11 +247,11 @@ export const integrations = HttpApiGroup.make("integrations").add(
       })),
       next: nullable
     })
-  }),
+  }).annotate(OpenApi.Summary, "List one page of targets an account can reach"),
   HttpApiEndpoint.get("bindings", "/system/bindings", {
     error,
     success: Schema.Array(Schema.Struct({ ...slot, allowedOperations: Schema.optionalKey(names) }))
-  }),
+  }).annotate(OpenApi.Summary, "List application bindings and their granted operations"),
   HttpApiEndpoint.post("setupAccount", "/system/bindings/setup", {
     error,
     payload: Schema.Struct({
@@ -246,44 +259,50 @@ export const integrations = HttpApiGroup.make("integrations").add(
       request: Schema.Union([Schema.Struct({ setup: Schema.String }), Schema.Struct({ status: Uuid })])
     }),
     success: Setup
-  }),
+  }).annotate(OpenApi.Summary, "Request or check an application's account setup"),
   HttpApiEndpoint.post("denySetup", "/system/bindings/setup/:id/deny", {
     params,
     error,
     success: Schema.Struct(params)
-  }),
-  HttpApiEndpoint.post("assign", "/system/bindings", { error, payload: Integrations.bind, success: changed }),
+  }).annotate(OpenApi.Summary, "Deny an application's account setup request"),
+  HttpApiEndpoint.post("assign", "/system/bindings", { error, payload: Integrations.bind, success: changed }).annotate(
+    OpenApi.Summary,
+    "Bind a connected account to an application slot"
+  ),
   HttpApiEndpoint.post("revoke", "/system/bindings/:id/revoke", {
     error,
     params,
     payload: Schema.Struct({ revision, operation: Schema.optionalKey(Schema.NonEmptyString) }),
     success: changed
-  }),
+  }).annotate(OpenApi.Summary, "Revoke a binding or one of its operations"),
   HttpApiEndpoint.get("toolPackages", "/system/tool-packages", {
     error,
     success: Schema.Array(Integrations.toolPackage)
-  }),
+  }).annotate(OpenApi.Summary, "List tool packages"),
   HttpApiEndpoint.post("proposeTools", "/system/tool-packages", {
     error,
     payload: Integrations.signedTools,
     success: Schema.Struct({ id: Uuid })
-  }),
+  }).annotate(OpenApi.Summary, "Propose a signed tool package"),
   HttpApiEndpoint.post("publishTools", "/system/tool-packages/review", {
     error,
     payload: Integrations.publishTools,
     success: Schema.Struct({ id: Uuid })
-  }),
-  HttpApiEndpoint.get("flows", "/system/tool-flows", { error, success: Integrations.flowHistory }),
+  }).annotate(OpenApi.Summary, "Activate or retire a tool package release"),
+  HttpApiEndpoint.get("flows", "/system/tool-flows", { error, success: Integrations.flowHistory }).annotate(
+    OpenApi.Summary,
+    "List saved tool flows"
+  ),
   HttpApiEndpoint.post("saveFlow", "/system/tool-flows", {
     error,
     payload: Integrations.saveFlow,
     success: Schema.Struct({ id: Schema.String })
-  }),
+  }).annotate(OpenApi.Summary, "Save a tool flow from approved receipts"),
   HttpApiEndpoint.post("controlFlow", "/system/tool-flows/control", {
     error,
     payload: Integrations.controlFlow,
     success: Schema.Struct({ id: Schema.String })
-  }),
+  }).annotate(OpenApi.Summary, "Run, pause, enable or delete a tool flow"),
   HttpApiEndpoint.get("flowInput", "/system/tool-flows/input/:id", {
     error,
     params: { id: Uuid },
@@ -293,33 +312,42 @@ export const integrations = HttpApiGroup.make("integrations").add(
       account: Schema.String,
       request: Integrations.invocation
     })
-  }),
-  HttpApiEndpoint.get("history", "/system/executions", { error, success: Schema.Array(receipt) }),
-  HttpApiEndpoint.get("execution", "/system/executions/:id", { error, params, success: receipt }),
+  }).annotate(OpenApi.Summary, "Read the input of a receipt for a tool flow"),
+  HttpApiEndpoint.get("history", "/system/executions", { error, success: Schema.Array(receipt) }).annotate(
+    OpenApi.Summary,
+    "List operation receipts"
+  ),
+  HttpApiEndpoint.get("execution", "/system/executions/:id", { error, params, success: receipt }).annotate(
+    OpenApi.Summary,
+    "Read one operation receipt"
+  ),
   HttpApiEndpoint.get("review", "/system/executions/:id/review", {
     error,
     params,
     success: Schema.Struct({ receipt, request: Integrations.invocation })
-  }),
+  }).annotate(OpenApi.Summary, "Review the pending request of an operation receipt"),
   HttpApiEndpoint.post("decide", "/system/executions/:id/decision", {
     error,
     params,
     payload: Integrations.decision,
     success: receipt
-  }),
-  HttpApiEndpoint.get("syncs", "/system/syncs", { error, success: Schema.Array(sync) }),
+  }).annotate(OpenApi.Summary, "Approve or reject a pending operation"),
+  HttpApiEndpoint.get("syncs", "/system/syncs", { error, success: Schema.Array(sync) }).annotate(
+    OpenApi.Summary,
+    "List scheduled syncs"
+  ),
   HttpApiEndpoint.post("schedule", "/system/syncs/:app", {
     error,
     params: { app: Schema.String },
     payload: Integrations.schedule,
     success: sync
-  }),
+  }).annotate(OpenApi.Summary, "Schedule a sync for an application binding"),
   HttpApiEndpoint.post("change", "/system/syncs/:id/change", {
     error,
     params,
     payload: Schema.Struct({ action: Schema.Literals(["pause", "refresh"]) }),
     success: sync
-  })
+  }).annotate(OpenApi.Summary, "Pause or refresh a sync")
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
 
 /**
@@ -334,7 +362,7 @@ export const integrationCallbacks = HttpApiGroup.make("integrationCallbacks").ad
   HttpApiEndpoint.get("apiClient", "/integrations/openapi/:key/client.json", {
     params: { key: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)) },
     success: OAuthClientMetadata
-  }),
+  }).annotate(OpenApi.Summary, "Read the OAuth client metadata of an imported API"),
   HttpApiEndpoint.get("apiCallback", "/integrations/openapi/:key/callback", {
     params: { key: Schema.String },
     query: {
@@ -344,7 +372,7 @@ export const integrationCallbacks = HttpApiGroup.make("integrationCallbacks").ad
       error: Schema.optionalKey(Schema.String)
     },
     success: Schema.Void
-  }),
+  }).annotate(OpenApi.Summary, "Complete OAuth sign-in for an imported API"),
   HttpApiEndpoint.get("callback", "/integrations/:provider/callback", {
     params: { provider: Integrations.oauthProvider },
     query: {
@@ -353,7 +381,7 @@ export const integrationCallbacks = HttpApiGroup.make("integrationCallbacks").ad
       error: Schema.optionalKey(Schema.String)
     },
     success: Schema.Void
-  })
+  }).annotate(OpenApi.Summary, "Complete OAuth sign-in for a provider account")
 ).middleware(Public)
 
 /**
@@ -366,23 +394,27 @@ export const integrationCallbacks = HttpApiGroup.make("integrationCallbacks").ad
  */
 export const forApplication = <const App extends string>(app: App) =>
   HttpApiGroup.make(`integrations:${app}`).add(
-    HttpApiEndpoint.get("bindings", "/integrations", { error, success: slots }),
-    HttpApiEndpoint.get("operations", "/integrations/:id/operations", { error, query, params, success: catalogue }),
+    HttpApiEndpoint.get("bindings", "/integrations", { error, success: slots }).annotate(
+      OpenApi.Summary,
+      "List the application's active bindings"
+    ),
+    HttpApiEndpoint.get("operations", "/integrations/:id/operations", { error, query, params, success: catalogue })
+      .annotate(OpenApi.Summary, "Search the operations a binding grants"),
     HttpApiEndpoint.get("describe", "/integrations/:id/operations/:name", {
       error,
       params: { id: Uuid, name: Schema.String },
       success: description
-    }),
+    }).annotate(OpenApi.Summary, "Describe a granted operation's input and output schemas"),
     HttpApiEndpoint.post("execute", "/integrations/execute", {
       error,
       payload: Integrations.invocation,
       success: result
-    }),
+    }).annotate(OpenApi.Summary, "Run an operation through one of the application's bindings"),
     HttpApiEndpoint.get("snapshot", "/integrations/syncs/:id", {
       error,
       params,
       success: Schema.Array(Schema.Json.annotate({ description: "Open by design: one page the provider returned." }))
-    })
+    }).annotate(OpenApi.Summary, "Read the last complete snapshot of a sync")
   )
     .prefix(`/${app}`)
     .middleware(OwnerSession)

@@ -70,7 +70,9 @@ export const Invocation = Schema.Struct({
   binding: Uuid,
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
   operation: name,
-  input: Schema.Record(Schema.String, Schema.Json),
+  input: Schema.Record(Schema.String, Schema.Json).annotate({
+    description: "Open by design: operation input, checked against the operation's input schema."
+  }),
   key: name,
   cursor: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(2048)))
 })

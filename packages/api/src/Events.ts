@@ -76,40 +76,53 @@ const optional = Schema.optionalKey(Schema.NonEmptyString)
  * @since 0.0.1
  */
 export const events = HttpApiGroup.make("events").add(
-  HttpApiEndpoint.get("rules", "/system/automations", { error, success: Inventory }),
-  HttpApiEndpoint.post("changeRule", "/system/automations", { error, payload: Change, success: ChangeResult }),
+  HttpApiEndpoint.get("rules", "/system/automations", { error, success: Inventory }).annotate(
+    OpenApi.Summary,
+    "List automation rules"
+  ),
+  HttpApiEndpoint.post("changeRule", "/system/automations", { error, payload: Change, success: ChangeResult }).annotate(
+    OpenApi.Summary,
+    "Change an automation rule"
+  ),
   HttpApiEndpoint.get("list", "/system/events", {
     query: { app: optional, name: optional, before: Schema.optionalKey(uuid) },
     error,
     success: Schema.Array(event)
-  }),
+  }).annotate(OpenApi.Summary, "List events by app or name"),
   HttpApiEndpoint.get("catalogue", "/system/events/catalogue", { error, success: Schema.Array(contract) }).annotate(
     OpenApi.Description,
     "Versioned reference payloads and registered subscriber IDs."
+  ).annotate(OpenApi.Summary, "List event contracts"),
+  HttpApiEndpoint.get("failures", "/system/events/failures", { error, success: Schema.Array(delivery) }).annotate(
+    OpenApi.Summary,
+    "List failed event deliveries"
   ),
-  HttpApiEndpoint.get("failures", "/system/events/failures", { error, success: Schema.Array(delivery) }),
   HttpApiEndpoint.get("subscribers", "/system/events/subscribers", {
     error,
     success: Schema.Array(Schema.Struct({ ...policy, active: integer, backlog: integer, attention: integer }))
-  }),
+  }).annotate(OpenApi.Summary, "List event subscribers with their backlog"),
   HttpApiEndpoint.post("configure", "/system/events/subscribers/:subscriber", {
     params: { subscriber: string },
     payload: control,
     error,
     success: Schema.Struct(policy)
-  }),
+  }).annotate(OpenApi.Summary, "Configure an event subscriber"),
   HttpApiEndpoint.get("audit", "/system/events/audit", {
     query: { event: Schema.optionalKey(uuid) },
     error,
     success: Schema.Array(decision)
-  }),
-  HttpApiEndpoint.get("inspect", "/system/events/:id", { params, error, success: event }),
+  }).annotate(OpenApi.Summary, "List owner decisions on event deliveries"),
+  HttpApiEndpoint.get("inspect", "/system/events/:id", { params, error, success: event }).annotate(
+    OpenApi.Summary,
+    "Read one event"
+  ),
   HttpApiEndpoint.get("deliveries", "/system/events/:id/deliveries", {
     params,
     error,
     success: Schema.Array(delivery)
-  }),
-  HttpApiEndpoint.get("attempts", "/system/events/:id/attempts", { params, error, success: Schema.Array(attempt) }),
+  }).annotate(OpenApi.Summary, "List an event's deliveries"),
+  HttpApiEndpoint.get("attempts", "/system/events/:id/attempts", { params, error, success: Schema.Array(attempt) })
+    .annotate(OpenApi.Summary, "List an event's delivery attempts"),
   HttpApiEndpoint.post("replay", "/system/events/:id/replay", {
     params,
     payload: replay,
@@ -118,7 +131,7 @@ export const events = HttpApiGroup.make("events").add(
   }).annotate(
     OpenApi.Description,
     "Set preview to true to inspect selected deliveries. Retry skips all completed effects."
-  )
+  ).annotate(OpenApi.Summary, "Replay an event's deliveries")
 ).middleware(OwnerSession).annotate(
   OpenApi.Description,
   "Send the __Host-system session cookie, and x-csrf on POST."

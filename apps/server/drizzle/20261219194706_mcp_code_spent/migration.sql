@@ -1,1 +1,0 @@
-ALTER TABLE "mcp"."clients" ADD COLUMN "codeSpent" boolean DEFAULT false NOT NULL;

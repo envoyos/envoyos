@@ -1,2 +1,0 @@
-DROP INDEX "storage"."upload_retry";--> statement-breakpoint
-CREATE UNIQUE INDEX "upload_retry" ON "storage"."uploads" ("app","owner","principal","key_digest") WHERE "state" in ('pending', 'completed');

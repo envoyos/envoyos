@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "8479d3f8-7d48-4d25-894b-c44e765f8ae1",
+  "id": "e0a471e1-6113-48f4-a622-5114da429e52",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -201,6 +201,25 @@
         "n|rel|core.idempotency",
         "n|type|core.idempotency",
         "n|rel|core.idempotency_pkey"
+      ],
+      "reads": [
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "core",
+        "retention_runs"
+      ],
+      "writes": [
+        "s|tbl|core.retention_runs",
+        "n|tbl|core.retention_runs",
+        "e|tbl|core.retention_runs",
+        "n|rel|core.retention_runs",
+        "n|type|core.retention_runs",
+        "n|rel|core.retention_runs_pkey"
       ],
       "reads": [
         "n|sch|core"
@@ -2456,6 +2475,26 @@
       "statementTarget": [
         "index",
         "core",
+        "idempotency",
+        "idempotency_created"
+      ],
+      "writes": [
+        "s|idx|core.idempotency_created",
+        "n|idx|core.idempotency_created",
+        "e|idx|core.idempotency_created",
+        "n|rel|core.idempotency_created"
+      ],
+      "reads": [
+        "n|tbl|core.idempotency",
+        "n|sch|core",
+        "n|col|core.idempotency.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
         "workload_attempts",
         "workload_recent"
       ],
@@ -2490,6 +2529,26 @@
         "n|tbl|core.workload_attempts",
         "n|sch|core",
         "n|col|core.workload_attempts.finished_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "workload_attempts",
+        "workload_running"
+      ],
+      "writes": [
+        "s|idx|core.workload_running",
+        "n|idx|core.workload_running",
+        "e|idx|core.workload_running",
+        "n|rel|core.workload_running"
+      ],
+      "reads": [
+        "n|tbl|core.workload_attempts",
+        "n|sch|core",
+        "n|col|core.workload_attempts.heartbeat"
       ]
     },
     {
@@ -2580,6 +2639,26 @@
       "statementTarget": [
         "index",
         "core",
+        "workspace_grants",
+        "workspace_grants_installation"
+      ],
+      "writes": [
+        "s|idx|core.workspace_grants_installation",
+        "n|idx|core.workspace_grants_installation",
+        "e|idx|core.workspace_grants_installation",
+        "n|rel|core.workspace_grants_installation"
+      ],
+      "reads": [
+        "n|tbl|core.workspace_grants",
+        "n|sch|core",
+        "n|col|core.workspace_grants.installation"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
         "passkey_challenges",
         "passkey_expiration"
       ],
@@ -2663,6 +2742,26 @@
       "statementTarget": [
         "index",
         "core",
+        "authorization_codes",
+        "authorization_codes_family"
+      ],
+      "writes": [
+        "s|idx|core.authorization_codes_family",
+        "n|idx|core.authorization_codes_family",
+        "e|idx|core.authorization_codes_family",
+        "n|rel|core.authorization_codes_family"
+      ],
+      "reads": [
+        "n|tbl|core.authorization_codes",
+        "n|sch|core",
+        "n|col|core.authorization_codes.family"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
         "app_sessions",
         "session_family"
       ],
@@ -2683,6 +2782,26 @@
       "statementTarget": [
         "index",
         "core",
+        "app_sessions",
+        "app_sessions_workspace_grant"
+      ],
+      "writes": [
+        "s|idx|core.app_sessions_workspace_grant",
+        "n|idx|core.app_sessions_workspace_grant",
+        "e|idx|core.app_sessions_workspace_grant",
+        "n|rel|core.app_sessions_workspace_grant"
+      ],
+      "reads": [
+        "n|tbl|core.app_sessions",
+        "n|sch|core",
+        "n|col|core.app_sessions.workspace_grant"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
         "share_sessions",
         "share_sessions_expiry"
       ],
@@ -2696,6 +2815,26 @@
         "n|tbl|core.share_sessions",
         "n|sch|core",
         "n|col|core.share_sessions.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "share_sessions",
+        "share_sessions_share_id"
+      ],
+      "writes": [
+        "s|idx|core.share_sessions_share_id",
+        "n|idx|core.share_sessions_share_id",
+        "e|idx|core.share_sessions_share_id",
+        "n|rel|core.share_sessions_share_id"
+      ],
+      "reads": [
+        "n|tbl|core.share_sessions",
+        "n|sch|core",
+        "n|col|core.share_sessions.share_id"
       ]
     },
     {
@@ -2765,6 +2904,26 @@
       "statementType": "create_index",
       "statementTarget": [
         "index",
+        "core",
+        "installation_history",
+        "installation_history_at"
+      ],
+      "writes": [
+        "s|idx|core.installation_history_at",
+        "n|idx|core.installation_history_at",
+        "e|idx|core.installation_history_at",
+        "n|rel|core.installation_history_at"
+      ],
+      "reads": [
+        "n|tbl|core.installation_history",
+        "n|sch|core",
+        "n|col|core.installation_history.at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
         "search",
         "documents",
         "search_scope"
@@ -2819,6 +2978,48 @@
       "reads": [
         "n|tbl|search.documents",
         "n|sch|search"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
+        "embeddings",
+        "embeddings_app_kind_id"
+      ],
+      "writes": [
+        "s|idx|search.embeddings_app_kind_id",
+        "n|idx|search.embeddings_app_kind_id",
+        "e|idx|search.embeddings_app_kind_id",
+        "n|rel|search.embeddings_app_kind_id"
+      ],
+      "reads": [
+        "n|tbl|search.embeddings",
+        "n|sch|search",
+        "n|col|search.embeddings.app",
+        "n|col|search.embeddings.kind",
+        "n|col|search.embeddings.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
+        "audit",
+        "audit_at"
+      ],
+      "writes": [
+        "s|idx|events.audit_at",
+        "n|idx|events.audit_at",
+        "e|idx|events.audit_at",
+        "n|rel|events.audit_at"
+      ],
+      "reads": [
+        "n|tbl|events.audit",
+        "n|sch|events",
+        "n|col|events.audit.at"
       ]
     },
     {
@@ -2883,6 +3084,26 @@
         "n|sch|events",
         "n|col|events.automations.state",
         "n|col|events.automations.due"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
+        "automations",
+        "automation_event"
+      ],
+      "writes": [
+        "s|idx|events.automation_event",
+        "n|idx|events.automation_event",
+        "e|idx|events.automation_event",
+        "n|rel|events.automation_event"
+      ],
+      "reads": [
+        "n|tbl|events.automations",
+        "n|sch|events",
+        "n|col|events.automations.event"
       ]
     },
     {
@@ -2997,6 +3218,46 @@
       "statementTarget": [
         "index",
         "integrations",
+        "api_clients",
+        "api_clients_credential"
+      ],
+      "writes": [
+        "s|idx|integrations.api_clients_credential",
+        "n|idx|integrations.api_clients_credential",
+        "e|idx|integrations.api_clients_credential",
+        "n|rel|integrations.api_clients_credential"
+      ],
+      "reads": [
+        "n|tbl|integrations.api_clients",
+        "n|sch|integrations",
+        "n|col|integrations.api_clients.credential"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "authorizations",
+        "authorizations_reconnect"
+      ],
+      "writes": [
+        "s|idx|integrations.authorizations_reconnect",
+        "n|idx|integrations.authorizations_reconnect",
+        "e|idx|integrations.authorizations_reconnect",
+        "n|rel|integrations.authorizations_reconnect"
+      ],
+      "reads": [
+        "n|tbl|integrations.authorizations",
+        "n|sch|integrations",
+        "n|col|integrations.authorizations.reconnect"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
         "bindings",
         "binding_slot"
       ],
@@ -3020,6 +3281,26 @@
       "statementTarget": [
         "index",
         "integrations",
+        "bindings",
+        "bindings_connection"
+      ],
+      "writes": [
+        "s|idx|integrations.bindings_connection",
+        "n|idx|integrations.bindings_connection",
+        "e|idx|integrations.bindings_connection",
+        "n|rel|integrations.bindings_connection"
+      ],
+      "reads": [
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|integrations.bindings.connection"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
         "connections",
         "account_subject"
       ],
@@ -3036,6 +3317,46 @@
         "n|col|integrations.connections.provider",
         "n|col|integrations.connections.origin",
         "n|col|integrations.connections.subject"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "connections",
+        "connections_credential"
+      ],
+      "writes": [
+        "s|idx|integrations.connections_credential",
+        "n|idx|integrations.connections_credential",
+        "e|idx|integrations.connections_credential",
+        "n|rel|integrations.connections_credential"
+      ],
+      "reads": [
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|integrations.connections.credential"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "connections",
+        "connections_oauth_client"
+      ],
+      "writes": [
+        "s|idx|integrations.connections_oauth_client",
+        "n|idx|integrations.connections_oauth_client",
+        "e|idx|integrations.connections_oauth_client",
+        "n|rel|integrations.connections_oauth_client"
+      ],
+      "reads": [
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|integrations.connections.oauth_client"
       ]
     },
     {
@@ -3107,6 +3428,66 @@
       "statementTarget": [
         "index",
         "integrations",
+        "executions",
+        "executions_binding"
+      ],
+      "writes": [
+        "s|idx|integrations.executions_binding",
+        "n|idx|integrations.executions_binding",
+        "e|idx|integrations.executions_binding",
+        "n|rel|integrations.executions_binding"
+      ],
+      "reads": [
+        "n|tbl|integrations.executions",
+        "n|sch|integrations",
+        "n|col|integrations.executions.binding"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "executions",
+        "executions_finished"
+      ],
+      "writes": [
+        "s|idx|integrations.executions_finished",
+        "n|idx|integrations.executions_finished",
+        "e|idx|integrations.executions_finished",
+        "n|rel|integrations.executions_finished"
+      ],
+      "reads": [
+        "n|tbl|integrations.executions",
+        "n|sch|integrations",
+        "n|col|integrations.executions.updated"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "setups",
+        "setups_app"
+      ],
+      "writes": [
+        "s|idx|integrations.setups_app",
+        "n|idx|integrations.setups_app",
+        "e|idx|integrations.setups_app",
+        "n|rel|integrations.setups_app"
+      ],
+      "reads": [
+        "n|tbl|integrations.setups",
+        "n|sch|integrations",
+        "n|col|integrations.setups.app"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
         "syncs",
         "sync_due"
       ],
@@ -3143,6 +3524,66 @@
         "n|col|integrations.syncs.binding",
         "n|col|integrations.syncs.revision",
         "n|col|integrations.syncs.operation"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "syncs",
+        "syncs_input"
+      ],
+      "writes": [
+        "s|idx|integrations.syncs_input",
+        "n|idx|integrations.syncs_input",
+        "e|idx|integrations.syncs_input",
+        "n|rel|integrations.syncs_input"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|col|integrations.syncs.input"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "syncs",
+        "syncs_cursor"
+      ],
+      "writes": [
+        "s|idx|integrations.syncs_cursor",
+        "n|idx|integrations.syncs_cursor",
+        "e|idx|integrations.syncs_cursor",
+        "n|rel|integrations.syncs_cursor"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|col|integrations.syncs.cursor"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "syncs",
+        "syncs_result"
+      ],
+      "writes": [
+        "s|idx|integrations.syncs_result",
+        "n|idx|integrations.syncs_result",
+        "e|idx|integrations.syncs_result",
+        "n|rel|integrations.syncs_result"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|col|integrations.syncs.result"
       ]
     },
     {
@@ -3234,6 +3675,26 @@
       "statementTarget": [
         "index",
         "webhooks",
+        "deliveries",
+        "deliveries_finished"
+      ],
+      "writes": [
+        "s|idx|webhooks.deliveries_finished",
+        "n|idx|webhooks.deliveries_finished",
+        "e|idx|webhooks.deliveries_finished",
+        "n|rel|webhooks.deliveries_finished"
+      ],
+      "reads": [
+        "n|tbl|webhooks.deliveries",
+        "n|sch|webhooks",
+        "n|col|webhooks.deliveries.created"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
         "endpoints",
         "hook_owner"
       ],
@@ -3295,6 +3756,26 @@
       "statementTarget": [
         "index",
         "webhooks",
+        "endpoints",
+        "endpoints_credential"
+      ],
+      "writes": [
+        "s|idx|webhooks.endpoints_credential",
+        "n|idx|webhooks.endpoints_credential",
+        "e|idx|webhooks.endpoints_credential",
+        "n|rel|webhooks.endpoints_credential"
+      ],
+      "reads": [
+        "n|tbl|webhooks.endpoints",
+        "n|sch|webhooks",
+        "n|col|webhooks.endpoints.credential"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
         "receipts",
         "hook_receipt"
       ],
@@ -3330,6 +3811,46 @@
         "n|tbl|webhooks.receipts",
         "n|sch|webhooks",
         "n|col|webhooks.receipts.endpoint",
+        "n|col|webhooks.receipts.received"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "receipts",
+        "receipts_connection"
+      ],
+      "writes": [
+        "s|idx|webhooks.receipts_connection",
+        "n|idx|webhooks.receipts_connection",
+        "e|idx|webhooks.receipts_connection",
+        "n|rel|webhooks.receipts_connection"
+      ],
+      "reads": [
+        "n|tbl|webhooks.receipts",
+        "n|sch|webhooks",
+        "n|col|webhooks.receipts.connection"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "receipts",
+        "receipts_received"
+      ],
+      "writes": [
+        "s|idx|webhooks.receipts_received",
+        "n|idx|webhooks.receipts_received",
+        "e|idx|webhooks.receipts_received",
+        "n|rel|webhooks.receipts_received"
+      ],
+      "reads": [
+        "n|tbl|webhooks.receipts",
+        "n|sch|webhooks",
         "n|col|webhooks.receipts.received"
       ]
     },
@@ -3380,6 +3901,46 @@
       "statementTarget": [
         "index",
         "notifications",
+        "channels",
+        "channels_credential"
+      ],
+      "writes": [
+        "s|idx|notifications.channels_credential",
+        "n|idx|notifications.channels_credential",
+        "e|idx|notifications.channels_credential",
+        "n|rel|notifications.channels_credential"
+      ],
+      "reads": [
+        "n|tbl|notifications.channels",
+        "n|sch|notifications",
+        "n|col|notifications.channels.credential"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "channels",
+        "channels_link"
+      ],
+      "writes": [
+        "s|idx|notifications.channels_link",
+        "n|idx|notifications.channels_link",
+        "e|idx|notifications.channels_link",
+        "n|rel|notifications.channels_link"
+      ],
+      "reads": [
+        "n|tbl|notifications.channels",
+        "n|sch|notifications",
+        "n|col|notifications.channels.link"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
         "deliveries",
         "delivery_destination"
       ],
@@ -3415,6 +3976,46 @@
         "n|sch|notifications",
         "n|col|notifications.deliveries.state",
         "n|col|notifications.deliveries.due"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "deliveries",
+        "deliveries_channel"
+      ],
+      "writes": [
+        "s|idx|notifications.deliveries_channel",
+        "n|idx|notifications.deliveries_channel",
+        "e|idx|notifications.deliveries_channel",
+        "n|rel|notifications.deliveries_channel"
+      ],
+      "reads": [
+        "n|tbl|notifications.deliveries",
+        "n|sch|notifications",
+        "n|col|notifications.deliveries.channel"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "deliveries",
+        "deliveries_batch"
+      ],
+      "writes": [
+        "s|idx|notifications.deliveries_batch",
+        "n|idx|notifications.deliveries_batch",
+        "e|idx|notifications.deliveries_batch",
+        "n|rel|notifications.deliveries_batch"
+      ],
+      "reads": [
+        "n|tbl|notifications.deliveries",
+        "n|sch|notifications",
+        "n|col|notifications.deliveries.batch"
       ]
     },
     {
@@ -3487,6 +4088,46 @@
       "statementTarget": [
         "index",
         "notifications",
+        "telegram_interactions",
+        "telegram_interactions_link"
+      ],
+      "writes": [
+        "s|idx|notifications.telegram_interactions_link",
+        "n|idx|notifications.telegram_interactions_link",
+        "e|idx|notifications.telegram_interactions_link",
+        "n|rel|notifications.telegram_interactions_link"
+      ],
+      "reads": [
+        "n|tbl|notifications.telegram_interactions",
+        "n|sch|notifications",
+        "n|col|notifications.telegram_interactions.link"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "telegram_interactions",
+        "telegram_interactions_app"
+      ],
+      "writes": [
+        "s|idx|notifications.telegram_interactions_app",
+        "n|idx|notifications.telegram_interactions_app",
+        "e|idx|notifications.telegram_interactions_app",
+        "n|rel|notifications.telegram_interactions_app"
+      ],
+      "reads": [
+        "n|tbl|notifications.telegram_interactions",
+        "n|sch|notifications",
+        "n|col|notifications.telegram_interactions.app"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
         "occurrences",
         "notification_once"
       ],
@@ -3523,6 +4164,66 @@
         "n|sch|notifications",
         "n|col|notifications.occurrences.item",
         "n|col|notifications.occurrences.at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "occurrences",
+        "occurrences_at"
+      ],
+      "writes": [
+        "s|idx|notifications.occurrences_at",
+        "n|idx|notifications.occurrences_at",
+        "e|idx|notifications.occurrences_at",
+        "n|rel|notifications.occurrences_at"
+      ],
+      "reads": [
+        "n|tbl|notifications.occurrences",
+        "n|sch|notifications",
+        "n|col|notifications.occurrences.at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "receipts",
+        "receipts_finished"
+      ],
+      "writes": [
+        "s|idx|notifications.receipts_finished",
+        "n|idx|notifications.receipts_finished",
+        "e|idx|notifications.receipts_finished",
+        "n|rel|notifications.receipts_finished"
+      ],
+      "reads": [
+        "n|tbl|notifications.receipts",
+        "n|sch|notifications",
+        "n|col|notifications.receipts.finished"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "receipts",
+        "receipts_channel"
+      ],
+      "writes": [
+        "s|idx|notifications.receipts_channel",
+        "n|idx|notifications.receipts_channel",
+        "e|idx|notifications.receipts_channel",
+        "n|rel|notifications.receipts_channel"
+      ],
+      "reads": [
+        "n|tbl|notifications.receipts",
+        "n|sch|notifications",
+        "n|col|notifications.receipts.channel"
       ]
     },
     {
@@ -3685,6 +4386,26 @@
       "statementType": "create_index",
       "statementTarget": [
         "index",
+        "ai",
+        "requests",
+        "requests_finished"
+      ],
+      "writes": [
+        "s|idx|ai.requests_finished",
+        "n|idx|ai.requests_finished",
+        "e|idx|ai.requests_finished",
+        "n|rel|ai.requests_finished"
+      ],
+      "reads": [
+        "n|tbl|ai.requests",
+        "n|sch|ai",
+        "n|col|ai.requests.finished"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
         "library",
         "instructions",
         "instruction_revision"
@@ -3725,6 +4446,26 @@
         "n|col|library.memories.owner",
         "n|col|library.memories.environment",
         "n|col|library.memories.app"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "library",
+        "memories",
+        "memories_reference"
+      ],
+      "writes": [
+        "s|idx|library.memories_reference",
+        "n|idx|library.memories_reference",
+        "e|idx|library.memories_reference",
+        "n|rel|library.memories_reference"
+      ],
+      "reads": [
+        "n|tbl|library.memories",
+        "n|sch|library",
+        "n|col|library.memories.reference"
       ]
     },
     {
@@ -3828,6 +4569,67 @@
         "n|tbl|agents.runs",
         "n|sch|agents",
         "n|col|agents.runs.parent"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "agents",
+        "runs",
+        "agent_runs_agent"
+      ],
+      "writes": [
+        "s|idx|agents.agent_runs_agent",
+        "n|idx|agents.agent_runs_agent",
+        "e|idx|agents.agent_runs_agent",
+        "n|rel|agents.agent_runs_agent"
+      ],
+      "reads": [
+        "n|tbl|agents.runs",
+        "n|sch|agents",
+        "n|col|agents.runs.agent",
+        "n|col|agents.runs.revision"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "agents",
+        "runs",
+        "agent_runs_state"
+      ],
+      "writes": [
+        "s|idx|agents.agent_runs_state",
+        "n|idx|agents.agent_runs_state",
+        "e|idx|agents.agent_runs_state",
+        "n|rel|agents.agent_runs_state"
+      ],
+      "reads": [
+        "n|tbl|agents.runs",
+        "n|sch|agents",
+        "n|col|agents.runs.state"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "agents",
+        "runs",
+        "agent_runs_receipt"
+      ],
+      "writes": [
+        "s|idx|agents.agent_runs_receipt",
+        "n|idx|agents.agent_runs_receipt",
+        "e|idx|agents.agent_runs_receipt",
+        "n|rel|agents.agent_runs_receipt"
+      ],
+      "reads": [
+        "n|tbl|agents.runs",
+        "n|sch|agents",
+        "n|col|agents.runs.receipt"
       ]
     },
     {
@@ -3941,6 +4743,26 @@
       "statementTarget": [
         "index",
         "telemetry",
+        "incidents",
+        "incidents_resolved"
+      ],
+      "writes": [
+        "s|idx|telemetry.incidents_resolved",
+        "n|idx|telemetry.incidents_resolved",
+        "e|idx|telemetry.incidents_resolved",
+        "n|rel|telemetry.incidents_resolved"
+      ],
+      "reads": [
+        "n|tbl|telemetry.incidents",
+        "n|sch|telemetry",
+        "n|col|telemetry.incidents.resolved"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "telemetry",
         "notes",
         "incident_notes"
       ],
@@ -3982,6 +4804,26 @@
       "statementTarget": [
         "index",
         "mcp",
+        "grants",
+        "grants_binding"
+      ],
+      "writes": [
+        "s|idx|mcp.grants_binding",
+        "n|idx|mcp.grants_binding",
+        "e|idx|mcp.grants_binding",
+        "n|rel|mcp.grants_binding"
+      ],
+      "reads": [
+        "n|tbl|mcp.grants",
+        "n|sch|mcp",
+        "n|col|mcp.grants.binding"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "mcp",
         "invocations",
         "mcp_activity_client"
       ],
@@ -3996,6 +4838,46 @@
         "n|sch|mcp",
         "n|col|mcp.invocations.client",
         "n|col|mcp.invocations.started"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "mcp",
+        "invocations",
+        "invocations_started"
+      ],
+      "writes": [
+        "s|idx|mcp.invocations_started",
+        "n|idx|mcp.invocations_started",
+        "e|idx|mcp.invocations_started",
+        "n|rel|mcp.invocations_started"
+      ],
+      "reads": [
+        "n|tbl|mcp.invocations",
+        "n|sch|mcp",
+        "n|col|mcp.invocations.started"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "mcp",
+        "invocations",
+        "invocations_binding"
+      ],
+      "writes": [
+        "s|idx|mcp.invocations_binding",
+        "n|idx|mcp.invocations_binding",
+        "e|idx|mcp.invocations_binding",
+        "n|rel|mcp.invocations_binding"
+      ],
+      "reads": [
+        "n|tbl|mcp.invocations",
+        "n|sch|mcp",
+        "n|col|mcp.invocations.binding"
       ]
     },
     {
@@ -4106,6 +4988,26 @@
       "statementTarget": [
         "index",
         "workflows",
+        "occurrences",
+        "occurrences_run"
+      ],
+      "writes": [
+        "s|idx|workflows.occurrences_run",
+        "n|idx|workflows.occurrences_run",
+        "e|idx|workflows.occurrences_run",
+        "n|rel|workflows.occurrences_run"
+      ],
+      "reads": [
+        "n|tbl|workflows.occurrences",
+        "n|sch|workflows",
+        "n|col|workflows.occurrences.run"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
         "schedules",
         "schedule_key"
       ],
@@ -4151,6 +5053,46 @@
       "statementTarget": [
         "index",
         "workflows",
+        "attempts",
+        "attempts_open_lease"
+      ],
+      "writes": [
+        "s|idx|workflows.attempts_open_lease",
+        "n|idx|workflows.attempts_open_lease",
+        "e|idx|workflows.attempts_open_lease",
+        "n|rel|workflows.attempts_open_lease"
+      ],
+      "reads": [
+        "n|tbl|workflows.attempts",
+        "n|sch|workflows",
+        "n|col|workflows.attempts.lease"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "attempts",
+        "attempts_open_machine"
+      ],
+      "writes": [
+        "s|idx|workflows.attempts_open_machine",
+        "n|idx|workflows.attempts_open_machine",
+        "e|idx|workflows.attempts_open_machine",
+        "n|rel|workflows.attempts_open_machine"
+      ],
+      "reads": [
+        "n|tbl|workflows.attempts",
+        "n|sch|workflows",
+        "n|col|workflows.attempts.machine"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
         "runs",
         "runs_ready"
       ],
@@ -4186,6 +5128,127 @@
         "n|sch|workflows",
         "n|col|workflows.runs.app",
         "n|col|workflows.runs.created"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "runs",
+        "runs_parent"
+      ],
+      "writes": [
+        "s|idx|workflows.runs_parent",
+        "n|idx|workflows.runs_parent",
+        "e|idx|workflows.runs_parent",
+        "n|rel|workflows.runs_parent"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|workflows.runs.parent"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "runs",
+        "runs_binding"
+      ],
+      "writes": [
+        "s|idx|workflows.runs_binding",
+        "n|idx|workflows.runs_binding",
+        "e|idx|workflows.runs_binding",
+        "n|rel|workflows.runs_binding"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|workflows.runs.binding"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "runs",
+        "runs_credential"
+      ],
+      "writes": [
+        "s|idx|workflows.runs_credential",
+        "n|idx|workflows.runs_credential",
+        "e|idx|workflows.runs_credential",
+        "n|rel|workflows.runs_credential"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|workflows.runs.credential"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "runs",
+        "runs_active"
+      ],
+      "writes": [
+        "s|idx|workflows.runs_active",
+        "n|idx|workflows.runs_active",
+        "e|idx|workflows.runs_active",
+        "n|rel|workflows.runs_active"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|workflows.runs.app",
+        "n|col|workflows.runs.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "runs",
+        "runs_finished"
+      ],
+      "writes": [
+        "s|idx|workflows.runs_finished",
+        "n|idx|workflows.runs_finished",
+        "e|idx|workflows.runs_finished",
+        "n|rel|workflows.runs_finished"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|workflows.runs.updated"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "tool_flows",
+        "tool_flows_credential"
+      ],
+      "writes": [
+        "s|idx|workflows.tool_flows_credential",
+        "n|idx|workflows.tool_flows_credential",
+        "e|idx|workflows.tool_flows_credential",
+        "n|rel|workflows.tool_flows_credential"
+      ],
+      "reads": [
+        "n|tbl|workflows.tool_flows",
+        "n|sch|workflows",
+        "n|col|workflows.tool_flows.credential"
       ]
     },
     {
@@ -4293,6 +5356,26 @@
         "n|sch|storage",
         "n|col|storage.blobs.location",
         "n|col|storage.blobs.key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "objects",
+        "objects_previous_id"
+      ],
+      "writes": [
+        "s|idx|storage.objects_previous_id",
+        "n|idx|storage.objects_previous_id",
+        "e|idx|storage.objects_previous_id",
+        "n|rel|storage.objects_previous_id"
+      ],
+      "reads": [
+        "n|tbl|storage.objects",
+        "n|sch|storage",
+        "n|col|storage.objects.previous_id"
       ]
     },
     {
@@ -4670,6 +5753,29 @@
       "statementTarget": [
         "table",
         "core",
+        "app_sessions"
+      ],
+      "writes": [
+        "s|fk|core.app_sessions.app_sessions_workspace_grant_workspace_grants_id_fkey",
+        "n|fk|core.app_sessions.app_sessions_workspace_grant_workspace_grants_id_fkey",
+        "e|fk|core.app_sessions.app_sessions_workspace_grant_workspace_grants_id_fkey",
+        "n|con|core.app_sessions.app_sessions_workspace_grant_workspace_grants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|core.app_sessions",
+        "n|sch|core",
+        "n|tbl|core.workspace_grants",
+        "n|sch|core",
+        "n|col|core.app_sessions.workspace_grant",
+        "n|col|core.workspace_grants.id",
+        "e|uniqueness|core.workspace_grants.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "core",
         "share_sessions"
       ],
       "writes": [
@@ -4881,6 +5987,52 @@
       "statementTarget": [
         "table",
         "events",
+        "automations"
+      ],
+      "writes": [
+        "s|fk|events.automations.automations_event_outbox_id_fkey",
+        "n|fk|events.automations.automations_event_outbox_id_fkey",
+        "e|fk|events.automations.automations_event_outbox_id_fkey",
+        "n|con|events.automations.automations_event_outbox_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|events.automations",
+        "n|sch|events",
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|events.automations.event",
+        "n|col|events.outbox.id",
+        "e|uniqueness|events.outbox.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "events",
+        "publications"
+      ],
+      "writes": [
+        "s|fk|events.publications.publications_event_outbox_id_fkey",
+        "n|fk|events.publications.publications_event_outbox_id_fkey",
+        "e|fk|events.publications.publications_event_outbox_id_fkey",
+        "n|con|events.publications.publications_event_outbox_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|events.publications",
+        "n|sch|events",
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|events.publications.event",
+        "n|col|events.outbox.id",
+        "e|uniqueness|events.outbox.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "events",
         "receipts"
       ],
       "writes": [
@@ -5022,6 +6174,29 @@
         "connections"
       ],
       "writes": [
+        "s|fk|integrations.connections.connections_oauth_client_api_clients_id_fkey",
+        "n|fk|integrations.connections.connections_oauth_client_api_clients_id_fkey",
+        "e|fk|integrations.connections.connections_oauth_client_api_clients_id_fkey",
+        "n|con|integrations.connections.connections_oauth_client_api_clients_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|tbl|integrations.api_clients",
+        "n|sch|integrations",
+        "n|col|integrations.connections.oauth_client",
+        "n|col|integrations.api_clients.id",
+        "e|uniqueness|integrations.api_clients.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "connections"
+      ],
+      "writes": [
         "s|fk|integrations.connections.connections_credential_credentials_id_fkey",
         "n|fk|integrations.connections.connections_credential_credentials_id_fkey",
         "e|fk|integrations.connections.connections_credential_credentials_id_fkey",
@@ -5111,6 +6286,29 @@
       "statementTarget": [
         "table",
         "integrations",
+        "setups"
+      ],
+      "writes": [
+        "s|fk|integrations.setups.setups_app_installations_id_fkey",
+        "n|fk|integrations.setups.setups_app_installations_id_fkey",
+        "e|fk|integrations.setups.setups_app_installations_id_fkey",
+        "n|con|integrations.setups.setups_app_installations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.setups",
+        "n|sch|integrations",
+        "n|tbl|core.installations",
+        "n|sch|core",
+        "n|col|integrations.setups.app",
+        "n|col|core.installations.id",
+        "e|uniqueness|core.installations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
         "syncs"
       ],
       "writes": [
@@ -5127,6 +6325,75 @@
         "n|col|integrations.syncs.binding",
         "n|col|integrations.bindings.id",
         "e|uniqueness|integrations.bindings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "syncs"
+      ],
+      "writes": [
+        "s|fk|integrations.syncs.syncs_input_credentials_id_fkey",
+        "n|fk|integrations.syncs.syncs_input_credentials_id_fkey",
+        "e|fk|integrations.syncs.syncs_input_credentials_id_fkey",
+        "n|con|integrations.syncs.syncs_input_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|integrations.syncs.input",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "syncs"
+      ],
+      "writes": [
+        "s|fk|integrations.syncs.syncs_cursor_credentials_id_fkey",
+        "n|fk|integrations.syncs.syncs_cursor_credentials_id_fkey",
+        "e|fk|integrations.syncs.syncs_cursor_credentials_id_fkey",
+        "n|con|integrations.syncs.syncs_cursor_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|integrations.syncs.cursor",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "syncs"
+      ],
+      "writes": [
+        "s|fk|integrations.syncs.syncs_result_credentials_id_fkey",
+        "n|fk|integrations.syncs.syncs_result_credentials_id_fkey",
+        "e|fk|integrations.syncs.syncs_result_credentials_id_fkey",
+        "n|con|integrations.syncs.syncs_result_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|integrations.syncs.result",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
       ]
     },
     {
@@ -5295,6 +6562,98 @@
       "statementTarget": [
         "table",
         "notifications",
+        "challenges"
+      ],
+      "writes": [
+        "s|fk|notifications.challenges.challenges_invitation_invitations_id_fkey",
+        "n|fk|notifications.challenges.challenges_invitation_invitations_id_fkey",
+        "e|fk|notifications.challenges.challenges_invitation_invitations_id_fkey",
+        "n|con|notifications.challenges.challenges_invitation_invitations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.challenges",
+        "n|sch|notifications",
+        "n|tbl|core.invitations",
+        "n|sch|core",
+        "n|col|notifications.challenges.invitation",
+        "n|col|core.invitations.id",
+        "e|uniqueness|core.invitations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "challenges"
+      ],
+      "writes": [
+        "s|fk|notifications.challenges.challenges_destination_credentials_id_fkey",
+        "n|fk|notifications.challenges.challenges_destination_credentials_id_fkey",
+        "e|fk|notifications.challenges.challenges_destination_credentials_id_fkey",
+        "n|con|notifications.challenges.challenges_destination_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.challenges",
+        "n|sch|notifications",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|notifications.challenges.destination",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "channels"
+      ],
+      "writes": [
+        "s|fk|notifications.channels.channels_credential_credentials_id_fkey",
+        "n|fk|notifications.channels.channels_credential_credentials_id_fkey",
+        "e|fk|notifications.channels.channels_credential_credentials_id_fkey",
+        "n|con|notifications.channels.channels_credential_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.channels",
+        "n|sch|notifications",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|notifications.channels.credential",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "channels"
+      ],
+      "writes": [
+        "s|fk|notifications.channels.channels_link_telegram_links_id_fkey",
+        "n|fk|notifications.channels.channels_link_telegram_links_id_fkey",
+        "e|fk|notifications.channels.channels_link_telegram_links_id_fkey",
+        "n|con|notifications.channels.channels_link_telegram_links_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.channels",
+        "n|sch|notifications",
+        "n|tbl|notifications.telegram_links",
+        "n|sch|notifications",
+        "n|col|notifications.channels.link",
+        "n|col|notifications.telegram_links.id",
+        "e|uniqueness|notifications.telegram_links.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
         "deliveries"
       ],
       "writes": [
@@ -5341,6 +6700,29 @@
       "statementTarget": [
         "table",
         "notifications",
+        "deliveries"
+      ],
+      "writes": [
+        "s|fk|notifications.deliveries.deliveries_batch_receipts_batch_fkey",
+        "n|fk|notifications.deliveries.deliveries_batch_receipts_batch_fkey",
+        "e|fk|notifications.deliveries.deliveries_batch_receipts_batch_fkey",
+        "n|con|notifications.deliveries.deliveries_batch_receipts_batch_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.deliveries",
+        "n|sch|notifications",
+        "n|tbl|notifications.receipts",
+        "n|sch|notifications",
+        "n|col|notifications.deliveries.batch",
+        "n|col|notifications.receipts.batch",
+        "e|uniqueness|notifications.receipts.batch"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
         "telegram_interactions"
       ],
       "writes": [
@@ -5364,6 +6746,29 @@
       "statementTarget": [
         "table",
         "notifications",
+        "telegram_interactions"
+      ],
+      "writes": [
+        "s|fk|notifications.telegram_interactions.telegram_interactions_app_installations_id_fkey",
+        "n|fk|notifications.telegram_interactions.telegram_interactions_app_installations_id_fkey",
+        "e|fk|notifications.telegram_interactions.telegram_interactions_app_installations_id_fkey",
+        "n|con|notifications.telegram_interactions.telegram_interactions_app_installations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.telegram_interactions",
+        "n|sch|notifications",
+        "n|tbl|core.installations",
+        "n|sch|core",
+        "n|col|notifications.telegram_interactions.app",
+        "n|col|core.installations.id",
+        "e|uniqueness|core.installations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
         "occurrences"
       ],
       "writes": [
@@ -5380,6 +6785,75 @@
         "n|col|notifications.occurrences.item",
         "n|col|notifications.inbox.id",
         "e|uniqueness|notifications.inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "receipts"
+      ],
+      "writes": [
+        "s|fk|notifications.receipts.receipts_channel_channels_id_fkey",
+        "n|fk|notifications.receipts.receipts_channel_channels_id_fkey",
+        "e|fk|notifications.receipts.receipts_channel_channels_id_fkey",
+        "n|con|notifications.receipts.receipts_channel_channels_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.receipts",
+        "n|sch|notifications",
+        "n|tbl|notifications.channels",
+        "n|sch|notifications",
+        "n|col|notifications.receipts.channel",
+        "n|col|notifications.channels.id",
+        "e|uniqueness|notifications.channels.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "ai",
+        "connections"
+      ],
+      "writes": [
+        "s|fk|ai.connections.connections_id_credentials_id_fkey",
+        "n|fk|ai.connections.connections_id_credentials_id_fkey",
+        "e|fk|ai.connections.connections_id_credentials_id_fkey",
+        "n|con|ai.connections.connections_id_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|ai.connections",
+        "n|sch|ai",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|ai.connections.id",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "library",
+        "memories"
+      ],
+      "writes": [
+        "s|fk|library.memories.memories_reference_credentials_id_fkey",
+        "n|fk|library.memories.memories_reference_credentials_id_fkey",
+        "e|fk|library.memories.memories_reference_credentials_id_fkey",
+        "n|con|library.memories.memories_reference_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|library.memories",
+        "n|sch|library",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|library.memories.reference",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
       ]
     },
     {
@@ -5410,6 +6884,125 @@
       "statementTarget": [
         "table",
         "agents",
+        "pending_events"
+      ],
+      "writes": [
+        "s|fk|agents.pending_events.pending_events_agent_revision_definitions_id_revision_fkey",
+        "n|fk|agents.pending_events.pending_events_agent_revision_definitions_id_revision_fkey",
+        "e|fk|agents.pending_events.pending_events_agent_revision_definitions_id_revision_fkey",
+        "n|con|agents.pending_events.pending_events_agent_revision_definitions_id_revision_fkey"
+      ],
+      "reads": [
+        "n|tbl|agents.pending_events",
+        "n|sch|agents",
+        "n|tbl|agents.definitions",
+        "n|sch|agents",
+        "n|col|agents.pending_events.agent",
+        "n|col|agents.pending_events.revision",
+        "n|col|agents.definitions.id",
+        "n|col|agents.definitions.revision",
+        "e|uniqueness|agents.definitions.id.revision"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "agents",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|agents.runs.runs_parent_runs_id_fkey",
+        "n|fk|agents.runs.runs_parent_runs_id_fkey",
+        "e|fk|agents.runs.runs_parent_runs_id_fkey",
+        "n|con|agents.runs.runs_parent_runs_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|agents.runs",
+        "n|sch|agents",
+        "n|tbl|agents.runs",
+        "n|sch|agents",
+        "n|col|agents.runs.parent",
+        "n|col|agents.runs.id",
+        "e|uniqueness|agents.runs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "agents",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|agents.runs.runs_state_credentials_id_fkey",
+        "n|fk|agents.runs.runs_state_credentials_id_fkey",
+        "e|fk|agents.runs.runs_state_credentials_id_fkey",
+        "n|con|agents.runs.runs_state_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|agents.runs",
+        "n|sch|agents",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|agents.runs.state",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "agents",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|agents.runs.runs_receipt_executions_id_fkey",
+        "n|fk|agents.runs.runs_receipt_executions_id_fkey",
+        "e|fk|agents.runs.runs_receipt_executions_id_fkey",
+        "n|con|agents.runs.runs_receipt_executions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|agents.runs",
+        "n|sch|agents",
+        "n|tbl|integrations.executions",
+        "n|sch|integrations",
+        "n|col|agents.runs.receipt",
+        "n|col|integrations.executions.id",
+        "e|uniqueness|integrations.executions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "agents",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|agents.runs.runs_agent_revision_definitions_id_revision_fkey",
+        "n|fk|agents.runs.runs_agent_revision_definitions_id_revision_fkey",
+        "e|fk|agents.runs.runs_agent_revision_definitions_id_revision_fkey",
+        "n|con|agents.runs.runs_agent_revision_definitions_id_revision_fkey"
+      ],
+      "reads": [
+        "n|tbl|agents.runs",
+        "n|sch|agents",
+        "n|tbl|agents.definitions",
+        "n|sch|agents",
+        "n|col|agents.runs.agent",
+        "n|col|agents.runs.revision",
+        "n|col|agents.definitions.id",
+        "n|col|agents.definitions.revision",
+        "e|uniqueness|agents.definitions.id.revision"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "agents",
         "steps"
       ],
       "writes": [
@@ -5426,6 +7019,29 @@
         "n|col|agents.steps.run",
         "n|col|agents.runs.id",
         "e|uniqueness|agents.runs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "recovery",
+        "checks"
+      ],
+      "writes": [
+        "s|fk|recovery.checks.checks_point_points_id_fkey",
+        "n|fk|recovery.checks.checks_point_points_id_fkey",
+        "e|fk|recovery.checks.checks_point_points_id_fkey",
+        "n|con|recovery.checks.checks_point_points_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|recovery.checks",
+        "n|sch|recovery",
+        "n|tbl|recovery.points",
+        "n|sch|recovery",
+        "n|col|recovery.checks.point",
+        "n|col|recovery.points.id",
+        "e|uniqueness|recovery.points.id"
       ]
     },
     {
@@ -5479,6 +7095,29 @@
       "statementTarget": [
         "table",
         "mcp",
+        "grants"
+      ],
+      "writes": [
+        "s|fk|mcp.grants.grants_binding_bindings_id_fkey",
+        "n|fk|mcp.grants.grants_binding_bindings_id_fkey",
+        "e|fk|mcp.grants.grants_binding_bindings_id_fkey",
+        "n|con|mcp.grants.grants_binding_bindings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|mcp.grants",
+        "n|sch|mcp",
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|mcp.grants.binding",
+        "n|col|integrations.bindings.id",
+        "e|uniqueness|integrations.bindings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "mcp",
         "invocations"
       ],
       "writes": [
@@ -5495,6 +7134,29 @@
         "n|col|mcp.invocations.client",
         "n|col|mcp.clients.id",
         "e|uniqueness|mcp.clients.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "mcp",
+        "invocations"
+      ],
+      "writes": [
+        "s|fk|mcp.invocations.invocations_binding_bindings_id_fkey",
+        "n|fk|mcp.invocations.invocations_binding_bindings_id_fkey",
+        "e|fk|mcp.invocations.invocations_binding_bindings_id_fkey",
+        "n|con|mcp.invocations.invocations_binding_bindings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|mcp.invocations",
+        "n|sch|mcp",
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|mcp.invocations.binding",
+        "n|col|integrations.bindings.id",
+        "e|uniqueness|integrations.bindings.id"
       ]
     },
     {
@@ -5594,6 +7256,29 @@
       "statementTarget": [
         "table",
         "workflows",
+        "occurrences"
+      ],
+      "writes": [
+        "s|fk|workflows.occurrences.occurrences_run_runs_id_fkey",
+        "n|fk|workflows.occurrences.occurrences_run_runs_id_fkey",
+        "e|fk|workflows.occurrences.occurrences_run_runs_id_fkey",
+        "n|con|workflows.occurrences.occurrences_run_runs_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.occurrences",
+        "n|sch|workflows",
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|workflows.occurrences.run",
+        "n|col|workflows.runs.id",
+        "e|uniqueness|workflows.runs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "workflows",
         "approvals"
       ],
       "writes": [
@@ -5663,6 +7348,29 @@
       "statementTarget": [
         "table",
         "workflows",
+        "worker_policies"
+      ],
+      "writes": [
+        "s|fk|workflows.worker_policies.worker_policies_app_installations_id_fkey",
+        "n|fk|workflows.worker_policies.worker_policies_app_installations_id_fkey",
+        "e|fk|workflows.worker_policies.worker_policies_app_installations_id_fkey",
+        "n|con|workflows.worker_policies.worker_policies_app_installations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.worker_policies",
+        "n|sch|workflows",
+        "n|tbl|core.installations",
+        "n|sch|core",
+        "n|col|workflows.worker_policies.app",
+        "n|col|core.installations.id",
+        "e|uniqueness|core.installations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "workflows",
         "reports"
       ],
       "writes": [
@@ -5677,6 +7385,98 @@
         "n|tbl|workflows.runs",
         "n|sch|workflows",
         "n|col|workflows.reports.run",
+        "n|col|workflows.runs.id",
+        "e|uniqueness|workflows.runs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|workflows.runs.runs_grant_invitations_id_fkey",
+        "n|fk|workflows.runs.runs_grant_invitations_id_fkey",
+        "e|fk|workflows.runs.runs_grant_invitations_id_fkey",
+        "n|con|workflows.runs.runs_grant_invitations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|tbl|core.invitations",
+        "n|sch|core",
+        "n|col|workflows.runs.grant",
+        "n|col|core.invitations.id",
+        "e|uniqueness|core.invitations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|workflows.runs.runs_binding_bindings_id_fkey",
+        "n|fk|workflows.runs.runs_binding_bindings_id_fkey",
+        "e|fk|workflows.runs.runs_binding_bindings_id_fkey",
+        "n|con|workflows.runs.runs_binding_bindings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|workflows.runs.binding",
+        "n|col|integrations.bindings.id",
+        "e|uniqueness|integrations.bindings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|workflows.runs.runs_credential_credentials_id_fkey",
+        "n|fk|workflows.runs.runs_credential_credentials_id_fkey",
+        "e|fk|workflows.runs.runs_credential_credentials_id_fkey",
+        "n|con|workflows.runs.runs_credential_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|workflows.runs.credential",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "runs"
+      ],
+      "writes": [
+        "s|fk|workflows.runs.runs_parent_runs_id_fkey",
+        "n|fk|workflows.runs.runs_parent_runs_id_fkey",
+        "e|fk|workflows.runs.runs_parent_runs_id_fkey",
+        "n|con|workflows.runs.runs_parent_runs_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|workflows.runs.parent",
         "n|col|workflows.runs.id",
         "e|uniqueness|workflows.runs.id"
       ]
@@ -5702,6 +7502,29 @@
         "n|col|workflows.steps.run",
         "n|col|workflows.runs.id",
         "e|uniqueness|workflows.runs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "tool_flows"
+      ],
+      "writes": [
+        "s|fk|workflows.tool_flows.tool_flows_credential_credentials_id_fkey",
+        "n|fk|workflows.tool_flows.tool_flows_credential_credentials_id_fkey",
+        "e|fk|workflows.tool_flows.tool_flows_credential_credentials_id_fkey",
+        "n|con|workflows.tool_flows.tool_flows_credential_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.tool_flows",
+        "n|sch|workflows",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|workflows.tool_flows.credential",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
       ]
     },
     {
@@ -5824,6 +7647,29 @@
       "statementTarget": [
         "table",
         "storage",
+        "processing_jobs"
+      ],
+      "writes": [
+        "s|fk|storage.processing_jobs.processing_jobs_object_id_objects_id_fkey",
+        "n|fk|storage.processing_jobs.processing_jobs_object_id_objects_id_fkey",
+        "e|fk|storage.processing_jobs.processing_jobs_object_id_objects_id_fkey",
+        "n|con|storage.processing_jobs.processing_jobs_object_id_objects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|storage.processing_jobs",
+        "n|sch|storage",
+        "n|tbl|storage.objects",
+        "n|sch|storage",
+        "n|col|storage.processing_jobs.object_id",
+        "n|col|storage.objects.id",
+        "e|uniqueness|storage.objects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "storage",
         "upload_parts"
       ],
       "writes": [
@@ -5907,6 +7753,12 @@
     {
       "schema": "core",
       "name": "idempotency",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "core",
+      "name": "retention_runs",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -6694,11 +8546,76 @@
       "schema": "core",
       "table": "idempotency",
       "name": "created_at",
-      "type": "timestamp with time zone",
+      "type": "bigint",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "now()",
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "retention_runs",
+      "name": "target",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "retention_runs",
+      "name": "ran_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "retention_runs",
+      "name": "deleted",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "retention_runs",
+      "name": "complete",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "retention_runs",
+      "name": "failure",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -10736,7 +12653,7 @@
     {
       "schema": "integrations",
       "table": "authorizations",
-      "name": "session",
+      "name": "verifier",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -11516,7 +13433,7 @@
     {
       "schema": "integrations",
       "table": "executions",
-      "name": "approvedBy",
+      "name": "approved_by",
       "type": "uuid",
       "typeSchema": null,
       "notNull": false,
@@ -11879,6 +13796,19 @@
     },
     {
       "schema": "integrations",
+      "table": "syncs",
+      "name": "failures",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
       "table": "targets",
       "name": "connection",
       "type": "uuid",
@@ -11932,7 +13862,7 @@
     {
       "schema": "integrations",
       "table": "targets",
-      "name": "appAuthorized",
+      "name": "app_authorized",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -12663,7 +14593,7 @@
       "name": "destination",
       "type": "uuid",
       "typeSchema": null,
-      "notNull": true,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -12816,10 +14746,23 @@
     {
       "schema": "notifications",
       "table": "channels",
-      "name": "destination",
+      "name": "credential",
       "type": "uuid",
       "typeSchema": null,
-      "notNull": true,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "channels",
+      "name": "link",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -14883,7 +16826,7 @@
     {
       "schema": "agents",
       "table": "definitions",
-      "name": "eventAfter",
+      "name": "event_after",
       "type": "bigint",
       "typeSchema": null,
       "notNull": false,
@@ -14896,7 +16839,7 @@
     {
       "schema": "agents",
       "table": "definitions",
-      "name": "lastEvent",
+      "name": "last_event",
       "type": "uuid",
       "typeSchema": null,
       "notNull": false,
@@ -16001,7 +17944,7 @@
     {
       "schema": "mcp",
       "table": "clients",
-      "name": "clientId",
+      "name": "client_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -16066,6 +18009,19 @@
     {
       "schema": "mcp",
       "table": "clients",
+      "name": "code_spent",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
       "name": "digest",
       "type": "text",
       "typeSchema": null,
@@ -16079,7 +18035,7 @@
     {
       "schema": "mcp",
       "table": "clients",
-      "name": "accessExpires",
+      "name": "access_expires",
       "type": "bigint",
       "typeSchema": null,
       "notNull": false,
@@ -16092,7 +18048,7 @@
     {
       "schema": "mcp",
       "table": "clients",
-      "name": "lastUsed",
+      "name": "last_used",
       "type": "bigint",
       "typeSchema": null,
       "notNull": false,
@@ -16443,7 +18399,7 @@
     {
       "schema": "mcp",
       "table": "requests",
-      "name": "clientId",
+      "name": "client_id",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -17613,7 +19569,20 @@
     {
       "schema": "workflows",
       "table": "runs",
-      "name": "bindingRevision",
+      "name": "credential",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "binding_revision",
       "type": "bigint",
       "typeSchema": null,
       "notNull": false,
@@ -18081,7 +20050,7 @@
     {
       "schema": "workflows",
       "table": "tool_flows",
-      "name": "onFailure",
+      "name": "on_failure",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -18120,7 +20089,7 @@
     {
       "schema": "workflows",
       "table": "tool_flows",
-      "name": "nextAt",
+      "name": "next_at",
       "type": "bigint",
       "typeSchema": null,
       "notNull": false,
@@ -19603,7 +21572,7 @@
       "schema": "storage",
       "table": "uploads",
       "name": "part_size",
-      "type": "integer",
+      "type": "bigint",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -19666,6 +21635,26 @@
     },
     {
       "schema": "core",
+      "table": "idempotency",
+      "name": "idempotency_created",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
       "table": "workload_attempts",
       "name": "workload_recent",
       "nameExplicit": true,
@@ -19707,6 +21696,26 @@
       ],
       "isUnique": false,
       "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "workload_running",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "heartbeat",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"status\" = 'running'",
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -19800,6 +21809,26 @@
         },
         {
           "value": "expires",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
+      "table": "workspace_grants",
+      "name": "workspace_grants_installation",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "installation",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -19915,6 +21944,26 @@
     },
     {
       "schema": "core",
+      "table": "authorization_codes",
+      "name": "authorization_codes_family",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "family",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
       "table": "app_sessions",
       "name": "session_family",
       "nameExplicit": true,
@@ -19935,12 +21984,52 @@
     },
     {
       "schema": "core",
+      "table": "app_sessions",
+      "name": "app_sessions_workspace_grant",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "workspace_grant",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
       "table": "share_sessions",
       "name": "share_sessions_expiry",
       "nameExplicit": true,
       "columns": [
         {
           "value": "expires_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
+      "table": "share_sessions",
+      "name": "share_sessions_share_id",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "share_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -20035,6 +22124,26 @@
       "entityType": "indexes"
     },
     {
+      "schema": "core",
+      "table": "installation_history",
+      "name": "installation_history_at",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
       "schema": "search",
       "table": "documents",
       "name": "search_scope",
@@ -20106,6 +22215,60 @@
       "where": null,
       "with": "",
       "method": "gin",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
+      "table": "embeddings",
+      "name": "embeddings_app_kind_id",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "kind",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "events",
+      "table": "audit",
+      "name": "audit_at",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
       "entityType": "indexes"
     },
     {
@@ -20184,6 +22347,26 @@
         },
         {
           "value": "due",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "automation_event",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "event",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -20347,6 +22530,46 @@
     },
     {
       "schema": "integrations",
+      "table": "api_clients",
+      "name": "api_clients_credential",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "credential",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
+      "table": "authorizations",
+      "name": "authorizations_reconnect",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "reconnect",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
       "table": "bindings",
       "name": "binding_slot",
       "nameExplicit": true,
@@ -20388,6 +22611,26 @@
     },
     {
       "schema": "integrations",
+      "table": "bindings",
+      "name": "bindings_connection",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "connection",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
       "table": "connections",
       "name": "account_subject",
       "nameExplicit": true,
@@ -20415,6 +22658,46 @@
         },
         {
           "value": "subject",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
+      "table": "connections",
+      "name": "connections_credential",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "credential",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
+      "table": "connections",
+      "name": "connections_oauth_client",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "oauth_client",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -20517,6 +22800,66 @@
     },
     {
       "schema": "integrations",
+      "table": "executions",
+      "name": "executions_binding",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "binding",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
+      "table": "executions",
+      "name": "executions_finished",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "updated",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"state\" NOT IN ('pending', 'approved', 'running')",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
+      "table": "setups",
+      "name": "setups_app",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
       "table": "syncs",
       "name": "sync_due",
       "nameExplicit": true,
@@ -20571,6 +22914,66 @@
         }
       ],
       "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
+      "table": "syncs",
+      "name": "syncs_input",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "input",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
+      "table": "syncs",
+      "name": "syncs_cursor",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "cursor",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "integrations",
+      "table": "syncs",
+      "name": "syncs_result",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "result",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
       "where": null,
       "with": "",
       "method": "btree",
@@ -20686,6 +23089,26 @@
     },
     {
       "schema": "webhooks",
+      "table": "deliveries",
+      "name": "deliveries_finished",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "created",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"state\" IN ('accepted', 'failed', 'unknown')",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "webhooks",
       "table": "endpoints",
       "name": "hook_owner",
       "nameExplicit": true,
@@ -20739,6 +23162,26 @@
         },
         {
           "value": "enabled",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "webhooks",
+      "table": "endpoints",
+      "name": "endpoints_credential",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "credential",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -20813,6 +23256,46 @@
       "entityType": "indexes"
     },
     {
+      "schema": "webhooks",
+      "table": "receipts",
+      "name": "receipts_connection",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "connection",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "webhooks",
+      "table": "receipts",
+      "name": "receipts_received",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "received",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
       "schema": "notifications",
       "table": "channels",
       "name": "channel_owner",
@@ -20868,6 +23351,46 @@
     },
     {
       "schema": "notifications",
+      "table": "channels",
+      "name": "channels_credential",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "credential",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
+      "table": "channels",
+      "name": "channels_link",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "link",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
       "table": "deliveries",
       "name": "delivery_destination",
       "nameExplicit": true,
@@ -20908,6 +23431,46 @@
         },
         {
           "value": "due",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
+      "table": "deliveries",
+      "name": "deliveries_channel",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "channel",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
+      "table": "deliveries",
+      "name": "deliveries_batch",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "batch",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -21017,6 +23580,46 @@
     },
     {
       "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "telegram_interactions_link",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "link",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "telegram_interactions_app",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
       "table": "occurrences",
       "name": "notification_once",
       "nameExplicit": true,
@@ -21064,6 +23667,66 @@
         },
         {
           "value": "at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
+      "table": "occurrences",
+      "name": "occurrences_at",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
+      "table": "receipts",
+      "name": "receipts_finished",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "finished",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
+      "table": "receipts",
+      "name": "receipts_channel",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "channel",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -21329,6 +23992,26 @@
       "entityType": "indexes"
     },
     {
+      "schema": "ai",
+      "table": "requests",
+      "name": "requests_finished",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "finished",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
       "schema": "library",
       "table": "instructions",
       "name": "instruction_revision",
@@ -21398,6 +24081,26 @@
         },
         {
           "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "library",
+      "table": "memories",
+      "name": "memories_reference",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "reference",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -21519,6 +24222,73 @@
       "columns": [
         {
           "value": "parent",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "agents",
+      "table": "runs",
+      "name": "agent_runs_agent",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "agent",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "revision",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "agents",
+      "table": "runs",
+      "name": "agent_runs_state",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "agents",
+      "table": "runs",
+      "name": "agent_runs_receipt",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "receipt",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -21675,6 +24445,26 @@
     },
     {
       "schema": "telemetry",
+      "table": "incidents",
+      "name": "incidents_resolved",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "resolved",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "telemetry",
       "table": "notes",
       "name": "incident_notes",
       "nameExplicit": true,
@@ -21722,6 +24512,26 @@
     },
     {
       "schema": "mcp",
+      "table": "grants",
+      "name": "grants_binding",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "binding",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "mcp",
       "table": "invocations",
       "name": "mcp_activity_client",
       "nameExplicit": true,
@@ -21735,6 +24545,46 @@
         },
         {
           "value": "started",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "mcp",
+      "table": "invocations",
+      "name": "invocations_started",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "started",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "mcp",
+      "table": "invocations",
+      "name": "invocations_binding",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "binding",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -21870,6 +24720,26 @@
     },
     {
       "schema": "workflows",
+      "table": "occurrences",
+      "name": "occurrences_run",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "run",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
       "table": "schedules",
       "name": "schedule_key",
       "nameExplicit": true,
@@ -21945,6 +24815,46 @@
     },
     {
       "schema": "workflows",
+      "table": "attempts",
+      "name": "attempts_open_lease",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "lease",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"finished\" IS NULL",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
+      "table": "attempts",
+      "name": "attempts_open_machine",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "machine",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"finished\" IS NULL",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
       "table": "runs",
       "name": "runs_ready",
       "nameExplicit": true,
@@ -21985,6 +24895,133 @@
         },
         {
           "value": "created",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_parent",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "parent",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_binding",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "binding",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_credential",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "credential",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_active",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "status",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"status\" NOT IN ('completed', 'failed', 'cancelled', 'timed_out')",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_finished",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "updated",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"status\" IN ('completed', 'failed', 'cancelled', 'timed_out')",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "tool_flows_credential",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "credential",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -22141,6 +25178,26 @@
         }
       ],
       "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "storage",
+      "table": "objects",
+      "name": "objects_previous_id",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "previous_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
       "where": null,
       "with": "",
       "method": "btree",
@@ -22344,7 +25401,7 @@
         }
       ],
       "isUnique": true,
-      "where": null,
+      "where": "\"state\" in ('pending', 'completed')",
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -22554,6 +25611,23 @@
     },
     {
       "schema": "core",
+      "table": "app_sessions",
+      "name": "app_sessions_workspace_grant_workspace_grants_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "workspace_grant"
+      ],
+      "schemaTo": "core",
+      "tableTo": "workspace_grants",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "core",
       "table": "share_sessions",
       "name": "share_sessions_share_id_shares_id_fkey",
       "nameExplicit": false,
@@ -22711,6 +25785,40 @@
     },
     {
       "schema": "events",
+      "table": "automations",
+      "name": "automations_event_outbox_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event"
+      ],
+      "schemaTo": "events",
+      "tableTo": "outbox",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "events",
+      "table": "publications",
+      "name": "publications_event_outbox_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event"
+      ],
+      "schemaTo": "events",
+      "tableTo": "outbox",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "events",
       "table": "receipts",
       "name": "receipts_event_outbox_id_fkey",
       "nameExplicit": false,
@@ -22814,6 +25922,23 @@
     {
       "schema": "integrations",
       "table": "connections",
+      "name": "connections_oauth_client_api_clients_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "oauth_client"
+      ],
+      "schemaTo": "integrations",
+      "tableTo": "api_clients",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "integrations",
+      "table": "connections",
       "name": "connections_credential_credentials_id_fkey",
       "nameExplicit": false,
       "columns": [
@@ -22881,6 +26006,23 @@
     },
     {
       "schema": "integrations",
+      "table": "setups",
+      "name": "setups_app_installations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "app"
+      ],
+      "schemaTo": "core",
+      "tableTo": "installations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "integrations",
       "table": "syncs",
       "name": "syncs_binding_bindings_id_fkey",
       "nameExplicit": false,
@@ -22889,6 +26031,57 @@
       ],
       "schemaTo": "integrations",
       "tableTo": "bindings",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "integrations",
+      "table": "syncs",
+      "name": "syncs_input_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "input"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "integrations",
+      "table": "syncs",
+      "name": "syncs_cursor_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "cursor"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "integrations",
+      "table": "syncs",
+      "name": "syncs_result_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "result"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
       "columnsTo": [
         "id"
       ],
@@ -22927,7 +26120,7 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -22944,7 +26137,7 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -22995,7 +26188,7 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -23017,6 +26210,74 @@
     },
     {
       "schema": "notifications",
+      "table": "challenges",
+      "name": "challenges_invitation_invitations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "invitation"
+      ],
+      "schemaTo": "core",
+      "tableTo": "invitations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "notifications",
+      "table": "challenges",
+      "name": "challenges_destination_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "destination"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "notifications",
+      "table": "channels",
+      "name": "channels_credential_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "credential"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "notifications",
+      "table": "channels",
+      "name": "channels_link_telegram_links_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "link"
+      ],
+      "schemaTo": "notifications",
+      "tableTo": "telegram_links",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "notifications",
       "table": "deliveries",
       "name": "deliveries_occurrence_occurrences_id_fkey",
       "nameExplicit": false,
@@ -23029,7 +26290,7 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -23046,7 +26307,24 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "notifications",
+      "table": "deliveries",
+      "name": "deliveries_batch_receipts_batch_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "batch"
+      ],
+      "schemaTo": "notifications",
+      "tableTo": "receipts",
+      "columnsTo": [
+        "batch"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
       "entityType": "fks"
     },
     {
@@ -23068,6 +26346,23 @@
     },
     {
       "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "telegram_interactions_app_installations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "app"
+      ],
+      "schemaTo": "core",
+      "tableTo": "installations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "notifications",
       "table": "occurrences",
       "name": "occurrences_item_inbox_id_fkey",
       "nameExplicit": false,
@@ -23076,6 +26371,57 @@
       ],
       "schemaTo": "notifications",
       "tableTo": "inbox",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "notifications",
+      "table": "receipts",
+      "name": "receipts_channel_channels_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "channel"
+      ],
+      "schemaTo": "notifications",
+      "tableTo": "channels",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "ai",
+      "table": "connections",
+      "name": "connections_id_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "id"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "library",
+      "table": "memories",
+      "name": "memories_reference_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "reference"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
       "columnsTo": [
         "id"
       ],
@@ -23102,6 +26448,95 @@
     },
     {
       "schema": "agents",
+      "table": "pending_events",
+      "name": "pending_events_agent_revision_definitions_id_revision_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "agent",
+        "revision"
+      ],
+      "schemaTo": "agents",
+      "tableTo": "definitions",
+      "columnsTo": [
+        "id",
+        "revision"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "agents",
+      "table": "runs",
+      "name": "runs_parent_runs_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "parent"
+      ],
+      "schemaTo": "agents",
+      "tableTo": "runs",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "agents",
+      "table": "runs",
+      "name": "runs_state_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "state"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "agents",
+      "table": "runs",
+      "name": "runs_receipt_executions_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "receipt"
+      ],
+      "schemaTo": "integrations",
+      "tableTo": "executions",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "agents",
+      "table": "runs",
+      "name": "runs_agent_revision_definitions_id_revision_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "agent",
+        "revision"
+      ],
+      "schemaTo": "agents",
+      "tableTo": "definitions",
+      "columnsTo": [
+        "id",
+        "revision"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "agents",
       "table": "steps",
       "name": "steps_run_runs_id_fkey",
       "nameExplicit": false,
@@ -23114,7 +26549,24 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "recovery",
+      "table": "checks",
+      "name": "checks_point_points_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "point"
+      ],
+      "schemaTo": "recovery",
+      "tableTo": "points",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
       "entityType": "fks"
     },
     {
@@ -23148,7 +26600,24 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "mcp",
+      "table": "grants",
+      "name": "grants_binding_bindings_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "binding"
+      ],
+      "schemaTo": "integrations",
+      "tableTo": "bindings",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -23165,7 +26634,24 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "mcp",
+      "table": "invocations",
+      "name": "invocations_binding_bindings_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "binding"
+      ],
+      "schemaTo": "integrations",
+      "tableTo": "bindings",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
       "entityType": "fks"
     },
     {
@@ -23182,7 +26668,7 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -23199,7 +26685,7 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -23234,6 +26720,23 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "workflows",
+      "table": "occurrences",
+      "name": "occurrences_run_runs_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "run"
+      ],
+      "schemaTo": "workflows",
+      "tableTo": "runs",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -23289,6 +26792,23 @@
     },
     {
       "schema": "workflows",
+      "table": "worker_policies",
+      "name": "worker_policies_app_installations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "app"
+      ],
+      "schemaTo": "core",
+      "tableTo": "installations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "workflows",
       "table": "reports",
       "name": "reports_run_runs_id_fkey",
       "nameExplicit": false,
@@ -23306,6 +26826,74 @@
     },
     {
       "schema": "workflows",
+      "table": "runs",
+      "name": "runs_grant_invitations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "grant"
+      ],
+      "schemaTo": "core",
+      "tableTo": "invitations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_binding_bindings_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "binding"
+      ],
+      "schemaTo": "integrations",
+      "tableTo": "bindings",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_credential_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "credential"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_parent_runs_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "parent"
+      ],
+      "schemaTo": "workflows",
+      "tableTo": "runs",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "workflows",
       "table": "steps",
       "name": "steps_run_runs_id_fkey",
       "nameExplicit": false,
@@ -23319,6 +26907,23 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "tool_flows_credential_credentials_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "credential"
+      ],
+      "schemaTo": "core",
+      "tableTo": "credentials",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
       "entityType": "fks"
     },
     {
@@ -23352,7 +26957,7 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -23386,7 +26991,7 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -23403,7 +27008,24 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "storage",
+      "table": "processing_jobs",
+      "name": "processing_jobs_object_id_objects_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "object_id"
+      ],
+      "schemaTo": "storage",
+      "tableTo": "objects",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -23744,6 +27366,16 @@
       "columns": [
         "upload_id",
         "number"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "core",
+      "table": "retention_runs",
+      "name": "retention_runs_pkey",
+      "columns": [
+        "target"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -24900,9 +28532,527 @@
     },
     {
       "schema": "core",
+      "table": "workload_attempts",
+      "name": "workload_attempts_kind",
+      "value": "\"kind\" IN ('schedule', 'workflow')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "workload_attempts_status",
+      "value": "\"status\" IN ('running', 'completed', 'failed', 'interrupted')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "blocked_capabilities",
+      "name": "blocked_capabilities_capability",
+      "value": "\"capability\" IN ('storage', 'mcp', 'search')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "devices",
+      "name": "devices_kind",
+      "value": "\"kind\" IN ('terminal', 'device', 'service', 'agent', 'worker')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "invitations",
+      "name": "invitations_role",
+      "value": "\"role\" IN ('reader', 'contributor', 'tester')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "passkey_challenges",
+      "name": "passkey_challenges_mode",
+      "value": "\"mode\" IN ('recover', 'add', 'login', 'guest')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
       "table": "owner",
       "name": "single_owner",
       "value": "\"singleton\"",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "owner",
+      "name": "owner_setup_mode",
+      "value": "\"setup_mode\" IN ('browser', 'protected', 'recovery')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "session_families",
+      "name": "session_families_kind",
+      "value": "\"kind\" IN ('owner', 'guest')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "shares",
+      "name": "shares_resource_type",
+      "value": "\"resource_type\" IN ('text', 'file', 'collection', 'drop', 'document')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "shares",
+      "name": "shares_audience",
+      "value": "\"audience\" IN ('guest', 'link', 'public')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "installation_history",
+      "name": "installation_history_outcome",
+      "value": "\"outcome\" IN ('allow', 'deny', 'limit', 'approval')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "installations",
+      "name": "installations_status",
+      "value": "\"status\" IN ('provisioning', 'active', 'disabled', 'removed', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "core",
+      "table": "setting_overrides",
+      "name": "setting_overrides_scope",
+      "value": "\"scope\" IN ('device', 'application', 'owner')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "search",
+      "table": "rebuilds",
+      "name": "rebuilds_phase",
+      "value": "\"phase\" IN ('running', 'failed', 'complete')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "events",
+      "table": "attempts",
+      "name": "attempts_outcome",
+      "value": "\"outcome\" IN ('claimed', 'expired', 'completed', 'unknown', 'retry', 'quarantined', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "events",
+      "table": "deliveries",
+      "name": "deliveries_state",
+      "value": "\"state\" IN ('pending', 'claimed', 'retry', 'completed', 'failed', 'unknown', 'quarantined')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "automations_state",
+      "value": "\"state\" IN ('queued', 'waiting', 'running', 'approval', 'completed', 'failed', 'rejected', 'denied', 'superseded', 'expired', 'filtered', 'limited', 'unknown')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "events",
+      "table": "subscribers",
+      "name": "subscribers_mode",
+      "value": "\"mode\" IN ('active', 'paused', 'draining')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "integrations",
+      "table": "connections",
+      "name": "connections_provider",
+      "value": "\"provider\" IN ('openapi', 'google', 'posthog', 'workspace', 'github', 'cloudflare', 'vercel', 'anthropic', 'resend')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "integrations",
+      "table": "connections",
+      "name": "connections_state",
+      "value": "\"state\" IN ('active', 'reauthorize', 'quarantined', 'disconnected')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "integrations",
+      "table": "connections",
+      "name": "connections_health",
+      "value": "\"health\" IN ('healthy', 'unchecked', 'degraded', 'consent')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "integrations",
+      "table": "executions",
+      "name": "executions_state",
+      "value": "\"state\" IN ('pending', 'approved', 'running', 'completed', 'rejected', 'expired', 'failed', 'unknown')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "integrations",
+      "table": "executions",
+      "name": "executions_source",
+      "value": "\"source\" IN ('app', 'sync', 'owner', 'agent', 'mcp', 'workflow', 'program')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "integrations",
+      "table": "setups",
+      "name": "setups_state",
+      "value": "\"state\" IN ('pending', 'approved', 'denied')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "integrations",
+      "table": "syncs",
+      "name": "syncs_state",
+      "value": "\"state\" IN ('ready', 'running', 'blocked', 'paused')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "integrations",
+      "table": "tool_packages",
+      "name": "tool_packages_state",
+      "value": "\"state\" IN ('draft', 'active', 'retired')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "webhooks",
+      "table": "attempts",
+      "name": "attempts_outcome",
+      "value": "\"outcome\" IN ('sending', 'accepted', 'retry', 'failed', 'unknown')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "webhooks",
+      "table": "deliveries",
+      "name": "deliveries_state",
+      "value": "\"state\" IN ('pending', 'sending', 'retry', 'accepted', 'failed', 'unknown')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "webhooks",
+      "table": "endpoints",
+      "name": "endpoints_provider",
+      "value": "\"provider\" IN ('openapi', 'google', 'posthog', 'workspace', 'github', 'cloudflare', 'vercel', 'anthropic', 'resend')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "webhooks",
+      "table": "receipts",
+      "name": "receipts_provider",
+      "value": "\"provider\" IN ('openapi', 'google', 'posthog', 'workspace', 'github', 'cloudflare', 'vercel', 'anthropic', 'resend')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "notifications",
+      "table": "challenges",
+      "name": "challenges_delivery",
+      "value": "\"delivery\" IN ('accepted', 'rejected', 'unknown', 'pending', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "notifications",
+      "table": "channels",
+      "name": "channels_kind",
+      "value": "\"kind\" IN ('email', 'telegram', 'push', 'sms')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "notifications",
+      "table": "channels",
+      "name": "channels_target",
+      "value": "case when \"kind\" = 'telegram'\n      then \"credential\" is null and (\"link\" is not null or \"disabled\" is not null)\n      else \"link\" is null and (\"credential\" is not null or \"disabled\" is not null) end",
+      "entityType": "checks"
+    },
+    {
+      "schema": "notifications",
+      "table": "deliveries",
+      "name": "deliveries_state",
+      "value": "\"state\" IN ('pending', 'sending', 'accepted', 'rejected', 'unknown', 'muted', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "notifications",
+      "table": "receipts",
+      "name": "receipts_outcome",
+      "value": "\"outcome\" IN ('sending', 'accepted', 'rejected', 'unknown', 'pending', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "knowledge",
+      "table": "evaluations",
+      "name": "evaluations_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "knowledge",
+      "table": "indexes",
+      "name": "indexes_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "ai",
+      "table": "connections",
+      "name": "connections_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "ai",
+      "table": "limits",
+      "name": "limits_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "ai",
+      "table": "profiles",
+      "name": "profiles_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "ai",
+      "table": "requests",
+      "name": "requests_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "ai",
+      "table": "requests",
+      "name": "requests_provider",
+      "value": "\"provider\" IN ('openai', 'anthropic', 'google', 'openrouter', 'cloudflare', 'ollama', 'compatible')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "ai",
+      "table": "requests",
+      "name": "requests_mode",
+      "value": "\"mode\" IN ('text', 'structured', 'embedding', 'vision', 'transcription', 'image', 'rerank')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "ai",
+      "table": "requests",
+      "name": "requests_state",
+      "value": "\"state\" IN ('running', 'completed', 'failed', 'cancelled', 'unresolved', 'reconciled')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "library",
+      "table": "instructions",
+      "name": "instructions_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "library",
+      "table": "instructions",
+      "name": "instructions_kind",
+      "value": "\"kind\" IN ('skill', 'prompt', 'instructions')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "library",
+      "table": "memories",
+      "name": "memories_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "agents",
+      "table": "definitions",
+      "name": "definitions_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "agents",
+      "table": "runs",
+      "name": "runs_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "agents",
+      "table": "runs",
+      "name": "runs_status",
+      "value": "\"status\" IN ('queued', 'waiting_children', 'running', 'waiting_approval', 'completed', 'failed', 'cancelled', 'timed_out')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "agents",
+      "table": "steps",
+      "name": "steps_kind",
+      "value": "\"kind\" IN ('model', 'tool', 'approval', 'retry', 'failure')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "recovery",
+      "table": "checks",
+      "name": "checks_kind",
+      "value": "\"kind\" IN ('archive', 'drill', 'last-success')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "recovery",
+      "table": "isolation",
+      "name": "isolation_phase",
+      "value": "\"phase\" IN ('sealed', 'quarantined', 'restored', 'released')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "recovery",
+      "table": "points",
+      "name": "points_state",
+      "value": "\"state\" IN ('Pending', 'Verified', 'Unusable')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "telemetry",
+      "table": "incidents",
+      "name": "incidents_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "telemetry",
+      "table": "incidents",
+      "name": "incidents_severity",
+      "value": "\"severity\" IN ('critical', 'high', 'warning', 'info')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "mcp",
+      "table": "clients",
+      "name": "clients_discovery",
+      "value": "\"discovery\" IN ('direct', 'dynamic')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedules",
+      "name": "schedules_misfire",
+      "value": "\"misfire\" IN ('skip', 'catch_up_once', 'catch_up_all')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "approvals",
+      "name": "approvals_decision",
+      "value": "\"decision\" IN ('approve', 'reject')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "attempts",
+      "name": "attempts_outcome",
+      "value": "\"outcome\" IN ('queued', 'dispatching', 'waiting_capacity', 'waiting_signal', 'waiting_approval', 'running', 'retrying', 'reconciling', 'cancelling', 'cancelled', 'completed', 'failed', 'timed_out', 'expired', 'mismatch', 'unavailable')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "history",
+      "name": "history_state",
+      "value": "\"state\" IN ('queued', 'dispatching', 'waiting_capacity', 'waiting_signal', 'waiting_approval', 'running', 'retrying', 'reconciling', 'cancelling', 'cancelled', 'completed', 'failed', 'timed_out')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "worker_policies",
+      "name": "worker_policies_state",
+      "value": "\"state\" IN ('active', 'paused', 'draining', 'stopped')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_environment",
+      "value": "\"environment\" IN ('private', 'demo')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "runs_status",
+      "value": "\"status\" IN ('queued', 'dispatching', 'waiting_capacity', 'waiting_signal', 'waiting_approval', 'running', 'retrying', 'reconciling', 'cancelling', 'cancelled', 'completed', 'failed', 'timed_out')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "steps_mode",
+      "value": "\"mode\" IN ('safe', 'external', 'deduplicated', 'delay')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "steps_state",
+      "value": "\"state\" IN ('started', 'completed', 'delayed', 'retryable', 'uncertain', 'cancelled', 'refused')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_flows",
+      "name": "tool_flows_on_failure",
+      "value": "\"on_failure\" IN ('pause', 'continue')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "workflows",
+      "table": "tool_runs",
+      "name": "tool_runs_status",
+      "value": "\"status\" IN ('ready', 'pending', 'running', 'completed', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "storage",
+      "table": "moves",
+      "name": "moves_state",
+      "value": "\"state\" IN ('copying', 'switched', 'rolledBack', 'closed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "storage",
+      "table": "placement",
+      "name": "placement_destination",
+      "value": "\"destination\" IN ('local', 'primary')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "storage",
+      "table": "placement",
+      "name": "placement_state",
+      "value": "\"state\" IN ('moving', 'failed', 'ready')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "storage",
+      "table": "processing_jobs",
+      "name": "processing_jobs_kind",
+      "value": "\"kind\" IN ('scan', 'metadata', 'thumbnail', 'pdf', 'ocr', 'derivative')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "storage",
+      "table": "processing_jobs",
+      "name": "processing_jobs_state",
+      "value": "\"state\" IN ('running', 'completed', 'retry', 'rejected')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "storage",
+      "table": "uploads",
+      "name": "uploads_state",
+      "value": "\"state\" IN ('pending', 'completed', 'failed', 'expired', 'aborted')",
       "entityType": "checks"
     }
   ]

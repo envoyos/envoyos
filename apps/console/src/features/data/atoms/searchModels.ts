@@ -42,6 +42,6 @@ export const searchModels: SearchModelSource = {
     get.setResult(addModel, { payload: { privacy }, reactivityKeys: queryKeys.inventory.invalidate })
   ).pipe(Atom.setIdleTTL(0)),
   activate: Atom.fn<string>()((key, get) =>
-    get.setResult(activateModel, { params: { key }, reactivityKeys: queryKeys.inventory.invalidate })
+    get.setResult(activateModel, { payload: { key }, reactivityKeys: queryKeys.inventory.invalidate })
   ).pipe(Atom.setIdleTTL(0))
 }

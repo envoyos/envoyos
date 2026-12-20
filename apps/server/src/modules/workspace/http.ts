@@ -255,7 +255,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
           ),
         models: () => coverage().pipe(declared),
         addModel: ({ payload }) => add(payload.privacy).pipe(probed),
-        activateModel: ({ params }) => activate(params.key).pipe(declared),
+        activateModel: ({ payload }) => activate(payload.key).pipe(declared),
         retention: () => owner(retentionStatus).pipe(declared),
         changeRetention: ({ payload }) => owner((call) => changeRetention(call, payload)).pipe(declared)
       })

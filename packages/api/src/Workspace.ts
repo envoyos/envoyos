@@ -326,9 +326,10 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
     OpenApi.Summary,
     "Start building the model assigned to search embeddings, and embed every semantic document with it"
   ),
-  HttpApiEndpoint.post("activateModel", "/system/search/models/:key/activate", {
+  // The key travels in the body: it holds "/" and ":", which Ingress refuses in a path.
+  HttpApiEndpoint.post("activateModel", "/system/search/models/activate", {
     error,
-    params: { key: Schema.NonEmptyString.check(Schema.isMaxLength(512)) },
+    payload: Schema.Struct({ key: Schema.NonEmptyString.check(Schema.isMaxLength(512)) }),
     success: Schema.Array(SearchModel)
   }).annotate(OpenApi.Summary, "Switch semantic search to a fully built model"),
   HttpApiEndpoint.get("retention", "/system/retention", { error, success: RetentionStatus }).annotate(

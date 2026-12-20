@@ -54,8 +54,9 @@ export async function searchModelJourney(request: APIRequestContext, admin: Reco
   }, { timeout: 30000 }).toBe(true)
 
   // A document written after the build finished queues again, so activation retries until the queue is empty.
-  const activate = system + "/search/models/" + encodeURIComponent("ollama/test/384") + "/activate"
-  await expect.poll(async () => (await request.post(activate, { headers: admin })).status(), { timeout: 30000 })
+  const activate = () =>
+    request.post(system + "/search/models/activate", { headers: admin, data: { key: "ollama/test/384" } })
+  await expect.poll(async () => (await activate()).status(), { timeout: 30000 })
     .toBe(200)
   expect(await models()).toContainEqual(expect.objectContaining({ key: "ollama/test/384", state: "active" }))
 }

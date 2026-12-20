@@ -300,13 +300,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
 
         const response = yield* client.execute(
-          HttpClientRequest.post("/system/search/models/" + encodeURIComponent("ollama/unknown/384") + "/activate", {
+          HttpClientRequest.post("/system/search/models/activate", {
             headers: {
               cookie: appCookie("system") + "=" + token,
               origin: "https://console.example.test",
               "x-csrf": proof(token, "system")
             }
-          })
+          }).pipe(HttpClientRequest.bodyJsonUnsafe({ key: "ollama/unknown/384" }))
         )
 
         assert.strictEqual(response.status, 400)

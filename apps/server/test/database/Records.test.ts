@@ -5,13 +5,16 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
+import { pruneIdempotency } from "@envoyos/database/Retention"
+import { idempotency } from "@envoyos/database/schema/Idempotency"
 import { devices } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { DeviceId } from "@envoyos/sdk/Identifiers"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
 import { cosineDistance, eq } from "drizzle-orm"
-import { Effect, Layer, Tracer } from "effect"
+import { Clock, Effect, Layer, Tracer } from "effect"
 import { HttpBody, HttpServerRequest } from "effect/http"
+import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
@@ -143,7 +146,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         yield* items.create("beta", key, { id, message: "two" }, b.request)
 
         const error = yield* Effect.flip(items.create("alpha", randomUUID(), { id, message: "duplicate" }, a.request))
-        assert.strictEqual(error._tag, "Conflict")
+        assert.deepInclude(error, { _tag: "Conflict", reason: "Duplicate" })
       }).pipe(Effect.provide(Layer.fresh(runtime)))
 
       yield* Effect.gen(function*() {
@@ -164,6 +167,62 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         assert.include(records[0], { title: "updated", revision: 2 })
         assert.include(records[1], { title: "two", revision: 1 })
       }).pipe(Effect.provide(Layer.fresh(runtime)))
+    }))
+
+  it.effect("reuses a key after its lifetime", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const key = randomUUID()
+      const first = randomUUID()
+      const second = randomUUID()
+
+      yield* Effect.gen(function*() {
+        const items = yield* Items
+        const device = yield* grant("alpha")
+        yield* items.create("alpha", key, { id: first, message: "first" }, device.request)
+
+        yield* TestClock.adjust(7 * 86_400_000 + 1)
+
+        const renewed = yield* items.create("alpha", key, { id: second, message: "second" }, device.request)
+        assert.deepStrictEqual(renewed, { id: second })
+
+        const reused = yield* Effect.flip(
+          items.create("alpha", key, { id: randomUUID(), message: "third" }, device.request)
+        )
+        assert.deepInclude(reused, { _tag: "Conflict", reason: "KeyReused" })
+      }).pipe(Effect.provide(Layer.fresh(runtime)))
+    }))
+
+  it.effect("prunes idempotency keys past their lifetime and keeps fresh ones", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const row = (keyDigest: string, createdAt: number) => ({
+          principal: "prune",
+          application: "alpha",
+          operation: "POST /items",
+          keyDigest,
+          requestDigest: "request",
+          resultId: randomUUID(),
+          createdAt
+        })
+
+        yield* TestClock.adjust(30 * 86_400_000)
+        const now = yield* Clock.currentTimeMillis
+        yield* db.insert(idempotency).values([
+          row("expired", now - 8 * 86_400_000),
+          row("fresh", now - 6 * 86_400_000)
+        ])
+
+        // Keys written by other cases in this file share the table, so only this case's rows are asserted.
+        assert.isAtLeast(yield* pruneIdempotency(Number.MAX_SAFE_INTEGER, 1000), 1)
+
+        const kept = yield* db.select({ key: idempotency.keyDigest }).from(idempotency)
+          .where(eq(idempotency.principal, "prune"))
+        assert.deepStrictEqual(kept, [{ key: "fresh" }])
+      }).pipe(Effect.provide(runtime))
     }))
 
   it.effect("checks authority before returning a stored result and rolls back a partially written operation", () =>

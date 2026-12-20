@@ -60,7 +60,12 @@ Readiness performs a database read with a one-second deadline. It returns 503 wh
 
 Send `POST /alpha/items` or `POST /beta/items` to the central API with a UUID `id`, a nonblank `message` up to 256 characters and an `Idempotency-Key` header. Use a random UUID for each new key. Use an authorized bearer token or an [owner app session and CSRF proof](identity.md). These endpoints persist test records. Keep private content out of them.
 
-The database enforces uniqueness across principal, application, operation and key digest. A transaction commits the item and result reference together. Retries check authority again and return the same ID. A changed payload under that key or a conflicting item ID returns 409. External operations need durable dispatch in Phase 08.
+The database enforces uniqueness across principal, application, operation and key digest. A transaction commits the item and result reference together. Retries check authority again and return the same ID. A key lives for 7 days. After that the same key starts a new write, and retention deletes the old record. External operations need durable dispatch in Phase 08.
+
+Both conflicts return 409 with a `reason` in the body:
+
+- `KeyReused`: the key was sent within its 7 days with a different payload.
+- `Duplicate`: the write itself hit an existing record, such as an item ID already in use under another key.
 
 ## Upgrade a schema while old clients still run
 

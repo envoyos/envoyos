@@ -24,6 +24,7 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
     assert.strictEqual(execution.schedulerIdleMaxMs, 60000)
     assert.strictEqual(execution.schedulerFallbackMs, 5000)
     assert.strictEqual(execution.workerPollMs, 1000)
+    assert.strictEqual(execution.workerClaimHoldMs, 240000)
     assert.strictEqual(execution.webhookConcurrency, 1)
     assert.strictEqual(yield* searchBatchSize.parse(settings), 25)
     assert.strictEqual(Duration.toMillis(pool.acquireTimeout), 250)
@@ -51,6 +52,8 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
       { SCHEDULER_FALLBACK_MS: "60001" },
       { SCHEDULER_FALLBACK_MS: "1000.5" },
       { WORKER_POLL_MS: "5001" },
+      { WORKER_CLAIM_HOLD_MS: "29999" },
+      { WORKER_CLAIM_HOLD_MS: "600001" },
       { AGENT_DISPATCH_BATCH_SIZE: "17" },
       { INTEGRATION_CONCURRENCY: "-1" },
       { NOTIFICATION_CONCURRENCY: "unlimited" },

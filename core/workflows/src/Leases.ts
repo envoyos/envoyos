@@ -225,7 +225,14 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
 
     const assignments: Array<typeof Lease.Encoded> = []
     const capacity = Math.min(8, operation.availability?.capacity ?? 1, limits.concurrency - busy.length)
-    let next = definitions.some((job) => job.intervalMinutes) ? now + (60000 - now % 60000) : undefined
+    // An idle claim parks until the earliest next window of an interval job, not the next minute.
+    let next = definitions.reduce<number | undefined>((earliest, job) => {
+      if (!job.intervalMinutes) return earliest
+
+      const period = job.intervalMinutes * 60000
+      const window = Math.ceil((now + 1) / period) * period
+      return earliest === undefined ? window : Math.min(earliest, window)
+    }, undefined)
 
     // The policy lock serializes competing workers for this app. Recompute eligible names after each grant
     // so a full job cannot hide runnable work of a different kind at the head of the queue.

@@ -45,8 +45,11 @@ export const runtime = <ExecuteError>(config: ServerConfig, execute: Execute<Exe
     const settings = yield* executionSettings
     const wakeups = settings.schedulerNotifications ? Wakeups.layer : Wakeups.disabled
 
-    // Leave time for request handling and reconnect before either the socket or SDK timeout.
-    const workers = workerDispatch(Math.min(12000, Math.floor((yield* idleTimeout) * 0.8)))
+    // A parked claim pulses well inside the socket idle timeout, so neither the server nor a proxy closes it.
+    const workers = workerDispatch({
+      hold: settings.workerClaimHoldMs,
+      keepalive: Math.min(20000, Math.floor((yield* idleTimeout) / 2))
+    })
 
     // Parked worker claims wake on `worker:<app>`. The database stays the source of truth for every claim.
     const claims = Layer.effectDiscard(Effect.gen(function*() {

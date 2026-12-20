@@ -18,6 +18,18 @@ By default, each process with a pool larger than one reserves one PostgreSQL ses
 
 A failed task retries after 1 second, doubling up to the idle limit, with 20% jitter. Other tasks keep running. Each integration account keeps its 15-minute health check interval.
 
+## Installed workers
+
+An installed app's worker holds one claim request open while it has free slots. When the first check finds no work, Core streams a space as a keepalive pulse at once and then every 20 seconds, or every half of `HTTP_IDLE_TIMEOUT_MS` when that is shorter. Core checks the database again when the app's queue changes or a queued run or interval window becomes due, and answers with the work it finds. Otherwise it answers with an empty reply when the hold ends, and the worker claims again.
+
+| Variable               | Default (ms) |   Range (ms) | Effect                                   |
+| ---------------------- | -----------: | -----------: | ---------------------------------------- |
+| `WORKER_CLAIM_HOLD_MS` |       240000 | 30000–600000 | Longest an empty worker claim stays open |
+
+The runtime reads the hold from the `x-envoyos-claim-hold-ms` reply header and waits 30 seconds longer before it gives up on a claim. Run the same release of Core and the app runtime.
+
+Every proxy between the worker and Core must stream responses. Caddy, as configured for the edge and the private issuer gateway, passes each pulse through at once. If a proxy buffers responses or ends them after a fixed time, set `WORKER_CLAIM_HOLD_MS` below that limit. Grant changes do not wake parked claims, so a newly granted job can wait up to one hold.
+
 ## Throughput
 
 | Variable                    | Default | Range | Limit per process                                                                                            |

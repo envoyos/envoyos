@@ -12,7 +12,7 @@ import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { cancel, inspect, inspectIn, submit } from "@envoyos/workflows/Installed"
-import { exchange, recoverInstalled } from "@envoyos/workflows/Leases"
+import { dispatch, exchange, recoverInstalled } from "@envoyos/workflows/Leases"
 import { submitScheduled } from "@envoyos/workflows/Runs"
 import { change as revise, create, history, list, tick, trigger } from "@envoyos/workflows/Schedules"
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
@@ -542,3 +542,69 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
 export const exerciseWorker: (
   account: OwnerId
 ) => Effect.Effect<void, unknown, Database | Scope.Scope | StorageProvider> = exercise
+
+/** An idle claim of an hourly job parks until the next hour, not the next minute. */
+export const exerciseHourly = Effect.fnUntraced(function*() {
+  const db = yield* Database
+  const app = InstallationId.make(randomUUID())
+  const token = randomUUID()
+  const hourly = make({
+    name: "digest.send",
+    version: 1,
+    timeout: 60000,
+    intervalMinutes: 60,
+    concurrency: 1,
+    attempts: 1,
+    input: Schema.Struct({ scheduled: Schema.optionalKey(Schema.Boolean) }),
+    output: Schema.Boolean
+  })
+
+  yield* db.insert(installations).values({
+    id: app,
+    slug: "digest",
+    origin: "https://digest.example.org",
+    publisher: "test",
+    digest: randomUUID(),
+    credential: sha256Base64Url(token),
+    grants: ["jobs.run"],
+    healthy: true,
+    status: "active",
+    revision: 1,
+    release: {
+      version: "1.0.0",
+      manifestDigest: "test",
+      image: "test",
+      apiMajor: 1,
+      schema: { min: 1, max: 1 },
+      features: ["postgres"],
+      manifest: {
+        id: "digest",
+        name: "Digest",
+        description: "Digest",
+        version: "1.0.0",
+        format: 1,
+        capabilities: { required: ["jobs.run"], optional: [] },
+        jobs: [hourly]
+      }
+    }
+  })
+
+  // A clock jump of decades hangs this layer, so stay on the first day of the epoch.
+  const tenFive = Date.UTC(1970, 0, 1, 10, 5)
+  yield* TestClock.setTime(tenFive)
+
+  const reply = yield* db.transaction((tx) =>
+    dispatch({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now: tenFive, apps: [] }, token, {
+      protocol: 1,
+      installation: app,
+      worker: randomUUID(),
+      release: "1.0.0",
+      application: "digest",
+      operation: { _tag: "Claim", availability: { capacity: 2, observed: 0 } }
+    }, allowedTool)
+  )
+  if (!reply || reply === true) return assert.fail("Expected a claim reply")
+
+  assert.lengthOf(reply.assignments, 1)
+  assert.strictEqual(reply.next, Date.UTC(1970, 0, 1, 11))
+})

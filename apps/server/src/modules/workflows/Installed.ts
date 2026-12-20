@@ -19,7 +19,7 @@ import { advance } from "@envoyos/workflows/Journal"
 import { dispatch, exchange, workerCredential } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Array, ByteSize, Effect, Option, Schema } from "effect"
+import { Array, ByteSize, Effect, Option, Schema, Stream } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { readVersioned } from "../identity/Installed.ts"
 import { serve } from "../identity/Services.ts"
@@ -29,7 +29,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { publishInstalled } from "../events/Publish.ts"
 import { context } from "../identity/BrowserSession.ts"
 import { notify } from "../notifications/Installed.ts"
-import { workerDispatch } from "./Availability.ts"
+import { type Claim, workerDispatch } from "./Availability.ts"
 import { jobsIn } from "./Jobs.ts"
 
 // The lease check already found the run, so a run that vanished since then is a lost lease.
@@ -41,10 +41,11 @@ const run = <A, E, R>(rows: Effect.Effect<ReadonlyArray<A>, E, R>) =>
     }))
 
 /**
- * Reauthorize on every poll and release the SQL transaction between polls. Responds 401 for a bad credential, 400 for
- * a malformed command, 403 for a refused installation or run, 404 for a resource the run cannot see, 409 for a lost
- * lease or a stale revision and 422 when the job output breaks its schema. A rejected output closes the run without a
- * retry. A worker waiting for restore activation receives 503.
+ * Reauthorize on every poll and release the SQL transaction between polls. An empty claim streams a space as a
+ * keepalive pulse until work arrives or the hold ends, then the JSON reply. `x-envoyos-claim-hold-ms` carries the
+ * hold. Responds 401 for a bad credential, 400 for a malformed command, 403 for a refused installation or run, 404 for
+ * a resource the run cannot see, 409 for a lost lease or a stale revision and 422 when the job output breaks its
+ * schema. A rejected output closes the run without a retry. A worker waiting for restore activation receives 503.
  * @stability unstable
  * @category layers
  * @since 0.0.1
@@ -82,10 +83,21 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           if (reply === true) return yield* new Invalid()
           return reply
         }))
-        const batch = yield* workers.poll(command.installation, command.worker, operation.availability, check)
-        if (!batch) return HttpServerResponse.empty({ status: 503, headers })
+        const claim = yield* workers.poll(command.installation, command.worker, operation.availability, check)
+        if (!claim) return HttpServerResponse.empty({ status: 503, headers })
 
-        return HttpServerResponse.jsonUnsafe(operation.availability ? batch : batch.assignments[0] ?? null, { headers })
+        const held = { ...headers, "x-envoyos-claim-hold-ms": String(workers.hold) }
+        const encode = (batch: Claim) => operation.availability ? batch : batch.assignments[0] ?? null
+        if (!Stream.isStream(claim)) return HttpServerResponse.jsonUnsafe(encode(claim), { headers: held })
+
+        // JSON allows leading whitespace. Each pulse keeps the socket and every proxy on the path active.
+        return HttpServerResponse.stream(
+          claim.pipe(
+            Stream.map((item) => item ? JSON.stringify(encode(item)) : " "),
+            Stream.encodeText
+          ),
+          { contentType: "application/json", headers: held }
+        )
       }
 
       // Invalid output ends the run immediately, without consuming another attempt.

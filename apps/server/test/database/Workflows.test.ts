@@ -29,7 +29,7 @@ import { management } from "../../src/modules/workflows/Http.ts"
 import { changeCapability, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
-import { exerciseWorker } from "./InstalledJobs.ts"
+import { exerciseHourly, exerciseWorker } from "./InstalledJobs.ts"
 
 const account = OwnerId.make(randomUUID())
 const apps = ["alpha"]
@@ -52,6 +52,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
     const { runtime } = yield* Postgres
     yield* enrollment.pipe(Effect.andThen(exerciseWorker(account)), Effect.provide(runtime))
   }))
+
+  it.effect("an hourly job claims on its window", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* enrollment.pipe(Effect.andThen(exerciseHourly()), Effect.provide(runtime))
+    }))
 
   it.effect("owner storage controls block new writes without preventing cleanup", () =>
     Effect.gen(function*() {

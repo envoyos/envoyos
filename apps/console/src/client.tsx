@@ -151,10 +151,13 @@ const start = Effect.gen(function*() {
   )
 })
 
-Effect.runFork(start.pipe(Effect.catch(() => Effect.sync(() =>
-  root.render(
-    <main role="alert">
-      Couldn’t load Console. <button onClick={() => location.reload()}>Retry</button>
-    </main>
-  )
-))))
+Effect.runFork(start.pipe(
+  Effect.tapCause((cause) => Effect.logError("Console failed to start", cause)),
+  Effect.catch(() => Effect.sync(() =>
+    root.render(
+      <main role="alert">
+        Couldn’t load Console. <button onClick={() => location.reload()}>Retry</button>
+      </main>
+    )
+  ))
+))

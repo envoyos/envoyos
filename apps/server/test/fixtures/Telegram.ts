@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { Installation } from "@envoyos/applications/Registry"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { make } from "@envoyos/sdk/Jobs"
 import { TelegramInput } from "@envoyos/sdk/Telegram"
 import { Schema } from "effect"
@@ -14,7 +15,7 @@ export function botApp(slug: string): Installation {
   const grants = ["jobs.run", "telegram.commands", "notifications.send"]
 
   return {
-    id: randomUUID(),
+    id: InstallationId.make(randomUUID()),
     slug,
     name: null,
     lockedName: null,

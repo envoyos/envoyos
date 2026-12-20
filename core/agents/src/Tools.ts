@@ -12,6 +12,7 @@ import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Executions from "@envoyos/integrations/Executions"
 import type { grant } from "@envoyos/protocol/Agents"
 import type { invocation } from "@envoyos/protocol/Integrations"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNotNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -57,7 +58,7 @@ export const authorize = Effect.fnUntraced(
   ) {
     if (!principal.apps.includes(app)) return yield* reject("Denied")
 
-    if (Schema.is(Schema.String.check(Schema.isUUID()))(app)) {
+    if (Schema.is(InstallationId)(app)) {
       const [current] = yield* tx.select({ grants: installations.grants }).from(installations).where(and(
         eq(installations.id, app),
         eq(installations.status, "active"),

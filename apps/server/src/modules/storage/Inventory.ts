@@ -17,7 +17,7 @@ export const storageInventory = Effect.fn("Storage.inventory")(function*(call: C
   const { tx } = call
   const owner = call.actor.id
   const apps = yield* tx.select({ id: installations.id, slug: installations.slug }).from(installations)
-  const names = new Map(apps.map((row) => [row.id, row.slug]))
+  const names = new Map<string, string>(apps.map((row) => [row.id, row.slug]))
   if (section === "uploads") {
     const transfers = yield* tx.select({
       id: uploads.id,

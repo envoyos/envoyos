@@ -7,7 +7,7 @@ import { redactLogs } from "../host/AppLogs.ts"
 import { connectionPressure, deploymentSpace, shortage, updateIncidents } from "../host/DiagnosticsHost.ts"
 
 const capacity = { cores: 2, memoryMiB: 2048, availableMiB: 768, freeDiskMiB: 1024, diskMiB: 4096, load: 0 }
-const id = "dbbe8ce8-9461-42cd-8001-829de5f6c01e"
+const id = Deployment.fields.id.make("dbbe8ce8-9461-42cd-8001-829de5f6c01e")
 
 it("reserves memory and disk headroom, counting only additional RAM on resize", () => {
   assert.equal(deploymentSpace(0), 1024)

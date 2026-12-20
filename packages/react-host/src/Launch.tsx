@@ -74,7 +74,7 @@ function launch(surface: Surface) {
           )))
     )
     if (
-      session.installation !== origin || (surface === "console" && session.actor.kind !== "owner") ||
+      session.origin !== origin || (surface === "console" && session.actor.kind !== "owner") ||
       !session.grants.includes(surface)
     ) {
       return yield* Effect.fail({ _tag: "Forbidden" } as const)
@@ -191,7 +191,7 @@ export function Launch({ surface, opening, signedOut, unavailable, children }: {
 
   return (
     <context.Provider
-      key={JSON.stringify([session.installation, session.actor.id, session.revision, generation])}
+      key={JSON.stringify([session.origin, session.actor.id, session.revision, generation])}
       value={{ session, refresh, refreshing: result.waiting, offline: result._tag === "Failure" }}
     >
       {children(session)}

@@ -5,12 +5,13 @@
  */
 import { epochMillis } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
+import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, text, uuid } from "drizzle-orm/pg-core"
 import type { Release } from "./Release.ts"
 
 /** @internal */
 export const installations = core.table("installations", {
-  id: uuid().primaryKey(),
+  id: uuid().primaryKey().$type<InstallationId>(),
   slug: text().notNull().unique(),
   origin: text().notNull().unique(),
   publisher: text().notNull(),
@@ -31,7 +32,9 @@ export const installations = core.table("installations", {
 /** @internal */
 export const operations = core.table("installation_operations", {
   operation: uuid().defaultRandom().primaryKey(),
-  installation: uuid().notNull().unique().references(() => installations.id, { onDelete: "cascade" }),
+  installation: uuid().notNull().unique().references(() => installations.id, { onDelete: "cascade" }).$type<
+    InstallationId
+  >(),
   hash: text().notNull(),
   step: integer().notNull().default(0),
   revision: integer().notNull(),
@@ -47,7 +50,7 @@ export const operations = core.table("installation_operations", {
 /** @internal */
 export const history = core.table("installation_history", {
   id: uuid().defaultRandom().primaryKey(),
-  installation: uuid().notNull(),
+  installation: uuid().notNull().$type<InstallationId>(),
   at: epochMillis().notNull(),
   actor: text().notNull(),
   action: text().notNull(),

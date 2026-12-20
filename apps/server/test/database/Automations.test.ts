@@ -3,6 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber } from "effect"
@@ -27,7 +28,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
         yield* db.insert(owner).values({ id })
         const grants = ["events.publish"]
         const [app] = yield* db.insert(installations).values({
-          id: randomUUID(),
+          id: InstallationId.make(randomUUID()),
           slug: "journal",
           origin: "https://journal.example.org",
           publisher: "test",

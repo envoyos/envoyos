@@ -6,6 +6,7 @@
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { ChannelKind, Notification, Rule } from "@envoyos/protocol/Notifications"
+import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -187,7 +188,7 @@ export const challenges = notifications.table("challenges", {
 export const interactions = notifications.table("telegram_interactions", {
   hash: text().primaryKey(),
   link: uuid().notNull().references(() => telegramLinks.id, { onDelete: "cascade" }),
-  app: uuid().notNull(),
+  app: uuid().notNull().$type<InstallationId>(),
   revision: integer().notNull(),
   command: text().notNull(),
   dedupe: text().notNull(),

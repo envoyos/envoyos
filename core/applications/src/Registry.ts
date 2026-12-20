@@ -9,7 +9,7 @@ import { audit, type Call } from "@envoyos/identity/Contract"
 import { evaluate } from "@envoyos/policy/Decision"
 import { displayName } from "@envoyos/sdk/Application"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, gt, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { timingSafeEqual } from "node:crypto"
@@ -80,7 +80,7 @@ export const listActive = (call: Call) =>
 
 /** @internal */
 export const active = Effect.fn("Registry.active")(function*(call: Call, id: string) {
-  if (!Schema.is(Uuid)(id)) return yield* new Missing()
+  if (!Schema.is(InstallationId)(id)) return yield* new Missing()
   const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, id)).for("share")
   if (
     !row || row.restoring || row.status !== "active" || !row.healthy || row.release.manifest.profile === "static" ||
@@ -252,7 +252,7 @@ export function validGrants(
 }
 
 /** @internal */
-export const change = Effect.fn("Registry.change")(function*(call: Call, id: string, input: Change) {
+export const change = Effect.fn("Registry.change")(function*(call: Call, id: InstallationId, input: Change) {
   if (call.actor?.kind !== "owner") return yield* new Forbidden()
   if (!call.actor.fresh && !["disable", "reset", "rename"].includes(input.action)) {
     return yield* new FreshSignInRequired()

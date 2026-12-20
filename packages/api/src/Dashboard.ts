@@ -5,9 +5,10 @@
  */
 import { Desktop } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { bootstrapSchema } from "@envoyos/sdk/Session"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { operationErrors, uuid } from "./Contract.ts"
@@ -20,12 +21,17 @@ import { FreshSignIn, MemberSession, OwnerSession } from "./Security.ts"
  * @since 0.0.1
  */
 export const SystemBootstrap = Schema.Struct({
-  ...bootstrapSchema(Schema.Struct({
-    sampledAt: Schema.Int,
-    latestAt: Schema.NullOr(Schema.Int),
-    recent: Schema.Int,
-    unread: Schema.Int
-  })).fields,
+  ...Struct.omit(
+    bootstrapSchema(Schema.Struct({
+      sampledAt: Schema.Int,
+      latestAt: Schema.NullOr(Schema.Int),
+      recent: Schema.Int,
+      unread: Schema.Int
+    })).fields,
+    ["installation"]
+  ),
+  // Home and Console are not installations. The bootstrap names the platform API origin instead.
+  origin: Schema.NonEmptyString,
   guestApps: Schema.optionalKey(Schema.Array(Schema.Struct({
     id: Schema.String,
     name: Schema.String,
@@ -62,7 +68,7 @@ const link = Schema.Struct({
   host: text,
   icon: Schema.optionalKey(text),
   desktop: Schema.optionalKey(Desktop),
-  installation: Schema.optionalKey(uuid),
+  installation: Schema.optionalKey(InstallationId),
   revision: Schema.optionalKey(Schema.Int),
   origin: Schema.optionalKey(text)
 })
@@ -100,7 +106,7 @@ export const dashboardBootstrap = HttpApiGroup.make("dashboardBootstrap").add(
  */
 export const dashboard = HttpApiGroup.make("dashboard").add(
   HttpApiEndpoint.post("widget", "/system/home/widget", {
-    payload: Schema.Struct({ installation: uuid, revision: Schema.Int, key: uuid, input: WidgetInput }),
+    payload: Schema.Struct({ installation: InstallationId, revision: Schema.Int, key: uuid, input: WidgetInput }),
     success: Schema.NullOr(Snapshot),
     error: operationErrors
   }),

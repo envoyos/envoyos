@@ -6,6 +6,7 @@ import { outbox } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import * as Inbox from "@envoyos/notifications/Inbox"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { type Command, make } from "@envoyos/sdk/Jobs"
 import { processingJobs } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -77,7 +78,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
         yield* TestClock.setTime(Date.now())
         yield* Effect.gen(function*() {
           const { db, actor, installation, invoke } = yield* installedContext
-          const journal = randomUUID()
+          const journal = InstallationId.make(randomUUID())
           const worker = randomUUID()
           const token = randomUUID()
           const grants = ["jobs.run", "events.receive"]

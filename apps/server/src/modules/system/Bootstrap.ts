@@ -75,7 +75,7 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
       version: 1 as const,
       actor,
       csrf,
-      installation: config.branding.origins.api,
+      origin: config.branding.origins.api,
       grants: [surface],
       revision: config.revision,
       display: { revision: record.revision, values }

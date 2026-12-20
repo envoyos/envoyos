@@ -7,6 +7,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Config, Console, Effect } from "effect"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
+import { Deployment } from "../host/AppCompose.ts"
 import { docker, type OperatorHost } from "../host/AppOperator.ts"
 import { route } from "../host/AppRoutes.ts"
 import { start } from "../host/AppStartup.ts"
@@ -57,7 +58,7 @@ exec caddy run --config /tmp/edge.caddy --adapter caddyfile`
     request: () => Effect.die("Static route required Core")
   }
   const app = {
-    id: randomUUID(),
+    id: Deployment.fields.id.make(randomUUID()),
     project: host.project,
     slug: "counter",
     version: "0.0.1",

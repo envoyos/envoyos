@@ -8,7 +8,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import type { Call } from "@envoyos/identity/Contract"
 import { displayName } from "@envoyos/sdk/Application"
 import { Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
-import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
+import { applicationId, InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -16,7 +16,7 @@ import { change, Conflict, type Installation, record, validGrants, visible } fro
 import { fingerprint, SignedRelease, verify } from "./Release.ts"
 import { history, installations, operations } from "./Schema.ts"
 
-const id = Uuid
+const id = InstallationId
 const secret = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_.-]{32,256}$/))
 const proposal = { signed: SignedRelease, origin: Schema.NonEmptyString, grants: Schema.Array(Schema.NonEmptyString) }
 const command = Schema.Union([
@@ -30,8 +30,8 @@ const command = Schema.Union([
     credential: secret
   }),
   Schema.Struct({ action: Schema.Literal("enroll"), id, token: secret }),
-  Schema.Struct({ action: Schema.Literal("progress"), operation: id, step: Schema.Int }),
-  Schema.Struct({ action: Schema.Literals(["activate", "fail"]), operation: id }),
+  Schema.Struct({ action: Schema.Literal("progress"), operation: Uuid, step: Schema.Int }),
+  Schema.Struct({ action: Schema.Literals(["activate", "fail"]), operation: Uuid }),
   Schema.Struct({ action: Schema.Literal("list") }),
   Schema.Struct({
     action: Schema.Literal("health"),
@@ -75,7 +75,7 @@ const propose = Effect.fn("Deployment.plan")(
     const [previous] = yield* call.tx.select().from(installations).where(eq(installations.slug, slug)).for("update")
     if (previous?.restoring) return yield* new Conflict()
     const applying = input.action === "apply"
-    const installation = previous?.id ?? (applying ? input.id : randomUUID())
+    const installation = previous?.id ?? (applying ? input.id : InstallationId.make(randomUUID()))
     if (!previous && applying) {
       const [prior] = yield* call.tx.select({ id: history.id }).from(history).where(
         eq(history.installation, installation)

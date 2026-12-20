@@ -16,6 +16,7 @@ import { authorizationRoutes } from "@envoyos/mcp/Authorization"
 import * as Clients from "@envoyos/mcp/Clients"
 import { clients, invocations, requests } from "@envoyos/mcp/Schema"
 import { server } from "@envoyos/mcp/Server"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 
 import { eq } from "drizzle-orm"
@@ -53,7 +54,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
     yield* Effect.gen(function*() {
       const url = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address + "/mcp"))
-      const app = randomUUID()
+      const app = InstallationId.make(randomUUID())
       const { connect, post, tokens } = yield* oauthClient(url, audience, owner, app)
       const account = yield* Connections.connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
 

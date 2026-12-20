@@ -7,16 +7,18 @@ import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import type { bind } from "@envoyos/protocol/Integrations"
+import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { fresh, type Principal, reject } from "./Authority.ts"
 import { registered } from "./providers/Operations.ts"
 import { setups } from "./Schema.ts"
 
-const uuid = Schema.is(Schema.String.check(Schema.isUUID()))
+const uuid = Schema.is(Uuid)
+const installationId = Schema.is(InstallationId)
 
 const installation = Effect.fnUntraced(function*(tx: Transaction, principal: Principal, app: string) {
-  if (!uuid(app) || !principal.apps.includes(app)) return yield* reject("Denied")
+  if (!installationId(app) || !principal.apps.includes(app)) return yield* reject("Denied")
 
   const [row] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
   if (

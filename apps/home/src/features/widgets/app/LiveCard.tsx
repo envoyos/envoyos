@@ -7,6 +7,7 @@ import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { origins } from "@envoyos/react/Branding"
 import { subscribe } from "@envoyos/react/Live"
 import { useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
+import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import type { Definition, WidgetInput } from "@envoyos/sdk/Widgets"
 import { Button } from "@envoyos/ui/button"
 import { Data, Effect, Option } from "effect"
@@ -27,7 +28,7 @@ interface Props {
 class Settings extends Data.Class<Record<string, string>> {}
 
 class Source extends Data.Class<{
-  installation: string
+  installation: InstallationId
   revision: number
   widget: string
   settings: Record<string, string>

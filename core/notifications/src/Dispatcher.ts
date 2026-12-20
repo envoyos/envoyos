@@ -10,7 +10,7 @@ import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { destination } from "@envoyos/protocol/Notifications"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm"
 import { Clock, Config, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -49,7 +49,7 @@ const claim = Effect.fnUntraced(function*(id: string) {
       const rule = yield* resolve(tx, channel.owner, source.content)
       const { content } = source
       // Only the host can mark an alert as platform-issued. The app ID still selects owner preferences.
-      const installed = !content.platform && Schema.is(Uuid)(content.app)
+      const installed = !content.platform && Schema.is(InstallationId)(content.app)
       const [app] = installed
         ? yield* tx.select().from(installations).where(eq(installations.id, content.app)).for("share")
         : []

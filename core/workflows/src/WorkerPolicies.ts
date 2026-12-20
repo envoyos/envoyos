@@ -6,8 +6,9 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { workerStatus } from "@envoyos/protocol/Workflows"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, gt, inArray, min, sql } from "drizzle-orm"
-import { Clock, Effect } from "effect"
+import { Clock, Effect, Schema } from "effect"
 
 import { conflict, invalid, JobError } from "./Jobs.ts"
 import { attempts, policies, runs } from "./Schema.ts"
@@ -68,7 +69,7 @@ export const inspect = Effect.fn("Workers.inspect")(function*() {
   const db = yield* Database
   const limits = yield* list()
   const now = yield* Clock.currentTimeMillis
-  const ids = limits.map((item) => item.app)
+  const ids = limits.map((item) => item.app).filter(Schema.is(InstallationId))
   const apps = yield* db.select({
     id: installations.id,
     healthy: installations.healthy,
@@ -139,6 +140,7 @@ export const inspect = Effect.fn("Workers.inspect")(function*() {
  */
 export const change = Effect.fn("Workers.change")(function*(actor: string, app: string, input: Omit<Policy, "app">) {
   if (input.startMinute === input.endMinute) return yield* invalid
+  if (!Schema.is(InstallationId)(app)) return yield* new JobError({ reason: "Missing" })
 
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {

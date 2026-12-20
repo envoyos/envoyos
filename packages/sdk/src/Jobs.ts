@@ -269,7 +269,7 @@ export const JournalReply = Schema.Union([
 export const Command = Schema.Struct({
   // Installation imports this module through Application, so the version literal cannot be imported from it.
   protocol: Schema.Literal(1),
-  installation: id,
+  installation: InstallationId,
   application: Schema.String,
   release: Schema.String,
   worker: id,

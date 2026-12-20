@@ -7,7 +7,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { owner as owners } from "@envoyos/identity/passkeys/Schema"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Result, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -175,6 +175,7 @@ export const change = Effect.fn("Schedules.change")(function*(
       return yield* new ScheduleError({ reason: "Invalid" })
     }
     if (current.installationRevision !== null) {
+      if (!Schema.is(InstallationId)(current.app)) return yield* new ScheduleError({ reason: "Conflict" })
       const [app] = yield* tx.select({ restoring: installations.restoring }).from(installations)
         .where(eq(installations.id, current.app)).for("share")
       if (app?.restoring) return yield* new ScheduleError({ reason: "Conflict" })

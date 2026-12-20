@@ -9,7 +9,7 @@ import { Dashboard, displayName } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
 import { Requirement } from "@envoyos/sdk/Connections"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
-import { applicationId } from "@envoyos/sdk/Identifiers"
+import { applicationId, InstallationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 
@@ -20,6 +20,7 @@ import { FreshSignIn, OwnerSession } from "./Security.ts"
 const freshErrors = [...error, FreshSignInRequired]
 const file = HttpApiSchema.StreamUint8Array({ contentType: "application/octet-stream" })
 const params = { id: uuid }
+const installation = { id: InstallationId }
 const scope = Schema.Array(capability)
 const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
@@ -30,7 +31,7 @@ const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
  * @since 0.0.1
  */
 export const Installed = Schema.Struct({
-  id: uuid,
+  id: InstallationId,
   slug: applicationId,
   dashboard: Schema.optionalKey(Dashboard),
   connections: Schema.optionalKey(Schema.Array(Requirement)),
@@ -178,21 +179,21 @@ export const installations = HttpApiGroup.make("installations").add(
     success: Schema.Struct({ id: uuid })
   }),
   HttpApiEndpoint.post("invite", "/system/installations/:id/invite", {
-    params,
+    params: installation,
     error,
     payload: Invite,
     success: Invitation
   }).middleware(FreshSignIn),
   HttpApiEndpoint.get("list", "/system/installations", { error, success: Schema.Array(Installed) }),
   HttpApiEndpoint.post("change", "/system/installations/:id", {
-    params,
+    params: installation,
     error: freshErrors,
     payload: Change,
     success: Installed
   }),
-  HttpApiEndpoint.get("audit", "/system/installations/:id/audit", { params, error, success: History }),
+  HttpApiEndpoint.get("audit", "/system/installations/:id/audit", { params: installation, error, success: History }),
   HttpApiEndpoint.post("simulate", "/system/installations/:id/simulate", {
-    params,
+    params: installation,
     error,
     payload: Simulation,
     success: Decision

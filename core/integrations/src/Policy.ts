@@ -7,6 +7,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import type { Transaction } from "@envoyos/database/Database"
 import type { bindingPolicy } from "@envoyos/protocol/Integrations"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNotNull, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -58,7 +59,7 @@ export const authorized = Effect.fnUntraced(function*(
   apps: ReadonlyArray<string>,
   capability?: string
 ) {
-  if (!Schema.is(Schema.String.check(Schema.isUUID()))(app)) return apps.includes(app)
+  if (!Schema.is(InstallationId)(app)) return apps.includes(app)
 
   const [row] = yield* tx.select({ grants: installations.grants }).from(installations).where(and(
     eq(installations.id, app),
@@ -163,6 +164,7 @@ export const dailyRemaining = Effect.fnUntraced(function*(
  */
 export const background = Effect.fnUntraced(function*(tx: Transaction, binding: typeof bindings.$inferSelect) {
   if (binding.installationRevision !== null) {
+    if (!Schema.is(InstallationId)(binding.app)) return yield* reject("Denied")
     const [app] = yield* tx.select().from(installations).where(eq(installations.id, binding.app))
     if (
       !app?.release.manifest.connections?.some((slot) =>

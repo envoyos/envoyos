@@ -14,7 +14,7 @@ import process from "node:process"
 import { requestInstallationChange } from "../../apps/server/src/modules/workspace/Installation.ts"
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
-import { composeFile } from "../host/AppCompose.ts"
+import { composeFile, Deployment } from "../host/AppCompose.ts"
 import { previousVersion, retainVersion } from "../host/AppImages.ts"
 import { readSigned, signRelease } from "../host/AppRelease.ts"
 import { environment, saved, tidePublisher } from "../host/AppSettings.ts"
@@ -773,7 +773,7 @@ it.effect("binds application authority and the image to the publisher before ins
 it("keeps operator settings outside the release and gives generated credentials precedence", () => {
   const app = {
     project: "primary",
-    id: "f29364ca-1158-4589-973a-027d2486aabb",
+    id: Deployment.fields.id.make("f29364ca-1158-4589-973a-027d2486aabb"),
     slug: "journal",
     origin: "https://journal.example.org",
     issuer: "https://api.example.org",
@@ -854,7 +854,7 @@ it.effect("pins the Tide publisher and retains the signed extension and private 
     assert.notStrictEqual(yield* environment(fields, {}, {}), initial)
 
     const app = {
-      id: "f29364ca-1158-4589-973a-027d2486aabb",
+      id: Deployment.fields.id.make("f29364ca-1158-4589-973a-027d2486aabb"),
       project: "primary",
       slug: manifest.id,
       origin: "https://tide.example.org",

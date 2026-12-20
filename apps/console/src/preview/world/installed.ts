@@ -1,5 +1,6 @@
 import { Change, History, Installed, Invite, Simulation } from "@envoyos/api/Installations"
 import { type HostProviders, runtimeDefaults } from "@envoyos/protocol/HostProviders"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import type { Dashboard } from "../../features/observability/model/dashboard.ts"
 import { installationRow } from "../../features/platform/model/installation.ts"
@@ -39,7 +40,7 @@ export function previewInstallations(now: number) {
   return ["Journal", "Library"].map((name, index) => {
     const slug = name.toLowerCase()
     const app: typeof Installed.Type = {
-      id: "b394fa28-c785-448d-a928-2069b6251a0" + index,
+      id: InstallationId.make("b394fa28-c785-448d-a928-2069b6251a0" + index),
       slug,
       name,
       defaultName: name,

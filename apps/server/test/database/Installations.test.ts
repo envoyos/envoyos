@@ -7,6 +7,7 @@ import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import type { Call } from "@envoyos/identity/Contract"
 import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
 import { blobs, nativeObjects, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -135,7 +136,7 @@ function publisher(slug: string, background = false) {
   }
 }
 const approval = Schema.decodeUnknownEffect(
-  Schema.Struct({ id: Schema.String, publisher: Schema.String, hash: Schema.String })
+  Schema.Struct({ id: InstallationId, publisher: Schema.String, hash: Schema.String })
 )
 const operationId = Schema.decodeUnknownEffect(Schema.Struct({ operation: Schema.String }))
 const secret = Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))

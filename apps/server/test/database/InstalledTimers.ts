@@ -4,6 +4,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { type RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
+import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease, Submission, Timer } from "@envoyos/sdk/Jobs"
 import { shares } from "@envoyos/sharing/Schema"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
@@ -25,7 +26,7 @@ type Operation = typeof Command.Type["operation"]
 
 export const exerciseTimers = Effect.fnUntraced(function*<E, R, F, S>(
   account: string,
-  app: string,
+  app: InstallationId,
   request: typeof Submission.Type,
   poll: (operation: Operation) => Effect.Effect<typeof Lease.Encoded | true | null, E, R>,
   post: (operation: Operation) => Effect.Effect<Response, F, S>
@@ -140,7 +141,7 @@ export const exerciseTimers = Effect.fnUntraced(function*<E, R, F, S>(
 
 export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   account: string,
-  app: string,
+  app: InstallationId,
   request: typeof Submission.Type,
   poll: (operation: Operation) => Effect.Effect<typeof Lease.Encoded | true | null, E, R>,
   post: (operation: Operation) => Effect.Effect<Response, F, S>,

@@ -5,6 +5,7 @@ import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { clients } from "@envoyos/mcp/Schema"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Batch, type Command, make } from "@envoyos/sdk/Jobs"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -31,7 +32,7 @@ import { exerciseRestore, exerciseTimers } from "./InstalledTimers.ts"
 
 const exercise = Effect.fnUntraced(function*(account: string) {
   const db = yield* Database
-  const app = randomUUID()
+  const app = InstallationId.make(randomUUID())
   let token: string = randomUUID()
   const contract = make({
     name: "document.create",

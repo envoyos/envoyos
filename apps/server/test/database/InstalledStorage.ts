@@ -7,6 +7,7 @@ import type { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { InstalledSession } from "@envoyos/runtime/Installed"
 import * as Storage from "@envoyos/runtime/Storage"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { sharing } from "@envoyos/sharing/Shares"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -31,7 +32,7 @@ export const installedContext = Effect.gen(function*() {
   const actor = { kind: "owner", id: randomUUID(), fresh: true } as const
   yield* db.insert(owner).values({ id: actor.id })
   const installation: Installation = {
-    id: randomUUID(),
+    id: InstallationId.make(randomUUID()),
     slug: "storage-fixture",
     name: null,
     lockedName: null,

@@ -12,7 +12,7 @@ import { migration as outboxMigration } from "@envoyos/runtime/Outbox"
 import { Config, Console, Effect, FileSystem, Schema } from "effect"
 import assert from "node:assert/strict"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
-import { attach, detach, migrate, render } from "../host/AppCompose.ts"
+import { attach, Deployment, detach, migrate, render } from "../host/AppCompose.ts"
 import {
   databaseName,
   docker,
@@ -124,7 +124,7 @@ Effect.gen(function*() {
   )
   yield* docker(["exec", server, "node", "apps/server/dist/Migrate.js"])
   const owner = randomUUID()
-  const id = randomUUID()
+  const id = Deployment.fields.id.make(randomUUID())
   const other = randomUUID()
   const db = databaseName(id)
   const peer = databaseName(other)

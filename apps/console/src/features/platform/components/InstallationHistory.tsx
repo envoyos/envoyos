@@ -1,5 +1,6 @@
 import { History } from "@envoyos/api/Installations"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Button } from "@envoyos/ui/button"
 import { DownloadIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
@@ -82,7 +83,7 @@ function HistoryList({ history, slug }: { history: typeof History.Type; slug: st
   )
 }
 
-function LiveHistory({ id, slug }: { id: string; slug: string }) {
+function LiveHistory({ id, slug }: { id: InstallationId; slug: string }) {
   const query = installationHistory(id)
   const result = useAtomValue(query)
   const refresh = useAtomRefresh(query)
@@ -105,7 +106,7 @@ function LiveHistory({ id, slug }: { id: string; slug: string }) {
 
 /** @internal */
 export function InstallationHistory(
-  { id, slug, audit, preview }: { id: string; slug: string; audit: unknown; preview: boolean }
+  { id, slug, audit, preview }: { id: InstallationId; slug: string; audit: unknown; preview: boolean }
 ) {
   if (!preview) return <LiveHistory id={id} slug={slug} />
   return Schema.is(History)(audit) ? <HistoryList history={audit} slug={slug} /> : null

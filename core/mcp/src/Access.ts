@@ -10,8 +10,9 @@ import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm"
-import { Clock, Context, Effect } from "effect"
+import { Clock, Context, Effect, Schema } from "effect"
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 
@@ -41,7 +42,7 @@ export const installedScopesCurrent = Effect.fnUntraced(
     if (!installed.length) return true
     const rows = yield* db.select({ id: installations.id, revision: installations.revision }).from(installations).where(
       and(
-        inArray(installations.id, installed.map((scope) => scope.app)),
+        inArray(installations.id, installed.map((scope) => scope.app).filter(Schema.is(InstallationId))),
         eq(installations.status, "active"),
         eq(installations.healthy, true),
         isNull(installations.restoring),

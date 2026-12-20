@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { RestoreWork, Submission, Timer } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
@@ -19,7 +19,7 @@ const uuid = Uuid
  */
 export const PendingIntent = Schema.Struct({
   id: uuid,
-  installation: uuid,
+  installation: InstallationId,
   owner: uuid,
   revision: Schema.Int,
   request: Submission

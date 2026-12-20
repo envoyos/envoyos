@@ -3,11 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
+import { applicationId, InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 const uuid = Uuid
-const target = { id: uuid, slug: applicationId, revision: Schema.Int }
+const target = { id: InstallationId, slug: applicationId, revision: Schema.Int }
 
 /**
  * An owner request to snapshot, restore or repair the restore of one application.
@@ -28,7 +28,7 @@ export const PointRequest = Schema.Union([
  * @since 0.0.1
  */
 export const Point = Schema.Struct({
-  id: uuid,
+  id: InstallationId,
   slug: applicationId,
   point: uuid,
   version: Schema.NonEmptyString,

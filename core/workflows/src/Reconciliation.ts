@@ -6,8 +6,9 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { owner as owners } from "@envoyos/identity/passkeys/Schema"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq } from "drizzle-orm"
-import { Clock, Effect } from "effect"
+import { Clock, Effect, Schema } from "effect"
 
 import { conflict, JobError } from "./Jobs.ts"
 import { policies, type Run, steps } from "./Schema.ts"
@@ -15,6 +16,7 @@ import { locked, transition } from "./Transitions.ts"
 
 const current = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
   if (row.installationRevision === null || row.deadline <= (yield* Clock.currentTimeMillis)) return false
+  if (!Schema.is(InstallationId)(row.app)) return false
 
   const [item] = yield* tx.select().from(installations).where(eq(installations.id, row.app)).for("share")
   const [limits] = yield* tx.select({ state: policies.state }).from(policies).where(eq(policies.app, row.app))

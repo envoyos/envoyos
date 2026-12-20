@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest"
 import { unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Ticket } from "@envoyos/protocol/Agent"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, ConfigProvider, Effect, FileSystem, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -33,7 +34,7 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
     const request = {
       action: "configure",
       slug: "test",
-      id: randomUUID(),
+      id: InstallationId.make(randomUUID()),
       revision: 1,
       settings: { TEST_KEY: "private-value" }
     } as const

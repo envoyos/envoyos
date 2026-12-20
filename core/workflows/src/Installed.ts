@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
 import { and, count, eq, isNull, notInArray } from "drizzle-orm"
 import { Clock, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
@@ -53,7 +53,7 @@ export const validatePayload = (contract: Schema.JsonObject, value: unknown) =>
 
 /** @internal */
 export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, job: string) {
-  if (!Schema.is(Uuid)(app)) return yield* new JobError({ reason: "Missing" })
+  if (!Schema.is(InstallationId)(app)) return yield* new JobError({ reason: "Missing" })
 
   const [installation] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
   if (

@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { AccessDenied } from "@envoyos/sdk/Access"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Effect, Fiber, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -10,15 +11,15 @@ import * as Live from "../src/Live.ts"
 
 it.effect("isolates matching IDs, recovers a missing cursor and closes on revocation", () =>
   Effect.gen(function*() {
-    const installation = randomUUID()
-    const other = randomUUID()
+    const installation = InstallationId.make(randomUUID())
+    const other = InstallationId.make(randomUUID())
     const operation = "notes.read"
     const topic = "note.updated"
     const live = Live.make({ id: "notes", events: [{ name: topic, resource: "note", version: 1, fields: [] }] })
     const resource = { installation, id: "same", kind: "note", revision: 1, sensitivity: "private" as const }
     const cache = Cache.make<string>()
     let revoked = false
-    const session = (id: string, app: string): typeof InstalledSession.Service => ({
+    const session = (id: string, app: InstallationId): typeof InstalledSession.Service => ({
       installation: app,
       name: "Notes",
       actor: { id, kind: "guest", fresh: false },
@@ -36,7 +37,7 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
         source: "grant"
       }))
     })
-    const read = (actor: string, app: string, value: string) =>
+    const read = (actor: string, app: InstallationId, value: string) =>
       cache.read(
         { resource: { ...resource, installation: app }, operation, variant: "title" },
         Effect.void,

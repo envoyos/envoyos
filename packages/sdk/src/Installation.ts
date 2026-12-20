@@ -7,12 +7,12 @@ import { Schema } from "effect"
 
 import { displayName, Manifest } from "./Application.ts"
 import { Availability, capability } from "./Capability.ts"
-import { applicationId, Uuid } from "./Identifiers.ts"
+import { applicationId, InstallationId, Uuid } from "./Identifiers.ts"
 import { Session } from "./Session.ts"
 
 const token = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/))
 const binding = {
-  installation: Uuid,
+  installation: InstallationId,
   application: applicationId,
   issuer: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
   origin: Schema.NonEmptyString.check(Schema.isMaxLength(512))

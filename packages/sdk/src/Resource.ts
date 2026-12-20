@@ -5,7 +5,7 @@
  */
 import { Schema } from "effect"
 
-import { Uuid } from "./Identifiers.ts"
+import { InstallationId } from "./Identifiers.ts"
 
 /**
  * An immutable application revision. Treat local identifiers as opaque strings.
@@ -14,7 +14,7 @@ import { Uuid } from "./Identifiers.ts"
  * @since 0.0.1
  */
 export const Reference = Schema.Struct({
-  installation: Uuid,
+  installation: InstallationId,
   kind: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)),
   id: Schema.NonEmptyString.check(
     Schema.isMaxLength(256),

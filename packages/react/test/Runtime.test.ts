@@ -1,4 +1,5 @@
 import { assert, it, vi } from "@effect/vitest"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { bootstrapSchema } from "@envoyos/sdk/Session"
 import { Deferred, Effect, Fiber, Schema, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -153,7 +154,7 @@ it.effect("an independent app may omit its summary, but cannot launch with an ov
       actor: { kind: "guest", id: "visitor", fresh: false },
       csrf: "proof",
       grants: ["notes.read"],
-      installation: "notes",
+      installation: InstallationId.make("6f0d3c1a-2b4e-4c5d-8e9f-0a1b2c3d4e5f"),
       revision: "7",
       display: { revision: 4, values: {} }
     } as const

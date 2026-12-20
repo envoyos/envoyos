@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import type { Atom } from "effect/reactivity"
 
@@ -27,7 +28,7 @@ export type Widget =
       source: "app"
       widget: Contribution
       origin: string
-      installation?: string | undefined
+      installation?: InstallationId | undefined
       revision?: number | undefined
     }
     | { source: "system"; counters?: ReadonlyArray<Counter> }

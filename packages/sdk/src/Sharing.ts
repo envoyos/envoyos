@@ -5,7 +5,7 @@
  */
 import { Schema } from "effect"
 
-import { ShareId, Uuid } from "./Identifiers.ts"
+import { InstallationId, ShareId, Uuid } from "./Identifiers.ts"
 
 /**
  * Grants pin a version unless the owner opts into following replacements.
@@ -80,7 +80,7 @@ export const DocumentGrant = Schema.Struct({
 export const DocumentDescriptor = Schema.Struct({
   format: Schema.Literal(1),
   renderer: Schema.Literal("document"),
-  installation: id,
+  installation: InstallationId,
   resource: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)),
   id,
   revision,

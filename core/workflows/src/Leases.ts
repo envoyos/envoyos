@@ -10,6 +10,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { executions, rules } from "@envoyos/events/Schema"
 import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease } from "@envoyos/sdk/Jobs"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Schema } from "effect"
@@ -83,6 +84,7 @@ export class Restoring extends Schema.TaggedError<Restoring>()("Restoring", {}) 
 export const workerCredential = Effect.fnUntraced(function*(call: Call, id: string, token: string) {
   return yield* requireCredential(call, id, token).pipe(
     Effect.catchTag("Unauthorized", (error) => Effect.gen(function*() {
+      if (!Schema.is(InstallationId)(id)) return yield* error
       const [row] = yield* call.tx.select({ id: installations.id }).from(installations).where(and(
         eq(installations.id, id),
         isNotNull(installations.restoring),
@@ -169,6 +171,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
         step?._tag !== "job" || step.app !== app || step.job !== row.job
       ) return false
       for (const [id, revision] of Object.entries(rule.pins)) {
+        if (!Schema.is(InstallationId)(id)) return false
         const [pin] = yield* tx.select().from(installations).where(eq(installations.id, id)).for("share")
         if (!pin?.healthy || !pin.credential || pin.revision !== revision || pin.status !== "active") return false
       }

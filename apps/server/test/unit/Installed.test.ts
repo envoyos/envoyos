@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Exchange } from "@envoyos/sdk/Installation"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -7,7 +8,7 @@ import { readVersioned } from "../../src/modules/identity/Installed.ts"
 
 const session = {
   _tag: "Session" as const,
-  installation: randomUUID(),
+  installation: InstallationId.make(randomUUID()),
   application: "journal",
   issuer: "https://api.example.org",
   origin: "https://journal.example.org",

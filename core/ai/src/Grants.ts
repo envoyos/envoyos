@@ -6,6 +6,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import type { Transaction } from "@envoyos/database/Database"
 import * as AI from "@envoyos/protocol/AI"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
 import { Effect, Equal, Schema } from "effect"
 
@@ -47,6 +48,7 @@ const validate = Effect.fnUntraced(function*(
 
 /** @internal */
 export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, role: string) {
+  if (!Schema.is(InstallationId)(app)) return yield* reject("Denied")
   const [row] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
 
   if (!row?.credential || !row.healthy || row.status !== "active" || !row.grants.includes("intelligence.use")) {

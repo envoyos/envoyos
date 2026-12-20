@@ -11,7 +11,7 @@ const body = {
   version: 1,
   actor: { id: "owner-1", kind: "owner", fresh: false },
   csrf: "proof",
-  installation: "https://api.example.org",
+  installation: "0b6f7c1e-8a52-4c1e-9a7d-3c2f1b0e4d5a",
   grants: ["home"],
   revision: "r1",
   display: { revision: 0, values: {} }

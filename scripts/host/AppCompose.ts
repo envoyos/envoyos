@@ -5,6 +5,7 @@
  */
 import { Release } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { Managed } from "@envoyos/protocol/Agent"
 import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
 import { Effect, FileSystem, Schema } from "effect"
 import { databaseName, docker } from "./AppOperator.ts"
@@ -38,7 +39,7 @@ export const applicationProxy = (origin: string, upstream: string, managed = fal
 
 /** @internal */
 export const Deployment = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
+  id: Managed.fields.id,
   project: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,62}$/)),
   slug: Release.fields.manifest.fields.id,
   version: Release.fields.version,

@@ -7,12 +7,15 @@
 import { uuid } from "@envoyos/api/Contract"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { ShareId } from "@envoyos/sdk/Identifiers"
 import type { Provider } from "@envoyos/search/Providers"
 import { shares } from "@envoyos/sharing/Schema"
 import { fingerprint } from "@envoyos/storage/Objects"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { and, arrayContains, eq, gt, isNull, or } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
+
+const isShareId = Schema.is(ShareId)
 
 /**
  * Resolves opted-in preview grants and rechecks current file availability.
@@ -23,6 +26,8 @@ import { Clock, Effect, Schema } from "effect"
  */
 export function publicFiles(app: string): Provider {
   const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+    // Public file rows are keyed by share. A cursor or ID that is not a share ID matches nothing.
+    if (after !== undefined && !isShareId(after) || id !== undefined && !isShareId(id)) return []
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
 

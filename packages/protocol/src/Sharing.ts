@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { ShareId, Uuid } from "@envoyos/sdk/Identifiers"
 import { DocumentView, Grant } from "@envoyos/sdk/Sharing"
 import { Schema } from "effect"
 
@@ -161,7 +161,7 @@ export const ShareCreated = Schema.Struct({ id, fragment: Schema.String })
  * @stability unstable
  * @since 0.0.1
  */
-export const ShareTarget = Schema.Struct({ id })
+export const ShareTarget = Schema.Struct({ id: ShareId })
 
 /**
  * A revoked grant.
@@ -170,7 +170,7 @@ export const ShareTarget = Schema.Struct({ id })
  * @stability unstable
  * @since 0.0.1
  */
-export const ShareRevoked = Schema.Struct({ id, revoked: Schema.Literal(true) })
+export const ShareRevoked = Schema.Struct({ id: ShareId, revoked: Schema.Literal(true) })
 
 /**
  * One grant as the owner sees it. Times use Unix milliseconds.
@@ -204,7 +204,7 @@ export const ShareRecord = Schema.Struct({
  */
 export const ShareUploadRecord = Schema.Struct({
   id,
-  shareId: id,
+  shareId: ShareId,
   revision: Schema.NullOr(Schema.String),
   content: Schema.String
 })

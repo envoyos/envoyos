@@ -8,6 +8,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Call } from "@envoyos/identity/Contract"
 import { Forbidden, Invalid, Malformed, Missing } from "@envoyos/sdk/Errors"
+import { ShareId } from "@envoyos/sdk/Identifiers"
 import { DocumentDescriptor, DocumentGrant, DocumentView } from "@envoyos/sdk/Sharing"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
 import { createShare, sharing } from "@envoyos/sharing/Shares"
@@ -27,7 +28,7 @@ const operation = Schema.decodeUnknownEffect(
       options: DocumentGrant
     }),
     Schema.Struct({ action: Schema.Literal("list"), id }),
-    Schema.Struct({ action: Schema.Literal("revoke"), id, shareId: id })
+    Schema.Struct({ action: Schema.Literal("revoke"), id, shareId: ShareId })
   ]),
   { onExcessProperty: "error" }
 )

@@ -8,7 +8,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import type { Call } from "@envoyos/identity/Contract"
 import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
-import { ObjectId, Uuid } from "@envoyos/sdk/Identifiers"
+import { ObjectId, ShareId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Job } from "@envoyos/sdk/Processing"
 import { Grant } from "@envoyos/sdk/Sharing"
 import { Collection, Reservation } from "@envoyos/sdk/Storage"
@@ -43,7 +43,7 @@ const signed = Schema.Struct({ id, number: Schema.Int })
 const inline = Schema.Struct({ id, body: Schema.String.check(Schema.isMaxLength(1398104)) })
 const publish = Schema.Struct({ id, consent: Schema.Boolean })
 const grant = Schema.Struct({ id, options: Grant })
-const revoke = Schema.Struct({ revoke: id })
+const revoke = Schema.Struct({ revoke: ShareId })
 
 /** @internal */
 export const storageOperation = Effect.fn("Installed.storage")(

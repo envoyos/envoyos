@@ -4,7 +4,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { type RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
-import { type InstallationId, ObjectId } from "@envoyos/sdk/Identifiers"
+import { type InstallationId, ObjectId, ShareId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease, Submission, Timer } from "@envoyos/sdk/Jobs"
 import { shares } from "@envoyos/sharing/Schema"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
@@ -230,7 +230,7 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   const target = { receipt, digest: before.digest, credential: sha256Base64Url(token) }
   const freeze = { ...target, action: "freezeRestore" as const }
   yield* operator(freeze, false).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
-  const link = randomUUID()
+  const link = ShareId.make(randomUUID())
   yield* db.insert(shares).values({
     id: link,
     app,

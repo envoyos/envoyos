@@ -17,7 +17,7 @@ import { deliveries } from "@envoyos/integrations/webhooks/Schema"
 import { admit, release } from "@envoyos/recovery/restore/Isolation"
 import { inspect, quarantine, reconcile, reviewConnection } from "@envoyos/recovery/restore/Quarantine"
 import { isolation } from "@envoyos/recovery/Schema"
-import { ObjectId } from "@envoyos/sdk/Identifiers"
+import { ObjectId, ShareId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -90,7 +90,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           revision: 1
         })
         const cookie = yield* db.transaction((tx) => login(call(tx), actor, undefined))
-        const link = randomUUID()
+        const link = ShareId.make(randomUUID())
         const token = opaqueToken()
 
         yield* db.insert(shares).values({

@@ -30,6 +30,7 @@ import {
   RateLimited,
   Unauthorized
 } from "@envoyos/sdk/Errors"
+import { ShareId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import * as Effect from "effect/Effect"
@@ -122,7 +123,7 @@ export const createShare = Effect.fnUntraced(function*(call: Call, input: unknow
     if (view.revision !== descriptor.revision) return yield* new Conflict()
   }
 
-  const id = randomUUID()
+  const id = ShareId.make(randomUUID())
   const token = audience === "link" ? opaqueToken() : undefined
   const passwordHash = passphrase ? (yield* hashPassword(passphrase, id)).toString("hex") : null
 
@@ -184,6 +185,7 @@ export const revokeShare = Effect.fnUntraced(function*(call: Call, input: unknow
 
 // The share that still grants access, or `undefined`. Each caller names its own refusal.
 const active = Effect.fnUntraced(function*(call: Call, id: string) {
+  if (!Schema.is(ShareId)(id)) return undefined
   const [row] = yield* call.tx.select().from(shares)
     .where(and(eq(shares.id, id), isNull(shares.revokedAt), gt(shares.expiresAt, call.now))).for("update")
   if (!row) return undefined

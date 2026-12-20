@@ -4,6 +4,7 @@ import { Database } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events } from "@envoyos/identity/Schema"
+import { ShareId } from "@envoyos/sdk/Identifiers"
 import { sharing, suspendShares } from "@envoyos/sharing/index"
 import { expireShares } from "@envoyos/sharing/Retention"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
@@ -24,7 +25,7 @@ import { identityEndpoints } from "./IdentityEndpoints.ts"
 import { installedContext } from "./InstalledStorage.ts"
 
 const owner: Actor = { id: randomUUID(), kind: "owner", fresh: true }
-const created = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String, fragment: Schema.String }))
+const created = Schema.decodeUnknownEffect(Schema.Struct({ id: ShareId, fragment: Schema.String }))
 const redeemed = Schema.decodeUnknownEffect(Schema.Struct({ session: Schema.String }))
 
 const example = Effect.gen(function*() {
@@ -258,7 +259,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
             revision,
             options
           }).pipe(
-            Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String, id: Schema.String })))
+            Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String, id: ShareId })))
           )
         const recipient = (op: string, input: unknown, installed = [app]) =>
           db.transaction((tx) =>

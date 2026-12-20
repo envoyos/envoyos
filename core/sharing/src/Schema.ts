@@ -7,6 +7,7 @@
 import { byteCount, epochMillis } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import type { ShareAction, ShareAudience, ShareResource } from "@envoyos/protocol/Sharing"
+import type { ShareId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -17,7 +18,7 @@ import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
  * @since 0.0.1
  */
 export const shares = core.table("shares", {
-  id: uuid().primaryKey(),
+  id: uuid().primaryKey().$type<ShareId>(),
   app: text().notNull(),
   indexPublic: boolean("index_public").default(false).notNull(),
   resourceType: text("resource_type").$type<typeof ShareResource.Type>().default("text").notNull(),
@@ -54,7 +55,7 @@ export const shares = core.table("shares", {
  */
 export const shareSessions = core.table("share_sessions", {
   digest: text().primaryKey(),
-  shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }),
+  shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }).$type<ShareId>(),
   expiresAt: epochMillis("expires_at").notNull()
 }, (row) => [index("share_sessions_expiry").on(row.expiresAt)])
 
@@ -67,7 +68,7 @@ export const shareSessions = core.table("share_sessions", {
  */
 export const shareUploads = core.table("share_uploads", {
   id: uuid().primaryKey(),
-  shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }),
+  shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }).$type<ShareId>(),
   revision: text(),
   content: text().notNull()
 }, (row) => [index("share_uploads_reference").on(row.shareId)])

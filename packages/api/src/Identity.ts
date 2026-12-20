@@ -168,7 +168,7 @@ export const identityOwner = HttpApiGroup.make("identityOwner").add(
   HttpApiEndpoint.post("shares", "/identity/shares", { payload: empty, success: Schema.Array(ShareRecord), error })
     .annotate(OpenApi.Summary, "List share grants"),
   HttpApiEndpoint.post("uploads", "/identity/uploads", {
-    payload: Target,
+    payload: ShareTarget,
     success: Schema.Array(ShareUploadRecord),
     error
   }).annotate(OpenApi.Summary, "List what viewers sent through one share"),

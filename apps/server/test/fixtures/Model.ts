@@ -5,11 +5,53 @@ import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
-/** @internal */
+// Synonyms share one bucket, so a search for "vehicle" finds a document about a car.
+const synonyms: Readonly<Record<string, string>> = {
+  vehicle: "car",
+  automobile: "car",
+  picture: "photo",
+  vacation: "holiday",
+  bill: "invoice",
+  novel: "book"
+}
+
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+
+const fnv1a = (text: string) => {
+  let hash = 0x811c9dc5
+
+  for (const byte of Buffer.from(text)) {
+    hash = Math.imul(hash ^ byte, 0x01000193) >>> 0
+  }
+
+  return hash
+}
+
+// A normalized bag of hashed words, so texts that share words have a high cosine similarity.
+const fixtureVector = (text: string, size: number) => {
+  const vector = Array.from({ length: size }, () => 0)
+
+  for (const word of words(text)) vector[fnv1a(synonyms[word] ?? word) % size] += 1
+
+  const length = Math.hypot(...vector)
+
+  return length ? vector.map((value) => value / length) : vector.map((_, index) => index === 0 ? 1 : 0)
+}
+
+/**
+ * A loopback provider. Model names choose failures: `busy` answers 429, `down` answers 503, `embed-short` returns one
+ * vector fewer than its inputs and `embed-long` returns vectors one element longer than requested. `embeddings` lists
+ * the inputs and requested size of every embedding call.
+ *
+ * @internal
+ */
 export const receiver = Effect.gen(function*() {
   const actor = { owner: OwnerId.make(randomUUID()), trace: randomUUID(), apps: ["alpha"], fresh: true }
   const token = randomUUID()
   const calls: Array<string> = []
+  const embeddings: Array<
+    { readonly model: string; readonly inputs: ReadonlyArray<string>; readonly dimensions?: number }
+  > = []
   const server = createServer((request, response) => {
     const chunks: Array<Buffer> = []
 
@@ -22,7 +64,7 @@ export const receiver = Effect.gen(function*() {
         return
       }
 
-      const { model, stream, response_format, input } = JSON.parse(Buffer.concat(chunks).toString())
+      const { model, stream, response_format, input, dimensions } = JSON.parse(Buffer.concat(chunks).toString())
       calls.push(model)
 
       if (model === "busy" || model === "down") {
@@ -68,9 +110,16 @@ export const receiver = Effect.gen(function*() {
       }
 
       if (request.url === "/v1/embeddings") {
-        const embedding = /car|vehicle/.test(input) ? [1, 0] : [0, 1]
+        const inputs: ReadonlyArray<string> = typeof input === "string" ? [input] : input
+        const size = (dimensions ?? 384) + (model === "embed-long" ? 1 : 0)
+        const answered = model === "embed-short" ? inputs.slice(1) : inputs
+        const tokens = inputs.reduce((total, text) => total + words(text).length, 0)
 
-        response.end(JSON.stringify({ data: [{ embedding }], usage: { prompt_tokens: 2, total_tokens: 2 } }))
+        embeddings.push({ model, inputs, ...(dimensions !== undefined && { dimensions }) })
+        response.end(JSON.stringify({
+          data: answered.map((text, index) => ({ index, embedding: fixtureVector(text, size) })),
+          usage: { prompt_tokens: tokens, total_tokens: tokens }
+        }))
         return
       }
 
@@ -121,5 +170,5 @@ export const receiver = Effect.gen(function*() {
   }))
   const services = Credentials.optionalLayer.pipe(Layer.provideMerge(settings), Layer.provide(FileSystem.layerNoop({})))
 
-  return { actor, services, calls, token }
+  return { actor, services, calls, embeddings, token }
 })

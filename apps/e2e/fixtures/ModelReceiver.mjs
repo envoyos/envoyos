@@ -1,5 +1,37 @@
 import { createServer } from "node:http"
 
+// Keep in step with apps/server/test/fixtures/Model.ts: the same texts give the same vectors in both receivers.
+const synonyms = {
+  vehicle: "car",
+  automobile: "car",
+  picture: "photo",
+  vacation: "holiday",
+  bill: "invoice",
+  novel: "book"
+}
+
+const words = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+
+const fnv1a = (text) => {
+  let hash = 0x811c9dc5
+
+  for (const byte of Buffer.from(text)) {
+    hash = Math.imul(hash ^ byte, 0x01000193) >>> 0
+  }
+
+  return hash
+}
+
+const fixtureVector = (text, size) => {
+  const vector = Array.from({ length: size }, () => 0)
+
+  for (const word of words(text)) vector[fnv1a(synonyms[word] ?? word) % size] += 1
+
+  const length = Math.hypot(...vector)
+
+  return length ? vector.map((value) => value / length) : vector.map((_, index) => index === 0 ? 1 : 0)
+}
+
 createServer((request, response) => {
   const bytes = []
 
@@ -43,7 +75,30 @@ createServer((request, response) => {
       return
     }
 
-    const { stream, response_format } = JSON.parse(Buffer.concat(bytes).toString())
+    const { model, stream, response_format, input, dimensions } = JSON.parse(Buffer.concat(bytes).toString())
+
+    // Model names choose failures: `busy` answers 429, `down` 503, `embed-short` drops one vector and `embed-long`
+    // returns vectors one element longer than requested.
+    if (model === "busy" || model === "down") {
+      response.writeHead(model === "busy" ? 429 : 503)
+      response.end()
+      return
+    }
+
+    if (request.url === "/v1/embeddings") {
+      const inputs = typeof input === "string" ? [input] : input
+      const size = (dimensions ?? 384) + (model === "embed-long" ? 1 : 0)
+      const answered = model === "embed-short" ? inputs.slice(1) : inputs
+      const tokens = inputs.reduce((total, text) => total + words(text).length, 0)
+
+      response.writeHead(200, { "content-type": "application/json" })
+      response.end(JSON.stringify({
+        data: answered.map((text, index) => ({ index, embedding: fixtureVector(text, size) })),
+        usage: { prompt_tokens: tokens, total_tokens: tokens }
+      }))
+      return
+    }
+
     const content = response_format
       ? JSON.stringify({ action: "answer", answer: "Checked", tool: -1, arguments: "{}" })
       : "Checked"

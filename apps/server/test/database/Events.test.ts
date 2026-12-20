@@ -2,7 +2,7 @@ import { PgClient } from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { observeApplications } from "@envoyos/events/Applications"
-import { acknowledge, dispatch, record, reserve } from "@envoyos/events/Dispatch"
+import { acknowledge, type Consumer, dispatch, record, reserve } from "@envoyos/events/Dispatch"
 import { decisions, deliveryHistory, history, inspect, list } from "@envoyos/events/History"
 import { publish } from "@envoyos/events/Outbox"
 import { configure, recover } from "@envoyos/events/Replay"
@@ -15,7 +15,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { submit } from "@envoyos/workflows/Runs"
 import { reports } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Clock, Effect, Queue } from "effect"
+import { Cause, Clock, Effect, Logger, Queue } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -152,6 +152,36 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
 
         yield* configure("live", actor, { mode: "active", capacity: 4, reason: "Resume after maintenance" })
       }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("a defect in one claim retries only that claim", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2100, 0, 4))
+      const { runtime } = yield* Postgres
+      const entries: Array<Cause.Cause<unknown>> = []
+      const capture = Logger.make<unknown, void>(({ message, cause }) => {
+        if (String(message).includes("Event delivery failed")) entries.push(cause)
+      })
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* db.update(subscribers).set({ retries: 3 }).where(eq(subscribers.id, "live"))
+
+        const failing = yield* db.transaction((tx) => publish(tx, { app, name: "settings.updated", id: "timezone" }))
+        const passing = yield* db.transaction((tx) => publish(tx, { app, name: "settings.updated", id: "language" }))
+        const live: Consumer = (claim) =>
+          claim.event.id === failing ? Effect.die("consumer defect") : Effect.succeed("completed")
+
+        yield* dispatch(new Map([["live", live]]))
+
+        const state = (id: string) =>
+          deliveryHistory(id).pipe(Effect.map((rows) => rows.find((row) => row.subscriber === "live")?.state))
+
+        assert.strictEqual(yield* state(failing), "retry")
+        assert.strictEqual(yield* state(passing), "completed")
+        assert.lengthOf(entries, 1)
+        assert.isTrue(Cause.hasDies(entries[0]))
+      }).pipe(Effect.provide([runtime, Logger.layer([capture])]))
     }))
 
   it.effect("reports a rebuild blocked by an unfinished delivery as a conflict", () =>

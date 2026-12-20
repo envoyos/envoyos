@@ -64,6 +64,7 @@ const messages = new Map<string, string>([
   ["Workload heartbeat failed", "Workloads.heartbeat"],
   ["Workload outcome write failed", "Workloads.outcome"],
   ["Event dispatch failed", "Events.dispatch"],
+  ["Event delivery failed", "Events.deliver"],
   ["Schedule submission failed", "Schedules.submit"],
   ["Scheduler pass failed. Retrying on the next pass.", "Workflows.tick"],
   ["Scheduler notifications unavailable. Polling until reconnect.", "Scheduler.notifications"],

@@ -77,7 +77,9 @@ export const pump = (apps: ReadonlyArray<string>, live: Pick<LiveUpdates["Servic
   const registered = consumers(apps, live)
   return repeatPoll(
     dispatch(registered).pipe(
-      Effect.catchCause((cause) => reportCause(cause).pipe(Effect.andThen(Effect.logError("Event dispatch failed"))))
+      Effect.catchCause((cause) =>
+        reportCause(cause).pipe(Effect.andThen(Effect.logError("Event dispatch failed", cause)))
+      )
     ),
     500,
     polling

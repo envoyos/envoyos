@@ -7,7 +7,7 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { and, count, eq, gt, inArray, lte, min } from "drizzle-orm"
-import { Clock, Effect, Metric, Random } from "effect"
+import { Cause, Clock, Effect, Metric, Random } from "effect"
 import { type Envelope, supports } from "./Events.ts"
 import { attempts, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
@@ -229,7 +229,12 @@ export const dispatch = Effect.fn("Events.dispatch")(function*(consumers: Readon
         const result = supports(claim.event, id)
           ? yield* consume(claim, id + ":" + claim.event.id).pipe(
             Effect.timeout("20 seconds"),
-            Effect.catch(() => Effect.succeed<Result>("retry"))
+            // A defect retries this claim only. Shutdown still interrupts the pass.
+            Effect.catchCause((cause) =>
+              Cause.hasInterruptsOnly(cause)
+                ? Effect.failCause(cause)
+                : Effect.logWarning("Event delivery failed", cause).pipe(Effect.as<Result>("retry"))
+            )
           )
           : "quarantined"
         yield* Effect.annotateCurrentSpan({ subscriber: id, outcome: result })

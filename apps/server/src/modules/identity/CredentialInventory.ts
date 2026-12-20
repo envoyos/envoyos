@@ -53,7 +53,7 @@ export const credentialFields = {
     from ${endpoints} where ${endpoints.owner}=${vault.owner} and ${endpoints.credential}=${vault.id}
     union
     select 'Channel ' || ${channels.label}
-    from ${channels} where ${channels.owner}=${vault.owner} and ${channels.destination}=${vault.id}
+    from ${channels} where ${channels.owner}=${vault.owner} and ${channels.credential}=${vault.id}
     order by 1
   ))`
 }

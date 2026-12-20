@@ -10,7 +10,19 @@ import { invitations } from "@envoyos/identity/access/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { channelKind, type Notification, type Rule } from "@envoyos/protocol/Notifications"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
-import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  text,
+  uniqueIndex,
+  uuid
+} from "drizzle-orm/pg-core"
 
 /**
  * Notification records share the application transaction.
@@ -90,7 +102,8 @@ export const occurrences = notifications.table("occurrences", {
 ])
 
 /**
- * Verified destinations refer to a vault record for addresses and push credentials.
+ * Verified destinations refer to a vault record for addresses and push credentials, or to a Telegram link. An active
+ * channel holds exactly the target its kind needs. Disabling erases the target and keeps the channel for its history.
  *
  * @stability unstable
  * @category models
@@ -102,9 +115,8 @@ export const channels = notifications.table("channels", {
   owner: uuid().notNull(),
   kind: text({ enum: channelKind.literals }).notNull(),
   label: text().notNull(),
-  // No foreign key: a Telegram channel points at its link and every other kind at a vault record. A disabled channel
-  // keeps the reference after its secret is erased.
-  destination: uuid().notNull(),
+  credential: uuid().references(() => vault.id, { onDelete: "set null" }),
+  link: uuid().references(() => telegramLinks.id, { onDelete: "set null" }),
   fingerprint: text().notNull(),
   origin: text(),
   device: text(),
@@ -117,7 +129,15 @@ export const channels = notifications.table("channels", {
 }, (t) => [
   index("channel_owner").on(t.owner, t.kind),
   uniqueIndex("channel_address").on(t.owner, t.fingerprint),
-  oneOf("channels_kind", t.kind, channelKind.literals)
+  index("channels_credential").on(t.credential),
+  index("channels_link").on(t.link),
+  oneOf("channels_kind", t.kind, channelKind.literals),
+  check(
+    "channels_target",
+    sql`case when ${t.kind} = 'telegram'
+      then ${t.credential} is null and (${t.link} is not null or ${t.disabled} is not null)
+      else ${t.link} is null and (${t.credential} is not null or ${t.disabled} is not null) end`
+  )
 ])
 
 /**

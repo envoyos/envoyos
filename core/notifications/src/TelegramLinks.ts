@@ -1,6 +1,6 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { and, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm"
+import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { Clock, Config, Effect, Redacted } from "effect"
 import { randomBytes } from "node:crypto"
 
@@ -24,7 +24,7 @@ export const currentBot = Effect.gen(function*() {
 /** @internal */
 export const activeChannel = Effect.gen(function*() {
   return and(
-    eq(channels.id, telegramLinks.id),
+    eq(channels.link, telegramLinks.id),
     yield* currentBot,
     isNotNull(channels.verified),
     isNull(channels.disabled)
@@ -73,18 +73,20 @@ export const redeem = Effect.fn("Telegram.redeem")(
       ).returning()
       if (!used) return "refused" as const
 
-      // A new pairing invalidates every app's thread for the old chat.
-      const previous = yield* tx.delete(telegramLinks).where(
-        or(eq(telegramLinks.owner, used.owner), eq(telegramLinks.chatId, chat.chatId))
-      ).returning()
-      for (const old of previous) yield* tx.update(channels).set({ disabled: now }).where(eq(channels.id, old.id))
+      // A new pairing invalidates every app's thread for the old chat. Channels are disabled before their links go, so
+      // `channels_target` holds when the reference clears.
+      const previous = or(eq(telegramLinks.owner, used.owner), eq(telegramLinks.chatId, chat.chatId))
+      yield* tx.update(channels).set({ disabled: now }).where(
+        inArray(channels.link, tx.select({ id: telegramLinks.id }).from(telegramLinks).where(previous))
+      )
+      yield* tx.delete(telegramLinks).where(previous)
       const [link] = yield* tx.insert(telegramLinks).values({ owner: used.owner, ...chat, linkedAt: now }).returning()
       yield* tx.insert(channels).values({
         id: link.id,
         owner: link.owner,
         label: "Telegram",
         kind: "telegram",
-        destination: link.id,
+        link: link.id,
         fingerprint: "telegram:" + id + ":" + link.id,
         verified: now,
         created: now
@@ -114,15 +116,14 @@ export const sender = Effect.fn("Telegram.sender")(function*(chatId: string) {
 export const unlink = Effect.fn("Telegram.unlink")(function*(owner: string, expectedChat?: string) {
   const db = yield* Database
   yield* db.transaction((tx) => Effect.gen(function*() {
-    const [removed] = yield* tx.delete(telegramLinks).where(
-      and(
-        eq(telegramLinks.owner, owner),
-        expectedChat === undefined ? undefined : eq(telegramLinks.chatId, expectedChat)
-      )
-    ).returning()
-    if (removed) {
-      yield* tx.update(channels).set({ disabled: yield* Clock.currentTimeMillis }).where(eq(channels.id, removed.id))
-    }
+    const target = and(
+      eq(telegramLinks.owner, owner),
+      expectedChat === undefined ? undefined : eq(telegramLinks.chatId, expectedChat)
+    )
+    yield* tx.update(channels).set({ disabled: yield* Clock.currentTimeMillis }).where(
+      inArray(channels.link, tx.select({ id: telegramLinks.id }).from(telegramLinks).where(target))
+    )
+    const [removed] = yield* tx.delete(telegramLinks).where(target).returning()
     if (expectedChat !== undefined && !removed) return
     yield* tx.delete(telegramCodes).where(eq(telegramCodes.owner, owner))
   }))

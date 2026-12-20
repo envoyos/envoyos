@@ -24,6 +24,13 @@ import { deliver, type Result } from "./Transport.ts"
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(destination))
 
+// A re-registered channel gets a new target, so a send prepared for the old one must not reach the new one.
+const sameTarget = (channel: typeof channels.$inferSelect) =>
+  and(
+    sql`${channels.credential} is not distinct from ${channel.credential}`,
+    sql`${channels.link} is not distinct from ${channel.link}`
+  )
+
 const ready = (now: number) => and(eq(deliveries.state, "pending"), lte(deliveries.due, now))
 
 const claim = Effect.fnUntraced(function*(id: string) {
@@ -57,7 +64,7 @@ const claim = Effect.fnUntraced(function*(id: string) {
       const denied = installed && (!app?.credential || app.status !== "active" || !app.healthy ||
         !app.grants.includes("notifications.send") || !app.release.manifest.notifications?.includes(content.category))
       const wrongLink = content.addressedLink !== undefined &&
-        (channel.kind !== "telegram" || content.addressedLink !== channel.destination ||
+        (channel.kind !== "telegram" || content.addressedLink !== channel.link ||
           !app?.grants.includes("telegram.commands"))
       const disabled = wrongLink || channel.verified === null || channel.disabled !== null ||
         source.owner !== channel.owner ||
@@ -81,7 +88,8 @@ const claim = Effect.fnUntraced(function*(id: string) {
         continue
       }
 
-      const interactive = channel.kind === "telegram" && content.interaction && app &&
+      const link = channel.kind === "telegram" ? channel.link : null
+      const interactive = link !== null && content.interaction && app &&
         app.grants.includes("telegram.commands") && app.grants.includes("jobs.run") &&
         app.release.manifest.telegram?.some((item) => item.command === content.interaction?.command)
 
@@ -128,7 +136,7 @@ const claim = Effect.fnUntraced(function*(id: string) {
 
         yield* tx.insert(interactions).values(buttons.map(({ token }, index) => ({
           hash: interactionHash(token),
-          link: channel.destination,
+          link,
           app: app.id,
           revision: app.revision,
           command: content.interaction!.command,
@@ -176,7 +184,7 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
     const now = yield* Clock.currentTimeMillis
     const [current] = yield* tx.select().from(channels).where(and(
       eq(channels.id, id),
-      eq(channels.destination, channel.destination),
+      sameTarget(channel),
       isNull(channels.disabled)
     )).for("share")
 
@@ -189,12 +197,12 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
     const host = "https://api." + domain + (port === 443 ? "" : ":" + port)
     const actor = { kind: "owner", id: current.owner, fresh: false } as const
 
-    if (current.kind === "telegram") {
+    if (current.link) {
       const [link] = yield* tx.select({ chatId: telegramLinks.chatId }).from(telegramLinks).innerJoin(
         channels,
         yield* activeChannel
       ).where(
-        and(eq(telegramLinks.id, current.destination), eq(telegramLinks.owner, current.owner))
+        and(eq(telegramLinks.id, current.link), eq(telegramLinks.owner, current.owner))
       )
       if (!link) return Effect.succeed({ outcome: "rejected", status: null } as const)
       return deliver(
@@ -209,9 +217,11 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
         batch
       )
     }
+    if (!current.credential) return Effect.succeed({ outcome: "rejected", status: null } as const)
+
     return yield* credentials.use(
       { tx, actor, apps: [], now, traceId: batch, origin: host },
-      current.destination,
+      current.credential,
       "notifications",
       "destination",
       Effect.fnUntraced(function*(value) {
@@ -266,10 +276,10 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
     if (channel.kind === "push" && (result.status === 404 || result.status === 410)) {
       yield* tx.update(channels).set({ disabled: updated }).where(
-        and(eq(channels.id, id), eq(channels.destination, channel.destination))
+        and(eq(channels.id, id), sameTarget(channel))
       )
 
-      yield* tx.delete(vault).where(eq(vault.id, channel.destination))
+      if (channel.credential) yield* tx.delete(vault).where(eq(vault.id, channel.credential))
     }
   }))
 })

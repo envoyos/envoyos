@@ -95,7 +95,7 @@ export const register = Effect.fn("Notifications.register")(
       owner,
       label: input.label,
       kind: target.kind,
-      destination: credential,
+      credential,
       fingerprint,
       origin: push ? origin : null,
       device: push ? target.device : null,
@@ -110,7 +110,7 @@ export const register = Effect.fn("Notifications.register")(
     if (previous) {
       yield* call.tx.update(channels).set(details).where(eq(channels.id, id))
 
-      yield* call.tx.delete(vault).where(eq(vault.id, previous.destination))
+      if (previous.credential) yield* call.tx.delete(vault).where(eq(vault.id, previous.credential))
     } else yield* call.tx.insert(channels).values({ id, ...details })
 
     yield* audit(call, "notification.register", id)
@@ -175,10 +175,11 @@ export const disable = Effect.fn("Notifications.disable")(function*(call: Call, 
     and(eq(channels.owner, call.actor.id), eq(channels.id, id), isNull(channels.disabled))
   ).returning()
 
-  if (row?.kind === "telegram") {
-    yield* call.tx.delete(telegramLinks).where(eq(telegramLinks.id, row.destination))
+  // The channel is disabled first, so erasing its target satisfies `channels_target` when the reference clears.
+  if (row?.link) {
+    yield* call.tx.delete(telegramLinks).where(eq(telegramLinks.id, row.link))
     yield* call.tx.delete(telegramCodes).where(eq(telegramCodes.owner, row.owner))
-  } else if (row) yield* call.tx.delete(vault).where(eq(vault.id, row.destination))
+  } else if (row?.credential) yield* call.tx.delete(vault).where(eq(vault.id, row.credential))
 
   yield* audit(call, "notification.disable", id)
 

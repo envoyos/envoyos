@@ -39,7 +39,7 @@ import { transact } from "../../platform/http/Call.ts"
 import { domainAccess } from "../system/DomainAccess.ts"
 import { DemoRecords } from "./DemoRecords.ts"
 import { declareOnly, type HomeSession, homeTransaction, setCookie, setHeader } from "./HomeSession.ts"
-import { savePortrait } from "./PublicProfile.ts"
+import { decodePortrait, savePortrait } from "./PublicProfile.ts"
 
 // The gate adds `Forbidden`. A refused ceremony or proof answers `Unauthorized`: no credential was valid.
 const declared = declareOnly(
@@ -98,14 +98,14 @@ const complete = Effect.fnUntraced(function*(
   call: Call,
   session: HomeSession | undefined,
   signIn: SignIn,
-  avatar: string | undefined
+  portrait: string | undefined
 ) {
   const signedIn = signIn.login
   if (!signedIn) return enrollment(signIn.result)
 
   // Bootstrap enrolls the owner, never a guest.
-  if (signIn.bootstrap && avatar !== undefined && signedIn.kind === "owner") {
-    yield* savePortrait(call, signedIn.id, avatar)
+  if (signIn.bootstrap && portrait !== undefined && signedIn.kind === "owner") {
+    yield* savePortrait(call, signedIn.id, portrait)
   }
   if (signIn.changed) yield* call.tx.delete(families).where(eq(families.subject, signedIn.id))
   if (signIn.recover) {
@@ -169,15 +169,18 @@ export const ceremonyRoutes = (config: ServerConfig) => {
               if (!actor.fresh) return yield* new FreshSignInRequired()
             }
 
-            // Hash before the transaction so a slow KDF never holds a pooled connection.
+            // Hash and decode before the transaction so neither holds a pooled connection.
             const proof = yield* provePassword(payload, payload.expect)
+            const portrait = payload.mode === "setup" && payload.avatar !== undefined
+              ? yield* decodePortrait(payload.avatar)
+              : undefined
 
             return yield* homeTransaction(apps, (call, session) =>
               Effect.gen(function*() {
                 const signIn = yield* applyPassword(call, proof)
 
                 // The isolated recovery server hands the owner back to the main server, which signs them in.
-                return recovery ? enrollment(signIn.result) : yield* complete(call, session, signIn, payload.avatar)
+                return recovery ? enrollment(signIn.result) : yield* complete(call, session, signIn, portrait)
               }))
           },
           hasherBusy,

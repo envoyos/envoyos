@@ -264,7 +264,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
       yield* file(payload.id)
       const options = yield* Schema.decodeUnknownEffect(Grant)(payload.options, { onExcessProperty: "error" })
       const result = yield* createShare(
-        { ...call, apps: [app] },
+        (work) => work({ ...call, apps: [app] }, resolve),
         {
           ...options,
           app,
@@ -273,7 +273,6 @@ export const storageOperation = Effect.fn("Installed.storage")(
           audience: options.guestId ? "guest" : "link",
           actions: options.actions ?? ["preview"]
         },
-        resolve,
         { installationRevision: installation.revision, resourceName: resource }
       )
       return { id: result.id, token: result.fragment }

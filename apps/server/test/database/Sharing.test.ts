@@ -4,14 +4,18 @@ import { Database } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events } from "@envoyos/identity/Schema"
+import type { ShareAccess } from "@envoyos/protocol/Sharing"
 import { OwnerId, PrincipalId, ShareId } from "@envoyos/sdk/Identifiers"
 import { sharing, suspendShares } from "@envoyos/sharing/index"
 import { expireShares } from "@envoyos/sharing/Retention"
-import { shares, shareUploads } from "@envoyos/sharing/Schema"
+import { shares, shareSessions, shareUploads } from "@envoyos/sharing/Schema"
+import { accessShare, redeemShare, type Transact } from "@envoyos/sharing/Shares"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { and, eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect"
+import { and, eq, sql } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
+import { Clock, ConfigProvider, Effect, Fiber, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http"
+import type { SqlError } from "effect/sql/SqlError"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import sharp from "sharp"
@@ -78,6 +82,38 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         )
         yield* request(owner, "revoke", { id })
         assert.strictEqual((yield* Effect.flip(read))._tag, "Unauthorized")
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("refuses a redemption whose share is revoked between its read and its write", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const { db, create } = yield* example
+        const { id, fragment } = yield* create({ audience: "link" })
+        let opened = 0
+        const transact: Transact<SqlError | EffectDrizzleQueryError> = (work) =>
+          Effect.suspend(() =>
+            ++opened === 2 ? db.update(shares).set({ revokedAt: 1 }).where(eq(shares.id, id)) : Effect.void
+          ).pipe(Effect.andThen(db.transaction((tx) =>
+            work(
+              {
+                tx,
+                actor: undefined,
+                now: 0,
+                origin: "https://share.os.localhost",
+                traceId: randomUUID(),
+                apps: ["alpha"]
+              },
+              () => Effect.succeed("private")
+            )
+          )))
+
+        yield* redeemShare(transact, { fragment }).pipe(expectFailure({ _tag: "Missing" }))
+
+        assert.strictEqual(opened, 2)
+        assert.isEmpty(yield* db.select().from(shareSessions).where(eq(shareSessions.shareId, id)))
       }).pipe(Effect.provide(runtime))
     }))
 
@@ -237,6 +273,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         )
         yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
         let tamper = false
+        let gate: { readonly reached: () => void; readonly held: Promise<void> } | undefined
         const send: typeof fetch = (url, init) => {
           const outgoing = new Request(url, init)
           assert.strictEqual(outgoing.url, app.origin + "/envoyos/document")
@@ -245,13 +282,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
           assert.isFalse(outgoing.headers.has("authorization"))
           outgoing.headers.set("host", new URL(app.origin).host)
           if (tamper) outgoing.headers.set("x-envoyos-proof", "x".repeat(43))
-          return api.handler(outgoing)
+          if (!gate) return api.handler(outgoing)
+
+          const { reached, held } = gate
+          gate = undefined
+          reached()
+          return held.then(() => api.handler(outgoing))
         }
+        // Publishing returns the step that runs after the installed request commits.
         const manage = (payload: Schema.Json) =>
           db.transaction((tx) =>
             documentOperation({ ...request, now, tx }, app, "entry", payload, "https://share.os.localhost")
+          ).pipe(
+            Effect.flatMap((result) =>
+              Effect.gen(function*() {
+                return Effect.isEffect(result) ? yield* result : result
+              })
+            ),
+            Effect.provideService(FetchHttpClient.Fetch, send)
           )
-            .pipe(Effect.provideService(FetchHttpClient.Fetch, send))
         const publish = (options: Schema.Json, revision = first.revision) =>
           manage({
             action: "publish",
@@ -261,17 +310,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
           }).pipe(
             Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String, id: ShareId })))
           )
-        const recipient = (op: string, input: unknown, installed = [app]) =>
-          db.transaction((tx) =>
-            sharing(
-              { ...request, now, tx, installed, actor: undefined },
-              "share-" + op,
-              input,
-              (_app, _id, _actions, _type, _live, descriptor) =>
-                descriptor ? resolveDocument(app, descriptor) : Effect.succeed(undefined)
+        const transact =
+          (installed: ReadonlyArray<typeof app>): Transact<SqlError | EffectDrizzleQueryError> => (work) =>
+            db.transaction((tx) =>
+              work(
+                { ...request, now, tx, installed, actor: undefined },
+                (_app, _id, _actions, _type, _live, descriptor) =>
+                  descriptor ? resolveDocument(app, descriptor) : Effect.succeed(undefined)
+              )
             )
-          ).pipe(Effect.provideService(FetchHttpClient.Fetch, send))
-        const open = (fragment: string) => recipient("redeem", { fragment }).pipe(Effect.flatMap(redeemed))
+        // Requests are decoded at run time, and some cases here send ones the schema refuses.
+        const visit = (input: { readonly session: string; readonly [field: string]: unknown }, installed = [app]) =>
+          accessShare(transact(installed), input.session, input as unknown as typeof ShareAccess.Type).pipe(
+            Effect.provideService(FetchHttpClient.Fetch, send)
+          )
+        const open = (fragment: string) =>
+          redeemShare(transact([app]), { fragment }).pipe(
+            Effect.provideService(FetchHttpClient.Fetch, send),
+            Effect.flatMap(redeemed)
+          )
         const expiresAt = now + 60000
         tamper = true
         yield* publish({ expiresAt }).pipe(expectFailure({ _tag: "Missing" }))
@@ -283,14 +340,37 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const fixed = yield* open(pinned.token)
         const viewer = yield* open(live.token)
         const read = { ...fixed, action: "preview" }
-        assert.deepStrictEqual(yield* recipient("access", read), first)
-        yield* recipient("access", { ...fixed, action: "download" }).pipe(expectFailure({ _tag: "Forbidden" }))
-        yield* recipient("access", read, []).pipe(expectFailure({ _tag: "Unauthorized" }))
-        yield* recipient("access", read, [{ ...app, revision: app.revision + 1 }]).pipe(
+        assert.deepStrictEqual(yield* visit(read), first)
+
+        // One viewer's document read waits in the app. Another viewer of the same share must not wait behind it.
+        const other = yield* open(pinned.token)
+        let release = () => {}
+        let reached = () => {}
+        const arrived = new Promise<void>((resolve) => {
+          reached = resolve
+        })
+        gate = {
+          reached,
+          held: new Promise((resolve) => {
+            release = resolve
+          })
+        }
+        const waiting = yield* visit(read).pipe(Effect.forkChild)
+        yield* Effect.promise(() => arrived)
+        const idle = yield* db.select({ count: sql<number>`count(*)::int` }).from(sql`pg_stat_activity`).where(
+          sql`datname = current_database() and state like 'idle in transaction%'`
+        )
+        assert.deepStrictEqual(idle, [{ count: 0 }])
+        assert.deepStrictEqual(yield* visit({ ...other, action: "preview" }).pipe(Effect.timeout("5 seconds")), first)
+        release()
+        assert.deepStrictEqual(yield* Fiber.join(waiting), first)
+        yield* visit({ ...fixed, action: "download" }).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* visit(read, []).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* visit(read, [{ ...app, revision: app.revision + 1 }]).pipe(
           expectFailure({ _tag: "Unauthorized" })
         )
         const comment = { ...viewer, action: "comment", content: "Review", revision: first.revision }
-        yield* recipient("access", comment)
+        yield* visit(comment)
         assert.containsSubset(yield* manage({ action: "list", id }), [{ id: live.id, comments: ["Review"] }])
         assert.deepStrictEqual(yield* manage({ action: "list", id: randomUUID() }), [])
 
@@ -308,17 +388,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         yield* publish({ expiresAt }).pipe(expectFailure({ _tag: "Missing" }))
 
         current = illustrated
-        yield* recipient("access", comment).pipe(expectFailure({ _tag: "Conflict" }))
-        assert.deepStrictEqual(yield* recipient("access", { ...viewer, action: "preview" }), illustrated)
+        yield* visit(comment).pipe(expectFailure({ _tag: "Conflict" }))
+        assert.deepStrictEqual(yield* visit({ ...viewer, action: "preview" }), illustrated)
         const copy = yield* open((yield* publish({ expiresAt }, illustrated.revision)).token)
 
         current = view("Updated")
-        assert.deepStrictEqual(yield* recipient("access", { ...copy, action: "preview" }), illustrated)
-        yield* recipient("access", { ...copy, action: "download" }).pipe(expectFailure({ _tag: "Forbidden" }))
-        yield* recipient("access", comment).pipe(expectFailure({ _tag: "Conflict" }))
-        assert.deepStrictEqual(yield* recipient("access", read), first)
-        assert.deepStrictEqual(yield* recipient("access", { ...viewer, action: "preview" }), current)
-        assert.deepStrictEqual(yield* recipient("access", { ...viewer, check: true }), {
+        assert.deepStrictEqual(yield* visit({ ...copy, action: "preview" }), illustrated)
+        yield* visit({ ...copy, action: "download" }).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* visit(comment).pipe(expectFailure({ _tag: "Conflict" }))
+        assert.deepStrictEqual(yield* visit(read), first)
+        assert.deepStrictEqual(yield* visit({ ...viewer, action: "preview" }), current)
+        assert.deepStrictEqual(yield* visit({ ...viewer, check: true }), {
           valid: true,
           revision: current.revision
         })
@@ -326,15 +406,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
           expectFailure({ _tag: "Missing" })
         )
         yield* manage({ action: "revoke", id, shareId: live.id })
-        yield* recipient("access", { ...viewer, check: true }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* visit({ ...viewer, check: true }).pipe(expectFailure({ _tag: "Unauthorized" }))
         const incompatible = yield* publish({ expiresAt }, current.revision)
         const oldReader = yield* open(incompatible.token)
         yield* db.update(shares).set({ version: "unsupported" }).where(eq(shares.id, incompatible.id))
-        yield* recipient("access", { ...oldReader, check: true }).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* visit({ ...oldReader, check: true }).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* open(incompatible.token).pipe(expectFailure({ _tag: "Missing" }))
         yield* manage({ action: "revoke", id, shareId: incompatible.id })
         current = undefined
-        yield* recipient("access", read).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* visit(read).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* open(pinned.token).pipe(expectFailure({ _tag: "Missing" }))
         yield* db.update(shares).set({ expiresAt: now }).where(eq(shares.id, pinned.id))
         yield* expireShares(now, 500)

@@ -21,12 +21,13 @@ import { publicPng } from "./BrandAssets.ts"
 const portrait = Schema.String.check(Schema.isMaxLength(48000), Schema.isPattern(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/))
 
 /**
- * Decode only after owner enrollment succeeded, inside the enrollment transaction.
+ * Re-encodes an enrollment portrait as a 256-pixel PNG. Run it before the enrollment transaction, so the decode never
+ * holds a pooled connection. Fails with `Invalid` on the `avatar` field for anything but a small, clean JPEG.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const savePortrait = Effect.fnUntraced(function*(call: Call, subject: OwnerId, image: unknown) {
+export const decodePortrait = Effect.fnUntraced(function*(image: unknown) {
   const encoded = yield* Schema.decodeUnknownEffect(portrait)(image).pipe(
     Effect.mapError(() => new Invalid({ field: "avatar" }))
   )
@@ -36,8 +37,17 @@ export const savePortrait = Effect.fnUntraced(function*(call: Call, subject: Own
       .resize(256, 256).png().toBuffer()
   ).pipe(Effect.mapError(() => new Invalid({ field: "avatar" })))
 
-  yield* call.tx.update(owner).set({ avatar: png.toString("base64") }).where(eq(owner.id, subject))
+  return png.toString("base64")
 })
+
+/**
+ * Saves a portrait from `decodePortrait` in the enrollment transaction.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const savePortrait = (call: Call, subject: OwnerId, png: string) =>
+  call.tx.update(owner).set({ avatar: png }).where(eq(owner.id, subject))
 
 /**
  * Serve the installation's public name and square image without access to session or credential fields.

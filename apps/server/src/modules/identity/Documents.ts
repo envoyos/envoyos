@@ -3,18 +3,21 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Installation } from "@envoyos/applications/Registry"
+import { active, type Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { Database } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Call } from "@envoyos/identity/Contract"
-import { Forbidden, Invalid, Malformed, Missing } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Invalid, Malformed, Missing } from "@envoyos/sdk/Errors"
 import { ShareId } from "@envoyos/sdk/Identifiers"
 import { DocumentDescriptor, DocumentGrant, DocumentView } from "@envoyos/sdk/Sharing"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
-import { createShare, sharing } from "@envoyos/sharing/Shares"
+import { createShare, sharing, type Transact } from "@envoyos/sharing/Shares"
 import { and, asc, desc, eq, gt, inArray, isNull, or } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Array, Clock, Effect, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
+import type { SqlError } from "effect/sql/SqlError"
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
 import sharp from "sharp"
 
@@ -91,7 +94,8 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
       const jpeg = Buffer.from(encoded, "base64")
       if (jpeg.at(-2) !== 0xff || jpeg.at(-1) !== 0xd9) return undefined
 
-      const image = sharp(jpeg, { limitInputPixels: 16_000_000 })
+      // `Effect.timeout` below only stops waiting: Node cannot cancel a running decode. Sharp's own timeout stops it.
+      const image = sharp(jpeg, { limitInputPixels: 16_000_000 }).timeout({ seconds: 2 })
       const meta = yield* Effect.tryPromise(() => image.metadata())
       if (meta.format !== "jpeg" || meta.exif || meta.iptc || meta.xmp || meta.comments?.length) return undefined
 
@@ -111,7 +115,10 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
   Effect.orElseSucceed(() => undefined)
 )
 
-/** Manage the owner's private document links through the authenticated installed channel. @internal */
+/**
+ * Manage the owner's private document links through the authenticated installed channel. Publishing returns an
+ * effect that the installed route runs after its transaction commits. @internal
+ */
 export const documentOperation = Effect.fn("Sharing.documents")(function*(
   call: Call,
   app: Installation,
@@ -166,8 +173,27 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
   }
 
   const { options } = input
-  const result = yield* createShare(
-    { ...call, apps: [app.id] },
+  const scope = { ...call, apps: [app.id] }
+
+  // Each transaction reads the installation again, so a new release during the document read refuses the share. The
+  // read itself runs between the transactions, after the installed request commits.
+  const transact: Transact<Conflict | Missing | EffectDrizzleQueryError | SqlError, Database> = (work) =>
+    Effect.flatMap(Database, (db) =>
+      db.transaction((tx) =>
+        Effect.gen(function*() {
+          const current = yield* active({ ...scope, tx }, app.id)
+          if (current.revision !== app.revision) return yield* new Conflict()
+
+          return yield* work(
+            { ...scope, tx },
+            (_app, _id, _actions, _type, _live, descriptor) =>
+              descriptor ? resolveDocument(app, descriptor) : Effect.succeed(undefined)
+          )
+        })
+      ))
+
+  return createShare(
+    transact,
     {
       ...options,
       app: app.id,
@@ -176,10 +202,6 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
       audience: options.guestId ? "guest" : "link",
       actions: options.actions ?? ["preview"]
     },
-    (_app, _id, _actions, _type, _live, descriptor) =>
-      descriptor ? resolveDocument(app, descriptor) : Effect.succeed(undefined),
     { installationRevision: app.revision, resourceName: resource, revision: input.revision }
-  )
-
-  return { id: result.id, token: result.fragment, url: origin + "/#" + result.fragment }
+  ).pipe(Effect.map((result) => ({ id: result.id, token: result.fragment, url: origin + "/#" + result.fragment })))
 })

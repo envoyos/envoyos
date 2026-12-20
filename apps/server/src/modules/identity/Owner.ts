@@ -6,7 +6,9 @@
  * @since 0.0.1
  */
 import { identityOwner } from "@envoyos/api/Identity"
+import type { CurrentActor } from "@envoyos/api/Security"
 import { listActive } from "@envoyos/applications/Registry"
+import type { Database } from "@envoyos/database/Database"
 import { listDevices, reviewPairing, revokeDevice, rotateDevice } from "@envoyos/identity/access/Devices"
 import { disableGuest, invite, listInvitations, settleInvitation } from "@envoyos/identity/access/Invitations"
 import { audit, type Call } from "@envoyos/identity/Contract"
@@ -31,11 +33,13 @@ import {
 } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
-import { createShare, revokeShare } from "@envoyos/sharing/Shares"
+import { createShare, revokeShare, type Transact } from "@envoyos/sharing/Shares"
 import { and, desc, eq, gt, isNotNull } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import type { SqlError } from "effect/sql/SqlError"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { currentOwner, transact } from "../../platform/http/Call.ts"
@@ -102,6 +106,17 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
   const installed = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
     transact(apps, (call) => Effect.flatMap(listActive(call), (installed) => work({ ...call, installed })))
 
+  // Share creation hashes a passphrase between two of these transactions.
+  const shareTransact: Transact<
+    EffectDrizzleQueryError | SqlError,
+    CurrentActor | Database | HttpServerRequest.HttpServerRequest
+  > = (work) =>
+    transact(
+      apps,
+      (call) =>
+        Effect.flatMap(listActive(call), (installed) => work({ ...call, installed }, sharedResource(call, installed)))
+    )
+
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(identityOwner),
     "identityOwner",
@@ -146,16 +161,7 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
             .pipe(declared),
         devices: () => transact(apps, listDevices).pipe(declared),
         invitations: () => installed(listInvitations).pipe(declared),
-        "share-create": ({ payload }) =>
-          transact(
-            apps,
-            (call) =>
-              Effect.flatMap(
-                listActive(call),
-                (installed) => createShare(call, payload, sharedResource(call, installed))
-              )
-          )
-            .pipe(declared),
+        "share-create": ({ payload }) => createShare(shareTransact, payload).pipe(declared),
         "share-revoke": ({ payload }) =>
           transact(apps, (call) => revokeShare(call, payload)).pipe(
             Effect.map(({ id }) => ({ id, revoked: true as const })),

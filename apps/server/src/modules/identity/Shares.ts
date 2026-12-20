@@ -21,10 +21,12 @@ import {
   Unauthorized,
   Unavailable
 } from "@envoyos/sdk/Errors"
-import { accessShare, redeemShare } from "@envoyos/sharing/Shares"
+import { accessShare, redeemShare, type Transact } from "@envoyos/sharing/Shares"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import type { SqlError } from "effect/sql/SqlError"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { dropCookie, grantCookie } from "../storage/Access.ts"
@@ -45,7 +47,8 @@ const grantDeclared = declareOnly(
 )
 
 /**
- * Runs `work` in one transaction with the share session of a signed-in guest, if any, and the active apps.
+ * Runs `work` in one short transaction with the share session of a signed-in guest, if any, and the active apps.
+ * Redemption and access call it again for their write, so each step resolves the viewer afresh.
  */
 const shareTransaction = Effect.fnUntraced(function*<A, E, R>(
   apps: ReadonlyArray<string>,
@@ -80,6 +83,9 @@ const shareTransaction = Effect.fnUntraced(function*<A, E, R>(
  */
 export const shareRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
+  const transact: Transact<EffectDrizzleQueryError | SqlError, Database | HttpServerRequest.HttpServerRequest> = (
+    work
+  ) => shareTransaction(apps, (call, installed) => work(call, sharedResource(call, installed)))
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(identityShare),
@@ -88,10 +94,7 @@ export const shareRoutes = (config: ServerConfig) => {
       handlers.handleAll({
         "share-redeem": Effect.fnUntraced(
           function*({ payload }) {
-            const grant = yield* shareTransaction(
-              apps,
-              (call, installed) => redeemShare(call, payload, sharedResource(call, installed))
-            )
+            const grant = yield* redeemShare(transact, payload)
 
             // The refused attempt has already committed its failure count.
             if ("denied" in grant) return yield* new Forbidden()
@@ -105,14 +108,9 @@ export const shareRoutes = (config: ServerConfig) => {
           declared
         ),
         "share-access": ({ payload }) =>
-          Effect.flatMap(
-            CurrentGrant,
-            ({ token }) =>
-              shareTransaction(
-                apps,
-                (call, installed) => accessShare(call, Redacted.value(token), payload, sharedResource(call, installed))
-              )
-          ).pipe(grantDeclared)
+          Effect.flatMap(CurrentGrant, ({ token }) => accessShare(transact, Redacted.value(token), payload)).pipe(
+            grantDeclared
+          )
       })
   )
 

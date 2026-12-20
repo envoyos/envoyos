@@ -2,7 +2,7 @@
 
 For the CLI or Dokploy installation, use the [lost-host checklist](host-recovery.md). For a separately managed joint checkpoint, start at [Restore for real](#restore-for-real). Keep the database and object archives independent of the original host.
 
-A signed joint checkpoint ties a PostgreSQL restore time to a verified encrypted file inventory and configuration bundle. It records the timeline, archived segment, LSN, image digest, migration, revision and key identifier. A later database backup can reference files missing from the archive.
+A signed joint checkpoint ties a PostgreSQL restore time to a verified encrypted file inventory and configuration bundle. The inventory is a header plus encrypted segments of 10,000 files, so its size has no practical limit. A capture copies only files the archive ledger has not recorded, then spot checks part of the archive. See [object backup](object-backup.md). It records the timeline, archived segment, LSN, image digest, migration, revision and key identifier. A later database backup can reference files missing from the archive.
 
 ## Report external PostgreSQL backups
 
@@ -77,7 +77,7 @@ The writer stages files under a temporary pin. It obtains a matching archive fen
 
 Install the [database schedule](../../infrastructure/backup/postgres/crontab) and only the appropriate lines from the [checks schedule](../../infrastructure/backup/checks/crontab) on each host. Use UTC and monitor cron failures independently. Run a fresh checkpoint before a risky migration. Confirm a new backup after a release or key rotation.
 
-The initial goals are 15 minutes of database history loss and 24 hours for files. Retain at least 30 days while measuring WAL growth, object churn and the longest restore. Never expire the last verified base, dependency chain, object generation or key. The proposed two-hour outage target requires a production-sized rehearsal.
+The initial goals are 15 minutes of database history loss and 24 hours for files. Retain at least 30 days while measuring WAL growth, object churn and the longest restore. Never expire the last verified base, dependency chain, object generation or key. Never expire objects in the recovery bucket: the archive ledger assumes every recorded key stays. The proposed two-hour outage target requires a production-sized rehearsal.
 
 Use `pnpm backup status`, `list`, `inspect <id>`, `storage` and `retention` with the runtime database environment. The system owner can query `/system/recovery/status`, `/system/recovery/points` and `/system/recovery/points/:id`. The API exposes no restore commands. Negative measurements mean unknown. Archive age and the latest completed joint checkpoint have separate clocks.
 

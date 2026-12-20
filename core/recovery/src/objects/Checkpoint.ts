@@ -6,10 +6,10 @@
  */
 import { operations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { ObjectId, Uuid } from "@envoyos/sdk/Identifiers"
 import { pins } from "@envoyos/storage/maintenance/Schema"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
-import { eq, lte, sql } from "drizzle-orm"
+import { asc, eq, gt, lte, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -24,7 +24,14 @@ import { exportRecords, records } from "./Exports.ts"
  */
 export const digest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
 
-const file = Schema.Struct({
+/**
+ * One file version in the catalogue, with the physical blob that holds its bytes.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const file = Schema.Struct({
   id: Uuid,
   app: Schema.NonEmptyString,
   owner: Schema.NonEmptyString,
@@ -47,25 +54,72 @@ const file = Schema.Struct({
   path: Schema.Array(Schema.String)
 })
 
+const targetTime = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/))
+
+const lsn = Schema.String.check(Schema.isPattern(/^[0-9A-F]+\/[0-9A-F]+$/))
+
+const product = Schema.Struct({
+  app: Schema.NonEmptyString,
+  key: Schema.NonEmptyString,
+  contentType: Schema.NonEmptyString,
+  sha256: digest,
+  bytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+})
+
 /**
- * A private export of the file catalogue. Deleted versions retain metadata only.
+ * Files per inventory segment. Restore holds one segment in memory at a time.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const segmentFiles = 10_000
+
+/**
+ * One encrypted slice of the file catalogue, stored under the SHA-256 of its ciphertext.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const segment = Schema.Struct({
+  format: Schema.Literal(2),
+  files: Schema.Array(file)
+})
+
+/**
+ * The inventory header. It lists the segment digests in catalogue order. The trusted recovery record names the
+ * header digest, so the header authenticates every segment. Deleted versions retain metadata only.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const inventory = Schema.Struct({
-  format: Schema.Literal(1),
-  targetTime: Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/)),
-  lsn: Schema.String.check(Schema.isPattern(/^[0-9A-F]+\/[0-9A-F]+$/)),
-  files: Schema.Array(file),
-  products: Schema.optionalKey(Schema.Array(Schema.Struct({
-    app: Schema.NonEmptyString,
-    key: Schema.NonEmptyString,
-    contentType: Schema.NonEmptyString,
-    sha256: digest,
+  format: Schema.Literal(2),
+  targetTime,
+  lsn,
+  segments: Schema.Array(Schema.Struct({
+    digest,
+    count: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
     bytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
-  }))),
+  })),
+  products: Schema.Array(product),
+  records
+})
+
+/**
+ * The catalogue and records at a recovery boundary, held in memory while capture copies the objects.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const snapshot = Schema.Struct({
+  targetTime,
+  lsn,
+  files: Schema.Array(file),
+  products: Schema.optionalKey(Schema.Array(product)),
   records
 })
 
@@ -77,23 +131,29 @@ export const inventory = Schema.Struct({
  * @since 0.0.1
  */
 export class InventoryError extends Schema.TaggedError<InventoryError>()("InventoryError", {
-  reason: Schema.Literals(["Invalid", "Mismatch", "Missing", "Integrity", "Conflict"]),
+  reason: Schema.Literals(["Invalid", "Mismatch", "Missing", "Integrity", "Conflict", "TooLarge"]),
   ids: Schema.Array(Uuid)
 }) {}
 
 /**
- * Read the stable catalogue in the same order on capture and on a restored database.
+ * Read the stable catalogue in the same order on capture and on a restored database. A page reads `limit` rows
+ * after the object ID `after`, so a restore compares one segment at a time.
  *
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
-  const rows = yield* tx.select({ object: objects, blob: blobs }).from(objects).leftJoin(
+export const catalogue = Effect.fnUntraced(function*(
+  tx: Transaction,
+  page?: { readonly after?: string | undefined; readonly limit: number }
+) {
+  const query = tx.select({ object: objects, blob: blobs }).from(objects).leftJoin(
     blobs,
     eq(objects.blobId, blobs.id)
   )
-    .orderBy(objects.id)
+    .where(page?.after === undefined ? undefined : gt(objects.id, ObjectId.make(page.after)))
+    .orderBy(asc(objects.id))
+  const rows = yield* (page ? query.limit(page.limit) : query)
 
   const files: Array<typeof file.Type> = []
 
@@ -120,12 +180,12 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
  * @since 0.0.1
  */
 export const checkpoint = Effect.fnUntraced(
-  function*<A, E, R>(use: (snapshot: typeof inventory.Type) => Effect.Effect<A, E, R>) {
+  function*<A, E, R>(use: (boundary: typeof snapshot.Type) => Effect.Effect<A, E, R>) {
     const db = yield* Database
     const id = randomUUID()
     const now = sql`floor(extract(epoch from clock_timestamp()) * 1000)::bigint`
 
-    const snapshot = db.transaction((tx) => Effect.gen(function*() {
+    const boundary = db.transaction((tx) => Effect.gen(function*() {
       yield* tx.execute(sql`set local lock_timeout = '5s'`)
       yield* tx.execute(sql`lock table ${blobs}, ${objects} in share mode`)
 
@@ -144,11 +204,11 @@ export const checkpoint = Effect.fnUntraced(
 
       const files = yield* catalogue(tx)
 
-      return { format: 1, ...point, files, records: exported } as const
+      return { ...point, files, records: exported }
     }))
 
     return yield* Effect.acquireUseRelease(
-      snapshot,
+      boundary,
       (value) => use(value).pipe(Effect.timeout("10 hours")),
       () => db.delete(pins).where(eq(pins.id, id)).pipe(Effect.orDie)
     )

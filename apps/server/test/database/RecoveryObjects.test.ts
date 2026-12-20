@@ -5,20 +5,24 @@ import { preferences } from "@envoyos/notifications/Schema"
 import * as Repository from "@envoyos/recovery/archive/Repository"
 import { finish, migration } from "@envoyos/recovery/Backup"
 import { observe, summary } from "@envoyos/recovery/Health"
-import { checkpoint, inventory } from "@envoyos/recovery/objects/Checkpoint"
+import { checkpoint, inventory, snapshot as boundary } from "@envoyos/recovery/objects/Checkpoint"
+import * as Inventory from "@envoyos/recovery/objects/Inventory"
 import { describeProducts, listProducts } from "@envoyos/recovery/objects/Products"
-import { transfer } from "@envoyos/recovery/objects/Transfer"
+import { SampleBudget } from "@envoyos/recovery/objects/Sample"
+import { copyToArchive, transfer } from "@envoyos/recovery/objects/Transfer"
 import { points } from "@envoyos/recovery/Schema"
-import { type ObjectId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { ObjectId, OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
 import { reclaimBlobs } from "@envoyos/storage/maintenance/Reclaim"
 import { mutate } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { blobs as storageBlobs, objects } from "@envoyos/storage/uploads/Schema"
 import { complete, sign, start } from "@envoyos/storage/uploads/Uploads"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq, sql } from "drizzle-orm"
-import { Clock, ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
+import { Clock, ConfigProvider, Context, Deferred, Effect, Fiber, FileSystem, Layer, Schema, Stream } from "effect"
 import { HttpBody, HttpClient } from "effect/http"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
 import { createHash, generateKeyPairSync, randomUUID } from "node:crypto"
 
@@ -177,18 +181,19 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
 
           assert.isFalse(provider.isolatedBucket("archive"))
 
-          const interrupted = checkpoint((snapshot) => transfer(snapshot, "archive", "copy")).pipe(
+          // The copy lands, then the run stops before the ledger records it.
+          const interrupted = checkpoint((snapshot) => copyToArchive(snapshot, "archive")).pipe(
             Effect.provide(Layer.fresh(backup)),
             Effect.provideService(StorageProvider, {
               ...provider,
-              verify: () => Effect.fail(new ProviderError({ reason: "Denied" }))
+              copy: (...input) => provider.copy(...input).pipe(Effect.andThen(new ProviderError({ reason: "Denied" })))
             })
           )
 
           yield* interrupted.pipe(expectFailure({ _tag: "ProviderError", reason: "Denied" }))
 
           const saved = yield* checkpoint(Effect.fnUntraced(function*(snapshot) {
-            assert.isTrue(Schema.is(inventory)(snapshot))
+            assert.isTrue(Schema.is(boundary)(snapshot))
             assert.deepStrictEqual(snapshot.records.notificationRules[0].rule, rule)
             assert.deepStrictEqual(snapshot.files[0].path, ["alpha", "archive.bin"])
 
@@ -197,7 +202,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
 
             assert.strictEqual(yield* sweep.pipe(Effect.provideService(Database, db)), 0)
 
-            const resumed = yield* transfer(snapshot, "archive", "copy").pipe(
+            const resumed = yield* copyToArchive(snapshot, "archive").pipe(
               Effect.provideService(StorageProvider, {
                 ...provider,
                 copy: () => Effect.die("A completed transfer must not be uploaded twice")
@@ -265,10 +270,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
           )
 
           assert.isTrue(provider.isolatedBucket("recovery"))
-          assert.isTrue(Schema.is(inventory)(snapshot))
+          assert.isTrue(Schema.is(boundary)(snapshot))
           assert.strictEqual(products[0].key, key)
 
-          const saved = yield* transfer(snapshot, "recovery", "copy")
+          const saved = yield* copyToArchive(snapshot, "recovery")
 
           yield* tide.remove(key)
           assert.deepStrictEqual(yield* transfer(snapshot, "recovery", "verify"), saved)
@@ -282,8 +287,226 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
           )
 
           assert.strictEqual((yield* tide.head(key)).bytes, 1)
-        }).pipe(Effect.provide(storage))
+        }).pipe(Effect.provide([storage, Layer.fresh(backup)]))
       }).pipe(Effect.provide(NodeServices.layer)),
     30000
   )
 })
+
+// The ledger and the archive must agree, so every capture in this block writes to one archive directory.
+class ArchiveDirectory extends Context.Service<ArchiveDirectory, string>()("test/ArchiveDirectory") {
+  static readonly layer = Layer.effect(
+    ArchiveDirectory,
+    Effect.gen(function*() {
+      return yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped()
+    })
+  ).pipe(Layer.provide(NodeServices.layer))
+}
+
+// No `age` binary in tests: the inventory is stored as plaintext.
+const plaintextInventories = Layer.effect(
+  ChildProcessSpawner.ChildProcessSpawner,
+  Effect.gen(function*() {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+
+    return ChildProcessSpawner.make((command) =>
+      spawner.spawn(
+        command._tag === "StandardCommand" && command.command === "age"
+          ? ChildProcess.make("cat", [], command.options)
+          : command
+      )
+    )
+  })
+).pipe(Layer.provideMerge(NodeServices.layer))
+
+// Object bytes read per location, observed at the provider. Inventory documents are not object bytes.
+const counted = (provider: StorageProvider["Service"], reads: Map<string, number>) => {
+  const add = (id: string, key: string, bytes: number) => {
+    if (!key.startsWith("inventor")) reads.set(id, (reads.get(id) ?? 0) + bytes)
+  }
+
+  return StorageProvider.of({
+    ...provider,
+    read: (id, key, range) =>
+      provider.read(id, key, range).pipe(
+        Effect.map(Stream.tap((bytes) => Effect.sync(() => add(id, key, bytes.byteLength))))
+      ),
+    verify: ((id: string, key: string) =>
+      provider.verify(id, key).pipe(
+        Effect.tap(({ size }) => Effect.sync(() => add(id, key, size)))
+      )) as StorageProvider["Service"]["verify"],
+    copy: (from, key, ...rest) =>
+      provider.copy(from, key, ...rest).pipe(
+        Effect.tap((copied) => Effect.sync(() => add(from, key, copied?.size ?? 0)))
+      )
+  })
+}
+
+layer(Layer.merge(Postgres.storage, ArchiveDirectory.layer), { timeout: "180 seconds" })(
+  "Recovery archive ledger",
+  (it) => {
+    const archiveSetup = Effect.gen(function*() {
+      const { backup, connection } = yield* Postgres
+      const directory = yield* ArchiveDirectory
+      const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ...connection,
+        BACKUP_PROVIDER: "filesystem",
+        BACKUP_DIRECTORY: directory,
+        RECOVERY_RECIPIENT: "age1test",
+        RECOVERY_IDENTITY_FILE: "/dev/null"
+      }))
+
+      return Layer.merge(StorageProvider.layer, Layer.fresh(backup)).pipe(
+        Layer.provideMerge(plaintextInventories),
+        Layer.provideMerge(settings)
+      )
+    })
+
+    const withArchive = <A, E, R>(body: Effect.Effect<A, E, R>) =>
+      Effect.flatMap(archiveSetup, (environment) => body.pipe(Effect.provide(environment)))
+
+    // Files with the given contents, each in its own blob.
+    const seed = Effect.fnUntraced(
+      function*(contents: ReadonlyArray<{ readonly name: string; readonly body: Uint8Array }>) {
+        const db = yield* Database
+        const provider = yield* StorageProvider
+        const owner = OwnerId.make(randomUUID())
+
+        for (const [index, file] of contents.entries()) {
+          const blob = randomUUID()
+          const id = ObjectId.make(randomUUID())
+          const key = "alpha/objects/" + blob
+          const sha256 = createHash("sha256").update(file.body).digest("hex")
+          const bytes = file.body.byteLength
+
+          yield* provider.put(provider.primary, key, file.body)
+          yield* db.insert(storageBlobs).values({
+            id: blob,
+            app: "alpha",
+            owner,
+            bytes,
+            sha256,
+            location: provider.primary,
+            key,
+            createdAt: index
+          })
+          yield* db.insert(objects).values({
+            id,
+            app: "alpha",
+            owner,
+            bytes,
+            sha256,
+            name: file.name,
+            mediaType: "application/octet-stream",
+            blobId: blob,
+            rootId: id,
+            version: 1,
+            createdAt: index
+          })
+        }
+      }
+    )
+
+    it.effect("backs up a catalogue larger than one segment", () =>
+      withArchive(Effect.gen(function*() {
+        const db = yield* Database
+        const provider = yield* StorageProvider
+        const owner = OwnerId.make(randomUUID())
+        const blob = randomUUID()
+        const sha256 = createHash("sha256").digest("hex")
+
+        yield* provider.put(provider.primary, "alpha/objects/" + blob, new Uint8Array())
+        yield* db.insert(storageBlobs).values({
+          id: blob,
+          app: "alpha",
+          owner,
+          bytes: 0,
+          sha256,
+          location: provider.primary,
+          key: "alpha/objects/" + blob,
+          createdAt: 1
+        })
+
+        // Long names push the catalogue past the 32 MiB that a single inventory document allowed.
+        for (let start = 0; start < 25000; start += 1000) {
+          yield* db.insert(objects).values(Array.from({ length: 1000 }, (_, index) => {
+            const id = ObjectId.make(randomUUID())
+
+            return {
+              id,
+              app: "alpha",
+              owner,
+              bytes: 0,
+              sha256,
+              name: start + index + "-" + "n".repeat(450) + ".bin",
+              mediaType: "application/octet-stream",
+              blobId: blob,
+              rootId: id,
+              version: 1,
+              createdAt: 1
+            }
+          }))
+        }
+
+        const captured = yield* Inventory.capture()
+        const body = yield* provider.read("recovery", "inventories/" + captured.digest)
+        const header = Schema.decodeUnknownSync(Schema.fromJsonString(inventory))(
+          Buffer.concat(yield* Stream.runCollect(body)).toString("utf8")
+        )
+
+        assert.deepStrictEqual(header.segments.map((entry) => entry.count), [10000, 10000, 5000])
+        assert.isAbove(header.segments.reduce((sum, entry) => sum + entry.bytes, 0), 32 * 1024 ** 2)
+        assert.strictEqual(captured.count, 25000)
+        assert.deepStrictEqual(yield* Inventory.restore(captured.digest), captured)
+      })), 60000)
+
+    it.effect("captures unchanged files without reading the archive", () =>
+      withArchive(Effect.gen(function*() {
+        const reads = new Map<string, number>()
+        const provider = counted(yield* StorageProvider, reads)
+        const capture = Inventory.capture().pipe(
+          Effect.provideService(StorageProvider, provider),
+          Effect.provideService(SampleBudget, { share: 0, minimum: 0 })
+        )
+
+        yield* seed([
+          { name: "one.bin", body: new Uint8Array(3000).fill(1) },
+          { name: "two.bin", body: new Uint8Array(9 * 1024 ** 2).fill(2) }
+        ])
+        yield* provider.product("tide").put("media/cover.png", new Uint8Array(4000).fill(3), "image/png")
+
+        yield* capture
+        reads.clear()
+        yield* capture
+
+        assert.deepStrictEqual(Object.fromEntries(reads), {})
+      })))
+
+    it.effect("restores each archived object with one read", () =>
+      withArchive(Effect.gen(function*() {
+        const db = yield* Database
+        const reads = new Map<string, number>()
+        const provider = counted(yield* StorageProvider, reads)
+        const files = [
+          { name: "three.bin", body: new Uint8Array(5000).fill(4) },
+          { name: "four.bin", body: new Uint8Array(9 * 1024 ** 2).fill(5) }
+        ]
+
+        yield* seed(files)
+
+        const captured = yield* Inventory.capture().pipe(Effect.provideService(SampleBudget, { share: 0, minimum: 0 }))
+        const live = yield* db.select({ key: storageBlobs.key }).from(storageBlobs)
+
+        // An empty replacement bucket: every object comes back from the archive.
+        for (const { key } of live) yield* provider.remove(provider.primary, key)
+        yield* provider.product("tide").remove("media/cover.png")
+
+        yield* Inventory.restore(captured.digest).pipe(Effect.provideService(StorageProvider, provider))
+
+        // Every blob of this block plus the Tide cover, each read once from the archive and never from primary.
+        assert.deepStrictEqual(Object.fromEntries(reads), {
+          recovery: 3000 + 9 * 1024 ** 2 + 4000 + 5000 + 9 * 1024 ** 2
+        })
+      })))
+  }
+)

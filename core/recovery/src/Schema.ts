@@ -100,3 +100,33 @@ export const isolation = recovery.table("isolation", {
   phase: text({ enum: isolationPhases }).notNull(),
   changed: epochMillis().notNull()
 }, (row) => [oneOf("isolation_phase", row.phase, isolationPhases)])
+
+/**
+ * Objects copied into the isolated recovery location. The archive is write-once and content-addressed, so a recorded
+ * key is not read again on the next capture. The sampled check refreshes `verified_at`.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const archived = recovery.table("archived", {
+  key: text().primaryKey(),
+  sha256: text().notNull(),
+  bytes: byteCount().notNull(),
+  copiedAt: epochMillis("copied_at").notNull(),
+  verifiedAt: epochMillis("verified_at").notNull()
+}, (row) => [index("archived_verified").on(row.verifiedAt)])
+
+/**
+ * Product bytes hashed at a given ETag and size, so an unchanged product is not hashed again.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const productDigests = recovery.table("product_digests", {
+  key: text().primaryKey(),
+  etag: text().notNull(),
+  bytes: byteCount().notNull(),
+  sha256: text().notNull()
+})

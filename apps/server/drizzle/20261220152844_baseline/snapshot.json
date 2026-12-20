@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "af6d84c3-a209-411f-8b52-785a284f40b7",
+  "id": "620a4730-6501-49ea-b0b3-4a2eceb21963",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -1785,6 +1785,25 @@
       "statementTarget": [
         "table",
         "recovery",
+        "archived"
+      ],
+      "writes": [
+        "s|tbl|recovery.archived",
+        "n|tbl|recovery.archived",
+        "e|tbl|recovery.archived",
+        "n|rel|recovery.archived",
+        "n|type|recovery.archived",
+        "n|rel|recovery.archived_pkey"
+      ],
+      "reads": [
+        "n|sch|recovery"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "recovery",
         "checks"
       ],
       "writes": [
@@ -1832,6 +1851,25 @@
         "n|rel|recovery.points",
         "n|type|recovery.points",
         "n|rel|recovery.points_pkey"
+      ],
+      "reads": [
+        "n|sch|recovery"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "recovery",
+        "product_digests"
+      ],
+      "writes": [
+        "s|tbl|recovery.product_digests",
+        "n|tbl|recovery.product_digests",
+        "e|tbl|recovery.product_digests",
+        "n|rel|recovery.product_digests",
+        "n|type|recovery.product_digests",
+        "n|rel|recovery.product_digests_pkey"
       ],
       "reads": [
         "n|sch|recovery"
@@ -2285,25 +2323,6 @@
       "statementTarget": [
         "table",
         "storage",
-        "events"
-      ],
-      "writes": [
-        "s|tbl|storage.events",
-        "n|tbl|storage.events",
-        "e|tbl|storage.events",
-        "n|rel|storage.events",
-        "n|type|storage.events",
-        "n|rel|storage.events_pkey"
-      ],
-      "reads": [
-        "n|sch|storage"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "storage",
         "moves"
       ],
       "writes": [
@@ -2465,25 +2484,6 @@
         "n|rel|storage.quotas",
         "n|type|storage.quotas",
         "n|rel|storage.quotas_pkey"
-      ],
-      "reads": [
-        "n|sch|storage"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "storage",
-        "upload_parts"
-      ],
-      "writes": [
-        "s|tbl|storage.upload_parts",
-        "n|tbl|storage.upload_parts",
-        "e|tbl|storage.upload_parts",
-        "n|rel|storage.upload_parts",
-        "n|type|storage.upload_parts",
-        "n|rel|storage.upload_parts_pkey"
       ],
       "reads": [
         "n|sch|storage"
@@ -4857,6 +4857,26 @@
       "statementTarget": [
         "index",
         "recovery",
+        "archived",
+        "archived_verified"
+      ],
+      "writes": [
+        "s|idx|recovery.archived_verified",
+        "n|idx|recovery.archived_verified",
+        "e|idx|recovery.archived_verified",
+        "n|rel|recovery.archived_verified"
+      ],
+      "reads": [
+        "n|tbl|recovery.archived",
+        "n|sch|recovery",
+        "n|col|recovery.archived.verified_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "recovery",
         "points",
         "recovery_latest"
       ],
@@ -5456,27 +5476,6 @@
       "statementTarget": [
         "index",
         "storage",
-        "events",
-        "storage_dispatch"
-      ],
-      "writes": [
-        "s|idx|storage.storage_dispatch",
-        "n|idx|storage.storage_dispatch",
-        "e|idx|storage.storage_dispatch",
-        "n|rel|storage.storage_dispatch"
-      ],
-      "reads": [
-        "n|tbl|storage.events",
-        "n|sch|storage",
-        "n|col|storage.events.published_at",
-        "n|col|storage.events.created_at"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "storage",
         "moves",
         "move_blob"
       ],
@@ -5542,6 +5541,66 @@
       "statementTarget": [
         "index",
         "storage",
+        "blobs",
+        "blob_reclaim"
+      ],
+      "writes": [
+        "s|idx|storage.blob_reclaim",
+        "n|idx|storage.blob_reclaim",
+        "e|idx|storage.blob_reclaim",
+        "n|rel|storage.blob_reclaim"
+      ],
+      "reads": [
+        "n|tbl|storage.blobs",
+        "n|sch|storage",
+        "n|col|storage.blobs.deleted_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "blobs",
+        "blob_purge"
+      ],
+      "writes": [
+        "s|idx|storage.blob_purge",
+        "n|idx|storage.blob_purge",
+        "e|idx|storage.blob_purge",
+        "n|rel|storage.blob_purge"
+      ],
+      "reads": [
+        "n|tbl|storage.blobs",
+        "n|sch|storage",
+        "n|col|storage.blobs.reclaimed_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "native_objects",
+        "native_pending"
+      ],
+      "writes": [
+        "s|idx|storage.native_pending",
+        "n|idx|storage.native_pending",
+        "e|idx|storage.native_pending",
+        "n|rel|storage.native_pending"
+      ],
+      "reads": [
+        "n|tbl|storage.native_objects",
+        "n|sch|storage",
+        "n|col|storage.native_objects.reserved_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
         "objects",
         "objects_previous_id"
       ],
@@ -5597,6 +5656,46 @@
         "n|sch|storage",
         "n|col|storage.objects.app",
         "n|col|storage.objects.owner",
+        "n|col|storage.objects.deleted_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "objects",
+        "object_expiry"
+      ],
+      "writes": [
+        "s|idx|storage.object_expiry",
+        "n|idx|storage.object_expiry",
+        "e|idx|storage.object_expiry",
+        "n|rel|storage.object_expiry"
+      ],
+      "reads": [
+        "n|tbl|storage.objects",
+        "n|sch|storage",
+        "n|col|storage.objects.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "objects",
+        "object_purge"
+      ],
+      "writes": [
+        "s|idx|storage.object_purge",
+        "n|idx|storage.object_purge",
+        "e|idx|storage.object_purge",
+        "n|rel|storage.object_purge"
+      ],
+      "reads": [
+        "n|tbl|storage.objects",
+        "n|sch|storage",
         "n|col|storage.objects.deleted_at"
       ]
     },
@@ -5725,6 +5824,47 @@
         "n|sch|storage",
         "n|col|storage.uploads.state",
         "n|col|storage.uploads.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "uploads",
+        "upload_cleanup"
+      ],
+      "writes": [
+        "s|idx|storage.upload_cleanup",
+        "n|idx|storage.upload_cleanup",
+        "e|idx|storage.upload_cleanup",
+        "n|rel|storage.upload_cleanup"
+      ],
+      "reads": [
+        "n|tbl|storage.uploads",
+        "n|sch|storage",
+        "n|col|storage.uploads.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "uploads",
+        "upload_held"
+      ],
+      "writes": [
+        "s|idx|storage.upload_held",
+        "n|idx|storage.upload_held",
+        "e|idx|storage.upload_held",
+        "n|rel|storage.upload_held"
+      ],
+      "reads": [
+        "n|tbl|storage.uploads",
+        "n|sch|storage",
+        "n|col|storage.uploads.app",
+        "n|col|storage.uploads.owner"
       ]
     },
     {
@@ -7895,29 +8035,6 @@
         "n|col|storage.objects.id",
         "e|uniqueness|storage.objects.id"
       ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "storage",
-        "upload_parts"
-      ],
-      "writes": [
-        "s|fk|storage.upload_parts.upload_parts_upload_id_uploads_id_fkey",
-        "n|fk|storage.upload_parts.upload_parts_upload_id_uploads_id_fkey",
-        "e|fk|storage.upload_parts.upload_parts_upload_id_uploads_id_fkey",
-        "n|con|storage.upload_parts.upload_parts_upload_id_uploads_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|storage.upload_parts",
-        "n|sch|storage",
-        "n|tbl|storage.uploads",
-        "n|sch|storage",
-        "n|col|storage.upload_parts.upload_id",
-        "n|col|storage.uploads.id",
-        "e|uniqueness|storage.uploads.id"
-      ]
     }
   ],
   "ddl": [
@@ -8481,6 +8598,12 @@
     },
     {
       "schema": "recovery",
+      "name": "archived",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "recovery",
       "name": "checks",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -8494,6 +8617,12 @@
     {
       "schema": "recovery",
       "name": "points",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "recovery",
+      "name": "product_digests",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -8637,12 +8766,6 @@
     },
     {
       "schema": "storage",
-      "name": "events",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "storage",
       "name": "moves",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -8692,12 +8815,6 @@
     {
       "schema": "storage",
       "name": "quotas",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "storage",
-      "name": "upload_parts",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -17926,6 +18043,71 @@
     },
     {
       "schema": "recovery",
+      "table": "archived",
+      "name": "key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "recovery",
+      "table": "archived",
+      "name": "sha256",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "recovery",
+      "table": "archived",
+      "name": "bytes",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "recovery",
+      "table": "archived",
+      "name": "copied_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "recovery",
+      "table": "archived",
+      "name": "verified_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "recovery",
       "table": "checks",
       "name": "kind",
       "type": "text",
@@ -18243,6 +18425,58 @@
       "type": "text",
       "typeSchema": null,
       "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "recovery",
+      "table": "product_digests",
+      "name": "key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "recovery",
+      "table": "product_digests",
+      "name": "etag",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "recovery",
+      "table": "product_digests",
+      "name": "bytes",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "recovery",
+      "table": "product_digests",
+      "name": "sha256",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -20838,97 +21072,6 @@
     },
     {
       "schema": "storage",
-      "table": "events",
-      "name": "id",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
-      "table": "events",
-      "name": "app",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
-      "table": "events",
-      "name": "owner",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
-      "table": "events",
-      "name": "kind",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
-      "table": "events",
-      "name": "target",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
-      "table": "events",
-      "name": "created_at",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
-      "table": "events",
-      "name": "published_at",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
       "table": "moves",
       "name": "id",
       "type": "uuid",
@@ -21436,6 +21579,19 @@
     },
     {
       "schema": "storage",
+      "table": "native_objects",
+      "name": "reserved_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
       "table": "objects",
       "name": "id",
       "type": "uuid",
@@ -21856,7 +22012,7 @@
       "name": "limit_bytes",
       "type": "bigint",
       "typeSchema": null,
-      "notNull": true,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -21865,52 +22021,13 @@
     },
     {
       "schema": "storage",
-      "table": "upload_parts",
-      "name": "upload_id",
-      "type": "uuid",
+      "table": "quotas",
+      "name": "stored_bytes",
+      "type": "bigint",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
-      "table": "upload_parts",
-      "name": "number",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
-      "table": "upload_parts",
-      "name": "etag",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "storage",
-      "table": "upload_parts",
-      "name": "bytes",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
+      "default": "0",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -25138,6 +25255,26 @@
     },
     {
       "schema": "recovery",
+      "table": "archived",
+      "name": "archived_verified",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "verified_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "recovery",
       "table": "points",
       "name": "recovery_latest",
       "nameExplicit": true,
@@ -25851,33 +25988,6 @@
     },
     {
       "schema": "storage",
-      "table": "events",
-      "name": "storage_dispatch",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "published_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "created_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "storage",
       "table": "moves",
       "name": "move_blob",
       "nameExplicit": true,
@@ -25973,6 +26083,66 @@
     },
     {
       "schema": "storage",
+      "table": "blobs",
+      "name": "blob_reclaim",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "deleted_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"reclaimed_at\" is null and \"deleted_at\" is not null",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "storage",
+      "table": "blobs",
+      "name": "blob_purge",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "reclaimed_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"reclaimed_at\" is not null",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "storage",
+      "table": "native_objects",
+      "name": "native_pending",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "reserved_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"state\" = 'pending'",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "storage",
       "table": "objects",
       "name": "objects_previous_id",
       "nameExplicit": true,
@@ -26048,6 +26218,46 @@
       ],
       "isUnique": false,
       "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "storage",
+      "table": "objects",
+      "name": "object_expiry",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "expires_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"deleted_at\" is null and \"expires_at\" is not null",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "storage",
+      "table": "objects",
+      "name": "object_purge",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "deleted_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"deleted_at\" is not null",
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -26217,6 +26427,53 @@
       ],
       "isUnique": false,
       "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "storage",
+      "table": "uploads",
+      "name": "upload_cleanup",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "expires_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"cleaned_at\" is null",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "storage",
+      "table": "uploads",
+      "name": "upload_held",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "owner",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"state\" = 'pending'",
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -27857,23 +28114,6 @@
       "entityType": "fks"
     },
     {
-      "schema": "storage",
-      "table": "upload_parts",
-      "name": "upload_parts_upload_id_uploads_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "upload_id"
-      ],
-      "schemaTo": "storage",
-      "tableTo": "uploads",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
       "schema": "core",
       "table": "idempotency",
       "name": "idempotency_pkey",
@@ -28202,17 +28442,6 @@
       "columns": [
         "app",
         "owner"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "storage",
-      "table": "upload_parts",
-      "name": "upload_parts_pkey",
-      "columns": [
-        "upload_id",
-        "number"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -28849,6 +29078,16 @@
     },
     {
       "schema": "recovery",
+      "table": "archived",
+      "name": "archived_pkey",
+      "columns": [
+        "key"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "recovery",
       "table": "checks",
       "name": "checks_pkey",
       "columns": [
@@ -28873,6 +29112,16 @@
       "name": "points_pkey",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "recovery",
+      "table": "product_digests",
+      "name": "product_digests_pkey",
+      "columns": [
+        "key"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -29053,16 +29302,6 @@
       "name": "security_limits_pkey",
       "columns": [
         "bucket"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "storage",
-      "table": "events",
-      "name": "events_pkey",
-      "columns": [
-        "id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

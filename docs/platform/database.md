@@ -4,7 +4,7 @@ Use the runtime role for application traffic. Run migrations separately with the
 
 ## Run locally
 
-This beta starts with one Core migration, `20261220134941_baseline`. A database or backup with an earlier Core journal requires its matching build. Keep that installation and its backups together. Use a fresh project with empty database and object storage volumes for this build. Never edit the journal to bypass the reset. The engine, fixtures and installed apps keep separate migration histories.
+This beta starts with one Core migration, `20261220152844_baseline`. A database or backup with an earlier Core journal requires its matching build. Keep that installation and its backups together. Use a fresh project with empty database and object storage volumes for this build. Never edit the journal to bypass the reset. The engine, fixtures and installed apps keep separate migration histories.
 
 Run `pnpm dev`. Compose verifies database roles and runs a one-shot migrator before the API starts. Keep `.env.dev.local` with its volume. Repeated starts preserve existing credentials and rows.
 

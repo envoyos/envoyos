@@ -1067,6 +1067,14 @@ CREATE TABLE "agents"."steps" (
 	CONSTRAINT "steps_kind" CHECK ("kind" IN ('model', 'tool', 'approval', 'retry', 'failure'))
 );
 --> statement-breakpoint
+CREATE TABLE "recovery"."archived" (
+	"key" text PRIMARY KEY,
+	"sha256" text NOT NULL,
+	"bytes" bigint NOT NULL,
+	"copied_at" bigint NOT NULL,
+	"verified_at" bigint NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "recovery"."checks" (
 	"kind" text PRIMARY KEY,
 	"at" bigint NOT NULL,
@@ -1102,6 +1110,13 @@ CREATE TABLE "recovery"."points" (
 	"bytes" bigint,
 	"digest" text,
 	CONSTRAINT "points_state" CHECK ("state" IN ('Pending', 'Verified', 'Unusable'))
+);
+--> statement-breakpoint
+CREATE TABLE "recovery"."product_digests" (
+	"key" text PRIMARY KEY,
+	"etag" text NOT NULL,
+	"bytes" bigint NOT NULL,
+	"sha256" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "telemetry"."incidents" (
@@ -1394,16 +1409,6 @@ CREATE TABLE "core"."security_limits" (
 	"used" integer NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "storage"."events" (
-	"id" uuid PRIMARY KEY,
-	"app" text NOT NULL,
-	"owner" text NOT NULL,
-	"kind" text NOT NULL,
-	"target" text NOT NULL,
-	"created_at" bigint NOT NULL,
-	"published_at" bigint
-);
---> statement-breakpoint
 CREATE TABLE "storage"."moves" (
 	"id" uuid PRIMARY KEY,
 	"blob_id" uuid NOT NULL,
@@ -1463,6 +1468,7 @@ CREATE TABLE "storage"."native_objects" (
 	"bytes" bigint NOT NULL,
 	"state" text DEFAULT 'live' NOT NULL,
 	"revision" uuid DEFAULT gen_random_uuid() NOT NULL,
+	"reserved_at" bigint NOT NULL,
 	CONSTRAINT "native_objects_pkey" PRIMARY KEY("app","owner","key"),
 	CONSTRAINT "native_objects_state" CHECK ("state" IN ('pending', 'live', 'deleting'))
 );
@@ -1508,16 +1514,9 @@ CREATE TABLE "storage"."processing_jobs" (
 CREATE TABLE "storage"."quotas" (
 	"app" text,
 	"owner" text,
-	"limit_bytes" bigint NOT NULL,
+	"limit_bytes" bigint,
+	"stored_bytes" bigint DEFAULT 0 NOT NULL,
 	CONSTRAINT "quotas_pkey" PRIMARY KEY("app","owner")
-);
---> statement-breakpoint
-CREATE TABLE "storage"."upload_parts" (
-	"upload_id" uuid,
-	"number" integer,
-	"etag" text NOT NULL,
-	"bytes" integer NOT NULL,
-	CONSTRAINT "upload_parts_pkey" PRIMARY KEY("upload_id","number")
 );
 --> statement-breakpoint
 CREATE TABLE "storage"."uploads" (
@@ -1663,6 +1662,7 @@ CREATE INDEX "agent_runs_state" ON "agents"."runs" ("state");--> statement-break
 CREATE INDEX "agent_runs_receipt" ON "agents"."runs" ("receipt");--> statement-breakpoint
 CREATE INDEX "agent_history" ON "agents"."runs" ("owner","created");--> statement-breakpoint
 CREATE INDEX "agent_runs_sealed" ON "agents"."runs" ("expires") WHERE "state" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "archived_verified" ON "recovery"."archived" ("verified_at");--> statement-breakpoint
 CREATE INDEX "recovery_latest" ON "recovery"."points" ("state","started");--> statement-breakpoint
 CREATE UNIQUE INDEX "incident_occurrence" ON "telemetry"."incidents" ("environment","fingerprint","started");--> statement-breakpoint
 CREATE INDEX "incident_recent" ON "telemetry"."incidents" ("environment","started","id");--> statement-breakpoint
@@ -1692,19 +1692,25 @@ CREATE INDEX "runs_active" ON "workflows"."runs" ("app","status") WHERE "status"
 CREATE INDEX "runs_finished" ON "workflows"."runs" ("updated") WHERE "status" IN ('completed', 'failed', 'cancelled', 'timed_out');--> statement-breakpoint
 CREATE INDEX "tool_flows_credential" ON "workflows"."tool_flows" ("credential");--> statement-breakpoint
 CREATE INDEX "tool_runs_ready" ON "workflows"."tool_runs" ("status","updated");--> statement-breakpoint
-CREATE INDEX "storage_dispatch" ON "storage"."events" ("published_at","created_at");--> statement-breakpoint
 CREATE INDEX "move_blob" ON "storage"."moves" ("blob_id","state");--> statement-breakpoint
 CREATE UNIQUE INDEX "blob_content" ON "storage"."blobs" ("app","owner","sha256","bytes") WHERE "deleted_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "blob_location" ON "storage"."blobs" ("location","key");--> statement-breakpoint
+CREATE INDEX "blob_reclaim" ON "storage"."blobs" ("deleted_at") WHERE "reclaimed_at" is null and "deleted_at" is not null;--> statement-breakpoint
+CREATE INDEX "blob_purge" ON "storage"."blobs" ("reclaimed_at") WHERE "reclaimed_at" is not null;--> statement-breakpoint
+CREATE INDEX "native_pending" ON "storage"."native_objects" ("reserved_at") WHERE "state" = 'pending';--> statement-breakpoint
 CREATE INDEX "objects_previous_id" ON "storage"."objects" ("previous_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "object_version" ON "storage"."objects" ("root_id","version");--> statement-breakpoint
 CREATE INDEX "object_usage" ON "storage"."objects" ("app","owner","deleted_at");--> statement-breakpoint
+CREATE INDEX "object_expiry" ON "storage"."objects" ("expires_at") WHERE "deleted_at" is null and "expires_at" is not null;--> statement-breakpoint
+CREATE INDEX "object_purge" ON "storage"."objects" ("deleted_at") WHERE "deleted_at" is not null;--> statement-breakpoint
 CREATE INDEX "object_blob" ON "storage"."objects" ("blob_id");--> statement-breakpoint
 CREATE INDEX "object_derivatives" ON "storage"."objects" ("source_id","variant");--> statement-breakpoint
 CREATE INDEX "object_collection" ON "storage"."objects" ("collection_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "processing_input" ON "storage"."processing_jobs" ("object_id","kind","implementation");--> statement-breakpoint
 CREATE UNIQUE INDEX "upload_retry" ON "storage"."uploads" ("app","owner","principal","key_digest") WHERE "state" in ('pending', 'completed');--> statement-breakpoint
 CREATE INDEX "upload_expiry" ON "storage"."uploads" ("state","expires_at");--> statement-breakpoint
+CREATE INDEX "upload_cleanup" ON "storage"."uploads" ("expires_at") WHERE "cleaned_at" is null;--> statement-breakpoint
+CREATE INDEX "upload_held" ON "storage"."uploads" ("app","owner") WHERE "state" = 'pending';--> statement-breakpoint
 CREATE INDEX "upload_drop" ON "storage"."uploads" ("drop_id","state");--> statement-breakpoint
 CREATE UNIQUE INDEX "upload_location" ON "storage"."uploads" ("location","key");--> statement-breakpoint
 CREATE INDEX "upload_candidate" ON "storage"."uploads" ("candidate_key");--> statement-breakpoint
@@ -1798,8 +1804,7 @@ ALTER TABLE "storage"."moves" ADD CONSTRAINT "moves_blob_id_blobs_id_fkey" FOREI
 ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_blob_id_blobs_id_fkey" FOREIGN KEY ("blob_id") REFERENCES "storage"."blobs"("id");--> statement-breakpoint
 ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_source_id_objects_id_fkey" FOREIGN KEY ("source_id") REFERENCES "storage"."objects"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_previous_id_objects_id_fkey" FOREIGN KEY ("previous_id") REFERENCES "storage"."objects"("id") ON DELETE SET NULL;--> statement-breakpoint
-ALTER TABLE "storage"."processing_jobs" ADD CONSTRAINT "processing_jobs_object_id_objects_id_fkey" FOREIGN KEY ("object_id") REFERENCES "storage"."objects"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "storage"."upload_parts" ADD CONSTRAINT "upload_parts_upload_id_uploads_id_fkey" FOREIGN KEY ("upload_id") REFERENCES "storage"."uploads"("id") ON DELETE CASCADE;
+ALTER TABLE "storage"."processing_jobs" ADD CONSTRAINT "processing_jobs_object_id_objects_id_fkey" FOREIGN KEY ("object_id") REFERENCES "storage"."objects"("id") ON DELETE CASCADE;
 -- Hand-written section. drizzle-kit does not generate anything below this line.
 --> statement-breakpoint
 -- core/identity cannot import core/applications, which depends on identity, so Drizzle cannot declare this key.
@@ -2396,6 +2401,73 @@ END
 $$;
 --> statement-breakpoint
 -- Runtime grants for the squashed Core baseline (06.16). Mirrors apps/server/test/fixtures/Grants.ts, which the Records test checks.
+-- 09.4 Quota counter. Counted bytes: objects with deleted_at IS NULL, and native objects whose write finished
+-- (state live or deleting). An object or native row never changes its app or owner.
+CREATE FUNCTION storage.add_usage(scope_app text, scope_owner text, delta bigint) RETURNS void LANGUAGE sql AS $$
+  INSERT INTO storage.quotas AS q (app, owner, stored_bytes) VALUES (scope_app, scope_owner, delta)
+  ON CONFLICT (app, owner) DO UPDATE SET stored_bytes = q.stored_bytes + excluded.stored_bytes
+$$;
+--> statement-breakpoint
+CREATE FUNCTION storage.track_object_usage() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  delta bigint := 0;
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    IF OLD.deleted_at IS NULL THEN delta := delta - OLD.bytes; END IF;
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    IF NEW.deleted_at IS NULL THEN delta := delta + NEW.bytes; END IF;
+  END IF;
+  IF delta <> 0 THEN
+    IF TG_OP = 'DELETE' THEN
+      PERFORM storage.add_usage(OLD.app, OLD.owner, delta);
+    ELSE
+      PERFORM storage.add_usage(NEW.app, NEW.owner, delta);
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER track_usage AFTER INSERT OR DELETE OR UPDATE OF deleted_at, bytes ON storage.objects
+FOR EACH ROW EXECUTE FUNCTION storage.track_object_usage();
+--> statement-breakpoint
+CREATE FUNCTION storage.track_native_usage() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  delta bigint := 0;
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    IF OLD.state <> 'pending' THEN delta := delta - OLD.bytes; END IF;
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    IF NEW.state <> 'pending' THEN delta := delta + NEW.bytes; END IF;
+  END IF;
+  IF delta <> 0 THEN
+    IF TG_OP = 'DELETE' THEN
+      PERFORM storage.add_usage(OLD.app, OLD.owner, delta);
+    ELSE
+      PERFORM storage.add_usage(NEW.app, NEW.owner, delta);
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER track_usage AFTER INSERT OR DELETE OR UPDATE OF bytes, state ON storage.native_objects
+FOR EACH ROW EXECUTE FUNCTION storage.track_native_usage();
+--> statement-breakpoint
+-- 09.3 Storage reclaim. storage.purgeRows deletes file and blob rows. A purged file's events.revisions row goes with
+-- it, including files removed by the source_id cascade. Named to run after events.object_changed (object_events).
+CREATE FUNCTION storage.purge_revisions() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  DELETE FROM events.revisions WHERE app = OLD.app AND resource = 'file' AND resource_id = OLD.id::text;
+  RETURN NULL;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER revisions_purge AFTER DELETE ON storage.objects
+FOR EACH ROW EXECUTE FUNCTION storage.purge_revisions();
+--> statement-breakpoint
 GRANT USAGE ON SCHEMA agents, ai, core, events, integrations, knowledge, library, mcp, notifications, recovery, search, storage, telemetry, webhooks, workflows TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON agents.controls TO runtime;
@@ -2484,7 +2556,7 @@ GRANT SELECT, INSERT ON events.publications TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON events.receipts TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON events.revisions TO runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON events.revisions TO runtime;
 --> statement-breakpoint
 GRANT SELECT ON events.routes TO runtime;
 --> statement-breakpoint
@@ -2558,11 +2630,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON notifications.telegram_links TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON notifications.telegram_updates TO runtime;
 --> statement-breakpoint
+GRANT SELECT ON recovery.archived TO runtime;
+--> statement-breakpoint
 GRANT SELECT ON recovery.checks TO runtime;
 --> statement-breakpoint
 GRANT SELECT ON recovery.isolation TO runtime;
 --> statement-breakpoint
 GRANT SELECT ON recovery.points TO runtime;
+--> statement-breakpoint
+GRANT SELECT ON recovery.product_digests TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON search.delivery_lease TO runtime;
 --> statement-breakpoint
@@ -2578,17 +2654,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON search.models TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON search.rebuilds TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON storage.blobs TO runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON storage.blobs TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON storage.collections TO runtime;
---> statement-breakpoint
-GRANT SELECT, INSERT, DELETE, UPDATE (published_at) ON storage.events TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON storage.moves TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON storage.native_objects TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON storage.objects TO runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO runtime;
 --> statement-breakpoint
 GRANT SELECT, UPDATE ON storage.placement TO runtime;
 --> statement-breakpoint
@@ -2597,8 +2671,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON storage.processing_jobs TO runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON storage.quotas TO runtime;
 --> statement-breakpoint
 GRANT SELECT ON storage.recovery_pins TO runtime;
---> statement-breakpoint
-GRANT SELECT, INSERT, DELETE ON storage.upload_parts TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON storage.uploads TO runtime;
 --> statement-breakpoint

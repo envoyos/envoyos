@@ -30,6 +30,16 @@ The server constructs one `@envoyos/database` Layer. Use `yield* Database`, Driz
 
 Type ID columns with the brands in `@envoyos/sdk/Identifiers` through `.$type<...>()`, so one kind of ID cannot pass for another. A column that holds only the singleton owner's ID is an `OwnerId`. A column that holds the owner or a guest is a `PrincipalId`, and an `OwnerId` is assignable to it. Workflow run and schedule principals are `Principal` from `@envoyos/protocol/Identity`: a `PrincipalId` or `system`. Turn a principal into an `OwnerId` with `ownerOf` from `@envoyos/identity/passkeys/Owner`, which checks it against the enrolled owner row. Behind `OwnerSession`, read the owner with `currentOwner` from the server's `platform/http/Call.ts`.
 
+## Keep transactions short
+
+Never hold a transaction, row lock or advisory lock while a remote call or CPU-heavy step runs. Split such an operation into three steps:
+
+1. Read and decide in a short transaction. Authorize, lock, reserve or claim, and return the revision, generation or lease you read.
+2. Do the work with no transaction: storage, provider HTTP, email, SMS, Telegram, search, AI, webhooks, Argon2, sharp or a large vault seal.
+3. Write in a second short transaction, conditional on the value you read, such as `WHERE id = $id AND revision = $read`. Zero rows updated means another writer won. Undo the remote effect if needed and report a conflict.
+
+`outside` in [Isolation.ts](../../core/database/src/Isolation.ts) enforces the rule. Each provider entry point dies with `TransactionHeld` and the operation name, such as `storage.put`, when the calling fiber holds an open transaction of the runtime pool. The defect marks a bug at the call site, so fix the caller instead of catching it. Wrap any new remote or CPU-heavy entry point the same way.
+
 ## Migration checks
 
 Drizzle Kit generates SQL. The native Effect PostgreSQL migrator executes it and maintains `metadata.migrations`. Local examples have a separate `fixture_migrations` journal. Drizzle records the name, source hash, generation timestamp and application time. EnvoyOS verifies the target database and role, checks the applied history and takes a transaction-scoped advisory lock before running the migrator.
@@ -53,6 +63,8 @@ Supply `DATABASE_URL` with the runtime login. Private Compose mounts separate cr
 | `DATABASE_NAME`              | `workspace`                       |
 
 Use Effect durations such as `250 millis` or `5 seconds`. Budget the pool limit per process, including overlapping releases. Reserve one connection for migrations, headroom for maintenance and recovery, and a separate engine budget before enabling workers. Inspect `pg_stat_activity` and acquisition delays before raising limits.
+
+The runtime pool also sets `idle_in_transaction_session_timeout` to 30 seconds. PostgreSQL ends a session that waits that long inside a transaction, so a transaction stuck behind a hung call releases its locks.
 
 Migration and offline recovery commands allow 10 seconds for connection and checkout, 60 seconds for idle connections, 30 seconds for locks and five minutes per statement.
 

@@ -24,6 +24,10 @@ Review the generated SQL before applying it. For a development fixture, use `pnp
 
 Keep generated SQL in [the server migration history](../../apps/server/drizzle). Fixture tables have a [separate history](../../apps/server/drizzle-fixtures). Run `pnpm test:database` at the repository root to exercise the schema in Docker.
 
+## Keep transactions short
+
+Never call storage, a provider, email, search or AI, and never run Argon2 or sharp, while a transaction is open. Read and decide in one short transaction, do the work, then write conditionally in a second. Provider entry points wrap their work in `outside` from [Isolation.ts](src/Isolation.ts), which dies with `TransactionHeld` inside a transaction. See [keep transactions short](../../docs/platform/database.md#keep-transactions-short).
+
 ## Wake the scheduler
 
 The scheduler sleeps until a task's next due time or a NOTIFY on `envoyos_work`. Any new queue table needs a wake trigger in the migration history. Without one, new rows wait up to `SCHEDULER_IDLE_MAX_MS` (5 minutes by default). Prefer statement-level triggers, so a batch write sends one NOTIFY, and fire only on real changes, so a task's own writes do not wake it again.

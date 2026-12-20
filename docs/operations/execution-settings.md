@@ -21,6 +21,32 @@ By default, each process with a pool larger than one reserves one PostgreSQL ses
 
 A failed task retries after 1 second, doubling up to the idle limit, with 20% jitter. Other tasks keep running. Each integration account keeps its 15-minute health check interval.
 
+### Tasks and metrics
+
+The scheduler runs as the `workspace.scheduler` cluster singleton. If its process dies, another scheduler process takes over after the 15-second shard lock expires, with every task due.
+
+| Task                                                                                                                                 | Runs                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `Workflows.expire`, `Workflows.recoverInstalled`, `Workflows.recover`, `Workflows.sweep`, `Workflows.schedules`, `Workflows.deliver` | When woken or due                                                                                  |
+| `Agents.expire`, `Agents.dispatch`, `Agents.join`, `Agents.claim`                                                                    | When woken or due                                                                                  |
+| `Events.search`, `Events.searchRebuild`, `Events.live`, `Events.webhooks`, `Events.inbox`                                            | When woken or due                                                                                  |
+| `Automations.tick`, `ToolFlows.tick`, `Integrations.sync`, `Webhooks.poll`, `Notifications.poll`                                     | When woken or due                                                                                  |
+| `Storage.move`, `Search.publish`                                                                                                     | When woken. `Storage.move` needs `STORAGE_DIRECTORY` and `Search.publish` an external search index |
+| `Retention.run`                                                                                                                      | Every hour                                                                                         |
+| `Memory.expire`, `Integrations.recover`, `Integrations.health`                                                                       | Every 10 minutes                                                                                   |
+
+Each pass runs in a span named after its task. The metrics carry a `task` attribute:
+
+| Metric                              | Kind    | Meaning                                                    |
+| ----------------------------------- | ------- | ---------------------------------------------------------- |
+| `platform_scheduler_lag_ms`         | Gauge   | How late the last pass started after it became due         |
+| `platform_scheduler_passes_total`   | Counter | Passes, with `outcome` set to `worked`, `idle` or `failed` |
+| `platform_scheduler_failures_total` | Counter | Failed passes                                              |
+
+`Telemetry.collect` runs every minute when `TELEMETRY_ENDPOINT` is set. `Recovery.health` also needs `BACKUP_ENABLED=true`, and `Recovery.reports` runs every minute when `BACKUP_REPORTS` is set.
+
+A failed pass also logs `<task> failed` with its cause.
+
 ## Installed workers
 
 An installed app's worker holds one claim request open while it has free slots. When the first check finds no work, Core streams a space as a keepalive pulse at once and then every 20 seconds, or every half of `HTTP_IDLE_TIMEOUT_MS` when that is shorter. Core checks the database again when the app's queue changes or a queued run or interval window becomes due, and answers with the work it finds. Otherwise it answers with an empty reply when the hold ends, and the worker claims again.

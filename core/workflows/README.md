@@ -10,7 +10,7 @@ Start with `demo.echo` and `{"message":"hello"}`. Then try `report.generate` wit
 
 ## Where to make changes
 
-Declare versioned job inputs and admission rules in [Jobs.ts](src/Jobs.ts). [Authority.ts](src/Authority.ts) checks access at submission, dispatch, and resumption. [Attempts.ts](src/Attempts.ts) manages leases and checkpoints.
+Declare versioned job inputs and admission rules in [Jobs.ts](src/Jobs.ts). [Authority.ts](src/Authority.ts) checks access at submission, dispatch, and resumption. [Attempts.ts](src/Attempts.ts) begins and finishes local attempts and closes abandoned ones. [Leases.ts](src/Leases.ts) hands fenced claims to installed-app workers.
 
 Use [Approvals.ts](src/Approvals.ts) for decisions tied to specific inputs. [Machines.ts](src/Machines.ts) delegates supported checksums to a [paired worker](../../apps/worker/README.md).
 

@@ -6,7 +6,7 @@
  */
 import type { Transaction } from "@envoyos/database/Database"
 import type { PrincipalId } from "@envoyos/sdk/Identifiers"
-import { and, eq, gt, inArray, isNull, or, sum } from "drizzle-orm"
+import { and, eq, gt, inArray, isNull, or, sql, sum } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 
 import { nativeObjects, objects, quotas, uploads } from "./Schema.ts"
@@ -36,6 +36,9 @@ export const heldReservation = (now: number) => and(eq(uploads.state, "pending")
 export const liveObject = (now: number) =>
   and(isNull(objects.deletedAt), or(isNull(objects.expiresAt), gt(objects.expiresAt, now)))
 
+// A native object counts as reserved while its provider write runs, and as stored once live or while deleting.
+const pendingNative = sql<number>`case when ${nativeObjects.state} = 'pending' then ${nativeObjects.bytes} else 0 end`
+
 /**
  * Acquires the app and owner quota lock and returns the byte limit.
  *
@@ -56,7 +59,8 @@ export const lockQuota = Effect.fnUntraced(function*(tx: Transaction, app: strin
 })
 
 /**
- * Totals stored bytes and outstanding upload reservations separately.
+ * Totals stored bytes and outstanding reservations separately. Reservations include native objects whose provider
+ * write has not finished.
  *
  * @stability unstable
  * @category getters
@@ -76,16 +80,17 @@ export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, o
     heldReservation(now)
   ))
 
-  const [native] = yield* tx.select({ bytes: sum(nativeObjects.bytes) }).from(
-    nativeObjects
-  ).where(and(
+  const [native] = yield* tx.select({
+    stored: sum(nativeObjects.bytes),
+    pending: sum(pendingNative)
+  }).from(nativeObjects).where(and(
     eq(nativeObjects.app, app),
     eq(nativeObjects.owner, owner)
   ))
 
   return {
-    stored: Number(stored.bytes) + Number(native.bytes),
-    reserved: Number(reserved.bytes)
+    stored: Number(stored.bytes) + Number(native.stored) - Number(native.pending),
+    reserved: Number(reserved.bytes) + Number(native.pending)
   }
 })
 
@@ -113,12 +118,14 @@ export const inventory = Effect.fnUntraced(function*(tx: Transaction, apps: Read
   const pending = new Map((yield* reserved).map((row) => [row.app, Number(row.bytes)]))
   const native = yield* tx.select({
     app: nativeObjects.app,
-    bytes: sum(nativeObjects.bytes)
+    bytes: sum(nativeObjects.bytes),
+    pending: sum(pendingNative)
   })
     .from(nativeObjects).where(and(eq(nativeObjects.owner, owner), inArray(nativeObjects.app, apps)))
     .groupBy(nativeObjects.app)
   for (const row of native) {
-    committed.set(row.app, (committed.get(row.app) ?? 0) + Number(row.bytes))
+    committed.set(row.app, (committed.get(row.app) ?? 0) + Number(row.bytes) - Number(row.pending))
+    pending.set(row.app, (pending.get(row.app) ?? 0) + Number(row.pending))
   }
   return (app: string) => ({
     limit: maximum.get(app) ?? fallback,

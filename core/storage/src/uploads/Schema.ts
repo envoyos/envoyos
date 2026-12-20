@@ -183,7 +183,18 @@ export const uploadParts = storage.table("upload_parts", {
 export type Upload = typeof uploads.$inferSelect
 
 /**
- * Native product keys share the same byte limit as managed uploads.
+ * The lifecycle of a native object. `pending` holds its bytes as reserved while the provider write runs, and
+ * `deleting` still counts as stored until the provider removal finishes.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const nativeStates = ["pending", "live", "deleting"] as const
+
+/**
+ * Native product keys share the same byte limit as managed uploads. `revision` changes on every reservation and
+ * removal, so a provider call that finishes late cannot settle a newer state.
  *
  * @category schemas
  * @stability experimental
@@ -192,8 +203,13 @@ export type Upload = typeof uploads.$inferSelect
 export const nativeObjects = storage.table("native_objects", {
   ...scope(),
   key: text().notNull(),
-  bytes: byteCount().notNull()
-}, (r) => [primaryKey({ columns: [r.app, r.owner, r.key] })])
+  bytes: byteCount().notNull(),
+  state: text({ enum: nativeStates }).notNull().default("live"),
+  revision: uuid().notNull().defaultRandom()
+}, (r) => [
+  primaryKey({ columns: [r.app, r.owner, r.key] }),
+  oneOf("native_objects_state", r.state, nativeStates)
+])
 
 /** Limits on the collection shared by an installation's resource kind. @internal */
 export const collections = storage.table("collections", {

@@ -10,7 +10,7 @@ import { maxBytes } from "@envoyos/protocol/WallpaperArchive"
 import { Unauthorized } from "@envoyos/sdk/Errors"
 import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { charge } from "@envoyos/storage/uploads/Native"
+import { charge, release } from "@envoyos/storage/uploads/Native"
 import { ByteSize, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -60,7 +60,7 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
       }
 
       if (action === "remove") {
-        yield* charge(db, target, null, storage.remove(key))
+        yield* release(db, target, storage.remove(key))
 
         return HttpServerResponse.empty({ status: 204 })
       }
@@ -78,12 +78,10 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
         return HttpServerResponse.empty({ status: 400 })
       }
 
-      // A slow upload can outlive the session that started it.
-      yield* session(apps, "system", ({ actor, tx }) => Effect.gen(function*() {
-        if (actor?.id !== owner) return yield* new Unauthorized()
-
-        yield* charge(tx, target, { bytes: body.byteLength }, storage.put(key, body, contentType))
-      }))
+      // A slow upload can outlive the session that started it. The quota reservation and the provider write each
+      // run after this check commits.
+      yield* session(apps, "system", ({ actor }) => actor?.id === owner ? Effect.void : Effect.fail(new Unauthorized()))
+      yield* charge(db, target, body.byteLength, storage.put(key, body, contentType), storage.remove(key))
 
       return HttpServerResponse.jsonUnsafe({ id }, { status: 201 })
     },
@@ -91,6 +89,7 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
     Effect.map(Option.getOrElse(() => HttpServerResponse.empty({ status: 503 }))),
     Effect.catchTag("Unauthorized", () => Effect.succeed(HttpServerResponse.empty({ status: 401 }))),
     Effect.catchTag("NativeQuotaExceeded", () => Effect.succeed(HttpServerResponse.empty({ status: 507 }))),
+    Effect.catchTag("Conflict", () => Effect.succeed(HttpServerResponse.empty({ status: 409 }))),
     Effect.catchTag("HttpServerError", () => Effect.succeed(HttpServerResponse.empty({ status: 413 }))),
     Effect.catchTag("ProviderError", (error) => {
       if (error.reason === "Missing") return Effect.succeed(HttpServerResponse.empty({ status: 404 }))

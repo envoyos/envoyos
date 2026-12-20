@@ -40,7 +40,7 @@ import { ownerSession } from "../../src/platform/http/Security.ts"
 import { providerContract } from "../fixtures/Provider.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { installedStorage, installedStorageIsolation, installedStoragePool } from "./InstalledStorage.ts"
-import { wallpaperStorage } from "./WallpaperStorage.ts"
+import { nativeReservation, wallpaperStorage } from "./WallpaperStorage.ts"
 
 const owner = (): Access => ({
   app: "alpha",
@@ -65,6 +65,8 @@ const send = Effect.fnUntraced(function*(url: string, bytes: Uint8Array) {
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
   it.effect("keeps wallpaper packages private and releases their quota on removal", () => wallpaperStorage)
+  it.effect("reserves native quota before the provider write and settles it only while the key is unchanged", () =>
+    nativeReservation)
 
   it.effect("scopes installed transfers, follows live shares and quarantines rejected versions", () =>
     Effect.gen(function*() {

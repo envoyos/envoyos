@@ -11,9 +11,12 @@ describe("retention change", () => {
   it("sends the whole policy with the revision the form was read at", () => {
     const draft = draftOf(defaultRetention)
 
-    const change = changeOf({ ...draft, days: { ...draft.days, activity: "14" }, forever: true }, 3)
+    const change = changeOf({ ...draft, days: { ...draft.days, activity: "14", files: "30" }, forever: true }, 3)
 
-    assert.deepStrictEqual(change, { revision: 3, policy: { ...defaultRetention, activity: 14, audit: null } })
+    assert.deepStrictEqual(change, {
+      revision: 3,
+      policy: { ...defaultRetention, activity: 14, files: 30, audit: null }
+    })
   })
 
   it("sends nothing while a field is outside its limits", () => {
@@ -21,6 +24,8 @@ describe("retention change", () => {
 
     assert.isUndefined(changeOf({ ...draft, days: { ...draft.days, activity: "3" } }, 3))
     assert.isUndefined(changeOf({ ...draft, days: { ...draft.days, audit: "364" } }, 3))
+    assert.isUndefined(changeOf({ ...draft, days: { ...draft.days, files: "0" } }, 3))
+    assert.isUndefined(changeOf({ ...draft, days: { ...draft.days, files: "91" } }, 3))
   })
 
   it.effect("preview saves with the current revision and refuses a stale one", () =>
@@ -30,7 +35,7 @@ describe("retention change", () => {
         "changeRetention"
       )
       const [status] = world.fixtures.retention
-      const row = { revision: Number(status?.revision), policy: { ...defaultRetention, runs: 30 } }
+      const row = { revision: Number(status?.revision), policy: { ...defaultRetention, runs: 30, files: 21 } }
 
       const saved = yield* save({ row, value: "" })
       const stale = yield* Effect.flip(save({ row, value: "" }))

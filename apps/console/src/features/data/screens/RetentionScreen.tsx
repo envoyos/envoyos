@@ -25,7 +25,9 @@ import {
   lastPass,
   rejectedCategory,
   type RetentionDraft,
-  saveFailure
+  saveFailure,
+  targetNames,
+  targetSchedules
 } from "../model/retention.ts"
 
 type Status = typeof RetentionStatus.Type
@@ -43,11 +45,21 @@ function samePolicy(left: RetentionDraft, right: RetentionDraft) {
     retentionCategories.every((category) => left.days[category] === right.days[category])
 }
 
-function windowLength(days: number) {
+function windowLength(target: string, days: number) {
+  const schedule = targetSchedules[target]
+  const hours = Math.round(days * 24)
+
+  if (schedule) return schedule
   if (days === 0) return "Removed as soon as it expires."
-  if (days < 1) return "Kept " + Math.round(days * 24) + " hours."
+  if (days < 1) return "Kept " + hours + (hours === 1 ? " hour." : " hours.")
 
   return "Kept " + days.toLocaleString() + (days === 1 ? " day." : " days.")
+}
+
+function TargetName({ target }: { target: string }) {
+  const name = targetNames[target]
+
+  return name ? <span title={target}>{name}</span> : <code>{target}</code>
 }
 
 function Unfinished({ runs }: { runs: ReadonlyArray<Run> }) {
@@ -56,12 +68,12 @@ function Unfinished({ runs }: { runs: ReadonlyArray<Run> }) {
       {run.failure
         ? (
           <>
-            <code>{run.target}</code> failed with <code>{run.failure}</code>.
+            <TargetName target={run.target} /> failed with <code>{run.failure}</code>.
           </>
         )
         : (
           <>
-            <code>{run.target}</code> reached its time limit. It continues next hour.
+            <TargetName target={run.target} /> reached its time limit. It continues next hour.
           </>
         )}
     </p>
@@ -156,6 +168,7 @@ function RetentionForm({ status }: { status: Status }) {
           const problem = forever ? undefined : dayError(category, draft.days[category])
           const id = "retention-" + category
           const range = minimum.toLocaleString() + " to " + maximum.toLocaleString() + " days"
+          const standard = status.defaults[category]
 
           return (
             <div
@@ -165,6 +178,7 @@ function RetentionForm({ status }: { status: Status }) {
               <div className="grid min-w-0 gap-1">
                 <label htmlFor={id} className="text-[13px] font-medium text-fg">{categoryNames[category]}</label>
                 {category === "audit" && <p className="text-fg-muted">Audit log. Kept at least {minimum} days.</p>}
+                {category === "files" && <p className="text-fg-muted">Space is freed after this many days.</p>}
                 <LastPass runs={status.runs} category={category} />
               </div>
               <div className="grid gap-1.5 @min-[640px]:w-48">
@@ -197,7 +211,9 @@ function RetentionForm({ status }: { status: Status }) {
                       <span className="text-fg-muted">days</span>
                     </div>
                     <p id={id + "-range"} className={problem || refused ? "text-danger" : "text-fg-muted"}>
-                      {problem ?? (refused ? "The server refused this value. Use " + range + "." : range)}
+                      {problem ?? (refused
+                        ? "The server refused this value. Use " + range + "."
+                        : range + (standard === null ? "." : ". Default " + standard.toLocaleString() + "."))}
                     </p>
                   </>
                 )}
@@ -231,7 +247,7 @@ function RetentionForm({ status }: { status: Status }) {
               {status.fixed.map((item) => (
                 <li key={item.target} className="grid gap-0.5">
                   <p>
-                    <code>{item.target}</code> {windowLength(item.days)}
+                    <TargetName target={item.target} /> {windowLength(item.target, item.days)}
                   </p>
                   <Unfinished
                     runs={status.runs.filter((run) =>

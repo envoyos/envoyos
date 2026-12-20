@@ -30,6 +30,61 @@ export const categoryNames: Record<RetentionCategory, string> = {
 }
 
 /**
+ * Owner-facing name of each retention target. A target missing here shows its registry name.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const targetNames: Readonly<Record<string, string>> = {
+  "events.outbox": "Events",
+  "webhooks.receipts": "Webhook receipts",
+  "webhooks.deliveries": "Webhook deliveries",
+  "integrations.executions": "Integration actions",
+  "notifications.occurrences": "Notifications sent",
+  "notifications.receipts": "Notification receipts",
+  "mcp.invocations": "MCP tool calls",
+  "events.automations": "Automation runs",
+  "workflows.runs": "Workflow runs",
+  "workflows.occurrences": "Scheduled workflow starts",
+  "workflows.tool_runs": "Workflow tool calls",
+  "agents.runs": "Agent runs",
+  "ai.requests": "AI requests",
+  "ai.usage_days": "Daily AI usage",
+  "telemetry.incidents": "Resolved incidents",
+  audit: "Audit log",
+  "storage.reclaimBlobs": "Space used by deleted files",
+  "storage.purgeRows": "Records of deleted files",
+  "core.idempotency": "Retry keys",
+  "workflows.steps": "Workflow step content",
+  "core.shares": "Expired and revoked shares",
+  "core.share_sessions": "Share visitor sessions",
+  "identity.expired": "Expired sign-ins and codes",
+  "core.security_limits": "Rate limit counters",
+  "integrations.setups": "Unfinished integration setups",
+  "mcp.expired": "Expired MCP sign-ins",
+  "notifications.expired": "Expired notification codes",
+  "notifications.telegram_updates": "Telegram updates",
+  "storage.uploads": "Finished uploads",
+  "storage.moves": "Finished file moves",
+  "storage.expireTemporary": "Expired temporary files",
+  "storage.expireUploads": "Abandoned uploads",
+  "storage.releaseNative": "Interrupted file writes",
+  "storage.sweepOrphans": "Leftover files in storage",
+  "storage.checkUsage": "Storage usage check"
+}
+
+/**
+ * How often a fixed target runs, for the ones that keep no window. The others read from their window in days.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const targetSchedules: Readonly<Record<string, string>> = {
+  "storage.sweepOrphans": "Checked once a week.",
+  "storage.checkUsage": "Checked every hour."
+}
+
+/**
  * The form's values. Days stay as typed so a half-entered number is not rewritten under the cursor.
  * @stability unstable
  * @category models
@@ -70,7 +125,7 @@ export function dayError(category: RetentionCategory, value: string) {
 
   if (value.trim() === "") return "Enter a number of days."
   if (!Number.isInteger(days)) return "Enter whole days."
-  if (days < minimum) return "Keep at least " + minimum + " days."
+  if (days < minimum) return "Keep at least " + minimum + (minimum === 1 ? " day." : " days.")
   if (days > maximum) return "Keep at most " + maximum.toLocaleString() + " days."
 
   return undefined

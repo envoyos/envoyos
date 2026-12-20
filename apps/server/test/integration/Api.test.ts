@@ -89,6 +89,7 @@ it.effect("accepts bounded messages without reflecting invalid payloads in error
 
   const rejected = yield* post(message + "private")
   assert.strictEqual(rejected.status, 400)
+  assert.deepStrictEqual(yield* rejected.json, { _tag: "Invalid", requestId: rejected.headers["x-request-id"] })
   assert.notInclude(yield* rejected.text, "private")
   assert.match(rejected.headers["x-trace-id"], /^[a-f0-9]{32}$/)
 }))

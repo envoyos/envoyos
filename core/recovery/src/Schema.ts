@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { byteCount, durationMillis, epochMillis } from "@envoyos/database/Columns"
+import { byteCount, durationMillis, epochMillis, oneOf } from "@envoyos/database/Columns"
 import { boolean, index, integer, pgSchema, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -17,6 +17,33 @@ import { boolean, index, integer, pgSchema, text, uuid } from "drizzle-orm/pg-co
 export const recovery = pgSchema("recovery")
 
 /**
+ * Checkpoint states. Only a `Verified` point can be restored.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const pointStates = ["Pending", "Verified", "Unusable"] as const
+
+/**
+ * Recorded health checks. `last-success` keeps the latest healthy drill beside the latest attempt.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const checkKinds = ["archive", "drill", "last-success"] as const
+
+/**
+ * Isolation of a restored instance, from `sealed` to `released`.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const isolationPhases = ["sealed", "quarantined", "restored", "released"] as const
+
+/**
  * A failed or interrupted checkpoint never replaces the last verified one.
  *
  * @stability unstable
@@ -26,14 +53,14 @@ export const recovery = pgSchema("recovery")
 export const points = recovery.table("points", {
   id: uuid().primaryKey(),
   started: epochMillis().notNull(),
-  state: text().$type<"Pending" | "Verified" | "Unusable">().notNull(),
+  state: text({ enum: pointStates }).notNull(),
   target: epochMillis(),
   verified: epochMillis(),
   backup: text(),
   count: integer(),
   bytes: byteCount(),
   digest: text()
-}, (row) => [index("recovery_latest").on(row.state, row.started)])
+}, (row) => [index("recovery_latest").on(row.state, row.started), oneOf("points_state", row.state, pointStates)])
 
 /**
  * Latest archive observation and last independent drill. Missing evidence stays unknown.
@@ -43,7 +70,7 @@ export const points = recovery.table("points", {
  * @since 0.0.1
  */
 export const checks = recovery.table("checks", {
-  kind: text().primaryKey(),
+  kind: text({ enum: checkKinds }).primaryKey(),
   at: epochMillis().notNull(),
   healthy: boolean().notNull(),
   archived: epochMillis(),
@@ -56,7 +83,7 @@ export const checks = recovery.table("checks", {
   objectLoss: durationMillis("object_loss"),
   // One row per kind, so the foreign key needs no index.
   point: uuid().references(() => points.id, { onDelete: "set null" })
-})
+}, (row) => [oneOf("checks_kind", row.kind, checkKinds)])
 
 /**
  * A restored instance stays sealed until owner re-enrollment and explicit review.
@@ -70,6 +97,6 @@ export const isolation = recovery.table("isolation", {
   // A recovery point, or on a managed replacement host the first 128 bits of the host snapshot digest, which has no
   // row here. No foreign key.
   point: uuid().notNull(),
-  phase: text().$type<"sealed" | "quarantined" | "restored" | "released">().notNull(),
+  phase: text({ enum: isolationPhases }).notNull(),
   changed: epochMillis().notNull()
-})
+}, (row) => [oneOf("isolation_phase", row.phase, isolationPhases)])

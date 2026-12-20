@@ -4,10 +4,28 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis } from "@envoyos/database/Columns"
+import { epochMillis, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import { sql } from "drizzle-orm"
 import { bigint, boolean, check, index, text, uuid } from "drizzle-orm/pg-core"
+
+/**
+ * How the owner may enroll. `browser` allows a time-limited enrollment from the browser.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const setupModes = ["browser", "protected", "recovery"] as const
+
+/**
+ * The operation a passkey challenge is bound to.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const challengeModes = ["recover", "add", "login", "guest"] as const
 
 /**
  * The installation's single owner and pending bootstrap proof.
@@ -20,7 +38,7 @@ export const owner = core.table("owner", {
   singleton: boolean().primaryKey().default(true),
   id: uuid().notNull().unique(),
   bootstrap: text(),
-  setupMode: text("setup_mode", { enum: ["browser", "protected", "recovery"] }).notNull().default("protected"),
+  setupMode: text("setup_mode", { enum: setupModes }).notNull().default("protected"),
   username: text(),
   passwordHash: text("password_hash"),
   workspaceName: text("workspace_name"),
@@ -28,7 +46,8 @@ export const owner = core.table("owner", {
   avatar: text(),
   expiresAt: epochMillis("expires_at")
 }, (t) => [
-  check("single_owner", sql`${t.singleton}`)
+  check("single_owner", sql`${t.singleton}`),
+  oneOf("owner_setup_mode", t.setupMode, setupModes)
 ])
 
 /**
@@ -57,13 +76,14 @@ export const credentials = core.table("passkeys", {
  */
 export const challenges = core.table("passkey_challenges", {
   challenge: text().primaryKey(),
-  mode: text({ enum: ["recover", "add", "login", "guest"] }).notNull(),
+  mode: text({ enum: challengeModes }).notNull(),
   // The owner or a guest. They live in different tables, so no foreign key.
   subject: uuid(),
   proof: text(),
   expiresAt: epochMillis("expires_at").notNull()
 }, (t) => [
-  index("passkey_expiration").on(t.expiresAt)
+  index("passkey_expiration").on(t.expiresAt),
+  oneOf("passkey_challenges_mode", t.mode, challengeModes)
 ])
 
 /**

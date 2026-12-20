@@ -14,7 +14,7 @@ import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { audit, type Call } from "../Contract.ts"
-import { demoItems, guests, invitations } from "./Schema.ts"
+import { demoItems, guests, invitationRoles, invitations } from "./Schema.ts"
 
 import { activate, narrow, permits, revokeWorkspaces } from "./Workspaces.ts"
 
@@ -187,6 +187,9 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
     !["reader", "tester"].includes(input.role) || !input.days || input.days > 30 || input.actions || input.workspace
   ) return yield* new Invalid()
 
+  const role = input.role
+  if (!Schema.is(Schema.Literals(invitationRoles))(role)) return yield* new Invalid({ field: "role" })
+
   const invitation = opaqueToken()
   const expires = input.days ? call.now + input.days * 86_400_000 : 253402300799999
   const redeemUntil = Math.min(expires, call.now + input.redeemHours * 3_600_000)
@@ -197,7 +200,7 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
     label: input.label,
     // Reinstalling at the same slug must never inherit a previous invitation.
     app: installed?.id ?? input.app,
-    role: input.role,
+    role,
     workspace: installed ? tester ? "test-" + id : input.workspace : "demo",
     actions: [...input.actions ?? []],
     digest: sha256Base64Url(invitation),

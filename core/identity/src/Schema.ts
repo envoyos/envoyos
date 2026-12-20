@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
+import { AccountKind } from "@envoyos/protocol/Identity"
 import { boolean, index, text, uuid } from "drizzle-orm/pg-core"
 
 import { workspaceGrants } from "./access/Schema.ts"
@@ -22,10 +23,10 @@ export const families = core.table("session_families", {
   digest: text().unique().notNull(),
   // The owner or a guest. They live in different tables, so no foreign key.
   subject: uuid().notNull(),
-  kind: text({ enum: ["owner", "guest"] }).notNull(),
+  kind: text({ enum: AccountKind.literals }).notNull(),
   verified: epochMillis().notNull(),
   expires: epochMillis("expires_at").notNull()
-})
+}, (t) => [oneOf("session_families_kind", t.kind, AccountKind.literals)])
 
 /**
  * Token digests bound to a host, application and session family.
@@ -70,8 +71,10 @@ export const flows = core.table("authorization_codes", {
 export const events = core.table("identity_audit", {
   id: generatedId(),
   actor: text().notNull(),
+  // An open set of labels such as `credential.store` or `restore.freeze`.
   action: text().notNull(),
   target: text().notNull(),
+  // Open: a policy decision, or the state an operation settled in, such as an AI request's.
   decision: text().notNull(),
   at: epochMillis().notNull(),
   trace: text().notNull()
@@ -88,6 +91,7 @@ export const vault = core.table("credentials", {
   id: uuid().primaryKey(),
   // The singleton owner row is never deleted, so no foreign key.
   owner: uuid().notNull(),
+  // Open: a `VaultService`, or an installed app's ID for its own key.
   service: text().notNull(),
   purpose: text().notNull(),
   version: text().notNull(),

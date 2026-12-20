@@ -4,9 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { byteCount, epochMillis } from "@envoyos/database/Columns"
+import { byteCount, epochMillis, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
-import type { ShareAction, ShareAudience, ShareResource } from "@envoyos/protocol/Sharing"
+import { type ShareAction, ShareAudience, ShareResource } from "@envoyos/protocol/Sharing"
 import type { ShareId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
@@ -21,7 +21,7 @@ export const shares = core.table("shares", {
   id: uuid().primaryKey().$type<ShareId>(),
   app: text().notNull(),
   indexPublic: boolean("index_public").default(false).notNull(),
-  resourceType: text("resource_type").$type<typeof ShareResource.Type>().default("text").notNull(),
+  resourceType: text("resource_type", { enum: ShareResource.literals }).default("text").notNull(),
   maxBytes: byteCount("max_bytes").default(1073741824).notNull(),
   maxFiles: integer("max_files").default(10).notNull(),
   // Polymorphic: `resource_type` names the table, which is often an app's own. No foreign key.
@@ -32,7 +32,7 @@ export const shares = core.table("shares", {
   revision: text(),
   snapshot: text(),
   live: boolean().notNull().default(false),
-  audience: text().$type<typeof ShareAudience.Type>().notNull(),
+  audience: text({ enum: ShareAudience.literals }).notNull(),
   // Polymorphic with `audience`. Only a guest share sets it, and a disabled guest keeps its row. No foreign key.
   guestId: text("guest_id"),
   actions: text().$type<typeof ShareAction.Type>().array().notNull(),
@@ -46,7 +46,11 @@ export const shares = core.table("shares", {
   uses: integer().default(0).notNull(),
   expiresAt: epochMillis("expires_at").notNull(),
   revokedAt: epochMillis("revoked_at")
-}, (row) => [index("share_source").on(row.app, row.resourceName, row.resourceId)])
+}, (row) => [
+  index("share_source").on(row.app, row.resourceName, row.resourceId),
+  oneOf("shares_resource_type", row.resourceType, ShareResource.literals),
+  oneOf("shares_audience", row.audience, ShareAudience.literals)
+])
 
 /**
  * Viewer sessions tied to a specific share for subsequent access checks.

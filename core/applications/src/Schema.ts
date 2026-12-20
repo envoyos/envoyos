@@ -3,11 +3,17 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis } from "@envoyos/database/Columns"
+import { epochMillis, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, text, uuid } from "drizzle-orm/pg-core"
 import type { Release } from "./Release.ts"
+
+/** @internal */
+export const installationStatuses = ["provisioning", "active", "disabled", "removed", "failed"] as const
+
+/** @internal */
+export const historyOutcomes = ["allow", "deny", "limit", "approval"] as const
 
 /** @internal */
 export const installations = core.table("installations", {
@@ -21,14 +27,14 @@ export const installations = core.table("installations", {
   lockedName: text("locked_name"),
   credential: text(),
   revision: integer().notNull(),
-  status: text({ enum: ["provisioning", "active", "disabled", "removed", "failed"] }).notNull(),
+  status: text({ enum: installationStatuses }).notNull(),
   grants: jsonb().$type<ReadonlyArray<string>>().notNull(),
   // The host recovery agent's restore ticket. It names no row in this database, so no foreign key.
   restoring: uuid(),
   restoreReceipt: jsonb("restore_receipt"),
   restoreGeneration: integer("restore_generation").notNull().default(1),
   healthy: boolean().notNull().default(false)
-})
+}, (r) => [oneOf("installations_status", r.status, installationStatuses)])
 
 /** @internal */
 export const operations = core.table("installation_operations", {
@@ -54,13 +60,18 @@ export const history = core.table("installation_history", {
   installation: uuid().notNull().$type<InstallationId>(),
   at: epochMillis().notNull(),
   actor: text().notNull(),
+  // An open set of labels such as `plan`, `access` or `restore.freeze`.
   action: text().notNull(),
   target: text().notNull(),
   reason: text().notNull(),
-  outcome: text().notNull(),
+  outcome: text({ enum: historyOutcomes }).notNull(),
   requestId: text("request_id").notNull(),
   previousRevision: integer("previous_revision").notNull(),
   revision: integer().notNull(),
   digest: text().notNull(),
   grants: jsonb().$type<ReadonlyArray<string>>().notNull()
-}, (r) => [index("installation_history_lookup").on(r.installation, r.at), index("installation_history_at").on(r.at)])
+}, (r) => [
+  index("installation_history_lookup").on(r.installation, r.at),
+  index("installation_history_at").on(r.at),
+  oneOf("installation_history_outcome", r.outcome, historyOutcomes)
+])

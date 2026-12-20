@@ -55,7 +55,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
             id: DeviceId.make(id),
             owner,
             label: id,
-            kind: "worker",
+            kind: "worker" as const,
             app: "alpha",
             actions: [],
             nextPoll: 0,
@@ -66,7 +66,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
             owner,
             label: row.id,
             app: "alpha",
-            role: "reader",
+            role: "reader" as const,
             redeemUntil: 100,
             expires: 200
           })))

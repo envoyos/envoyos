@@ -41,7 +41,9 @@ export const archive = Schema.Struct({
 export const observe = Effect.fnUntraced(function*(input: typeof checks.$inferInsert) {
   const db = yield* Database
 
-  const records = input.healthy && input.kind === "drill" ? [input, { ...input, kind: "last-success" }] : [input]
+  const records = input.healthy && input.kind === "drill"
+    ? [input, { ...input, kind: "last-success" as const }]
+    : [input]
 
   yield* db.transaction(Effect.fnUntraced(function*(tx) {
     for (const row of records) {

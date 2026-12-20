@@ -13,7 +13,7 @@ import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, gt, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { timingSafeEqual } from "node:crypto"
-import { history, installations, operations } from "./Schema.ts"
+import { history, type historyOutcomes, installations, operations } from "./Schema.ts"
 
 /** @internal */
 export type Installation = typeof installations.$inferSelect
@@ -164,7 +164,7 @@ export const record = Effect.fnUntraced(
     action: string,
     previousRevision: number,
     reason = action,
-    outcome = "allow"
+    outcome: (typeof historyOutcomes)[number] = "allow"
   ) {
     const [evidence] = yield* call.tx.insert(history).values({
       installation: row.id,

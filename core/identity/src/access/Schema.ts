@@ -4,10 +4,28 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis } from "@envoyos/database/Columns"
+import { epochMillis, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import type { DeviceId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
+
+/**
+ * Kinds of delegated client. The pairing request schema in `@envoyos/protocol/IdentityDevices` accepts the same set.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const deviceKinds = ["terminal", "device", "service", "agent", "worker"] as const
+
+/**
+ * Roles an invitation grants. A `reader` only reads, and a `tester` gets an isolated workspace.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const invitationRoles = ["reader", "contributor", "tester"] as const
 
 /**
  * Pairing requests and device grants scoped by app, action and optional resource.
@@ -18,7 +36,7 @@ import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
  */
 export const devices = core.table("devices", {
   id: uuid().primaryKey().$type<DeviceId>(),
-  kind: text().notNull(),
+  kind: text({ enum: deviceKinds }).notNull(),
   label: text().notNull(),
   app: text().notNull(),
   actions: text().array().notNull(),
@@ -35,7 +53,7 @@ export const devices = core.table("devices", {
   expires: epochMillis(),
   lastUse: epochMillis("last_use"),
   revoked: boolean().default(false).notNull()
-}, (row) => [index("devices_pair_until").on(row.pairUntil)])
+}, (row) => [index("devices_pair_until").on(row.pairUntil), oneOf("devices_kind", row.kind, deviceKinds)])
 
 /**
  * Guest identities that the owner can disable across invitations.
@@ -62,7 +80,7 @@ export const invitations = core.table("invitations", {
   owner: text().notNull(),
   label: text().notNull(),
   app: text().notNull(),
-  role: text().notNull(),
+  role: text({ enum: invitationRoles }).notNull(),
   workspace: text().notNull().default("demo"),
   actions: text().array().notNull().default([]),
   revision: integer().notNull().default(1),
@@ -73,7 +91,10 @@ export const invitations = core.table("invitations", {
   expires: epochMillis().notNull(),
   confirmed: boolean().default(false).notNull(),
   revoked: boolean().default(false).notNull()
-}, (row) => [index("invitations_recipient").on(row.guestId, row.app)])
+}, (row) => [
+  index("invitations_recipient").on(row.guestId, row.app),
+  oneOf("invitations_role", row.role, invitationRoles)
+])
 
 /**
  * Only owner-confirmed installed workspaces have authority. Keep the invitation ID for audit.

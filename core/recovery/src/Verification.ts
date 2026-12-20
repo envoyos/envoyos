@@ -64,7 +64,7 @@ export const evidence = Effect.fnUntraced(function*(input: typeof drill.Type) {
   }
 
   return {
-    kind: "drill",
+    kind: "drill" as const,
     at: input.finished,
     point: input.id,
     healthy: input.healthy,

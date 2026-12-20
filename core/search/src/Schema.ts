@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis } from "@envoyos/database/Columns"
+import { epochMillis, oneOf } from "@envoyos/database/Columns"
 import { sql } from "drizzle-orm"
 import {
   bigint,
@@ -28,6 +28,7 @@ import {
 export const searchSchema = pgSchema("search")
 const key = () => ({
   app: text().notNull(),
+  // Open: each app names its own resource kinds.
   kind: text().notNull(),
   id: text().notNull()
 })
@@ -100,6 +101,15 @@ export const state = searchSchema.table("state", {
 })
 
 /**
+ * Progress of one model's rebuild.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const rebuildPhases = ["running", "failed", "complete"] as const
+
+/**
  * Per-model checkpoints with a provider registry digest for safe resumption.
  *
  * @stability unstable
@@ -111,8 +121,8 @@ export const rebuilds = searchSchema.table("rebuilds", {
   registry: text().notNull(),
   provider: integer().notNull(),
   cursor: text(),
-  phase: text({ enum: ["running", "failed", "complete"] }).notNull(),
+  phase: text({ enum: rebuildPhases }).notNull(),
   processed: integer().notNull(),
   failed: integer().notNull(),
   updatedAt: epochMillis("updated_at").notNull()
-})
+}, (r) => [oneOf("rebuilds_phase", r.phase, rebuildPhases)])

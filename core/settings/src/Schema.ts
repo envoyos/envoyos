@@ -4,8 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import { bigint, integer, jsonb, primaryKey, text, uuid } from "drizzle-orm/pg-core"
+
+import { scopes } from "./Definitions.ts"
 
 const identity = () => ({
   // The singleton owner row is never deleted, so no foreign key.
@@ -35,9 +38,12 @@ export const revisions = core.table("setting_revisions", {
  */
 export const overrides = core.table("setting_overrides", {
   ...identity(),
-  scope: text({ enum: ["owner", "application", "device"] }).notNull(),
+  scope: text({ enum: scopes.literals }).notNull(),
   target: text().notNull(),
   version: integer().notNull(),
   revision: bigint({ mode: "number" }).notNull(),
   value: jsonb().notNull()
-}, (row) => [primaryKey({ columns: [row.owner, row.key, row.scope, row.target] })])
+}, (row) => [
+  primaryKey({ columns: [row.owner, row.key, row.scope, row.target] }),
+  oneOf("setting_overrides_scope", row.scope, scopes.literals)
+])

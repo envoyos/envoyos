@@ -7,7 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { RunId } from "@envoyos/sdk/Identifiers"
-import { and, desc, eq, isNull } from "drizzle-orm"
+import { and, desc, eq, isNull, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { authorize } from "./Authority.ts"
@@ -35,6 +35,7 @@ const action = (row: Run) =>
       row.principal,
       row.environment,
       row.binding,
+      row.credential,
       row.bindingRevision,
       row.target,
       row.grant,
@@ -97,7 +98,8 @@ export const list = Effect.fnUntraced(function*(actor: string, id?: string) {
     app: runs.app,
     job: runs.job,
     target: runs.target,
-    binding: runs.binding,
+    // A run names either a slot binding or an application credential, so callers see one selection.
+    binding: sql<string | null>`coalesce(${runs.binding}, ${runs.credential})`,
     digest: approvals.digest,
     expires: approvals.expires,
     decision: approvals.decision

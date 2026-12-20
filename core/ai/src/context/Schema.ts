@@ -19,6 +19,7 @@ export const knowledge = pgSchema("knowledge")
 
 const scope = () => ({
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   environment: text().notNull(),
   app: text().notNull(),

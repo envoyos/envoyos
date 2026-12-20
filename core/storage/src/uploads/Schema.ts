@@ -30,6 +30,8 @@ const descriptors = () => ({
   previousId: uuid("previous_id").$type<ObjectId>(),
   sourceId: uuid("source_id").$type<ObjectId>(),
   variant: text(),
+  // No foreign key: the ID is derived from the installation and resource kind. A `collections` row exists only
+  // when the app configures limits for it.
   collectionId: uuid("collection_id")
 })
 
@@ -105,9 +107,12 @@ export const uploads = storage.table("uploads", {
   id: uuid().primaryKey(),
   ...scope(),
   ...content(),
+  // No foreign keys on the descriptors: publication checks the previous version and the source.
   ...descriptors(),
+  // No foreign key: the ID is allocated before publication creates the object.
   objectId: uuid("object_id").notNull().unique().$type<ObjectId>(),
   principal: text().notNull(),
+  // No foreign key: the drop share belongs to sharing, which storage does not depend on.
   dropId: uuid("drop_id"),
   keyDigest: text("key_digest").notNull(),
   requestDigest: text("request_digest").notNull(),
@@ -181,7 +186,7 @@ export const collections = storage.table("collections", {
 export const processingJobs = storage.table("processing_jobs", {
   ...scope(),
   id: uuid().defaultRandom().primaryKey(),
-  objectId: uuid("object_id").notNull().$type<ObjectId>(),
+  objectId: uuid("object_id").notNull().$type<ObjectId>().references(() => objects.id, { onDelete: "cascade" }),
   version: integer().notNull(),
   kind: text().notNull(),
   implementation: text().notNull(),

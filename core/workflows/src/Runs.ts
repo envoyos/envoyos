@@ -49,17 +49,19 @@ const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission,
   const key = sha256Base64Url(namespace + request.key)
   const hash = sha256Base64Url(JSON.stringify([input, priority, parent]))
   const grant = request.guest ? yield* guestGrant(tx, app, principal) : null
-  const binding = report(input) ? input.bindingId ?? null : null
+  const selected = report(input) ? input.bindingId ?? null : null
+  const access = selected ? yield* bindingRevision(tx, app, principal, selected) : null
   const target = report(input) ? input.resourceId : image(input) ? input.objectId : null
   const scope = {
     app,
     job,
     principal,
     grant,
-    binding,
+    binding: access?.source === "binding" ? selected : null,
+    credential: access?.source === "credential" ? selected : null,
     target,
     environment: grant ? "demo" : "private",
-    bindingRevision: binding ? yield* bindingRevision(tx, app, principal, binding) : null
+    bindingRevision: access?.revision ?? null
   }
   yield* authorize(tx, scope)
 

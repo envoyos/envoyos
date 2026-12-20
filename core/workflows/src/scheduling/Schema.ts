@@ -8,7 +8,7 @@ import { epochMillis } from "@envoyos/database/Columns"
 import type { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
-import { workflowSchema } from "../Schema.ts"
+import { runs, workflowSchema } from "../Schema.ts"
 import type { Rule } from "./Recurrence.ts"
 
 /**
@@ -63,7 +63,7 @@ export const occurrences = workflowSchema.table("occurrences", {
   revision: integer().notNull(),
   scheduledAt: epochMillis("scheduled_at"),
   submittedAt: epochMillis("submitted_at").notNull(),
-  run: uuid().notNull().$type<RunId>()
+  run: uuid().notNull().$type<RunId>().references(() => runs.id, { onDelete: "cascade" })
 }, (row) => [
   primaryKey({ columns: [row.schedule, row.key] }),
   uniqueIndex("occurrence_instant").on(row.schedule, row.revision, row.scheduledAt),
@@ -77,5 +77,6 @@ export const occurrences = workflowSchema.table("occurrences", {
  * @since 0.0.1
  */
 export const scheduleChanges = workflowSchema.table("schedule_changes", {
+  // No foreign key: a trigger records a deleted installation here so reconciliation removes its schedules.
   app: uuid().primaryKey().$type<InstallationId>()
 })

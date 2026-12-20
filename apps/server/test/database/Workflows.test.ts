@@ -376,6 +376,50 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       assert.containsSubset(yield* get(run.id), { status: "queued", generation: 2, failure: null })
     }).pipe(Effect.provide(runtime))
   }))
+  it.effect("clears a deleted binding from its runs and refuses to dispatch them", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      const db = yield* enrollment
+      const credential = randomUUID()
+
+      yield* db.insert(vault).values({
+        id: credential,
+        owner: account,
+        service: "github",
+        purpose: "integration",
+        version: "1",
+        ciphertext: "opaque"
+      })
+      const [connection] = yield* db.insert(connections).values({
+        owner: account,
+        provider: "github",
+        origin: "https://api.github.com",
+        subject: "octocat",
+        label: "GitHub",
+        credential,
+        scopes: []
+      }).returning()
+      const [slot] = yield* db.insert(bindings).values({
+        owner: account,
+        app: "alpha",
+        slot: "report",
+        environment: "production",
+        connection: connection.id,
+        connectionRevision: 1,
+        kind: "repository",
+        target: "envoyos/envoyos"
+      }).returning()
+      const run = yield* submit(report())
+      yield* db.update(runs).set({ binding: slot.id, bindingRevision: slot.revision }).where(eq(runs.id, run.id))
+
+      yield* db.delete(bindings).where(eq(bindings.id, slot.id))
+
+      assert.isNull((yield* get(run.id)).binding)
+      yield* reserve(apps)
+      assert.isUndefined(yield* begin(run.id, 1, "primary", apps))
+      assert.strictEqual((yield* get(run.id)).failure, "AuthorizationChanged")
+    }).pipe(Effect.provide(runtime))
+  }))
   it.effect("blocks automatic replay until the owner resolves an uncertain external outcome", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

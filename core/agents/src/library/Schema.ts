@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import { vault } from "@envoyos/identity/Schema"
 import type { instruction, memory } from "@envoyos/protocol/Library"
 import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -19,6 +20,7 @@ export const library = pgSchema("library")
 
 const scope = () => ({
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   environment: text().notNull(),
   revision: integer().notNull(),
@@ -50,7 +52,8 @@ export const instructions = library.table("instructions", {
 export const memories = library.table("memories", {
   ...scope(),
   app: text().notNull(),
-  reference: uuid().notNull(),
+  // Memory removal deletes this row before the vault row.
+  reference: uuid().notNull().references(() => vault.id),
   confirmed: boolean().notNull(),
   expires: epochMillis(),
   metadata: jsonb().$type<Omit<typeof memory.Type, "content" | "revision" | "id">>().notNull()

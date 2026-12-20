@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, generatedId, microdollars } from "@envoyos/database/Columns"
+import { vault } from "@envoyos/identity/Schema"
 import type * as AI from "@envoyos/protocol/AI"
 import type { environment } from "@envoyos/protocol/Integrations"
 import { getTableColumns } from "drizzle-orm"
@@ -20,6 +21,7 @@ import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } fro
 export const ai = pgSchema("ai")
 
 const scope = () => ({
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   environment: text().$type<typeof environment.Type>().notNull()
 })
@@ -69,6 +71,7 @@ export const requests = ai.table("requests", {
   key: text().notNull(),
   attempt: integer().notNull(),
   trace: text().notNull(),
+  // No foreign keys: usage history outlives the agent, run and workflow that caused it.
   agent: text(),
   run: text(),
   workflow: text(),
@@ -117,6 +120,7 @@ export const requestRecord = requestColumns
  */
 export const connections = ai.table("connections", {
   ...scope(),
-  id: uuid().primaryKey(),
+  // A label has no meaning without the vault credential it names.
+  id: uuid().primaryKey().references(() => vault.id, { onDelete: "cascade" }),
   name: text().notNull()
 }, (table) => [uniqueIndex("connection_name").on(table.owner, table.environment, table.name)])

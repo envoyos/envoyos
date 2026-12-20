@@ -51,7 +51,8 @@ export const guestGrant = Effect.fnUntraced(function*(tx: Transaction, app: stri
 })
 
 /**
- * Checks the selected app credential and returns its revision without loading secret material.
+ * Checks the selected app credential without loading secret material. Returns its revision and whether the ID named a
+ * slot binding or a vault credential chosen through the application setting.
  *
  * @stability unstable
  * @category operations
@@ -72,7 +73,7 @@ export const bindingRevision = Effect.fnUntraced(
         Effect.catchTag("IntegrationError", () => Effect.fail(new JobError({ reason: "Denied" })))
       )
 
-      return slot.revision
+      return { revision: slot.revision, source: "binding" as const }
     }
 
     const [ref] = yield* tx.select({ value: overrides.value, revision: revisions.revision }).from(overrides)
@@ -100,11 +101,14 @@ export const bindingRevision = Effect.fnUntraced(
 
     if (!credential) return yield* new JobError({ reason: "Denied" })
 
-    return ref.revision
+    return { revision: ref.revision, source: "credential" as const }
   }
 )
 
-type Scope = Pick<Run, "app" | "job" | "principal" | "grant" | "binding" | "bindingRevision" | "target" | "environment">
+type Scope = Pick<
+  Run,
+  "app" | "job" | "principal" | "grant" | "binding" | "credential" | "bindingRevision" | "target" | "environment"
+>
 
 /**
  * Rechecks the original submitter, environment, binding and resource inside the transaction.
@@ -130,7 +134,11 @@ export const authorize = Effect.fnUntraced(function*(tx: Transaction, run: Scope
     .where(and(eq(owner.id, run.principal), isNull(owner.bootstrap))).for("share")
 
   if (!actor) return yield* new JobError({ reason: "Denied" })
-  if (run.binding && (yield* bindingRevision(tx, run.app, run.principal, run.binding)) !== run.bindingRevision) {
+
+  const selected = run.binding ?? run.credential
+  // A deleted binding or credential clears its column, but the pinned revision still records that the run needs it.
+  if (!selected && run.bindingRevision !== null) return yield* new JobError({ reason: "Denied" })
+  if (selected && (yield* bindingRevision(tx, run.app, run.principal, selected)).revision !== run.bindingRevision) {
     return yield* new JobError({ reason: "Denied" })
   }
 

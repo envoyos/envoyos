@@ -6,10 +6,24 @@
  */
 import { epochMillis, microdollars } from "@envoyos/database/Columns"
 import { outbox } from "@envoyos/events/Schema"
+import { vault } from "@envoyos/identity/Schema"
+import { executions } from "@envoyos/integrations/Schema"
 import type { definition, grant, status } from "@envoyos/protocol/Agents"
 import type { environment } from "@envoyos/protocol/Integrations"
 import type { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
-import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
+import {
+  type AnyPgColumn,
+  boolean,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  text,
+  unique,
+  uuid
+} from "drizzle-orm/pg-core"
 
 /**
  * Storage shared by the agent runtime and its instruction library.
@@ -28,6 +42,7 @@ export const agents = pgSchema("agents")
  * @since 0.0.1
  */
 export const controls = agents.table("controls", {
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().primaryKey(),
   pausedApps: text("paused_apps").array().notNull().default([]),
   paused: boolean().notNull().default(false),
@@ -43,6 +58,7 @@ export const controls = agents.table("controls", {
  */
 export const definitions = agents.table("definitions", {
   id: uuid().notNull().$type<AgentId>(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
@@ -52,6 +68,7 @@ export const definitions = agents.table("definitions", {
   created: epochMillis().notNull(),
   next: epochMillis(),
   eventAfter: epochMillis(),
+  // No foreign key: a cursor into the outbox, which retention prunes independently.
   lastEvent: uuid()
 }, (table) => [
   primaryKey({ columns: [table.id, table.revision] }),
@@ -73,6 +90,7 @@ export const pendingEvents = agents.table("pending_events", {
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" })
 }, (table) => [
   primaryKey({ columns: [table.agent, table.revision, table.occurred, table.event] }),
+  foreignKey({ columns: [table.agent, table.revision], foreignColumns: [definitions.id, definitions.revision] }),
   index("agent_pending_event").on(table.event)
 ])
 
@@ -86,6 +104,7 @@ export const pendingEvents = agents.table("pending_events", {
 export const runs = agents.table("runs", {
   originatingSpan: text("originating_span"),
   id: uuid().primaryKey().$type<AgentRunId>(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
@@ -94,7 +113,7 @@ export const runs = agents.table("runs", {
   grants: jsonb().$type<ReadonlyArray<typeof grant.Type>>().notNull(),
   pins: jsonb().$type<Record<string, number>>().notNull(),
   epoch: integer().notNull(),
-  parent: uuid().$type<AgentRunId>(),
+  parent: uuid().$type<AgentRunId>().references((): AnyPgColumn => runs.id, { onDelete: "set null" }),
   position: integer().notNull().default(0),
   key: text().notNull(),
   digest: text().notNull(),
@@ -104,8 +123,10 @@ export const runs = agents.table("runs", {
   calls: integer().notNull().default(0),
   cost: microdollars().notNull().default(0),
   budget: microdollars().notNull(),
-  state: uuid(),
-  receipt: uuid(),
+  // Triggers.expire clears the reference before it deletes the vault row.
+  state: uuid().references(() => vault.id),
+  // The integration execution the run waits on or failed with.
+  receipt: uuid().references(() => executions.id, { onDelete: "set null" }),
   reason: text(),
   due: epochMillis().notNull(),
   created: epochMillis().notNull(),
@@ -114,6 +135,8 @@ export const runs = agents.table("runs", {
   expires: epochMillis().notNull()
 }, (table) => [
   unique().on(table.owner, table.environment, table.app, table.key),
+  // Definitions are immutable revisions that are never deleted.
+  foreignKey({ columns: [table.agent, table.revision], foreignColumns: [definitions.id, definitions.revision] }),
   index("agent_queue").on(table.status, table.due),
   index("agent_children").on(table.parent),
   index("agent_history").on(table.owner, table.created),
@@ -132,6 +155,7 @@ export const steps = agents.table("steps", {
   generation: integer().notNull(),
   kind: text().notNull(),
   operation: text(),
+  // No foreign key: a model step names an AI request and a tool step names an integration execution.
   reference: uuid(),
   created: epochMillis().notNull()
 }, (table) => [primaryKey({ columns: [table.run, table.generation] })])

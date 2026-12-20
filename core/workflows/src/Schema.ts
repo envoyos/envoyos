@@ -4,11 +4,27 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installations } from "@envoyos/applications/Schema"
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import { invitations } from "@envoyos/identity/access/Schema"
+import { vault } from "@envoyos/identity/Schema"
+import { bindings } from "@envoyos/integrations/Schema"
 import type { saveFlow } from "@envoyos/protocol/Integrations"
 import type { runStatus } from "@envoyos/protocol/Workflows"
 import type { BindingId, RunId } from "@envoyos/sdk/Identifiers"
-import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
+import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  text,
+  unique,
+  uuid
+} from "drizzle-orm/pg-core"
 
 /**
  * PostgreSQL namespace for operator-visible execution state.
@@ -37,14 +53,19 @@ export const runs = workflowSchema.table("runs", {
   version: integer().notNull().default(1),
   principal: text().notNull(),
   environment: text().notNull().default("private"),
-  grant: uuid(),
-  binding: uuid().$type<BindingId>(),
+  // Invitations are revoked, never deleted. Clearing the grant would turn a guest run into an owner run.
+  grant: uuid().references(() => invitations.id),
+  // A cleared binding or credential fails authorization, because `bindingRevision` stays pinned.
+  binding: uuid().$type<BindingId>().references(() => bindings.id, { onDelete: "set null" }),
+  // The application credential setting lets a report's `bindingId` name a vault credential in place of a slot binding.
+  credential: uuid().$type<BindingId>().references(() => vault.id, { onDelete: "set null" }),
   bindingRevision: bigint({ mode: "number" }),
+  // No foreign key: a report names an app-owned resource and an image job names a storage object.
   target: uuid(),
   key: text().notNull(),
   digest: text().notNull(),
   input: jsonb().notNull(),
-  parent: uuid().$type<RunId>(),
+  parent: uuid().$type<RunId>().references((): AnyPgColumn => runs.id, { onDelete: "set null" }),
   status: text().$type<typeof runStatus.Type>().notNull(),
   priority: integer().notNull().default(2),
   generation: integer().notNull().default(1),
@@ -136,6 +157,7 @@ export const history = workflowSchema.table("history", {
  */
 export const reports = workflowSchema.table("reports", {
   run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).$type<RunId>().primaryKey(),
+  // No foreign key: the resource belongs to the app that submitted the report.
   resource: uuid().notNull(),
   published: epochMillis(),
   compensated: epochMillis()
@@ -148,7 +170,7 @@ export const reports = workflowSchema.table("reports", {
  * @since 0.0.1
  */
 export const policies = workflowSchema.table("worker_policies", {
-  app: uuid().primaryKey(),
+  app: uuid().primaryKey().references(() => installations.id, { onDelete: "cascade" }),
   state: text({ enum: ["active", "paused", "draining", "stopped"] }).notNull(),
   concurrency: integer().notNull(),
   capacity: integer().notNull(),
@@ -185,9 +207,10 @@ export const steps = workflowSchema.table("steps", {
  */
 export const toolFlows = workflowSchema.table("tool_flows", {
   id: uuid().primaryKey(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   name: text().notNull(),
-  credential: uuid().notNull(),
+  credential: uuid().notNull().references(() => vault.id),
   steps: jsonb().$type<ReadonlyArray<{ app: string; operation: string; account: string; target: string }>>().notNull(),
   trigger: jsonb().$type<typeof saveFlow.Type.trigger>().notNull(),
   onFailure: text().notNull(),
@@ -209,6 +232,7 @@ export const toolRuns = workflowSchema.table("tool_runs", {
   step: integer().notNull().default(0),
   status: text().notNull().default("ready"),
   reason: text(),
+  // No foreign key: PostgreSQL cannot reference array elements. Each entry is an integration execution.
   receipts: uuid().array().notNull().default([]),
   updated: epochMillis().notNull()
 }, (r) => [unique().on(r.flow, r.key), index("tool_runs_ready").on(r.status, r.updated)])

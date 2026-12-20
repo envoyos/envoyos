@@ -72,7 +72,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         return config.schema + "." + config.name
       }))
 
-      const { tables, granted, columns } = yield* Effect.gen(function*() {
+      const { tables, granted, columns, audit } = yield* Effect.gen(function*() {
         const sql = yield* PgClient.PgClient
 
         // The metadata journals are granted by the migration runner, which the first case checks.
@@ -90,7 +90,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
           FROM information_schema.column_privileges WHERE grantee = 'runtime'
         `
 
-        return { tables, granted, columns }
+        // Audit rows are append-only for the runtime, so this function is its only way to prune them.
+        const [audit] = yield* sql<{ allowed: boolean }>`
+          SELECT has_function_privilege('runtime', 'core.prune_audit(bigint, integer)', 'EXECUTE') AS allowed
+        `
+
+        return { tables, granted, columns, audit }
       }).pipe(Effect.provide(runtime))
 
       const actual = new Map<string, Set<string>>()
@@ -132,6 +137,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
       }
 
       assert.deepStrictEqual(problems, [])
+      assert.isTrue(audit?.allowed)
     }))
 
   it.effect("lets the runtime delete a finished run and its history only through the cascade", () =>
@@ -143,7 +149,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         const now = yield* Clock.currentTimeMillis
         const [run] = yield* db.insert(runs).values({
           app: "alpha",
-          principal: randomUUID(),
+          principal: OwnerId.make(randomUUID()),
           job: "demo.echo",
           status: "completed",
           key: randomUUID(),

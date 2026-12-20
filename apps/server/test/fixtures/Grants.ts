@@ -43,6 +43,7 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "core.passkeys": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.paused_schedules": ["SELECT", "INSERT", "DELETE"],
   "core.recovery_codes": ["SELECT", "INSERT", "DELETE"],
+  "core.retention_runs": ["SELECT", "INSERT", "UPDATE"],
   "core.security_limits": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.session_families": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.setting_overrides": ["SELECT", "INSERT", "UPDATE", "DELETE"],

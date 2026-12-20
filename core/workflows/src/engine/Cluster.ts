@@ -87,31 +87,40 @@ const pool = Layer.unwrap(Effect.gen(function*() {
   })
 ))
 
+/** @internal */
+export const assignmentRefresh = Config.schema(
+  Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 15000 })),
+  "ENGINE_REFRESH_MS"
+).pipe(Config.withDefault(5000))
+
 /**
- * Provides SQL-backed runner coordination and workflow persistence for assigned shards.
+ * Provides SQL-backed runner coordination and workflow persistence for assigned shards. Idle runners poll the engine
+ * database for persisted messages every `workerPollMs` and for shard assignments every `ENGINE_REFRESH_MS`. A
+ * dispatch to a live runner travels over the runner socket, so neither interval delays it.
  *
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
 export const cluster = (address: RunnerAddress.RunnerAddress, groups: ReadonlyArray<string>, workerPollMs: number) =>
-  ClusterWorkflowEngine.layer.pipe(
-    Layer.provideMerge(NodeClusterSocket.layer({
-      storage: "sql",
-      shardingConfig: {
-        runnerAddress: Option.some(address),
-        runnerListenAddress: Option.some(address),
-        availableShardGroups: ["default", "scheduler"],
-        assignedShardGroups: groups,
-        shardsPerGroup: 64,
-        shardLockRefreshInterval: "3 seconds",
-        shardLockExpiration: "15 seconds",
-        runnerHealthCheckInterval: "5 seconds",
-        entityMessagePollInterval: workerPollMs,
-        refreshAssignmentsInterval: "1 second",
-        entityTerminationTimeout: "4 seconds",
-        preemptiveShutdown: true
-      }
-    })),
-    Layer.provide(pool)
-  )
+  Layer.unwrap(Effect.map(assignmentRefresh, (refresh) =>
+    ClusterWorkflowEngine.layer.pipe(
+      Layer.provideMerge(NodeClusterSocket.layer({
+        storage: "sql",
+        shardingConfig: {
+          runnerAddress: Option.some(address),
+          runnerListenAddress: Option.some(address),
+          availableShardGroups: ["default", "scheduler"],
+          assignedShardGroups: groups,
+          shardsPerGroup: 64,
+          shardLockRefreshInterval: "3 seconds",
+          shardLockExpiration: "15 seconds",
+          runnerHealthCheckInterval: "5 seconds",
+          entityMessagePollInterval: workerPollMs,
+          refreshAssignmentsInterval: refresh,
+          entityTerminationTimeout: "4 seconds",
+          preemptiveShutdown: true
+        }
+      })),
+      Layer.provide(pool)
+    )))

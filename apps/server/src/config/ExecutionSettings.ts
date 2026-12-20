@@ -16,7 +16,7 @@ export const executionSettings = Config.all({
   schedulerIdleMaxMs: bounded("SCHEDULER_IDLE_MAX_MS", 5000, 3600000, 300000),
   schedulerFallbackMs: bounded("SCHEDULER_FALLBACK_MS", 500, 60000, 5000),
   schedulerNotifications: Config.Boolean("SCHEDULER_NOTIFICATIONS").pipe(Config.withDefault(true)),
-  workerPollMs: bounded("WORKER_POLL_MS", 100, 5000, 1000),
+  workerPollMs: bounded("WORKER_POLL_MS", 100, 5000, 5000),
   workerClaimHoldMs: bounded("WORKER_CLAIM_HOLD_MS", 30000, 600000, 240000),
   agentDispatchBatchSize: bounded("AGENT_DISPATCH_BATCH_SIZE", 1, 16, 2),
   integrationConcurrency: bounded("INTEGRATION_CONCURRENCY", 1, 8, 2),

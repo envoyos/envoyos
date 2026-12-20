@@ -10,7 +10,10 @@ One scheduler runs every durable job as a task. Each task records when its next 
 | ----------------------- | -----------: | -----------: | -------------------------------------------------------------- |
 | `SCHEDULER_IDLE_MAX_MS` |       300000 | 5000–3600000 | Longest an idle task sleeps while LISTEN is connected          |
 | `SCHEDULER_FALLBACK_MS` |         5000 |    500–60000 | Longest an idle task sleeps while LISTEN is down or turned off |
-| `WORKER_POLL_MS`        |         1000 |     100–5000 | Cluster message polling                                        |
+| `WORKER_POLL_MS`        |         5000 |     100–5000 | Cluster message polling                                        |
+| `ENGINE_REFRESH_MS`     |         5000 |   1000–15000 | Cluster shard assignment polling                               |
+
+Both cluster intervals only bound idle engine database load. A dispatch to a live runner goes over the runner socket and starts within milliseconds. After a runner dies, its shards move to another runner once their 15-second lock expires and the next assignment poll runs, so `ENGINE_REFRESH_MS` adds to the failover pause.
 
 Work written without a wake trigger waits up to `SCHEDULER_IDLE_MAX_MS`. Unpausing an automation rule or an event subscriber is one such case.
 

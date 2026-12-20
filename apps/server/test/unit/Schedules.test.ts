@@ -24,7 +24,7 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
 
     assert.strictEqual(execution.schedulerIdleMaxMs, 60000)
     assert.strictEqual(execution.schedulerFallbackMs, 5000)
-    assert.strictEqual(execution.workerPollMs, 1000)
+    assert.strictEqual(execution.workerPollMs, 5000)
     assert.strictEqual(execution.workerClaimHoldMs, 240000)
     assert.strictEqual(execution.webhookConcurrency, 1)
     assert.strictEqual(yield* searchBatchSize.parse(settings), 25)

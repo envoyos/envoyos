@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { byteCount, epochMillis } from "@envoyos/database/Columns"
+import { byteCount, epochMillis, oneOf } from "@envoyos/database/Columns"
 import type { ObjectId } from "@envoyos/sdk/Identifiers"
+import { Job } from "@envoyos/sdk/Processing"
 import { sql } from "drizzle-orm"
 import { boolean, foreignKey, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -17,6 +18,24 @@ import { boolean, foreignKey, index, integer, pgSchema, primaryKey, text, unique
  * @since 0.0.1
  */
 export const storage = pgSchema("storage")
+
+/**
+ * The lifecycle of an upload reservation. Only `pending` and `completed` hold the idempotency key.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const uploadStates = ["pending", "completed", "failed", "expired", "aborted"] as const
+
+/**
+ * The lifecycle of a processing job. `retry` waits for the next attempt, `rejected` is final.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const processingStates = ["running", "completed", "retry", "rejected"] as const
 
 const scope = () => ({ app: text().notNull(), owner: text().notNull() })
 const content = () => ({
@@ -126,7 +145,7 @@ export const uploads = storage.table("uploads", {
   partSize: integer("part_size").notNull(),
   createdAt: epochMillis("created_at").notNull(),
   expiresAt: epochMillis("expires_at").notNull(),
-  state: text({ enum: ["pending", "completed", "failed", "expired", "aborted"] }).notNull(),
+  state: text({ enum: uploadStates }).notNull(),
   cleanedAt: epochMillis("cleaned_at")
 }, (r) => [
   // A terminal failure releases the key, so a client can retry with it.
@@ -136,7 +155,8 @@ export const uploads = storage.table("uploads", {
   index("upload_expiry").on(r.state, r.expiresAt),
   index("upload_drop").on(r.dropId, r.state),
   uniqueIndex("upload_location").on(r.location, r.key),
-  index("upload_candidate").on(r.candidateKey)
+  index("upload_candidate").on(r.candidateKey),
+  oneOf("uploads_state", r.state, uploadStates)
 ])
 
 /**
@@ -190,12 +210,17 @@ export const processingJobs = storage.table("processing_jobs", {
   id: uuid().defaultRandom().primaryKey(),
   objectId: uuid("object_id").notNull().$type<ObjectId>().references(() => objects.id, { onDelete: "cascade" }),
   version: integer().notNull(),
-  kind: text().notNull(),
+  kind: text({ enum: Job.fields.kind.literals }).notNull(),
+  // Open set: the adapter name that served the job.
   implementation: text().notNull(),
   units: byteCount().notNull(),
   consent: boolean().notNull(),
   attempts: integer().notNull().default(1),
-  state: text({ enum: ["running", "completed", "retry", "rejected"] }).notNull(),
+  state: text({ enum: processingStates }).notNull(),
   output: text(),
   updatedAt: epochMillis("updated_at").notNull()
-}, (row) => [uniqueIndex("processing_input").on(row.objectId, row.kind, row.implementation)])
+}, (row) => [
+  uniqueIndex("processing_input").on(row.objectId, row.kind, row.implementation),
+  oneOf("processing_jobs_kind", row.kind, Job.fields.kind.literals),
+  oneOf("processing_jobs_state", row.state, processingStates)
+])

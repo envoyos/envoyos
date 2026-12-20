@@ -111,7 +111,7 @@ export const reserve = Effect.fn("AI.reserve")(
         provider: profile.provider,
         model: profile.model,
         mode,
-        state: "running",
+        state: "running" as const,
         pricing: profile.pricing?.revision,
         started,
         ...price

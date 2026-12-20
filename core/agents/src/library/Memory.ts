@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto"
 
 import { memories } from "./Schema.ts"
 
-const ownerScope = (actor: Principal, environment: string) =>
+const ownerScope = (actor: Principal, environment: typeof memories.$inferSelect.environment) =>
   and(eq(memories.owner, actor.owner), eq(memories.environment, environment))
 
 const alive = (now: number) => or(isNull(memories.expires), gt(memories.expires, now))

@@ -11,7 +11,7 @@ import { executions } from "@envoyos/integrations/Schema"
 import { and, eq, gt, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { type Run, runs, steps } from "../Schema.ts"
+import { type Run, runs, type stepKinds, steps } from "../Schema.ts"
 import { type Checkpoint, encode, policy, progress, read } from "../State.ts"
 
 /**
@@ -125,7 +125,12 @@ interface Transition {
  * @category operations
  * @since 0.0.1
  */
-export const commit = Effect.fnUntraced(function*(principal: Principal, row: Run, kind: string, result: Transition) {
+export const commit = Effect.fnUntraced(function*(
+  principal: Principal,
+  row: Run,
+  kind: typeof stepKinds[number],
+  result: Transition
+) {
   const db = yield* Database
   const credentials = yield* Credentials
 

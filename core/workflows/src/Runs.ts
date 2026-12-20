@@ -60,7 +60,7 @@ const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission,
     binding: access?.source === "binding" ? selected : null,
     credential: access?.source === "credential" ? selected : null,
     target,
-    environment: grant ? "demo" : "private",
+    environment: grant ? "demo" as const : "private" as const,
     bindingRevision: access?.revision ?? null
   }
   yield* authorize(tx, scope)

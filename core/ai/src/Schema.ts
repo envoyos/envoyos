@@ -4,10 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis, generatedId, microdollars } from "@envoyos/database/Columns"
+import { epochMillis, generatedId, microdollars, oneOf } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
-import type * as AI from "@envoyos/protocol/AI"
-import type { environment } from "@envoyos/protocol/Integrations"
+import * as AI from "@envoyos/protocol/AI"
+import { environment } from "@envoyos/protocol/Integrations"
 import { getTableColumns } from "drizzle-orm"
 import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -19,6 +19,15 @@ import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } fro
  * @since 0.0.1
  */
 export const ai = pgSchema("ai")
+
+/**
+ * The settlement of one outbound request. `unresolved` keeps the full reservation until the owner reviews it.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const requestStates = ["running", "completed", "failed", "cancelled", "unresolved", "reconciled"] as const
 
 const scope = () => ({
   // No foreign key: the singleton owner row is never deleted.
@@ -41,7 +50,10 @@ export const profiles = ai.table("profiles", {
   current: boolean().notNull(),
   config: jsonb().$type<typeof AI.profile.Type>().notNull(),
   created: epochMillis().notNull()
-}, (table) => [uniqueIndex("model_revision").on(table.owner, table.environment, table.name, table.revision)])
+}, (table) => [
+  uniqueIndex("model_revision").on(table.owner, table.environment, table.name, table.revision),
+  oneOf("profiles_environment", table.environment, environment.literals)
+])
 
 /**
  * Budget periods use UTC. Scope keys distinguish overlapping owner, app, agent and provider ceilings.
@@ -55,7 +67,10 @@ export const limits = ai.table("limits", {
   id: generatedId(),
   key: text().notNull(),
   config: jsonb().$type<typeof AI.budget.Type>().notNull()
-}, (table) => [uniqueIndex("budget_scope").on(table.owner, table.environment, table.key)])
+}, (table) => [
+  uniqueIndex("budget_scope").on(table.owner, table.environment, table.key),
+  oneOf("limits_environment", table.environment, environment.literals)
+])
 
 /**
  * Each outbound attempt owns a reservation. Settlement updates that same row under a lock.
@@ -76,12 +91,13 @@ export const requests = ai.table("requests", {
   run: text(),
   workflow: text(),
   profile: text().notNull(),
+  // Open set: the role is the name of the profile the caller asked for.
   role: text(),
   revision: integer().notNull(),
   provider: text().$type<typeof AI.providers.Type>().notNull(),
   model: text().notNull(),
-  mode: text().notNull(),
-  state: text().notNull(),
+  mode: text({ enum: AI.mode.literals }).notNull(),
+  state: text({ enum: requestStates }).notNull(),
   reason: text(),
   pricing: integer(),
   reserved: microdollars().notNull(),
@@ -98,7 +114,11 @@ export const requests = ai.table("requests", {
 }, (table) => [
   uniqueIndex("invocation_attempt").on(table.owner, table.environment, table.app, table.key, table.attempt),
   index("usage_period").on(table.owner, table.environment, table.started),
-  index("requests_finished").on(table.finished)
+  index("requests_finished").on(table.finished),
+  oneOf("requests_environment", table.environment, environment.literals),
+  oneOf("requests_provider", table.provider, AI.providers.literals),
+  oneOf("requests_mode", table.mode, AI.mode.literals),
+  oneOf("requests_state", table.state, requestStates)
 ])
 
 const { owner: _owner, environment: _environment, ...requestColumns } = getTableColumns(requests)
@@ -124,4 +144,7 @@ export const connections = ai.table("connections", {
   // A label has no meaning without the vault credential it names.
   id: uuid().primaryKey().references(() => vault.id, { onDelete: "cascade" }),
   name: text().notNull()
-}, (table) => [uniqueIndex("connection_name").on(table.owner, table.environment, table.name)])
+}, (table) => [
+  uniqueIndex("connection_name").on(table.owner, table.environment, table.name),
+  oneOf("connections_environment", table.environment, environment.literals)
+])

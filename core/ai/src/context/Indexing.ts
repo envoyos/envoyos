@@ -21,7 +21,7 @@ import { indexes } from "./Schema.ts"
 
 type Profile = typeof index.Type
 
-const match = (actor: Principal, environment: string, app: string) =>
+const match = (actor: Principal, environment: typeof indexes.$inferSelect.environment, app: string) =>
   and(eq(indexes.owner, actor.owner), eq(indexes.environment, environment), eq(indexes.app, app))
 
 /**

@@ -106,7 +106,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
     // Every attempt behind these reasons settled at zero, so a later key cannot charge twice.
     if ((reason === "Limited" || reason === "Unavailable") && retries < maxRetries) {
       return {
-        kind: "retry",
+        kind: "retry" as const,
         meta: { status: "queued" as const },
         state: { ...state, retries: retries + 1 },
         delay: 30000 * 2 ** retries
@@ -130,7 +130,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
     if (!decisionValue.answer.trim()) return yield* reject("Invalid")
 
     return {
-      kind: "model",
+      kind: "model" as const,
       meta: { ...meta, status: "completed" as const },
       state: { ...next, answer: decisionValue.answer },
       reference: result.id
@@ -141,7 +141,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
   if (slot) {
     const ticket = yield* requestSetup(principal, row.app, { setup: slot })
     return {
-      kind: "model",
+      kind: "model" as const,
       meta: { ...meta, calls: row.calls + 1, status: "completed" as const },
       state: { ...next, answer: "Choose an account for " + slot + " in Console. " + ticket.url },
       reference: result.id
@@ -167,7 +167,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
   })
 
   return {
-    kind: "model",
+    kind: "model" as const,
     meta: { ...meta, status: "queued" as const, calls: row.calls + 1 },
     state: { ...next, pending },
     reference: result.id,

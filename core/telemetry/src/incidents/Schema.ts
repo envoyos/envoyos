@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis, generatedId } from "@envoyos/database/Columns"
-import type { incident } from "@envoyos/protocol/Telemetry"
+import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
+import { environment } from "@envoyos/protocol/Integrations"
+import { incident } from "@envoyos/protocol/Telemetry"
 import { index, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 type Incident = typeof incident.Type
@@ -28,7 +29,7 @@ export const telemetry = pgSchema("telemetry")
  */
 export const incidents = telemetry.table("incidents", {
   id: generatedId(),
-  environment: text().notNull(),
+  environment: text().$type<typeof environment.Type>().notNull(),
   fingerprint: text().notNull(),
   rule: text().notNull(),
   app: text(),
@@ -41,7 +42,9 @@ export const incidents = telemetry.table("incidents", {
 }, (row) => [
   uniqueIndex("incident_occurrence").on(row.environment, row.fingerprint, row.started),
   index("incident_recent").on(row.environment, row.started, row.id),
-  index("incidents_resolved").on(row.resolved)
+  index("incidents_resolved").on(row.resolved),
+  oneOf("incidents_environment", row.environment, environment.literals),
+  oneOf("incidents_severity", row.severity, incident.fields.severity.literals)
 ])
 
 /**

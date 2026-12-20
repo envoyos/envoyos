@@ -4,12 +4,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis, microdollars } from "@envoyos/database/Columns"
+import { epochMillis, microdollars, oneOf } from "@envoyos/database/Columns"
 import { outbox } from "@envoyos/events/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { executions } from "@envoyos/integrations/Schema"
-import type { definition, grant, status } from "@envoyos/protocol/Agents"
-import type { environment } from "@envoyos/protocol/Integrations"
+import { type definition, type grant, status } from "@envoyos/protocol/Agents"
+import { environment } from "@envoyos/protocol/Integrations"
 import type { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import {
   type AnyPgColumn,
@@ -33,6 +33,15 @@ import {
  * @since 0.0.1
  */
 export const agents = pgSchema("agents")
+
+/**
+ * What a checkpoint recorded: a model turn, a tool call, a wait for approval, a retry or a failure.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const stepKinds = ["model", "tool", "approval", "retry", "failure"] as const
 
 /**
  * Owner emergency switch. Epoch changes invalidate pending work permanently.
@@ -73,7 +82,8 @@ export const definitions = agents.table("definitions", {
 }, (table) => [
   primaryKey({ columns: [table.id, table.revision] }),
   index("agent_owner").on(table.owner, table.app, table.active),
-  index("agent_wake").on(table.next)
+  index("agent_wake").on(table.next),
+  oneOf("definitions_environment", table.environment, environment.literals)
 ])
 
 /**
@@ -143,7 +153,9 @@ export const runs = agents.table("runs", {
   index("agent_runs_state").on(table.state),
   index("agent_runs_receipt").on(table.receipt),
   index("agent_history").on(table.owner, table.created),
-  index("agent_retention").on(table.expires)
+  index("agent_retention").on(table.expires),
+  oneOf("runs_environment", table.environment, environment.literals),
+  oneOf("runs_status", table.status, status.literals)
 ])
 
 /**
@@ -156,12 +168,12 @@ export const runs = agents.table("runs", {
 export const steps = agents.table("steps", {
   run: uuid().notNull().$type<AgentRunId>().references(() => runs.id, { onDelete: "cascade" }),
   generation: integer().notNull(),
-  kind: text().notNull(),
+  kind: text({ enum: stepKinds }).notNull(),
   operation: text(),
   // No foreign key: a model step names an AI request and a tool step names an integration execution.
   reference: uuid(),
   created: epochMillis().notNull()
-}, (table) => [primaryKey({ columns: [table.run, table.generation] })])
+}, (table) => [primaryKey({ columns: [table.run, table.generation] }), oneOf("steps_kind", table.kind, stepKinds)])
 
 /**
  * A durable execution and its lease.

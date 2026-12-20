@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis } from "@envoyos/database/Columns"
+import { epochMillis, oneOf } from "@envoyos/database/Columns"
 import type { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
+import { TimerStatus } from "@envoyos/sdk/Jobs"
 import { boolean, index, integer, jsonb, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import { runs, workflowSchema } from "../Schema.ts"
@@ -34,7 +35,7 @@ export const schedules = workflowSchema.table(
     job: text().notNull(),
     input: jsonb().notNull(),
     rule: jsonb().$type<Rule>().notNull(),
-    misfire: text({ enum: ["skip", "catch_up_once", "catch_up_all"] }).notNull(),
+    misfire: text({ enum: TimerStatus.fields.misfire.literals }).notNull(),
     catchUpLimit: integer("catch_up_limit").notNull(),
     allowOverlap: boolean("allow_overlap").notNull(),
     nextAt: epochMillis("next_at"),
@@ -46,7 +47,8 @@ export const schedules = workflowSchema.table(
     row
   ) => [
     uniqueIndex("schedule_key").on(row.app, row.owner, row.declared, row.stableKey),
-    index("schedules_due").on(row.paused, row.deleted, row.nextAt)
+    index("schedules_due").on(row.paused, row.deleted, row.nextAt),
+    oneOf("schedules_misfire", row.misfire, TimerStatus.fields.misfire.literals)
   ]
 )
 

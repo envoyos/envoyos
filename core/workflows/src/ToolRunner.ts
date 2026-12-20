@@ -13,7 +13,7 @@ import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, gt, inArray, lte, notExists, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
-import { toolFlows as flows, toolRuns as runs } from "./Schema.ts"
+import { toolFlows as flows, toolRuns as runs, type toolRunStatuses } from "./Schema.ts"
 import { nextTime } from "./ToolFlows.ts"
 
 const enqueue = Effect.fnUntraced(function*(tx: Transaction, now: number) {
@@ -43,7 +43,7 @@ const enqueue = Effect.fnUntraced(function*(tx: Transaction, now: number) {
   }
 })
 
-const active = ["ready", "pending", "running"]
+const active: Array<typeof toolRunStatuses[number]> = ["ready", "pending", "running"]
 
 const advance = Effect.fnUntraced(
   function*(apps: ReadonlyArray<string>, flow: typeof flows.$inferSelect, run: typeof runs.$inferSelect) {

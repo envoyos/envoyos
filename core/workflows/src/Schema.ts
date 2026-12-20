@@ -5,12 +5,12 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
-import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { bindings } from "@envoyos/integrations/Schema"
-import type { saveFlow } from "@envoyos/protocol/Integrations"
-import type { runStatus } from "@envoyos/protocol/Workflows"
+import { saveFlow } from "@envoyos/protocol/Integrations"
+import { runStatus, workerPolicy } from "@envoyos/protocol/Workflows"
 import type { BindingId, RunId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
@@ -48,6 +48,60 @@ export const terminal: Array<typeof runStatus.Type> = ["completed", "failed", "c
 const finished = sql.raw(terminal.map((status) => `'${status}'`).join(", "))
 
 /**
+ * Where a run executes: the owner's private workspace or a guest's demo workspace.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const runEnvironments = ["private", "demo"] as const
+
+/**
+ * How an attempt ended: the run status it left behind, or a paired machine's reason for giving the lease back.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const attemptOutcomes = [...runStatus.literals, "expired", "mismatch", "unavailable"] as const
+
+/**
+ * The owner's answer to an approval request.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const approvalDecisions = ["approve", "reject"] as const
+
+/**
+ * How a journaled step may be replayed.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const stepModes = ["safe", "external", "deduplicated", "delay"] as const
+
+/**
+ * The lifecycle of a journaled step.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const stepStates = ["started", "completed", "delayed", "retryable", "uncertain", "cancelled", "refused"] as const
+
+/**
+ * The lifecycle of one tool flow run. `pending` and `running` mirror the integration execution of the current step.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const toolRunStatuses = ["ready", "pending", "running", "completed", "failed"] as const
+
+/**
  * Run state and the unique replay key per application, principal and job.
  *
  * @stability unstable
@@ -64,7 +118,7 @@ export const runs = workflowSchema.table("runs", {
   job: text().notNull(),
   version: integer().notNull().default(1),
   principal: text().notNull(),
-  environment: text().notNull().default("private"),
+  environment: text({ enum: runEnvironments }).notNull().default("private"),
   // Invitations are revoked, never deleted, so the column needs no index. Clearing the grant would turn a guest run
   // into an owner run.
   grant: uuid().references(() => invitations.id),
@@ -101,7 +155,9 @@ export const runs = workflowSchema.table("runs", {
   index("runs_binding").on(r.binding),
   index("runs_credential").on(r.credential),
   index("runs_active").on(r.app, r.status).where(sql`${r.status} NOT IN (${finished})`),
-  index("runs_finished").on(r.updated).where(sql`${r.status} IN (${finished})`)
+  index("runs_finished").on(r.updated).where(sql`${r.status} IN (${finished})`),
+  oneOf("runs_environment", r.environment, runEnvironments),
+  oneOf("runs_status", r.status, runStatus.literals)
 ])
 
 /**
@@ -126,12 +182,13 @@ export const attempts = workflowSchema.table("attempts", {
   machine: text().notNull(),
   started: epochMillis().notNull(),
   finished: epochMillis(),
-  outcome: text(),
+  outcome: text({ enum: attemptOutcomes }),
   lease: epochMillis()
 }, (r) => [
   primaryKey({ columns: [r.run, r.generation] }),
   index("attempts_open_lease").on(r.lease).where(sql`${r.finished} IS NULL`),
-  index("attempts_open_machine").on(r.machine).where(sql`${r.finished} IS NULL`)
+  index("attempts_open_machine").on(r.machine).where(sql`${r.finished} IS NULL`),
+  oneOf("attempts_outcome", r.outcome, attemptOutcomes)
 ])
 
 /**
@@ -149,9 +206,9 @@ export const approvals = workflowSchema.table("approvals", {
   digest: text().notNull(),
   approver: text().notNull(),
   expires: epochMillis().notNull(),
-  decision: text(),
+  decision: text({ enum: approvalDecisions }),
   decided: epochMillis()
-}, (r) => [unique().on(r.run, r.generation)])
+}, (r) => [unique().on(r.run, r.generation), oneOf("approvals_decision", r.decision, approvalDecisions)])
 
 /**
  * Ordered progress and compensation records for each run.
@@ -168,7 +225,7 @@ export const history = workflowSchema.table("history", {
   state: text().$type<typeof runStatus.Type>().notNull(),
   detail: text().notNull(),
   progress: integer().notNull()
-}, (r) => [primaryKey({ columns: [r.run, r.sequence] })])
+}, (r) => [primaryKey({ columns: [r.run, r.sequence] }), oneOf("history_state", r.state, runStatus.literals)])
 
 /**
  * Draft publication and withdrawal markers keyed by run.
@@ -193,13 +250,13 @@ export const reports = workflowSchema.table("reports", {
  */
 export const policies = workflowSchema.table("worker_policies", {
   app: uuid().primaryKey().references(() => installations.id, { onDelete: "cascade" }),
-  state: text({ enum: ["active", "paused", "draining", "stopped"] }).notNull(),
+  state: text({ enum: workerPolicy.state.literals }).notNull(),
   concurrency: integer().notNull(),
   capacity: integer().notNull(),
   startMinute: integer("start_minute").notNull(),
   endMinute: integer("end_minute").notNull(),
   revision: integer().notNull()
-})
+}, (r) => [oneOf("worker_policies_state", r.state, workerPolicy.state.literals)])
 
 /**
  * A run pins its installation, definition and restore generation. Keep only bounded results here.
@@ -210,16 +267,19 @@ export const policies = workflowSchema.table("worker_policies", {
 export const steps = workflowSchema.table("steps", {
   run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).$type<RunId>(),
   name: text().notNull(),
-  mode: text({ enum: ["safe", "external", "deduplicated", "delay"] }).notNull(),
+  mode: text({ enum: stepModes }).notNull(),
   digest: text().notNull(),
   generation: integer().notNull(),
   attempts: integer().notNull(),
-  state: text({ enum: ["started", "completed", "delayed", "retryable", "uncertain", "cancelled", "refused"] })
-    .notNull(),
+  state: text({ enum: stepStates }).notNull(),
   due: epochMillis(),
   updated: epochMillis().notNull(),
   result: jsonb()
-}, (s) => [primaryKey({ columns: [s.run, s.name] })])
+}, (s) => [
+  primaryKey({ columns: [s.run, s.name] }),
+  oneOf("steps_mode", s.mode, stepModes),
+  oneOf("steps_state", s.state, stepStates)
+])
 
 /**
  * The owner can withdraw background access without touching the app binding.
@@ -235,11 +295,14 @@ export const toolFlows = workflowSchema.table("tool_flows", {
   credential: uuid().notNull().references(() => vault.id),
   steps: jsonb().$type<ReadonlyArray<{ app: string; operation: string; account: string; target: string }>>().notNull(),
   trigger: jsonb().$type<typeof saveFlow.Type.trigger>().notNull(),
-  onFailure: text().notNull(),
+  onFailure: text({ enum: saveFlow.fields.onFailure.literals }).notNull(),
   enabled: boolean().notNull(),
   since: epochMillis().notNull(),
   nextAt: epochMillis()
-}, (r) => [index("tool_flows_credential").on(r.credential)])
+}, (r) => [
+  index("tool_flows_credential").on(r.credential),
+  oneOf("tool_flows_on_failure", r.onFailure, saveFlow.fields.onFailure.literals)
+])
 
 /**
  * One receipt per step. A unique trigger prevents duplicate delivery.
@@ -252,9 +315,13 @@ export const toolRuns = workflowSchema.table("tool_runs", {
   flow: uuid().notNull().references(() => toolFlows.id, { onDelete: "cascade" }),
   key: text().notNull(),
   step: integer().notNull().default(0),
-  status: text().notNull().default("ready"),
+  status: text({ enum: toolRunStatuses }).notNull().default("ready"),
   reason: text(),
   // No foreign key: PostgreSQL cannot reference array elements. Each entry is an integration execution.
   receipts: uuid().array().notNull().default([]),
   updated: epochMillis().notNull()
-}, (r) => [unique().on(r.flow, r.key), index("tool_runs_ready").on(r.status, r.updated)])
+}, (r) => [
+  unique().on(r.flow, r.key),
+  index("tool_runs_ready").on(r.status, r.updated),
+  oneOf("tool_runs_status", r.status, toolRunStatuses)
+])

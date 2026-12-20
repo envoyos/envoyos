@@ -15,7 +15,7 @@ import { Effect } from "effect"
 import * as Memory from "./Memory.ts"
 import { instructions } from "./Schema.ts"
 
-const scope = (actor: Principal, environment: string) =>
+const scope = (actor: Principal, environment: typeof instructions.$inferSelect.environment) =>
   and(eq(instructions.owner, actor.owner), eq(instructions.environment, environment))
 
 /**

@@ -294,7 +294,7 @@ export function Workspace(
                   (
                     <>
                       {result._tag === "Failure" && <RefreshFailed retry={refresh} />}
-                      {id && !selected && page !== "traces" && (
+                      {id && !selected && page !== "traces" && page !== "machines" && (
                         <div className="bg-panel px-[22px] py-2 text-xs text-fg-muted [&_a]:underline">
                           This item isn’t in the current results. <a href={href(page)}>Back to results</a>
                         </div>

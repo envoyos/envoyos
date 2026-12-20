@@ -58,12 +58,13 @@ export const destination = Effect.fnUntraced(function*(url: URL) {
 /** @internal */
 export const sendRoute = Effect.fn("OpenApi.send")(
   function*(operation: Operation, route: Route, credential: Credential, target: string, input: Schema.JsonObject) {
-    const denied = new ProviderError({ reason: "Denied" })
-    if (operation.host !== credential.origin || target !== credential.origin) return yield* denied
+    if (operation.host !== credential.origin || target !== credential.origin) {
+      return yield* new ProviderError({ reason: "Denied" })
+    }
     const req = operation.request(target, input)
     const url = URL.parse(req.path, credential.origin)
     if (!url || url.origin !== credential.origin || url.pathname !== req.path || url.search || url.hash) {
-      return yield* denied
+      return yield* new ProviderError({ reason: "Denied" })
     }
     for (const [key, value] of Object.entries(req.query ?? {})) url.searchParams.set(key, String(value))
     const { address, port, local } = yield* destination(url)

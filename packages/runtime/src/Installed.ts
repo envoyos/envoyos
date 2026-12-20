@@ -6,16 +6,23 @@
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Discovery } from "@envoyos/sdk/Capability"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { type BrowserSession, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
 import { Clock, Config, Context, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHash, randomBytes } from "node:crypto"
 
 import { issuerClient } from "./IssuerTransport.ts"
-import { IssuerUnavailable, readStream } from "./ServiceResponse.ts"
+import {
+  failureStatus,
+  IssuerUnavailable,
+  readFailure,
+  readStream,
+  type Refusal,
+  sessionFailure
+} from "./ServiceResponse.ts"
 
-export { IssuerUnavailable }
+export { IssuerUnavailable, type Refusal }
 
 type Decision = Extract<typeof Reply.Type, { _tag: "Check" }>
 
@@ -32,13 +39,16 @@ export class InstalledSession extends Context.Service<
     readonly stream?: (
       role: string,
       payload: Schema.Json
-    ) => Stream.Stream<Schema.Json, AccessDenied | IssuerUnavailable>
+    ) => Stream.Stream<Schema.Json, AccessDenied | IssuerUnavailable | Refusal>
     readonly invoke: (
       operation: string,
       resource: string,
       payload: Schema.Json
-    ) => Effect.Effect<Schema.Json, AccessDenied | IssuerUnavailable>
-    readonly check: (operation: string, resource: string) => Effect.Effect<Decision, AccessDenied | IssuerUnavailable>
+    ) => Effect.Effect<Schema.Json, AccessDenied | IssuerUnavailable | Refusal>
+    readonly check: (
+      operation: string,
+      resource: string
+    ) => Effect.Effect<Decision, AccessDenied | IssuerUnavailable | Refusal>
   }
 >()("@envoyos/runtime/InstalledSession") {}
 
@@ -50,8 +60,8 @@ const cookie = (name: string, value: string, maxAge: "5 minutes" | "7 days" | 0)
   HttpServerResponse.setCookieUnsafe(name, value, { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge })
 
 const privateResponse = HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
-const failure = (error: AccessDenied | IssuerUnavailable) =>
-  HttpServerResponse.empty({ status: error instanceof AccessDenied ? 401 : 503 }).pipe(privateResponse)
+const failure = (error: AccessDenied | IssuerUnavailable | Refusal) =>
+  HttpServerResponse.empty({ status: failureStatus(error) }).pipe(privateResponse)
 
 /**
  * Acquire once with FetchHttpClient.layer. Mount routes next to the API and provide protect to private routes.
@@ -64,7 +74,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
   const clock = yield* Clock.Clock
   const issuer = yield* Config.schema(originSchema, "ENVOYOS_ISSUER")
   const origin = yield* Config.schema(originSchema, "ENVOYOS_ORIGIN")
-  const installation = yield* Config.schema(Uuid, "ENVOYOS_INSTALLATION")
+  const installation = yield* Config.schema(InstallationId, "ENVOYOS_INSTALLATION")
   const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
   if (!issuer.startsWith("https://api.") || issuer === origin || !/^[\w.-]{32,256}$/.test(Redacted.value(credential))) {
     return yield* new AccessDenied()
@@ -79,8 +89,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       const response = yield* post("session", input).pipe(
         Effect.mapError(() => new IssuerUnavailable())
       )
-      if (response.status === 401 || response.status === 403) return yield* new AccessDenied()
-      if (response.status !== 200) return yield* new IssuerUnavailable()
+      if (response.status !== 200) return yield* Effect.fail(sessionFailure(yield* readFailure(response)))
       const result = yield* response.json.pipe(
         Effect.flatMap(Schema.decodeUnknownEffect(Reply)),
         Effect.mapError(() => new IssuerUnavailable())
@@ -172,8 +181,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
         Effect.timeout("3 minutes"),
         Effect.mapError(() => new IssuerUnavailable())
       )
-      if (response.status === 401 || response.status === 403) return yield* new AccessDenied()
-      if (response.status !== 200) return yield* new IssuerUnavailable()
+      if (response.status !== 200) return yield* Effect.fail(sessionFailure(yield* readFailure(response)))
 
       return readStream(response, binding)
     }))
@@ -234,7 +242,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
             Effect.map((reply) => reply._tag === "Discover" ? reply.availability : { _tag: "Unavailable" } as const),
             Effect.catch((error) =>
               Effect.succeed(
-                error instanceof AccessDenied ? { _tag: "Denied" } as const : { _tag: "Unavailable" } as const
+                error instanceof IssuerUnavailable ? { _tag: "Unavailable" } as const : { _tag: "Denied" } as const
               )
             )
           )

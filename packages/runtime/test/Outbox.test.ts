@@ -16,6 +16,7 @@ it.effect("binds delivery to one installation and distinguishes retryable failur
     const intent = { installation, owner, revision: 9, request }
     const received: Array<typeof Command.Type["operation"]> = []
     let status = 200
+    let body: unknown = run
     const { handler, dispose } = HttpRouter.toWebHandler(
       HttpRouter.add(
         "POST",
@@ -25,7 +26,7 @@ it.effect("binds delivery to one installation and distinguishes retryable failur
           assert.strictEqual(incoming.headers.authorization, "Bearer " + credential)
           const command = yield* HttpServerRequest.schemaBodyJson(Command)
           received.push(command.operation)
-          return HttpServerResponse.jsonUnsafe(run, { status })
+          return HttpServerResponse.jsonUnsafe(body, { status })
         }).pipe(Effect.orDie)
       ),
       { disableLogger: true }
@@ -53,6 +54,13 @@ it.effect("binds delivery to one installation and distinguishes retryable failur
       assert.strictEqual((yield* Effect.flip(deliver(intent))).reason, "Conflict")
       status = 503
       assert.strictEqual((yield* Effect.flip(deliver(intent))).reason, "Unavailable")
+
+      status = 400
+      body = { _tag: "Invalid", requestId: "r" }
+      assert.strictEqual((yield* Effect.flip(deliver(intent))).reason, "Invalid")
+      status = 404
+      body = { _tag: "Missing", requestId: "r" }
+      assert.strictEqual((yield* Effect.flip(deliver(intent))).reason, "Denied")
     }).pipe(
       Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({

@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { Application, discover } from "@envoyos/sdk/Application"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { generateObject, Intelligence } from "@envoyos/sdk/Intelligence"
 import { Measurement } from "@envoyos/sdk/Telemetry"
 import { ConfigProvider, Effect, Fiber, Layer, Schema, Stream } from "effect"
@@ -26,7 +27,7 @@ it.effect(
       })
       const origin = "https://journal.example.org"
       const issuer = "https://api.example.org"
-      const installation = randomUUID()
+      const installation = InstallationId.make(randomUUID())
       const secret = randomBytes(32).toString("base64url")
       const state = randomBytes(32).toString("base64url")
       const code = randomBytes(32).toString("base64url")
@@ -58,6 +59,8 @@ it.effect(
           }
           const binding = { application: app.id, origin, issuer, installation, _tag: input._tag }
           assert.containsSubset(input, binding)
+          if (mode === "missing") return Response.json({ _tag: "Missing", requestId: "r" }, { status: 404 })
+          if (mode === "limited") return Response.json({ _tag: "RateLimited", requestId: "r" }, { status: 429 })
           if (input._tag === "Begin") {
             challenge = input.challenge
             return Response.json({ ...binding, state, home })
@@ -115,7 +118,7 @@ it.effect(
           }
           return Response.json({
             ...binding,
-            installation: mode === "swapped" ? randomUUID() : installation,
+            installation: mode === "swapped" ? InstallationId.make(randomUUID()) : installation,
             actor: { id: "alice", kind: mode === "guest" ? "guest" : "owner", fresh: true },
             name: "My journal",
             csrf: "proof",
@@ -292,5 +295,12 @@ it.effect(
       const uncertain = yield* Effect.flip(auth.background(randomUUID()).invoke("intelligence.use", "summary", {}))
       assert.equal(uncertain._tag, "IssuerUnavailable")
       assert.deepEqual(writes, ["http://" + installation + ".issuer.invalid:8081/installed/session"])
+
+      // A refusal keeps its class and is final; only a limit or an outage reads as the retryable IssuerUnavailable.
+      const invoke = auth.background(randomUUID()).invoke("intelligence.use", "summary", {})
+      mode = "missing"
+      assert.equal((yield* Effect.flip(invoke))._tag, "Missing")
+      mode = "limited"
+      assert.equal((yield* Effect.flip(invoke))._tag, "IssuerUnavailable")
     }).pipe(Effect.provide(FetchHttpClient.layer))
 )

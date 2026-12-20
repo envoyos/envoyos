@@ -11,6 +11,33 @@ import { randomUUID } from "node:crypto"
 
 import { issuerClient } from "./IssuerTransport.ts"
 import { type Intent, OutboxError, run } from "./Outbox.ts"
+import { type IssuerFailure, readFailure } from "./ServiceResponse.ts"
+
+// Only a limit or an outage is retried. Every other refusal ends the intent, because resending it fails the same way.
+const outboxReason = (failure: IssuerFailure): OutboxError["reason"] => {
+  switch (failure._tag) {
+    case "RateLimited":
+      return "Limited"
+    case "Malformed":
+    case "Unavailable":
+      return "Unavailable"
+    case "Conflict":
+    case "StaleRelease":
+    case "UploadRejected":
+      return "Conflict"
+    case "Unauthorized":
+    case "Forbidden":
+    case "FreshSignInRequired":
+    case "Reauthorize":
+    case "Missing":
+      return "Denied"
+    case "Invalid":
+    case "PayloadTooLarge":
+    case "QuotaExceeded":
+    case "Budget":
+      return "Invalid"
+  }
+}
 
 /**
  * Build the sender for Outbox.dispatch. The configured credential stays outside the app transaction.
@@ -39,17 +66,8 @@ export const sender = Effect.fn("Outbox.sender")(function*(manifest: Manifest) {
         release: manifest.version,
         operation: { _tag: "Deliver", owner: intent.owner, revision: intent.revision, request: intent.request }
       })
-      if (response.status !== 200) {
-        return yield* new OutboxError({
-          reason: response.status === 409 ? "Conflict" : response.status === 429 ?
-            "Limited" :
-            response.status === 422
-            ? "Invalid"
-            : response.status === 401 || response.status === 403
-            ? "Denied"
-            : "Unavailable"
-        })
-      }
+      if (response.status === 422) return yield* new OutboxError({ reason: "Invalid" })
+      if (response.status !== 200) return yield* new OutboxError({ reason: outboxReason(yield* readFailure(response)) })
       return yield* Schema.decodeUnknownEffect(Uuid)(yield* response.json)
     },
     Effect.timeout("18 seconds"),

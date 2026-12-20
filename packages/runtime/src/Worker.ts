@@ -6,7 +6,7 @@
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { protocol } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { type Assignment, Batch, Command, type Lease, leaseMs } from "@envoyos/sdk/Jobs"
@@ -33,7 +33,7 @@ import { workers } from "./Readiness.ts"
 import { journal, StepFailure, Suspended } from "./Workflow.ts"
 
 import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
-import { readStream, readValue } from "./ServiceResponse.ts"
+import { type IssuerFailure, readFailure, readStream, readValue } from "./ServiceResponse.ts"
 
 /**
  * A lease loss interrupts application work. A transport failure leaves recovery to the scheduler. `Rejected` means
@@ -45,6 +45,22 @@ import { readStream, readValue } from "./ServiceResponse.ts"
 export class WorkerError extends Schema.TaggedError<WorkerError>()("WorkerError", {
   reason: Schema.Literals(["Configuration", "Denied", "LeaseLost", "Rejected", "Unavailable"])
 }) {}
+
+// A conflict means another generation holds the lease. Only a limit or an outage is worth sending again.
+const workerReason = (failure: IssuerFailure): WorkerError["reason"] => {
+  switch (failure._tag) {
+    case "Conflict":
+    case "StaleRelease":
+    case "UploadRejected":
+      return "LeaseLost"
+    case "RateLimited":
+    case "Malformed":
+    case "Unavailable":
+      return "Unavailable"
+    default:
+      return "Denied"
+  }
+}
 
 type Operation = typeof Command.Type["operation"]
 const transport = Context.Reference<((operation: Operation) => Effect.Effect<unknown, WorkerError>) | undefined>(
@@ -104,7 +120,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
   requested = 2
 ) {
   const issuer = yield* Config.schema(Schema.NonEmptyString, "ENVOYOS_ISSUER")
-  const installation = yield* Config.schema(Uuid, "ENVOYOS_INSTALLATION")
+  const installation = yield* Config.schema(InstallationId, "ENVOYOS_INSTALLATION")
   const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
   const post = yield* issuerClient(issuer, credential)
   const worker = randomUUID()
@@ -143,18 +159,8 @@ export const run = Effect.fn("Worker.run")(function*<R>(
         operation,
         worker
       })
-      if (response.status !== 200) {
-        return yield* new WorkerError({
-          reason: response.status === 400 || response.status === 401 || response.status === 403 ||
-              response.status === 404
-            ? "Denied"
-            : response.status === 409
-            ? "LeaseLost"
-            : response.status === 422
-            ? "Rejected"
-            : "Unavailable"
-        })
-      }
+      if (response.status === 422) return yield* new WorkerError({ reason: "Rejected" })
+      if (response.status !== 200) return yield* new WorkerError({ reason: workerReason(yield* readFailure(response)) })
 
       return response
     },

@@ -12,7 +12,7 @@ import * as Library from "@envoyos/protocol/Library"
 import { designRequest, designResult } from "@envoyos/protocol/WidgetDesign"
 import { Budget, FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
 import { operationErrors } from "./Contract.ts"
@@ -193,7 +193,13 @@ export const applicationAI = <const App extends string>(app: App) =>
       OpenApi.Summary,
       "Generate structured output from a request"
     ),
-    HttpApiEndpoint.post("embed", "/ai/embed", { payload: AI.request, success: AI.result, error }).annotate(
+    HttpApiEndpoint.post("embed", "/ai/embed", {
+      payload: AI.embeddingRequest.mapFields(Struct.omit(["inputs"])).mapFields(
+        Struct.assign({ prompt: AI.embeddingInput })
+      ),
+      success: AI.embeddingResult,
+      error
+    }).annotate(
       OpenApi.Summary,
       "Compute embeddings for the input"
     ),

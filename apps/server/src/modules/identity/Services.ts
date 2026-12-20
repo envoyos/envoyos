@@ -236,6 +236,19 @@ export const serve = Effect.fn("Installed.service")(function*(
     )
     const source = { requireRole: true, ...(pin ? { pinnedProfile: pin.profile } : {}) }
     if (input.action === "estimate") return json(yield* Gateway.estimate(principal, app, query, source))
+    if (input.action === "embed") {
+      const { key, profile, revision, privacy, maxCost, prompt } = query
+      const batch = {
+        key,
+        profile,
+        inputs: [prompt],
+        ...(revision !== undefined && { revision }),
+        ...(privacy && { privacy }),
+        ...(maxCost !== undefined && { maxCost })
+      }
+
+      return json(yield* Gateway.embed(principal, app, batch, source))
+    }
     if (streaming) {
       const context = yield* Effect.context<Database | Credentials>()
       return frames(Gateway.stream(principal, app, query, source).pipe(Stream.provideContext(context)))

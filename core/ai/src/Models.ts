@@ -28,6 +28,21 @@ import { profiles } from "./Schema.ts"
 export type Profile = typeof AI.profile.Type & { readonly revision: number }
 
 /**
+ * A gateway request on its way through routing, reservation and dispatch. `batch` holds the inputs of one embedding
+ * call, already cut to the profile's context, and the vector length the profile declares.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Call = typeof AI.request.Type & {
+  readonly batch?: {
+    readonly inputs: ReadonlyArray<string>
+    readonly dimension: typeof AI.embeddingDimension.Type | undefined
+  }
+}
+
+/**
  * Stores a provider key as a purpose-bound Phase 9 vault reference.
  *
  * @stability unstable
@@ -92,6 +107,9 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
   if (config.maxTokens > config.context || connection && integration || integration && provider !== "anthropic") {
     return yield* reject("Invalid")
   }
+
+  // Search and knowledge indexes store vectors of one declared length.
+  if (modes.includes("embedding") && config.dimension === undefined) return yield* reject("Invalid")
 
   const localOnly = [name, ...config.aliases].some((alias) => alias === "private" || alias === "local") ||
     config.privacy.some((value) => value === "private" || value === "restricted")

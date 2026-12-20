@@ -8,7 +8,7 @@ import type * as AI from "@envoyos/protocol/AI"
 import { Clock, Effect } from "effect"
 
 import { reject } from "../Errors.ts"
-import type { Profile } from "../Models.ts"
+import type { Call, Profile } from "../Models.ts"
 
 /**
  * Provider token counts. Cached tokens are part of input, reasoning tokens part of output.
@@ -65,25 +65,34 @@ export const charge = Effect.fnUntraced(function*(pricing: typeof AI.pricing.Typ
 })
 
 /**
- * Uses the configured context window to bound uncertain tokenization and multimedia costs.
+ * Uses the configured context window to bound uncertain tokenization and multimedia costs. An embedding call reserves
+ * its input instead: the UTF-8 bytes of each input, at most `profile.context` each, and no output. A byte count bounds
+ * the token count of every tokenizer in use, so the reservation still covers the charge.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const estimate = Effect.fnUntraced(function*(profile: Profile, input: typeof AI.request.Type, sdkTools = false) {
+export const estimate = Effect.fnUntraced(function*(profile: Profile, input: Call, sdkTools = false) {
   const pricing = profile.pricing
-  const output = input.mode === "embedding" ? 0 : input.maxTokens ?? profile.maxTokens
-  const bytes = Buffer.byteLength(input.prompt) + Buffer.byteLength(input.system ?? "") +
+  const embedding = input.mode === "embedding"
+  const output = embedding ? 0 : input.maxTokens ?? profile.maxTokens
+  const bytes = embedding ?
+    (input.batch?.inputs ?? [input.prompt]).reduce(
+      (total, text) => total + Math.min(Buffer.byteLength(text), profile.context),
+      0
+    ) :
+    Buffer.byteLength(input.prompt) + Buffer.byteLength(input.system ?? "") +
     Buffer.byteLength(JSON.stringify([input.tools, input.schema]))
 
   if (!pricing || pricing.expiresAt !== undefined && pricing.expiresAt <= (yield* Clock.currentTimeMillis)) {
     return yield* reject("Unpriced")
   }
 
-  if (input.mode !== "transcription" && bytes + output > profile.context) return yield* reject("Invalid")
+  if (!embedding && input.mode !== "transcription" && bytes + output > profile.context) return yield* reject("Invalid")
 
-  const rates = [pricing, ...(pricing.tiers ?? []).filter((tier) => tier.above < profile.context)]
+  const window = embedding ? bytes : profile.context
+  const rates = [pricing, ...(pricing.tiers ?? []).filter((tier) => tier.above < window)]
   const inputRate = Math.max(...rates.flatMap((rate) => [rate.input, rate.cached ?? 0, rate.cacheWrite ?? 0]))
   const outputRate = Math.max(inputRate, ...rates.flatMap((rate) => [rate.output, rate.reasoning ?? 0]))
 
@@ -91,7 +100,7 @@ export const estimate = Effect.fnUntraced(function*(profile: Profile, input: typ
   const reserved = yield* charge(
     { ...pricing, tiers: [], input: inputRate, output: outputRate },
     {
-      input: profile.context - output,
+      input: window - output,
       output,
       cached: 0,
       reasoning: 0,
@@ -101,5 +110,5 @@ export const estimate = Effect.fnUntraced(function*(profile: Profile, input: typ
 
   if (input.maxCost !== undefined && reserved > input.maxCost) return yield* reject("Budget")
 
-  return { reserved, estimated: profile.context }
+  return { reserved, estimated: window }
 })

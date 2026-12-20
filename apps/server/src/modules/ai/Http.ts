@@ -11,7 +11,7 @@ import * as Connections from "@envoyos/ai/Connections"
 import { build } from "@envoyos/ai/context/Indexing"
 import { retrieve } from "@envoyos/ai/context/Retrieval"
 import * as Compare from "@envoyos/ai/evaluations/Compare"
-import { generate, stream } from "@envoyos/ai/Gateway"
+import { embed, generate, stream } from "@envoyos/ai/Gateway"
 import { contract } from "@envoyos/ai/generation/Structured"
 import * as Models from "@envoyos/ai/Models"
 import { discover } from "@envoyos/ai/providers/Transport"
@@ -184,7 +184,8 @@ export const applicationIntelligence = (apps: ReadonlyArray<string>, app: string
     (handlers) => handlers.handleAll({
       generate: ({ payload }) => owner((actor) => generate(actor, app, payload)),
       structured: ({ payload }) => owner((actor) => generate(actor, app, { ...payload, mode: "structured" })),
-      embed: ({ payload }) => owner((actor) => generate(actor, app, { ...payload, mode: "embedding" })),
+      embed: ({ payload: { prompt, ...fields } }) =>
+        owner((actor) => embed(actor, app, { ...fields, inputs: [prompt] })),
       stream: Effect.fnUntraced(function*({ payload }) {
         const actor = yield* scopedPrincipal(apps)
         const context = yield* Effect.context<Database | Credentials>()

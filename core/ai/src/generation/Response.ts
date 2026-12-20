@@ -9,6 +9,7 @@ import { Effect, Schema } from "effect"
 
 import type { Counts } from "../budgets/Price.ts"
 import { reject } from "../Errors.ts"
+import type { Call } from "../Models.ts"
 import { normalizeUsage } from "../runtime/Usage.ts"
 import type { validators } from "./Structured.ts"
 
@@ -65,6 +66,7 @@ const envelope = Schema.fromJsonString(Schema.Struct({
     Schema.Struct({ text: optionalText, partial_json: optionalText, stop_reason: optionalText })
   ),
   data: Schema.optionalKey(Schema.Array(Schema.Struct({
+    index: count,
     embedding: Schema.optionalKey(Schema.Array(Schema.Finite).check(Schema.isMinLength(1))),
     b64_json: optionalText
   })))
@@ -72,27 +74,28 @@ const envelope = Schema.fromJsonString(Schema.Struct({
 
 const parse = Schema.decodeUnknownEffect(envelope)
 
-type Call = { id: string; name: string; arguments: string; input?: Schema.JsonObject | undefined }
+type ToolCall = { id: string; name: string; arguments: string; input?: Schema.JsonObject | undefined }
 
 /**
  * Each stream accumulates only its own tool argument fragments and usage counters. `usage` returns the billable
- * counts reported so far and stays readable after `accept` or `finish` rejects the response.
+ * counts reported so far and stays readable after `accept` or `finish` rejects the response. An embedding response
+ * must hold one vector per input of the batch, each of the declared length, or `finish` rejects it as `Malformed`.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
 export function collector(
-  input: typeof AI.request.Type,
+  input: Call,
   checks: Effect.Success<ReturnType<typeof validators>>,
   streaming: boolean
 ) {
   let text = ""
   let ended = !streaming
-  let vector: ReadonlyArray<number> | undefined
+  const vectors: Array<{ readonly index: number; readonly embedding: ReadonlyArray<number> }> = []
   let image: string | undefined
   let reported: typeof reportedUsage.Type = {}
-  const calls = new Map<number, Call>()
+  const calls = new Map<number, ToolCall>()
 
   const accept = Effect.fnUntraced(function*(raw: string) {
     if (raw === "[DONE]") {
@@ -118,7 +121,10 @@ export function collector(
 
     if (packet.type === "message_stop") ended = true
 
-    vector = packet.data?.[0]?.embedding ?? vector
+    for (const [position, item] of (packet.data ?? []).entries()) {
+      if (item.embedding) vectors.push({ index: item.index ?? position, embedding: item.embedding })
+    }
+
     image = packet.data?.[0]?.b64_json ?? image
 
     let delta = message?.content ?? packet.delta?.text ?? packet.text ?? ""
@@ -183,9 +189,20 @@ export function collector(
       tools.push({ id: call.id, name: call.name, input: args })
     }
 
-    if (input.mode === "embedding" ? !vector : input.mode === "image" ? !image : !text && !tools.length) {
-      return yield* reject("Malformed")
-    }
+    const embedding = input.mode === "embedding"
+    const ordered = [...vectors].sort((left, right) => left.index - right.index)
+    const expected = input.batch?.inputs.length ?? 1
+    const dimension = input.batch?.dimension
+
+    if (
+      embedding &&
+      (ordered.length !== expected ||
+        ordered.some((item, position) =>
+          item.index !== position || dimension !== undefined && item.embedding.length !== dimension
+        ))
+    ) return yield* reject("Malformed")
+
+    if (!embedding && (input.mode === "image" ? !image : !text && !tools.length)) return yield* reject("Malformed")
 
     const object = checks.schema ?
       yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text)
@@ -195,7 +212,13 @@ export function collector(
     if (checks.schema && !checks.schema(object)) return yield* reject("Malformed")
 
     return {
-      payload: { text, tools, ...vector && { vector }, ...image && { image }, ...object !== undefined && { object } },
+      payload: {
+        text,
+        tools,
+        ...embedding && { vectors: ordered.map((item) => item.embedding) },
+        ...image && { image },
+        ...object !== undefined && { object }
+      },
       counts: usage()
     }
   })

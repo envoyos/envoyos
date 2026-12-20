@@ -15,7 +15,7 @@ import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { reject } from "../Errors.ts"
-import { generate } from "../Gateway.ts"
+import { embed } from "../Gateway.ts"
 import { resolve } from "../Models.ts"
 import { indexes } from "./Schema.ts"
 
@@ -39,29 +39,23 @@ export const viewer = (actor: Principal): Viewer => ({
 })
 
 /**
- * Requests one vector from a pinned profile. The index cannot mix dimensions or model versions.
+ * Requests one vector per input from a pinned profile, in one gateway call. The index cannot mix dimensions or model
+ * versions.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const vector = Effect.fn("Knowledge.embed")(
-  function*(actor: Principal, app: string, config: Profile, prompt: string) {
+  function*(actor: Principal, app: string, config: Profile, inputs: ReadonlyArray<string>) {
     const { profile, revision, privacy, dimension } = config
-    const result = yield* generate(actor, app, {
-      profile,
-      revision,
-      privacy,
-      prompt,
-      key: randomUUID(),
-      mode: "embedding"
-    })
+    const result = yield* embed(actor, app, { profile, revision, privacy, inputs, key: randomUUID() })
 
-    if (result.vector?.length !== dimension || result.profile !== profile || result.revision !== revision) {
+    if (result.dimension !== dimension || result.profile !== profile || result.revision !== revision) {
       return yield* reject("Malformed")
     }
 
-    return [...result.vector]
+    return result.vectors.map((values) => [...values])
   }
 )
 
@@ -96,7 +90,7 @@ export const build = Effect.fn("Knowledge.build")(
     const registered = sources.filter((source) => source.app === app)
     const filter = missing(actor, app, model, registered.map((source) => source.kind))
     const pending = yield* db.select().from(documents).where(filter).orderBy(documents.kind, documents.id).limit(batch)
-    let indexed = 0
+    const current: Array<{ readonly row: typeof pending[number]; readonly text: string }> = []
 
     for (const row of pending) {
       const source = registered.find((source) => source.kind === row.kind)
@@ -110,10 +104,17 @@ export const build = Effect.fn("Knowledge.build")(
         fingerprint(live) !== row.digest
       ) continue
 
-      const embedding = yield* vector(actor, app, config, live.title + " " + live.text)
+      current.push({ row, text: live.title + " " + live.text })
+    }
 
-      yield* db.transaction((tx) => Effect.gen(function*() {
-        const [current] = yield* tx.select().from(documents).where(
+    // `pending` holds at most `batch` rows, so the whole batch is one provider call.
+    const vectors = current.length ? yield* vector(actor, app, config, current.map((item) => item.text)) : []
+
+    const indexed = yield* db.transaction((tx) => Effect.gen(function*() {
+      let count = 0
+
+      for (const [position, { row }] of current.entries()) {
+        const [document] = yield* tx.select().from(documents).where(
           and(
             eq(documents.app, app),
             eq(documents.id, row.id),
@@ -123,7 +124,9 @@ export const build = Effect.fn("Knowledge.build")(
           )
         ).for("share")
 
-        if (!current) return
+        if (!document) continue
+
+        const embedding = vectors[position]
 
         yield* tx.insert(embeddings).values({
           app,
@@ -137,9 +140,11 @@ export const build = Effect.fn("Knowledge.build")(
           target: [embeddings.model, embeddings.app, embeddings.kind, embeddings.id],
           set: { dimension, digest: row.digest, embedding }
         })
-        indexed++
-      }))
-    }
+        count++
+      }
+
+      return count
+    }))
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
       yield* lockIndex(tx)

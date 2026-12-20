@@ -4,10 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type * as AI from "@envoyos/protocol/AI"
 import { Effect } from "effect"
 
-import type { Profile } from "../../Models.ts"
+import type { Call, Profile } from "../../Models.ts"
 
 /**
  * Public OpenAI API prefix.
@@ -18,19 +17,33 @@ import type { Profile } from "../../Models.ts"
  */
 export const endpoint = Effect.succeed("https://api.openai.com/v1")
 
+// Only these accept `dimensions`. Ollama, Google and Cloudflare must return the declared length on their own.
+const resizable = new Set<Profile["provider"]>(["openai", "openrouter", "compatible"])
+
 /**
- * Builds the wire body for an approved model and mode.
+ * Builds the wire body for an approved model and mode. An embedding body sends every input of the batch.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
-export function build(profile: Profile, input: typeof AI.request.Type, stream: boolean) {
-  const { model, temperature } = profile
+export function build(profile: Profile, input: Call, stream: boolean) {
+  const { model, temperature, dimension } = profile
   const { prompt, media, mode, schema } = input
   const tokens = input.maxTokens ?? profile.maxTokens
 
-  if (mode === "embedding") return { path: "/embeddings", body: { model, input: prompt, encoding_format: "float" } }
+  if (mode === "embedding") {
+    return {
+      path: "/embeddings",
+      body: {
+        model,
+        input: input.batch?.inputs ?? [prompt],
+        encoding_format: "float",
+        ...dimension !== undefined && resizable.has(profile.provider) && { dimensions: dimension }
+      }
+    }
+  }
+
   if (mode === "image") return { path: "/images/generations", body: { model, prompt, n: 1 } }
 
   if (mode === "transcription" && media) {

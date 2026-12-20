@@ -15,7 +15,7 @@ import { finish, reserve, uncharged } from "./budgets/Ledger.ts"
 import { type Counts, estimate as price } from "./budgets/Price.ts"
 import { AIError, reject } from "./Errors.ts"
 import { validators } from "./generation/Structured.ts"
-import { access, resolve } from "./Models.ts"
+import { access, type Call, type Profile, resolve } from "./Models.ts"
 import { dispatch, prepare } from "./providers/Transport.ts"
 
 /** @internal */
@@ -31,24 +31,21 @@ type Emit = (chunk: typeof AI.chunk.Type) => Effect.Effect<void>
 const settle = (...input: Parameters<typeof finish>) =>
   finish(...input).pipe(Effect.mapError((error) => error instanceof AIError ? error : reject("Unknown")))
 
-const run = Effect.fn("AI.generate")(function*(
+type Candidate = { readonly profile: Profile; readonly input: Call }
+
+// Try each candidate in order. Only a failure that provably billed nothing moves on, so fallback never charges twice.
+const attempt = Effect.fnUntraced(function*(
   principal: Principal,
   app: string,
-  request: typeof AI.request.Type,
+  candidates: ReadonlyArray<Candidate>,
   source: Attribution,
+  checks: Effect.Success<ReturnType<typeof validators>>,
   emit?: Emit
 ) {
-  const input = yield* Schema.decodeUnknownEffect(AI.request, { onExcessProperty: "error" })(request).pipe(
-    Effect.mapError(() => reject("Invalid"))
-  )
-
-  const candidates = yield* resolve(principal, app, input, Boolean(emit), source.pinnedProfile, source.requireRole)
-  const checks = yield* validators(input)
-
-  let attempt = 0
+  let index = 0
   let failure: AIError = reject("Unavailable")
 
-  for (const profile of candidates) {
+  for (const { profile, input } of candidates) {
     const prepared = yield* Effect.result(Effect.gen(function*() {
       const key = yield* access(principal, profile)
 
@@ -61,7 +58,7 @@ const run = Effect.fn("AI.generate")(function*(
     }
 
     const outcome = yield* Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
-      const reservation = yield* Effect.result(reserve(principal, app, input, profile, attempt, source, Boolean(emit)))
+      const reservation = yield* Effect.result(reserve(principal, app, input, profile, index, source, Boolean(emit)))
 
       if (reservation._tag === "Failure") {
         const error = reservation.failure
@@ -102,7 +99,7 @@ const run = Effect.fn("AI.generate")(function*(
           Effect.timeout(profile.timeoutMs ?? 60000),
           Effect.withSpan("AI.dispatch", {
             kind: "client",
-            attributes: { app, provider: profile.provider, attempt, operation: row.id, revision: row.revision }
+            attributes: { app, provider: profile.provider, attempt: index, operation: row.id, revision: row.revision }
           }),
           Effect.mapError((error) => error instanceof AIError ? error : reject("Unknown"))
         )
@@ -154,24 +151,70 @@ const run = Effect.fn("AI.generate")(function*(
 
     if (outcome.retry) {
       failure = outcome.retry
-      attempt++
+      index++
       continue
     }
 
-    const result = outcome.result
-
-    if (emit) {
-      if (!outcome.started) yield* emit({ type: "started", id: result.id, profile: result.profile })
-
-      for (const proposal of result.tools) {
-        yield* emit({ type: "tool", proposal })
-      }
-    }
-
-    return result
+    return { ...outcome, profile }
   }
 
   return yield* failure
+})
+
+// Cut at a UTF-8 character boundary, so the input stays valid text and within `limit` bytes.
+const cut = (text: string, limit: number) => {
+  const bytes = Buffer.from(text)
+
+  if (bytes.length <= limit) return text
+
+  let end = limit
+
+  while (end > 0 && (bytes[end] & 0xc0) === 0x80) end--
+
+  return bytes.subarray(0, end).toString()
+}
+
+const batched = (input: Call, profile: Profile, inputs: ReadonlyArray<string>): Call => ({
+  ...input,
+  batch: { inputs: inputs.map((text) => cut(text, profile.context)), dimension: profile.dimension }
+})
+
+const run = Effect.fn("AI.generate")(function*(
+  principal: Principal,
+  app: string,
+  request: typeof AI.request.Type,
+  source: Attribution,
+  emit?: Emit
+) {
+  const input = yield* Schema.decodeUnknownEffect(AI.request, { onExcessProperty: "error" })(request).pipe(
+    Effect.mapError(() => reject("Invalid"))
+  )
+
+  const candidates = yield* resolve(principal, app, input, Boolean(emit), source.pinnedProfile, source.requireRole)
+  const checks = yield* validators(input)
+
+  // An embedding through `generate` probes the model only. Its vector stays behind; `embed` returns vectors.
+  const { result: { vectors: _, ...result }, started } = yield* attempt(
+    principal,
+    app,
+    candidates.map((profile) => ({
+      profile,
+      input: input.mode === "embedding" ? batched(input, profile, [input.prompt]) : input
+    })),
+    source,
+    checks,
+    emit
+  )
+
+  if (emit) {
+    if (!started) yield* emit({ type: "started", id: result.id, profile: result.profile })
+
+    for (const proposal of result.tools) {
+      yield* emit({ type: "tool", proposal })
+    }
+  }
+
+  return result
 }, Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable")))
 
 /**
@@ -212,6 +255,64 @@ export const generate = (
   request: typeof AI.request.Type,
   source: Attribution = {}
 ): Effect.Effect<typeof AI.result.Type, AIError, Database | Credentials> => run(principal, app, request, source)
+
+/**
+ * Embed a batch of inputs in one provider call, under one reservation sized to the input and one idempotency key.
+ * The request defaults to the `confidential` privacy class. Only profiles that declare a `dimension` can answer.
+ * Fails with `Malformed` when the provider returns a different number of vectors or a vector of another length.
+ * Calls the provider, so it must run outside every database transaction.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const embed: (
+  principal: Principal,
+  app: string,
+  request: typeof AI.embeddingRequest.Type,
+  source?: Attribution
+) => Effect.Effect<typeof AI.embeddingResult.Type, AIError, Database | Credentials> = Effect.fn("AI.embed")(
+  function*(principal: Principal, app: string, request: typeof AI.embeddingRequest.Type, source: Attribution = {}) {
+    const { inputs, ...fields } = yield* Schema.decodeUnknownEffect(AI.embeddingRequest, {
+      onExcessProperty: "error"
+    })(request).pipe(Effect.mapError(() => reject("Invalid")))
+
+    const input: Call = { ...fields, prompt: inputs[0], mode: "embedding", privacy: fields.privacy ?? "confidential" }
+    const resolved = yield* resolve(principal, app, input, false, source.pinnedProfile, source.requireRole)
+    const candidates = resolved.flatMap((profile) =>
+      profile.dimension === undefined ? [] : [{ profile, dimension: profile.dimension }]
+    )
+
+    if (!candidates.length) return yield* reject("Invalid")
+
+    const checks = yield* validators(input)
+    const { result, profile } = yield* attempt(
+      principal,
+      app,
+      candidates.map(({ profile }) => ({ profile, input: batched(input, profile, inputs) })),
+      source,
+      checks
+    )
+    const dimension = candidates.find((candidate) => candidate.profile === profile)?.dimension
+
+    if (!result.vectors || dimension === undefined) return yield* reject("Malformed")
+
+    return {
+      id: result.id,
+      vectors: result.vectors,
+      dimension,
+      profile: result.profile,
+      revision: result.revision,
+      provider: result.provider,
+      model: result.model,
+      ...(result.usage ? { usage: result.usage } : {}),
+      charge: result.charge,
+      reserved: result.reserved,
+      cost: result.cost
+    }
+  },
+  Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable"))
+)
 
 /**
  * Stream validated proposals and text deltas. Closing the stream interrupts the HTTP request.

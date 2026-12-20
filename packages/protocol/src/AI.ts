@@ -13,6 +13,7 @@ import {
   Privacy,
   type Prompt,
   Provider,
+  TokenUsage,
   Tool
 } from "@envoyos/sdk/Intelligence"
 import { Schema, Struct } from "effect"
@@ -51,6 +52,15 @@ export const privacy = Privacy
  * @since 0.0.1
  */
 export const mode = Schema.Literals(["text", "structured", "embedding", "vision", "transcription", "image", "rerank"])
+
+/**
+ * Vector lengths that search can index. Each size has its own partial HNSW index in the baseline.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const embeddingDimension = Schema.Literals([384, 768, 1024, 1536])
 
 const tokenRates = {
   input: count,
@@ -115,6 +125,7 @@ export const profile = Schema.Struct({
   timeoutMs: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 600000 }))),
   concurrency: Schema.optionalKey(positive),
   pricing: Schema.optionalKey(pricing),
+  dimension: Schema.optionalKey(embeddingDimension),
   revision: Schema.optionalKey(positive)
 })
 
@@ -197,11 +208,13 @@ export const modelSetup = Schema.Struct({
  */
 export const workloads = [
   { app: "system", role: "home-widget", modes: ["structured"], streaming: false, tools: false },
-  { app: "system", role: "console-filter", modes: ["structured"], streaming: false, tools: false }
+  { app: "system", role: "console-filter", modes: ["structured"], streaming: false, tools: false },
+  { app: "system", role: "search-embedding", modes: ["embedding"], streaming: false, tools: false }
 ] as const
 
 /**
- * Validate assignments against declared capabilities before the first generation.
+ * Validate assignments against declared capabilities before the first generation. An embedding-only workload
+ * produces no text, so it needs a declared vector size instead of an output budget.
  *
  * @stability unstable
  * @category guards
@@ -212,7 +225,11 @@ export function supports(config: typeof profile.Type, app: string, role: string)
 
   if (!required) return true
   if (!config.privacy.includes("internal")) return false
-  if (app === "system" && config.maxTokens < 600) return false
+
+  const embeddingOnly = required.modes.every((mode) => mode === "embedding")
+
+  if (embeddingOnly && config.dimension === undefined) return false
+  if (app === "system" && !embeddingOnly && config.maxTokens < 600) return false
 
   return (!required.streaming || config.streaming) && (!required.tools || config.tools) &&
     required.modes.every((mode) => config.modes.includes(mode))
@@ -298,6 +315,54 @@ export const request = Schema.Struct({
   })),
   tools: Schema.optionalKey(Schema.Array(Tool).check(Schema.isMaxLength(64))),
   revision: Schema.optionalKey(positive)
+})
+
+/**
+ * One text to embed, before the gateway cuts it to the profile's context.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const embeddingInput = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32768))
+
+/**
+ * One batched embedding call. The caller supplies a unique key for the whole batch, with no input content.
+ * Each input longer than the profile's context, in UTF-8 bytes, is cut to that length before it is sent.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const embeddingRequest = Schema.Struct({
+  key: Schema.NonEmptyString.check(Schema.isMaxLength(1000)),
+  profile: modelName,
+  revision: Schema.optionalKey(positive),
+  privacy: Schema.optionalKey(privacy),
+  maxCost: Schema.optionalKey(count),
+  inputs: Schema.Array(embeddingInput).check(Schema.isMinLength(1), Schema.isMaxLength(128))
+})
+
+/**
+ * One vector per input, in input order, each `dimension` long. `reserved` and `cost` are in microdollars, and a
+ * null cost means the charge still needs reconciliation.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const embeddingResult = Schema.Struct({
+  id,
+  vectors: Schema.Array(Schema.Array(Schema.Finite)),
+  dimension: embeddingDimension,
+  profile: modelName,
+  revision: positive,
+  provider: providers,
+  model: Schema.NonEmptyString,
+  usage: Schema.optionalKey(TokenUsage),
+  charge: Schema.Literals(["settled", "unresolved"]),
+  reserved: count,
+  cost: Schema.NullOr(count)
 })
 
 /**

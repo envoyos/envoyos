@@ -8,7 +8,7 @@ Use `intelligenceClient` with the app API base URL, including the app path. Use 
 
 ## Give a model context
 
-Enable search and semantic indexing for the app. Choose an embedding profile before sending documents to it. For private material use a private profile. Call `POST /system/ai/index/:app` with the exact profile revision and output dimension.
+Enable search and semantic indexing for the app. Choose an embedding profile before sending documents to it. For private material use a private profile. Call `POST /system/ai/index/:app` with the exact profile revision and its vector size: 384, 768, 1024 or 1536. Each call embeds up to `batch` documents in one provider request.
 
 ```json
 { "profile": "desktop", "revision": 1, "privacy": "private", "dimension": 768, "batch": 10 }

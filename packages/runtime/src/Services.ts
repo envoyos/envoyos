@@ -14,6 +14,11 @@ import { InstalledSession } from "./Installed.ts"
 
 const accepted = Schema.Struct({ id: AgentRunId, status: RunStatus })
 
+// The issuer embeds one input per call, so the answer holds exactly one vector.
+const embedding = Schema.Struct({
+  vectors: Schema.Tuple([Schema.Array(Schema.Finite).check(Schema.isMinLength(1))])
+})
+
 const failure = (
   fields: Pick<typeof Failure.Type, "charge" | "receipt" | "constraint"> & { readonly reason: ServiceError["reason"] }
 ) =>
@@ -86,10 +91,8 @@ export const services = Layer.effectContext(Effect.gen(function*() {
         )
       ),
     embed: (prompt) =>
-      call(Generation, "intelligence.use", prompt.role, { action: "embed", prompt }).pipe(
-        Effect.flatMap((result) =>
-          result.vector ? Effect.succeed(result.vector) : Effect.fail(new ServiceError({ reason: "Malformed" }))
-        )
+      call(embedding, "intelligence.use", prompt.role, { action: "embed", prompt }).pipe(
+        Effect.map((result) => result.vectors[0])
       ),
     stream: (prompt) => Stream.suspend(() => {
       if (!session.stream) return Stream.fail(new ServiceError({ reason: "Unavailable" }))

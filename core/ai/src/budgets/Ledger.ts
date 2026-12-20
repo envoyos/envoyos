@@ -9,14 +9,13 @@ import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { context, type Principal } from "@envoyos/integrations/Authority"
 import { capacity } from "@envoyos/limits/Policy"
-import type * as AI from "@envoyos/protocol/AI"
 import { and, eq, gte, sql } from "drizzle-orm"
 import { Clock, Config, Effect } from "effect"
 
 import { type Attribution, check, lock } from "../Budgets.ts"
 import { AIError, reject } from "../Errors.ts"
 import { installed, workload } from "../Grants.ts"
-import { type Profile, resolve } from "../Models.ts"
+import { type Call, type Profile, resolve } from "../Models.ts"
 import { requests } from "../Schema.ts"
 import { charge, type Counts, estimate } from "./Price.ts"
 import { record } from "./Usage.ts"
@@ -32,7 +31,7 @@ export const reserve = Effect.fn("AI.reserve")(
   function*(
     principal: Principal,
     app: string,
-    input: typeof AI.request.Type,
+    input: Call,
     profile: Profile,
     attempt: number,
     source: Attribution,

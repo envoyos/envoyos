@@ -26,8 +26,9 @@ import type * as AI from "@envoyos/protocol/AI"
 import { evaluation } from "@envoyos/protocol/Knowledge"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
+import { embeddings } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { eq, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import { HttpClient, HttpClientRequest, HttpClientResponse, HttpRouter, HttpServer } from "effect/http"
@@ -55,7 +56,8 @@ const profile = {
   maxTokens: 100,
   streaming: true,
   tools: true,
-  pricing: { revision: 1, input: 1000000, output: 1000000 }
+  pricing: { revision: 1, input: 1000000, output: 1000000 },
+  dimension: 384
 } as const satisfies typeof AI.profile.Type
 
 const prompt = () => ({ key: randomUUID(), profile: "fast", prompt: "Hello" })
@@ -783,7 +785,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         for (const row of records) yield* upsert(source, row)
 
-        const candidate = { profile: "local", privacy: "private", revision: 1, dimension: 2, batch: 1 } as const
+        const candidate = { profile: "local", privacy: "private", revision: 1, dimension: 384, batch: 1 } as const
         const query = { strategy: "semantic", query: "car", bytes: 1024, tokens: 1024, limit: 3 } as const
 
         assert.isFalse((yield* Indexing.build(actor, "alpha", [source], candidate)).complete)
@@ -833,6 +835,64 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         })
 
         assert.strictEqual(comparison.report[0]?.success, true)
+      }).pipe(Effect.provide([runtime, services, cache]))
+    }))
+
+  it.effect("embeds each index batch in one call that reserves its input, and rejects a short or long answer", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, embeddings: calls } = yield* receiver
+      const cache = ReadCache.layer.pipe(Layer.provide(NodeServices.layer))
+      const records = Array.from({ length: 10 }, (_, i) => ({
+        id: "note-" + i,
+        owner: actor.owner,
+        revision: 1,
+        title: "Note " + i,
+        text: "plain words"
+      }))
+      const source: Provider = {
+        app: "alpha",
+        kind: "note",
+        route: "/alpha/notes",
+        enumerate: () => Effect.succeed(records),
+        resolve: (_, id) => Effect.succeed(records.find((row) => row.id === id))
+      }
+      const config = { profile: "local", privacy: "private", revision: 1, dimension: 384, batch: 5 } as const
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+
+        yield* Models.configure(actor, profile)
+        yield* Models.configure(actor, { ...profile, name: "short", model: "embed-short", aliases: [] })
+        yield* Models.configure(actor, { ...profile, name: "long", model: "embed-long", aliases: [] })
+
+        for (const row of records) yield* upsert(source, row)
+
+        yield* Indexing.build(actor, "alpha", [source], { ...config, profile: "short" }).pipe(
+          expectFailure({ _tag: "AIError", reason: "Malformed" })
+        )
+        yield* Indexing.build(actor, "alpha", [source], { ...config, profile: "long" }).pipe(
+          expectFailure({ _tag: "AIError", reason: "Malformed" })
+        )
+
+        assert.deepStrictEqual(
+          yield* db.select({ id: embeddings.id }).from(embeddings)
+            .where(and(eq(embeddings.kind, "note"), eq(embeddings.dimension, 384))),
+          []
+        )
+
+        yield* Indexing.build(actor, "alpha", [source], config)
+        const index = yield* Indexing.build(actor, "alpha", [source], config)
+
+        assert.isTrue(index.complete)
+        assert.deepStrictEqual(calls.map((call) => call.inputs.length), [5, 5, 5, 5])
+
+        // Each input is "Note N plain words": 18 bytes reserved and 4 words charged per input, at 1 microdollar per
+        // token. A full-context reservation would hold 4096.
+        const rows = yield* db.select({ reserved: requests.reserved, cost: requests.cost }).from(requests)
+          .where(and(eq(requests.owner, actor.owner), eq(requests.profile, "local")))
+
+        assert.deepStrictEqual(rows, [{ reserved: 90, cost: 20 }, { reserved: 90, cost: 20 }])
       }).pipe(Effect.provide([runtime, services, cache]))
     }))
 

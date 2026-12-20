@@ -73,8 +73,6 @@ const parts = (endpoint: HttpApiEndpoint.Top): ReadonlyArray<readonly [Part, Sch
 const allowed = new Set(
   Object.values({
     "JSON Schema documents": [
-      "ai:<app>.embed payload.schema.*",
-      "ai:<app>.embed payload.tools[].input.*",
       "ai:<app>.generate payload.schema.*",
       "ai:<app>.generate payload.tools[].input.*",
       "ai:<app>.grounded payload.input.schema.*",
@@ -107,8 +105,6 @@ const allowed = new Set(
       "integrations.importOpenApi payload.document.*"
     ],
     "Model output and the tool arguments a model proposes": [
-      "ai:<app>.embed success.object",
-      "ai:<app>.embed success.tools[].input.*",
       "ai:<app>.generate success.object",
       "ai:<app>.generate success.tools[].input.*",
       "ai:<app>.grounded success.result.object",

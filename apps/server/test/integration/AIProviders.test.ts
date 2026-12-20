@@ -2,9 +2,8 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import type { Counts } from "@envoyos/ai/budgets/Price"
 import { validators } from "@envoyos/ai/generation/Structured"
-import type { Profile } from "@envoyos/ai/Models"
+import type { Call, Profile } from "@envoyos/ai/Models"
 import { discover, dispatch, prepare } from "@envoyos/ai/providers/Transport"
-import type * as AI from "@envoyos/protocol/AI"
 import { ConfigProvider, Effect, Layer, Redacted, Ref, Schema } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -61,7 +60,15 @@ const receiver = HttpRouter.serve(
       if (path === "/api.openai.com/v1/images/generations") return reply({ data: [{ b64_json: "Ynl0ZXM=" }] })
 
       if (path === "/api.openai.com/v1/embeddings") {
-        return reply({ data: [{ embedding: [0.3, 0.2] }], usage: { prompt_tokens: 2 } })
+        const body = yield* request.json.pipe(Effect.orDie)
+
+        // An array of inputs answers one vector per input, out of order to prove the gateway sorts them by index.
+        return Schema.is(Schema.Struct({ input: Schema.Tuple([Schema.String, Schema.String]) }))(body) ?
+          reply({
+            data: [{ index: 1, embedding: [0.1, 0.4] }, { index: 0, embedding: [0.3, 0.2] }],
+            usage: { prompt_tokens: 2 }
+          }) :
+          reply({ error: "expected two inputs" })
       }
 
       if (
@@ -102,7 +109,7 @@ const receiver = HttpRouter.serve(
   { disableListenLog: true, disableLogger: true }
 ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
 
-const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: Partial<typeof AI.request.Type> = {}) {
+const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: Partial<Call> = {}) {
   const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
   const forward: typeof fetch = (url, init) => {
     const original = new URL(String(url))
@@ -184,11 +191,14 @@ layer(receiver)("Model adapters", (it) => {
   it.effect("encodes audio as multipart and separates images and vectors from text", () => Effect.gen(function*() {
     const audio = yield* run("openai", { mode: "transcription", media: { mime: "audio/wav", base64: "Ynl0ZXM=" } })
     const image = yield* run("openai", { mode: "image" })
-    const embedding = yield* run("openai", { mode: "embedding" })
+    const embedding = yield* run("openai", {
+      mode: "embedding",
+      batch: { inputs: ["one", "two"], dimension: undefined }
+    })
 
     assert.strictEqual(audio.payload.text, "heard")
     assert.strictEqual(image.payload.image, "Ynl0ZXM=")
-    assert.deepEqual(embedding.payload.vector, [0.3, 0.2])
+    assert.deepEqual(embedding.payload.vectors, [[0.3, 0.2], [0.1, 0.4]])
     assert.strictEqual(embedding.counts?.input, 2)
   }))
 

@@ -183,7 +183,6 @@ export const Generation = Schema.Struct({
   object: Schema.optionalKey(
     Schema.Json.annotate({ description: "Open by design: structured output shaped by the caller's JSON Schema." })
   ),
-  vector: Schema.optionalKey(Schema.Array(Schema.Finite)),
   image: Schema.optionalKey(Schema.String),
   tools: Schema.Array(Proposal),
   usage: Schema.optionalKey(TokenUsage),
@@ -332,12 +331,16 @@ export const evaluate = (input: Request, rubric: string) =>
   )
 
 /**
- * Deterministic role responses for application tests. Missing roles remain unconfigured.
+ * Deterministic role responses for application tests. `vectors` answers `embed` per role. Missing roles remain
+ * unconfigured.
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
-export function testLayer(roles: Readonly<Record<string, typeof Generation.Type | ServiceError>>) {
+export function testLayer(
+  roles: Readonly<Record<string, typeof Generation.Type | ServiceError>>,
+  vectors: Readonly<Record<string, ReadonlyArray<number>>> = {}
+) {
   const generate = (input: Request) => {
     const result = Object.hasOwn(roles, input.role) ? roles[input.role] : undefined
     if (!result) return Effect.fail(new ServiceError({ reason: "NotConfigured" }))
@@ -379,11 +382,9 @@ export function testLayer(roles: Readonly<Record<string, typeof Generation.Type 
             : Effect.succeed(result.object)
       ),
     embed: (input) =>
-      Effect.flatMap(
-        generate(input),
-        (result) =>
-          result.vector ? Effect.succeed(result.vector) : Effect.fail(new ServiceError({ reason: "Malformed" }))
-      ),
+      Object.hasOwn(vectors, input.role)
+        ? Effect.succeed(vectors[input.role])
+        : Effect.flatMap(generate(input), () => Effect.fail(new ServiceError({ reason: "Malformed" }))),
     stream: (input) => Stream.unwrap(Effect.map(generate(input), (result) => Stream.fromArray<typeof Chunk.Type>([
       { type: "started", id: result.id, profile: result.profile },
       { type: "text", text: result.text },

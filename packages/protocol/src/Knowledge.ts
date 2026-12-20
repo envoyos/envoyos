@@ -7,7 +7,7 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { privacy, request, result } from "./AI.ts"
+import { embeddingDimension, privacy, request, result } from "./AI.ts"
 
 const name = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 
@@ -37,7 +37,7 @@ export const index = Schema.Struct({
   profile: name,
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
   privacy,
-  dimension: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 16000 })),
+  dimension: embeddingDimension,
   batch: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
 })
 

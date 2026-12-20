@@ -38,7 +38,8 @@ export const retrieve = Effect.fn("Knowledge.retrieve")(
     if (!permitted && index && request.strategy === "semantic") return yield* reject("Denied")
 
     const values = index && permitted ?
-      yield* vector(actor, app, index.config, request.query).pipe(
+      yield* vector(actor, app, index.config, [request.query]).pipe(
+        Effect.map(([values]) => values),
         Effect.catchTag(
           "AIError",
           (error) => request.strategy === "hybrid" ? Effect.succeed(undefined) : Effect.fail(error)

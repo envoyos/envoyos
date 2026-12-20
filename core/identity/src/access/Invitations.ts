@@ -171,7 +171,8 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
     // Reinstalling at the same slug must never inherit a previous invitation.
     app: installed?.id ?? input.app,
     role,
-    workspace: installed ? tester ? "test-" + id : input.workspace : "demo",
+    // A registered app's guest gets no workspace grant, so the name only labels the invitation.
+    workspace: installed ? tester ? "test-" + id : input.workspace ?? "" : "demo",
     actions: [...input.actions ?? []],
     digest: sha256Base64Url(invitation),
     createdAt: call.now,

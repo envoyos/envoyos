@@ -100,6 +100,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           owner: account,
           label: "Family",
           role: "reader",
+          workspace: "family",
           guestId: guest,
           redeemUntil: expires,
           expires,

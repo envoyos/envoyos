@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { guestActive, registeredApp } from "@envoyos/identity/access/Invitations"
-import { demoItems, invitations } from "@envoyos/identity/access/Schema"
+import { invitations } from "@envoyos/identity/access/Schema"
 import { audit, type Call } from "@envoyos/identity/Contract"
 import { Demo } from "@envoyos/protocol/Identity"
 import { InvitationTarget } from "@envoyos/protocol/IdentityInvitations"
@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto"
 
 import type { DemoStore } from "../identity/DemoRecords.ts"
 import { currentGrant } from "../workspace/Providers.ts"
+import { demoItems } from "./Schema.ts"
 
 /**
  * Reads the signed-in guest's demo records for one app and, with `message`, adds one when the role is `tester`.

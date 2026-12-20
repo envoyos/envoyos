@@ -366,6 +366,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
           label: "Guest",
           app: "alpha",
           role: "reader" as const,
+          workspace: "demo",
           redeemUntil,
           expires: now + day
         })

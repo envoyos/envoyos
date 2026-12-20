@@ -29,7 +29,6 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "core.authorization_codes": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.blocked_capabilities": ["SELECT", "INSERT", "DELETE"],
   "core.credentials": ["SELECT", "INSERT", "UPDATE", "DELETE"],
-  "core.demo_items": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.devices": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.guests": ["SELECT", "INSERT", "UPDATE"],
   "core.idempotency": ["SELECT", "INSERT", "UPDATE", "DELETE"],

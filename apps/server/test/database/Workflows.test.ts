@@ -250,6 +250,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         guestId: guest,
         app: "alpha",
         role: "tester",
+        workspace: "demo",
         confirmed: true,
         digest: randomUUID(),
         label: "demo",

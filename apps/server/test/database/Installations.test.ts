@@ -455,6 +455,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           label: "Reader",
           app: first.id,
           role: "reader",
+          workspace: "family",
           guestId,
           redeemUntil: 5000,
           expires: 5000

@@ -21,7 +21,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
-import { alphaItems, betaItems } from "../../src/modules/fixtures/Schema.ts"
+import { alphaItems, betaItems, demoItems } from "../../src/modules/fixtures/Schema.ts"
 import { fixtureSources } from "../../src/modules/fixtures/Sources.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { runOnce } from "../../src/platform/http/Idempotency.ts"
@@ -68,7 +68,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
   it.effect("grants the runtime exactly the reviewed privileges on every Core table", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const fixtures = new Set([alphaItems, betaItems].map((table) => {
+      const fixtures = new Set([alphaItems, betaItems, demoItems].map((table) => {
         const config = getTableConfig(table)
         return config.schema + "." + config.name
       }))

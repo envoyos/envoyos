@@ -7,14 +7,14 @@
 import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
-import { demoItems, guests, invitations } from "@envoyos/identity/access/Schema"
+import { guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import type { Provider } from "@envoyos/search/Providers"
 import { and, desc, eq, gt } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { currentGrant, note, ownerRecords, revisionFor } from "../workspace/Providers.ts"
-import { alphaItems, betaItems } from "./Schema.ts"
+import { alphaItems, betaItems, demoItems } from "./Schema.ts"
 
 const isUuid = Schema.is(uuid)
 

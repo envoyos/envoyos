@@ -67,6 +67,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
             label: row.id,
             app: "alpha",
             role: "reader" as const,
+            workspace: "demo",
             redeemUntil: 100,
             expires: 200
           })))

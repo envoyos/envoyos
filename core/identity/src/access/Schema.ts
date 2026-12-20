@@ -1,5 +1,5 @@
 /**
- * Delegated device access and isolated guest data.
+ * Delegated device access, guests and their invitations.
  *
  * @stability unstable
  * @since 0.0.1
@@ -81,7 +81,7 @@ export const invitations = core.table("invitations", {
   label: text().notNull(),
   app: text().notNull(),
   role: text({ enum: invitationRoles }).notNull(),
-  workspace: text().notNull().default("demo"),
+  workspace: text().notNull(),
   actions: text().array().notNull().default([]),
   revision: integer().notNull().default(1),
   digest: text().unique(),
@@ -120,16 +120,3 @@ export const workspaceGrants = core.table("workspace_grants", {
   index("workspace_recipient").on(row.guest, row.installation, row.expires),
   index("workspace_grants_installation").on(row.installation)
 ])
-
-/**
- * Guest records attached to a single invitation.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const demoItems = core.table("demo_items", {
-  id: uuid().primaryKey(),
-  grant: uuid().notNull().references(() => invitations.id),
-  message: text().notNull()
-}, (row) => [index("demo_grant").on(row.grant)])

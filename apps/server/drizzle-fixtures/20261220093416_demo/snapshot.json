@@ -1,0 +1,207 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ab62cbaf-d34a-4089-a7b6-3db5e501d90b",
+  "prevIds": [
+    "8eb5a0d6-9ff7-4a86-bb6e-80ee73665a45"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "demo"
+      ],
+      "writes": [
+        "s|sch|demo",
+        "n|sch|demo",
+        "e|sch|demo"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "demo",
+        "items"
+      ],
+      "writes": [
+        "s|tbl|demo.items",
+        "n|tbl|demo.items",
+        "e|tbl|demo.items",
+        "n|rel|demo.items",
+        "n|type|demo.items",
+        "n|rel|demo.items_pkey"
+      ],
+      "reads": [
+        "n|sch|demo"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "demo",
+        "items",
+        "demo_grant"
+      ],
+      "writes": [
+        "s|idx|demo.demo_grant",
+        "n|idx|demo.demo_grant",
+        "e|idx|demo.demo_grant",
+        "n|rel|demo.demo_grant"
+      ],
+      "reads": [
+        "n|tbl|demo.items",
+        "n|sch|demo",
+        "n|col|demo.items.grant"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "demo",
+        "items"
+      ],
+      "writes": [
+        "s|fk|demo.items.items_grant_invitations_id_fkey",
+        "n|fk|demo.items.items_grant_invitations_id_fkey",
+        "e|fk|demo.items.items_grant_invitations_id_fkey",
+        "n|con|demo.items.items_grant_invitations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|demo.items",
+        "n|sch|demo",
+        "n|tbl|core.invitations",
+        "n|sch|core",
+        "n|col|demo.items.grant",
+        "n|col|core.invitations.id",
+        "e|uniqueness|core.invitations.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "name": "demo",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "demo",
+        "name": "items",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "demo",
+        "table": "items",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "demo",
+        "table": "items",
+        "name": "grant",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "demo",
+        "table": "items",
+        "name": "message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "demo",
+        "table": "items",
+        "name": "demo_grant",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "grant",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "demo",
+        "table": "items",
+        "name": "items_grant_invitations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "grant"
+        ],
+        "schemaTo": "core",
+        "tableTo": "invitations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "demo",
+        "table": "items",
+        "name": "items_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

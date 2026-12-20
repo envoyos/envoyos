@@ -7,7 +7,7 @@
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
-import type { Transaction } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { demoAllowed, guestActive } from "@envoyos/identity/access/Invitations"
 import { audit, type Call } from "@envoyos/identity/Contract"
@@ -145,41 +145,52 @@ export const readUncached = Effect.fn("Settings.readUncached")(
   }
 )
 
+// The read cache can be remote, so the lookup runs after the caller's transaction commits. The revision is read in
+// that transaction, and a miss loads in its own short one. A load at a newer revision is not cached under the older
+// key: the lookup retries with the revision the load saw.
 const cached = Effect.fnUntraced(function*(call: Call, subject: Subject) {
   const { id, app, definition } = subject
-  if (definition.kind === "credential") return yield* load(call, subject)
+  if (definition.kind === "credential") return Effect.succeed(yield* load(call, subject))
 
+  const db = yield* Database
   const cache = yield* ReadCache
   const [row] = yield* call.tx.select({ revision: revisions.revision }).from(revisions).where(head(subject))
-  const revision = row?.revision ?? 0
+  let revision = row?.revision ?? 0
   const { key, version } = definition
   const device = definition.scopes.includes("device") ? target(subject, "device") : undefined
-  const result = Schema.Struct({
-    key: Schema.Literal(key),
-    revision: Schema.Literal(revision),
-    value: definition.schema,
-    source: Schema.Literals(["default", ...priority])
-  })
-  return yield* cache.read(
-    {
-      operation: "settings",
-      app,
-      audience: id,
-      revision,
-      args: [key, device ?? null, version]
-    },
-    result,
-    load(call, subject).pipe(
-      Effect.flatMap((value) =>
-        value.revision === revision ? Effect.succeed(value) : new SettingsError({ reason: "Conflict" })
+
+  const lookup = Effect.suspend(() => {
+    const expected = revision
+    const result = Schema.Struct({
+      key: Schema.Literal(key),
+      revision: Schema.Literal(expected),
+      value: definition.schema,
+      source: Schema.Literals(["default", ...priority])
+    })
+
+    return cache.read(
+      { operation: "settings", app, audience: id, revision: expected, args: [key, device ?? null, version] },
+      result,
+      db.transaction((tx) => load({ tx }, subject)).pipe(
+        Effect.flatMap((value) => {
+          if (value.revision === expected) return Effect.succeed(value)
+
+          revision = value.revision
+          return Effect.fail(new SettingsError({ reason: "Conflict" }))
+        })
       )
     )
+  })
+
+  return lookup.pipe(
+    Effect.retry({ times: 2, while: (error) => error instanceof SettingsError && error.reason === "Conflict" })
   )
-}, Effect.retry({ times: 2, while: (e) => e instanceof SettingsError && e.reason === "Conflict" }))
+})
 
 /**
- * Resolves the most specific override at the current revision. Credential references always bypass the
- * cache.
+ * Checks access and reads the setting's revision in the caller's transaction. Returns the lookup, which may use a
+ * remote cache, to run after that transaction commits. Credential references always bypass the cache and are
+ * resolved in the transaction.
  *
  * @stability unstable
  * @category getters
@@ -190,7 +201,8 @@ export const read = Effect.fn("Settings.read")(function*(call: Call, app: string
 })
 
 /**
- * Evaluates a flag for an owner or an authorized demo guest. A positive result grants no resource access.
+ * Evaluates a flag for an owner or an authorized demo guest. A positive result grants no resource access. Checks
+ * access in the caller's transaction and returns the cached lookup to run after it commits.
  *
  * @stability unstable
  * @category predicates
@@ -199,9 +211,9 @@ export const read = Effect.fn("Settings.read")(function*(call: Call, app: string
 export const flag = Effect.fn("Settings.flag")(
   function*(call: Call, app: string, device: string, key: "search.enabled" | "search.semantic") {
     const user = yield* subject(call, app, device, key, true)
-    if (key === "search.enabled" && (yield* blocked(call.tx, "search", [app]))) return false
-    const record = yield* cached(call, user)
-    return record.value === true
+    if (key === "search.enabled" && (yield* blocked(call.tx, "search", [app]))) return Effect.succeed(false)
+
+    return Effect.map(yield* cached(call, user), (record) => record.value === true)
   }
 )
 

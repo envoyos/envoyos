@@ -1,4 +1,5 @@
 import { NodeServices } from "@effect/platform-node"
+import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database, type Transaction } from "@envoyos/database/Database"
@@ -13,6 +14,7 @@ import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { outsideTransaction } from "../fixtures/Isolation.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const local = ReadCache.layer.pipe(
@@ -40,7 +42,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
           values: { "sidebar.order": ["events", "runs"], "display": { "layout": "Board" }, "theme": "dark" }
         }
         const get = (actor: Actor, app: string, key: string) =>
-          db.transaction((tx) => read(call(tx, actor), app, "desktop", key))
+          db.transaction((tx) => read(call(tx, actor), app, "desktop", key)).pipe(Effect.flatten)
         const set = (version: number, revision: number) =>
           db.transaction((tx) =>
             write(call(tx, user), "alpha", "mobile", "ui.alpha", {
@@ -105,7 +107,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         const db = yield* Database
         const actor = owner()
         const get = (app: string, device: string) =>
-          db.transaction((tx) => read(call(tx, actor), app, device, "timezone"))
+          db.transaction((tx) => read(call(tx, actor), app, device, "timezone")).pipe(Effect.flatten)
         const set = (app: string, scope: string, revision: number, value: string) =>
           db.transaction((tx) => write(call(tx, actor), app, "phone", "timezone", { scope, value, revision }))
         const clear = (app: string, scope: string, revision: number) =>
@@ -151,7 +153,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         const actor = owner()
         const guest: Actor = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: false }
         const evaluate = (who: Actor) =>
-          db.transaction((tx) => flag(call(tx, who), "alpha", "phone", "search.semantic"))
+          db.transaction((tx) => flag(call(tx, who), "alpha", "phone", "search.semantic")).pipe(Effect.flatten)
         const set = (scope: string, value: unknown) =>
           db.transaction((tx) =>
             write(call(tx, actor), "alpha", "phone", "search.semantic", { scope, value, revision: 0 })
@@ -180,6 +182,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
       }).pipe(Effect.provide([runtime, local]))
     }))
 
+  it.effect("looks up cached settings after the transaction commits and follows a newer revision", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* PgClient.PgClient
+        const cache = yield* ReadCache
+        const actor = owner()
+        const guarded = ReadCache.of({
+          ...cache,
+          read: (input, schema, load) =>
+            outsideTransaction(client, "cache.read").pipe(Effect.andThen(cache.read(input, schema, load)))
+        })
+        const set = (value: boolean, revision: number) =>
+          db.transaction((tx) =>
+            write(call(tx, actor), "alpha", "phone", "search.semantic", { scope: "application", value, revision })
+          )
+
+        yield* set(true, 0)
+        const lookup = yield* db.transaction((tx) => flag(call(tx, actor), "alpha", "phone", "search.semantic")).pipe(
+          Effect.provideService(ReadCache, guarded)
+        )
+        yield* set(false, 1)
+
+        // The lookup read revision 1. Its load sees revision 2 and retries under that key instead of caching it.
+        assert.isFalse(yield* lookup)
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
   it.effect("accepts only active app-specific credential references and never caches a suspended one", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
@@ -199,7 +230,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
           db.transaction((tx) =>
             write(call(tx, actor), app, "phone", "integration.credential", { scope: "application", revision: 0, value })
           )
-        const get = db.transaction((tx) => read(call(tx, actor), "alpha", "phone", "integration.credential"))
+        const get = db.transaction((tx) => read(call(tx, actor), "alpha", "phone", "integration.credential")).pipe(
+          Effect.flatten
+        )
 
         assert.strictEqual((yield* Effect.flip(set("alpha", "raw key")))._tag, "SettingsError")
         assert.strictEqual((yield* Effect.flip(set("beta", id)))._tag, "Missing")

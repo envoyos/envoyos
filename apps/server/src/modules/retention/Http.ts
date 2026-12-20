@@ -23,7 +23,7 @@ const day = 86_400_000
  * @since 0.0.1
  */
 export const retentionStatus = Effect.fn("Retention.status")(function*(call: Call) {
-  const setting = yield* Settings.read(call, "system", "", "retention")
+  const setting = yield* Settings.readUncached(call, "system", "", "retention")
   const policy = yield* Schema.decodeUnknownEffect(RetentionPolicy)(setting.value)
   const rows = yield* call.tx.select().from(retentionRuns).orderBy(retentionRuns.target)
 

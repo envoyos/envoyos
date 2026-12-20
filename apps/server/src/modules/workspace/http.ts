@@ -40,17 +40,18 @@ import { changeCapability, changeQuota, changeSchedule, workloads } from "./Work
 const settingsFailure = Failure.declare(Failure.settings)
 const searchFailure = Failure.declare(Failure.search)
 
+// Checks access and reads flag revisions in the session transaction. Returns the flag lookups, which may use a remote
+// cache, to run after it commits.
 const policy = Effect.fnUntraced(function*(call: Call, device: string, app: string) {
   const actor = call.actor
   if (!actor) return yield* new Unauthorized()
 
-  const enabled: Array<string> = []
-  const semanticApps: Array<string> = []
-  for (const id of app === "system" ? call.apps : [app]) {
-    if (!(yield* Settings.flag(call, id, device, "search.enabled"))) continue
-    enabled.push(id)
-    if (yield* Settings.flag(call, id, device, "search.semantic")) semanticApps.push(id)
-  }
+  const flags = yield* Effect.forEach(app === "system" ? call.apps : [app], (id) =>
+    Effect.all({
+      id: Effect.succeed(id),
+      enabled: Settings.flag(call, id, device, "search.enabled"),
+      semantic: Settings.flag(call, id, device, "search.semantic")
+    }))
 
   let grantRevision = "owner"
   if (actor.kind === "guest") {
@@ -61,17 +62,25 @@ const policy = Effect.fnUntraced(function*(call: Call, device: string, app: stri
     grantRevision = grant.id
   }
 
-  return {
-    enabled,
-    installed: app === "system" && actor.kind === "owner" ? yield* searchGrants(call) : [],
-    semanticApps,
-    viewer: {
-      audience: actor.kind,
-      owner: actor.id,
-      environment: actor.kind === "guest" ? "demo" : "private",
-      grantRevision
-    }
+  const installed = app === "system" && actor.kind === "owner" ? yield* searchGrants(call) : []
+  const viewer = {
+    audience: actor.kind,
+    owner: actor.id,
+    environment: actor.kind === "guest" ? "demo" : "private",
+    grantRevision
   }
+
+  return Effect.gen(function*() {
+    const enabled: Array<string> = []
+    const semanticApps: Array<string> = []
+    for (const { id, enabled: on, semantic } of flags) {
+      if (!(yield* on)) continue
+      enabled.push(id)
+      if (yield* semantic) semanticApps.push(id)
+    }
+
+    return { enabled, installed, semanticApps, viewer }
+  })
 })
 
 /**
@@ -82,7 +91,7 @@ const policy = Effect.fnUntraced(function*(call: Call, device: string, app: stri
  * @since 0.0.1
  */
 export const searchPolicy = (apps: ReadonlyArray<string>, app: string) =>
-  session(apps, app, (call, device) => policy(call, device, app))
+  session(apps, app, (call, device) => policy(call, device, app)).pipe(Effect.flatten)
 
 const find = (apps: ReadonlyArray<string>, app: string) =>
   Effect.fnUntraced(function*({ payload, request }: {
@@ -90,7 +99,7 @@ const find = (apps: ReadonlyArray<string>, app: string) =>
     readonly request: HttpServerRequest.HttpServerRequest
   }) {
     const device = request.cookies[deviceCookie] ?? ""
-    const current = transact(apps, (call) => policy(call, device, app))
+    const current = transact(apps, (call) => policy(call, device, app)).pipe(Effect.flatten)
 
     const before = yield* current
     const installed = before.installed.length ? yield* installedProviders : []
@@ -118,7 +127,7 @@ const find = (apps: ReadonlyArray<string>, app: string) =>
   }, searchFailure)
 
 const settings = (apps: ReadonlyArray<string>, app: string) => {
-  const change = Effect.fnUntraced(
+  const onDevice = Effect.fnUntraced(
     function*<A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>) {
       const request = yield* HttpServerRequest.HttpServerRequest
       const saved = request.cookies[deviceCookie]
@@ -132,13 +141,15 @@ const settings = (apps: ReadonlyArray<string>, app: string) => {
       }
 
       return result
-    },
-    settingsFailure
+    }
   )
+  const change = <A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>) =>
+    onDevice(work).pipe(settingsFailure)
 
   return {
+    // The cached lookup runs after the session transaction commits.
     read: ({ params }: { readonly params: { readonly key: string } }) =>
-      change((call, device) => Settings.read(call, app, device, params.key)),
+      onDevice((call, device) => Settings.read(call, app, device, params.key)).pipe(Effect.flatten, settingsFailure),
     write: ({ params, payload }: {
       readonly params: { readonly key: string }
       readonly payload: Parameters<typeof Settings.write>[4]

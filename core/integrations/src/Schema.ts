@@ -43,7 +43,7 @@ export const setups = integrations.table("setups", {
   slot: text().notNull(),
   expires: epochMillis().notNull(),
   state: text({ enum: setupStates }).notNull().default("pending")
-}, (t) => [oneOf("setups_state", t.state, setupStates)])
+}, (t) => [index("setups_app").on(t.app), oneOf("setups_state", t.state, setupStates)])
 
 /**
  * Every state of a connected account. `reauthorize` keeps the row until the owner consents again. Recovery holds an
@@ -97,6 +97,7 @@ export const connections = integrations.table("connections", {
 }, (t) => [
   index("account_subject").on(t.owner, t.provider, t.origin, t.subject),
   index("connections_credential").on(t.credential),
+  index("connections_oauth_client").on(t.oauthClient),
   oneOf("connections_provider", t.provider, providers),
   oneOf("connections_state", t.state, connectionStates),
   oneOf("connections_health", t.health, connectionHealth)
@@ -321,6 +322,9 @@ export const syncs = integrations.table("syncs", {
 }, (t) => [
   index("sync_due").on(t.state, t.due),
   uniqueIndex("sync_binding").on(t.binding, t.revision, t.operation),
+  index("syncs_input").on(t.input),
+  index("syncs_cursor").on(t.cursor),
+  index("syncs_result").on(t.result),
   oneOf("syncs_state", t.state, syncStates)
 ])
 

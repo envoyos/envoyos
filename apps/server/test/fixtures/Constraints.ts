@@ -52,17 +52,5 @@ export const unindexedForeignKeys: Readonly<Record<string, string>> = {
   "events.receipts.subscriber": "the subscribers are a fixed seed list that is never deleted",
   "notifications.challenges.destination": "cleared before its vault record is erased",
   "recovery.checks.point": "one row per kind",
-  "workflows.runs.grant": "invitations are revoked, never deleted",
-  // Missing indexes found by this test. Each one should get an index and leave this list.
-  "events.automations.event": "missing index: the events cascade scans automations",
-  "integrations.connections.oauth_client": "missing index",
-  "integrations.setups.app": "missing index: an installation purge scans setups",
-  "integrations.syncs.cursor": "missing index",
-  "integrations.syncs.input": "missing index",
-  "integrations.syncs.result": "missing index",
-  "mcp.grants.binding": "missing index: the primary key leads with client",
-  "mcp.invocations.binding": "missing index",
-  "notifications.deliveries.batch": "missing index",
-  "notifications.receipts.channel": "missing index: a channel delete scans receipts",
-  "notifications.telegram_interactions.app": "missing index: an installation purge scans interactions"
+  "workflows.runs.grant": "invitations are revoked, never deleted"
 }

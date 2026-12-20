@@ -208,6 +208,7 @@ export const deliveries = notifications.table(
     uniqueIndex("delivery_destination").on(t.occurrence, t.channel),
     index("notification_due").on(t.state, t.due),
     index("deliveries_channel").on(t.channel),
+    index("deliveries_batch").on(t.batch),
     oneOf("deliveries_state", t.state, deliveryStates)
   ]
 )
@@ -227,7 +228,11 @@ export const receipts = notifications.table("receipts", {
   outcome: text({ enum: batchOutcomes }).notNull(),
   status: integer(),
   total: integer().notNull()
-}, (t) => [index("receipts_finished").on(t.finished), oneOf("receipts_outcome", t.outcome, batchOutcomes)])
+}, (t) => [
+  index("receipts_finished").on(t.finished),
+  index("receipts_channel").on(t.channel),
+  oneOf("receipts_outcome", t.outcome, batchOutcomes)
+])
 
 /**
  * The email link cannot be used as a guest invitation until the second challenge is verified.
@@ -263,7 +268,11 @@ export const interactions = notifications.table("telegram_interactions", {
   command: text().notNull(),
   dedupe: text().notNull(),
   expires: epochMillis().notNull()
-}, (t) => [index("telegram_interaction_expiry").on(t.expires), index("telegram_interactions_link").on(t.link)])
+}, (t) => [
+  index("telegram_interaction_expiry").on(t.expires),
+  index("telegram_interactions_link").on(t.link),
+  index("telegram_interactions_app").on(t.app)
+])
 
 /**
  * A provider update and its job commit together. Keep no chat text here.

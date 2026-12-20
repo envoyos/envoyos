@@ -69,7 +69,10 @@ export const grants = mcp.table("grants", {
   revision: integer().notNull(),
   operation: text().notNull(),
   target: text().notNull()
-}, (table) => [primaryKey({ columns: [table.client, table.binding, table.operation] })])
+}, (table) => [
+  primaryKey({ columns: [table.client, table.binding, table.operation] }),
+  index("grants_binding").on(table.binding)
+])
 
 /**
  * Session handles remain private even in the owner activity view.
@@ -107,7 +110,11 @@ export const invocations = mcp.table(
   },
   (
     table
-  ) => [index("mcp_activity_client").on(table.client, table.started), index("invocations_started").on(table.started)]
+  ) => [
+    index("mcp_activity_client").on(table.client, table.started),
+    index("invocations_started").on(table.started),
+    index("invocations_binding").on(table.binding)
+  ]
 )
 
 /** @internal */

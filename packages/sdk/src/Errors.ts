@@ -76,12 +76,18 @@ export class Reauthorize extends Schema.TaggedError<Reauthorize>()(
 export class Missing extends Schema.TaggedError<Missing>()("Missing", requestId, { httpApiStatus: 404 }) {}
 
 /**
- * A stale revision, a replay or a state transition that no longer applies, reported as HTTP 409.
+ * A stale revision, a replay or a state transition that no longer applies, reported as HTTP 409. An idempotent write
+ * sets `reason`: `KeyReused` means the key was sent with a different request, and `Duplicate` means the write itself
+ * collided with an existing record.
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
-export class Conflict extends Schema.TaggedError<Conflict>()("Conflict", requestId, { httpApiStatus: 409 }) {}
+export class Conflict extends Schema.TaggedError<Conflict>()(
+  "Conflict",
+  { ...requestId, reason: Schema.optionalKey(Schema.Literals(["KeyReused", "Duplicate"])) },
+  { httpApiStatus: 409 }
+) {}
 
 /**
  * An upload cannot complete as sent, reported as HTTP 409. `Incomplete` means parts are missing, `Integrity` means the

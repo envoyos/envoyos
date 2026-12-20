@@ -6,6 +6,7 @@
 import { active, type Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
 import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { ObjectId, ShareId, Uuid } from "@envoyos/sdk/Identifiers"
@@ -22,8 +23,8 @@ import { authorize, pending } from "@envoyos/storage/uploads/Lifecycle"
 import { inventory, lockQuota } from "@envoyos/storage/uploads/Quota"
 import { collections, objects, processingJobs, uploads } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, sign, start } from "@envoyos/storage/uploads/Uploads"
-import { and, eq, isNull } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { and, eq, isNull, sql } from "drizzle-orm"
+import { Clock, Effect, Schema } from "effect"
 import { scanProvider } from "../processing/Files.ts"
 import { runJob } from "../processing/Jobs.ts"
 import { collect } from "../processing/Transport.ts"
@@ -45,7 +46,12 @@ const publish = Schema.Struct({ id, consent: Schema.Boolean })
 const grant = Schema.Struct({ id, options: Grant })
 const revoke = Schema.Struct({ revoke: ShareId })
 
-/** @internal */
+/**
+ * Authorizes in the caller's transaction and returns provider work as an effect to run after commit. That work opens
+ * its own short transactions and rechecks the capability and the installation revision in each, so no SQL lock is
+ * held across a provider call.
+ * @internal
+ */
 export const storageOperation = Effect.fn("Installed.storage")(
   function*(call: Call, installation: Installation, operation: string, resource: string, payload: Schema.Json) {
     if (call.actor?.kind !== "owner") return yield* new Forbidden()
@@ -62,17 +68,35 @@ export const storageOperation = Effect.fn("Installed.storage")(
         if (yield* blocked(transaction, "storage", [app])) return yield* new Forbidden()
       })
     }
+    // Provider work commits in its own transactions. Each rechecks the installation and carries the request trace
+    // to the events it publishes, as the authorization transaction did.
+    const current: Access = {
+      ...access,
+      check: Effect.fnUntraced(function*(transaction, mode, bytes) {
+        const { spanId } = yield* Effect.orDie(Effect.currentSpan)
+        yield* transaction.execute(sql`select set_config('workspace.trace',${call.traceId},true),
+          set_config('workspace.originating_span',${call.traceId + ":" + spanId},true)`)
+        yield* access.check(transaction, mode, bytes)
+        const live = yield* active({ ...call, tx: transaction }, app)
+        if (live.revision !== installation.revision) return yield* new Conflict()
+      })
+    }
     yield* access.check(tx, "use", 0)
     if (
       operation !== "storage.processing.run" && usesProvider(operation) && !(yield* StorageProvider).locations.length
     ) {
       return { storageFailure: "NotConfigured" } as const
     }
-    const file = Effect.fnUntraced(function*(objectId: string) {
+    const fileIn = Effect.fnUntraced(function*(transaction: Transaction, objectId: string) {
       if (!Schema.is(ObjectId)(objectId)) return yield* new Missing()
-      const row = yield* lookup(tx, access, objectId, now)
+      const row = yield* lookup(transaction, access, objectId, now)
       if (!row || row.collectionId !== collection) return yield* new Missing()
       return row
+    })
+    const file = (objectId: string) => fileIn(tx, objectId)
+    const fileAfter = Effect.fnUntraced(function*(objectId: string) {
+      const db = yield* Database
+      return yield* db.transaction((transaction) => fileIn(transaction, objectId))
     })
     if (operation === "storage.objects.configure" && Schema.is(Collection)(payload)) {
       yield* lockQuota(tx, app, owner)
@@ -94,7 +118,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
     if (operation === "storage.objects.reserve" && Schema.is(Reservation)(payload)) {
       const { key, name, mediaType, bytes, sha256, previousId } = payload
       if (previousId) yield* file(previousId)
-      return yield* start(access, {
+      return start(current, {
         key,
         name,
         mediaType,
@@ -105,53 +129,67 @@ export const storageOperation = Effect.fn("Installed.storage")(
       })
     }
     if (operation === "storage.objects.write" && Schema.is(target)(payload)) {
-      const row = yield* authorize(access, payload.id, true)
-      if (row.collectionId !== collection) return yield* new Missing()
-      if (Schema.is(cancel)(payload)) {
-        yield* abort(access, row.id)
+      return Effect.gen(function*() {
+        const row = yield* authorize(current, payload.id, true)
+        if (row.collectionId !== collection) return yield* new Missing()
+        if (Schema.is(cancel)(payload)) {
+          yield* abort(current, row.id)
+          return true
+        }
+        yield* pending(row)
+        if (Schema.is(signed)(payload)) return yield* sign(current, row.id, payload.number)
+        if (!Schema.is(inline)(payload) || row.bytes > 1024 ** 2) return yield* new Invalid()
+        const body = Buffer.from(payload.body, "base64")
+        if (body.length !== row.bytes || sha256Hex(body) !== row.sha256 || body.toString("base64") !== payload.body) {
+          return yield* new Invalid()
+        }
+
+        const provider = yield* StorageProvider
+        yield* provider.put(row.location, row.key, body)
+
+        // An abort, expiry or publication during the put already cleaned the staging key, so remove the late copy.
+        const after = yield* authorize(current, row.id, true)
+        if (after.state !== "pending") {
+          yield* provider.remove(row.location, row.key)
+          return yield* new UploadError({ reason: "Conflict" })
+        }
         return true
-      }
-      yield* pending(row)
-      if (Schema.is(signed)(payload)) return yield* sign(access, row.id, payload.number)
-      if (!Schema.is(inline)(payload) || row.bytes > 1024 ** 2) return yield* new Invalid()
-      const body = Buffer.from(payload.body, "base64")
-      if (body.length !== row.bytes || sha256Hex(body) !== row.sha256 || body.toString("base64") !== payload.body) {
-        return yield* new Invalid()
-      }
-      yield* (yield* StorageProvider).put(row.location, row.key, body)
-      return true
+      })
     }
     if (operation === "storage.objects.publish" && Schema.is(publish)(payload)) {
-      const row = yield* authorize(access, payload.id, true)
-      if (row.collectionId !== collection) return yield* new Missing()
       const scanner = yield* scanProvider
-      if (row.state !== "completed" && scanner === "managed" && !payload.consent) return yield* new Forbidden()
-      const result = yield* complete(access, row.id).pipe(
-        Effect.catchTag(
-          "UploadError",
-          (error) =>
-            error.reason === "Rejected" || error.reason === "Integrity" ? Effect.succeed(null) : Effect.fail(error)
+      return Effect.gen(function*() {
+        const row = yield* authorize(current, payload.id, true)
+        if (row.collectionId !== collection) return yield* new Missing()
+        if (row.state !== "completed" && scanner === "managed" && !payload.consent) return yield* new Forbidden()
+        const result = yield* complete(current, row.id).pipe(
+          Effect.catchTag(
+            "UploadError",
+            (error) =>
+              error.reason === "Rejected" || error.reason === "Integrity" ? Effect.succeed(null) : Effect.fail(error)
+          )
         )
-      )
-      if (scanner && row.state === "pending") {
-        const version = row.previousId ? (yield* file(row.previousId)).version + 1 : 1
-        // The upload can be rejected before an object exists. Keep only its reserved identity.
-        yield* tx.insert(processingJobs).values({
-          app,
-          owner,
-          objectId: row.objectId,
-          version,
-          kind: "scan",
-          implementation: scanner,
-          units: row.bytes,
-          consent: payload.consent,
-          updatedAt: now,
-          state: result ? "completed" : "rejected"
-        }).onConflictDoNothing()
-      }
-      if (!result) return { rejected: true }
-      const { id, name, mediaType, bytes, sha256, version } = yield* file(result.id)
-      return { id, name, mediaType, bytes, sha256, version }
+        if (scanner && row.state === "pending") {
+          const db = yield* Database
+          const version = row.previousId ? (yield* fileAfter(row.previousId)).version + 1 : 1
+          // The upload can be rejected before an object exists. Keep only its reserved identity.
+          yield* db.insert(processingJobs).values({
+            app,
+            owner,
+            objectId: row.objectId,
+            version,
+            kind: "scan",
+            implementation: scanner,
+            units: row.bytes,
+            consent: payload.consent,
+            updatedAt: yield* Clock.currentTimeMillis,
+            state: result ? "completed" : "rejected"
+          }).onConflictDoNothing()
+        }
+        if (!result) return { rejected: true }
+        const { id, name, mediaType, bytes, sha256, version } = yield* fileAfter(result.id)
+        return { id, name, mediaType, bytes, sha256, version }
+      })
     }
     if (operation === "storage.objects.read") {
       if (Schema.is(Schema.Struct({ capacity: Schema.Literal(true) }))(payload)) {
@@ -160,24 +198,29 @@ export const storageOperation = Effect.fn("Installed.storage")(
       }
       if (!Schema.is(target)(payload)) return yield* new Invalid()
       const row = yield* file(payload.id)
+      const provider = yield* StorageProvider
       if (Schema.is(download)(payload)) {
-        const url = yield* (yield* StorageProvider).signRead(row.location, row.key, row.name)
+        const url = yield* provider.signRead(row.location, row.key, row.name)
         return { url, bytes: row.bytes, sha256: row.sha256 }
       }
       if (Schema.is(part)(payload)) {
         const { offset } = payload
         if (offset >= row.bytes) return yield* new Invalid({ field: "offset" })
         const end = Math.min(row.bytes, offset + 1024 ** 2) - 1
-        const body = yield* collect(yield* (yield* StorageProvider).read(row.location, row.key, { start: offset, end }))
-        if (body.byteLength !== end - offset + 1) return yield* new UploadError({ reason: "Integrity" })
-        return { body: Buffer.from(body).toString("base64"), sha256: row.sha256, bytes: row.bytes }
+        return Effect.gen(function*() {
+          const body = yield* collect(yield* provider.read(row.location, row.key, { start: offset, end }))
+          if (body.byteLength !== end - offset + 1) return yield* new UploadError({ reason: "Integrity" })
+          return { body: Buffer.from(body).toString("base64"), sha256: row.sha256, bytes: row.bytes }
+        })
       }
       if (row.bytes > 1024 ** 2) return yield* new Invalid()
-      const bytes = yield* collect(yield* (yield* StorageProvider).read(row.location, row.key))
-      if (bytes.length !== row.bytes || sha256Hex(bytes) !== row.sha256) {
-        return yield* new UploadError({ reason: "Integrity" })
-      }
-      return { body: Buffer.from(bytes).toString("base64"), sha256: row.sha256 }
+      return Effect.gen(function*() {
+        const bytes = yield* collect(yield* provider.read(row.location, row.key))
+        if (bytes.length !== row.bytes || sha256Hex(bytes) !== row.sha256) {
+          return yield* new UploadError({ reason: "Integrity" })
+        }
+        return { body: Buffer.from(bytes).toString("base64"), sha256: row.sha256 }
+      })
     }
     if (operation === "storage.objects.delete" && Schema.is(target)(payload)) {
       const row = yield* file(payload.id)
@@ -193,16 +236,8 @@ export const storageOperation = Effect.fn("Installed.storage")(
       ) return yield* new Forbidden()
       const row = yield* file(payload.id)
       if (row.sourceId && payload.kind !== "scan" && payload.kind !== "metadata") return yield* new Invalid()
-      const scoped: Access = {
-        ...access,
-        check: Effect.fnUntraced(function*(transaction, mode, bytes) {
-          yield* access.check(transaction, mode, bytes)
-          const live = yield* active({ ...call, tx: transaction }, app)
-          if (live.revision !== installation.revision) return yield* new Conflict()
-        })
-      }
 
-      return yield* runJob(call, scoped, row, payload)
+      return yield* runJob(call, current, row, payload)
     }
     if (operation === "storage.objects.share") {
       const resolve = (_app: string, id: string, _actions: ReadonlyArray<string>, type: string, live: boolean) =>
@@ -278,8 +313,15 @@ export const storageAvailability = Effect.fnUntraced(
 /** Return expected transfer failures as data on the installed application channel only. @internal */
 export const installedStorageOperation = Effect.fnUntraced(
   function*(call: Call, installation: Installation, operation: string, resource: string, payload: Schema.Json) {
-    return yield* storageOperation(call, installation, operation, resource, payload).pipe(
-      Effect.catchTag("UploadError", (error) => Effect.succeed({ storageFailure: error.reason }))
+    const failure = (error: UploadError) => Effect.succeed({ storageFailure: error.reason })
+    const value = yield* storageOperation(call, installation, operation, resource, payload).pipe(
+      Effect.catchTag("UploadError", failure)
     )
+
+    if (!Effect.isEffect(value)) return value
+
+    return Effect.gen(function*() {
+      return yield* value
+    }).pipe(Effect.catchTag("UploadError", failure))
   }
 )

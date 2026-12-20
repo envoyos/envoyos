@@ -24,6 +24,7 @@ import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
+import { TestClock } from "effect/testing"
 
 import { createHash, randomUUID } from "node:crypto"
 import sharp from "sharp"
@@ -38,7 +39,7 @@ import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts
 import { ownerSession } from "../../src/platform/http/Security.ts"
 import { providerContract } from "../fixtures/Provider.ts"
 import { Postgres } from "../setup/Postgres.ts"
-import { installedStorage } from "./InstalledStorage.ts"
+import { installedStorage, installedStorageIsolation, installedStoragePool } from "./InstalledStorage.ts"
 import { wallpaperStorage } from "./WallpaperStorage.ts"
 
 const owner = (): Access => ({
@@ -69,6 +70,22 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* installedStorage.pipe(
+        Effect.provide([runtime, Credentials.optionalLayer]),
+        Effect.provide(NodeServices.layer)
+      )
+    }))
+  it.effect("runs installed provider calls after the authorization commits and removes a write that lost", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* installedStorageIsolation.pipe(
+        Effect.provide([runtime, Credentials.optionalLayer]),
+        Effect.provide(NodeServices.layer)
+      )
+    }))
+  it.effect("keeps a pooled connection free while eight installed puts wait on the provider", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* TestClock.withLive(installedStoragePool).pipe(
         Effect.provide([runtime, Credentials.optionalLayer]),
         Effect.provide(NodeServices.layer)
       )

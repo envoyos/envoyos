@@ -176,16 +176,20 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
             const request = HttpServerRequest.fromWeb(
               new Request("https://api.os.localhost/installed", { method: "POST" })
             )
-            const { file, trace } = yield* db.transaction((tx) => Effect.gen(function*() {
-              const call = yield* context(tx, request, [])
-              const file = yield* published(
-                yield* storageOperation({ ...call, actor }, installation, "storage.objects.publish", "entry", {
-                  id: upload.id,
-                  consent: false
-                })
-              )
-              return { file, trace: call.traceId }
-            })).pipe(Effect.withSpan("Browser.publish"))
+            const { file, trace } = yield* Effect.gen(function*() {
+              const { value, trace } = yield* db.transaction((tx) => Effect.gen(function*() {
+                const call = yield* context(tx, request, [])
+                const value = yield* storageOperation(
+                  { ...call, actor },
+                  installation,
+                  "storage.objects.publish",
+                  "entry",
+                  { id: upload.id, consent: false }
+                )
+                return { value, trace: call.traceId }
+              }))
+              return { file: yield* published(Effect.isEffect(value) ? yield* value : value), trace }
+            }).pipe(Effect.withSpan("Browser.publish"))
             const [event] = yield* db.select({ id: outbox.id }).from(outbox).where(eq(outbox.resourceId, file.id))
             const state = overview(actor.id).pipe(
               Effect.map(({ recent }) => recent.find((run) => run.event === event.id)!)

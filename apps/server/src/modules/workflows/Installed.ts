@@ -96,6 +96,12 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         }
         : undefined
 
+      // A service step that ran after commit discloses its result only while the worker still holds the lease.
+      const leased = db.transaction((check) => Effect.gen(function*() {
+        const current = yield* context(check, request, [])
+        if ((yield* exchange(current, token, command, allowedTool, linkStatus)) !== true) return yield* new Forbidden()
+      }))
+
       const result = yield* db.transaction((tx) => Effect.gen(function*() {
         const call = yield* context(tx, request, [])
         const op = command.operation
@@ -159,12 +165,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           const photo = checkpoint.photo
           return Effect.gen(function*() {
             const value = yield* readPhoto(photo)
-            yield* db.transaction((check) => Effect.gen(function*() {
-              const current = yield* context(check, request, [])
-              if ((yield* exchange(current, token, command, allowedTool, linkStatus)) !== true) {
-                return yield* new Forbidden()
-              }
-            }))
+            yield* leased
             return HttpServerResponse.jsonUnsafe({ value }, { headers })
           })
         }
@@ -180,10 +181,14 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         }
         if (op.capability.startsWith("storage.")) {
           const value = yield* storageOperation(current, installation, op.capability, op.resource, op.payload)
-          if (Effect.isEffect(value)) {
-            return Effect.map(value, (receipt) => HttpServerResponse.jsonUnsafe({ value: receipt }, { headers }))
-          }
-          return { value }
+          if (!Effect.isEffect(value)) return { value }
+
+          // Provider work runs after the lease transaction commits, so the app's job lock is free meanwhile.
+          return Effect.gen(function*() {
+            const receipt = yield* value
+            yield* leased
+            return HttpServerResponse.jsonUnsafe({ value: receipt }, { headers })
+          })
         }
         if (op.capability === "notifications.send") {
           return {

@@ -1,3 +1,4 @@
+import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert } from "@effect/vitest"
 import type { Installation } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
@@ -8,11 +9,14 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { InstalledSession } from "@envoyos/runtime/Installed"
 import * as Storage from "@envoyos/runtime/Storage"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { revisions } from "@envoyos/settings/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
-import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { head } from "@envoyos/storage/uploads/Multipart"
+import { uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Schema, Stream } from "effect"
+import { Clock, ConfigProvider, Deferred, Effect, Exit, Fiber, Ref, Schema, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -25,16 +29,20 @@ import {
   storageOperation
 } from "../../src/modules/storage/Installed.ts"
 import { storageInventory } from "../../src/modules/storage/Inventory.ts"
+import { outsideTransaction } from "../fixtures/Isolation.ts"
 
 /** @internal */
 export const installedContext = Effect.gen(function*() {
   const db = yield* Database
-  const actor = { kind: "owner", id: OwnerId.make(randomUUID()), fresh: true } as const
-  // A file whose other cases enrolled the owner keeps that row. Nothing here joins on it.
-  yield* db.insert(owner).values({ id: actor.id }).onConflictDoNothing()
+  // The owner row is a singleton, so a second context in the same database reuses it.
+  yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()) }).onConflictDoNothing()
+  const [account] = yield* db.select({ id: owner.id }).from(owner)
+  const actor = { kind: "owner", id: account.id, fresh: true } as const
+  const id = InstallationId.make(randomUUID())
+  const slug = "storage-fixture-" + id.slice(0, 8)
   const installation: Installation = {
-    id: InstallationId.make(randomUUID()),
-    slug: "storage-fixture",
+    id,
+    slug,
     name: null,
     lockedName: null,
     publisher: "test",
@@ -47,7 +55,7 @@ export const installedContext = Effect.gen(function*() {
     healthy: true,
     lastUsed: null,
     status: "active",
-    origin: "https://storage-fixture.os.localhost",
+    origin: "https://" + slug + ".os.localhost",
     grants: [
       "storage.objects.share",
       "storage.objects.read",
@@ -123,7 +131,9 @@ export const installedStorage = Effect.gen(function*() {
 
   assert.containsSubset(yield* invoke("processing.run", job), { state: "retry", attempts: 1 })
   yield* db.update(installations).set({ revision: 2 }).where(eq(installations.id, installation.id))
-  yield* lease.pipe(expectFailure({ _tag: "Conflict" }))
+  yield* Effect.gen(function*() {
+    return yield* lease
+  }).pipe(expectFailure({ _tag: "Conflict" }))
   yield* db.update(installations).set({ revision: 1 }).where(eq(installations.id, installation.id))
   yield* TestClock.adjust("1 second")
   assert.containsSubset(yield* invoke("processing.run", job), { state: "completed", attempts: 2 })
@@ -170,8 +180,12 @@ export const installedStorage = Effect.gen(function*() {
   assert.containsSubset(checked, { valid: true, file: { id: second.id } })
   assert.strictEqual(second.version, 2)
   yield* reserve().pipe(expectFailure({ _tag: "UploadError", reason: "QuotaExceeded" }))
-  const wire = (operation: string, resource: string, payload: Schema.Json) =>
-    db.transaction((tx) => installedStorageOperation({ ...request, tx }, installation, operation, resource, payload))
+  const wire = Effect.fnUntraced(function*(operation: string, resource: string, payload: Schema.Json) {
+    const value = yield* db.transaction((tx) =>
+      installedStorageOperation({ ...request, tx }, installation, operation, resource, payload)
+    )
+    return Effect.isEffect(value) ? yield* value : value
+  })
   assert.deepStrictEqual(yield* wire("storage.objects.reserve", "entry", { ...input, key: randomUUID() }), {
     storageFailure: "QuotaExceeded"
   })
@@ -305,4 +319,106 @@ export const installedStorage = Effect.gen(function*() {
   assert.strictEqual(info.width, 512)
   yield* invoke("objects.delete", source, "draft")
   yield* invoke("objects.read", { id: output }, "draft").pipe(expectFailure({ _tag: "Missing" }))
+})
+
+const identified = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
+
+/** @internal */
+export const installedStorageIsolation = Effect.gen(function*() {
+  const { db, invoke } = yield* installedContext
+  const real = yield* StorageProvider
+  const body = Buffer.from("isolated")
+  const input = { bytes: body.length, sha256: sha256Hex(body), name: "note.txt", mediaType: "text/plain" }
+  const reserve = () => invoke("objects.reserve", { ...input, key: randomUUID() }).pipe(Effect.flatMap(identified))
+
+  const client = yield* PgClient.PgClient
+  const probe = yield* db.transaction(() => outsideTransaction(client, "probe")).pipe(Effect.exit)
+  assert.isTrue(Exit.hasDies(probe))
+
+  const calls: Array<string> = []
+  const checked = <A, E, R>(operation: string, effect: Effect.Effect<A, E, R>) =>
+    outsideTransaction(client, operation).pipe(
+      Effect.tap(() => Effect.sync(() => calls.push(operation))),
+      Effect.andThen(effect)
+    )
+  const guarded = StorageProvider.of({
+    ...real,
+    put: (...input) => checked("put", real.put(...input)),
+    copy: (...input) => checked("copy", real.copy(...input)),
+    verify: (...input) => checked("verify", real.verify(...input)),
+    read: (...input) => checked("read", real.read(...input))
+  })
+
+  yield* Effect.gen(function*() {
+    const { id } = yield* reserve()
+    assert.isTrue(yield* invoke("objects.write", { id, body: body.toString("base64") }))
+    const published = yield* invoke("objects.publish", { id, consent: false }).pipe(Effect.flatMap(identified))
+
+    assert.deepStrictEqual(yield* invoke("objects.read", { id: published.id }), {
+      body: body.toString("base64"),
+      sha256: input.sha256
+    })
+  }).pipe(Effect.provideService(StorageProvider, guarded))
+
+  assert.deepStrictEqual(calls, ["put", "copy", "verify", "read"])
+
+  // An abort that commits while the put runs leaves the late object behind unless the write removes it again.
+  const raced = yield* reserve()
+  const context = yield* Effect.context<Database | StorageProvider | Credentials>()
+  const aborting = StorageProvider.of({
+    ...real,
+    put: (...input) =>
+      invoke("objects.write", { id: raced.id, abort: true }).pipe(
+        Effect.provide(context),
+        Effect.orDie,
+        Effect.andThen(real.put(...input))
+      )
+  })
+  yield* invoke("objects.write", { id: raced.id, body: body.toString("base64") }).pipe(
+    Effect.provideService(StorageProvider, aborting),
+    expectFailure({ _tag: "UploadError", reason: "Conflict" })
+  )
+
+  const [staged] = yield* db.select().from(uploads).where(eq(uploads.id, raced.id))
+  assert.strictEqual(staged.state, "aborted")
+  assert.isUndefined(yield* head(staged.location, staged.key))
+})
+
+/** @internal */
+export const installedStoragePool = Effect.gen(function*() {
+  const { db, invoke } = yield* installedContext
+  const real = yield* StorageProvider
+  const body = Buffer.from("pooled")
+  const input = { bytes: body.length, sha256: sha256Hex(body), name: "note.txt", mediaType: "text/plain" }
+  const writers = 8
+
+  const ids = yield* Effect.forEach(
+    Array.from({ length: writers }),
+    () => invoke("objects.reserve", { ...input, key: randomUUID() }).pipe(Effect.flatMap(identified))
+  )
+
+  const waiting = yield* Ref.make(0)
+  const held = yield* Deferred.make<void>()
+  const release = yield* Deferred.make<void>()
+  const slow = StorageProvider.of({
+    ...real,
+    put: Effect.fnUntraced(function*(...input) {
+      if ((yield* Ref.updateAndGet(waiting, (count) => count + 1)) === writers) yield* Deferred.succeed(held, void 0)
+      yield* Deferred.await(release)
+      return yield* real.put(...input)
+    })
+  })
+
+  const writes = yield* Effect.forEach(
+    ids,
+    ({ id }) => invoke("objects.write", { id, body: body.toString("base64") }),
+    { concurrency: writers }
+  ).pipe(Effect.provideService(StorageProvider, slow), Effect.forkChild)
+  yield* Deferred.await(held)
+
+  // Every pooled connection would still be checked out if the puts ran inside their authorization transactions.
+  yield* db.transaction((tx) => tx.select().from(revisions).limit(1)).pipe(Effect.timeout("500 millis"))
+
+  yield* Deferred.succeed(release, void 0)
+  assert.deepStrictEqual(yield* Fiber.join(writes), [true, true, true, true, true, true, true, true])
 })

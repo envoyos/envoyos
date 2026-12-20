@@ -92,6 +92,12 @@ const claim = Effect.fnUntraced(function*(now: number) {
   }))
 })
 
+const processed = Schema.Struct({
+  id: Schema.String,
+  state: Schema.Literals(["completed", "rejected", "retry"]),
+  output: Schema.NullOr(Schema.String)
+})
+
 type Claim = Exclude<Effect.Success<ReturnType<typeof claim>>, void | null>
 
 const advance = Effect.fnUntraced(function*(item: Claim) {
@@ -216,16 +222,20 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     }))
     if (!Effect.isEffect(task)) return yield* new Invalid()
     const receipt = yield* task
+    if (!Schema.is(processed)(receipt)) return yield* new Invalid()
     reference = receipt.id
     if (receipt.state === "retry") state = "waiting"
     else if (receipt.state !== "completed") state = "failed"
     else if (step._tag === "ocr" && receipt.output) {
-      const result = yield* db.transaction((tx) => Effect.gen(function*() {
+      // The read authorizes in one transaction and fetches the bytes after commit. The generation fence below
+      // discards the text if another worker took the run meanwhile.
+      const read = yield* db.transaction((tx) => Effect.gen(function*() {
         const call = yield* scope(tx)
         return yield* storageOperation(call, yield* active(call, source), "storage.objects.read", step.collection, {
           id: receipt.output
         })
       }))
+      const result = Effect.isEffect(read) ? yield* read : read
       if (!Schema.is(Schema.Struct({ body: Schema.String }))(result)) return yield* new Invalid()
       values[run.step + ".text"] = Buffer.from(result.body, "base64").toString("utf8")
     }

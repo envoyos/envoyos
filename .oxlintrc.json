@@ -142,6 +142,15 @@
       }
     },
     {
+      // Handlers fail with declared sdk error classes; ingress and the builder own every error body.
+      "files": [
+        "apps/server/src/modules/**"
+      ],
+      "rules": {
+        "envoyos/no-tagged-response": "error"
+      }
+    },
+    {
       // Entry points may launch a runtime.
       "files": [
         "apps/console/src/client.tsx",

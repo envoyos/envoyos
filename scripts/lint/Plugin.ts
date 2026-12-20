@@ -5,6 +5,7 @@
  */
 import noAsyncFunction from "./NoAsyncFunction.ts"
 import noDecorativeSeparator from "./NoDecorativeSeparator.ts"
+import noTaggedResponse from "./NoTaggedResponse.ts"
 import noUncheckedFailure from "./NoUncheckedFailure.ts"
 
 /**
@@ -18,6 +19,7 @@ export default {
   rules: {
     "no-async-function": noAsyncFunction,
     "no-decorative-separator": noDecorativeSeparator,
+    "no-tagged-response": noTaggedResponse,
     "no-unchecked-failure": noUncheckedFailure
   }
 }

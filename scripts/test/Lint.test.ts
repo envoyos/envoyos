@@ -3,6 +3,7 @@ import { RuleTester } from "oxlint/plugins-dev"
 
 import noAsyncFunction from "../lint/NoAsyncFunction.ts"
 import noDecorativeSeparator from "../lint/NoDecorativeSeparator.ts"
+import noTaggedResponse from "../lint/NoTaggedResponse.ts"
 import noUncheckedFailure from "../lint/NoUncheckedFailure.ts"
 
 // RuleTester only accepts its test runner through these static setters.
@@ -46,5 +47,20 @@ new RuleTester().run("no-decorative-separator", noDecorativeSeparator, {
     { code: "const a = \"a \u00b7 b\"", errors: [{ messageId: "separator" }] },
     { code: "const a = `${b} \u2022 ${c}`", errors: [{ messageId: "separator" }] },
     { code: "const a = <span>A &middot; B</span>", filename: "Label.tsx", errors: [{ messageId: "separator" }] }
+  ]
+})
+
+new RuleTester().run("no-tagged-response", noTaggedResponse, {
+  valid: [
+    "HttpServerResponse.jsonUnsafe({ id }, { status: 201 })",
+    "HttpServerResponse.json(Schema.encodeSync(Missing)(new Missing()), { status: 404 })",
+    "HttpServerResponse.text(\"_tag\")"
+  ],
+  invalid: [
+    {
+      code: "HttpServerResponse.jsonUnsafe({ _tag: \"Missing\" }, { status: 404 })",
+      errors: [{ messageId: "tagged" }]
+    },
+    { code: "HttpServerResponse.json({ \"_tag\": tag, requestId })", errors: [{ messageId: "tagged" }] }
   ]
 })

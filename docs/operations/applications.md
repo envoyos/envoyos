@@ -117,7 +117,7 @@ Open **Console → Applications**. Select the app to review grants, simulate acc
 
 Health checks suspend access while the app is unavailable and preserve the installation revision. A change to the installation revision ends existing app sessions. Sign in again through Home. Protected streams recheck their session every five seconds. For sensitive downloads, serve the bytes through a protected route and check access on each read. A recipient can keep downloaded copies. Previously issued storage links remain usable until their own expiry.
 
-The history panel exports up to 1,000 recent events. The database retains older events and keeps them after purge. Export before purging if you need a copy accessible outside PostgreSQL.
+The history panel lists changes, logins and refused requests. Allowed requests leave no event. They update the app's **Last used** time, at most once a minute. The panel exports up to 1,000 recent events. The database retains older events and keeps them after purge. Export before purging if you need a copy accessible outside PostgreSQL.
 
 ## How managed apps reach Core
 

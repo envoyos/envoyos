@@ -45,6 +45,7 @@ export const installedContext = Effect.gen(function*() {
     restoreReceipt: null,
     restoreGeneration: 1,
     healthy: true,
+    lastUsed: null,
     status: "active",
     origin: "https://storage-fixture.os.localhost",
     grants: [

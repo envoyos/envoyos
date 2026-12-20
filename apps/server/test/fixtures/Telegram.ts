@@ -27,6 +27,7 @@ export function botApp(slug: string): Installation {
     restoreReceipt: null,
     restoreGeneration: 1,
     healthy: true,
+    lastUsed: null,
     status: "active",
     origin: "https://" + slug + ".os.localhost",
     grants,

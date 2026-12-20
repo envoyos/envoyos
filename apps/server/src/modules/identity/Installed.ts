@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Exchange, Reply } from "@envoyos/api/Installed"
-import { decide, guestGrant, record, requireCredential, visible } from "@envoyos/applications/Registry"
+import { decide, guestGrant, record, requireCredential, touch, visible } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
@@ -74,6 +74,7 @@ const authorize = Effect.fnUntraced(
         )
       }
       yield* record(current, client, "login", client.revision)
+      yield* touch(current, client)
       return { ...binding, _tag: request._tag, token }
     }
 

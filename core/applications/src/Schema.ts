@@ -33,7 +33,9 @@ export const installations = core.table("installations", {
   restoring: uuid(),
   restoreReceipt: jsonb("restore_receipt"),
   restoreGeneration: integer("restore_generation").notNull().default(1),
-  healthy: boolean().notNull().default(false)
+  healthy: boolean().notNull().default(false),
+  // Set by allowed access decisions and logins, at most once a minute, so reads do not write history rows.
+  lastUsed: epochMillis("last_used")
 }, (r) => [oneOf("installations_status", r.status, installationStatuses)])
 
 /** @internal */

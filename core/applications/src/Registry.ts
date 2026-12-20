@@ -10,7 +10,7 @@ import { evaluate } from "@envoyos/policy/Decision"
 import { displayName } from "@envoyos/sdk/Application"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { and, asc, eq, gt, sql } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, isNull, lt, or } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { timingSafeEqual } from "node:crypto"
 import { history, type historyOutcomes, installations, operations } from "./Schema.ts"
@@ -25,7 +25,7 @@ const canEnable = (row: Installation) =>
   row.status === "disabled" && row.healthy && (row.release.manifest.profile === "static" || !!row.credential)
 
 /** @internal */
-export const visible = (row: Installation & { lastUsed?: number | null }) => ({
+export const visible = (row: Installation) => ({
   id: row.id,
   slug: row.slug,
   origin: row.origin,
@@ -56,21 +56,15 @@ export const visible = (row: Installation & { lastUsed?: number | null }) => ({
     : "publisher" as const,
   canEnable: canEnable(row),
   nameLocked: row.lockedName !== null,
-  lastUsed: row.lastUsed ?? null,
+  lastUsed: row.lastUsed,
   ...row.release.manifest.capabilities
 })
 
 /** @internal */
 export const inventory = Effect.fnUntraced(function*(call: Call) {
   if (call.actor?.kind !== "owner") return yield* new Forbidden()
-  const rows = yield* call.tx.select({
-    row: installations,
-    lastUsed: sql<number | null>`(
-    select max(${history.at}) from ${history} where ${history.installation}=${installations.id}
-    and ${history.action} in ('access','login') and ${history.outcome}='allow'
-  )`.mapWith(Number)
-  }).from(installations).orderBy(asc(installations.slug))
-  return rows.map(({ row, lastUsed }) => visible({ ...row, lastUsed }))
+  const rows = yield* call.tx.select().from(installations).orderBy(asc(installations.slug))
+  return rows.map(visible)
 })
 
 /** @internal */
@@ -190,7 +184,28 @@ export const record = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Sets `last_used` to `call.now` unless it moved within the last minute. A fresh value takes no lock. A row another
+ * transaction holds is skipped: request paths lock the installation `FOR SHARE`, and waiting for them could deadlock two
+ * concurrent requests.
+ *
+ * @internal
+ */
+export const touch = (call: Call, row: Installation) =>
+  call.tx.update(installations).set({ lastUsed: call.now }).where(inArray(
+    installations.id,
+    call.tx.select({ id: installations.id }).from(installations).where(and(
+      eq(installations.id, row.id),
+      or(isNull(installations.lastUsed), lt(installations.lastUsed, call.now - 60000))
+    )).for("no key update", { skipLocked: true })
+  ))
+
+/**
+ * Evaluates one access request. Allowed decisions update `last_used` only. Denials, limits and approvals write a
+ * history and an audit row. A simulation writes nothing.
+ *
+ * @internal
+ */
 export const decide = Effect.fn("Registry.decide")(
   function*(call: Call, row: Installation, input: { operation: string; resource: string }, simulation = false) {
     const actor = call.actor
@@ -220,16 +235,22 @@ export const decide = Effect.fn("Registry.decide")(
         }
         : {})
     })
-    if (!simulation) {
-      yield* record(
-        call,
-        row,
-        "access",
-        row.revision,
-        input.operation + " (" + decision.reason + ")",
-        decision.decision
-      )
+    if (simulation) return decision
+
+    if (decision.decision === "allow") {
+      yield* touch(call, row)
+      yield* Effect.annotateCurrentSpan({ installationId: row.id, app: row.slug, outcome: decision.decision })
+      return decision
     }
+
+    yield* record(
+      call,
+      row,
+      "access",
+      row.revision,
+      input.operation + " (" + decision.reason + ")",
+      decision.decision
+    )
     return decision
   }
 )

@@ -2,19 +2,20 @@ import { assert, layer } from "@effect/vitest"
 import { execute } from "@envoyos/applications/Deployment"
 import { change, decide, guestGrant, inventory, listActive, requireCredential } from "@envoyos/applications/Registry"
 import { signingBytes } from "@envoyos/applications/Release"
+import { history } from "@envoyos/applications/Schema"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/Schema"
 import type { Call } from "@envoyos/identity/Contract"
-import { families, sessions as appSessions } from "@envoyos/identity/Schema"
+import { events, families, sessions as appSessions } from "@envoyos/identity/Schema"
 import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { InstallationId, ObjectId, OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
 import { blobs, nativeObjects, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 
@@ -262,20 +263,38 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           Effect.flatMap(operationId)
         )
         yield* run({ action: "fail", operation })
+        const read = { operation: "entries.read", resource: "entry" }
+        const lastUsed = Effect.map(transaction(inventory), (rows) => rows.find((r) => r.id === first.id)?.lastUsed)
         yield* transaction((call) => Effect.gen(function*() {
           const row = yield* requireCredential(call, first.id, first.credential)
           assert.strictEqual(row.release.version, "1.0.0")
-          assert.strictEqual(
-            (yield* decide(call, row, { operation: "entries.read", resource: "entry" })).decision,
-            "allow"
-          )
+          assert.strictEqual((yield* decide(call, row, read)).decision, "allow")
+          assert.strictEqual((yield* decide({ ...call, now: 61234 }, row, read)).decision, "allow")
           assert.strictEqual(
             (yield* decide(call, row, { operation: "entries.write", resource: "entry" })).decision,
             "deny"
           )
         }))
+        assert.strictEqual(yield* lastUsed, 1234)
+
+        // Allowed decisions leave no evidence rows, so only the denial is recorded.
+        const recorded = yield* db.select({ outcome: history.outcome }).from(history).where(
+          and(eq(history.installation, first.id), eq(history.action, "access"))
+        )
+        const audited = yield* db.select({ decision: events.decision }).from(events).where(
+          and(eq(events.target, first.id), eq(events.action, "installation.access"))
+        )
+        assert.deepStrictEqual(recorded, [{ outcome: "deny" }])
+        assert.deepStrictEqual(audited, [{ decision: "deny" }])
+
+        yield* transaction((call) =>
+          Effect.flatMap(
+            requireCredential(call, first.id, first.credential),
+            (row) => decide({ ...call, now: 61235 }, row, read)
+          )
+        )
+        assert.strictEqual(yield* lastUsed, 61235)
         const rows = yield* transaction(inventory)
-        assert.strictEqual(rows.find((r) => r.id === first.id)?.lastUsed, 1234)
         assert.deepStrictEqual(rows.find((r) => r.id === first.id)?.dashboard, [
           { name: "Entry reads", display: "counter", metric: "traces", operation: "read" }
         ])

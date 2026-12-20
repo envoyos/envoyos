@@ -872,6 +872,35 @@ previewTest("Console reassigns and revokes an application role independently", a
   await expect(page.getByRole("button", { name: "Add a role" })).toBeVisible()
 })
 
+previewTest("Console builds the assigned search model and switches to it", async ({ page }) => {
+  const consoleOrigin = origins.api.replace("api.", "console.")
+  await page.goto(consoleOrigin + "/ai-access?preview=workspace&app=system")
+  await expect(page.getByRole("heading", { name: "Search embeddings" })).toBeVisible()
+  await expect(page.getByLabel("search-embedding profile")).toContainText("search-embeddings")
+  await page.getByRole("button", { name: "Test model" }).last().click()
+  await page.getByRole("dialog").getByRole("button", { name: "Run test" }).click()
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("768-dimension vectors")
+  await page.keyboard.press("Escape")
+
+  await page.goto(consoleOrigin + "/search?preview=workspace")
+  const semantic = page.locator("section").filter({ has: page.getByRole("heading", { name: "Semantic search" }) })
+    .last()
+  await expect(semantic).toContainText("all-minilm")
+  await expect(page.getByRole("note")).toContainText("sent to the assigned model’s provider")
+  await page.getByRole("button", { name: "Use the assigned model" }).click()
+  await expect(semantic).toContainText("Building")
+
+  const change = page.getByRole("button", { name: "Switch to new model" })
+  await expect(change).toBeVisible({ timeout: 15000 })
+  await expect(page.getByText("1,495 of 1,496 documents embedded").first()).toBeVisible()
+  await expect(page.getByText("drive/file/scan-0042.pdf")).toBeVisible()
+  await expect(page.getByText("The document has no text to embed.")).toBeVisible()
+  await change.click()
+  await expect(change).toHaveCount(0)
+  await expect(semantic).toContainText("nomic-embed-text")
+  await expect(page.getByText("Retiring")).toBeVisible()
+})
+
 previewTest("Console scopes the usage breakdown to the selected application", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/applications/tide?preview")
   await page.getByRole("article").getByRole("link", { name: "Intelligence", exact: true }).click()

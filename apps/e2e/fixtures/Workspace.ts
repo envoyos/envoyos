@@ -1,8 +1,10 @@
 import { expect, type Page } from "@playwright/test"
 
+import { environment } from "./Environment.ts"
 import { intelligenceJourney } from "./Intelligence.ts"
 import { observeSettings } from "./Live.ts"
 import { origins } from "./Origins.ts"
+import { searchModelJourney } from "./SearchModels.ts"
 import { workflowJourney } from "./Workflows.ts"
 
 const api = origins.api + "/alpha"
@@ -128,10 +130,15 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   const semantic = api + "/settings/search.semantic"
   expect((await request.post(semantic, { headers, data: { scope: "application", revision: 0, value: true } })).status())
     .toBe(200)
-  expect(await (await query(guest, "vehicle")).json()).toMatchObject({
-    count: 1,
-    items: [{ title: "private automobile", link: "/alpha/demo" }]
-  })
+  // Without an active embedding model, semantic search stays lexical and finds no synonym.
+  expect((await (await query(guest, "vehicle")).json()).count).toBe(0)
+  if (environment.aiFixtures) {
+    await searchModelJourney(request, admin)
+    await expect.poll(async () => (await query(guest, "vehicle")).json()).toMatchObject({
+      count: 1,
+      items: [{ title: "private automobile", link: "/alpha/demo" }]
+    })
+  }
   expect(
     (await guest.request.post(semantic, {
       headers: restricted,

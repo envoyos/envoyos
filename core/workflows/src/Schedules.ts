@@ -5,11 +5,12 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
+import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, type OwnerId, type RunId, Uuid } from "@envoyos/sdk/Identifiers"
-import { and, count, eq, inArray, isNull, lte, min, notInArray, or, sql } from "drizzle-orm"
+import { and, count, eq, inArray, isNull, lte, min, or, sql } from "drizzle-orm"
 import { Clock, Effect, Result, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -20,7 +21,7 @@ import { visible } from "./scheduling/History.ts"
 import { invalidate } from "./scheduling/Invalidate.ts"
 import { due, preview, type Rule, ScheduleError } from "./scheduling/Recurrence.ts"
 import { occurrences, schedules } from "./scheduling/Schema.ts"
-import { policies, runs, terminal } from "./Schema.ts"
+import { nonTerminal, policies, runs } from "./Schema.ts"
 import { policy } from "./WorkerPolicies.ts"
 
 type Schedule = typeof schedules.$inferSelect
@@ -217,7 +218,7 @@ const busy = Effect.fnUntraced(function*(tx: Transaction, schedule: Schedule) {
     .where(
       and(
         eq(occurrences.schedule, schedule.id),
-        notInArray(runs.status, terminal)
+        inLiterals(runs.status, nonTerminal)
       )
     ).limit(1)
   return running !== undefined
@@ -385,7 +386,7 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
         : undefined
       if (limits && times.length && !overlap) {
         const [used] = yield* tx.select({ n: count() }).from(runs).where(
-          and(eq(runs.app, app), notInArray(runs.status, terminal))
+          and(eq(runs.app, app), inLiterals(runs.status, nonTerminal))
         )
         const eligible = times.filter((at) => schedule.expiresAfterMs === null || at + schedule.expiresAfterMs > now)
         if (used.n + eligible.length > limits.capacity) return false

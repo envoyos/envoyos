@@ -3,18 +3,24 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { inLiterals } from "@envoyos/database/Columns"
 import type { Transaction } from "@envoyos/database/Database"
-import { and, eq, notInArray } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { runs, terminal } from "../Schema.ts"
+import { nonTerminal, runs } from "../Schema.ts"
 import { transition } from "../Transitions.ts"
 import { occurrences } from "./Schema.ts"
 
 /** @internal */
 export const invalidate = Effect.fnUntraced(function*(tx: Transaction, id: string, actor: string) {
   const live = yield* tx.select({ run: runs }).from(occurrences).innerJoin(runs, eq(runs.id, occurrences.run))
-    .where(and(eq(occurrences.schedule, id), notInArray(runs.status, [...terminal, "cancelling", "reconciling"]))).for(
+    .where(
+      and(
+        eq(occurrences.schedule, id),
+        inLiterals(runs.status, nonTerminal.filter((status) => status !== "cancelling" && status !== "reconciling"))
+      )
+    ).for(
       "update",
       {
         of: runs

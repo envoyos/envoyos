@@ -5,18 +5,19 @@
  * @since 0.0.1
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import type { Principal } from "@envoyos/protocol/Identity"
 import type { RunId } from "@envoyos/sdk/Identifiers"
-import { and, asc, count, desc, eq, notInArray, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
 import { initialStatus } from "./DispatchPolicy.ts"
 import { submitIn, workload } from "./Installed.ts"
 import { conflict, definition, imageInput, invalid, JobError, reportInput, validate } from "./Jobs.ts"
-import { attempts as attemptRows, history, runs, terminal } from "./Schema.ts"
+import { attempts as attemptRows, history, nonTerminal, runs, terminal } from "./Schema.ts"
 import { locked, transition } from "./Transitions.ts"
 
 /**
@@ -76,7 +77,7 @@ const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission,
     return existing
   }
   const [active] = yield* tx.select({ n: count() }).from(runs).where(
-    and(eq(runs.app, app), notInArray(runs.status, terminal), grant ? eq(runs.principal, principal) : undefined)
+    and(eq(runs.app, app), inLiterals(runs.status, nonTerminal), grant ? eq(runs.principal, principal) : undefined)
   )
   if (active.n >= (grant ? 10 : 1000)) return yield* new JobError({ reason: "Busy" })
 

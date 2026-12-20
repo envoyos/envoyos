@@ -46,6 +46,18 @@ export const workflowSchema = pgSchema("workflows")
  */
 export const terminal: Array<typeof runStatus.Type> = ["completed", "failed", "cancelled", "timed_out"]
 
+/**
+ * Every other state: the run still holds capacity or may resume. Tick queries filter with this list, inlined as
+ * literals, so the planner can use the `runs_active` partial index.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const nonTerminal: Array<typeof runStatus.Type> = runStatus.literals.filter((status) =>
+  !terminal.includes(status)
+)
+
 const finished = sql.raw(terminal.map((status) => `'${status}'`).join(", "))
 
 /**

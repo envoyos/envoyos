@@ -3,16 +3,17 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { inLiterals } from "@envoyos/database/Columns"
 import type { Transaction } from "@envoyos/database/Database"
 import type { Timer } from "@envoyos/sdk/Jobs"
-import { and, count, eq, isNotNull, notInArray } from "drizzle-orm"
+import { and, count, eq, isNotNull } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { pauseStep, unfinished } from "./Journal.ts"
 import { due } from "./scheduling/Recurrence.ts"
 import { schedules } from "./scheduling/Schema.ts"
 import { timerOperation } from "./scheduling/Timers.ts"
-import { attempts, runs, terminal } from "./Schema.ts"
+import { attempts, nonTerminal, runs } from "./Schema.ts"
 import { transition } from "./Transitions.ts"
 
 /**
@@ -26,7 +27,7 @@ export const freeze = Effect.fn("Restore.freeze")(function*(tx: Transaction, app
   const active = yield* tx.select().from(runs).where(and(
     eq(runs.app, app),
     isNotNull(runs.installationRevision),
-    notInArray(runs.status, [...terminal, "reconciling"])
+    inLiterals(runs.status, nonTerminal.filter((status) => status !== "reconciling"))
   )).for("update")
 
   for (const row of active) {

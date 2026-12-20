@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import type { Call } from "@envoyos/identity/Contract"
@@ -24,6 +25,7 @@ import { transition } from "./Transitions.ts"
 export { configure, drain, heartbeat, inspect, list, revoke, status } from "./machines/Access.ts"
 
 const checksum = "image.checksum"
+const held: Array<Run["status"]> = ["running", "cancelling"]
 const validInput = Schema.is(imageInput)
 const match = (run: Run) => and(eq(attempts.run, run.id), eq(attempts.generation, run.generation))
 const object = Effect.fnUntraced(function*(tx: Transaction, run: Run, now: number) {
@@ -55,7 +57,7 @@ export const claim = Effect.fn("Machines.claim")(function*(call: Call, token: st
   yield* call.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.paired',0))`)
   const group = yield* call.tx.select({ app: runs.app }).from(runs).where(and(
     eq(runs.job, checksum),
-    inArray(runs.status, ["running", "cancelling"])
+    inLiterals(runs.status, held)
   ))
   if (group.length >= limit.concurrency || group.filter((row) => row.app === worker.app).length >= appCapacity) {
     return null
@@ -67,7 +69,7 @@ export const claim = Effect.fn("Machines.claim")(function*(call: Call, token: st
     eq(runs.environment, "private"),
     eq(runs.job, checksum),
     eq(runs.version, 1),
-    eq(runs.status, "waiting_capacity"),
+    inLiterals(runs.status, ["waiting_capacity"]),
     lte(runs.due, call.now),
     gt(runs.deadline, call.now)
   )).orderBy(...dispatchOrder).limit(1).for("update", {
@@ -246,7 +248,7 @@ export const expire = Effect.gen(function*() {
       .where(
         and(
           eq(runs.job, checksum),
-          inArray(runs.status, ["running", "cancelling"]),
+          inLiterals(runs.status, held),
           isNull(attempts.finished),
           or(lte(attempts.lease, now), lte(runs.deadline, now))
         )
@@ -262,7 +264,7 @@ export const expire = Effect.gen(function*() {
 
     const waiting = yield* tx.select().from(runs).where(and(
       eq(runs.job, checksum),
-      eq(runs.status, "waiting_capacity"),
+      inLiterals(runs.status, ["waiting_capacity"]),
       lte(runs.deadline, now)
     )).limit(50).for("update", { skipLocked: true })
     for (const run of waiting) {
@@ -276,9 +278,9 @@ export const expire = Effect.gen(function*() {
   // The same predicates as above without the time bound: the earliest lease, deadline or heartbeat to expire.
   const [open] = yield* db.select({ lease: min(attempts.lease), deadline: min(runs.deadline) }).from(runs)
     .innerJoin(attempts, and(eq(runs.id, attempts.run), eq(runs.generation, attempts.generation)))
-    .where(and(eq(runs.job, checksum), sql`${runs.status} in ('running', 'cancelling')`, isNull(attempts.finished)))
+    .where(and(eq(runs.job, checksum), inLiterals(runs.status, held), isNull(attempts.finished)))
   const [queued] = yield* db.select({ deadline: min(runs.deadline) }).from(runs)
-    .where(and(eq(runs.job, checksum), sql`${runs.status} = 'waiting_capacity'`))
+    .where(and(eq(runs.job, checksum), inLiterals(runs.status, ["waiting_capacity"])))
   const [advertised] = yield* db.select({ heartbeat: min(machines.heartbeat) }).from(machines)
     .where(gt(machines.advertised, 0))
 

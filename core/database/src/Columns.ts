@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { sql } from "drizzle-orm"
+import { type SQL, sql, type SQLWrapper } from "drizzle-orm"
 import { type AnyPgColumn, bigint, check, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -75,4 +75,18 @@ export function microdollars(name = "") {
  */
 export function oneOf(name: string, column: AnyPgColumn, values: ReadonlyArray<string>) {
   return check(name, sql`${column} IN (${sql.join(values.map((value) => sql`${value}`), sql`, `)})`)
+}
+
+/**
+ * `column IN (...)` with a closed set written as SQL literals, not bound parameters. `@effect/sql-pg` reuses named
+ * prepared statements, and PostgreSQL may switch them to a generic plan. A generic plan can prove a partial-index
+ * predicate such as `status NOT IN ('completed', ...)` from literals, never from parameters, so a tick query that binds
+ * its statuses scans the table instead. Pass only a typed constant, never caller input.
+ *
+ * @category predicates
+ * @stability unstable
+ * @since 0.0.1
+ */
+export function inLiterals(column: SQLWrapper, values: ReadonlyArray<string>): SQL {
+  return sql`${column} IN (${sql.raw(values.map((value) => "'" + value.replaceAll("'", "''") + "'").join(", "))})`
 }

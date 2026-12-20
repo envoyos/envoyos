@@ -5,19 +5,20 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
-import { and, count, eq, notInArray } from "drizzle-orm"
+import { and, count, eq } from "drizzle-orm"
 import { Clock, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 
 import { isDeepStrictEqual } from "node:util"
 
 import { request as approval } from "./Approvals.ts"
 import { conflict, invalid, JobError } from "./Jobs.ts"
-import { history, runs, terminal } from "./Schema.ts"
+import { history, nonTerminal, runs, terminal } from "./Schema.ts"
 import { locked, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
 
@@ -129,7 +130,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   if (limits.state === "stopped" || limits.state === "draining") return yield* new JobError({ reason: "Denied" })
 
   const [pending] = yield* tx.select({ n: count() }).from(runs)
-    .where(and(eq(runs.app, app), notInArray(runs.status, terminal)))
+    .where(and(eq(runs.app, app), inLiterals(runs.status, nonTerminal)))
   if (pending.n >= limits.capacity) return yield* new JobError({ reason: "Busy" })
 
   const now = yield* Clock.currentTimeMillis

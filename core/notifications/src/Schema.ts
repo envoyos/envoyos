@@ -4,7 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installations } from "@envoyos/applications/Schema"
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import { invitations } from "@envoyos/identity/access/Schema"
+import { vault } from "@envoyos/identity/Schema"
 import type { ChannelKind, Notification, Rule } from "@envoyos/protocol/Notifications"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
@@ -21,6 +24,7 @@ export const notifications = pgSchema("notifications")
 /** @internal */
 export const telegramLinks = notifications.table("telegram_links", {
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull().unique(),
   chatId: text("chat_id").notNull().unique(),
   telegramUserId: text("telegram_user_id").notNull(),
@@ -30,6 +34,7 @@ export const telegramLinks = notifications.table("telegram_links", {
 
 /** @internal */
 export const telegramCodes = notifications.table("telegram_codes", {
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().primaryKey(),
   hash: text().notNull().unique(),
   expires: epochMillis().notNull()
@@ -46,6 +51,7 @@ export const inbox = notifications.table(
   "inbox",
   {
     id: generatedId(),
+    // No foreign key: the singleton owner row is never deleted.
     owner: uuid().notNull(),
     app: text().notNull(),
     category: text().notNull(),
@@ -70,6 +76,7 @@ export const inbox = notifications.table(
  */
 export const occurrences = notifications.table("occurrences", {
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   app: text().notNull(),
   dedupe: text().notNull(),
@@ -87,9 +94,12 @@ export const occurrences = notifications.table("occurrences", {
  */
 export const channels = notifications.table("channels", {
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   kind: text().$type<ChannelKind>().notNull(),
   label: text().notNull(),
+  // No foreign key: a Telegram channel points at its link and every other kind at a vault record. A disabled channel
+  // keeps the reference after its secret is erased.
   destination: uuid().notNull(),
   fingerprint: text().notNull(),
   origin: text(),
@@ -110,6 +120,7 @@ export const channels = notifications.table("channels", {
  * @since 0.0.1
  */
 export const preferences = notifications.table("preferences", {
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   app: text().notNull(),
   category: text().notNull(),
@@ -137,7 +148,7 @@ export const deliveries = notifications.table(
     status: integer(),
     reason: text(),
     sentAt: epochMillis("sent_at"),
-    batch: uuid(),
+    batch: uuid().references(() => receipts.batch, { onDelete: "set null" }),
     updated: epochMillis().notNull()
   },
   (t) => [uniqueIndex("delivery_destination").on(t.occurrence, t.channel), index("notification_due").on(t.state, t.due)]
@@ -152,7 +163,7 @@ export const deliveries = notifications.table(
  */
 export const receipts = notifications.table("receipts", {
   batch: uuid().primaryKey(),
-  channel: uuid().notNull(),
+  channel: uuid().notNull().references(() => channels.id, { onDelete: "cascade" }),
   started: epochMillis().notNull(),
   finished: epochMillis(),
   outcome: text().notNull(),
@@ -168,8 +179,9 @@ export const receipts = notifications.table("receipts", {
  * @since 0.0.1
  */
 export const challenges = notifications.table("challenges", {
-  invitation: uuid().primaryKey(),
-  destination: uuid().notNull(),
+  invitation: uuid().primaryKey().references(() => invitations.id, { onDelete: "cascade" }),
+  // Cleared before the vault record is erased, once the challenge is verified or expires.
+  destination: uuid().references(() => vault.id),
   link: text().unique(),
   code: text(),
   attempts: integer().notNull().default(0),
@@ -188,7 +200,7 @@ export const challenges = notifications.table("challenges", {
 export const interactions = notifications.table("telegram_interactions", {
   hash: text().primaryKey(),
   link: uuid().notNull().references(() => telegramLinks.id, { onDelete: "cascade" }),
-  app: uuid().notNull().$type<InstallationId>(),
+  app: uuid().notNull().references(() => installations.id, { onDelete: "cascade" }).$type<InstallationId>(),
   revision: integer().notNull(),
   command: text().notNull(),
   dedupe: text().notNull(),

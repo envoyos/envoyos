@@ -80,9 +80,10 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
       gt(invitations.expires, call.now)
     )).for("update")
 
-  if (!current || !invitationAppActive(call, current.grant.app)) return yield* new Missing()
+  if (!current?.challenge.destination || !invitationAppActive(call, current.grant.app)) return yield* new Missing()
 
   const { challenge, grant } = current
+  const destination = current.challenge.destination
   const match = eq(challenges.invitation, grant.id)
 
   if (input.code === undefined) {
@@ -95,7 +96,7 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
     const recipient = { kind: "owner", id: grant.owner, fresh: false } as const
     const delivery = yield* credentials.use(
       { ...call, actor: recipient },
-      challenge.destination,
+      destination,
       "notifications",
       "invite",
       (address) =>
@@ -132,14 +133,14 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
 
   const invitation = opaqueToken()
 
-  yield* call.tx.update(challenges).set({ verified: true, link: null, code: null }).where(match)
+  yield* call.tx.update(challenges).set({ verified: true, link: null, code: null, destination: null }).where(match)
 
   yield* call.tx.update(invitations).set({
     digest: sha256Base64Url(invitation),
     redeemUntil: Math.min(grant.redeemUntil, call.now + 600000)
   }).where(eq(invitations.id, grant.id))
 
-  yield* call.tx.delete(vault).where(eq(vault.id, challenge.destination))
+  yield* call.tx.delete(vault).where(eq(vault.id, destination))
   yield* audit(call, "invitation.email-verified", grant.id)
 
   return { verified: true as const, invitation }
@@ -163,9 +164,9 @@ export const expireInvites = Effect.fnUntraced(function*(tx: Transaction, now: n
 
   if (!expired.length) return
 
-  yield* tx.update(challenges).set({ link: null, code: null }).where(
+  yield* tx.update(challenges).set({ link: null, code: null, destination: null }).where(
     inArray(challenges.invitation, expired.map((row) => row.id))
   )
 
-  yield* tx.delete(vault).where(inArray(vault.id, expired.map((row) => row.destination)))
+  yield* tx.delete(vault).where(inArray(vault.id, expired.flatMap((row) => row.destination ? [row.destination] : [])))
 })

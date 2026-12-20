@@ -6,15 +6,16 @@ import { opaqueToken, secretHex } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { vault } from "@envoyos/identity/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import { review } from "@envoyos/integrations/Review"
-import { connections } from "@envoyos/integrations/Schema"
+import { bindings, connections } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
 import { authorizationRoutes } from "@envoyos/mcp/Authorization"
 import * as Clients from "@envoyos/mcp/Clients"
-import { clients, invocations, requests } from "@envoyos/mcp/Schema"
+import { clients, grants, invocations, requests } from "@envoyos/mcp/Schema"
 import { server } from "@envoyos/mcp/Server"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -557,4 +558,85 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
       assert.strictEqual(yield* db.$count(invocations, eq(invocations.client, revoked.id)), 1)
     }).pipe(Effect.provide(api))
   }))
+
+  it.effect("keeps MCP activity and drops delegations when their binding is deleted", () =>
+    Effect.gen(function*() {
+      const { backup } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const owner = randomUUID()
+        const credential = randomUUID()
+
+        yield* db.insert(vault).values({
+          id: credential,
+          owner,
+          service: "integrations",
+          purpose: "test",
+          version: "v1",
+          ciphertext: "sealed"
+        })
+
+        const [account] = yield* db.insert(connections).values({
+          owner,
+          provider: "posthog",
+          origin: "https://posthog.example.com",
+          subject: "metrics",
+          label: "Metrics",
+          credential,
+          scopes: []
+        }).returning()
+
+        const [binding] = yield* db.insert(bindings).values({
+          owner,
+          app: "alpha",
+          slot: "reports",
+          environment: "development",
+          connection: account.id,
+          connectionRevision: account.revision,
+          kind: "project",
+          target: "11"
+        }).returning()
+
+        const [client] = yield* db.insert(clients).values({
+          owner,
+          name: "Reports",
+          scopes: [{ app: "alpha", prompts: false, resources: false }],
+          discovery: "direct",
+          audience,
+          clientId: "envoyos-desktop",
+          redirect: "http://127.0.0.1:9123/callback",
+          ongoing: false,
+          challenge: sha256Base64Url(opaqueToken()),
+          created: 0,
+          expires: Date.UTC(2100, 0, 1),
+          window: 0
+        }).returning()
+
+        yield* db.insert(grants).values({
+          client: client.id,
+          app: "alpha",
+          binding: binding.id,
+          revision: binding.revision,
+          operation,
+          target: binding.target
+        })
+
+        const [activity] = yield* db.insert(invocations).values({
+          client: client.id,
+          operation,
+          binding: binding.id,
+          state: "completed",
+          trace: randomUUID(),
+          started: 0
+        }).returning()
+
+        yield* db.delete(bindings).where(eq(bindings.id, binding.id))
+
+        const [kept] = yield* db.select().from(invocations).where(eq(invocations.id, activity.id))
+
+        assert.strictEqual(kept?.binding, null)
+        assert.strictEqual(yield* db.$count(grants, eq(grants.client, client.id)), 0)
+      }).pipe(Effect.provide(backup))
+    }))
 })

@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installations } from "@envoyos/applications/Schema"
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
 import type { bindingPolicy, environment, toolPackage } from "@envoyos/protocol/Integrations"
@@ -25,8 +26,9 @@ export const integrations = pgSchema("integrations")
 /** @internal */
 export const setups = integrations.table("setups", {
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
-  app: uuid().notNull(),
+  app: uuid().notNull().references(() => installations.id, { onDelete: "cascade" }),
   revision: integer().notNull(),
   slot: text().notNull(),
   expires: epochMillis().notNull(),
@@ -42,10 +44,11 @@ export const setups = integrations.table("setups", {
  */
 export const connections = integrations.table("connections", {
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   provider: text().$type<Operation["provider"]>().notNull(),
   origin: text().notNull(),
-  oauthClient: uuid("oauth_client"),
+  oauthClient: uuid("oauth_client").references(() => apiClients.id, { onDelete: "set null" }),
   routes: jsonb().$type<ReadonlyArray<Route>>(),
   subject: text().notNull(),
   label: text().notNull(),
@@ -74,6 +77,7 @@ export const connections = integrations.table("connections", {
 export const authorizations = integrations.table("authorizations", {
   imported: jsonb().$type<{ client: string; routes: ReadonlyArray<Route>; scopes: ReadonlyArray<string> }>(),
   state: text().primaryKey(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   // The PKCE verifier. The row lives five minutes and is deleted by its callback.
   verifier: text().notNull(),
@@ -87,6 +91,7 @@ export const authorizations = integrations.table("authorizations", {
 /** @internal */
 export const apiClients = integrations.table("api_clients", {
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   callback: text().notNull(),
   credential: uuid().notNull().references(() => vault.id),
@@ -118,6 +123,7 @@ export const targets = integrations.table("targets", {
  */
 export const bindings = integrations.table("bindings", {
   id: generatedId<BindingId>(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   app: text().notNull(),
   slot: text().notNull(),
@@ -155,6 +161,7 @@ export const callWindows = integrations.table("call_windows", {
 export const grants = integrations.table("grants", {
   binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),
   operation: text().notNull(),
+  // No foreign key: the principal is the owner, whose singleton row is never deleted.
   principal: uuid().notNull(),
   revision: integer().notNull().default(1),
   active: boolean().notNull().default(true)
@@ -171,6 +178,7 @@ export const executions = integrations.table(
   "executions",
   {
     id: generatedId<ReceiptId>(),
+    // No foreign key: the singleton owner row is never deleted.
     owner: uuid().notNull(),
     app: text().notNull(),
     binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),
@@ -187,6 +195,7 @@ export const executions = integrations.table(
     trace: text().notNull(),
     attempts: integer().notNull().default(0),
     reason: text(),
+    // No foreign key: only the owner approves, and the singleton owner row is never deleted.
     approvedBy: uuid()
   },
   (t) => [
@@ -206,13 +215,14 @@ export const executions = integrations.table(
  */
 export const syncs = integrations.table("syncs", {
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),
   revision: integer().notNull(),
   operation: text().notNull(),
-  input: uuid().notNull(),
-  cursor: uuid(),
-  result: uuid(),
+  input: uuid().notNull().references(() => vault.id),
+  cursor: uuid().references(() => vault.id),
+  result: uuid().references(() => vault.id),
   interval: integer().notNull(),
   due: epochMillis().notNull(),
   generation: integer().notNull().default(0),
@@ -231,6 +241,7 @@ export const syncs = integrations.table("syncs", {
  */
 export const toolPackages = integrations.table("tool_packages", {
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
   slug: text().notNull(),
   version: integer().notNull(),

@@ -64,6 +64,7 @@ export const outbox = events.table(
     originatingSpan: text("originating_span").default(
       sql`nullif(current_setting('workspace.originating_span', true), '')`
     ),
+    // No foreign key: retention prunes each envelope on its own, so a correlation or cause may already be gone.
     correlation: uuid().notNull(),
     causation: uuid(),
     payload: jsonb().notNull().$type<Record<string, string>>()
@@ -145,8 +146,10 @@ export const receipts = events.table("receipts", {
  */
 export const audit = events.table("audit", {
   id: generatedId(),
+  // No foreign key: a decision keeps naming its event after retention prunes the envelope.
   event: uuid(),
   subscriber: text().notNull(),
+  // No foreign key: the actor is the owner, whose singleton row is never deleted.
   actor: uuid().notNull(),
   reason: text().notNull(),
   action: text().notNull(),
@@ -164,17 +167,20 @@ export const enabledApps = events.table("enabled_apps", { id: text().primaryKey(
 
 /** @internal */
 export const publications = events.table("publications", {
+  // No foreign key: a publication cascades away with its event, so it never outlives the retention window.
   app: uuid().notNull(),
   key: uuid().notNull(),
   digest: text().notNull(),
-  event: uuid().notNull(),
+  event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),
   fields: jsonb().$type<Readonly<Record<string, string>>>().notNull()
 }, (t) => [primaryKey({ columns: [t.app, t.key] }), index("publication_event").on(t.event)])
 
 /** @internal */
 export const rules = events.table("rules", {
   id: generatedId(),
+  // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
+  // No foreign key: a rule outlives its source installation and stops matching once the app is gone.
   source: uuid().notNull(),
   topic: text().notNull(),
   version: integer().notNull(),
@@ -189,7 +195,7 @@ export const rules = events.table("rules", {
 export const executions = events.table("automations", {
   id: generatedId(),
   rule: uuid().notNull().references(() => rules.id),
-  event: uuid().notNull(),
+  event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),
   revision: integer().notNull(),
   state: text().notNull().default("queued"),
   step: integer().notNull().default(0),

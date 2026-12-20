@@ -30,6 +30,7 @@ export const endpoints = webhooks.table(
   "endpoints",
   {
     id: generatedId(),
+    // No foreign key: the singleton owner row is never deleted.
     owner: uuid().notNull(),
     label: text().notNull(),
     provider: text(),
@@ -89,6 +90,7 @@ export const deliveries = webhooks.table(
   "deliveries",
   {
     id: generatedId(),
+    // No foreign key: a delivery keeps its identity after retention prunes the outbox event.
     event: uuid().notNull(),
     endpoint: uuid().notNull().references(() => endpoints.id),
     body: text().notNull(),

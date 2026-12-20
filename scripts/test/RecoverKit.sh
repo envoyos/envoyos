@@ -39,7 +39,7 @@ cleanup() {
   for name in "$project" "$source_project"; do
     [ -n "$name" ] || continue
     label="label=com.docker.compose.project=$name"
-    docker ps -aq --filter "$label" | while read -r id; do docker rm -f "$id"; done
+    docker ps -aq --filter "$label" | while read -r id; do docker rm -f -v "$id"; done
     # Recovery mounts the files volume by name, so it carries no Compose label.
     docker volume ls -q | grep -E "^${name}([_-]|$)" | while read -r id; do docker volume rm "$id"; done
     docker network ls -q --filter "$label" | while read -r id; do docker network rm "$id"; done

@@ -5,15 +5,73 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import type { Credentials } from "@envoyos/identity/Credentials"
 import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
+import type * as AI from "@envoyos/protocol/AI"
 import type { evaluation, EvaluationEntry } from "@envoyos/protocol/Knowledge"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { evaluations } from "../context/Schema.ts"
-import { reject } from "../Errors.ts"
-import { generate } from "../Gateway.ts"
+import { type AIError, reject } from "../Errors.ts"
+import { embed, generate } from "../Gateway.ts"
+
+interface Answer {
+  readonly id: string
+  readonly profile: string
+  readonly revision: number
+  readonly cost: number | null
+  readonly text: string
+  readonly object: unknown
+  readonly tools: ReadonlyArray<string>
+  readonly dimension: typeof AI.embeddingDimension.Type | undefined
+}
+
+// An embedding returns vectors, not text, so its case records the vector size the model returned instead of output.
+const answer = (
+  actor: Principal,
+  app: string,
+  profile: string,
+  request: typeof AI.request.Type,
+  maxCost: number,
+  pinnedProfile: string | undefined
+): Effect.Effect<Answer, AIError, Database | Credentials> => {
+  const source = { evaluation: true, ...(pinnedProfile && { pinnedProfile, requireRole: true }) }
+
+  if (request.mode === "embedding") {
+    return embed(actor, app, {
+      key: randomUUID(),
+      profile,
+      inputs: [request.prompt],
+      maxCost,
+      ...(request.revision !== undefined && { revision: request.revision }),
+      ...(request.privacy !== undefined && { privacy: request.privacy })
+    }, source).pipe(Effect.map((result) => ({
+      id: result.id,
+      profile: result.profile,
+      revision: result.revision,
+      cost: result.cost,
+      text: "",
+      object: undefined,
+      tools: [],
+      dimension: result.dimension
+    })))
+  }
+
+  return generate(actor, app, { ...request, profile, key: randomUUID(), maxCost }, source).pipe(
+    Effect.map((result) => ({
+      id: result.id,
+      profile: result.profile,
+      revision: result.revision,
+      cost: result.cost,
+      text: result.text,
+      object: result.object,
+      tools: result.tools.map((tool) => tool.name),
+      dimension: undefined
+    }))
+  )
+}
 
 const score = (text: string, expected: ReadonlyArray<string>) =>
   expected.length ?
@@ -43,14 +101,7 @@ export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, inpu
     for (const example of cases) {
       const started = yield* Clock.currentTimeMillis
       const request = example.input
-      const outcome = yield* Effect.result(
-        generate(
-          actor,
-          app,
-          { ...request, profile, key: randomUUID(), maxCost },
-          { evaluation: true, ...(input.pinnedProfile && { pinnedProfile: input.pinnedProfile, requireRole: true }) }
-        )
-      )
+      const outcome = yield* Effect.result(answer(actor, app, profile, request, maxCost, input.pinnedProfile))
       const duration = (yield* Clock.currentTimeMillis) - started
       const row = { profile, name: example.name, duration }
 
@@ -76,7 +127,8 @@ export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, inpu
         accuracy: score(text, example.expected),
         citations: score(text, example.citations),
         cost: result.cost,
-        tools: result.tools.map((tool) => tool.name)
+        tools: result.tools,
+        ...(result.dimension !== undefined && { dimension: result.dimension })
       })
     }
   }

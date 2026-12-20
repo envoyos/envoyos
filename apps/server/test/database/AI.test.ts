@@ -896,6 +896,24 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
           .where(and(eq(requests.owner, actor.owner), eq(requests.profile, "local")))
 
         assert.deepStrictEqual(rows, [{ reserved: 90, cost: 20 }, { reserved: 90, cost: 20 }])
+
+        // Console's "Test model" reports the returned vector size, and a size other than the profile's fails.
+        const probe = (profile: string) =>
+          Compare.run(actor, {
+            consent: true,
+            app: "alpha",
+            profiles: [profile],
+            maxCost: 5000,
+            cases: [{
+              name: "size",
+              input: { ...prompt(), mode: "embedding", privacy: "private" },
+              expected: [],
+              citations: []
+            }]
+          }).pipe(Effect.map((result) => result.report[0]))
+
+        assert.deepInclude(yield* probe("local"), { success: true, dimension: 384 })
+        assert.deepInclude(yield* probe("long"), { success: false, reason: "Malformed" })
       }).pipe(Effect.provide([runtime, services, cache]))
     }))
 

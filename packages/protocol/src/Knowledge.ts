@@ -74,7 +74,7 @@ export const grounded = Schema.Struct({ input: request, retrieve: query })
 /**
  * The result of one evaluation case on one profile. A failed case keeps only the failure reason. `accuracy` and
  * `citations` are the share of expected markers found, or null when the case expected none. `cost` is microdollars
- * and `duration` milliseconds.
+ * and `duration` milliseconds. An embedding case reports the vector size the model returned as `dimension`.
  *
  * @stability unstable
  * @category schemas
@@ -100,7 +100,8 @@ export const EvaluationEntry = Schema.Union([
     accuracy: Schema.NullOr(Schema.Number),
     citations: Schema.NullOr(Schema.Number),
     cost: Schema.NullOr(Schema.Number),
-    tools: Schema.Array(Schema.String)
+    tools: Schema.Array(Schema.String),
+    dimension: Schema.optionalKey(embeddingDimension)
   })
 ])
 

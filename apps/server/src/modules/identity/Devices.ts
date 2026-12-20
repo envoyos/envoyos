@@ -53,17 +53,16 @@ export const deviceRoutes = (config: ServerConfig) => {
       handlers.handleAll({
         pair: ({ payload }) => homeTransaction(apps, (call) => pair(call, payload)).pipe(declared),
         poll: ({ payload }) => homeTransaction(apps, (call) => poll(call, payload)).pipe(declared),
-        terminal: ({ payload }) =>
-          Effect.flatMap(
-            CurrentDevice,
-            ({ token }) =>
-              homeTransaction(
-                apps,
-                (call) => terminal(call, Redacted.value(token), payload.command, config.apps, payload.options)
-              )
-          ).pipe(
-            deviceDeclared
+        terminal: Effect.fnUntraced(function*({ payload }) {
+          const { token } = yield* CurrentDevice
+          const snapshot = yield* homeTransaction(
+            apps,
+            (call) => terminal(call, Redacted.value(token), payload.command, config.apps, payload.options)
           )
+
+          // The device check has committed, so telemetry provider reads hold no transaction.
+          return yield* snapshot
+        }, deviceDeclared)
       })
   )
 

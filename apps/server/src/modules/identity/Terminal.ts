@@ -18,6 +18,7 @@ import type { Application } from "@envoyos/protocol/Application"
 import type { TerminalOptions, TerminalSubcommand } from "@envoyos/protocol/IdentityDevices"
 import { points } from "@envoyos/recovery/Schema"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
 import { usage } from "@envoyos/storage/uploads/Quota"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
@@ -30,10 +31,13 @@ import { runs } from "@envoyos/workflows/Schema"
 import { and, count, desc, eq, gt, inArray, max } from "drizzle-orm"
 import { Effect } from "effect"
 
+type Telemetry = "logs" | "traces" | "trace" | "metrics"
+
 /**
- * Project only safe columns. The only write a paired terminal can request is self-revocation. An unknown, revoked or
- * expired terminal token fails `Unauthorized`, so the client pairs again. A filter the request cannot use fails
- * `Invalid`.
+ * Project only safe columns. The only write a paired terminal can request is self-revocation, and only that command
+ * locks the device row. An unknown, revoked or expired terminal token fails `Unauthorized`, so the client pairs
+ * again. A filter the request cannot use fails `Invalid`. Returns the snapshot as an effect to run after the device
+ * check commits, so telemetry provider reads hold no transaction.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -46,20 +50,48 @@ export const terminal = Effect.fnUntraced(
     apps: ReadonlyArray<Application>,
     options: typeof TerminalOptions.Type = {}
   ) {
-    const { tx } = call
-    const [device] = yield* tx.select().from(devices).where(and(
+    const found = call.tx.select().from(devices).where(and(
       eq(devices.tokenDigest, sha256Base64Url(token)),
       eq(devices.kind, "terminal"),
       eq(devices.app, "system"),
       eq(devices.revoked, false),
       gt(devices.expires, call.now)
-    )).for("update")
+    ))
+    const [device] = command === "logout" ? yield* found.for("update") : yield* found
 
     if (!device?.owner) return yield* new Unauthorized()
     if (!device.actions.includes("inspect")) return yield* new Forbidden()
 
     if (options.app && !call.apps.includes(options.app)) return yield* new Invalid()
 
+    switch (command) {
+      case "logs":
+        return Effect.map(
+          Diagnostics.read({ kind: "logs", app: options.app, level: options.level }, options.since),
+          ({ rows }) => rows
+        )
+      case "traces":
+        return Diagnostics.read({ kind: "search", app: options.app, mode: options.mode ?? "all" }, options.since)
+      case "trace":
+        if (!options.id) return yield* new Invalid()
+        return Diagnostics.read({ kind: "trace", id: options.id }, options.since)
+      case "metrics":
+        return Summaries.read(call.apps, options.panel ?? "overview", options.since)
+    }
+
+    return Effect.succeed(yield* snapshot(call, { ...device, owner: device.owner }, command, apps, options))
+  }
+)
+
+const snapshot = Effect.fnUntraced(
+  function*(
+    call: Call,
+    device: typeof devices.$inferSelect & { readonly owner: OwnerId },
+    command: Exclude<typeof TerminalSubcommand.Type, Telemetry>,
+    apps: ReadonlyArray<Application>,
+    options: typeof TerminalOptions.Type
+  ) {
+    const { tx } = call
     const owner = device.owner
     const principal = { owner, apps: call.apps, trace: call.traceId, fresh: false }
 
@@ -125,15 +157,6 @@ export const terminal = Effect.fnUntraced(
           state: points.state,
           verified: points.verified
         }).from(points).orderBy(desc(points.started)).limit(10)
-      case "logs":
-        return (yield* Diagnostics.read({ kind: "logs", app: options.app, level: options.level }, options.since)).rows
-      case "traces":
-        return yield* Diagnostics.read({ kind: "search", app: options.app, mode: options.mode ?? "all" }, options.since)
-      case "trace":
-        if (!options.id) return yield* new Invalid()
-        return yield* Diagnostics.read({ kind: "trace", id: options.id }, options.since)
-      case "metrics":
-        return yield* Summaries.read(call.apps, options.panel ?? "overview", options.since)
       case "telemetry":
         return { provider: yield* provider }
       case "providers":

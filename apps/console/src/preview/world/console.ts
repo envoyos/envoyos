@@ -263,21 +263,18 @@ export function createWorld(scenario: string) {
       { name: "profile", value: "valkey" },
       { name: "remoteHits", value: 74 },
       { name: "size", value: 122 },
-      { name: "capacity", value: 640 },
+      { name: "capacity", value: 896 },
       { name: "settingsTtlMs", value: 60000 },
       { name: "searchTtlMs", value: 15000 }
     ],
     search: [
-      { name: "activeModel", value: "fixture-v1" },
-      { name: "documents", value: 1496 },
-      { name: "covered", value: 1428 },
       { name: "generation", value: 32 },
-      { name: "dimension", value: 384 },
-      { name: "failed", value: 0 },
+      { name: "documents", value: 1496 },
       { name: "indexAgeMs", value: 12000 },
+      { name: "failed", value: 0 },
       {
         name: "rebuilds",
-        value: [{ model: "fixture-v2", phase: "running", processed: 832, failed: 0, updatedAt: now - 12000 }]
+        value: [{ phase: "complete", processed: 1496, failed: 0, updatedAt: now - 3 * 86400000 }]
       }
     ],
     retention: [retentionWorld(now)],
@@ -367,6 +364,39 @@ export function createWorld(scenario: string) {
         context: 96000,
         modes: ["text", "vision", "structured"],
         pricing: { revision: 1, input: 200000, output: 500000 }
+      },
+      {
+        name: "search-embeddings",
+        model: "nomic-embed-text",
+        provider: "ollama",
+        enabled: true,
+        revision: 1,
+        roles: [{ app: "system", role: "search-embedding" }],
+        apps: [],
+        streaming: false,
+        tools: false,
+        privacy: ["internal", "confidential", "private"],
+        aliases: [],
+        maxTokens: 1,
+        context: 8192,
+        modes: ["embedding"],
+        dimension: 768
+      },
+      {
+        name: "search-small",
+        model: "all-minilm",
+        provider: "ollama",
+        enabled: true,
+        revision: 1,
+        apps: [],
+        streaming: false,
+        tools: false,
+        privacy: ["internal", "confidential", "private"],
+        aliases: [],
+        maxTokens: 1,
+        context: 512,
+        modes: ["embedding"],
+        dimension: 384
       },
       {
         name: "research",

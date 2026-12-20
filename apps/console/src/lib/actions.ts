@@ -100,8 +100,7 @@ export const labels = {
   clear: "Restore defaults",
   budget: "Save budget",
   removeBudget: "Remove budget",
-  activateIndex: "Activate index",
-  rebuild: "Rebuild index"
+  rebuild: "Rebuild documents"
 }
 
 /**
@@ -215,8 +214,6 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
       return row.disabled ? [] : ["disable"]
     case "events":
       return ["replay"]
-    case "search":
-      return row.name === "activeModel" && ["fixture-v1", "fixture-v2"].includes(String(row.value)) ? ["rebuild"] : []
     default:
       return []
   }

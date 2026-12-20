@@ -22,10 +22,11 @@ import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useState } from "react"
 import { providerName } from "../model/providerName.ts"
+import { roleTitle } from "../model/roles.ts"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type Entry, humanize, keyOf } from "../../../lib/records.ts"
+import { type Entry, keyOf } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
 import { dimensions, microdollars, money, samePolicy } from "../model/spend.ts"
 
@@ -44,7 +45,7 @@ function scopeValue(name: string, value: string, labels: Map<string, string>) {
           : name === "app" && value
           ? (labels.get(value) ?? appName(value))
           : name === "role" && value
-          ? humanize(value)
+          ? roleTitle(value)
           : (labels.get(value) ?? value) || "All"}
       </span>
     </span>

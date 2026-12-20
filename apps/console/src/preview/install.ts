@@ -14,6 +14,7 @@ import { pageSizes } from "../lib/records.ts"
 import { previewActions, previewHostSettings } from "./actions.ts"
 import { createWorld } from "./world/console.ts"
 import { dashboards } from "./world/installed.ts"
+import { searchPreview } from "./world/search.ts"
 
 /**
  * Independent sample records for one preview tab.
@@ -278,6 +279,7 @@ export function preview(scenario: string) {
       connected: scenario !== "partial"
     },
     toolPreview: tools,
+    searchPreview: searchPreview(scenario, () => fixtures.models),
     write: (action) => (input, get) =>
       (tools.change(action, input.row, input.value, get) ?? actions(action)(input)).pipe(
         delay,

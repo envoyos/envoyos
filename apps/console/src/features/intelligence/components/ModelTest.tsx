@@ -25,8 +25,13 @@ import { useState } from "react"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { microdollars, money, usd } from "../model/spend.ts"
 
-function failure(reason?: string) {
+function failure(reason: string | undefined, size: number | undefined) {
   switch (reason) {
+    case "Malformed":
+      return size === undefined
+        ? "The model returned an answer the gateway couldn’t read. Check the model ID and capabilities."
+        : "The model didn’t return " + size.toLocaleString() +
+          "-dimension vectors. Change the vector size to the one the model returns, or choose another model."
     case "Budget":
       return "The request exceeds your ceiling or a spending limit. Review budgets before trying again."
     case "Unpriced":
@@ -65,7 +70,11 @@ export function ModelTest({ app, role, model, modes, capped }: {
   const maxCost = remote ? microdollars(amount) : 0
   const valid = !remote || (capped && consent && Schema.is(money)(amount) && maxCost > 0 && maxCost <= 1_000_000_000)
   const outcome = result._tag === "Success" && Schema.is(Evaluation)(result.value) ? result.value.report[0] : undefined
-  const prompt = mode === "structured" ? "Return the number 1 as count." : "Reply with OK."
+  const prompt = mode === "structured"
+    ? "Return the number 1 as count."
+    : mode === "embedding"
+    ? "Search test"
+    : "Reply with OK."
   function send() {
     if (!valid || result.waiting) return
     const key = crypto.randomUUID()
@@ -137,7 +146,8 @@ export function ModelTest({ app, role, model, modes, capped }: {
             <DialogHeader>
               <DialogTitle>Test {role}</DialogTitle>
               <DialogDescription>
-                Send “{prompt}” once to {model.provider} / {model.model}. No app data or fallback models are used.
+                {mode === "embedding" ? "Embed" : "Send"} “{prompt}” once to {model.provider} /{" "}
+                {model.model}. No app data or fallback models are used.
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="grid gap-3">
@@ -171,12 +181,21 @@ export function ModelTest({ app, role, model, modes, capped }: {
               )}
               {!result.waiting && outcome?.success && (
                 <p role="status" className="flex flex-wrap justify-between gap-2">
-                  <span>{operator.preview ? "Simulated test" : "Model responded"}</span>
+                  <span>
+                    {operator.preview ? "Simulated test" : "Model responded"}
+                    {outcome.dimension !== undefined &&
+                      " with " + outcome.dimension.toLocaleString() + "-dimension vectors"}
+                  </span>
                   <span className="tabular-nums">{usd(outcome.cost ?? 0)}</span>
                 </p>
               )}
               {!result.waiting && result._tag !== "Initial" && !outcome?.success && (
-                <p role="alert">{failure(outcome && !outcome.success ? outcome.reason : undefined)}</p>
+                <p role="alert">
+                  {failure(
+                    outcome && !outcome.success ? outcome.reason : undefined,
+                    mode === "embedding" ? model.dimension : undefined
+                  )}
+                </p>
               )}
             </DialogBody>
             <DialogFooter>

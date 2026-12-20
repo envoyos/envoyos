@@ -21,6 +21,7 @@ import type {
   toolPackages,
   toolSchema
 } from "../features/connections/atoms/connections.ts"
+import type { SearchModelSource } from "../features/data/atoms/searchModels.ts"
 import type { DomainPreview } from "../features/settings/model/domain.ts"
 import type { Change } from "./actions.ts"
 import type { Entry, View } from "./records.ts"
@@ -42,6 +43,7 @@ interface Source {
     current: typeof HostProviders.Type
     apply: (request: typeof ConfigurationRequest.Type) => typeof HostProviders.Type | undefined
   }
+  searchPreview?: SearchModelSource
   list: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
   detail: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
   write: (action: Change["action"]) => Operation
@@ -116,6 +118,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     preview: !source.connection,
     toolPreview: source.toolPreview,
     settingsPreview: source.settingsPreview,
+    searchPreview: source.searchPreview,
     list,
     detail: collection("details", source.detail)
   }

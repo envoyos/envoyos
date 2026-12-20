@@ -11,7 +11,7 @@ import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, humanize } from "../../../lib/records.ts"
 import { providerName } from "../model/providerName.ts"
-import type { declaredRole } from "../model/roles.ts"
+import { type declaredRole, roleTitle } from "../model/roles.ts"
 import { usd } from "../model/spend.ts"
 import { ModelTest } from "./ModelTest.tsx"
 import { Choice } from "./RoleSetup.tsx"
@@ -115,7 +115,10 @@ export function Assignment(
           ) :
           (
             <>
-              <h3 className="font-medium wrap-anywhere" title={role}>{declaration?.title ?? humanize(role)}</h3>
+              <h3 className="font-medium wrap-anywhere" title={role}>{declaration?.title ?? roleTitle(role, app)}</h3>
+              {!declaration && roleTitle(role, app) !== humanize(role) && (
+                <code className="text-xs text-fg-muted select-all">{app + "/" + role}</code>
+              )}
               {required && (
                 <p className="mt-1 text-xs text-fg-muted">
                   {"Needs " + new Intl.ListFormat("en", { type: "conjunction" }).format(

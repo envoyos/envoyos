@@ -1,4 +1,4 @@
-import { catalogModel, connection, mode, privacy, profile, supports } from "@envoyos/protocol/AI"
+import { catalogModel, connection, embeddingDimension, mode, privacy, profile, supports } from "@envoyos/protocol/AI"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -15,6 +15,7 @@ import {
 import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
 import { Boxes, PlusIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { NativeSelect } from "@envoyos/ui/native-select"
 import { Switch } from "@envoyos/ui/switch"
 import { Schema } from "effect"
 import { Atom } from "effect/reactivity"
@@ -102,6 +103,12 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
     : "No models found"
   const context = same ? current.context : Math.min(entry?.context ?? 96000, 96000)
   const output = same ? current.maxTokens : Math.min(entry?.maxTokens ?? 8000, 8000, context)
+  // The capability boxes reset when the model changes, so the vector size follows the box for the current model.
+  const modesKey = "modes:" + (custom ? selected : selected + model)
+  const [embedding, setEmbedding] = useState({ key: modesKey, checked: !!same && current.modes.includes("embedding") })
+  const embeddingChecked = embedding.key === modesKey
+    ? embedding.checked
+    : !!same && current.modes.includes("embedding")
 
   function dismiss() {
     command.registry.set(command.atom, Atom.Reset)
@@ -154,7 +161,13 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
               maxTokens: Number(form.get("maxTokens")),
               timeoutMs: current?.timeoutMs ?? 120000,
               concurrency: Number(form.get("concurrency")),
-              pricing: same && !entry ? current.pricing : undefined
+              pricing: same && !entry ? current.pricing : undefined,
+              dimension: form.getAll("modes").includes("embedding") && form.get("dimension")
+                ? Number(form.get("dimension"))
+                : undefined
+            }
+            if (config.modes.includes("embedding") && config.dimension === undefined) {
+              return setError("Choose the vector size the model returns.")
             }
             const payload = Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined))
             if (
@@ -272,7 +285,7 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
               </label>
             </div>
             <fieldset
-              key={"modes:" + (custom ? selected : selected + model)}
+              key={modesKey}
               className="flex min-w-0 flex-wrap gap-1.5 [&>label]:grow [&>label]:basis-[45%] sm:[&>label]:basis-[30%]"
             >
               <legend className="mb-2">Capabilities</legend>
@@ -288,6 +301,9 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
                   <Checkbox
                     name="modes"
                     value={item}
+                    onCheckedChange={(checked) => {
+                      if (item === "embedding") setEmbedding({ key: modesKey, checked: checked === true })
+                    }}
                     defaultChecked={same
                       ? current.modes.includes(item)
                       : item === "text" || item === "structured" && !!entry?.structured ||
@@ -309,6 +325,19 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
                 </label>
               ))}
             </fieldset>
+            {embeddingChecked && (
+              <label className="grid gap-1.5">
+                Vector size<NativeSelect name="dimension" required defaultValue={String(current?.dimension ?? "")}>
+                  <option value="" disabled>Choose a size</option>
+                  {embeddingDimension.literals.map((size) => (
+                    <option key={size} value={size}>{size.toLocaleString()} dimensions</option>
+                  ))}
+                </NativeSelect>
+                <span className="text-xs text-fg-muted">
+                  Use the size the model returns. Search accepts 384, 768, 1,024 or 1,536.
+                </span>
+              </label>
+            )}
             <fieldset className="flex flex-wrap gap-1.5">
               <legend className="mb-2">Allowed input classes</legend>
               {privacy.literals.map((item) => (

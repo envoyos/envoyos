@@ -60,18 +60,16 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       if (action === "simulateAccess" || action === "changeInstallation" || action === "inviteGuest") {
         return previewInstallationAction(fixtures, action, row)
       }
-      if (action === "activateIndex" || action === "rebuild") {
-        const target = fixtures.search.find((item) =>
-          item.name === (action === "activateIndex" ? "activeModel" : "rebuilds")
+      if (action === "rebuild") {
+        const progress = { phase: "complete", processed: 1496, failed: 0, updatedAt: Date.now() }
+        fixtures.search = fixtures.search.map((item) =>
+          item.name === "indexAgeMs"
+            ? { ...item, value: 0 }
+            : item.name === "rebuilds"
+            ? { ...item, value: [progress, ...Array.isArray(item.value) ? item.value : []] }
+            : item
         )
-        if (target) {
-          Object.assign(target, {
-            value: action === "activateIndex"
-              ? String(row.value)
-              : [{ model: row.value, phase: "complete", processed: 1496, failed: 0, updatedAt: Date.now() }]
-          })
-        }
-        return
+        return progress
       }
       if (action === "installationChange") {
         const status = Schema.decodeUnknownSync(installation)(fixtures.updates[0])
@@ -327,6 +325,8 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
         return fixtures.models.filter((item) => item.provider === row.provider).map((item) => item.model)
       }
       if (action === "testModel") {
+        const tested = fixtures.models.find((item) => item.name === row.pinnedProfile)
+        const embedding = Array.isArray(row.cases) && row.cases.some((item) => item?.input?.mode === "embedding")
         return {
           id: crypto.randomUUID(),
           created: Date.now(),
@@ -343,7 +343,8 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
             accuracy: null,
             citations: null,
             cost: 0,
-            tools: []
+            tools: [],
+            ...(embedding && typeof tested?.dimension === "number" && { dimension: tested.dimension })
           }]
         }
       }

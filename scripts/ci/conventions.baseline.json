@@ -27,7 +27,6 @@
     "apps/console/src/features/connections/screens/WebhookScreen.tsx": 1,
     "apps/console/src/features/data/atoms/inventory.ts": 1,
     "apps/console/src/features/data/components/ApplicationDatabases.tsx": 1,
-    "apps/console/src/features/data/screens/SearchScreen.tsx": 1,
     "apps/console/src/features/data/screens/StorageScreen.tsx": 1,
     "apps/console/src/features/execution/atoms/execution.ts": 1,
     "apps/console/src/features/execution/components/AutomationRun.tsx": 1,

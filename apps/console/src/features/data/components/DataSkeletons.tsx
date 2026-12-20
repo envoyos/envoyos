@@ -81,16 +81,13 @@ const cache = Object.entries({
 }).map(([name, value]) => ({ name, value }))
 
 const search = [
-  { name: "activeModel", value: "Index model" },
-  { name: "documents", value: 1000 },
-  { name: "covered", value: 950 },
   { name: "generation", value: 1 },
-  { name: "dimension", value: 384 },
-  { name: "failed", value: 0 },
+  { name: "documents", value: 1000 },
   { name: "indexAgeMs", value: 10000 },
+  { name: "failed", value: 0 },
   {
     name: "rebuilds",
-    value: [{ model: "Index model", phase: "running", processed: 740, failed: 0, updatedAt: 1700000000000 }]
+    value: [{ phase: "running", processed: 740, failed: 0, updatedAt: 1700000000000 }]
   }
 ]
 

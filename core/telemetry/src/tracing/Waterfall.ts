@@ -102,6 +102,7 @@ const domains = new Set([
   "Reminders",
   "ReplyWindows",
   "Results",
+  "Retention",
   "Runs",
   "Schedules",
   "Screenshots",
@@ -152,7 +153,7 @@ const background = new Set([
   "Integrations.recover",
   "Notifications.tick",
   "Webhooks.poll",
-  "Sharing.expire",
+  "Retention.run",
   "Memory.expire",
   "Events.observeApplications",
   "Telemetry.collect"

@@ -2,8 +2,8 @@ import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
-import { pruneExpired as pruneIdentity } from "@envoyos/identity/ExpiryRetention"
 import { challenges as passkeyChallenges } from "@envoyos/identity/passkeys/Schema"
+import { pruneExpired as pruneIdentity } from "@envoyos/identity/Retention"
 import { flows, vault } from "@envoyos/identity/Schema"
 import { pruneExecutions, pruneSetups } from "@envoyos/integrations/Retention"
 import { bindings, connections, executions, setups } from "@envoyos/integrations/Schema"
@@ -36,7 +36,7 @@ import {
   updates
 } from "@envoyos/notifications/Schema"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
-import { ShareId } from "@envoyos/sdk/Identifiers"
+import { OwnerId, ShareId } from "@envoyos/sdk/Identifiers"
 import { pruneSessions } from "@envoyos/sharing/Retention"
 import { shares, shareSessions } from "@envoyos/sharing/Schema"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
@@ -57,7 +57,7 @@ const activity = now - 30 * day
 
 const expiry = now - day
 
-const secret = Effect.fnUntraced(function*(owner: string) {
+const secret = Effect.fnUntraced(function*(owner: OwnerId) {
   const db = yield* Database
   const id = randomUUID()
 
@@ -73,7 +73,7 @@ const secret = Effect.fnUntraced(function*(owner: string) {
   return id
 })
 
-const connection = Effect.fnUntraced(function*(owner: string) {
+const connection = Effect.fnUntraced(function*(owner: OwnerId) {
   const db = yield* Database
 
   const [account] = yield* db.insert(connections).values({
@@ -98,7 +98,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
 
       yield* Effect.gen(function*() {
         const db = yield* Database
-        const owner = randomUUID()
+        const owner = OwnerId.make(randomUUID())
         const account = yield* connection(owner)
         const [binding] = yield* db.insert(bindings).values({
           owner,
@@ -150,7 +150,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
       yield* Effect.gen(function*() {
         const db = yield* Database
         const app = botApp("setups")
-        const owner = randomUUID()
+        const owner = OwnerId.make(randomUUID())
 
         yield* db.insert(installations).values(app)
 
@@ -168,7 +168,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
 
       yield* Effect.gen(function*() {
         const db = yield* Database
-        const owner = randomUUID()
+        const owner = OwnerId.make(randomUUID())
         const account = yield* connection(owner)
         const [endpoint] = yield* db.insert(endpoints).values({
           owner,
@@ -206,7 +206,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
 
       yield* Effect.gen(function*() {
         const db = yield* Database
-        const owner = randomUUID()
+        const owner = OwnerId.make(randomUUID())
         const [endpoint] = yield* db.insert(endpoints).values({
           owner,
           label: "Relay",
@@ -258,7 +258,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
 
       yield* Effect.gen(function*() {
         const db = yield* Database
-        const owner = randomUUID()
+        const owner = OwnerId.make(randomUUID())
         const [channel] = yield* db.insert(channels).values({
           owner,
           kind: "email",
@@ -333,7 +333,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
       yield* Effect.gen(function*() {
         const db = yield* Database
         const app = botApp("replies")
-        const [stale, live] = [randomUUID(), randomUUID()]
+        const [stale, live] = [OwnerId.make(randomUUID()), OwnerId.make(randomUUID())]
 
         yield* db.insert(installations).values(app)
 
@@ -430,7 +430,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
 
       yield* Effect.gen(function*() {
         const db = yield* Database
-        const owner = randomUUID()
+        const owner = OwnerId.make(randomUUID())
         const client = (expires: number) => ({
           owner,
           name: "Desktop",
@@ -600,7 +600,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
   it.effect("keeps a disabled channel without its secret and points a Telegram channel at its link", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const owner = randomUUID()
+      const owner = OwnerId.make(randomUUID())
       const actor = { kind: "owner", id: owner, fresh: true } as const
       const telegram = ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEGRAM_BOT_TOKEN: "123:test" }))
 

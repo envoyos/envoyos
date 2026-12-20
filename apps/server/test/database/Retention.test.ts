@@ -16,7 +16,7 @@ import { events as identityAudit, families, sessions } from "@envoyos/identity/S
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { defaultRetention, type RetentionPolicy } from "@envoyos/protocol/Retention"
 import { Missing } from "@envoyos/sdk/Errors"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { readUncached, write } from "@envoyos/settings/Settings"
 import { eq, sql } from "drizzle-orm"
 import { Cause, Clock, ConfigProvider, Effect, Exit, Layer, Schema } from "effect"
@@ -32,7 +32,7 @@ import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const day = 86400000
-const actor = randomUUID()
+const actor = OwnerId.make(randomUUID())
 const local = ReadCache.layer.pipe(
   Layer.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromUnknown({}))])
 )
@@ -341,7 +341,8 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
         const read = yield* client.execute(HttpClientRequest.get("/system/retention", { headers: stale }))
         assert.strictEqual(read.status, 200)
         const status = yield* Schema.decodeUnknownEffect(RetentionStatus)(yield* read.json)
-        assert.deepInclude(status, { defaults: defaultRetention, fixed: [] })
+        assert.deepInclude(status, { defaults: defaultRetention })
+        assert.deepInclude(status.fixed, { target: "core.idempotency", days: 7 })
         const policy = { ...status.policy, activity: 14 }
 
         const refused = yield* change(stale, { revision: status.revision, policy })

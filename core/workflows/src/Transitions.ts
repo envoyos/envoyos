@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
+import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -27,7 +28,7 @@ export const terminal: Array<Run["status"]> = ["completed", "failed", "cancelled
  * @category operations
  * @since 0.0.1
  */
-export const locked = Effect.fnUntraced(function*(tx: Transaction, id: string) {
+export const locked = Effect.fnUntraced(function*(tx: Transaction, id: RunId) {
   const [row] = yield* tx.select().from(runs).where(eq(runs.id, id)).for("update")
   if (!row) return yield* new JobError({ reason: "Missing" })
   return row

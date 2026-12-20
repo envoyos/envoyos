@@ -6,7 +6,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { clients } from "@envoyos/mcp/Schema"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { Batch, type Command, make } from "@envoyos/sdk/Jobs"
+import { Batch, Command, make } from "@envoyos/sdk/Jobs"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -102,7 +102,9 @@ const exercise = Effect.fnUntraced(function*(account: string) {
   })
 
   const worker = randomUUID()
-  const poll = Effect.fnUntraced(function*(operation: typeof Command.Type["operation"], secret = token) {
+  // Leases come back in wire form, so the test decodes each operation the way a worker request would be.
+  const poll = Effect.fnUntraced(function*(wire: typeof Command.Encoded["operation"], secret = token) {
+    const operation = yield* Schema.decodeUnknownEffect(Command.fields.operation)(wire).pipe(Effect.orDie)
     const now = yield* Clock.currentTimeMillis
     return yield* db.transaction((tx) =>
       exchange({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] }, secret, {
@@ -199,7 +201,7 @@ const exercise = Effect.fnUntraced(function*(account: string) {
   yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
 
   const context = yield* Effect.context<Database | StorageProvider>()
-  const post = (operation: typeof Command.Type["operation"]) =>
+  const post = (operation: typeof Command.Encoded["operation"]) =>
     Effect.promise(() =>
       api.handler(
         new Request("https://api.example.org/installed/worker", {

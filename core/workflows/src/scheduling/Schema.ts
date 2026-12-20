@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis } from "@envoyos/database/Columns"
-import type { InstallationId } from "@envoyos/sdk/Identifiers"
+import type { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import { workflowSchema } from "../Schema.ts"
@@ -63,7 +63,7 @@ export const occurrences = workflowSchema.table("occurrences", {
   revision: integer().notNull(),
   scheduledAt: epochMillis("scheduled_at"),
   submittedAt: epochMillis("submitted_at").notNull(),
-  run: uuid().notNull()
+  run: uuid().notNull().$type<RunId>()
 }, (row) => [
   primaryKey({ columns: [row.schedule, row.key] }),
   uniqueIndex("occurrence_instant").on(row.schedule, row.revision, row.scheduledAt),

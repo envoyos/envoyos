@@ -7,7 +7,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { owner as owners } from "@envoyos/identity/passkeys/Schema"
-import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId, type RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Result, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -34,7 +34,7 @@ type Request = Pick<Schedule, "owner" | "app" | "job" | "input">
  * @category models
  * @since 0.0.1
  */
-export type Dispatch<E> = (tx: Transaction, request: Request & { readonly key: string }) => Effect.Effect<string, E>
+export type Dispatch<E> = (tx: Transaction, request: Request & { readonly key: string }) => Effect.Effect<RunId, E>
 
 const installation = Schema.is(Uuid)
 

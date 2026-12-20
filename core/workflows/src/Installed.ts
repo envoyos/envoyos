@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
 import { and, count, eq, isNull, notInArray } from "drizzle-orm"
 import { Clock, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
@@ -85,7 +85,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   app: string,
   principal: string,
   request: typeof Submission.Type,
-  parent?: string,
+  parent?: RunId,
   proof?: typeof ScheduleProof.Type | typeof ToolProof.Type | typeof AutomationProof.Type | typeof TelegramProof.Type,
   source?: "interval",
   expiresAt?: number
@@ -183,7 +183,7 @@ export const submit = Effect.fn("Jobs.submit")(
 
 /** @internal */
 export const inspectIn = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
-  if (!Schema.is(Uuid)(id)) return yield* invalid
+  if (!Schema.is(RunId)(id)) return yield* invalid
 
   const row = yield* locked(tx, id)
   if (row.app !== app || row.principal !== principal || row.installationRevision === null) {

@@ -6,7 +6,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { owner as owners } from "@envoyos/identity/passkeys/Schema"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, type RunId } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -35,7 +35,7 @@ const current = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
  * @category queries
  * @since 0.0.1
  */
-export const inspectJournal = Effect.fn("Journal.inspect")(function*(owner: string, id: string) {
+export const inspectJournal = Effect.fn("Journal.inspect")(function*(owner: string, id: RunId) {
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const row = yield* locked(tx, id)
@@ -74,7 +74,7 @@ export const inspectJournal = Effect.fn("Journal.inspect")(function*(owner: stri
  */
 export const resolveJournal = Effect.fn("Journal.resolve")(function*(
   owner: string,
-  id: string,
+  id: RunId,
   generation: number,
   decision: "retry" | "cancel" | "confirm"
 ) {

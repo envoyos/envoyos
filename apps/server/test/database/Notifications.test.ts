@@ -21,7 +21,7 @@ import { challenges, deliveries } from "@envoyos/notifications/Schema"
 import { linkStatus, route } from "@envoyos/notifications/TelegramCommands"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { deliver } from "@envoyos/notifications/Transport"
-import type { Command } from "@envoyos/sdk/Jobs"
+import { Command } from "@envoyos/sdk/Jobs"
 import { readPhoto } from "@envoyos/telegram/Photo"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { verifyBot } from "@envoyos/telegram/Verification"
@@ -521,22 +521,26 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         assert.strictEqual(yield* send(201, 5000001), "invalid")
         assert.strictEqual(yield* send(202, 3), "queued")
         const worker = randomUUID()
-        const poll = (operation: typeof Command.Type["operation"]) =>
-          db.transaction((tx) =>
-            exchange(
-              { tx, actor: undefined, origin, traceId: randomUUID(), now: 0, apps: [] },
-              token,
-              {
-                protocol: 1,
-                installation: app.id,
-                worker,
-                release: "1.0.0",
-                application: app.slug,
-                operation
-              },
-              () => Effect.succeed(false),
-              linkStatus
-            )
+        const poll = (wire: typeof Command.Encoded["operation"]) =>
+          Effect.flatMap(
+            Schema.decodeUnknownEffect(Command.fields.operation)(wire).pipe(Effect.orDie),
+            (operation) =>
+              db.transaction((tx) =>
+                exchange(
+                  { tx, actor: undefined, origin, traceId: randomUUID(), now: 0, apps: [] },
+                  token,
+                  {
+                    protocol: 1,
+                    installation: app.id,
+                    worker,
+                    release: "1.0.0",
+                    application: app.slug,
+                    operation
+                  },
+                  () => Effect.succeed(false),
+                  linkStatus
+                )
+              )
           )
         const claim = yield* poll({ _tag: "Claim" })
         if (!claim || claim === true) return assert.fail("Expected claim")

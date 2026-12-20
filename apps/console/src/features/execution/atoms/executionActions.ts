@@ -6,6 +6,7 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Change } from "@envoyos/protocol/Automation"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
 import { journalResolution, workerPolicy } from "@envoyos/protocol/Workflows"
@@ -18,9 +19,14 @@ const updatePolicy = EnvoyosApiClient.mutation("execution", "policy")
 
 const resolveJournal = EnvoyosApiClient.mutation("execution", "resolveJournal")
 
+const runParams = Schema.decodeUnknownEffect(Schema.Struct({ id: RunId }))
+
 const recover = (decision: typeof journalResolution.Type["decision"]): Operation => ({ params, row }, get) =>
-  Schema.decodeUnknownEffect(journalResolution)({ generation: row.generation, decision }).pipe(
-    Effect.flatMap((payload) =>
+  Effect.all([
+    Schema.decodeUnknownEffect(journalResolution)({ generation: row.generation, decision }),
+    runParams(params)
+  ]).pipe(
+    Effect.flatMap(([payload, params]) =>
       get.setResult(resolveJournal, { params, payload, reactivityKeys: queryKeys.runs.changed(params.id) })
     )
   )
@@ -61,14 +67,19 @@ export const executionCommands = {
   retryStep: recover("retry"),
   confirmStep: recover("confirm"),
   cancelWorkflow: recover("cancel"),
-  retry: ({ params, row }, get) => get.setResult(executionRetryAtom, {
-    reactivityKeys: queryKeys.runs.invalidate,
-    params,
-    payload: { key: "console:" + params.id + ":" + String(row.generation) }
-  }),
+  retry: ({ params, row }, get) =>
+    Effect.flatMap(runParams(params), (params) =>
+      get.setResult(executionRetryAtom, {
+        reactivityKeys: queryKeys.runs.invalidate,
+        params,
+        payload: { key: "console:" + params.id + ":" + String(row.generation) }
+      })),
 
   cancel: ({ params }, get) =>
-    get.setResult(executionCancelAtom, { reactivityKeys: queryKeys.runs.invalidate, params }),
+    Effect.flatMap(
+      runParams(params),
+      (params) => get.setResult(executionCancelAtom, { reactivityKeys: queryKeys.runs.invalidate, params })
+    ),
 
   approve: ({ params, row }, get) => get.setResult(executionApproveAtom, {
     reactivityKeys: queryKeys.runs.invalidate,

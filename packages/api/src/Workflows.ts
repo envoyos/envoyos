@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { journalResolution, runJournal, runStatus, workerPolicy, workerStatus } from "@envoyos/protocol/Workflows"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -12,6 +13,7 @@ import { operationErrors as error, uuid } from "./Contract.ts"
 import { FreshSignIn, MemberSession, OwnerSession, Surface } from "./Security.ts"
 
 const params = { id: uuid }
+const runParams = { id: RunId }
 const key = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,160}$/))
 const job = Schema.Struct({
   name: Schema.String,
@@ -24,7 +26,7 @@ const job = Schema.Struct({
   priority: Schema.Int
 })
 const run = Schema.Struct({
-  id: uuid,
+  id: RunId,
   app: Schema.String,
   job: Schema.String,
   version: Schema.Int,
@@ -43,10 +45,10 @@ const run = Schema.Struct({
   output: Schema.NullOr(Schema.Json).annotate({
     description: "Open by design: each job defines its own output, checked against the job's output schema."
   }),
-  parent: Schema.NullOr(uuid)
+  parent: Schema.NullOr(RunId)
 })
 const progress = Schema.Struct({
-  run: uuid,
+  run: RunId,
   sequence: Schema.Int,
   at: Schema.Int,
   state: runStatus,
@@ -55,7 +57,7 @@ const progress = Schema.Struct({
   progress: Schema.Int
 })
 const attempt = Schema.Struct({
-  run: uuid,
+  run: RunId,
   generation: Schema.Int,
   machine: Schema.String,
   started: Schema.Int,
@@ -64,7 +66,7 @@ const attempt = Schema.Struct({
 })
 const approval = Schema.Struct({
   id: uuid,
-  run: uuid,
+  run: RunId,
   app: Schema.String,
   job: Schema.String,
   binding: Schema.NullOr(uuid),
@@ -123,7 +125,7 @@ export const applicationRuns = (app: string) =>
       OpenApi.Summary,
       "List the caller's runs"
     ),
-    HttpApiEndpoint.get("inspect", "/runs/:id", { params, error, success: run }).annotate(
+    HttpApiEndpoint.get("inspect", "/runs/:id", { params: runParams, error, success: run }).annotate(
       OpenApi.Summary,
       "Read one of the caller's runs"
     )
@@ -160,42 +162,43 @@ export const execution = HttpApiGroup.make("execution").add(
     OpenApi.Summary,
     "List all runs"
   ),
-  HttpApiEndpoint.get("inspect", "/system/runs/:id", { params, error, success: run }).annotate(
+  HttpApiEndpoint.get("inspect", "/system/runs/:id", { params: runParams, error, success: run }).annotate(
     OpenApi.Summary,
     "Read one run"
   ),
-  HttpApiEndpoint.get("journal", "/system/runs/:id/journal", { params, error, success: runJournal }).annotate(
-    OpenApi.Summary,
-    "Read a run's journal"
-  ),
+  HttpApiEndpoint.get("journal", "/system/runs/:id/journal", { params: runParams, error, success: runJournal })
+    .annotate(
+      OpenApi.Summary,
+      "Read a run's journal"
+    ),
   HttpApiEndpoint.post("resolveJournal", "/system/runs/:id/resolve", {
-    params,
+    params: runParams,
     payload: journalResolution,
     error,
     success: Schema.Void
   }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Resolve a run's journal conflict"),
   HttpApiEndpoint.get("attempts", "/system/runs/:id/attempts", {
-    params,
+    params: runParams,
     error,
     success: Schema.Array(attempt)
   }).annotate(OpenApi.Summary, "List a run's attempts"),
   HttpApiEndpoint.get("progress", "/system/runs/:id/progress", {
-    params,
+    params: runParams,
     error,
     success: Schema.Array(progress)
   }).annotate(OpenApi.Summary, "List a run's progress events"),
-  HttpApiEndpoint.post("cancel", "/system/runs/:id/cancel", { params, error, success: run }).annotate(
+  HttpApiEndpoint.post("cancel", "/system/runs/:id/cancel", { params: runParams, error, success: run }).annotate(
     OpenApi.Summary,
     "Cancel a run"
   ),
   HttpApiEndpoint.post("retry", "/system/runs/:id/retry", {
-    params,
+    params: runParams,
     error,
     payload: Schema.Struct({ key }),
     success: run
   }).annotate(OpenApi.Summary, "Retry a run with a new replay key"),
   HttpApiEndpoint.post("signal", "/system/runs/:id/signal", {
-    params,
+    params: runParams,
     error,
     payload: Schema.Struct({ generation: Schema.Int, kind: Schema.Literals(["continue", "confirmed", "absent"]) }),
     success: run

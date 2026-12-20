@@ -13,6 +13,7 @@ import { vault } from "@envoyos/identity/Schema"
 import { connections, executions } from "@envoyos/integrations/Schema"
 import { deliveries as webhooks } from "@envoyos/integrations/webhooks/Schema"
 import { deliveries as notifications } from "@envoyos/notifications/Schema"
+import type { RunId } from "@envoyos/sdk/Identifiers"
 import { uploadParts, uploads } from "@envoyos/storage/uploads/Schema"
 import { recoveryHold } from "@envoyos/workflows/Approvals"
 import { authorize } from "@envoyos/workflows/Authority"
@@ -180,7 +181,7 @@ export const reviewConnection = Effect.fn("Recovery.reviewConnection")(function*
  * @since 0.0.1
  */
 export const reconcile = Effect.fn("Recovery.reconcile")(
-  function*(runId: string, key: string, outcome: "accepted" | "absent", evidence: string) {
+  function*(runId: RunId, key: string, outcome: "accepted" | "absent", evidence: string) {
     if (!evidence.trim() || evidence.length > 1024 || !["accepted", "absent"].includes(outcome)) {
       return yield* new QuarantineError({ reason: "InvalidEvidence" })
     }

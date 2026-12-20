@@ -6,6 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { attemptSpan } from "@envoyos/database/TraceContext"
+import type { RunId } from "@envoyos/sdk/Identifiers"
 import { SearchError } from "@envoyos/search/Providers"
 import { rebuild } from "@envoyos/search/Rebuild"
 import { state } from "@envoyos/search/Schema"
@@ -68,7 +69,7 @@ const step = Effect.fnUntraced(
  * @since 0.0.1
  */
 export const execute = (config: ServerConfig, storage: StorageProvider["Service"]) =>
-  Effect.fnUntraced(function*(id: string, generation: number, runner: string) {
+  Effect.fnUntraced(function*(id: RunId, generation: number, runner: string) {
     const apps = config.apps.map((app) => app.id)
     const row = yield* begin(id, generation, runner, apps)
     if (!row) return

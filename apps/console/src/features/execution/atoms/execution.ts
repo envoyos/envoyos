@@ -5,7 +5,8 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect } from "effect"
+import { RunId } from "@envoyos/sdk/Identifiers"
+import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { executionRunsAtom } from "../../../atoms/runs.ts"
 
@@ -36,12 +37,14 @@ const schedulesListAtom = EnvoyosApiClient.query("schedules", "list", {
 
 const eventsProjection: Projection = ({ before }, get) => get.result(eventsListAtom(before))
 
-const executionRunAtom = Atom.family((id: string) =>
+const run = Schema.decodeUnknownEffect(RunId)
+
+const executionRunAtom = Atom.family((id: RunId) =>
   EnvoyosApiClient.query("execution", "inspect", { params: { id }, reactivityKeys: queryKeys.runs.detail(id) })
 )
 
 const queuesProjection: Projection = Effect.fnUntraced(function*({ page, id }, get) {
-  if (page === "runs" && id) return [yield* get.result(executionRunAtom(id))]
+  if (page === "runs" && id) return [yield* get.result(executionRunAtom(yield* run(id)))]
 
   const runs = yield* get.result(executionRunsAtom)
   return page === "runs"
@@ -71,19 +74,19 @@ export const executionQueries = {
   "schedules": (_view, get) => get.result(schedulesListAtom)
 } satisfies Record<string, Projection>
 
-const journalAtom = Atom.family((id: string) =>
+const journalAtom = Atom.family((id: RunId) =>
   EnvoyosApiClient.query("execution", "journal", { params: { id }, reactivityKeys: queryKeys.runs.detail(id) })
 )
 
-const executionAttemptsAtom = Atom.family((id: string) =>
+const executionAttemptsAtom = Atom.family((id: RunId) =>
   EnvoyosApiClient.query("execution", "attempts", { params: { id }, reactivityKeys: queryKeys.runs.detail(id) })
 )
 
-const executionProgressAtom = Atom.family((id: string) =>
+const executionProgressAtom = Atom.family((id: RunId) =>
   EnvoyosApiClient.query("execution", "progress", { params: { id }, reactivityKeys: queryKeys.runs.detail(id) })
 )
 
-const runOriginAtom = Atom.family((id: string) =>
+const runOriginAtom = Atom.family((id: RunId) =>
   EnvoyosApiClient.query("dashboard", "runOrigin", {
     params: { id },
     reactivityKeys: queryKeys.runs.detail(id)
@@ -98,7 +101,8 @@ const eventsDeliveriesAtom = Atom.family((id: string) =>
   EnvoyosApiClient.query("events", "deliveries", { params: { id }, reactivityKeys: queryKeys.events.detail(id) })
 )
 
-const runDetails: Projection = Effect.fnUntraced(function*({ id }, get) {
+const runDetails: Projection = Effect.fnUntraced(function*(view, get) {
+  const id = yield* run(view.id)
   const [attempts, updates, origin] = yield* Effect.all([
     get.result(executionAttemptsAtom(id)),
     get.result(executionProgressAtom(id)),
@@ -121,7 +125,10 @@ export const executionDetails = {
   runs: (view, get) =>
     view.journalGeneration === undefined
       ? runDetails(view, get)
-      : get.result(journalAtom(view.id)).pipe(Effect.map((journal) => [journal])),
+      : run(view.id).pipe(
+        Effect.flatMap((id) => get.result(journalAtom(id))),
+        Effect.map((journal) => [journal])
+      ),
   queues: (view, get) => view.id === "policies" ? get.result(workerPolicies) : runDetails(view, get),
   events: eventDetails,
   schedules: ({ id }, get) => get.result(schedulesHistoryAtom(id))

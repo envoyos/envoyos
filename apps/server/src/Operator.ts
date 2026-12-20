@@ -39,6 +39,7 @@ import * as AI from "@envoyos/protocol/AI"
 import { HostAlert } from "@envoyos/protocol/DiagnosticsHost"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Missing } from "@envoyos/sdk/Errors"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { pendingRemoval } from "@envoyos/search/External"
 import { retireStorage } from "@envoyos/storage/Objects"
 import * as Approvals from "@envoyos/workflows/Approvals"
@@ -62,6 +63,7 @@ import { passthrough } from "./platform/http/Failure.ts"
 import { telemetryCommands } from "./TelemetryOperator.ts"
 
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
+const run = Argument.String("id").pipe(Argument.withSchema(RunId))
 
 const key = Flag.String("key").pipe(Flag.withSchema(uuid))
 
@@ -119,12 +121,12 @@ const runs = Command.make("runs").pipe(Command.withSubcommands([
     { days: Flag.Int("days").pipe(Flag.withDefault(90)), apply: Flag.Boolean("apply").pipe(Flag.withDefault(false)) },
     ({ days, apply }) => asOwner(() => prune(days, apply))
   ),
-  Command.make("inspect", { id }, ({ id }) => print(Runs.inspect(id))),
-  Command.make("cancel", { id }, ({ id }) => asOwner((actor) => Runs.cancel(id, actor))),
-  Command.make("retry", { id, key }, ({ id, key }) => asOwner(() => Runs.retry(id, key))),
+  Command.make("inspect", { id: run }, ({ id }) => print(Runs.inspect(id))),
+  Command.make("cancel", { id: run }, ({ id }) => asOwner((actor) => Runs.cancel(id, actor))),
+  Command.make("retry", { id: run, key }, ({ id, key }) => asOwner(() => Runs.retry(id, key))),
   Command.make(
     "signal",
-    { id, generation: Flag.Int("generation") },
+    { id: run, generation: Flag.Int("generation") },
     ({ id, generation }) => asOwner((actor) => Approvals.signal(id, actor, generation, "continue"))
   )
 ]))

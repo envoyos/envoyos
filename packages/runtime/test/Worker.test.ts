@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { Command, make } from "@envoyos/sdk/Jobs"
 import { ConfigProvider, Deferred, Effect, Fiber, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -10,7 +11,7 @@ import { run, service, WorkerError } from "../src/Worker.ts"
 
 it.effect("interrupts a lost lease and continues its trace on a new generation", () =>
   Effect.gen(function*() {
-    const id = randomUUID()
+    const id = RunId.make(randomUUID())
     const installation = randomUUID()
     const credential = randomUUID()
     const binding = {
@@ -165,7 +166,7 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
 
 it.effect("isolates handler denials and defects while bounding renewal retries by the lease", () =>
   Effect.gen(function*() {
-    const id = randomUUID()
+    const id = RunId.make(randomUUID())
     const installation = randomUUID()
     const credential = randomUUID()
     const renewed = yield* Deferred.make<void>()

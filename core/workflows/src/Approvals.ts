@@ -6,6 +6,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -160,7 +161,7 @@ export const decide = Effect.fn("Approvals.decide")(
  * @since 0.0.1
  */
 export const signal = Effect.fn("Runs.signal")(
-  function*(id: string, actor: string, generation: number, kind: "continue" | "confirmed" | "absent") {
+  function*(id: RunId, actor: string, generation: number, kind: "continue" | "confirmed" | "absent") {
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const row = yield* locked(tx, id)

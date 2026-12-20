@@ -6,7 +6,7 @@
  */
 import type { Database } from "@envoyos/database/Database"
 import { type Polling, repeatPoll } from "@envoyos/database/Polling"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { Effect, Layer, Schema } from "effect"
 import { Singleton } from "effect/cluster"
 import { Workflow, type WorkflowEngine } from "effect/workflow"
@@ -15,7 +15,7 @@ import { cluster, runnerAddress } from "./engine/Cluster.ts"
 
 // Only opaque references enter the engine database. The worker resolves current access on every attempt.
 const attempt = Workflow.make("workspace.attempt.v1", {
-  payload: { run: Uuid, generation: Schema.Int.check(Schema.isGreaterThan(0)) },
+  payload: { run: RunId, generation: Schema.Int.check(Schema.isGreaterThan(0)) },
   error: Schema.Literal("ExecutionFailed"),
   idempotencyKey: ({ run, generation }) => run + ":" + generation
 })
@@ -27,7 +27,7 @@ const attempt = Workflow.make("workspace.attempt.v1", {
  * @category operations
  * @since 0.0.1
  */
-export const dispatch = (run: string, generation: number) => attempt.execute({ run, generation }, { discard: true })
+export const dispatch = (run: RunId, generation: number) => attempt.execute({ run, generation }, { discard: true })
 
 /**
  * Scheduler and worker operations supplied by the application runtime. `tick` succeeds with whether it found work.
@@ -40,7 +40,7 @@ export const dispatch = (run: string, generation: number) => attempt.execute({ r
  */
 export interface Operations<TickError, ExecuteError> {
   readonly tick: Effect.Effect<boolean, TickError, Database | WorkflowEngine.WorkflowEngine>
-  readonly execute: (run: string, generation: number, runner: string) => Effect.Effect<void, ExecuteError, Database>
+  readonly execute: (run: RunId, generation: number, runner: string) => Effect.Effect<void, ExecuteError, Database>
 }
 
 const scheduler = <E>(tick: Operations<E, unknown>["tick"], interval: number, polling?: Polling) =>

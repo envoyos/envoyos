@@ -9,6 +9,7 @@ import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
 import { demoItems, guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { type Provider, type RecordInput, registered } from "@envoyos/search/Providers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { reports, runs } from "@envoyos/workflows/Schema"
@@ -19,6 +20,7 @@ import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { publicFiles } from "./PublicFiles.ts"
 
 const isUuid = Schema.is(uuid)
+const isRunId = Schema.is(RunId)
 const note = (row: { id: string; message: string; owner: string; revision: number | null }): RecordInput => ({
   id: row.id,
   owner: row.owner,
@@ -126,6 +128,8 @@ export const currentGrant = (app: string, guest: string, now: number) =>
 
 function publishedReports(app: string): Provider {
   const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+    // Report rows are keyed by run. A cursor or ID that is not a run ID matches nothing.
+    if (after !== undefined && !isRunId(after) || id !== undefined && !isRunId(id)) return []
     const db = yield* Database
     const result = yield* db.select({ id: reports.run, resource: reports.resource, owner: runs.principal })
       .from(reports).innerJoin(runs, eq(reports.run, runs.id)).where(and(

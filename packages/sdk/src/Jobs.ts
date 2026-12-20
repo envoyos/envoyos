@@ -224,7 +224,7 @@ export const Batch = Schema.Struct({
   assignments: Schema.Array(Lease).check(Schema.isMaxLength(8))
 })
 
-const lease = { id, generation: version }
+const lease = { id: RunId, generation: version }
 const step = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9._:-]{0,95}$/))
 
 /**

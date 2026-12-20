@@ -7,6 +7,7 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
 import { Invalid, Unauthorized } from "@envoyos/sdk/Errors"
+import type { RunId } from "@envoyos/sdk/Identifiers"
 import { lookup } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { and, count, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm"
@@ -92,7 +93,7 @@ export const claim = Effect.fn("Machines.claim")(function*(call: Call, token: st
   return { ...identity, job: checksum as typeof checksum, bytes: file.bytes, url }
 })
 
-type Lease = { readonly run: string; readonly generation: number }
+type Lease = { readonly run: RunId; readonly generation: number }
 
 // A machine without approved capacity, or one presenting a lease it no longer holds, has no authority over the run.
 const active = Effect.fnUntraced(function*(call: Call, token: string, input: Lease) {

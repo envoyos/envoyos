@@ -7,6 +7,7 @@
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { saveFlow } from "@envoyos/protocol/Integrations"
 import type { runStatus } from "@envoyos/protocol/Workflows"
+import type { RunId } from "@envoyos/sdk/Identifiers"
 import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -30,7 +31,7 @@ export const runs = workflowSchema.table("runs", {
   restoreGeneration: integer("restore_generation").default(1).notNull(),
   journaled: boolean().default(false).notNull(),
   originatingSpan: text("originating_span"),
-  id: generatedId(),
+  id: generatedId<RunId>(),
   app: text().notNull(),
   job: text().notNull(),
   version: integer().notNull().default(1),
@@ -43,7 +44,7 @@ export const runs = workflowSchema.table("runs", {
   key: text().notNull(),
   digest: text().notNull(),
   input: jsonb().notNull(),
-  parent: uuid(),
+  parent: uuid().$type<RunId>(),
   status: text().$type<typeof runStatus.Type>().notNull(),
   priority: integer().notNull().default(2),
   generation: integer().notNull().default(1),
@@ -81,7 +82,7 @@ export type Run = typeof runs.$inferSelect
  * @since 0.0.1
  */
 export const attempts = workflowSchema.table("attempts", {
-  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).$type<RunId>(),
   generation: integer().notNull(),
   machine: text().notNull(),
   started: epochMillis().notNull(),
@@ -100,7 +101,7 @@ export const attempts = workflowSchema.table("attempts", {
  */
 export const approvals = workflowSchema.table("approvals", {
   id: generatedId(),
-  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).$type<RunId>(),
   generation: integer().notNull(),
   digest: text().notNull(),
   approver: text().notNull(),
@@ -117,7 +118,7 @@ export const approvals = workflowSchema.table("approvals", {
  * @since 0.0.1
  */
 export const history = workflowSchema.table("history", {
-  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).$type<RunId>(),
   sequence: integer().notNull(),
   at: epochMillis().notNull(),
   actor: text().notNull(),
@@ -134,7 +135,7 @@ export const history = workflowSchema.table("history", {
  * @since 0.0.1
  */
 export const reports = workflowSchema.table("reports", {
-  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).primaryKey(),
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).$type<RunId>().primaryKey(),
   resource: uuid().notNull(),
   published: epochMillis(),
   compensated: epochMillis()
@@ -163,7 +164,7 @@ export const policies = workflowSchema.table("worker_policies", {
  * @since 0.0.1
  */
 export const steps = workflowSchema.table("steps", {
-  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).$type<RunId>(),
   name: text().notNull(),
   mode: text({ enum: ["safe", "external", "deduplicated", "delay"] }).notNull(),
   digest: text().notNull(),

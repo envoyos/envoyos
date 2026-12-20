@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull, lte } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Result } from "effect"
 
@@ -45,7 +46,7 @@ const permitted = Effect.fnUntraced(function*(tx: Transaction, row: Run, apps: R
  * @since 0.0.1
  */
 export const begin = Effect.fn("Attempts.begin")(
-  function*(id: string, generation: number, runner: string, apps: ReadonlyArray<string>) {
+  function*(id: RunId, generation: number, runner: string, apps: ReadonlyArray<string>) {
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const row = yield* locked(tx, id)
@@ -153,7 +154,7 @@ const close = Effect.fnUntraced(
  * @since 0.0.1
  */
 export const finish = Effect.fn("Attempts.finish")(
-  function*(id: string, generation: number, result: Outcome, apps: ReadonlyArray<string>, expired = false) {
+  function*(id: RunId, generation: number, result: Outcome, apps: ReadonlyArray<string>, expired = false) {
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const row = yield* locked(tx, id)

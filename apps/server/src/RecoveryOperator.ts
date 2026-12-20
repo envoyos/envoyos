@@ -18,6 +18,7 @@ import { database, identifier, RecoveryError } from "@envoyos/recovery/RecoveryP
 import * as Isolation from "@envoyos/recovery/restore/Isolation"
 import * as Quarantine from "@envoyos/recovery/restore/Quarantine"
 import * as Verification from "@envoyos/recovery/Verification"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Config, Console, Effect, FileSystem, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
@@ -160,7 +161,7 @@ const recovery = Command.make("recovery").pipe(Command.withSubcommands([
   Command.make("report", {}, () => offline(Quarantine.inspect())),
   Command.make("review", { id }, ({ id }) => offline(Quarantine.reviewConnection(id))),
   Command.make("reconcile", {
-    id,
+    id: Argument.String("id").pipe(Argument.withSchema(RunId)),
     key: Flag.String("key"),
     outcome: Flag.Literals("outcome", ["accepted", "absent"]),
     receipt: Flag.String("receipt-file")

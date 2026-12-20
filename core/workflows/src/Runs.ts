@@ -7,6 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
+import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, asc, count, desc, eq, notInArray, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -37,7 +38,7 @@ export interface Submission {
 const report = Schema.is(reportInput)
 const image = Schema.is(imageInput)
 
-const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission, namespace: string, parent?: string) {
+const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission, namespace: string, parent?: RunId) {
   const { app, job, owner: principal } = request
   const item = definition(job)
   if (!item || !/^[A-Za-z0-9._:-]{1,160}$/.test(request.key)) return yield* invalid
@@ -148,7 +149,7 @@ export const list = Effect.fnUntraced(function*(app?: string, principal?: string
  * @category operations
  * @since 0.0.1
  */
-export const get = Effect.fnUntraced(function*(id: string, app?: string, principal?: string) {
+export const get = Effect.fnUntraced(function*(id: RunId, app?: string, principal?: string) {
   const db = yield* Database
   const [row] = yield* db.select().from(runs).where(
     and(eq(runs.id, id), app ? eq(runs.app, app) : undefined, principal ? eq(runs.principal, principal) : undefined)
@@ -164,7 +165,7 @@ export const get = Effect.fnUntraced(function*(id: string, app?: string, princip
  * @category operations
  * @since 0.0.1
  */
-export const attempts = Effect.fnUntraced(function*(id: string) {
+export const attempts = Effect.fnUntraced(function*(id: RunId) {
   const db = yield* Database
   return yield* db.select().from(attemptRows).where(eq(attemptRows.run, id)).orderBy(asc(attemptRows.generation))
 })
@@ -176,7 +177,7 @@ export const attempts = Effect.fnUntraced(function*(id: string) {
  * @category operations
  * @since 0.0.1
  */
-export const progress = Effect.fnUntraced(function*(id: string) {
+export const progress = Effect.fnUntraced(function*(id: RunId) {
   const db = yield* Database
   return yield* db.select().from(history).where(eq(history.run, id)).orderBy(asc(history.sequence))
 })
@@ -188,7 +189,7 @@ export const progress = Effect.fnUntraced(function*(id: string) {
  * @category operations
  * @since 0.0.1
  */
-export const inspect = Effect.fnUntraced(function*(id: string) {
+export const inspect = Effect.fnUntraced(function*(id: RunId) {
   return { run: yield* get(id), attempts: yield* attempts(id), progress: yield* progress(id) }
 })
 
@@ -199,7 +200,7 @@ export const inspect = Effect.fnUntraced(function*(id: string) {
  * @category operations
  * @since 0.0.1
  */
-export const cancel = Effect.fn("Runs.cancel")(function*(id: string, actor: string) {
+export const cancel = Effect.fn("Runs.cancel")(function*(id: RunId, actor: string) {
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const run = yield* locked(tx, id)
@@ -218,7 +219,7 @@ export const cancel = Effect.fn("Runs.cancel")(function*(id: string, actor: stri
  * @category operations
  * @since 0.0.1
  */
-export const retry = Effect.fn("Runs.retry")(function*(id: string, key: string) {
+export const retry = Effect.fn("Runs.retry")(function*(id: RunId, key: string) {
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const run = yield* locked(tx, id)

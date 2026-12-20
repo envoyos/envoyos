@@ -22,7 +22,7 @@ import { randomUUID } from "node:crypto"
 import { restore } from "../../src/modules/system/Restore.ts"
 import { jobs } from "../../src/modules/workflows/Jobs.ts"
 
-type Operation = typeof Command.Type["operation"]
+type Operation = typeof Command.Encoded["operation"]
 
 export const exerciseTimers = Effect.fnUntraced(function*<E, R, F, S>(
   account: string,

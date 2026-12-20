@@ -7,7 +7,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { type Command, make } from "@envoyos/sdk/Jobs"
+import { Command, make } from "@envoyos/sdk/Jobs"
 import { processingJobs } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { exchange } from "@envoyos/workflows/Leases"
@@ -113,7 +113,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
               }
             }
           })
-          const poll = Effect.fnUntraced(function*(operation: typeof Command.Type["operation"]) {
+          const poll = Effect.fnUntraced(function*(wire: typeof Command.Encoded["operation"]) {
+            const operation = yield* Schema.decodeUnknownEffect(Command.fields.operation)(wire).pipe(Effect.orDie)
             const now = yield* Clock.currentTimeMillis
             return yield* db.transaction((tx) =>
               exchange({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] }, token, {

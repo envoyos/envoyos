@@ -5,6 +5,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import type { Transaction } from "@envoyos/database/Database"
+import type { RunId } from "@envoyos/sdk/Identifiers"
 import type { JournalAction, JournalReply } from "@envoyos/sdk/Jobs"
 import { and, count, eq, ne } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -19,7 +20,7 @@ export { inspectJournal, resolveJournal } from "./Reconciliation.ts"
 const suspended = { _tag: "Suspended" } as const
 const recorded = (result: Schema.Json) => ({ _tag: "Recorded", result } as const)
 
-const pending = (id: string) => and(eq(steps.run, id), ne(steps.state, "completed"))
+const pending = (id: RunId) => and(eq(steps.run, id), ne(steps.state, "completed"))
 
 /** @internal */
 export const unfinished = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
@@ -67,7 +68,7 @@ export const pauseStep = Effect.fnUntraced(
 /** @internal Called only after dispatch authenticated the worker and locked its live generation. */
 export const advance = Effect.fnUntraced(function*(
   tx: Transaction,
-  id: string,
+  id: RunId,
   action: typeof JournalAction.Type,
   budget: number
 ) {

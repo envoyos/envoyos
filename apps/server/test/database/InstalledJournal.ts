@@ -1,15 +1,16 @@
 import { assert } from "@effect/vitest"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import type { Command, JournalAction, Lease, Submission } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { signal } from "@envoyos/workflows/Approvals"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
 import { recoverInstalled } from "@envoyos/workflows/Leases"
 import { retry } from "@envoyos/workflows/Runs"
-import { Clock, Effect, Result } from "effect"
+import { Clock, Effect, Result, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
-type Operation = typeof Command.Type["operation"]
+type Operation = typeof Command.Encoded["operation"]
 
 export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
   account: string,
@@ -28,7 +29,7 @@ export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
 
   assert.strictEqual((yield* post({ ...deliver, revision: 2 })).status, 409)
   assert.strictEqual((yield* post({ ...deliver, request: original })).status, 403)
-  const id = String(yield* json(deliver))
+  const id = yield* Schema.decodeUnknownEffect(RunId)(yield* json(deliver)).pipe(Effect.orDie)
   assert.strictEqual(yield* json(deliver), id)
   assert.strictEqual((yield* post({ ...deliver, request: { ...request, input: { title: "changed" } } })).status, 409)
 

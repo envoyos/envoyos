@@ -9,6 +9,7 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, sessions, vault } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { bindings, connections, grants } from "@envoyos/integrations/Schema"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { charge } from "@envoyos/storage/uploads/Native"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -436,7 +437,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       const db = yield* enrollment
       const client = yield* HttpClient.HttpClient
       const now = yield* Clock.currentTimeMillis
-      const id = randomUUID()
+      const id = RunId.make(randomUUID())
       const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
       const makeCookie = Effect.fnUntraced(function*(verified: number) {
         const token = randomUUID()

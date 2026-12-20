@@ -5,7 +5,7 @@
  */
 import { Desktop } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { bootstrapSchema } from "@envoyos/sdk/Session"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import { Schema, Struct } from "effect"
@@ -123,8 +123,8 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
     })
   }).annotate(OpenApi.Summary, "Read the owner's Home summary"),
   HttpApiEndpoint.get("runOrigin", "/system/runs/:id/origin", {
-    params: { id: uuid },
-    success: Schema.Array(Schema.Struct({ id: uuid, trace: Schema.NullOr(text) })),
+    params: { id: RunId },
+    success: Schema.Array(Schema.Struct({ id: RunId, trace: Schema.NullOr(text) })),
     error: operationErrors
   }).annotate(OpenApi.Summary, "Read the trace that started a run"),
   HttpApiEndpoint.get("inventory", "/system/inventory/:section", {

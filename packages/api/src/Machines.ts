@@ -6,6 +6,7 @@
  */
 import { capability } from "@envoyos/sdk/Capability"
 import { Forbidden } from "@envoyos/sdk/Errors"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -35,7 +36,7 @@ const details = Schema.Struct({
 const inspection = Schema.Struct({
   ...details.fields,
   attempts: Schema.Array(Schema.Struct({
-    run: uuid,
+    run: RunId,
     job: Schema.String,
     generation: Schema.Int,
     started: Schema.Int,
@@ -56,7 +57,7 @@ export { leaseMs } from "@envoyos/sdk/Jobs"
 
 const result = Schema.Struct({ id: uuid })
 
-const lease = { run: uuid, generation: Schema.Int.check(Schema.isGreaterThan(0)) }
+const lease = { run: RunId, generation: Schema.Int.check(Schema.isGreaterThan(0)) }
 
 /**
  * Schema for a leased image or an empty queue response.
@@ -88,7 +89,7 @@ export const Status = Schema.Struct({ id: uuid, capacity: Schema.Int, draining: 
  * @category schemas
  * @since 0.0.1
  */
-export const Ack = Schema.Struct({ run: uuid })
+export const Ack = Schema.Struct({ run: RunId })
 
 /**
  * Owner controls for paired worker machines. Changing, draining or revoking a machine requires a fresh sign-in.

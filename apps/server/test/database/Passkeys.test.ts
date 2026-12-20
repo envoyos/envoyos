@@ -1,9 +1,9 @@
 import { assert, layer } from "@effect/vitest"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import { Database } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
-import { passkeys } from "@envoyos/identity/passkeys/index"
+import { beginCeremony, finishCeremony } from "@envoyos/identity/passkeys/index"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { applyPassword, passwordSlots, provePassword } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
@@ -58,14 +58,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
             db.transaction((tx) => applyPassword({ tx, now, origin, actor, traceId: "owner", apps: [] }, proof))
           )
         )
-      const command = (op: string, input: unknown, actor?: Actor, home = origin) =>
-        db.transaction((tx) => passkeys({ tx, now, origin: home, actor, traceId: "passkeys", apps: [] }, op, input))
+      const call = (tx: Transaction, actor?: Actor) => ({ tx, now, origin, actor, traceId: "passkeys", apps: [] })
+      const begin = (input: unknown, actor?: Actor) => db.transaction((tx) => beginCeremony(call(tx, actor), input))
+      const finish = (input: unknown, actor?: Actor) => db.transaction((tx) => finishCeremony(call(tx, actor), input))
 
       yield* access(setup).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* reopenSetup
       yield* access({ ...setup, password: "short" }).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* access({ ...setup, username: "bad name" }).pipe(expectFailure({ _tag: "Unauthorized" }))
-      yield* command("begin", { mode: "bootstrap" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* begin({ mode: "bootstrap" }).pipe(expectFailure({ _tag: "Unauthorized" }))
 
       const stale = Redacted.value(yield* issueBootstrap)
       const secret = Redacted.value(yield* issueBootstrap)
@@ -96,9 +97,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       assert.deepStrictEqual((yield* access(signIn)).login, login)
 
       const add = { mode: "add" }
-      yield* command("begin", add).pipe(expectFailure({ _tag: "Unauthorized" }))
-      const first = yield* command("begin", add, login).pipe(Effect.flatMap(challenge))
-      yield* command("finish", enrollment(0, first.result.challenge, origin), login)
+      yield* begin(add).pipe(expectFailure({ _tag: "Unauthorized" }))
+      const first = yield* begin(add, login).pipe(Effect.flatMap(challenge))
+      yield* finish(enrollment(0, first.result.challenge, origin), login)
       assert.lengthOf(yield* db.select().from(credentials), 1)
 
       const change = { ...signIn, mode: "change", password: opaqueToken() }

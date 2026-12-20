@@ -177,20 +177,3 @@ export const replaceRecoveryCodes = Effect.fn("Passkeys.codes")(function*(call: 
 
   return { codes: yield* replaceCodes(call, installation.id) }
 })
-
-/**
- * Handles enrollment, authentication and recovery within the current identity transaction, by operation name.
- *
- * @stability unstable
- * @category running
- * @since 0.0.1
- */
-export const passkeys = Effect.fn("Passkeys.command")(
-  function*(call: Call, op: string, input: unknown, expect?: Actor["kind"]) {
-    if (op === "begin") return yield* begin(call, input, expect)
-    if (op === "finish") return yield* finishCeremony(call, input, expect)
-    if (op === "codes") return { result: yield* replaceRecoveryCodes(call) }
-
-    return yield* denied
-  }
-)

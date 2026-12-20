@@ -50,7 +50,9 @@ pnpm runs cancel "$run"
 pnpm runs retry "$run" --key "$new_key"
 ```
 
-The hourly retention pass owns run cleanup. See [Retention](../platform/database.md#retention).
+The hourly [retention pass](../platform/database.md#retention) deletes terminal runs once their last update is older than the `runs` window, 90 days by default. Attempts, history, steps, approvals, reports and schedule occurrences go with the run. A run that a live child still names as its parent stays. Step content of journaled runs goes after 30 days, while the run keeps its outcome and replay key.
+
+Deleting a run frees its replay key. A client that retries a submission after the window starts a new run, as with an HTTP idempotency key. The 90-day default is far past any client retry.
 
 ## Understand dispatch limits
 

@@ -4,11 +4,13 @@
  * @stability experimental
  * @since 0.0.1
  */
-import { and, eq, lt } from "drizzle-orm"
+import { and, eq, inArray, lt, ne } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Cause, Clock, Effect, Exit, Schedule } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { Database } from "./Database.ts"
+import type { Prune } from "./Retention.ts"
 import { attempts, pausedSchedules } from "./schema/Workloads.ts"
 
 /**
@@ -71,7 +73,7 @@ export const recordAttempt = Effect.fnUntraced(function*<A, E, R>(
 })
 
 /**
- * Bound the journal to thirty days and reconcile leases after abandoned workers.
+ * Mark attempts whose worker stopped sending heartbeats for five minutes as interrupted.
  *
  * @category operations
  * @stability experimental
@@ -80,9 +82,31 @@ export const recordAttempt = Effect.fnUntraced(function*<A, E, R>(
 export const expireAttempts = Effect.gen(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
+
   yield* db.update(attempts).set({ status: "interrupted", finishedAt: attempts.heartbeat }).where(and(
     eq(attempts.status, "running"),
     lt(attempts.heartbeat, now - 5 * 60_000)
   ))
-  yield* db.delete(attempts).where(lt(attempts.finishedAt, now - 30 * 86_400_000))
 })
+
+/**
+ * Deletes finished workload attempts that ended before `before`, oldest first. A running attempt has no
+ * `finishedAt`, so it stays until `expireAttempts` reconciles its lease.
+ *
+ * @category maintenance
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const pruneWorkloads: Prune<EffectDrizzleQueryError> = Effect.fn("Workloads.prune")(
+  function*(before: number, limit: number) {
+    const db = yield* Database
+
+    const batch = db.select({ id: attempts.id }).from(attempts).where(and(
+      ne(attempts.status, "running"),
+      lt(attempts.finishedAt, before)
+    )).orderBy(attempts.finishedAt).limit(limit).for("update", { skipLocked: true })
+
+    const deleted = yield* db.delete(attempts).where(inArray(attempts.id, batch)).returning({ id: attempts.id })
+    return deleted.length
+  }
+)

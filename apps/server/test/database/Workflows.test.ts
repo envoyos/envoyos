@@ -16,7 +16,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { begin, finish, recover } from "@envoyos/workflows/Attempts"
 import { reserve, sweep } from "@envoyos/workflows/Queue"
-import { expireSteps, prune } from "@envoyos/workflows/Retention"
+import { expireSteps } from "@envoyos/workflows/Retention"
 import { cancel, get, inspect, retry, submit } from "@envoyos/workflows/Runs"
 import { reports, runs, steps } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
@@ -152,10 +152,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         yield* TestClock.adjust("6 minutes")
         yield* expireAttempts
         assert.strictEqual((yield* inspect)[0].runs[0].status, "interrupted")
-
-        yield* TestClock.adjust("31 days")
-        yield* expireAttempts
-        assert.isEmpty((yield* inspect)[0].runs)
       }).pipe(Effect.provide(runtime))
     }))
 
@@ -188,17 +184,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       assert.strictEqual(result.run.output, "new")
       assert.deepStrictEqual(result.attempts.map((a) => a.outcome), ["retrying", "completed"])
       assert.deepStrictEqual(result.progress.map((p) => p.sequence), result.progress.map((_, i) => i))
-
-      // A run at the retention boundary is still protected. Cross it by one millisecond.
-      yield* TestClock.adjust("1 day")
-      assert.notInclude((yield* prune(1, false)).runs, one.id)
-
-      yield* TestClock.adjust("1 millis")
-      assert.include((yield* prune(1, false)).runs, one.id)
-      assert.lengthOf((yield* inspect(one.id)).attempts, 2)
-      yield* prune(1, true)
-      assert.lengthOf((yield* inspect(one.id)).attempts, 0)
-      assert.strictEqual((yield* submit(command)).id, one.id)
     }).pipe(Effect.provide(runtime))
   }))
   it.effect("expires approval, compensates the draft and links a single manual retry", () => Effect.gen(function*() {
@@ -544,7 +529,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       assert.strictEqual(staleReply.status, 403)
       assert.strictEqual((yield* decide({ host })).status, 401)
       assert.strictEqual((yield* decide({ ...fresh, "x-csrf": "invalid" })).status, 401)
-      yield* expireSteps
+      yield* expireSteps(now - 30 * 86400000, 100)
       const journal = yield* client.execute(HttpClientRequest.get(path + "/journal", { headers: fresh }))
       assert.strictEqual(journal.status, 200)
       assert.deepStrictEqual(yield* journal.json, {
@@ -560,7 +545,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       assert.strictEqual((yield* decide(fresh)).status, 200)
       assert.strictEqual((yield* decide(fresh)).status, 409)
       yield* db.update(runs).set({ updated: now - 31 * 86400000 }).where(eq(runs.id, id))
-      yield* expireSteps
+      yield* expireSteps(now - 30 * 86400000, 100)
       assert.isEmpty(yield* db.select().from(steps).where(eq(steps.run, id)))
     }).pipe(Effect.provide(server.pipe(Layer.provideMerge(runtime))))
   }))

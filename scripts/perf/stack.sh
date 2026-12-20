@@ -29,6 +29,8 @@ MAINTENANCE_IMAGE=${PERF_MAINTENANCE:-envoyos-perf-maintenance}
 AGENT_IMAGE=unused
 OS_HOME_SUBDOMAIN=home
 OS_DOMAIN=example.test
+# The fixture enrolls a synthetic owner in the browser, without a private setup proof.
+OWNER_SETUP_MODE=browser
 SAMPLE_SECRET=$(openssl rand -hex 24)
 SAMPLER_PASSWORD=$(openssl rand -hex 24)
 BENCH_PORT=${PERF_PORT:-43115}

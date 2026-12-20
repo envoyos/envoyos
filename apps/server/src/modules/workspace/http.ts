@@ -46,12 +46,10 @@ const policy = Effect.fnUntraced(function*(call: Call, device: string, app: stri
   const actor = call.actor
   if (!actor) return yield* new Unauthorized()
 
-  const flags = yield* Effect.forEach(app === "system" ? call.apps : [app], (id) =>
-    Effect.all({
-      id: Effect.succeed(id),
-      enabled: Settings.flag(call, id, device, "search.enabled"),
-      semantic: Settings.flag(call, id, device, "search.semantic")
-    }))
+  const flags = yield* Settings.flags(call, app === "system" ? call.apps : [app], device, [
+    "search.enabled",
+    "search.semantic"
+  ])
 
   let grantRevision = "owner"
   if (actor.kind === "guest") {
@@ -70,14 +68,9 @@ const policy = Effect.fnUntraced(function*(call: Call, device: string, app: stri
     grantRevision
   }
 
-  return Effect.gen(function*() {
-    const enabled: Array<string> = []
-    const semanticApps: Array<string> = []
-    for (const { id, enabled: on, semantic } of flags) {
-      if (!(yield* on)) continue
-      enabled.push(id)
-      if (yield* semantic) semanticApps.push(id)
-    }
+  return Effect.map(flags, (keys) => {
+    const enabled = [...keys].filter(([, on]) => on.has("search.enabled")).map(([id]) => id)
+    const semanticApps = enabled.filter((id) => keys.get(id)?.has("search.semantic"))
 
     return { enabled, installed, semanticApps, viewer }
   })

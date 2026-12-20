@@ -8,6 +8,7 @@ import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { publish } from "@envoyos/events/Outbox"
 import { demoAllowed, guestActive } from "@envoyos/identity/access/Invitations"
 import { audit, type Call } from "@envoyos/identity/Contract"
@@ -15,7 +16,7 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import type { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
-import { and, eq, isNull, or } from "drizzle-orm"
+import { and, eq, inArray, isNull, or } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import { type Definition, definitions, preferenceDefinition, type Scope, scopes } from "./Definitions.ts"
@@ -101,9 +102,32 @@ const reference = Effect.fnUntraced(function*(call: Reader, subject: Subject, va
 
 const head = ({ id, definition }: Subject) => and(eq(revisions.owner, id), eq(revisions.key, definition.key))
 
+type Override = typeof overrides.$inferSelect
+
+// Picks the narrowest eligible override. A record newer than the head revision or of another version is corrupt.
+const effective = Effect.fnUntraced(function*(subject: Subject, revision: number, records: ReadonlyArray<Override>) {
+  const { definition, app } = subject
+  const { key, fallback, schema } = definition
+
+  for (const scope of priority) {
+    if (!definition.scopes.includes(scope) || (scope !== "owner" && app === "system")) continue
+    const record = records.find((row) => row.scope === scope && row.target === target(subject, scope))
+    if (!record) continue
+    if (record.version !== definition.version || record.revision > revision) {
+      return yield* new SettingsError({ reason: "Corrupt" })
+    }
+
+    const value = yield* Schema.decodeUnknownEffect(schema)(record.value).pipe(
+      Effect.catch(() => new SettingsError({ reason: "Corrupt" }))
+    )
+    return { key, revision, value, source: scope }
+  }
+  return { key, revision, value: fallback, source: "default" as const }
+})
+
 const load = Effect.fnUntraced(function*(call: Reader, subject: Subject) {
   const { id, definition, app } = subject
-  const { key, fallback, schema } = definition
+  const { key } = definition
   const eligible = definition.scopes.filter((scope) => scope === "owner" || app !== "system")
   const rows = yield* call.tx.select({ revision: revisions.revision, override: overrides }).from(revisions)
     .leftJoin(
@@ -115,21 +139,35 @@ const load = Effect.fnUntraced(function*(call: Reader, subject: Subject) {
       )
     ).where(head(subject))
 
-  const revision = rows[0]?.revision ?? 0
-  for (const scope of priority) {
-    const record = rows.find((row) => row.override?.scope === scope)?.override
-    if (!record) continue
-    if (record.version !== definition.version || record.revision > revision) {
-      return yield* new SettingsError({ reason: "Corrupt" })
-    }
+  const records = rows.flatMap((row) => row.override ? [row.override] : [])
+  const result = yield* effective(subject, rows[0]?.revision ?? 0, records)
+  if (definition.kind === "credential" && result.source !== "default") yield* reference(call, subject, result.value)
 
-    const value = yield* Schema.decodeUnknownEffect(schema)(record.value).pipe(
-      Effect.catch(() => new SettingsError({ reason: "Corrupt" }))
-    )
-    if (definition.kind === "credential") yield* reference(call, subject, value)
-    return { key, revision, value, source: scope }
-  }
-  return { key, revision, value: fallback, source: "default" as const }
+  return result
+})
+
+// Every subject belongs to one owner. One statement reads the head revisions and candidate overrides of all of them.
+const loadMany = Effect.fnUntraced(function*(db: Database["Service"], subjects: ReadonlyArray<Subject>) {
+  const [first] = subjects
+  if (!first) return []
+
+  const keys = [...new Set(subjects.map(({ definition }) => definition.key))]
+  const targets = [
+    ...new Set(subjects.flatMap((subject) => subject.definition.scopes.map((scope) => target(subject, scope))))
+  ]
+  const rows = yield* db.select({ key: revisions.key, revision: revisions.revision, override: overrides })
+    .from(revisions)
+    .leftJoin(
+      overrides,
+      and(eq(overrides.owner, revisions.owner), eq(overrides.key, revisions.key), inArray(overrides.target, targets))
+    ).where(and(eq(revisions.owner, first.id), inArray(revisions.key, keys)))
+
+  return yield* Effect.forEach(subjects, (subject) => {
+    const matching = rows.filter((row) => row.key === subject.definition.key)
+    const records = matching.flatMap((row) => row.override ? [row.override] : [])
+
+    return effective(subject, matching[0]?.revision ?? 0, records)
+  })
 })
 
 /**
@@ -145,32 +183,45 @@ export const readUncached = Effect.fn("Settings.readUncached")(
   }
 )
 
+const cacheKey = (subject: Subject, revision: number) => {
+  const { id, app, definition } = subject
+  const device = definition.scopes.includes("device") ? target(subject, "device") : null
+
+  return {
+    operation: "settings",
+    app,
+    audience: id,
+    revision,
+    args: [definition.key, device, definition.version]
+  } as const
+}
+
+const cachedResult = (definition: Definition, revision: number) =>
+  Schema.Struct({
+    key: Schema.Literal(definition.key),
+    revision: Schema.Literal(revision),
+    value: definition.schema,
+    source: Schema.Literals(["default", ...priority])
+  })
+
 // The read cache can be remote, so the lookup runs after the caller's transaction commits. The revision is read in
 // that transaction, and a miss loads in its own short one. A load at a newer revision is not cached under the older
 // key: the lookup retries with the revision the load saw.
 const cached = Effect.fnUntraced(function*(call: Call, subject: Subject) {
-  const { id, app, definition } = subject
+  const { definition } = subject
   if (definition.kind === "credential") return Effect.succeed(yield* load(call, subject))
 
   const db = yield* Database
   const cache = yield* ReadCache
   const [row] = yield* call.tx.select({ revision: revisions.revision }).from(revisions).where(head(subject))
   let revision = row?.revision ?? 0
-  const { key, version } = definition
-  const device = definition.scopes.includes("device") ? target(subject, "device") : undefined
 
   const lookup = Effect.suspend(() => {
     const expected = revision
-    const result = Schema.Struct({
-      key: Schema.Literal(key),
-      revision: Schema.Literal(expected),
-      value: definition.schema,
-      source: Schema.Literals(["default", ...priority])
-    })
 
     return cache.read(
-      { operation: "settings", app, audience: id, revision: expected, args: [key, device ?? null, version] },
-      result,
+      cacheKey(subject, expected),
+      cachedResult(definition, expected),
       db.transaction((tx) => load({ tx }, subject)).pipe(
         Effect.flatMap((value) => {
           if (value.revision === expected) return Effect.succeed(value)
@@ -200,22 +251,92 @@ export const read = Effect.fn("Settings.read")(function*(call: Call, app: string
   return yield* cached(call, yield* subject(call, app, device, key))
 })
 
+type Flag = "search.enabled" | "search.semantic"
+
 /**
- * Evaluates a flag for an owner or an authorized demo guest. A positive result grants no resource access. Checks
+ * Evaluates flags for many apps at once, for an owner or an authorized demo guest. Maps each app to its enabled keys.
+ * A positive result grants no resource access. In the caller's transaction, checks access and reads the blocked apps
+ * and the head revisions once each. Returns the lookup to run after that transaction commits: it serves cache hits by
+ * revision and loads every miss in one statement.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
+export const flags = Effect.fn("Settings.flags")(
+  function*(call: Call, apps: ReadonlyArray<string>, device: string, keys: ReadonlyArray<Flag>) {
+    const subjects = yield* Effect.forEach(
+      apps,
+      (app) => Effect.forEach(keys, (key) => subject(call, app, device, key, true))
+    ).pipe(Effect.map((rows) => rows.flat()))
+    const [first] = subjects
+    if (!first) return Effect.succeed<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
+
+    const blockedApps = keys.includes("search.enabled")
+      ? yield* call.tx.select({ app: blockedCapabilities.app }).from(blockedCapabilities).where(and(
+        eq(blockedCapabilities.capability, "search"),
+        inArray(blockedCapabilities.app, apps)
+      ))
+      : []
+    const heads = yield* call.tx.select({ key: revisions.key, revision: revisions.revision }).from(revisions).where(
+      and(eq(revisions.owner, first.id), inArray(revisions.key, keys))
+    )
+
+    const db = yield* Database
+    const cache = yield* ReadCache
+    const blockedSearch = new Set(blockedApps.map(({ app }) => app))
+    const current = new Map(heads.map(({ key, revision }) => [key, revision]))
+    const pending = subjects.filter(({ app, definition }) =>
+      definition.key !== "search.enabled" || !blockedSearch.has(app)
+    )
+
+    // A load that sees a newer revision fails that entry, so the retry reads every key at the revision the load saw.
+    const lookup = Effect.gen(function*() {
+      const loaded = yield* Effect.cached(loadMany(db, pending))
+
+      return yield* Effect.forEach(pending, (entry, index) => {
+        const expected = current.get(entry.definition.key) ?? 0
+
+        return cache.read(
+          cacheKey(entry, expected),
+          cachedResult(entry.definition, expected),
+          loaded.pipe(Effect.flatMap((values) => {
+            const value = values[index]
+            if (value && value.revision === expected) return Effect.succeed(value)
+
+            current.set(entry.definition.key, value?.revision ?? expected)
+            return Effect.fail(new SettingsError({ reason: "Conflict" }))
+          }))
+        )
+      }, { concurrency: "unbounded" })
+    }).pipe(
+      Effect.retry({ times: 2, while: (error) => error instanceof SettingsError && error.reason === "Conflict" })
+    )
+
+    return Effect.map(lookup, (values) => {
+      const enabled: ReadonlyMap<string, Set<string>> = new Map(apps.map((app) => [app, new Set()]))
+      for (const [index, entry] of pending.entries()) {
+        if (values[index]?.value === true) enabled.get(entry.app)?.add(entry.definition.key)
+      }
+
+      return enabled
+    })
+  }
+)
+
+/**
+ * Evaluates one flag for an owner or an authorized demo guest. A positive result grants no resource access. Checks
  * access in the caller's transaction and returns the cached lookup to run after it commits.
  *
  * @stability unstable
  * @category predicates
  * @since 0.0.1
  */
-export const flag = Effect.fn("Settings.flag")(
-  function*(call: Call, app: string, device: string, key: "search.enabled" | "search.semantic") {
-    const user = yield* subject(call, app, device, key, true)
-    if (key === "search.enabled" && (yield* blocked(call.tx, "search", [app]))) return Effect.succeed(false)
+export const flag = Effect.fn("Settings.flag")(function*(call: Call, app: string, device: string, key: Flag) {
+  const lookup = yield* flags(call, [app], device, [key])
 
-    return Effect.map(yield* cached(call, user), (record) => record.value === true)
-  }
-)
+  return Effect.map(lookup, (enabled) => enabled.get(app)?.has(key) === true)
+})
 
 type Change = { readonly scope: string; readonly revision: number }
 

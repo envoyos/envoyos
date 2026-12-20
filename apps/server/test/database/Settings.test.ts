@@ -3,15 +3,16 @@ import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { outbox } from "@envoyos/events/Schema"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events, vault } from "@envoyos/identity/Schema"
 import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { overrides } from "@envoyos/settings/Schema"
-import { flag, read, readUncached, reset, write } from "@envoyos/settings/Settings"
+import { flag, flags, read, readUncached, reset, write } from "@envoyos/settings/Settings"
 import { eq } from "drizzle-orm"
-import { ConfigProvider, Effect, Layer } from "effect"
+import { ConfigProvider, Effect, Layer, Tracer } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { outsideTransaction } from "../fixtures/Isolation.ts"
@@ -28,6 +29,26 @@ const call = (tx: Transaction, actor: Actor) => ({
   now: 0,
   traceId: randomUUID(),
   origin: "https://api.os.localhost"
+})
+
+// Counts SQL statements the way the request waterfall's `db.query.count` does.
+const statements = Effect.fnUntraced(function*<A, E, R>(effect: Effect.Effect<A, E, R>) {
+  let count = 0
+  const tracer = Tracer.make({
+    span: (options) => {
+      const span = Tracer.nativeTracer.span(options)
+      const end = span.end.bind(span)
+
+      span.end = (time, exit) => {
+        end(time, exit)
+        if (span.attributes.has("db.query.text") || span.attributes.has("effect.sql.method")) count++
+      }
+      return span
+    }
+  })
+
+  const result = yield* Effect.withTracer(effect, tracer)
+  return { result, count }
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
@@ -208,6 +229,46 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
 
         // The lookup read revision 1. Its load sees revision 2 and retries under that key instead of caching it.
         assert.isFalse(yield* lookup)
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
+  it.effect("reads search flags for many apps in two queries", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = owner()
+        const apps = ["one", "two", "three", "four", "five", "six"]
+        const scoped = (tx: Transaction) => ({ ...call(tx, actor), apps })
+        const evaluate = statements(
+          db.transaction((tx) => flags(scoped(tx), apps, "phone", ["search.enabled", "search.semantic"])).pipe(
+            Effect.flatten
+          )
+        )
+
+        yield* db.insert(blockedCapabilities).values({ app: "two", capability: "search" })
+        yield* db.transaction((tx) =>
+          write(scoped(tx), "three", "phone", "search.semantic", { scope: "application", value: true, revision: 0 })
+        )
+
+        const cold = yield* evaluate
+        const warm = yield* evaluate
+        const enabled = new Set(["search.enabled"])
+
+        assert.deepStrictEqual(
+          cold.result,
+          new Map([
+            ["one", enabled],
+            ["two", new Set()],
+            ["three", new Set(["search.enabled", "search.semantic"])],
+            ["four", enabled],
+            ["five", enabled],
+            ["six", enabled]
+          ])
+        )
+        assert.deepStrictEqual(warm.result, cold.result)
+        assert.isAtMost(cold.count, 3)
+        assert.isAtMost(warm.count, 2)
       }).pipe(Effect.provide([runtime, local]))
     }))
 

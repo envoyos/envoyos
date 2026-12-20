@@ -23,7 +23,7 @@ export const scheduled = Effect.fnUntraced(function*<E, R>(app: string, name: st
   const [paused] = yield* db.select().from(pausedSchedules).where(and(
     eq(pausedSchedules.app, app),
     eq(pausedSchedules.name, name)
-  )).pipe(Effect.orDie)
+  ))
   if (!paused) yield* recordAttempt(app, name, "schedule", body)
 })
 
@@ -52,9 +52,7 @@ export const recordAttempt = Effect.fnUntraced(function*<A, E, R>(
   }).pipe(Effect.catchCause((cause) => Effect.logError("Workload heartbeat failed", cause)))
 
   return yield* Effect.acquireUseRelease(
-    db.insert(attempts).values({ id, app, name, kind, trace, startedAt, status: "running", heartbeat: startedAt }).pipe(
-      Effect.orDie
-    ),
+    db.insert(attempts).values({ id, app, name, kind, trace, startedAt, status: "running", heartbeat: startedAt }),
     () => Effect.scoped(Effect.gen(function*() {
       yield* heartbeat.pipe(Effect.schedule(Schedule.spaced("1 minute")), Effect.forkScoped)
       return yield* body

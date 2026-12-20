@@ -15,13 +15,14 @@ import { idempotency, idempotencyTtl } from "./schema/Idempotency.ts"
 /**
  * Deletes at most `limit` rows whose clock is older than `before` (Unix milliseconds) and returns how many it deleted.
  * A prune runs one short transaction, takes its rows with `FOR UPDATE SKIP LOCKED`, lets cascades remove children and
- * never calls a provider.
+ * never calls a provider. A target that must free remote objects declares the provider in `R`, selects in one short
+ * transaction, calls the provider with none open and marks its rows in a second transaction that rechecks them.
  *
  * @category models
  * @stability unstable
  * @since 0.0.1
  */
-export type Prune<E = never> = (before: number, limit: number) => Effect.Effect<number, E, Database>
+export type Prune<E = never, R = Database> = (before: number, limit: number) => Effect.Effect<number, E, R>
 
 /**
  * Deletes idempotency keys created before `before`, in creation order. The window is fixed at `idempotencyTtl`, and

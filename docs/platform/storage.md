@@ -52,7 +52,7 @@ Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host 
 4. POST `/uploads/:id/complete` with `{}`. The server copies staging bytes to an immutable key and streams the copy through SHA-256. Only a matching copy can become visible. Retry completion after an uncertain response. POST `/uploads/:id/abort` to release a pending reservation.
 5. GET `/objects`, `/objects/:id/versions` or `/objects/:id/derivatives`. Use `previousId` when uploading a new version. For a generated asset, set `sourceId` and `variant` instead. The server reserves variants beginning with `auto-` for [automatic processing](processing.md).
 6. GET `/objects/:id/content` for a stream. A single byte range returns 206, or 416 when it is outside the file. Other range headers, such as several ranges, are ignored and return the whole file. Use `?download=1` for an attachment. Only selected raster, audio, video and plain text types render inline. POST `/objects/:id/download` for an owner-only direct URL. Anyone holding that URL can use it for up to five minutes. Never log signed URLs.
-7. POST `/objects/:id/delete` with `{}` to hide an object. Physical deletion waits for the final live reference and the cleanup grace period. GET `/usage` for stored and reserved logical bytes, physical and reclaimable blob bytes, quota and locations. These figures exclude staging and retained migration copies.
+7. POST `/objects/:id/delete` with `{}` to hide an object. Its bytes are freed once no live file uses them and the owner's `files` retention window has passed. See [reclaim storage](#reclaim-storage). GET `/usage` for stored and reserved logical bytes, physical and reclaimable blob bytes, quota and locations. These figures exclude staging and retained migration copies.
 
 `STORAGE_QUOTA_BYTES` sets the limit of every app and owner quota the owner has not resized. It defaults to 10 GiB. Changing it applies to those quotas at once. A quota resized in Console keeps its own limit. `STORAGE_UPLOAD_TTL_MS` and `STORAGE_TEMPORARY_TTL_MS` default to 86400000 each. Set `temporary: true` to expire an object after publication. Expired objects become unreadable before physical cleanup. An upload reservation stops counting against the quota, a collection or a drop at its deadline. An expired temporary object stops counting at its expiry.
 
@@ -72,7 +72,7 @@ Run the commands against the intended stack. For local development use the serve
 docker exec <server-container> node apps/server/dist/Storage.js reconcile --app alpha
 ```
 
-With the runtime database and provider settings exported, the equivalent workspace commands are below. Each write requires `--apply`.
+With the runtime database and provider settings exported, the equivalent workspace commands are below. Migration and rollback write only with `--apply`.
 
 ```sh
 pnpm storage reconcile --app alpha
@@ -81,9 +81,48 @@ pnpm storage history --app alpha
 pnpm storage rollback --move <move-id>
 ```
 
-Run reconciliation daily. Inspect missing IDs and incorrect sizes before applying. Reconciliation does not restore missing files. It expires temporary records and overdue upload reservations, retries unfinished cleanup and aborts abandoned multipart transfers after an extra day. It only collects generated keys after a one-day grace period and a fresh reference check. Closing an expired rollback window can make retained copies eligible in the same pass.
+Reconciliation is a read-only report. It counts uploads still to expire or clean up, expired temporary files, moves past their rollback window, live files whose bytes are missing or the wrong size, generated keys no row references and abandoned multipart uploads. Inspect `missingIds` and `wrongSize` first. Nothing restores a missing file. The [reclaim targets](#reclaim-storage) do the cleanup the report counts.
 
 Rerun the migration command after interruption. It resumes a recorded move and verifies the destination before switching the pointer. History lists move IDs. Rollback verifies the retained source and switches the pointer back. Keep both locations configured through the seven-day retention window and reconciliation. Finish one move per blob before starting another. A new migration of a rolled-back blob closes the earlier move and makes a fresh copy. A failed migration names the blob it stopped at.
+
+## Reclaim storage
+
+The hourly [retention pass](database.md#retention) frees storage. Each target that calls the provider selects its rows in one short transaction, calls the provider with no transaction open and marks the rows in a second transaction that checks them again. Each provider batch removes at most 100 objects.
+
+| Target                    | Window              | What it does                                                                                                      |
+| ------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `storage.expireTemporary` | At expiry           | Deletes temporary files past their expiry. Their blobs then wait for `storage.reclaimBlobs`.                      |
+| `storage.expireUploads`   | At expiry           | Expires pending uploads past their deadline and finishes cleanup of ended uploads. Aborts the multipart upload.   |
+| `storage.reclaimBlobs`    | `files`             | Removes the bytes of blobs deleted longer ago than the window and records `reclaimed_at`.                         |
+| `storage.purgeRows`       | `files` plus 7 days | Deletes file rows whose bytes were freed, unless a live derivative still names them, then unreferenced blob rows. |
+| `storage.releaseNative`   | 1 hour              | Releases native reservations still pending after the write timeout, removes their objects and frees the quota.    |
+| `storage.sweepOrphans`    | Weekly              | Lists every location and removes generated keys no row references and aborts abandoned multipart uploads.         |
+| `storage.checkUsage`      | Every pass          | Recounts ten quota counters at random and repairs any drift.                                                      |
+
+The owner sets `files` on the Retention page as "Deleted files": 1 to 90 days, 7 by default. A deleted file's bytes stay in the bucket for that long. Its catalogue row stays 7 days more.
+
+Freeing a deleted file's bytes cannot break a restore. A recovery point restores files from its own archive, not from the primary location. A file deleted before the next checkpoint was never in a recovery point, and a file in an earlier point was archived at that checkpoint. While a checkpoint holds a live pin in `storage.recovery_pins`, `storage.reclaimBlobs` and `storage.sweepOrphans` remove nothing. A blob whose key a pending upload or an open move still names waits.
+
+`storage.sweepOrphans` is the safety net for leaks the database never recorded. It runs in the pass that falls on Thursday between 00:00 and 01:00 UTC and does nothing in other passes. It first closes moves whose rollback window ended. It removes only generated keys, `<app>/objects/<uuid>` and `<app>/staging/<uuid>`, last written over a day ago, that no blob, pending upload or open move names. A deleted blob counts until `storage.reclaimBlobs` frees it.
+
+`pnpm retention run --dry-run` skips the targets that call the provider, because a removal cannot roll back.
+
+### Abort incomplete multipart uploads in the bucket
+
+Add a lifecycle rule to each primary bucket that aborts incomplete multipart uploads 7 days after they start. It catches uploads the database never recorded, such as one started by a request that failed before its reservation committed. Do not add an expiry rule for objects. In the R2 dashboard, add an object lifecycle rule for the whole bucket that aborts incomplete multipart uploads after 7 days. Through the S3 API, the rule is:
+
+```json
+{
+  "Rules": [{
+    "ID": "abort-incomplete-multipart",
+    "Status": "Enabled",
+    "Filter": {},
+    "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+  }]
+}
+```
+
+Never add a lifecycle rule to the recovery bucket.
 
 ## Configure R2
 

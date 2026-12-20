@@ -13,7 +13,7 @@ import { Schema } from "effect"
  * @category schemas
  * @since 0.0.1
  */
-export const retentionCategories = ["activity", "runs", "usage", "incidents", "audit"] as const
+export const retentionCategories = ["activity", "runs", "usage", "incidents", "audit", "files"] as const
 
 /**
  * One history category.
@@ -45,14 +45,16 @@ export const retentionLimits = {
   runs: { minimum: 7, maximum: 730 },
   usage: { minimum: 62, maximum: 3650 },
   incidents: { minimum: 30, maximum: 3650 },
-  audit: { minimum: 365, maximum: 3650 }
+  audit: { minimum: 365, maximum: 3650 },
+  files: { minimum: 1, maximum: 90 }
 } as const satisfies Record<RetentionCategory, { readonly minimum: number; readonly maximum: number }>
 
 const days = (category: RetentionCategory) => Schema.Int.check(Schema.isBetween(retentionLimits[category]))
 
 /**
  * Days to keep each category. `usage` keeps at least 62 days so a monthly budget window always has its full history.
- * `audit` keeps at least 365 days, a floor the database enforces too, and `null` keeps audit records forever.
+ * `audit` keeps at least 365 days, a floor the database enforces too, and `null` keeps audit records forever. `files` is
+ * how long a deleted file stays recoverable before its bucket space is freed.
  *
  * @stability unstable
  * @category schemas
@@ -63,7 +65,8 @@ export const RetentionPolicy = Schema.Struct({
   runs: days("runs"),
   usage: days("usage"),
   incidents: days("incidents"),
-  audit: Schema.NullOr(days("audit"))
+  audit: Schema.NullOr(days("audit")),
+  files: days("files")
 })
 
 /**
@@ -87,5 +90,6 @@ export const defaultRetention: RetentionPolicy = {
   runs: 90,
   usage: 400,
   incidents: 180,
-  audit: 730
+  audit: 730,
+  files: 7
 }

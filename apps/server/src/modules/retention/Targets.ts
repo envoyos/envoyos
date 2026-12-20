@@ -7,6 +7,7 @@
  */
 import * as Agents from "@envoyos/agents/Retention"
 import { pruneRequests, pruneUsageDays } from "@envoyos/ai/Retention"
+import type { Database } from "@envoyos/database/Database"
 import { type Prune, pruneIdempotency } from "@envoyos/database/Retention"
 import { idempotencyTtl } from "@envoyos/database/schema/Idempotency"
 import { pruneAutomations, pruneEvents } from "@envoyos/events/Retention"
@@ -17,18 +18,22 @@ import * as Mcp from "@envoyos/mcp/Retention"
 import * as Notifications from "@envoyos/notifications/Retention"
 import type { RetentionCategory } from "@envoyos/protocol/Retention"
 import * as Sharing from "@envoyos/sharing/Retention"
+import * as Reclaim from "@envoyos/storage/maintenance/Reclaim"
 import * as Storage from "@envoyos/storage/maintenance/Retention"
+import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { checkUsage } from "@envoyos/storage/uploads/Quota"
 import { pruneIncidents } from "@envoyos/telemetry/incidents/Retention"
 import * as Workflows from "@envoyos/workflows/Retention"
 
 import { pruneLimits } from "../../platform/ratelimit/Retention.ts"
 
-const day = 86_400_000
+const hour = 3_600_000
+const day = 24 * hour
 
 /**
  * One prune target. `category` names the owner's window for it, or holds a fixed window in milliseconds for protocol
  * and security lifetimes the owner does not choose. `name` is the stable key in `core.retention_runs` and the API.
+ * `remote` marks a target that removes provider objects. A dry run skips it, because a removal cannot roll back.
  *
  * @stability unstable
  * @category models
@@ -37,7 +42,8 @@ const day = 86_400_000
 export interface Target {
   readonly name: string
   readonly category: RetentionCategory | number
-  readonly prune: Prune<unknown>
+  readonly prune: Prune<unknown, Database | StorageProvider>
+  readonly remote?: true
 }
 
 /**
@@ -64,6 +70,9 @@ export const targets: ReadonlyArray<Target> = [
   { name: "ai.usage_days", category: "usage", prune: pruneUsageDays },
   { name: "telemetry.incidents", category: "incidents", prune: pruneIncidents },
   { name: "audit", category: "audit", prune: Identity.pruneAudit },
+  { name: "storage.reclaimBlobs", category: "files", prune: Reclaim.reclaimBlobs, remote: true },
+  // Purges 7 days after the `files` window, so a reclaimed file's row outlives its bytes by a week.
+  { name: "storage.purgeRows", category: "files", prune: Reclaim.purgeRows },
   // Fixed windows: protocol and security lifetimes, not owner choices.
   { name: "core.idempotency", category: idempotencyTtl, prune: pruneIdempotency },
   { name: "workflows.steps", category: 30 * day, prune: Workflows.expireSteps },
@@ -77,6 +86,12 @@ export const targets: ReadonlyArray<Target> = [
   { name: "notifications.telegram_updates", category: 2 * day, prune: Notifications.pruneUpdates },
   { name: "storage.uploads", category: 30 * day, prune: Storage.pruneUploads },
   { name: "storage.moves", category: 30 * day, prune: Storage.pruneMoves },
+  { name: "storage.expireTemporary", category: 0, prune: Reclaim.expireTemporary },
+  { name: "storage.expireUploads", category: 0, prune: Reclaim.expireUploads, remote: true },
+  // The write timeout of a native object. A reservation still pending after it belongs to a crashed write.
+  { name: "storage.releaseNative", category: hour, prune: Reclaim.releaseNative, remote: true },
+  // Lists every location once a week, in the hour `isSweepHour` names, and does nothing in the others.
+  { name: "storage.sweepOrphans", category: 0, prune: Reclaim.sweepOrphans, remote: true },
   // Not a prune: recounts a sample of quota counters each pass and repairs drift.
   { name: "storage.checkUsage", category: 0, prune: checkUsage }
 ]

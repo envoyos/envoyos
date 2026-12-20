@@ -52,7 +52,7 @@ const show = <A, E>(task: Effect.Effect<A, E, Database | StorageProvider>) =>
 export const storage = Command.make("storage").pipe(Command.withSubcommands([
   Command.make("verify", { app: Flag.optional(app) }, ({ app }) => show(verifyFiles(Option.getOrUndefined(app)))),
   Command.make("history", { app }, (input) => show(history(input.app))),
-  Command.make("reconcile", { app, apply }, (input) => show(reconcile(input.app, input.apply))),
+  Command.make("reconcile", { app }, (input) => show(reconcile(input.app))),
   Command.make(
     "migrate",
     { app, destination, days, apply },

@@ -10,6 +10,13 @@ import { Forbidden } from "@envoyos/sdk/Errors"
 import { ObjectId, OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
 import { migrate, switchLocation } from "@envoyos/storage/maintenance/Migration"
+import {
+  expireTemporary,
+  expireUploads,
+  reclaimBlobs,
+  releaseNative,
+  sweepOrphans
+} from "@envoyos/storage/maintenance/Reclaim"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
 import { moves } from "@envoyos/storage/maintenance/Schema"
 import { verifyFiles } from "@envoyos/storage/maintenance/Verification"
@@ -18,7 +25,7 @@ import { ProviderError, StorageProvider } from "@envoyos/storage/provider/Storag
 import { charge, release } from "@envoyos/storage/uploads/Native"
 import { checkUsage, usage } from "@envoyos/storage/uploads/Quota"
 import { reserve } from "@envoyos/storage/uploads/Reservation"
-import { blobs, collections, objects, quotas, uploads } from "@envoyos/storage/uploads/Schema"
+import { blobs, collections, nativeObjects, objects, quotas, uploads } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq } from "drizzle-orm"
@@ -333,25 +340,30 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         assert.lengthOf(yield* db.select().from(moves).where(eq(moves.blobId, result.blob)), 1)
         yield* switchLocation(result.move!, true)
         assert.deepStrictEqual(yield* read(), source)
-        yield* provider.put(source.location, actor.app + "/staging/" + randomUUID(), body)
+        const staged = actor.app + "/staging/" + randomUUID()
+        yield* provider.put(source.location, staged, body)
         yield* provider.put(source.location, actor.app + "/unmanaged", body)
-        // The object store stamps keys with wall time, so the sweep runs past it, not past the test clock.
-        const future = Date.now() + 9 * 86400000
+        // The object store stamps keys with wall time, so the sweep runs past it, not past the test clock. The
+        // listing sweep runs only in its weekly hour.
+        const week = 7 * 86400000
+        const future = Math.ceil((Date.now() + 9 * 86400000) / week) * week
         const clock = yield* Clock.Clock
-        const sweep = (apply = false) =>
-          reconcile(actor.app, apply).pipe(
-            Effect.provideService(Clock.Clock, {
-              ...clock,
-              currentTimeMillis: Effect.succeed(future),
-              currentTimeMillisUnsafe: () => future
-            })
-          )
-        const dry = yield* sweep()
-        assert.strictEqual(dry.removed, 0)
+        const later = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+          effect.pipe(Effect.provideService(Clock.Clock, {
+            ...clock,
+            currentTimeMillis: Effect.succeed(future),
+            currentTimeMillisUnsafe: () => future
+          }))
+        const dry = yield* later(reconcile(actor.app))
         assert.strictEqual(dry.retired, 1)
-        assert.strictEqual((yield* sweep(true)).removed, 2)
-        const again = yield* sweep(true)
-        assert.strictEqual(again.removed, 0)
+        assert.strictEqual(dry.orphans, 1)
+        yield* later(sweepOrphans(0, 500))
+        yield* provider.head(source.location, staged).pipe(expectFailure({ _tag: "ProviderError", reason: "Missing" }))
+        yield* provider.head(archived.location, archived.key).pipe(
+          expectFailure({ _tag: "ProviderError", reason: "Missing" })
+        )
+        const again = yield* later(reconcile(actor.app))
+        assert.strictEqual(again.orphans, 0)
         assert.strictEqual(again.missing, 0)
         assert.strictEqual((yield* provider.head(source.location, actor.app + "/unmanaged")).size, body.length)
         assert.strictEqual((yield* provider.verify(source.location, source.key)).sha256, source.sha256)
@@ -369,7 +381,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         yield* verify.pipe(expectFailure({ _tag: "VerificationError", reason: "Length" }))
         yield* provider.remove(source.location, source.key)
         yield* verify.pipe(expectFailure({ _tag: "VerificationError", reason: "Missing" }))
-        assert.deepStrictEqual((yield* sweep()).missingIds, [result.blob])
+        assert.deepStrictEqual((yield* later(reconcile(actor.app))).missingIds, [result.blob])
       }).pipe(Effect.provide(runtime))
     }))
 
@@ -412,14 +424,6 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       const [row] = yield* db.select().from(objects).where(eq(objects.id, id))
       assert.isUndefined(yield* db.transaction((tx) => lookup(tx, actor, id, row.expiresAt!)))
       const clock = yield* Clock.Clock
-      const sweep = (time: number) =>
-        reconcile(actor.app, true).pipe(
-          Effect.provideService(Clock.Clock, {
-            ...clock,
-            currentTimeMillis: Effect.succeed(time),
-            currentTimeMillisUnsafe: () => time
-          })
-        )
       const files = (yield* providers([actor.app])).find((source) => source.kind === "file")!
       const [original] = yield* files.enumerate(undefined, 1)
       yield* mutate(actor, id, { collectionId: randomUUID() })
@@ -437,21 +441,55 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       )
       assert.deepStrictEqual(held, { stored: 0, reserved: 0 })
 
-      const first = yield* sweep(deadline)
+      const expiry = Effect.all([expireTemporary(deadline, 500), expireUploads(deadline, 500)]).pipe(
+        Effect.provideService(Clock.Clock, {
+          ...clock,
+          currentTimeMillis: Effect.succeed(deadline),
+          currentTimeMillisUnsafe: () => deadline
+        })
+      )
+      yield* expiry
       const [deleted] = yield* files.enumerate(undefined, 1)
       assert.isTrue(deleted.deleted)
       assert.isAbove(deleted.revision, moved.revision)
-      assert.strictEqual(first.temporary, 1)
-      assert.strictEqual(first.expired, 1)
-      assert.strictEqual((yield* status(actor, abandoned.id)).state, "expired")
-      assert.strictEqual(first.removed, 0)
+      const [cleaned] = yield* db.select().from(uploads).where(eq(uploads.id, abandoned.id))
+      assert.strictEqual(cleaned.state, "expired")
+      assert.isNotNull(cleaned.cleanedAt)
       const totals = () => db.transaction((tx) => statistics(tx, actor))
       assert.strictEqual((yield* totals()).reclaimable, body.length)
-      // Physical keys carry the object store's wall-clock time, which the grace period is measured against.
-      assert.strictEqual((yield* sweep(Date.now() + 3 * 86400000)).removed, 1)
+      yield* reclaimBlobs(deadline + 1, 500)
       assert.strictEqual((yield* totals()).reclaimable, 0)
     }).pipe(Effect.provide(runtime))
   }))
+
+  it.effect("releases a native reservation left pending by a crashed write", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const provider = yield* StorageProvider
+        const app = "crashed"
+        const actor = OwnerId.make(randomUUID())
+        const native = provider.product(app)
+        const now = yield* Clock.currentTimeMillis
+        const reserve = (key: string, reservedAt: number) =>
+          db.insert(nativeObjects).values({ app, owner: actor, key, bytes: 4, state: "pending", reservedAt })
+
+        yield* native.put("notes/stale.txt", new Uint8Array([1, 2, 3, 4]), "text/plain")
+        yield* reserve("notes/stale.txt", now - 2 * 3600000)
+        yield* reserve("notes/writing.txt", now)
+
+        yield* releaseNative(now - 3600000, 500)
+
+        const rows = yield* db.select({ key: nativeObjects.key }).from(nativeObjects).where(
+          eq(nativeObjects.app, app)
+        )
+        assert.deepStrictEqual(rows, [{ key: "notes/writing.txt" }])
+        yield* native.head("notes/stale.txt").pipe(expectFailure({ _tag: "ProviderError", reason: "Missing" }))
+        assert.deepStrictEqual(yield* db.transaction((tx) => usage(tx, app, actor)), { stored: 0, reserved: 4 })
+      }).pipe(Effect.provide(runtime))
+    }))
 
   it.effect("keeps quota usage equal to the stored bytes", () =>
     Effect.gen(function*() {

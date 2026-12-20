@@ -87,7 +87,10 @@ export const blobs = storage.table("blobs", {
   deletedAt: epochMillis("deleted_at")
 }, (r) => [
   uniqueIndex("blob_content").on(r.app, r.owner, r.sha256, r.bytes).where(sql`${r.deletedAt} is null`),
-  uniqueIndex("blob_location").on(r.location, r.key)
+  uniqueIndex("blob_location").on(r.location, r.key),
+  // Serve `storage.reclaimBlobs` and the blob half of `storage.purgeRows`.
+  index("blob_reclaim").on(r.deletedAt).where(sql`${r.reclaimedAt} is null and ${r.deletedAt} is not null`),
+  index("blob_purge").on(r.reclaimedAt).where(sql`${r.reclaimedAt} is not null`)
 ])
 
 /**
@@ -117,6 +120,8 @@ export const objects = storage.table("objects", {
   index("object_usage").on(r.app, r.owner, r.deletedAt),
   // Serves expired temporaries: their deletion and their exclusion from quota usage.
   index("object_expiry").on(r.expiresAt).where(sql`${r.deletedAt} is null and ${r.expiresAt} is not null`),
+  // Serves the file half of `storage.purgeRows`.
+  index("object_purge").on(r.deletedAt).where(sql`${r.deletedAt} is not null`),
   index("object_blob").on(r.blobId),
   index("object_derivatives").on(r.sourceId, r.variant),
   index("object_collection").on(r.collectionId)
@@ -158,6 +163,8 @@ export const uploads = storage.table("uploads", {
     sql`${r.state} in ('pending', 'completed')`
   ),
   index("upload_expiry").on(r.state, r.expiresAt),
+  // Serves `storage.expireUploads`: pending uploads and terminal uploads whose provider cleanup has not finished.
+  index("upload_cleanup").on(r.expiresAt).where(sql`${r.cleanedAt} is null`),
   // Serves the reservation sum in quota usage, which reads only pending uploads.
   index("upload_held").on(r.app, r.owner).where(sql`${r.state} = 'pending'`),
   index("upload_drop").on(r.dropId, r.state),
@@ -187,7 +194,8 @@ export const nativeStates = ["pending", "live", "deleting"] as const
 
 /**
  * Native product keys share the same byte limit as managed uploads. `revision` changes on every reservation and
- * removal, so a provider call that finishes late cannot settle a newer state.
+ * removal, so a provider call that finishes late cannot settle a newer state. `reservedAt` is the start of the latest
+ * reservation, so a `pending` row left by a crashed write can be found and released.
  *
  * @category schemas
  * @stability experimental
@@ -198,9 +206,11 @@ export const nativeObjects = storage.table("native_objects", {
   key: text().notNull(),
   bytes: byteCount().notNull(),
   state: text({ enum: nativeStates }).notNull().default("live"),
-  revision: uuid().notNull().defaultRandom()
+  revision: uuid().notNull().defaultRandom(),
+  reservedAt: epochMillis("reserved_at").notNull()
 }, (r) => [
   primaryKey({ columns: [r.app, r.owner, r.key] }),
+  index("native_pending").on(r.reservedAt).where(sql`${r.state} = 'pending'`),
   oneOf("native_objects_state", r.state, nativeStates)
 ])
 

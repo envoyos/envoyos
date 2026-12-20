@@ -1,5 +1,5 @@
 /**
- * Retention targets for storage cleanup bookkeeping. Soft-deleted objects and blobs are not pruned here.
+ * Retention targets for storage cleanup bookkeeping. Deleted files and blobs are reclaimed and purged in `Reclaim.ts`.
  *
  * @stability unstable
  * @since 0.0.1

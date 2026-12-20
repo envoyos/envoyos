@@ -42,6 +42,7 @@ import { Missing } from "@envoyos/sdk/Errors"
 import { AgentRunId, BindingId, DeviceId, type OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { pendingRemoval } from "@envoyos/search/External"
 import { retireStorage } from "@envoyos/storage/Objects"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { JobError, jobs } from "@envoyos/workflows/Jobs"
 import * as Machines from "@envoyos/workflows/Machines"
@@ -49,7 +50,7 @@ import * as Runs from "@envoyos/workflows/Runs"
 import * as Schedules from "@envoyos/workflows/Schedules"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { isNull } from "drizzle-orm"
-import { Clock, Console, Effect, Option, Schema, Stdio, Stream } from "effect"
+import { Clock, Console, Effect, Layer, Option, Schema, Stdio, Stream } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
@@ -146,7 +147,10 @@ const retention = Command.make("retention").pipe(Command.withSubcommands([
   Command.make(
     "run",
     { dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)) },
-    ({ dryRun }) => print(sweep(targets, { dryRun }))
+    ({ dryRun }) =>
+      print(
+        sweep(targets, { dryRun }).pipe(Effect.provide(StorageProvider.layer.pipe(Layer.provide(NodeServices.layer))))
+      )
   )
 ]))
 

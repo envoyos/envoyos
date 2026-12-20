@@ -83,20 +83,25 @@ The owner sets the windows in days. `GET /system/retention` reads them with the 
 | `usage`     | AI usage records and their daily rollups                                                                                                                                 | 400     | 62 to 3650            |
 | `incidents` | Resolved incidents                                                                                                                                                       | 180     | 30 to 3650            |
 | `audit`     | `core.identity_audit`, `core.installation_history` and `events.audit`                                                                                                    | 730     | 365 to 3650, or never |
+| `files`     | Deleted files: their bytes are freed after the window and their rows purged 7 days later                                                                                 | 7       | 1 to 90               |
 
 `usage` keeps at least 62 days, longer than any budget period. Budget checks read the daily rollups in `ai.usage_days`, so pruning `ai.requests` never changes a balance. `audit` keeps at least 365 days. The runtime has no `DELETE` on audit tables. It calls `core.prune_audit`, which refuses a cut inside 365 days by the database's clock. Changing that floor takes a migration.
 
 An event stays while any delivery is unfinished or completed inside the window, and while an automation run still names it. A finished automation run follows `runs`, then its event goes on a later pass. When an event goes, its publish key stops deduplicating.
 
+Storage targets that remove provider objects are described in [reclaim storage](storage.md#reclaim-storage). Such a target declares `StorageProvider` beside `Database` in its `Prune` type. It selects in one short transaction, calls the provider with none open and rechecks its rows in a second transaction. Its registry row sets `remote: true`, so a dry run skips it.
+
 Fixed windows are protocol and security lifetimes the owner cannot change. Each is a registry row whose category is a window in milliseconds, and the API lists them read-only.
 
-| Target                                              | Window             |
-| --------------------------------------------------- | ------------------ |
-| `core.idempotency`                                  | 7 days             |
-| Expired credentials, codes, challenges and sessions | 1 day after expiry |
-| `notifications.telegram_updates`                    | 2 days             |
-| Workflow step content                               | 30 days            |
-| `storage.uploads` cleaned, `storage.moves` closed   | 30 and 30 days     |
+| Target                                                   | Window             |
+| -------------------------------------------------------- | ------------------ |
+| `core.idempotency`                                       | 7 days             |
+| Expired credentials, codes, challenges and sessions      | 1 day after expiry |
+| `notifications.telegram_updates`                         | 2 days             |
+| Workflow step content                                    | 30 days            |
+| `storage.uploads` cleaned, `storage.moves` closed        | 30 and 30 days     |
+| Expired temporary files and uploads, and the quota check | Every pass         |
+| Native reservations left pending by a crashed write      | 1 hour             |
 
 To add a growing table:
 

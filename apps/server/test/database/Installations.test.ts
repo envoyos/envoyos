@@ -442,8 +442,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         const transfer = randomUUID()
 
         yield* db.insert(nativeObjects).values([
-          { app: first.id, owner: guest, key: "notes/1", bytes: 4 },
-          { app: second.id, owner: actor.id, key: "notes/1", bytes: 4 }
+          { app: first.id, owner: guest, key: "notes/1", bytes: 4, reservedAt: 0 },
+          { app: second.id, owner: actor.id, key: "notes/1", bytes: 4, reservedAt: 0 }
         ])
 
         yield* db.insert(uploads).values({

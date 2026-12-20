@@ -25,7 +25,8 @@ export const categoryNames: Record<RetentionCategory, string> = {
   runs: "Workflow, automation and agent runs",
   usage: "AI usage records",
   incidents: "Resolved incidents",
-  audit: "Audit log"
+  audit: "Audit log",
+  files: "Deleted files"
 }
 
 /**
@@ -87,6 +88,7 @@ export function policyOf(draft: RetentionDraft): RetentionPolicy | undefined {
     runs: Number(draft.days.runs),
     usage: Number(draft.days.usage),
     incidents: Number(draft.days.incidents),
+    files: Number(draft.days.files),
     audit: draft.forever ? null : Number(draft.days.audit)
   }
   const checked = retentionCategories.filter((category) => category !== "audit" || !draft.forever)

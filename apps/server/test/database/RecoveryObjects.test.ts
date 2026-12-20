@@ -11,7 +11,7 @@ import { transfer } from "@envoyos/recovery/objects/Transfer"
 import { points } from "@envoyos/recovery/Schema"
 import { type ObjectId, OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
-import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
+import { reclaimBlobs } from "@envoyos/storage/maintenance/Reclaim"
 import { mutate } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { complete, sign, start } from "@envoyos/storage/uploads/Uploads"
@@ -167,7 +167,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
           const digest = createHash("sha256").update(bytes).digest("hex")
           const clock = yield* Clock.Clock
           const future = Date.now() + 3 * 86400000
-          const sweep = reconcile("alpha", true).pipe(
+          const sweep = reclaimBlobs(future, 500).pipe(
             Effect.provideService(Clock.Clock, {
               ...clock,
               currentTimeMillis: Effect.succeed(future),
@@ -195,7 +195,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
             yield* upload(new Uint8Array([4]), original.id).pipe(Effect.provideService(Database, db))
             yield* mutate(access, original.id, "delete").pipe(Effect.provideService(Database, db))
 
-            assert.strictEqual((yield* sweep.pipe(Effect.provideService(Database, db))).removed, 0)
+            assert.strictEqual(yield* sweep.pipe(Effect.provideService(Database, db)), 0)
 
             const resumed = yield* transfer(snapshot, "archive", "copy").pipe(
               Effect.provideService(StorageProvider, {
@@ -209,7 +209,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
             return snapshot
           })).pipe(Effect.provide(Layer.fresh(backup)))
 
-          assert.strictEqual((yield* sweep).removed, 1)
+          assert.strictEqual(yield* sweep, 1)
 
           const file = saved.files[0]
 

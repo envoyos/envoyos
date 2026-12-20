@@ -48,7 +48,7 @@ const failureTag = (cause: Cause.Cause<unknown>) => {
  * Runs every target once and returns what each did. A target whose window is off, which is audit kept forever, is
  * skipped. Each target fails on its own: the pass reports the cause, records the error tag and moves on. A dry run
  * deletes inside a transaction it rolls back, so it counts what a real pass would delete, records nothing and updates
- * no metric. It holds its row locks until each target finishes, so run it from the operator CLI only.
+ * no metric. It skips remote targets, whose provider removals cannot roll back. It holds its row locks until each target finishes, so run it from the operator CLI only.
  *
  * @stability unstable
  * @category operations
@@ -63,6 +63,8 @@ export const sweep = Effect.fn("Retention.sweep")(
     const outcomes: Array<Outcome> = []
     for (const target of registry) {
       const { category, name, prune } = target
+      if (options.dryRun && target.remote) continue
+
       const days = typeof category === "number" ? category / day : policy[category]
       if (days === null) continue
 

@@ -10,7 +10,7 @@ import { capacity } from "@envoyos/limits/Policy"
 import { Conflict, Forbidden } from "@envoyos/sdk/Errors"
 import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { lockQuota, usage } from "./Quota.ts"
@@ -56,6 +56,7 @@ export const charge = Effect.fnUntraced(function*<A, E, R, E2, R2>(
 ) {
   const { app, owner } = target
   const revision = randomUUID()
+  const now = yield* Clock.currentTimeMillis
 
   const previous = yield* db.transaction((tx) => Effect.gen(function*() {
     const limit = yield* lockQuota(tx, app, owner)
@@ -72,7 +73,7 @@ export const charge = Effect.fnUntraced(function*<A, E, R, E2, R2>(
       }
     }
 
-    const reservation = { bytes, state: "pending", revision } as const
+    const reservation = { bytes, state: "pending", revision, reservedAt: now } as const
     yield* tx.insert(nativeObjects).values({ ...target, ...reservation }).onConflictDoUpdate({
       target: [nativeObjects.app, nativeObjects.owner, nativeObjects.key],
       set: reservation
@@ -137,4 +138,41 @@ export const release = Effect.fnUntraced(function*<A, E, R>(
       and(keyed(target), eq(nativeObjects.state, "deleting"), eq(nativeObjects.revision, revision))
     ))
   return result
+})
+
+/**
+ * Releases a reservation whose write never settled, such as one left by a crash between the reservation and the
+ * settle. The row is claimed only while it is still `pending` at `revision`, so a write that finished meanwhile keeps
+ * its object. Once claimed, its bytes count as stored until `remove` finishes with no transaction open, and a late
+ * settle of the abandoned write fails `Conflict` and removes its object. Returns whether the row was claimed.
+ *
+ * @category operations
+ * @stability experimental
+ * @since 0.0.1
+ */
+export const releaseStale = Effect.fnUntraced(function*<A, E, R>(
+  db: Database["Service"],
+  target: Target & { readonly revision: string },
+  remove: Effect.Effect<A, E, R>
+) {
+  const revision = randomUUID()
+  const [claimed] = yield* underQuota(
+    db,
+    target,
+    (tx) =>
+      tx.update(nativeObjects).set({ state: "deleting", revision }).where(and(
+        keyed(target),
+        eq(nativeObjects.state, "pending"),
+        eq(nativeObjects.revision, target.revision)
+      )).returning({ key: nativeObjects.key })
+  )
+  if (!claimed) return false
+
+  yield* remove
+
+  yield* underQuota(db, target, (tx) =>
+    tx.delete(nativeObjects).where(
+      and(keyed(target), eq(nativeObjects.state, "deleting"), eq(nativeObjects.revision, revision))
+    ))
+  return true
 })

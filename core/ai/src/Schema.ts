@@ -97,7 +97,8 @@ export const requests = ai.table("requests", {
   finished: epochMillis()
 }, (table) => [
   uniqueIndex("invocation_attempt").on(table.owner, table.environment, table.app, table.key, table.attempt),
-  index("usage_period").on(table.owner, table.environment, table.started)
+  index("usage_period").on(table.owner, table.environment, table.started),
+  index("requests_finished").on(table.finished)
 ])
 
 const { owner: _owner, environment: _environment, ...requestColumns } = getTableColumns(requests)

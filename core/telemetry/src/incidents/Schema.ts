@@ -40,7 +40,8 @@ export const incidents = telemetry.table("incidents", {
   silencedUntil: epochMillis("silenced_until")
 }, (row) => [
   uniqueIndex("incident_occurrence").on(row.environment, row.fingerprint, row.started),
-  index("incident_recent").on(row.environment, row.started, row.id)
+  index("incident_recent").on(row.environment, row.started, row.id),
+  index("incidents_resolved").on(row.resolved)
 ])
 
 /**

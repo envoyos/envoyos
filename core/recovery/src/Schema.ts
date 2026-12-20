@@ -54,7 +54,7 @@ export const checks = recovery.table("checks", {
   duration: durationMillis(),
   databaseLoss: durationMillis("database_loss"),
   objectLoss: durationMillis("object_loss"),
-  point: uuid()
+  point: uuid().references(() => points.id, { onDelete: "set null" })
 })
 
 /**
@@ -66,6 +66,8 @@ export const checks = recovery.table("checks", {
  */
 export const isolation = recovery.table("isolation", {
   id: text().primaryKey(),
+  // A recovery point, or on a managed replacement host the first 128 bits of the host snapshot digest, which has no
+  // row here. No foreign key.
   point: uuid().notNull(),
   phase: text().$type<"sealed" | "quarantined" | "restored" | "released">().notNull(),
   changed: epochMillis().notNull()

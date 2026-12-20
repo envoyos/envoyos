@@ -40,6 +40,7 @@ export const owner = core.table("owner", {
  */
 export const credentials = core.table("passkeys", {
   id: text().primaryKey(),
+  // The owner or a guest. They live in different tables, so no foreign key.
   subject: uuid().notNull(),
   publicKey: text("public_key").notNull(),
   counter: bigint({ mode: "number" }).notNull()
@@ -57,6 +58,7 @@ export const credentials = core.table("passkeys", {
 export const challenges = core.table("passkey_challenges", {
   challenge: text().primaryKey(),
   mode: text({ enum: ["recover", "add", "login", "guest"] }).notNull(),
+  // The owner or a guest. They live in different tables, so no foreign key.
   subject: uuid(),
   proof: text(),
   expiresAt: epochMillis("expires_at").notNull()

@@ -23,6 +23,7 @@ export const installations = core.table("installations", {
   revision: integer().notNull(),
   status: text({ enum: ["provisioning", "active", "disabled", "removed", "failed"] }).notNull(),
   grants: jsonb().$type<ReadonlyArray<string>>().notNull(),
+  // The host recovery agent's restore ticket. It names no row in this database, so no foreign key.
   restoring: uuid(),
   restoreReceipt: jsonb("restore_receipt"),
   restoreGeneration: integer("restore_generation").notNull().default(1),
@@ -46,10 +47,10 @@ export const operations = core.table("installation_operations", {
   credential: text()
 })
 
-// Retain prior permission snapshots and decisions after the operator purges an installation.
 /** @internal */
 export const history = core.table("installation_history", {
   id: uuid().defaultRandom().primaryKey(),
+  // Retain prior permission snapshots and decisions after the operator purges an installation. No foreign key.
   installation: uuid().notNull().$type<InstallationId>(),
   at: epochMillis().notNull(),
   actor: text().notNull(),

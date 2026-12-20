@@ -24,6 +24,7 @@ export const shares = core.table("shares", {
   resourceType: text("resource_type").$type<typeof ShareResource.Type>().default("text").notNull(),
   maxBytes: byteCount("max_bytes").default(1073741824).notNull(),
   maxFiles: integer("max_files").default(10).notNull(),
+  // Polymorphic: `resource_type` names the table, which is often an app's own. No foreign key.
   resourceId: uuid("resource_id").notNull(),
   version: text().notNull(),
   resourceName: text("resource_name"),
@@ -32,6 +33,7 @@ export const shares = core.table("shares", {
   snapshot: text(),
   live: boolean().notNull().default(false),
   audience: text().$type<typeof ShareAudience.Type>().notNull(),
+  // Polymorphic with `audience`. Only a guest share sets it, and a disabled guest keeps its row. No foreign key.
   guestId: text("guest_id"),
   actions: text().$type<typeof ShareAction.Type>().array().notNull(),
   tokenDigest: text("token_digest"),

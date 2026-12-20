@@ -41,6 +41,7 @@ const key = () => ({
  */
 export const documents = searchSchema.table("documents", {
   ...key(),
+  // The record's principal: the owner or a guest. They live in different tables, so no foreign key.
   owner: text().notNull(),
   revision: bigint({ mode: "number" }).notNull(),
   title: text().notNull(),

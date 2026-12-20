@@ -8,6 +8,8 @@ import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import { boolean, index, text, uuid } from "drizzle-orm/pg-core"
 
+import { workspaceGrants } from "./access/Schema.ts"
+
 /**
  * Parent sessions whose removal also revokes their application sessions.
  *
@@ -18,6 +20,7 @@ import { boolean, index, text, uuid } from "drizzle-orm/pg-core"
 export const families = core.table("session_families", {
   id: generatedId(),
   digest: text().unique().notNull(),
+  // The owner or a guest. They live in different tables, so no foreign key.
   subject: uuid().notNull(),
   kind: text({ enum: ["owner", "guest"] }).notNull(),
   verified: epochMillis().notNull(),
@@ -35,7 +38,7 @@ export const sessions = core.table("app_sessions", {
   digest: text().primaryKey(),
   family: uuid().notNull().references(() => families.id, { onDelete: "cascade" }),
   host: text().notNull(),
-  workspaceGrant: uuid("workspace_grant"),
+  workspaceGrant: uuid("workspace_grant").references(() => workspaceGrants.id, { onDelete: "cascade" }),
   app: text().notNull()
 }, (t) => [index("session_family").on(t.family)])
 
@@ -83,6 +86,7 @@ export const events = core.table("identity_audit", {
  */
 export const vault = core.table("credentials", {
   id: uuid().primaryKey(),
+  // The singleton owner row is never deleted, so no foreign key.
   owner: uuid().notNull(),
   service: text().notNull(),
   purpose: text().notNull(),

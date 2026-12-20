@@ -8,6 +8,7 @@ import { core } from "@envoyos/database/schema/Core"
 import { bigint, integer, jsonb, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 const identity = () => ({
+  // The singleton owner row is never deleted, so no foreign key.
   owner: uuid().notNull(),
   key: text().notNull()
 })

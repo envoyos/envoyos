@@ -1,4 +1,5 @@
 import { assert, layer } from "@effect/vitest"
+import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
@@ -17,7 +18,7 @@ import { deliveries } from "@envoyos/integrations/webhooks/Schema"
 import { admit, release } from "@envoyos/recovery/restore/Isolation"
 import { inspect, quarantine, reconcile, reviewConnection } from "@envoyos/recovery/restore/Quarantine"
 import { isolation } from "@envoyos/recovery/Schema"
-import { DeviceId, ObjectId, ShareId } from "@envoyos/sdk/Identifiers"
+import { DeviceId, InstallationId, ObjectId, ShareId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -64,8 +65,34 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
 
         const guest = randomUUID()
         const id = randomUUID()
-        const app = randomUUID()
+        const app = InstallationId.make(randomUUID())
         const expires = now + 60_000
+        yield* db.insert(installations).values({
+          id: app,
+          slug: "family",
+          origin: "https://family.example.org",
+          publisher: "test",
+          digest: randomUUID(),
+          grants: [],
+          status: "active",
+          revision: 1,
+          release: {
+            version: "1.0.0",
+            manifestDigest: "test",
+            image: "test",
+            apiMajor: 1,
+            schema: { min: 1, max: 1 },
+            features: ["postgres"],
+            manifest: {
+              id: "family",
+              name: "Family",
+              description: "Family",
+              version: "1.0.0",
+              format: 1,
+              capabilities: { required: [], optional: [] }
+            }
+          }
+        })
         yield* db.insert(guests).values({ id: guest })
         yield* db.insert(invitations).values({
           id,

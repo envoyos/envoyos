@@ -22,12 +22,14 @@ export const devices = core.table("devices", {
   label: text().notNull(),
   app: text().notNull(),
   actions: text().array().notNull(),
+  // An app record ID. Apps keep their records in their own databases, so no foreign key.
   resource: uuid(),
   codeDigest: text("code_digest").unique(),
   pollDigest: text("poll_digest").unique(),
   polls: integer().default(0).notNull(),
   nextPoll: epochMillis("next_poll").notNull(),
   pairUntil: epochMillis("pair_until").notNull(),
+  // Set on approval. The singleton owner row is never deleted, so no foreign key.
   owner: text(),
   tokenDigest: text("token_digest").unique(),
   expires: epochMillis(),
@@ -56,6 +58,7 @@ export const guests = core.table("guests", {
  */
 export const invitations = core.table("invitations", {
   id: uuid().primaryKey(),
+  // The singleton owner row is never deleted, so no foreign key.
   owner: text().notNull(),
   label: text().notNull(),
   app: text().notNull(),
@@ -80,8 +83,11 @@ export const invitations = core.table("invitations", {
  */
 export const workspaceGrants = core.table("workspace_grants", {
   id: uuid().primaryKey().references(() => invitations.id),
+  // The inviting owner. The singleton owner row is never deleted, so no foreign key.
   issuer: text().notNull(),
   guest: text().notNull().references(() => guests.id),
+  // Foreign key in hand-written SQL: @envoyos/applications depends on this package, so this schema cannot import
+  // `installations`. Purging an installation cascades to its grants.
   installation: uuid().notNull(),
   workspace: text().notNull(),
   actions: text().array().notNull(),

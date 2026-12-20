@@ -5,7 +5,9 @@ import { signingBytes } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
+import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/Schema"
 import type { Call } from "@envoyos/identity/Contract"
+import { families, sessions as appSessions } from "@envoyos/identity/Schema"
 import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { InstallationId, ObjectId } from "@envoyos/sdk/Identifiers"
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
@@ -441,6 +443,49 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           state: "pending"
         })
 
+        const guestId = randomUUID()
+        const invitation = randomUUID()
+        const guestFamily = randomUUID()
+        const guestSession = randomUUID()
+
+        yield* db.insert(guests).values({ id: guestId })
+        yield* db.insert(invitations).values({
+          id: invitation,
+          owner: actor.id,
+          label: "Reader",
+          app: first.id,
+          role: "reader",
+          guestId,
+          redeemUntil: 5000,
+          expires: 5000
+        })
+        yield* db.insert(workspaceGrants).values({
+          id: invitation,
+          issuer: actor.id,
+          guest: guestId,
+          installation: first.id,
+          workspace: "demo",
+          actions: ["entries.read"],
+          tester: false,
+          expires: 5000,
+          revision: 1
+        })
+        yield* db.insert(families).values({
+          id: guestFamily,
+          digest: randomUUID(),
+          subject: randomUUID(),
+          kind: "guest",
+          verified: 1,
+          expires: 5000
+        })
+        yield* db.insert(appSessions).values({
+          digest: guestSession,
+          family: guestFamily,
+          host: "journal.os.localhost",
+          app: first.id,
+          workspaceGrant: invitation
+        })
+
         yield* run({ action: "disable", slug: "journal", revision: 4 })
         yield* run({ action: "remove", slug: "journal", revision: 5 })
         const restored = yield* install(release)
@@ -473,6 +518,18 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         assert.sameMembers(retired.map(({ owner }) => owner), [actor.id, guest])
         assert.deepStrictEqual(native, [{ app: second.id }])
         assert.strictEqual(upload.state, "aborted")
+        assert.deepStrictEqual(
+          yield* db.select({ id: workspaceGrants.id }).from(workspaceGrants).where(
+            eq(workspaceGrants.installation, first.id)
+          ),
+          []
+        )
+        assert.deepStrictEqual(
+          yield* db.select({ digest: appSessions.digest }).from(appSessions).where(
+            eq(appSessions.digest, guestSession)
+          ),
+          []
+        )
 
         yield* run(first.apply).pipe(expectFailure({ _tag: "Conflict" }))
         assert.notStrictEqual((yield* install(release)).id, first.id)

@@ -13,7 +13,6 @@ import { HttpRouter, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
 import type { ServerConfig } from "./config/ServerConfig.ts"
-import { searchEmbedder } from "./modules/ai/SearchEmbedder.ts"
 import { Items } from "./modules/fixtures/Items.ts"
 import { identityRoutes } from "./modules/identity/http.ts"
 import { endpoint } from "./modules/mcp/Http.ts"
@@ -95,7 +94,7 @@ export const platform = <E = never, R = never>(
       disableLogger: true,
       disableListenLog: true
     }).pipe(
-      Layer.provide([Items.layer, applicationStorage, ReadCache.layer, searchEmbedder]),
+      Layer.provide([Items.layer, applicationStorage, ReadCache.layer]),
       Layer.provide(NodeHttpServer.layer(() => {
         const server = createServer({ requestTimeout, headersTimeout })
         server.setTimeout(idle)

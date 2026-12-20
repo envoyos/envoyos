@@ -602,9 +602,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
       const { actor, embeddings: calls, services } = yield* embedding
 
       yield* Effect.gen(function*() {
-        const db = yield* Database
         const rows = [
-          file("car", "Red car for sale"),
+          file("car", "Car service"),
           ...Array.from({ length: 39 }, (_, index) => file("note-" + String(index).padStart(2, "0"), "Garden note"))
         ]
         const fleet = provider("fleet", rows)
@@ -630,18 +629,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         const [active] = yield* activate("ollama/test/384")
         assert.strictEqual(active.state, "active")
 
-        // Ranking through Documents.search lands with the query path. Until then, rank the stored vectors directly.
-        const service = yield* Embedder
-        const { vectors: [query] } = yield* service.embed({
-          privacy: "confidential",
-          inputs: ["vehicle"],
-          key: randomUUID(),
-          trace: randomUUID()
-        })
-        const { rows: [nearest] } = yield* db.execute<{ id: string }>(sql`select id from search.embeddings
-          where model = 'ollama/test/384' and dimension = 384
-          order by embedding::vector(384) <=> ${JSON.stringify(query)}::vector(384) limit 1`)
-        assert.strictEqual(nearest.id, "car")
+        const { items, semantic } = yield* search([fleet], viewer, "vehicle")
+        assert.strictEqual(items[0]?.id, "car")
+        assert.isUndefined(semantic)
       }).pipe(Effect.provide(services))
     }))
 

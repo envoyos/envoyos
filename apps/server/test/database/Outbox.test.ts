@@ -4,6 +4,7 @@ import { assert, layer } from "@effect/vitest"
 import { secretHex } from "@envoyos/crypto/Random"
 import { migrate } from "@envoyos/runtime/Database"
 import * as Outbox from "@envoyos/runtime/Outbox"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Deferred, Effect, Fiber, Layer, Redacted, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -35,7 +36,7 @@ const database = Layer.unwrap(Effect.gen(function*() {
 
 const intent = (): Outbox.Intent => ({
   installation: randomUUID(),
-  owner: randomUUID(),
+  owner: OwnerId.make(randomUUID()),
   revision: 1,
   request: { job: "note.index", version: 1, key: "note:1", input: { noteId: "1" } }
 })

@@ -1,6 +1,6 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import { inArray } from "drizzle-orm"
 import { Effect, Layer, Schema } from "effect"
 import { Chat, ChatHandler, ChatInteraction } from "effect/chat"
@@ -40,7 +40,7 @@ export const systemCommands = ChatInteraction.group(
 const respond = (markdown: string) => ChatInteraction.respond({ markdown, visibility: "public" })
 
 /** @internal */
-export const overview = Effect.fn("Telegram.overview")(function*(owner: string) {
+export const overview = Effect.fn("Telegram.overview")(function*(owner: OwnerId) {
   const unread = yield* Inbox.unread(owner)
   const approvals = yield* Inbox.unread(owner, "approval")
 
@@ -53,7 +53,7 @@ export const overview = Effect.fn("Telegram.overview")(function*(owner: string) 
 })
 
 /** @internal */
-export const digest = Effect.fn("Telegram.digest")(function*(owner: string, approvals = false) {
+export const digest = Effect.fn("Telegram.digest")(function*(owner: OwnerId, approvals = false) {
   const db = yield* Database
   const rows = yield* Inbox.list(owner, { unread: "true", ...(approvals ? { category: "approval" } : {}) }).pipe(
     Effect.orDie
@@ -79,7 +79,7 @@ const systemHandlers = Effect.gen(function*() {
   const chat = yield* Chat.Chat
   const db = yield* Database
   const linked = Effect.fnUntraced(
-    function*(event: ChatInteraction.CommandInvoked, work: (owner: string) => Effect.Effect<string, never, Database>) {
+    function*(event: ChatInteraction.CommandInvoked, work: (owner: OwnerId) => Effect.Effect<string, never, Database>) {
       const link = yield* Links.sender(event.thread.id).pipe(Effect.provideService(Database, db), Effect.orDie)
       if (!link || link.telegramUserId !== event.userId) return respond(NOT_LINKED)
       return respond(yield* work(link.owner).pipe(Effect.provideService(Database, db)))

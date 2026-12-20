@@ -17,7 +17,7 @@ import { authorizationRoutes } from "@envoyos/mcp/Authorization"
 import * as Clients from "@envoyos/mcp/Clients"
 import { clients, grants, invocations, requests } from "@envoyos/mcp/Schema"
 import { server } from "@envoyos/mcp/Server"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 
 import { eq } from "drizzle-orm"
@@ -458,7 +458,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
   it.effect("fetches a client document once and refuses repeated authorization cheaply", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
-    const owner = { owner: randomUUID(), fresh: true, trace: randomUUID(), apps: ["alpha"] }
+    const owner = { owner: OwnerId.make(randomUUID()), fresh: true, trace: randomUUID(), apps: ["alpha"] }
     const clientId = "https://" + metadataHost + "/client.json"
     const redirect = "https://" + metadataHost + "/callback"
     let fetches = 0
@@ -565,7 +565,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
       yield* Effect.gen(function*() {
         const db = yield* Database
-        const owner = randomUUID()
+        const owner = OwnerId.make(randomUUID())
         const credential = randomUUID()
 
         yield* db.insert(vault).values({

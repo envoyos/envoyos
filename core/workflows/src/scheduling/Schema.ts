@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, oneOf } from "@envoyos/database/Columns"
+import type { Principal } from "@envoyos/protocol/Identity"
 import type { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { TimerStatus } from "@envoyos/sdk/Jobs"
 import { boolean, index, integer, jsonb, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
@@ -30,7 +31,7 @@ export const schedules = workflowSchema.table(
     expiresAfterMs: epochMillis("expires_after_ms"),
     lastSkippedAt: epochMillis("last_skipped_at"),
     skipReason: text("skip_reason"),
-    owner: text().notNull(),
+    owner: text().notNull().$type<Principal>(),
     app: text().notNull(),
     job: text().notNull(),
     input: jsonb().notNull(),

@@ -9,9 +9,10 @@ import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { bindings } from "@envoyos/integrations/Schema"
+import type { Principal } from "@envoyos/protocol/Identity"
 import { saveFlow } from "@envoyos/protocol/Integrations"
 import { runStatus, workerPolicy } from "@envoyos/protocol/Workflows"
-import type { BindingId, RunId } from "@envoyos/sdk/Identifiers"
+import type { BindingId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
@@ -117,7 +118,7 @@ export const runs = workflowSchema.table("runs", {
   app: text().notNull(),
   job: text().notNull(),
   version: integer().notNull().default(1),
-  principal: text().notNull(),
+  principal: text().notNull().$type<Principal>(),
   environment: text({ enum: runEnvironments }).notNull().default("private"),
   // Invitations are revoked, never deleted, so the column needs no index. Clearing the grant would turn a guest run
   // into an owner run.
@@ -290,7 +291,7 @@ export const steps = workflowSchema.table("steps", {
 export const toolFlows = workflowSchema.table("tool_flows", {
   id: uuid().primaryKey(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   name: text().notNull(),
   credential: uuid().notNull().references(() => vault.id),
   steps: jsonb().$type<ReadonlyArray<{ app: string; operation: string; account: string; target: string }>>().notNull(),

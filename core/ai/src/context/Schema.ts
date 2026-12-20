@@ -7,6 +7,7 @@
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { environment } from "@envoyos/protocol/Integrations"
 import type { EvaluationEntry, index } from "@envoyos/protocol/Knowledge"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { boolean, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -21,7 +22,7 @@ export const knowledge = pgSchema("knowledge")
 const scope = () => ({
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
   created: epochMillis().notNull()

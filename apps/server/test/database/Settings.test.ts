@@ -6,6 +6,7 @@ import { outbox } from "@envoyos/events/Schema"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events, vault } from "@envoyos/identity/Schema"
+import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { overrides } from "@envoyos/settings/Schema"
 import { flag, read, readUncached, reset, write } from "@envoyos/settings/Settings"
 import { eq } from "drizzle-orm"
@@ -17,7 +18,7 @@ import { Postgres } from "../setup/Postgres.ts"
 const local = ReadCache.layer.pipe(
   Layer.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromUnknown({}))])
 )
-const owner = (): Actor => ({ id: randomUUID(), kind: "owner", fresh: true })
+const owner = () => ({ id: OwnerId.make(randomUUID()), kind: "owner", fresh: true }) satisfies Actor
 const call = (tx: Transaction, actor: Actor) => ({
   tx,
   actor,
@@ -81,7 +82,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, home)
         assert.deepStrictEqual((yield* get(owner(), "system", "ui.home")).value, { version: 1, values: {} })
 
-        const guest = { id: randomUUID(), kind: "guest", fresh: false } as const
+        const guest = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: false } as const
         yield* db.insert(guests).values({ id: guest.id })
         assert.deepStrictEqual((yield* get(guest, "system", "ui.home")).value, { version: 1, values: {} })
         const layout = { version: 1, values: { "home.guest.layout": "List" } }
@@ -148,7 +149,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
       yield* Effect.gen(function*() {
         const db = yield* Database
         const actor = owner()
-        const guest: Actor = { id: randomUUID(), kind: "guest", fresh: false }
+        const guest: Actor = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: false }
         const evaluate = (who: Actor) =>
           db.transaction((tx) => flag(call(tx, who), "alpha", "phone", "search.semantic"))
         const set = (scope: string, value: unknown) =>

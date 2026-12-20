@@ -12,7 +12,7 @@ import { owner as account } from "@envoyos/identity/passkeys/Schema"
 import { executions } from "@envoyos/integrations/Schema"
 import { type Notification, notification } from "@envoyos/protocol/Notifications"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
-import { ReceiptId } from "@envoyos/sdk/Identifiers"
+import { type OwnerId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, count, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -30,7 +30,7 @@ import { currentBot } from "./TelegramLinks.ts"
  * @since 0.0.1
  */
 export const send = Effect.fn("Notifications.send")(
-  function*(tx: Transaction, owner: string, input: Notification, parent?: Envelope) {
+  function*(tx: Transaction, owner: OwnerId, input: Notification, parent?: Envelope) {
     const content = yield* Schema.decodeUnknownEffect(notification, { onExcessProperty: "error" })(input)
     const { app, category, dedupe } = content
     const at = yield* Clock.currentTimeMillis
@@ -179,7 +179,7 @@ export const enqueue = Effect.fn("Notifications.enqueue")(function*(tx: Transact
  * @category operations
  * @since 0.0.1
  */
-export const test = Effect.fn("Notifications.test")(function*(owner: string) {
+export const test = Effect.fn("Notifications.test")(function*(owner: OwnerId) {
   const db = yield* Database
 
   return yield* db.transaction((tx) =>
@@ -202,7 +202,7 @@ export const test = Effect.fn("Notifications.test")(function*(owner: string) {
  * @since 0.0.1
  */
 export const list = Effect.fn("Notifications.list")(
-  function*(owner: string, query: { app?: string; category?: string; before?: string; unread?: string } = {}) {
+  function*(owner: OwnerId, query: { app?: string; category?: string; before?: string; unread?: string } = {}) {
     const db = yield* Database
     const scope = eq(inbox.owner, owner)
 
@@ -237,7 +237,7 @@ export const list = Effect.fn("Notifications.list")(
  * @category operations
  * @since 0.0.1
  */
-export const inspect = Effect.fn("Notifications.inspect")(function*(owner: string, id: string) {
+export const inspect = Effect.fn("Notifications.inspect")(function*(owner: OwnerId, id: string) {
   const db = yield* Database
 
   const [item] = yield* db.select().from(inbox).where(and(eq(inbox.owner, owner), eq(inbox.id, id)))
@@ -295,7 +295,7 @@ export const inspect = Effect.fn("Notifications.inspect")(function*(owner: strin
  * @category operations
  * @since 0.0.1
  */
-export const unread = Effect.fn("Notifications.unread")(function*(owner: string, category?: string) {
+export const unread = Effect.fn("Notifications.unread")(function*(owner: OwnerId, category?: string) {
   const db = yield* Database
   const [total] = yield* db.select({ count: count() }).from(inbox).where(
     and(eq(inbox.owner, owner), isNull(inbox.read), category ? eq(inbox.category, category) : undefined)
@@ -311,7 +311,7 @@ export const unread = Effect.fn("Notifications.unread")(function*(owner: string,
  * @category operations
  * @since 0.0.1
  */
-export const markRead = Effect.fn("Notifications.markRead")(function*(tx: Transaction, owner: string, id?: string) {
+export const markRead = Effect.fn("Notifications.markRead")(function*(tx: Transaction, owner: OwnerId, id?: string) {
   const read = yield* Clock.currentTimeMillis
   const rows = yield* tx.update(inbox).set({ read }).where(
     and(eq(inbox.owner, owner), isNull(inbox.read), id ? eq(inbox.id, id) : undefined)

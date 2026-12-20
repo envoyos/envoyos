@@ -13,6 +13,7 @@ import type { posthog, rename, tokenConnection } from "@envoyos/protocol/Integra
 import { oauthProvider } from "@envoyos/protocol/Integrations"
 import type { importApi } from "@envoyos/protocol/OpenApi"
 import { selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -280,7 +281,7 @@ export const connectToken = (principal: Principal, request: typeof tokenConnecti
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Accounts.list")(function*(owner: string, id?: string) {
+export const list = Effect.fn("Accounts.list")(function*(owner: OwnerId, id?: string) {
   const db = yield* Database
   const rows = yield* db.select({
     account: connections,

@@ -7,10 +7,10 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
-import { owner } from "@envoyos/identity/passkeys/Schema"
+import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
-import { and, count, eq, isNull, notInArray } from "drizzle-orm"
+import { and, count, eq, notInArray } from "drizzle-orm"
 import { Clock, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 
 import { isDeepStrictEqual } from "node:util"
@@ -100,8 +100,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   if (definition.recurring && !Schema.is(ScheduleProof)(proof)) return yield* new JobError({ reason: "Denied" })
   if (version !== definition.version) return yield* conflict
 
-  const [actor] = yield* tx.select({ id: owner.id }).from(owner)
-    .where(and(eq(owner.id, principal), isNull(owner.bootstrap))).for("share")
+  const actor = yield* ownerOf(tx, principal)
   if (!actor) return yield* new JobError({ reason: "Denied" })
 
   yield* validatePayload(definition.input, input)
@@ -111,7 +110,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   const limits = yield* policy(tx, app)
   const [prior] = yield* tx.select().from(runs).where(and(
     eq(runs.app, app),
-    eq(runs.principal, principal),
+    eq(runs.principal, actor),
     eq(runs.job, job),
     eq(runs.key, key)
   ))
@@ -136,7 +135,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   const now = yield* Clock.currentTimeMillis
   const [row] = yield* tx.insert(runs).values({
     app,
-    principal,
+    principal: actor,
     job,
     version,
     key,
@@ -159,7 +158,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     sequence: 0,
     at: now,
     state: row.status,
-    actor: principal,
+    actor,
     detail: "accepted",
     progress: 0
   })

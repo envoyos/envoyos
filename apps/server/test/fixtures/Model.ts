@@ -1,12 +1,13 @@
 import { secretHex } from "@envoyos/crypto/Random"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
 /** @internal */
 export const receiver = Effect.gen(function*() {
-  const actor = { owner: randomUUID(), trace: randomUUID(), apps: ["alpha"], fresh: true }
+  const actor = { owner: OwnerId.make(randomUUID()), trace: randomUUID(), apps: ["alpha"], fresh: true }
   const token = randomUUID()
   const calls: Array<string> = []
   const server = createServer((request, response) => {

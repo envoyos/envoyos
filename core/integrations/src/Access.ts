@@ -8,6 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { oauthProvider } from "@envoyos/protocol/Integrations"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Random, Redacted, Schema } from "effect"
 
@@ -30,7 +31,7 @@ export const summary = ({ credential: _, refreshUntil: __, oauthClient, ...accou
 })
 
 /** @internal */
-export const owned = (owner: string, id: string) => and(eq(connections.owner, owner), eq(connections.id, id))
+export const owned = (owner: OwnerId, id: string) => and(eq(connections.owner, owner), eq(connections.id, id))
 
 /** @internal */
 export const read = Effect.fnUntraced(function*(tx: Transaction, principal: Principal, row: Account) {

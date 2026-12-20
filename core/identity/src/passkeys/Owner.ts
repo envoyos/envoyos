@@ -6,14 +6,30 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import { Database } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { Conflict, Unauthorized } from "@envoyos/sdk/Errors"
-import { eq, isNotNull, sql } from "drizzle-orm"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
+import { eq, isNotNull, isNull, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { audit, type Call } from "../Contract.ts"
 import { challenges, credentials, owner, recoveryCodes } from "./Schema.ts"
+
+/**
+ * Returns the owner's ID when `principal` names the enrolled owner, so a run, schedule or worker principal becomes an
+ * `OwnerId` only after this check. Locks the owner row for share until the transaction ends. A guest, `system` or an
+ * owner still in setup returns `undefined`.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const ownerOf = Effect.fnUntraced(function*(tx: Transaction, principal: string) {
+  const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap)).for("share")
+
+  return account?.id === principal ? account.id : undefined
+})
 
 /**
  * Issues a redacted enrollment token valid for 15 minutes while the installation has no enrolled owner.
@@ -29,15 +45,16 @@ export const issueBootstrap = Effect.gen(function*() {
   const bootstrap = sha256Base64Url(Redacted.value(token))
   const expiresAt = now + 15 * 60_000
 
-  const [issued] = yield* db.insert(owner).values({ id: randomUUID(), bootstrap, expiresAt }).onConflictDoUpdate({
-    target: owner.singleton,
-    set: {
-      bootstrap,
-      expiresAt,
-      setupMode: sql`case when ${owner.setupMode} = 'recovery' then 'recovery' else 'protected' end`
-    },
-    setWhere: isNotNull(owner.bootstrap)
-  }).returning({ id: owner.id })
+  const [issued] = yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()), bootstrap, expiresAt })
+    .onConflictDoUpdate({
+      target: owner.singleton,
+      set: {
+        bootstrap,
+        expiresAt,
+        setupMode: sql`case when ${owner.setupMode} = 'recovery' then 'recovery' else 'protected' end`
+      },
+      setWhere: isNotNull(owner.bootstrap)
+    }).returning({ id: owner.id })
 
   // An owner is already enrolled.
   if (!issued) return yield* new Conflict()
@@ -80,7 +97,7 @@ export const checkRecoveryCode = Effect.fnUntraced(function*(call: Call, proof: 
  * @category mutations
  * @since 0.0.1
  */
-export const resetOwner = Effect.fnUntraced(function*(call: Call, ownerId: string, proof: string) {
+export const resetOwner = Effect.fnUntraced(function*(call: Call, ownerId: OwnerId, proof: string) {
   yield* checkRecoveryCode(call, proof)
   yield* call.tx.update(owner).set({ username: null, passwordHash: null }).where(eq(owner.id, ownerId))
   yield* call.tx.delete(challenges)

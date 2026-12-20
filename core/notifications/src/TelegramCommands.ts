@@ -6,6 +6,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { submitIn } from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -14,7 +15,7 @@ import { channels, interactions, telegramLinks, updates } from "./Schema.ts"
 import { activeChannel } from "./TelegramLinks.ts"
 
 /** @internal */
-export const linkStatus = Effect.fnUntraced(function*(tx: Transaction, owner: string) {
+export const linkStatus = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId) {
   const [current] = yield* tx.select({ link: telegramLinks.id, linkedAt: telegramLinks.linkedAt })
     .from(telegramLinks).innerJoin(channels, yield* activeChannel).where(eq(telegramLinks.owner, owner)).for("share")
 

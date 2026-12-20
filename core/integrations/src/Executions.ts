@@ -11,7 +11,7 @@ import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { decision, invocation } from "@envoyos/protocol/Integrations"
-import { type BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
+import { type BindingId, type OwnerId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm"
 import { Clock, Duration, Effect, Metric, Random, Redacted, Schema } from "effect"
 
@@ -30,7 +30,7 @@ type Receipt = typeof executions.$inferSelect
 
 type Invocation = typeof invocation.Type
 
-const actions = (owner: string, app: string, key: string) =>
+const actions = (owner: OwnerId, app: string, key: string) =>
   and(eq(executions.owner, owner), eq(executions.app, app), eq(executions.key, key))
 
 const admit = Effect.fnUntraced(
@@ -405,7 +405,7 @@ export const resume = Effect.fn("Integrations.resume")(
  * @category operations
  * @since 0.0.1
  */
-export const history = Effect.fn("Integrations.history")(function*(owner: string, id?: string) {
+export const history = Effect.fn("Integrations.history")(function*(owner: OwnerId, id?: string) {
   if (id !== undefined && !Schema.is(ReceiptId)(id)) return []
   const db = yield* Database
 

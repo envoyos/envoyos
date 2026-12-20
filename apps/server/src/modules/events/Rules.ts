@@ -11,6 +11,7 @@ import { list } from "@envoyos/integrations/Bindings"
 import { describe } from "@envoyos/integrations/Catalogue"
 import type { Change, Rule } from "@envoyos/protocol/Automation"
 import { Forbidden, Missing } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -21,7 +22,7 @@ const enabled = and(
 )
 
 /** @internal */
-export const catalogue = Effect.fnUntraced(function*(tx: Transaction, owner: string) {
+export const catalogue = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId) {
   const rows = yield* tx.select().from(installations).where(enabled)
 
   const bindings = rows.some((row) => row.grants.includes("connections.execute"))
@@ -75,7 +76,7 @@ const validateMapping = Effect.fnUntraced(
 )
 
 /** @internal */
-export const review = Effect.fnUntraced(function*(tx: Transaction, owner: string, rule: typeof Rule.Type) {
+export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId, rule: typeof Rule.Type) {
   const apps = yield* catalogue(tx, owner)
   const source = apps.find((a) => a.id === rule.source)
   const event = source?.events.find((e) => e.name === rule.topic && e.version === rule.version)
@@ -135,7 +136,7 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: string
 })
 
 /** @internal */
-export const overview = Effect.fn("Automation.overview")(function*(owner: string) {
+export const overview = Effect.fn("Automation.overview")(function*(owner: OwnerId) {
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const apps = yield* catalogue(tx, owner)
@@ -162,7 +163,7 @@ export const overview = Effect.fn("Automation.overview")(function*(owner: string
 })
 
 /** @internal */
-export const change = Effect.fn("Automation.change")(function*(owner: string, command: typeof Change.Type) {
+export const change = Effect.fn("Automation.change")(function*(owner: OwnerId, command: typeof Change.Type) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   return yield* db.transaction((tx) => Effect.gen(function*() {

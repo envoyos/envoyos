@@ -14,6 +14,7 @@ import { audit, type Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import type { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull, or } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -33,12 +34,14 @@ export class SettingsError extends Schema.TaggedError<SettingsError>()("Settings
 
 const priority = ["device", "application", "owner"] as const
 
-interface Subject {
-  readonly id: string
-  readonly app: string
-  readonly device: string
-  readonly definition: Definition
-}
+// A guest's own Home layout is stored under the guest's ID. Every other setting is the owner's.
+type Subject =
+  ({ readonly kind: "owner"; readonly id: OwnerId } | { readonly kind: "guest"; readonly id: PrincipalId }) &
+  {
+    readonly app: string
+    readonly device: string
+    readonly definition: Definition
+  }
 
 const subject = Effect.fnUntraced(function*(call: Call, app: string, device: string, key: string, evaluation = false) {
   const actor = call.actor
@@ -56,14 +59,14 @@ const subject = Effect.fnUntraced(function*(call: Call, app: string, device: str
   if (actor.kind === "guest") {
     if (personalHome) {
       if (!(yield* guestActive(call, actor.id))) return yield* new Forbidden()
-      return { id: actor.id, app, device, definition }
+      return { id: actor.id, kind: "guest", app, device, definition } satisfies Subject
     }
     if (definition.kind !== "flag" || !(yield* demoAllowed(call, actor.id, app))) return yield* new Forbidden()
     const [account] = yield* call.tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account) return yield* new Missing()
-    return { id: account.id, app, device, definition }
+    return { id: account.id, kind: "owner", app, device, definition } satisfies Subject
   }
-  return { id: actor.id, app, device, definition }
+  return { id: actor.id, kind: "owner", app, device, definition } satisfies Subject
 })
 
 const target = ({ app, device }: Subject, scope: Scope) => {
@@ -82,6 +85,9 @@ type Reader = Pick<Call, "tx">
 
 const reference = Effect.fnUntraced(function*(call: Reader, subject: Subject, value: unknown) {
   if (typeof value !== "string") return yield* new SettingsError({ reason: "Invalid" })
+  // Credentials belong to the owner, so a guest's own setting never references one.
+  if (subject.kind !== "owner") return yield* new Missing()
+
   const [row] = yield* call.tx.select({ id: vault.id }).from(vault).where(and(
     eq(vault.id, value),
     eq(vault.owner, subject.id),

@@ -8,12 +8,13 @@ import type { Installation } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { send } from "@envoyos/notifications/Inbox"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 /** @internal */
 export const notify = Effect.fn("Installed.notify")(function*(
-  owner: string,
+  owner: OwnerId,
   client: Installation,
   category: string,
   payload: Schema.Json,

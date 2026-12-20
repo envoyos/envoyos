@@ -28,6 +28,8 @@ Register module schema files explicitly in [drizzle.config.ts](../../drizzle.con
 
 The server constructs one `@envoyos/database` Layer. Use `yield* Database`, Drizzle relational queries and typed builders. Register relational tables in the database relation map for `db.query`. Pass the transaction handle to every participating write. The current adapter can rank by vector distance but cannot decode binary vector columns reliably. Select IDs or computed distances.
 
+Type ID columns with the brands in `@envoyos/sdk/Identifiers` through `.$type<...>()`, so one kind of ID cannot pass for another. A column that holds only the singleton owner's ID is an `OwnerId`. A column that holds the owner or a guest is a `PrincipalId`, and an `OwnerId` is assignable to it. Workflow run and schedule principals are `Principal` from `@envoyos/protocol/Identity`: a `PrincipalId` or `system`. Turn a principal into an `OwnerId` with `ownerOf` from `@envoyos/identity/passkeys/Owner`, which checks it against the enrolled owner row. Behind `OwnerSession`, read the owner with `currentOwner` from the server's `platform/http/Call.ts`.
+
 ## Migration checks
 
 Drizzle Kit generates SQL. The native Effect PostgreSQL migrator executes it and maintains `metadata.migrations`. Local examples have a separate `fixture_migrations` journal. Drizzle records the name, source hash, generation timestamp and application time. EnvoyOS verifies the target database and role, checks the applied history and takes a transaction-scoped advisory lock before running the migrator.

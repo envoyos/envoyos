@@ -4,9 +4,9 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import { owner } from "@envoyos/identity/passkeys/Schema"
+import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { type TimerCommand, TimerStatus } from "@envoyos/sdk/Jobs"
-import { and, count, eq, isNotNull, isNull } from "drizzle-orm"
+import { and, count, eq, isNotNull } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 import { isDeepStrictEqual } from "node:util"
@@ -29,14 +29,13 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
   const now = yield* Clock.currentTimeMillis
   if (command._tag === "PreviewTimer") return yield* preview(command.rule, now)
 
-  const [actor] = yield* tx.select({ id: owner.id }).from(owner)
-    .where(and(eq(owner.id, principal), isNull(owner.bootstrap))).for("share")
+  const actor = yield* ownerOf(tx, principal)
   if (!actor) return yield* new JobError({ reason: "Denied" })
 
   const key = "timer" in command ? command.timer.key : command.key
   if (resource !== ("timer" in command ? command.timer.job : key)) return yield* new JobError({ reason: "Denied" })
   const limits = yield* policy(tx, app)
-  const scope = and(eq(schedules.owner, principal), eq(schedules.app, app), eq(schedules.declared, false))
+  const scope = and(eq(schedules.owner, actor), eq(schedules.app, app), eq(schedules.declared, false))
   const [old] = yield* tx.select().from(schedules).where(and(scope, eq(schedules.stableKey, key))).for("update")
   const view = Schema.decodeUnknownEffect(TimerStatus)
 
@@ -108,7 +107,7 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
     ...fields,
     id: randomUUID(),
     app,
-    owner: principal,
+    owner: actor,
     stableKey: key,
     nextAt
   }).returning()

@@ -4,6 +4,8 @@
  * @since 0.0.1
  */
 import { type Address, type DomainStatus, hostsFor, pendingDomain, recordsFor } from "@envoyos/protocol/Domains"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
+
 import type { DomainPreview } from "../../features/settings/model/domain.ts"
 import type { Entry } from "../../lib/records.ts"
 
@@ -44,7 +46,7 @@ export function domainPreview(apps: ReadonlyArray<Entry>): DomainPreview {
         this.host = snapshot({
           operation,
           revision: 1,
-          owner: crypto.randomUUID(),
+          owner: OwnerId.make(crypto.randomUUID()),
           before: current,
           address,
           labels,

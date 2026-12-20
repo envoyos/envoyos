@@ -8,6 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { Invalid } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { eq, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -25,7 +26,7 @@ const portrait = Schema.String.check(Schema.isMaxLength(48000), Schema.isPattern
  * @category operations
  * @since 0.0.1
  */
-export const savePortrait = Effect.fnUntraced(function*(call: Call, subject: string, image: unknown) {
+export const savePortrait = Effect.fnUntraced(function*(call: Call, subject: OwnerId, image: unknown) {
   const encoded = yield* Schema.decodeUnknownEffect(portrait)(image).pipe(
     Effect.mapError(() => new Invalid({ field: "avatar" }))
   )

@@ -10,7 +10,7 @@ import { pruneIdempotency } from "@envoyos/database/Retention"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
 import { devices } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { DeviceId } from "@envoyos/sdk/Identifiers"
+import { DeviceId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
 import { history, runs } from "@envoyos/workflows/Schema"
 import { cosineDistance, eq } from "drizzle-orm"
@@ -43,7 +43,7 @@ const grant = Effect.fnUntraced(function*(app: string) {
     actions: ["create"],
     nextPoll: 0,
     pairUntil: 0,
-    owner: randomUUID(),
+    owner: OwnerId.make(randomUUID()),
     expires: Number.MAX_SAFE_INTEGER
   })
   const headers = { authorization: "Bearer " + token }
@@ -295,7 +295,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         assert.deepStrictEqual(alpha, [{ message: "one" }])
         assert.deepStrictEqual(beta, [{ message: "two" }])
 
-        const viewer = { owner: randomUUID(), audience: "owner", environment: "test", grantRevision: "1" } as const
+        const viewer = {
+          owner: OwnerId.make(randomUUID()),
+          audience: "owner",
+          environment: "test",
+          grantRevision: "1"
+        } as const
         yield* db.insert(owner).values({ id: viewer.owner })
         yield* db.update(alphaItems).set({ message: "updated" }).where(eq(alphaItems.id, id))
         const sources = providers(["alpha", "beta"]).filter((source) => source.kind === "item")

@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { notifications as group, pushGroup } from "@envoyos/api/Notifications"
-import { CurrentActor } from "@envoyos/api/Security"
 import type { Call } from "@envoyos/identity/Contract"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
@@ -13,19 +12,20 @@ import { save } from "@envoyos/notifications/Preferences"
 import { preferences } from "@envoyos/notifications/Schema"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { Conflict, Forbidden, Unavailable } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { eq } from "drizzle-orm"
 import { Clock, Config, Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { transact } from "../../platform/http/Call.ts"
+import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 
 const failure = Failure.declare(Failure.tooLarge)
 
-const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
-  Effect.flatMap(CurrentActor, (actor) => work(actor.id)).pipe(failure)
+const owner = <A, E, R>(work: (id: OwnerId) => Effect.Effect<A, E, R>) =>
+  Effect.flatMap(currentOwner, (actor) => work(actor.id)).pipe(failure)
 
 /**
  * Registers operator controls on the authenticated system prefix.
@@ -35,7 +35,7 @@ const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
  * @since 0.0.1
  */
 export const notifications = (apps: ReadonlyArray<string>) => {
-  const write = <A, E, R>(work: (call: Call, owner: string) => Effect.Effect<A, E, R>) =>
+  const write = <A, E, R>(work: (call: Call, owner: OwnerId) => Effect.Effect<A, E, R>) =>
     owner((id) => transact(apps, (call) => work(call, id)))
 
   const layer = HttpApiBuilder.group(

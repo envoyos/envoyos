@@ -17,7 +17,7 @@ import * as Sync from "@envoyos/integrations/Sync"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { save } from "@envoyos/notifications/Preferences"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
-import type { BindingId } from "@envoyos/sdk/Identifiers"
+import { type BindingId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { expectFailure } from "@envoyos/testing/Failures"
 import * as Flows from "@envoyos/workflows/ToolFlows"
@@ -576,7 +576,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       const operations = ["openapi.library.book", "openapi.library.edit"]
       const catalogue = yield* Catalogue.imported(owner.owner)
       assert.lengthOf(catalogue, 2)
-      assert.isEmpty(yield* Catalogue.imported(randomUUID()))
+      assert.isEmpty(yield* Catalogue.imported(OwnerId.make(randomUUID())))
       assert.notInclude(JSON.stringify(yield* Connections.list(owner.owner)), key)
       assert.include(JSON.stringify(yield* Catalogue.describe(operations[0], undefined, catalogue)), "properties")
       const page = yield* Connections.discoverTargets(owner, account.id, "server")

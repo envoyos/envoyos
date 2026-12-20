@@ -7,7 +7,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { Forbidden } from "@envoyos/sdk/Errors"
-import { ObjectId } from "@envoyos/sdk/Identifiers"
+import { ObjectId, OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
 import { migrate, switchLocation } from "@envoyos/storage/maintenance/Migration"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
@@ -42,7 +42,12 @@ import { Postgres } from "../setup/Postgres.ts"
 import { installedStorage } from "./InstalledStorage.ts"
 import { wallpaperStorage } from "./WallpaperStorage.ts"
 
-const owner = (): Access => ({ app: "alpha", owner: randomUUID(), principal: randomUUID(), check: () => Effect.void })
+const owner = (): Access => ({
+  app: "alpha",
+  owner: OwnerId.make(randomUUID()),
+  principal: randomUUID(),
+  check: () => Effect.void
+})
 const proposal = (bytes: Uint8Array) => ({
   name: "file.bin",
   mediaType: "application/octet-stream",

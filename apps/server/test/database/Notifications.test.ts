@@ -21,6 +21,7 @@ import { challenges, deliveries } from "@envoyos/notifications/Schema"
 import { linkStatus, route } from "@envoyos/notifications/TelegramCommands"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { deliver } from "@envoyos/notifications/Transport"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { Command } from "@envoyos/sdk/Jobs"
 import { readPhoto } from "@envoyos/telegram/Photo"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
@@ -48,8 +49,8 @@ const origin = "https://os.localhost"
 
 const now = Date.UTC(2026, 9, 31, 23, 50)
 
-const telegramOwner = randomUUID()
-const actor = { kind: "owner", id: randomUUID(), fresh: true } as const
+const telegramOwner = OwnerId.make(randomUUID())
+const actor = { kind: "owner", id: OwnerId.make(randomUUID()), fresh: true } as const
 
 const call = (tx: Transaction) => ({ tx, actor, apps: ["alpha"], origin, now, traceId: randomUUID() })
 

@@ -7,7 +7,7 @@ import type { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { InstalledSession } from "@envoyos/runtime/Installed"
 import * as Storage from "@envoyos/runtime/Storage"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { sharing } from "@envoyos/sharing/Shares"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -29,7 +29,7 @@ import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 /** @internal */
 export const installedContext = Effect.gen(function*() {
   const db = yield* Database
-  const actor = { kind: "owner", id: randomUUID(), fresh: true } as const
+  const actor = { kind: "owner", id: OwnerId.make(randomUUID()), fresh: true } as const
   yield* db.insert(owner).values({ id: actor.id })
   const installation: Installation = {
     id: InstallationId.make(randomUUID()),
@@ -181,7 +181,7 @@ export const installedStorage = Effect.gen(function*() {
   yield* invoke("objects.read", { ...read, download: true }, "draft").pipe(expectFailure({ _tag: "Missing" }))
   yield* db.transaction((tx) =>
     storageOperation(
-      { ...request, tx, actor: { ...actor, id: randomUUID() } },
+      { ...request, tx, actor: { ...actor, id: OwnerId.make(randomUUID()) } },
       installation,
       "storage.objects.read",
       "entry",
@@ -256,7 +256,7 @@ export const installedStorage = Effect.gen(function*() {
   assert.notProperty(scanJob, "output")
   assert.isEmpty(
     yield* db.transaction((tx) =>
-      storageInventory({ ...request, actor: { ...actor, id: randomUUID() }, tx }, "uploads")
+      storageInventory({ ...request, actor: { ...actor, id: OwnerId.make(randomUUID()) }, tx }, "uploads")
     )
   )
   yield* redeem(live.token).pipe(expectFailure({ _tag: "Missing" }))

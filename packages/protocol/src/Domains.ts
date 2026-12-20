@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 /**
@@ -92,7 +92,7 @@ export const DomainStatus = Schema.Struct({
   address: Address,
   before: Address,
   labels: names,
-  owner: id,
+  owner: OwnerId,
   stage: Schema.Literals(["requested", "dns", "tls", "ready", "switching", "verify", "confirmed", "rolledBack"]),
   expires: Schema.Int,
   message: Schema.String,

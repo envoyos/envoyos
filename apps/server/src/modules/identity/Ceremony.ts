@@ -102,7 +102,10 @@ const complete = Effect.fnUntraced(function*(
   const signedIn = signIn.login
   if (!signedIn) return enrollment(signIn.result)
 
-  if (signIn.bootstrap && avatar !== undefined) yield* savePortrait(call, signedIn.id, avatar)
+  // Bootstrap enrolls the owner, never a guest.
+  if (signIn.bootstrap && avatar !== undefined && signedIn.kind === "owner") {
+    yield* savePortrait(call, signedIn.id, avatar)
+  }
   if (signIn.changed) yield* call.tx.delete(families).where(eq(families.subject, signedIn.id))
   if (signIn.recover) {
     yield* call.tx.delete(flows)

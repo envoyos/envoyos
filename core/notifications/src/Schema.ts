@@ -9,7 +9,7 @@ import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { channelKind, type Notification, type Rule } from "@envoyos/protocol/Notifications"
-import type { InstallationId } from "@envoyos/sdk/Identifiers"
+import type { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
   boolean,
@@ -37,7 +37,7 @@ export const notifications = pgSchema("notifications")
 export const telegramLinks = notifications.table("telegram_links", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull().unique(),
+  owner: uuid().notNull().unique().$type<OwnerId>(),
   chatId: text("chat_id").notNull().unique(),
   telegramUserId: text("telegram_user_id").notNull(),
   name: text(),
@@ -47,7 +47,7 @@ export const telegramLinks = notifications.table("telegram_links", {
 /** @internal */
 export const telegramCodes = notifications.table("telegram_codes", {
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().primaryKey(),
+  owner: uuid().primaryKey().$type<OwnerId>(),
   hash: text().notNull().unique(),
   expires: epochMillis().notNull()
 })
@@ -64,7 +64,7 @@ export const inbox = notifications.table(
   {
     id: generatedId(),
     // No foreign key: the singleton owner row is never deleted.
-    owner: uuid().notNull(),
+    owner: uuid().notNull().$type<OwnerId>(),
     app: text().notNull(),
     category: text().notNull(),
     groupKey: text("group_key").notNull(),
@@ -89,7 +89,7 @@ export const inbox = notifications.table(
 export const occurrences = notifications.table("occurrences", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   app: text().notNull(),
   dedupe: text().notNull(),
   item: uuid().notNull().references(() => inbox.id),
@@ -112,7 +112,7 @@ export const occurrences = notifications.table("occurrences", {
 export const channels = notifications.table("channels", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   kind: text({ enum: channelKind.literals }).notNull(),
   label: text().notNull(),
   credential: uuid().references(() => vault.id, { onDelete: "set null" }),
@@ -149,7 +149,7 @@ export const channels = notifications.table("channels", {
  */
 export const preferences = notifications.table("preferences", {
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   app: text().notNull(),
   category: text().notNull(),
   rule: jsonb().$type<Rule>().notNull()

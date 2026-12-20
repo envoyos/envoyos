@@ -8,6 +8,7 @@ import { blocked } from "@envoyos/database/Capabilities"
 import type { Database } from "@envoyos/database/Database"
 import { capacity } from "@envoyos/limits/Policy"
 import { Forbidden } from "@envoyos/sdk/Errors"
+import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -31,7 +32,7 @@ export class NativeQuotaExceeded extends Schema.TaggedError<NativeQuotaExceeded>
  */
 export const charge = Effect.fnUntraced(function*<A, E>(
   db: Database["Service"],
-  target: { readonly app: string; readonly owner: string; readonly key: string },
+  target: { readonly app: string; readonly owner: PrincipalId; readonly key: string },
   next: { readonly bytes: number } | null,
   write: Effect.Effect<A, E>
 ) {

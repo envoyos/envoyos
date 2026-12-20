@@ -20,6 +20,7 @@ import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Packages from "@envoyos/integrations/ToolPackages"
 import { Missing } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import * as Flows from "@envoyos/workflows/ToolFlows"
 import { Array, Effect, Option } from "effect"
 import { HttpServerResponse } from "effect/http"
@@ -57,7 +58,7 @@ export const integrationRoutes = (config: ServerConfig) => {
   const callback = (provider: string) => api + "/integrations/" + provider + "/callback"
   const accounts = config.branding.origins.console + "/accounts?google="
 
-  const listAccounts = Effect.fnUntraced(function*(owner: string, id?: string) {
+  const listAccounts = Effect.fnUntraced(function*(owner: OwnerId, id?: string) {
     const environment = yield* deployment
     const items = yield* Connections.list(owner, id)
 

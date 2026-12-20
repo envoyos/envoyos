@@ -13,6 +13,7 @@ import { owner as ownerTable } from "@envoyos/identity/passkeys/Schema"
 import { issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import { resolveBranding } from "@envoyos/protocol/Branding"
+import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -71,7 +72,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   if (flow._tag !== "Begin") return assert.fail("Expected an authorization redirect")
   assert.strictEqual(flow.home, "https://home.os.localhost")
 
-  const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
+  const actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
   const code = yield* db.transaction((tx) => Effect.gen(function*() {
     const call = {
       tx,
@@ -168,9 +169,10 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     { value: { state: "pending", id: pendingSetup.id } }
   )
   assert.include(pendingSetup.url, "/applications/journal#setup=")
-  yield* requestSetup({ ...principal, owner: randomUUID() }, journal.id, { status: pendingSetup.id }).pipe(
-    expectFailure({ _tag: "IntegrationError", reason: "Missing" })
-  )
+  yield* requestSetup({ ...principal, owner: OwnerId.make(randomUUID()) }, journal.id, { status: pendingSetup.id })
+    .pipe(
+      expectFailure({ _tag: "IntegrationError", reason: "Missing" })
+    )
   yield* denySetup(principal, pendingSetup.id)
   assert.strictEqual((yield* requestSetup(principal, journal.id, { status: pendingSetup.id })).state, "denied")
   yield* denySetup(principal, pendingSetup.id).pipe(expectFailure({ _tag: "IntegrationError", reason: "Conflict" }))
@@ -312,7 +314,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     }
     const owner = { ...base, installed: yield* listActive(base) }
     const row = yield* requireCredential(owner, journal.id, journal.credential)
-    const guest = { ...owner, actor: { kind: "guest" as const, id: randomUUID(), fresh: true } }
+    const guest = { ...owner, actor: { kind: "guest" as const, id: PrincipalId.make(randomUUID()), fresh: true } }
     const invitation = yield* invite(owner, {
       app: "journal",
       role: "reader",

@@ -5,6 +5,7 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, or, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -12,7 +13,7 @@ import { attempts, runs } from "../Schema.ts"
 import { occurrences, schedules } from "./Schema.ts"
 
 /** @internal */
-export const visible = (owner: string) => or(eq(schedules.owner, owner), eq(schedules.owner, "system"))
+export const visible = (owner: OwnerId) => or(eq(schedules.owner, owner), eq(schedules.owner, "system"))
 
 /**
  * Lists active and paused schedules visible to the installation owner.
@@ -21,7 +22,7 @@ export const visible = (owner: string) => or(eq(schedules.owner, owner), eq(sche
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Schedules.list")(function*(owner: string) {
+export const list = Effect.fn("Schedules.list")(function*(owner: OwnerId) {
   const db = yield* Database
   const rows = yield* db.select({
     schedule: schedules,
@@ -47,7 +48,7 @@ export const list = Effect.fn("Schedules.list")(function*(owner: string) {
  * @category operations
  * @since 0.0.1
  */
-export const history = Effect.fn("Schedules.history")(function*(owner: string, id: string) {
+export const history = Effect.fn("Schedules.history")(function*(owner: OwnerId, id: string) {
   const db = yield* Database
   return yield* db.select({
     run: occurrences.run,

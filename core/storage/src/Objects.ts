@@ -6,7 +6,7 @@
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { Missing } from "@envoyos/sdk/Errors"
-import type { ObjectId } from "@envoyos/sdk/Identifiers"
+import type { ObjectId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray, isNull, notExists, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -15,7 +15,7 @@ import { checkCollection } from "./uploads/Collections.ts"
 import { liveObject, lockQuota, usage } from "./uploads/Quota.ts"
 import { blobs, collections, nativeObjects, objects, processingJobs, quotas, uploads } from "./uploads/Schema.ts"
 
-type Scope = Pick<Access, "app" | "owner">
+type Scope = { readonly app: string; readonly owner: PrincipalId }
 const live = ({ app, owner }: Scope, now: number) =>
   and(eq(objects.app, app), eq(objects.owner, owner), liveObject(now))
 const metadata = {

@@ -7,6 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
@@ -19,7 +20,7 @@ import { createServer } from "node:http"
  * @since 0.0.1
  */
 export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
-  const owner = { owner: randomUUID(), fresh: true, trace: randomUUID(), apps: ["alpha", "beta"] }
+  const owner = { owner: OwnerId.make(randomUUID()), fresh: true, trace: randomUUID(), apps: ["alpha", "beta"] }
   const key = randomUUID()
   const otherKey = randomUUID()
   const otherAccount = randomUUID()

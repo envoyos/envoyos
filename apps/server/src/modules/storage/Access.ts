@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CurrentActor, CurrentGrant } from "@envoyos/api/Security"
+import { CurrentGrant } from "@envoyos/api/Security"
 import { listActive } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
@@ -21,6 +21,7 @@ import { and, count, desc, eq, isNull, or, sum } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
+import { currentOwner } from "../../platform/http/Call.ts"
 import { context, verifiedSession } from "../identity/BrowserSession.ts"
 
 /**
@@ -82,7 +83,7 @@ export const resourceVersion = Effect.fnUntraced(
  */
 export const ownerAccess = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, app: string) {
   const request = yield* HttpServerRequest.HttpServerRequest
-  const actor = yield* CurrentActor
+  const actor = yield* currentOwner
 
   const check: Access["check"] = Effect.fnUntraced(function*(tx) {
     const call = yield* context(tx, request, apps)

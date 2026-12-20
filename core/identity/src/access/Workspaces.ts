@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { type OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, like, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -73,7 +73,7 @@ export const activate = Effect.fnUntraced(function*(call: Call, row: typeof invi
 })
 
 /** @internal */
-export const narrow = Effect.fnUntraced(function*(call: Call, owner: string, input: unknown) {
+export const narrow = Effect.fnUntraced(function*(call: Call, owner: OwnerId, input: unknown) {
   if (!Schema.is(Narrow)(input)) return yield* new Invalid()
   const [row] = yield* call.tx.select().from(invitations).where(
     and(

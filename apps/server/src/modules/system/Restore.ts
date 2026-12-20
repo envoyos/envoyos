@@ -10,6 +10,7 @@ import type { Call } from "@envoyos/identity/Contract"
 import { RestoreReceipt } from "@envoyos/protocol/AppPoints"
 import type { RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
 import { Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
 import { lookup } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -23,7 +24,7 @@ import { isDeepStrictEqual } from "node:util"
 type Command = typeof RestoreCommand.Type
 type Review = Extract<Command, { action: "reviewRestore" }>
 
-const missingFiles = Effect.fnUntraced(function*(call: Call, app: Installation, owner: string, input: Review) {
+const missingFiles = Effect.fnUntraced(function*(call: Call, app: Installation, owner: OwnerId, input: Review) {
   const ids = [...new Set(input.work.flatMap((entry) => entry.files))]
   if (!ids.length) return new Set<string>()
   if (!app.grants.includes("storage.objects.read") || ids.length > 128) return new Set(ids)
@@ -51,7 +52,7 @@ const missingFiles = Effect.fnUntraced(function*(call: Call, app: Installation, 
   return new Set(ids.filter((_, index) => !available[index]))
 })
 
-const review = Effect.fnUntraced(function*(call: Call, app: Installation, owner: string, input: Review) {
+const review = Effect.fnUntraced(function*(call: Call, app: Installation, owner: OwnerId, input: Review) {
   const missing = yield* missingFiles(call, app, owner, input)
   const timers = []
   const blocked = []

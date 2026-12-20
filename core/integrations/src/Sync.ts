@@ -9,6 +9,7 @@ import { publish } from "@envoyos/events/Outbox"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import type { schedule } from "@envoyos/protocol/Integrations"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, inArray, lte, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -121,7 +122,7 @@ export const create = Effect.fn("Sync.create")(
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Sync.list")(function*(owner: string) {
+export const list = Effect.fn("Sync.list")(function*(owner: OwnerId) {
   const db = yield* Database
   const rows = yield* db.select().from(syncs).where(eq(syncs.owner, owner))
 

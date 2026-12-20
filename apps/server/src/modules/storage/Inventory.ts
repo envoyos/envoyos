@@ -84,7 +84,9 @@ export const storageInventory = Effect.fn("Storage.inventory")(function*(call: C
   return ids.map((id) => {
     const { stored, reserved, limit } = usage(id)
     // The billed owner also owns native objects and derivatives without upload rows.
-    const principals = new Map([[owner, { principal: "Owner", used: stored, reserved }]])
+    const principals = new Map<string, { principal: string; used: number; reserved: number }>([
+      [owner, { principal: "Owner", used: stored, reserved }]
+    ])
     for (const [rows, field] of [[committed, "used"], [pending, "reserved"]] as const) {
       for (const row of rows) {
         if (row.app !== id || !row.principal || row.principal === owner) continue

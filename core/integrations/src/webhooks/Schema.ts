@@ -6,6 +6,7 @@
  */
 import { durationMillis, epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import { boolean, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -33,7 +34,7 @@ export const endpoints = webhooks.table(
   {
     id: generatedId(),
     // No foreign key: the singleton owner row is never deleted.
-    owner: uuid().notNull(),
+    owner: uuid().notNull().$type<OwnerId>(),
     label: text().notNull(),
     provider: text({ enum: providers }),
     connection: uuid().references(() => connections.id),

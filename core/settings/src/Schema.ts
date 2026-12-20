@@ -6,13 +6,14 @@
  */
 import { oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
+import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { bigint, integer, jsonb, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 import { scopes } from "./Definitions.ts"
 
 const identity = () => ({
   // The singleton owner row is never deleted, so no foreign key.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<PrincipalId>(),
   key: text().notNull()
 })
 

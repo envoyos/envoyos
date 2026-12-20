@@ -7,7 +7,7 @@
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { bindings } from "@envoyos/integrations/Schema"
 import { mcpRegistration } from "@envoyos/protocol/Mcp"
-import type { BindingId } from "@envoyos/sdk/Identifiers"
+import type { BindingId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -29,7 +29,7 @@ export const mcp = pgSchema("mcp")
 export const clients = mcp.table("clients", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   name: text().notNull(),
   scopes: jsonb().$type<typeof mcpRegistration.Type.scopes>().notNull(),
   discovery: text({ enum: mcpRegistration.fields.discovery.literals }).notNull(),

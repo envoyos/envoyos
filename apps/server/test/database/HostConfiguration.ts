@@ -6,6 +6,7 @@ import { Database } from "@envoyos/database/Database"
 import { events, families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import type { DomainStatus } from "@envoyos/protocol/Domains"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, FileSystem, Layer } from "effect"
@@ -111,7 +112,7 @@ export const exerciseConfiguration = Effect.gen(function*() {
       transport: "proxy" as const
     }
     const change: DomainStatus = {
-      owner: family.subject,
+      owner: OwnerId.make(family.subject),
       operation,
       revision: 3,
       stage: "ready",

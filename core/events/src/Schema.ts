@@ -7,6 +7,7 @@
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import type { Rule } from "@envoyos/protocol/Automation"
 import { control, deliveryState } from "@envoyos/protocol/Events"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
   bigint,
@@ -176,7 +177,7 @@ export const audit = events.table("audit", {
   event: uuid(),
   subscriber: text().notNull(),
   // No foreign key: the actor is the owner, whose singleton row is never deleted.
-  actor: uuid().notNull(),
+  actor: uuid().notNull().$type<OwnerId>(),
   reason: text().notNull(),
   action: text().notNull(),
   at: epochMillis().notNull()
@@ -205,7 +206,7 @@ export const publications = events.table("publications", {
 export const rules = events.table("rules", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   // No foreign key: a rule outlives its source installation and stops matching once the app is gone.
   source: uuid().notNull(),
   topic: text().notNull(),

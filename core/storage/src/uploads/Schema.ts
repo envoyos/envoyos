@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { byteCount, epochMillis, oneOf } from "@envoyos/database/Columns"
-import type { ObjectId } from "@envoyos/sdk/Identifiers"
+import type { ObjectId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { Job } from "@envoyos/sdk/Processing"
 import { sql } from "drizzle-orm"
 import { boolean, foreignKey, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
@@ -37,7 +37,7 @@ export const uploadStates = ["pending", "completed", "failed", "expired", "abort
  */
 export const processingStates = ["running", "completed", "retry", "rejected"] as const
 
-const scope = () => ({ app: text().notNull(), owner: text().notNull() })
+const scope = () => ({ app: text().notNull(), owner: text().notNull().$type<PrincipalId>() })
 const content = () => ({
   bytes: byteCount().notNull(),
   sha256: text().notNull()

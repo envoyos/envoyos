@@ -8,6 +8,7 @@ import type { Transaction } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
 import { environment } from "@envoyos/protocol/Integrations"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { Clock, Config, Effect, Schema } from "effect"
 
 /**
@@ -18,7 +19,7 @@ import { Clock, Config, Effect, Schema } from "effect"
  * @since 0.0.1
  */
 export type Principal = {
-  readonly owner: string
+  readonly owner: OwnerId
   readonly apps: ReadonlyArray<string>
   readonly fresh: boolean
   readonly trace: string

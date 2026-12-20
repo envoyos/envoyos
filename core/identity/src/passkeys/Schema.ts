@@ -6,6 +6,7 @@
  */
 import { epochMillis, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import { bigint, boolean, check, index, text, uuid } from "drizzle-orm/pg-core"
 
@@ -36,7 +37,7 @@ export const challengeModes = ["recover", "add", "login", "guest"] as const
  */
 export const owner = core.table("owner", {
   singleton: boolean().primaryKey().default(true),
-  id: uuid().notNull().unique(),
+  id: uuid().notNull().unique().$type<OwnerId>(),
   bootstrap: text(),
   setupMode: text("setup_mode", { enum: setupModes }).notNull().default("protected"),
   username: text(),

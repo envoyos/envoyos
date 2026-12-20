@@ -15,7 +15,7 @@ import { context, fresh, type Principal, reject } from "@envoyos/integrations/Au
 import { resolve } from "@envoyos/integrations/Bindings"
 import type { mcpRegistration } from "@envoyos/protocol/Mcp"
 import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { type OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -171,7 +171,7 @@ export const revoke = Effect.fn("Mcp.revoke")(function*(principal: Principal, id
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Mcp.list")(function*(owner: string) {
+export const list = Effect.fn("Mcp.list")(function*(owner: OwnerId) {
   const db = yield* Database
   const rows = yield* db.select().from(Tables.clients).where(eq(Tables.clients.owner, owner)).orderBy(
     desc(Tables.clients.created)
@@ -187,7 +187,7 @@ export const list = Effect.fn("Mcp.list")(function*(owner: string) {
  * @category operations
  * @since 0.0.1
  */
-export const sessions = Effect.fn("Mcp.sessions")(function*(owner: string) {
+export const sessions = Effect.fn("Mcp.sessions")(function*(owner: OwnerId) {
   const db = yield* Database
   const { sessions, clients } = Tables
   const rows = yield* db.select({
@@ -210,7 +210,7 @@ export const sessions = Effect.fn("Mcp.sessions")(function*(owner: string) {
  * @category operations
  * @since 0.0.1
  */
-export const history = Effect.fn("Mcp.history")(function*(owner: string) {
+export const history = Effect.fn("Mcp.history")(function*(owner: OwnerId) {
   const db = yield* Database
   const { invocations, clients } = Tables
   const rows = yield* db.select({ activity: invocations }).from(invocations)
@@ -227,7 +227,7 @@ export const history = Effect.fn("Mcp.history")(function*(owner: string) {
  * @category operations
  * @since 0.0.1
  */
-export const grants = Effect.fn("Mcp.grants")(function*(owner: string, id?: string) {
+export const grants = Effect.fn("Mcp.grants")(function*(owner: OwnerId, id?: string) {
   const db = yield* Database
   const { grants, clients } = Tables
   const rows = yield* db.select({ grant: grants }).from(grants).innerJoin(clients, eq(clients.id, grants.client))
@@ -243,7 +243,7 @@ export const grants = Effect.fn("Mcp.grants")(function*(owner: string, id?: stri
  * @category operations
  * @since 0.0.1
  */
-export const tools = Effect.fn("Mcp.tools")(function*(owner: string, apps: ReadonlyArray<string>, id: string) {
+export const tools = Effect.fn("Mcp.tools")(function*(owner: OwnerId, apps: ReadonlyArray<string>, id: string) {
   const db = yield* Database
   const { clients } = Tables
   const [client] = yield* db.select().from(clients).where(and(eq(clients.id, id), eq(clients.owner, owner)))

@@ -12,6 +12,7 @@ import {
   pendingDomain,
   problem
 } from "@envoyos/protocol/Domains"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { Clock, Effect, FileSystem, Redacted, Schema } from "effect"
 import { isIP } from "node:net"
 
@@ -60,7 +61,7 @@ const save = Effect.fnUntraced(function*(entry: Journal, update: Partial<DomainS
 })
 
 const stage = Effect.fnUntraced(
-  function*(host: OperatorHost, owner: string, input: Extract<DomainRequest, { step: "stage" }>) {
+  function*(host: OperatorHost, owner: OwnerId, input: Extract<DomainRequest, { step: "stage" }>) {
     const before = yield* currentAddress
     const apps = yield* inventory(host)
     const labels = apps.map((item) => item.label)
@@ -214,7 +215,7 @@ const check = Effect.fnUntraced(function*(host: OperatorHost, original: Journal,
 })
 
 /** @internal */
-export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: string, input: DomainRequest) {
+export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: OwnerId, input: DomainRequest) {
   const entry = yield* read
   if (input.step === "stage") {
     if (entry || (yield* domainStatus)?.operation === input.operation) {

@@ -5,7 +5,7 @@ import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { clients } from "@envoyos/mcp/Schema"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { Batch, Command, make } from "@envoyos/sdk/Jobs"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -30,7 +30,7 @@ import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
 import { exerciseJournal } from "./InstalledJournal.ts"
 import { exerciseRestore, exerciseTimers } from "./InstalledTimers.ts"
 
-const exercise = Effect.fnUntraced(function*(account: string) {
+const exercise = Effect.fnUntraced(function*(account: OwnerId) {
   const db = yield* Database
   const app = InstallationId.make(randomUUID())
   let token: string = randomUUID()
@@ -488,7 +488,7 @@ const exercise = Effect.fnUntraced(function*(account: string) {
 
   const pending = yield* submit(app, account, { ...request, key: randomUUID() })
   // The original actor is no longer present when the scheduler wakes.
-  const former = randomUUID()
+  const former = OwnerId.make(randomUUID())
   const orphan = yield* create(account, {
     app,
     job: request.job,
@@ -526,5 +526,5 @@ const exercise = Effect.fnUntraced(function*(account: string) {
 
 // Leases keeps its Restoring failure private, so the inferred failure union cannot be named in this export.
 export const exerciseWorker: (
-  account: string
+  account: OwnerId
 ) => Effect.Effect<void, unknown, Database | Scope.Scope | StorageProvider> = exercise

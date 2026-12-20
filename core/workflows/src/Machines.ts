@@ -26,7 +26,8 @@ const checksum = "image.checksum"
 const validInput = Schema.is(imageInput)
 const match = (run: Run) => and(eq(attempts.run, run.id), eq(attempts.generation, run.generation))
 const object = Effect.fnUntraced(function*(tx: Transaction, run: Run, now: number) {
-  if (!validInput(run.input)) return
+  // Platform work owns no files.
+  if (!validInput(run.input) || run.principal === "system") return
   const file = yield* lookup(tx, { app: run.app, owner: run.principal }, run.input.objectId, now)
   if (file?.mediaType.startsWith("image/")) return file
 })

@@ -10,6 +10,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { context, deployment, type Principal } from "@envoyos/integrations/Authority"
 import { credential } from "@envoyos/integrations/Connections"
 import * as AI from "@envoyos/protocol/AI"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Config, Effect, Schema } from "effect"
 
@@ -64,7 +65,7 @@ export const list = Effect.fn("AI.profiles")(function*(principal: Principal) {
 })
 
 /** @internal */
-export const currentProfiles = Effect.fnUntraced(function*(db: Transaction | Database["Service"], owner: string) {
+export const currentProfiles = Effect.fnUntraced(function*(db: Transaction | Database["Service"], owner: OwnerId) {
   const environment = yield* deployment
   const rows = yield* db.select().from(profiles).where(and(
     eq(profiles.owner, owner),

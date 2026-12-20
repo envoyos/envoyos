@@ -6,8 +6,8 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { owner as owners } from "@envoyos/identity/passkeys/Schema"
-import { InstallationId, type RunId, Uuid } from "@envoyos/sdk/Identifiers"
+import { ownerOf } from "@envoyos/identity/passkeys/Owner"
+import { InstallationId, type OwnerId, type RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Result, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -48,7 +48,7 @@ interface Definition {
   readonly allowOverlap?: boolean
 }
 
-const active = (owner: string, id: string) => and(visible(owner), eq(schedules.id, id), eq(schedules.deleted, false))
+const active = (owner: OwnerId, id: string) => and(visible(owner), eq(schedules.id, id), eq(schedules.deleted, false))
 
 const prepare = Effect.fnUntraced(function*(tx: Transaction, definition: Definition) {
   const { job, app, rule, misfire = "catch_up_once", catchUpLimit = 10, allowOverlap = false } = definition
@@ -113,7 +113,7 @@ const prepare = Effect.fnUntraced(function*(tx: Transaction, definition: Definit
  * @category operations
  * @since 0.0.1
  */
-export const create = Effect.fn("Schedules.create")(function*(owner: string, definition: Definition) {
+export const create = Effect.fn("Schedules.create")(function*(owner: OwnerId, definition: Definition) {
   const db = yield* Database
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
@@ -157,7 +157,7 @@ export { history, list } from "./scheduling/History.ts"
  * @since 0.0.1
  */
 export const change = Effect.fn("Schedules.change")(function*(
-  owner: string,
+  owner: OwnerId,
   id: string,
   revision: number,
   action: "pause" | "resume" | "delete" | Definition
@@ -280,7 +280,7 @@ const submit = Effect.fnUntraced(
  */
 export const trigger = Effect.fn("Schedules.trigger")(
   function*<D extends Dispatch<unknown>>(
-    owner: string,
+    owner: OwnerId,
     id: string,
     key: string,
     dispatch: D,
@@ -356,9 +356,7 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
       if (!schedule || schedule.nextAt === null) return false
 
       if (installed !== null) {
-        const [actor] = yield* tx.select({ id: owners.id }).from(owners).where(eq(owners.id, schedule.owner)).for(
-          "share"
-        )
+        const actor = yield* ownerOf(tx, schedule.owner)
         if (!actor) {
           yield* invalidate(tx, id, schedule.owner)
           yield* tx.update(schedules).set({

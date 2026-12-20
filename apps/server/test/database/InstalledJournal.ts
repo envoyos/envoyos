@@ -1,5 +1,5 @@
 import { assert } from "@effect/vitest"
-import { RunId } from "@envoyos/sdk/Identifiers"
+import { type OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import type { Command, JournalAction, Lease, Submission } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { signal } from "@envoyos/workflows/Approvals"
@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto"
 type Operation = typeof Command.Encoded["operation"]
 
 export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
-  account: string,
+  account: OwnerId,
   app: string,
   original: typeof Submission.Type,
   poll: (operation: Operation) => Effect.Effect<typeof Lease.Encoded | true | null, E, R>,

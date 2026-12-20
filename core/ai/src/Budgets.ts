@@ -11,6 +11,7 @@ import { assess, calendar } from "@envoyos/limits/Policy"
 import { send } from "@envoyos/notifications/Inbox"
 import type * as AI from "@envoyos/protocol/AI"
 import { Missing } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gte, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -174,7 +175,7 @@ const balance = Effect.fnUntraced(function*(
  */
 export const availability = Effect.fnUntraced(function*(
   tx: Transaction,
-  owner: string,
+  owner: OwnerId,
   environment: typeof limits.$inferSelect["environment"],
   now: number,
   target: Pick<typeof requests.$inferInsert, "app" | "role" | "provider" | "model">

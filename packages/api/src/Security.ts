@@ -5,6 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Actor } from "@envoyos/protocol/Identity"
 import {
   Forbidden,
   FreshSignInRequired,
@@ -13,7 +14,6 @@ import {
   Unauthorized,
   Unavailable
 } from "@envoyos/sdk/Errors"
-import type { Actor } from "@envoyos/sdk/Session"
 import { Context, type Redacted } from "effect"
 import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api"
 

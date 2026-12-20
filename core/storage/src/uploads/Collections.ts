@@ -5,13 +5,14 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import type { Transaction } from "@envoyos/database/Database"
+import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { UploadError } from "../Contract.ts"
 import { heldReservation, liveObject } from "./Quota.ts"
 import { collections, objects, uploads } from "./Schema.ts"
 
-type Scope = { app: string; owner: string; collectionId: string | null }
+type Scope = { app: string; owner: PrincipalId; collectionId: string | null }
 
 /** Derive the collection UUID from the authenticated installation and declared kind. @internal */
 export function collectionId(installation: string, kind: string) {

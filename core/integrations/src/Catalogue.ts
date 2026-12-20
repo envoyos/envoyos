@@ -6,6 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { oauthProvider, tokenProvider } from "@envoyos/protocol/Integrations"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -42,7 +43,7 @@ export const providers = [
  * @category queries
  * @since 0.0.1
  */
-export const imported = Effect.fn("Catalogue.imported")(function*(owner: string) {
+export const imported = Effect.fn("Catalogue.imported")(function*(owner: OwnerId) {
   const db = yield* Database
   const rows = yield* db.select({ routes: connections.routes, origin: connections.origin }).from(connections).where(
     and(eq(connections.owner, owner), eq(connections.provider, "openapi"), eq(connections.state, "active"))

@@ -1,6 +1,7 @@
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { cancel, submitScheduled } from "@envoyos/workflows/Runs"
 import { change, create, history, installRepair, list, tick, trigger } from "@envoyos/workflows/Schedules"
@@ -16,7 +17,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
   it.effect("resumes a paused schedule once across two concurrent runners and preserves manual run history", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const id = randomUUID()
+      const id = OwnerId.make(randomUUID())
       const rule = { kind: "interval", everyMs: 60000 } as const
       const times = yield* preview(rule, yield* Clock.currentTimeMillis)
       const schedule = yield* Effect.gen(function*() {
@@ -66,7 +67,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
       const db = yield* Database
-      yield* db.insert(owner).values({ id: randomUUID() }).onConflictDoNothing()
+      yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()) }).onConflictDoNothing()
       const [{ id }] = yield* db.select({ id: owner.id }).from(owner)
       const definition = {
         app: "alpha",
@@ -100,7 +101,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         const db = yield* Database
-        yield* db.insert(owner).values({ id: randomUUID() }).onConflictDoNothing()
+        yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()) }).onConflictDoNothing()
         const [{ id }] = yield* db.select({ id: owner.id }).from(owner)
         const now = yield* Clock.currentTimeMillis
         const blocked = yield* Effect.forEach(Array.from({ length: 32 }), () => create(id, {
@@ -131,7 +132,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
   it.effect("retries a rolled-back repair at its original instant and honors deletion after restart", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const principal = randomUUID()
+      const principal = OwnerId.make(randomUUID())
       yield* Effect.gen(function*() {
         yield* installRepair()
         const [schedule] = yield* list(principal)

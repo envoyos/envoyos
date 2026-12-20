@@ -8,6 +8,7 @@ import { dispatch } from "@envoyos/events/Dispatch"
 import { publish } from "@envoyos/events/Outbox"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
 import * as Registry from "@envoyos/telemetry/incidents/Registry"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
@@ -30,7 +31,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
   it.effect("preserves resolution through concurrent delivery and late retries", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const actor = { owner: randomUUID(), apps, fresh: true, trace: randomUUID() }
+      const actor = { owner: OwnerId.make(randomUUID()), apps, fresh: true, trace: randomUUID() }
       const started = Date.UTC(2026, 11, 12)
       const firing = {
         fingerprint: "outage",
@@ -166,7 +167,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
   it.effect("counts only matching roles and models toward the AI budget percentage", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const actor = { owner: randomUUID(), apps, fresh: true, trace: randomUUID() }
+      const actor = { owner: OwnerId.make(randomUUID()), apps, fresh: true, trace: randomUUID() }
       const started = Date.UTC(2026, 11, 12)
 
       yield* TestClock.setTime(started)

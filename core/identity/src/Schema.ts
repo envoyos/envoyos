@@ -7,6 +7,7 @@
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import { AccountKind } from "@envoyos/protocol/Identity"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, text, uuid } from "drizzle-orm/pg-core"
 
 import { workspaceGrants } from "./access/Schema.ts"
@@ -90,7 +91,7 @@ export const events = core.table("identity_audit", {
 export const vault = core.table("credentials", {
   id: uuid().primaryKey(),
   // The singleton owner row is never deleted, so no foreign key.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   // Open: a `VaultService`, or an installed app's ID for its own key.
   service: text().notNull(),
   purpose: text().notNull(),

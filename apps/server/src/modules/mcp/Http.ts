@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { mcp } from "@envoyos/api/Mcp"
-import { CurrentActor } from "@envoyos/api/Security"
 import { Database } from "@envoyos/database/Database"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { authorizationRoutes } from "@envoyos/mcp/Authorization"
@@ -17,7 +16,7 @@ import { Effect, Layer } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { transact } from "../../platform/http/Call.ts"
+import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { availableApps } from "../integrations/Installed.ts"
 
@@ -54,7 +53,7 @@ export const mcpRoutes = (config: ServerConfig) => {
     work: (principal: Principal & { tools: Effect.Success<ReturnType<typeof catalogue>> }) => Effect.Effect<A, E, R>
   ) =>
     Effect.gen(function*() {
-      const { id, fresh } = yield* CurrentActor
+      const { id, fresh } = yield* currentOwner
 
       return yield* transact(apps, (call) =>
         Effect.gen(function*() {

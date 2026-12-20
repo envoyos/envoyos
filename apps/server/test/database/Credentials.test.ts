@@ -3,6 +3,7 @@ import { secretHex } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { events, vault } from "@envoyos/identity/Schema"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
@@ -18,7 +19,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
   it.effect("resumes rotation after a restart and rejects ciphertext moved to another record", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
+      const actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
       const call = (tx: Transaction) => ({
         tx,
         actor,
@@ -77,7 +78,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
   it.effect("asks to reconnect a suspended credential and reports a missing one, never as a lost session", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
+      const actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
       const call = (tx: Transaction) => ({
         tx,
         actor,

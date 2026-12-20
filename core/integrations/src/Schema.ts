@@ -9,7 +9,7 @@ import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
 import { type bindingPolicy, type environment, toolPackage } from "@envoyos/protocol/Integrations"
 import type { Route } from "@envoyos/protocol/OpenApi"
-import type { BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
+import type { BindingId, OwnerId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -37,7 +37,7 @@ export const setupStates = ["pending", "approved", "denied"] as const
 export const setups = integrations.table("setups", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   app: uuid().notNull().references(() => installations.id, { onDelete: "cascade" }),
   revision: integer().notNull(),
   slot: text().notNull(),
@@ -74,7 +74,7 @@ export const connectionHealth = ["healthy", "unchecked", "degraded", "consent"] 
 export const connections = integrations.table("connections", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   provider: text({ enum: providers }).notNull(),
   origin: text().notNull(),
   oauthClient: uuid("oauth_client").references(() => apiClients.id, { onDelete: "set null" }),
@@ -113,7 +113,7 @@ export const authorizations = integrations.table("authorizations", {
   imported: jsonb().$type<{ client: string; routes: ReadonlyArray<Route>; scopes: ReadonlyArray<string> }>(),
   state: text().primaryKey(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   // The PKCE verifier. The row lives five minutes and is deleted by its callback.
   verifier: text().notNull(),
   callback: text().notNull(),
@@ -127,7 +127,7 @@ export const authorizations = integrations.table("authorizations", {
 export const apiClients = integrations.table("api_clients", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   callback: text().notNull(),
   credential: uuid().notNull().references(() => vault.id),
   created: epochMillis().notNull()
@@ -159,7 +159,7 @@ export const targets = integrations.table("targets", {
 export const bindings = integrations.table("bindings", {
   id: generatedId<BindingId>(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   app: text().notNull(),
   slot: text().notNull(),
   environment: text().$type<typeof environment.Type>().notNull(),
@@ -200,7 +200,7 @@ export const grants = integrations.table("grants", {
   binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),
   operation: text().notNull(),
   // No foreign key: the principal is the owner, whose singleton row is never deleted.
-  principal: uuid().notNull(),
+  principal: uuid().notNull().$type<OwnerId>(),
   revision: integer().notNull().default(1),
   active: boolean().notNull().default(true)
 }, (t) => [primaryKey({ columns: [t.binding, t.operation, t.principal] })])
@@ -251,7 +251,7 @@ export const executions = integrations.table(
   {
     id: generatedId<ReceiptId>(),
     // No foreign key: the singleton owner row is never deleted.
-    owner: uuid().notNull(),
+    owner: uuid().notNull().$type<OwnerId>(),
     app: text().notNull(),
     binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),
     revision: integer().notNull(),
@@ -303,7 +303,7 @@ export const syncStates = ["ready", "running", "blocked", "paused"] as const
 export const syncs = integrations.table("syncs", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),
   revision: integer().notNull(),
   operation: text().notNull(),
@@ -333,7 +333,7 @@ export const syncs = integrations.table("syncs", {
 export const toolPackages = integrations.table("tool_packages", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   slug: text().notNull(),
   version: integer().notNull(),
   publisher: text().notNull(),

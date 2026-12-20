@@ -8,6 +8,7 @@ import { uuid } from "@envoyos/api/Contract"
 import type { Database } from "@envoyos/database/Database"
 import type { Principal } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import * as Registry from "@envoyos/telemetry/incidents/Registry"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
 import * as Summaries from "@envoyos/telemetry/operations/Summaries"
@@ -18,7 +19,7 @@ import { randomUUID } from "node:crypto"
 import { traceTree } from "./modules/telemetry/TraceTree.ts"
 
 type Owner = <A, E>(
-  work: (id: string, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database>,
+  work: (id: OwnerId, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database>,
   format?: (value: A) => string
 ) => Effect.Effect<void, string, FileSystem.FileSystem>
 
@@ -38,7 +39,7 @@ const selection = (
   options: { app: Option.Option<string>; level: Option.Option<typeof Telemetry.level.Type> }
 ) => ({ kind: "logs", app: Option.getOrUndefined(options.app), level: Option.getOrUndefined(options.level) } as const)
 
-const principal = (owner: string, apps: ReadonlyArray<string>): Principal => ({
+const principal = (owner: OwnerId, apps: ReadonlyArray<string>): Principal => ({
   owner,
   apps,
   fresh: true,

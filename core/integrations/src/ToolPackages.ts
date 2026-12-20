@@ -10,6 +10,7 @@ import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { type publishTools, type signedTools, type toolPackage, toolRelease } from "@envoyos/protocol/Integrations"
 import { toolSources } from "@envoyos/protocol/ToolSources"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -154,7 +155,7 @@ function alias(row: typeof toolPackage.Type, name: string) {
  * @category queries
  * @since 0.0.1
  */
-export const matchingHosts = Effect.fn("ToolPackages.hosts")(function*(owner: string) {
+export const matchingHosts = Effect.fn("ToolPackages.hosts")(function*(owner: OwnerId) {
   const db = yield* Database
   return yield* db.select({ id: bindings.id, origin: connections.origin }).from(connections).innerJoin(
     bindings,

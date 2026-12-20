@@ -6,6 +6,7 @@
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { Conflict, Forbidden } from "@envoyos/sdk/Errors"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNotNull, ne } from "drizzle-orm"
 import { Clock, Config, Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -31,7 +32,7 @@ export const initializeSetup = Effect.gen(function*() {
 
   // The random generation binds each pending passkey to this window. It never leaves the server.
   yield* db.insert(owner).values({
-    id: randomUUID(),
+    id: OwnerId.make(randomUUID()),
     bootstrap: opaqueToken(),
     setupMode,
     expiresAt

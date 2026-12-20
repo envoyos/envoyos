@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Setting } from "@envoyos/sdk/Application"
-import { applicationId, InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
+import { applicationId, InstallationId, OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { PointRequest, Points, RestoreReceipt } from "./AppPoints.ts"
 import { DiagnosticsHost, ResourceRequest } from "./DiagnosticsHost.ts"
@@ -64,7 +64,7 @@ export const Request = Schema.Union([
  * @category contracts
  * @since 0.0.1
  */
-export const Ticket = Schema.Struct({ id, owner: id, at: Schema.Int, request: Request })
+export const Ticket = Schema.Struct({ id, owner: OwnerId, at: Schema.Int, request: Request })
 
 /**
  * What the owner reviews before approving a deployment.
@@ -138,7 +138,7 @@ export const Managed = Schema.Struct({
  */
 export const Receipt = Schema.Struct({
   id,
-  owner: id,
+  owner: OwnerId,
   at: Schema.Int,
   action: Schema.String,
   message: Schema.String,

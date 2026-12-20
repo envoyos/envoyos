@@ -7,6 +7,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { Conflict } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import * as Jobs from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -97,12 +98,12 @@ const permits = (
 
 /** @internal */
 export const allowedTool = Effect.fnUntraced(
-  function*(tx: Transaction, app: string, principal: string, proof: { client: string; tool: string; write: boolean }) {
+  function*(tx: Transaction, app: string, owner: OwnerId, proof: { client: string; tool: string; write: boolean }) {
     const now = yield* Clock.currentTimeMillis
     const [client] = yield* tx.select().from(clients).where(
       and(
         eq(clients.id, proof.client),
-        eq(clients.owner, principal),
+        eq(clients.owner, owner),
         eq(clients.revoked, false),
         gt(clients.expires, now)
       )

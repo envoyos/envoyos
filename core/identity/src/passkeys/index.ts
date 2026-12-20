@@ -7,6 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Begin, Finish } from "@envoyos/protocol/Identity"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
+import { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, lte } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -91,22 +92,25 @@ const finish = Effect.fnUntraced(
 
     if (mode === "login") {
       const id = yield* authenticate(call, challenge, credential)
-      const kind = id === installation.id ? "owner" : "guest"
-      if (kind === "guest" && !(yield* guestActive(call, id))) return yield* new Forbidden()
-      if (expect && kind !== expect) return yield* refuse({ id, kind, fresh: true })
+      const login: Actor = id === installation.id
+        ? { id: installation.id, kind: "owner", fresh: true }
+        : { id: PrincipalId.make(id), kind: "guest", fresh: true }
+      if (login.kind === "guest" && !(yield* guestActive(call, id))) return yield* new Forbidden()
+      if (expect && login.kind !== expect) return yield* refuse(login)
 
-      const login: Actor = { id, kind, fresh: true }
       yield* audit({ ...call, actor: login }, "passkey.login", id)
       return { login, result: { id, kind: login.kind } }
     }
 
     if (!subject || (mode !== "guest" && subject !== installation.id)) return yield* new Unauthorized()
     if (mode === "add") yield* requireFreshOwner(call, subject)
-    const kind = enrolledKind(mode) ?? "owner"
-    if (expect && kind !== expect) return yield* refuse({ id: subject, kind, fresh: true })
+    // Every mode but `guest` enrolls the owner, whose ID the check above matched.
+    const login: Actor = enrolledKind(mode) === "guest"
+      ? { id: PrincipalId.make(subject), kind: "guest", fresh: true }
+      : { id: installation.id, kind: "owner", fresh: true }
+    if (expect && login.kind !== expect) return yield* refuse(login)
 
     const key = yield* registration(call, challenge, credential)
-    const login: Actor = { id: subject, kind, fresh: true }
     const enrolled = { ...call, actor: login }
 
     if (mode === "guest") {
@@ -116,7 +120,7 @@ const finish = Effect.fnUntraced(
 
     if (mode === "recover") {
       if (!proof) return yield* new Unauthorized()
-      yield* resetOwner(call, subject, proof)
+      yield* resetOwner(call, installation.id, proof)
     }
 
     const [created] = yield* call.tx.insert(credentials).values({ ...key, subject }).onConflictDoNothing()

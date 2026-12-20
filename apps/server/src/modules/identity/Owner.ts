@@ -6,7 +6,6 @@
  * @since 0.0.1
  */
 import { identityOwner } from "@envoyos/api/Identity"
-import { CurrentActor } from "@envoyos/api/Security"
 import { listActive } from "@envoyos/applications/Registry"
 import { listDevices, reviewPairing, revokeDevice, rotateDevice } from "@envoyos/identity/access/Devices"
 import {
@@ -36,6 +35,7 @@ import {
   Unauthorized,
   Unavailable
 } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
 import { createShare, revokeShare } from "@envoyos/sharing/Shares"
 import { and, desc, eq, gt, isNotNull } from "drizzle-orm"
@@ -44,7 +44,7 @@ import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { transact } from "../../platform/http/Call.ts"
+import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { credentialFields } from "./CredentialInventory.ts"
 import { declareOnly, setCookie } from "./HomeSession.ts"
@@ -102,8 +102,8 @@ const currentSession = Effect.fnUntraced(function*(call: Call) {
  */
 export const ownerAccountRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
-  const owned = <A, E, R>(work: (call: Call, id: string) => Effect.Effect<A, E, R>) =>
-    Effect.flatMap(CurrentActor, ({ id }) => transact(apps, (call) => work(call, id)))
+  const owned = <A, E, R>(work: (call: Call, id: OwnerId) => Effect.Effect<A, E, R>) =>
+    Effect.flatMap(currentOwner, ({ id }) => transact(apps, (call) => work(call, id)))
   const installed = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
     transact(apps, (call) => Effect.flatMap(listActive(call), (installed) => work({ ...call, installed })))
 

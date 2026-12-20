@@ -11,6 +11,7 @@ import { Database } from "@envoyos/database/Database"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { pack } from "@envoyos/protocol/WallpaperArchive"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { usage } from "@envoyos/storage/uploads/Quota"
 import { quotas } from "@envoyos/storage/uploads/Schema"
 import { Clock, Effect, Layer } from "effect"
@@ -53,7 +54,7 @@ export const wallpaperStorage = Effect.gen(function*() {
       }
     })
 
-    const owner = randomUUID()
+    const owner = OwnerId.make(randomUUID())
     const headers = yield* identify(owner)
     const other = yield* identify(randomUUID())
     const bytes = pack({ "index.html": new TextEncoder().encode("Hello") }, "Sample")

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -139,7 +140,11 @@ const candidate = Effect.fnUntraced(function*(row: Upload) {
 export const complete = Effect.fn("Uploads.complete")(function*<E = never, R = never>(
   access: Access,
   id: string,
-  prepare?: (row: Upload, key: string, scanned?: Uint8Array) => Effect.Effect<ReadonlyArray<Derivative>, E, R>
+  prepare?: (
+    row: Upload & { readonly owner: OwnerId },
+    key: string,
+    scanned?: Uint8Array
+  ) => Effect.Effect<ReadonlyArray<Derivative>, E, R>
 ) {
   const row = yield* authorize(access, id, true)
   if (row.state !== "completed") {
@@ -161,7 +166,9 @@ export const complete = Effect.fn("Uploads.complete")(function*<E = never, R = n
       return yield* new UploadError({ reason: verified.scan === "infected" ? "Rejected" : "Unscannable" })
     }
 
-    const outputs = prepare ? yield* prepare(row, key, "body" in verified ? verified.body : undefined) : []
+    // `authorize` matched the row to `access`, so the row's owner is the access owner.
+    const owned = { ...row, owner: access.owner }
+    const outputs = prepare ? yield* prepare(owned, key, "body" in verified ? verified.body : undefined) : []
     yield* publish(access, row, key, outputs)
   }
 

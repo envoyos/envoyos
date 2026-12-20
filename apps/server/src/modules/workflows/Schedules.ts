@@ -5,15 +5,15 @@
  * @since 0.0.1
  */
 import { schedules as group } from "@envoyos/api/Schedules"
-import { CurrentActor } from "@envoyos/api/Security"
 import { Forbidden } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { type OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
 import { submitScheduled } from "@envoyos/workflows/Runs"
 import { change, create, history, list, trigger } from "@envoyos/workflows/Schedules"
 import { preview } from "@envoyos/workflows/scheduling/Recurrence"
 import { Clock, Effect, Schema } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
+import { currentOwner } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 
 const installed = Schema.is(Uuid)
@@ -32,8 +32,8 @@ const schedule = <Row extends { readonly input: unknown }>(row: Row) =>
  * @since 0.0.1
  */
 export const schedules = (apps: ReadonlyArray<string>) => {
-  const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
-    Effect.flatMap(CurrentActor, (actor) => work(actor.id)).pipe(Failure.declare(Failure.job))
+  const owner = <A, E, R>(work: (id: OwnerId) => Effect.Effect<A, E, R>) =>
+    Effect.flatMap(currentOwner, (actor) => work(actor.id)).pipe(Failure.declare(Failure.job))
 
   // A schedule targets the system, a configured app or an installation. Anything else is refused before dispatch.
   const target = (app: string) =>

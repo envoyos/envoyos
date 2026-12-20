@@ -12,6 +12,7 @@ import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { deliver, enqueue } from "@envoyos/integrations/webhooks/Outgoing"
 import { deliveries as outgoing, endpoints as hooks } from "@envoyos/integrations/webhooks/Schema"
 import type { Dispatch, Response } from "@envoyos/integrations/webhooks/Transport"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { ByteSize, Clock, ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Redacted } from "effect"
 import { HttpBody, HttpClient, HttpIncomingMessage, HttpRouter } from "effect/http"
@@ -24,7 +25,7 @@ import { ownerSession, signedRelay } from "../../src/platform/http/Security.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
+const actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
 
 const target = "https://relay.example.test/notify"
 

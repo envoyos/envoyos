@@ -4,11 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CurrentActor } from "@envoyos/api/Security"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Effect } from "effect"
 
-import { transact } from "../../platform/http/Call.ts"
+import { currentOwner, transact } from "../../platform/http/Call.ts"
 import { availableApps } from "./Installed.ts"
 
 /**
@@ -19,7 +18,7 @@ import { availableApps } from "./Installed.ts"
  * @since 0.0.1
  */
 export const ownerPrincipal = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
-  const { id, fresh } = yield* CurrentActor
+  const { id, fresh } = yield* currentOwner
 
   return yield* transact(apps, (call) =>
     Effect.map(availableApps(call, apps), (available): Principal => ({
@@ -38,7 +37,7 @@ export const ownerPrincipal = Effect.fnUntraced(function*(apps: ReadonlyArray<st
  * @since 0.0.1
  */
 export const scopedPrincipal = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
-  const { id, fresh } = yield* CurrentActor
+  const { id, fresh } = yield* currentOwner
   const { traceId } = yield* Effect.orDie(Effect.currentSpan)
 
   return { owner: id, fresh, apps, trace: traceId } satisfies Principal

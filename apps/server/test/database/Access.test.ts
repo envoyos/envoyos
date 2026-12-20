@@ -7,6 +7,7 @@ import { access, authorize } from "@envoyos/identity/access/index"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, issueCode, login, resolve } from "@envoyos/identity/Sessions"
+import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -14,8 +15,8 @@ import { randomUUID } from "node:crypto"
 import { RateClient, retryAfter } from "../../src/platform/ratelimit/Sensitive.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-const owner = { id: randomUUID(), kind: "owner", fresh: true } as const
-const guest = { id: randomUUID(), kind: "guest", fresh: true } as const
+const owner = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
+const guest = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: true } as const
 const call = (tx: Transaction, actor: Actor | undefined, now: number) => ({
   tx,
   actor,
@@ -127,7 +128,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
 
       yield* run(owner, "revoke", pair)
       assert.deepStrictEqual<unknown>(yield* run(owner, "revoke", pair), { id: pair.id })
-      assert.strictEqual((yield* Effect.flip(run({ ...owner, id: randomUUID() }, "revoke", pair)))._tag, "Missing")
+      assert.strictEqual(
+        (yield* Effect.flip(run({ ...owner, id: OwnerId.make(randomUUID()) }, "revoke", pair)))._tag,
+        "Missing"
+      )
 
       const revocations = yield* db.select({ id: events.id }).from(events).where(and(
         eq(events.action, "device.revoke"),

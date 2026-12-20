@@ -5,7 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, type OwnerId, PrincipalId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 /**
@@ -16,6 +16,37 @@ import { Schema } from "effect"
  * @since 0.0.1
  */
 export const AccountKind = Schema.Literals(["owner", "guest"])
+
+/**
+ * The signed-in owner or guest the server resolved from a session. Narrowing on `kind` gives the owner's `OwnerId`,
+ * so a guest's ID never reaches an owner-scoped row. The wire `Actor` in `@envoyos/sdk/Session` keeps a plain ID.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Actor =
+  | { readonly id: OwnerId; readonly kind: "owner"; readonly fresh: boolean }
+  | { readonly id: PrincipalId; readonly kind: "guest"; readonly fresh: boolean }
+
+/**
+ * Who a workflow run or schedule acts for: the owner's or a guest's `PrincipalId`, or `system` for platform work
+ * such as the search repair schedule. Columns that hold it stay `text` because `system` is not a UUID.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Principal = Schema.Union([PrincipalId, Schema.Literal("system")])
+
+/**
+ * A decoded `Principal`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Principal = typeof Principal.Type
 
 /**
  * Starts a passkey ceremony. `secret` is the invitation for `guest` and a recovery code for `recover`.

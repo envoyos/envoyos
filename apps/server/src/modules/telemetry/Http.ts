@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CurrentActor } from "@envoyos/api/Security"
 import { telemetry, telemetryAlerts } from "@envoyos/api/Telemetry"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
@@ -16,6 +15,7 @@ import * as Summaries from "@envoyos/telemetry/operations/Summaries"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
+import { currentOwner } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 
 const failure = Failure.declare(Failure.integration)
@@ -30,7 +30,7 @@ const failure = Failure.declare(Failure.integration)
 export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
   // The span joins the request trace when one exists, so the audit row always carries a trace ID.
   const principal = Effect.gen(function*() {
-    const actor = yield* CurrentActor
+    const actor = yield* currentOwner
     const { traceId } = yield* Effect.orDie(Effect.currentSpan)
 
     return { owner: actor.id, apps, fresh: actor.fresh, trace: traceId } satisfies Principal

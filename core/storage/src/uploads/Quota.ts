@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
+import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, isNull, or, sum } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 
@@ -42,7 +43,7 @@ export const liveObject = (now: number) =>
  * @category resource management
  * @since 0.0.1
  */
-export const lockQuota = Effect.fnUntraced(function*(tx: Transaction, app: string, owner: string) {
+export const lockQuota = Effect.fnUntraced(function*(tx: Transaction, app: string, owner: PrincipalId) {
   const limitBytes = yield* defaultQuota
 
   yield* tx.insert(quotas).values({ app, owner, limitBytes }).onConflictDoNothing()
@@ -61,7 +62,7 @@ export const lockQuota = Effect.fnUntraced(function*(tx: Transaction, app: strin
  * @category getters
  * @since 0.0.1
  */
-export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, owner: string) {
+export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, owner: PrincipalId) {
   const now = yield* Clock.currentTimeMillis
 
   const [stored] = yield* tx.select({ bytes: sum(objects.bytes) }).from(objects).where(and(
@@ -95,7 +96,7 @@ export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, o
  * @category getters
  * @since 0.0.1
  */
-export const inventory = Effect.fnUntraced(function*(tx: Transaction, apps: ReadonlyArray<string>, owner: string) {
+export const inventory = Effect.fnUntraced(function*(tx: Transaction, apps: ReadonlyArray<string>, owner: PrincipalId) {
   const fallback = yield* defaultQuota
   const now = yield* Clock.currentTimeMillis
 

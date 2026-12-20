@@ -6,6 +6,7 @@
  */
 import type { Transaction } from "@envoyos/database/Database"
 import type { Conflict, Forbidden, Missing, QuotaExceeded, Unauthorized } from "@envoyos/sdk/Errors"
+import type { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -23,7 +24,7 @@ import { events } from "./maintenance/Schema.ts"
  */
 export type Access = {
   app: string
-  owner: string
+  owner: OwnerId
   principal: string
   dropId?: string
   check: (
@@ -41,7 +42,7 @@ export type Access = {
  * @since 0.0.1
  */
 export const event = Effect.fnUntraced(
-  function*(tx: Transaction, app: string, owner: string, kind: string, target: string, now: number) {
+  function*(tx: Transaction, app: string, owner: PrincipalId, kind: string, target: string, now: number) {
     yield* tx.insert(events).values({ id: randomUUID(), app, owner, kind, target, createdAt: now })
   }
 )

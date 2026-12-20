@@ -9,7 +9,7 @@ import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/S
 import type { Call } from "@envoyos/identity/Contract"
 import { families, sessions as appSessions } from "@envoyos/identity/Schema"
 import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
-import { InstallationId, ObjectId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, ObjectId, OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
 import { blobs, nativeObjects, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -157,7 +157,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         const db = yield* Database
-        const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
+        const actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
         const transaction = <A, E>(work: (call: Call) => Effect.Effect<A, E>) =>
           db.transaction((tx) => work({ actor, tx, now: 1234, apps: [], traceId: randomUUID(), origin: "local" }))
         let cleanupPending = false
@@ -325,7 +325,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
 
         yield* transaction((call) => Effect.gen(function*() {
           const owner = { ...call, installed: [edited] }
-          const guest = { ...owner, actor: { kind: "guest" as const, id: randomUUID(), fresh: true } }
+          const guest = { ...owner, actor: { kind: "guest" as const, id: PrincipalId.make(randomUUID()), fresh: true } }
           const read = { operation: "entries.read", resource: "entry" }
           const write = { operation: "entries.write", resource: "entry" }
           const input = {
@@ -400,7 +400,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           assert.isString("invitation" in verified ? verified.invitation : undefined)
         }).pipe(Effect.scoped)
 
-        const file = Effect.fnUntraced(function*(app: string, owner: string) {
+        const file = Effect.fnUntraced(function*(app: string, owner: PrincipalId) {
           const id = ObjectId.make(randomUUID())
           const contents = { app, owner, bytes: 10, sha256: sha256Hex("test"), createdAt: 1 }
           const metadata = { ...contents, name: "note.txt", mediaType: "text/plain" }
@@ -413,7 +413,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
 
         const retained = yield* file(first.id, actor.id)
         const peer = yield* file(second.id, actor.id)
-        const guest = randomUUID()
+        const guest = PrincipalId.make(randomUUID())
         const guestFile = yield* file(first.id, guest)
         const transfer = randomUUID()
 

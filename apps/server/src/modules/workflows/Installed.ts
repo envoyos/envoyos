@@ -5,6 +5,7 @@
  */
 import { active, decide } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
+import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
@@ -107,11 +108,15 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           if (app.revision !== op.revision) return yield* new JobError({ reason: "Conflict" })
           if (!definition?.outbox) return yield* new JobError({ reason: "Denied" })
 
-          const current = { ...call, actor: { kind: "owner" as const, id: op.owner, fresh: false } }
+          // Installed jobs run only for the owner. `submitIn` checks the same principal again.
+          const owner = yield* ownerOf(tx, op.owner)
+          if (!owner) return yield* new JobError({ reason: "Denied" })
+
+          const current = { ...call, actor: { kind: "owner" as const, id: owner, fresh: false } }
           const access = yield* decide(current, app, { operation: "jobs.run", resource: op.request.job })
           if (access.decision !== "allow") return yield* new JobError({ reason: "Denied" })
 
-          return (yield* submitIn(tx, app.id, op.owner, op.request)).id
+          return (yield* submitIn(tx, app.id, owner, op.request)).id
         }
 
         const reply = yield* exchange(call, token, command, allowedTool, linkStatus)
@@ -128,9 +133,13 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         if (op._tag !== "Service") return reply
         if (reply !== true) return yield* new Forbidden()
         const installation = yield* active(call, command.installation)
-        const { owner, checkpoint } = yield* run(
-          tx.select({ owner: runs.principal, checkpoint: runs.checkpoint }).from(runs).where(eq(runs.id, op.id))
+        const { principal, checkpoint } = yield* run(
+          tx.select({ principal: runs.principal, checkpoint: runs.checkpoint }).from(runs).where(eq(runs.id, op.id))
         )
+        // Installed runs act only for the owner, so a service call for any other principal is refused.
+        const owner = yield* ownerOf(tx, principal)
+        if (!owner) return yield* new Forbidden()
+
         const current = { ...call, actor: { kind: "owner" as const, id: owner, fresh: false } }
         const authorization = yield* decide(current, installation, {
           operation: op.capability,

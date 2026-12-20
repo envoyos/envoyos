@@ -7,6 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Conflict, Unauthorized } from "@envoyos/sdk/Errors"
+import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -98,11 +99,12 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
     family = row
   }
   if (!family || (family.kind === "guest" && !(yield* guestActive(call, family.subject)))) return undefined
-  return {
-    id: family.id,
-    ...(workspaceGrant ? { workspaceGrant } : {}),
-    actor: { kind: family.kind, id: family.subject, fresh: family.verified + 300000 > call.now }
-  }
+
+  const fresh = family.verified + 300000 > call.now
+  const actor: Actor = family.kind === "owner"
+    ? { kind: "owner", id: OwnerId.make(family.subject), fresh }
+    : { kind: "guest", id: PrincipalId.make(family.subject), fresh }
+  return { id: family.id, ...(workspaceGrant ? { workspaceGrant } : {}), actor }
 })
 
 /**

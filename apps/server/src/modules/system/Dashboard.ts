@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import { dashboard, dashboardBootstrap } from "@envoyos/api/Dashboard"
-import { CurrentActor } from "@envoyos/api/Security"
 import { Conflict, listActive, visible } from "@envoyos/applications/Registry"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { invitationAccess } from "@envoyos/identity/access/Invitations"
@@ -21,7 +20,7 @@ import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { transact } from "../../platform/http/Call.ts"
+import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { storageInventory } from "../storage/Inventory.ts"
 import { accessInventory } from "./AccessInventory.ts"
@@ -86,7 +85,7 @@ export function dashboardRoutes(config: ServerConfig) {
       home: () =>
         transact(apps, (call) => Effect.gen(function*() {
           const { tx, now } = call
-          const actor = yield* CurrentActor
+          const actor = yield* currentOwner
           const messages = yield* tx.select({
             id: inbox.id,
             app: inbox.app,
@@ -170,7 +169,7 @@ export function dashboardRoutes(config: ServerConfig) {
         })).pipe(failure),
       changeAccess: ({ params, payload }) =>
         transact(apps, (call) => Effect.gen(function*() {
-          const { id } = yield* CurrentActor
+          const { id } = yield* currentOwner
 
           // The owner is already authenticated, so a refusal from these lookups means the record is not theirs.
           if (payload.action === "revoke") {

@@ -8,12 +8,12 @@ import { decide, guestGrant, record, requireCredential, visible } from "@envoyos
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
-import { owner } from "@envoyos/identity/passkeys/Schema"
+import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
-import { and, eq, isNull } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -101,12 +101,10 @@ const authorize = Effect.fnUntraced(
           ].includes(request.operation)
         ) return yield* new Forbidden()
 
-        const [principal] = yield* call.tx.select({ id: owner.id }).from(owner).where(
-          and(eq(owner.id, request.token.backend), isNull(owner.bootstrap))
-        )
+        const principal = yield* ownerOf(call.tx, request.token.backend)
         if (!principal) return yield* new Unauthorized()
 
-        return { actor: { id: principal.id, kind: "owner" as const, fresh: false } }
+        return { actor: { id: principal, kind: "owner" as const, fresh: false } }
       })
     if (!session) return yield* new Unauthorized()
     const current = { ...call, actor: session.actor }

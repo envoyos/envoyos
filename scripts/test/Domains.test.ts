@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { hostsFor, problem, recordsFor } from "@envoyos/protocol/Domains"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { ConfigProvider, Effect, FileSystem } from "effect"
 import { randomUUID } from "node:crypto"
@@ -116,7 +117,7 @@ it.effect("stores the domain journal as private JSON without a key beside it", (
     }
 
     // The move fails later at the DNS check. The journal is already written by then.
-    yield* runDomain(host, "owner", {
+    yield* runDomain(host, OwnerId.make(randomUUID()), {
       action: "domain",
       step: "stage",
       operation: randomUUID(),

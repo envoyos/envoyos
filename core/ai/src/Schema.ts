@@ -8,6 +8,7 @@ import { epochMillis, generatedId, microdollars, oneOf } from "@envoyos/database
 import { vault } from "@envoyos/identity/Schema"
 import * as AI from "@envoyos/protocol/AI"
 import { environment } from "@envoyos/protocol/Integrations"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { getTableColumns } from "drizzle-orm"
 import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -31,7 +32,7 @@ export const requestStates = ["running", "completed", "failed", "cancelled", "un
 
 const scope = () => ({
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   environment: text().$type<typeof environment.Type>().notNull()
 })
 

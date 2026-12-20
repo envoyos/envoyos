@@ -6,6 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { control, replay } from "@envoyos/protocol/Events"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Metric, Schema } from "effect"
 import { deliveryPolicy, EventError, supports } from "./Events.ts"
@@ -21,7 +22,7 @@ import { audit, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
  * @since 0.0.1
  */
 export const recover = Effect.fn("Events.recover")(
-  function*(event: string, actor: string, request: typeof replay.Type) {
+  function*(event: string, actor: OwnerId, request: typeof replay.Type) {
     if (!Schema.is(replay)(request)) return yield* new EventError({ reason: "Invalid" })
     const db = yield* Database
     const at = yield* Clock.currentTimeMillis
@@ -93,7 +94,7 @@ export const recover = Effect.fn("Events.recover")(
  * @since 0.0.1
  */
 export const configure = Effect.fn("Events.configure")(
-  function*(subscriber: string, actor: string, request: typeof control.Type) {
+  function*(subscriber: string, actor: OwnerId, request: typeof control.Type) {
     if (!Schema.is(control)(request)) return yield* new EventError({ reason: "Invalid" })
     const db = yield* Database
     const at = yield* Clock.currentTimeMillis

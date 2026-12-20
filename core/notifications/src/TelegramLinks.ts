@@ -1,5 +1,6 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { Clock, Config, Effect, Redacted } from "effect"
 import { randomBytes } from "node:crypto"
@@ -45,7 +46,7 @@ export const check = Effect.fn("Telegram.check")(
 )
 
 /** @internal */
-export const invite = Effect.fn("Telegram.invite")(function*(owner: string) {
+export const invite = Effect.fn("Telegram.invite")(function*(owner: OwnerId) {
   const { username, token } = yield* TelegramConfig
   if (!username || !token) return null
 
@@ -97,7 +98,7 @@ export const redeem = Effect.fn("Telegram.redeem")(
 )
 
 /** @internal */
-export const linked = Effect.fn("Telegram.linked")(function*(owner: string) {
+export const linked = Effect.fn("Telegram.linked")(function*(owner: OwnerId) {
   const db = yield* Database
   const [row] = yield* db.select({ link: telegramLinks }).from(telegramLinks).innerJoin(channels, yield* activeChannel)
     .where(eq(telegramLinks.owner, owner))
@@ -113,7 +114,7 @@ export const sender = Effect.fn("Telegram.sender")(function*(chatId: string) {
 })
 
 /** @internal */
-export const unlink = Effect.fn("Telegram.unlink")(function*(owner: string, expectedChat?: string) {
+export const unlink = Effect.fn("Telegram.unlink")(function*(owner: OwnerId, expectedChat?: string) {
   const db = yield* Database
   yield* db.transaction((tx) => Effect.gen(function*() {
     const target = and(

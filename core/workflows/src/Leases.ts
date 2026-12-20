@@ -9,8 +9,9 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { executions, rules } from "@envoyos/events/Schema"
 import type { Call } from "@envoyos/identity/Contract"
+import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease } from "@envoyos/sdk/Jobs"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Schema } from "effect"
@@ -106,8 +107,8 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   call: Call,
   token: string,
   command: typeof Command.Type,
-  allowed: (tx: Transaction, app: string, principal: string, proof: typeof ToolProof.Type) => Effect.Effect<boolean, E>,
-  currentLink?: (tx: Transaction, owner: string) => Effect.Effect<{ readonly link: string } | null, E>
+  allowed: (tx: Transaction, app: string, owner: OwnerId, proof: typeof ToolProof.Type) => Effect.Effect<boolean, E>,
+  currentLink?: (tx: Transaction, owner: OwnerId) => Effect.Effect<{ readonly link: string } | null, E>
 ) {
   const { tx } = call
   const { worker, operation, installation: app } = command
@@ -129,8 +130,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   ) ?? []
 
   const permitted = Effect.fnUntraced(function*(row: Run) {
-    const [actor] = yield* tx.select({ id: owner.id }).from(owner)
-      .where(and(eq(owner.id, row.principal), isNull(owner.bootstrap))).for("share")
+    const actor = yield* ownerOf(tx, row.principal)
     if (
       !actor || row.installationRevision !== installation.revision ||
       row.restoreGeneration !== installation.restoreGeneration
@@ -141,7 +141,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       const [current] = yield* tx.select({ id: schedules.id }).from(schedules).where(and(
         eq(schedules.id, row.checkpoint.schedule),
         eq(schedules.app, app),
-        eq(schedules.owner, row.principal),
+        eq(schedules.owner, actor),
         eq(schedules.revision, row.checkpoint.revision),
         eq(schedules.installationRevision, installation.revision),
         eq(schedules.paused, false),
@@ -151,7 +151,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
     }
     if (Schema.is(TelegramProof)(row.checkpoint)) {
       if (!currentLink || !installation.grants.includes("telegram.commands")) return false
-      const link = yield* currentLink(tx, row.principal)
+      const link = yield* currentLink(tx, actor)
 
       return link?.link === row.checkpoint.link
     }
@@ -180,7 +180,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
     if (!Schema.is(ToolProof)(row.checkpoint) || !installation.grants.includes("mcp.tools")) return false
     if (row.checkpoint.write && !(yield* released(tx, row))) return false
 
-    return yield* allowed(tx, app, row.principal, row.checkpoint)
+    return yield* allowed(tx, app, actor, row.checkpoint)
   })
 
   if (operation._tag === "Claim") {

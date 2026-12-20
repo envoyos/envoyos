@@ -10,7 +10,7 @@ import { vault } from "@envoyos/identity/Schema"
 import { executions } from "@envoyos/integrations/Schema"
 import { type definition, type grant, status } from "@envoyos/protocol/Agents"
 import { environment } from "@envoyos/protocol/Integrations"
-import type { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
+import type { AgentId, AgentRunId, OwnerId } from "@envoyos/sdk/Identifiers"
 import {
   type AnyPgColumn,
   boolean,
@@ -52,7 +52,7 @@ export const stepKinds = ["model", "tool", "approval", "retry", "failure"] as co
  */
 export const controls = agents.table("controls", {
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().primaryKey(),
+  owner: uuid().primaryKey().$type<OwnerId>(),
   pausedApps: text("paused_apps").array().notNull().default([]),
   paused: boolean().notNull().default(false),
   epoch: integer().notNull().default(1)
@@ -68,7 +68,7 @@ export const controls = agents.table("controls", {
 export const definitions = agents.table("definitions", {
   id: uuid().notNull().$type<AgentId>(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
   revision: integer().notNull(),
@@ -115,7 +115,7 @@ export const runs = agents.table("runs", {
   originatingSpan: text("originating_span"),
   id: uuid().primaryKey().$type<AgentRunId>(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull(),
+  owner: uuid().notNull().$type<OwnerId>(),
   environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
   agent: uuid().notNull().$type<AgentId>(),

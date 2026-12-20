@@ -9,6 +9,7 @@ import { configure, recover } from "@envoyos/events/Replay"
 import { pruneEvents } from "@envoyos/events/Retention"
 import { deliveries, outbox, subscribers } from "@envoyos/events/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { documents } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { submit } from "@envoyos/workflows/Runs"
@@ -22,7 +23,7 @@ import { consumers } from "../../src/modules/events/Dispatch.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const app = "alpha"
-const actor = randomUUID()
+const actor = OwnerId.make(randomUUID())
 const registered = consumers([app], { publish: () => Effect.void })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {

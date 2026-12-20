@@ -39,7 +39,7 @@ import * as AI from "@envoyos/protocol/AI"
 import { HostAlert } from "@envoyos/protocol/DiagnosticsHost"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Missing } from "@envoyos/sdk/Errors"
-import { AgentRunId, BindingId, DeviceId, RunId } from "@envoyos/sdk/Identifiers"
+import { AgentRunId, BindingId, DeviceId, type OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { pendingRemoval } from "@envoyos/search/External"
 import { retireStorage } from "@envoyos/storage/Objects"
 import * as Approvals from "@envoyos/workflows/Approvals"
@@ -91,7 +91,7 @@ const print = <A, E>(work: Effect.Effect<A, E, Database | Credentials>, format?:
   )
 
 const asOwner = <A, E>(
-  work: (actor: string, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database | Credentials>,
+  work: (actor: OwnerId, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database | Credentials>,
   format?: (value: A) => string
 ) =>
   print(
@@ -371,7 +371,7 @@ Command.make("operator").pipe(
       }
       if (Schema.is(HostAlert)(request)) {
         return yield* withCall((call) => Effect.gen(function*() {
-          if (!call.actor) return yield* new Missing()
+          if (call.actor?.kind !== "owner") return yield* new Missing()
           return yield* Inbox.send(call.tx, call.actor.id, {
             app: "system",
             platform: true,

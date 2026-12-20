@@ -11,6 +11,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { destinationRegistration } from "@envoyos/protocol/Notifications"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, RateLimited } from "@envoyos/sdk/Errors"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomInt, randomUUID } from "node:crypto"
@@ -35,7 +36,7 @@ export const code = () => String(randomInt(100000000)).padStart(8, "0")
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Notifications.channels")(function*(owner: string) {
+export const list = Effect.fn("Notifications.channels")(function*(owner: OwnerId) {
   const db = yield* Database
 
   return yield* db.select({

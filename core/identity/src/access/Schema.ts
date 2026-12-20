@@ -6,7 +6,7 @@
  */
 import { epochMillis, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
-import type { DeviceId } from "@envoyos/sdk/Identifiers"
+import type { DeviceId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -48,7 +48,7 @@ export const devices = core.table("devices", {
   nextPoll: epochMillis("next_poll").notNull(),
   pairUntil: epochMillis("pair_until").notNull(),
   // Set on approval. The singleton owner row is never deleted, so no foreign key.
-  owner: text(),
+  owner: text().$type<OwnerId>(),
   tokenDigest: text("token_digest").unique(),
   expires: epochMillis(),
   lastUse: epochMillis("last_use"),
@@ -77,7 +77,7 @@ export const guests = core.table("guests", {
 export const invitations = core.table("invitations", {
   id: uuid().primaryKey(),
   // The singleton owner row is never deleted, so no foreign key.
-  owner: text().notNull(),
+  owner: text().notNull().$type<OwnerId>(),
   label: text().notNull(),
   app: text().notNull(),
   role: text({ enum: invitationRoles }).notNull(),
@@ -105,7 +105,7 @@ export const invitations = core.table("invitations", {
 export const workspaceGrants = core.table("workspace_grants", {
   id: uuid().primaryKey().references(() => invitations.id),
   // The inviting owner. The singleton owner row is never deleted, so no foreign key.
-  issuer: text().notNull(),
+  issuer: text().notNull().$type<OwnerId>(),
   guest: text().notNull().references(() => guests.id),
   // Foreign key in hand-written SQL: @envoyos/applications depends on this package, so this schema cannot import
   // `installations`. Purging an installation cascades to its grants.

@@ -841,6 +841,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -1633,6 +1636,9 @@ importers:
       '@envoyos/runtime':
         specifier: workspace:*
         version: link:../packages/runtime
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../packages/sdk
       '@envoyos/storage':
         specifier: workspace:*
         version: link:../core/storage

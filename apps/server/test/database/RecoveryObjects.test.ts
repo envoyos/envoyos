@@ -9,7 +9,7 @@ import { checkpoint, inventory } from "@envoyos/recovery/objects/Checkpoint"
 import { describeProducts, listProducts } from "@envoyos/recovery/objects/Products"
 import { transfer } from "@envoyos/recovery/objects/Transfer"
 import { points } from "@envoyos/recovery/Schema"
-import type { ObjectId } from "@envoyos/sdk/Identifiers"
+import { type ObjectId, OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
 import { mutate } from "@envoyos/storage/Objects"
@@ -107,7 +107,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
           const db = yield* Database
           const provider = yield* StorageProvider
           const client = yield* HttpClient.HttpClient
-          const owner = randomUUID()
+          const owner = OwnerId.make(randomUUID())
           const access: Access = { app: "alpha", owner, principal: owner, check: () => Effect.void }
           const rule = { channels: [], timezone: "UTC", urgentBypass: false }
 

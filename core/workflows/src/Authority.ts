@@ -6,14 +6,15 @@
  */
 import type { Transaction } from "@envoyos/database/Database"
 import { guests, invitations } from "@envoyos/identity/access/Schema"
-import { owner } from "@envoyos/identity/passkeys/Schema"
+import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { vault } from "@envoyos/identity/Schema"
 import { resolve } from "@envoyos/integrations/Bindings"
 import { bindings, grants } from "@envoyos/integrations/Schema"
+import type { Principal } from "@envoyos/protocol/Identity"
 import { type BindingId, ObjectId } from "@envoyos/sdk/Identifiers"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { lookup } from "@envoyos/storage/Objects"
-import { and, desc, eq, gt, isNull } from "drizzle-orm"
+import { and, desc, eq, gt } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { invalid, JobError } from "./Jobs.ts"
@@ -59,15 +60,19 @@ export const guestGrant = Effect.fnUntraced(function*(tx: Transaction, app: stri
  * @since 0.0.1
  */
 export const bindingRevision = Effect.fnUntraced(
-  function*(tx: Transaction, app: string, principal: string, id: BindingId) {
+  function*(tx: Transaction, app: string, principal: Principal, id: BindingId) {
+    // Bindings and credentials belong to the owner, so any other principal is denied.
+    const submitter = yield* ownerOf(tx, principal)
+    if (!submitter) return yield* new JobError({ reason: "Denied" })
+
     const [slot] = yield* tx.select({ revision: bindings.revision, operation: grants.operation }).from(bindings)
-      .leftJoin(grants, and(eq(grants.binding, bindings.id), eq(grants.active, true), eq(grants.principal, principal)))
+      .leftJoin(grants, and(eq(grants.binding, bindings.id), eq(grants.active, true), eq(grants.principal, submitter)))
       .where(eq(bindings.id, id)).limit(1)
 
     if (slot) {
       if (!slot.operation) return yield* new JobError({ reason: "Denied" })
 
-      const actor = { owner: principal, apps: [app], fresh: false, trace: "workflow" }
+      const actor = { owner: submitter, apps: [app], fresh: false, trace: "workflow" }
 
       yield* resolve(tx, actor, app, id, slot.revision, slot.operation).pipe(
         Effect.catchTag("IntegrationError", () => Effect.fail(new JobError({ reason: "Denied" })))
@@ -80,7 +85,7 @@ export const bindingRevision = Effect.fnUntraced(
       .innerJoin(revisions, and(eq(revisions.owner, overrides.owner), eq(revisions.key, overrides.key)))
       .where(
         and(
-          eq(overrides.owner, principal),
+          eq(overrides.owner, submitter),
           eq(overrides.key, "integration.credential"),
           eq(overrides.scope, "application"),
           eq(overrides.target, app)
@@ -92,7 +97,7 @@ export const bindingRevision = Effect.fnUntraced(
     const [credential] = yield* tx.select({ id: vault.id }).from(vault).where(
       and(
         eq(vault.id, id),
-        eq(vault.owner, principal),
+        eq(vault.owner, submitter),
         eq(vault.service, app),
         eq(vault.purpose, "integration"),
         eq(vault.suspended, false)
@@ -130,15 +135,13 @@ export const authorize = Effect.fnUntraced(function*(tx: Transaction, run: Scope
     return
   }
 
-  const [actor] = yield* tx.select({ id: owner.id }).from(owner)
-    .where(and(eq(owner.id, run.principal), isNull(owner.bootstrap))).for("share")
-
+  const actor = yield* ownerOf(tx, run.principal)
   if (!actor) return yield* new JobError({ reason: "Denied" })
 
   const selected = run.binding ?? run.credential
   // A deleted binding or credential clears its column, but the pinned revision still records that the run needs it.
   if (!selected && run.bindingRevision !== null) return yield* new JobError({ reason: "Denied" })
-  if (selected && (yield* bindingRevision(tx, run.app, run.principal, selected)).revision !== run.bindingRevision) {
+  if (selected && (yield* bindingRevision(tx, run.app, actor, selected)).revision !== run.bindingRevision) {
     return yield* new JobError({ reason: "Denied" })
   }
 
@@ -146,7 +149,7 @@ export const authorize = Effect.fnUntraced(function*(tx: Transaction, run: Scope
     if (!Schema.is(ObjectId)(run.target)) return yield* invalid
 
     const now = yield* Clock.currentTimeMillis
-    const file = yield* lookup(tx, { owner: run.principal, app: run.app }, run.target, now)
+    const file = yield* lookup(tx, { owner: actor, app: run.app }, run.target, now)
 
     if (!file) return yield* new JobError({ reason: "Missing" })
     if (!file.mediaType.startsWith("image/")) return yield* invalid

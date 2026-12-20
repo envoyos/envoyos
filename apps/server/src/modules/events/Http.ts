@@ -5,13 +5,14 @@
  * @since 0.0.1
  */
 import { events } from "@envoyos/api/Events"
-import { CurrentActor } from "@envoyos/api/Security"
 import { catalogue } from "@envoyos/events/Events"
 import * as History from "@envoyos/events/History"
 import { configure, recover } from "@envoyos/events/Replay"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
+import { currentOwner } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { change, overview } from "./Rules.ts"
 
@@ -23,8 +24,8 @@ import { change, overview } from "./Rules.ts"
  * @since 0.0.1
  */
 export const eventRoutes = () => {
-  const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
-    Effect.flatMap(CurrentActor, (actor) => work(actor.id)).pipe(Failure.declare(Failure.job))
+  const owner = <A, E, R>(work: (id: OwnerId) => Effect.Effect<A, E, R>) =>
+    Effect.flatMap(currentOwner, (actor) => work(actor.id)).pipe(Failure.declare(Failure.job))
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(events), "events", (h) =>
     h.handleAll({

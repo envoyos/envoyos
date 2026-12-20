@@ -9,7 +9,7 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, sessions, vault } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { bindings, connections, grants } from "@envoyos/integrations/Schema"
-import { BindingId, RunId } from "@envoyos/sdk/Identifiers"
+import { BindingId, OwnerId, PrincipalId, RunId } from "@envoyos/sdk/Identifiers"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { charge } from "@envoyos/storage/uploads/Native"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -34,7 +34,7 @@ import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseWorker } from "./InstalledJobs.ts"
 
-const account = randomUUID()
+const account = OwnerId.make(randomUUID())
 const apps = ["alpha"]
 const enrollment = Effect.gen(function*() {
   const db = yield* Database
@@ -239,7 +239,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
       const db = yield* enrollment
-      const guest = randomUUID()
+      const guest = PrincipalId.make(randomUUID())
       const grant = randomUUID()
       const bindingId = BindingId.make(randomUUID())
       const expires = (yield* Clock.currentTimeMillis) + 50000

@@ -118,6 +118,23 @@ export const PrincipalId = Uuid.pipe(Schema.brand("PrincipalId"))
 export type PrincipalId = typeof PrincipalId.Type
 
 /**
+ * The installation's single owner. An owner is also a principal, so an `OwnerId` is a `PrincipalId`, but not the
+ * other way round.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const OwnerId = PrincipalId.pipe(Schema.brand("OwnerId"))
+
+/**
+ * A decoded `OwnerId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type OwnerId = typeof OwnerId.Type
+
+/**
  * One durable job run. It stays fixed across retries.
  * @stability unstable
  * @category schemas

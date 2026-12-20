@@ -2,6 +2,7 @@ import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { download } from "@envoyos/storage/Downloads"
 import { moveBatch, placementStatus, releaseStorage, requestPlacement } from "@envoyos/storage/maintenance/Placement"
 import { moves } from "@envoyos/storage/maintenance/Schema"
@@ -33,7 +34,12 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         const api = HttpRouter.toWebHandler(localTransfers, { disableLogger: true })
         const context = yield* Effect.context<StorageProvider>()
         yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
-        const actor = { app: "alpha", owner: randomUUID(), principal: randomUUID(), check: () => Effect.void }
+        const actor = {
+          app: "alpha",
+          owner: OwnerId.make(randomUUID()),
+          principal: randomUUID(),
+          check: () => Effect.void
+        }
         const body = Buffer.alloc(5 * 1024 ** 2 + 4, 61)
         const upload = yield* start(actor, {
           name: "photo.bin",

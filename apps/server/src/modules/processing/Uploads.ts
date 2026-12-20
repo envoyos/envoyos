@@ -6,6 +6,7 @@
  */
 import { NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { processingLimit } from "@envoyos/storage/Contract"
 import { UploadScanner } from "@envoyos/storage/provider/ProductObjects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -33,7 +34,7 @@ const optional = <A, R>(effect: Effect.Effect<A, ProcessingError, R>) =>
  * @since 0.0.1
  */
 export const prepareUpload = Effect.fn("Processing.upload")(
-  function*(row: Upload, key: string, scanned?: Uint8Array) {
+  function*(row: Upload & { readonly owner: OwnerId }, key: string, scanned?: Uint8Array) {
     const ownerFile = !row.sourceId && !row.dropId && row.principal === row.owner
     const image = /^image\/(png|jpeg|gif|webp|avif|tiff)$/i.test(row.mediaType)
     const pdf = row.mediaType.toLowerCase() === "application/pdf"

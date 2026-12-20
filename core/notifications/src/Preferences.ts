@@ -6,6 +6,7 @@
  */
 import type { Transaction } from "@envoyos/database/Database"
 import type { ChannelKind, Notification, preference, Rule } from "@envoyos/protocol/Notifications"
+import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, inArray } from "drizzle-orm"
 import { DateTime, Effect } from "effect"
 
@@ -19,7 +20,7 @@ import { preferences } from "./Schema.ts"
  * @since 0.0.1
  */
 export const save = Effect.fn("Notifications.savePreferences")(
-  function*(tx: Transaction, owner: string, input: typeof preference.Type) {
+  function*(tx: Transaction, owner: OwnerId, input: typeof preference.Type) {
     const { app, category, rule } = input
 
     if (rule === null) {
@@ -44,7 +45,7 @@ export const save = Effect.fn("Notifications.savePreferences")(
  * @category operations
  * @since 0.0.1
  */
-export const resolve = Effect.fnUntraced(function*(tx: Transaction, owner: string, { app, category }: Notification) {
+export const resolve = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId, { app, category }: Notification) {
   const rows = yield* tx.select().from(preferences).where(
     and(
       eq(preferences.owner, owner),

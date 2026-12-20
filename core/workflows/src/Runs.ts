@@ -7,6 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
+import type { Principal } from "@envoyos/protocol/Identity"
 import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, asc, count, desc, eq, notInArray, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -29,7 +30,7 @@ export interface Submission {
   readonly app: string
   readonly job: string
   readonly input: unknown
-  readonly owner: string
+  readonly owner: Principal
   readonly key: string
   readonly guest?: boolean
   readonly priority?: number
@@ -137,7 +138,7 @@ export const submitScheduled = Effect.fnUntraced(function*(tx: Transaction, requ
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fnUntraced(function*(app?: string, principal?: string) {
+export const list = Effect.fnUntraced(function*(app?: string, principal?: Principal) {
   const db = yield* Database
   return yield* db.select().from(runs).where(
     and(app ? eq(runs.app, app) : undefined, principal ? eq(runs.principal, principal) : undefined)
@@ -151,7 +152,7 @@ export const list = Effect.fnUntraced(function*(app?: string, principal?: string
  * @category operations
  * @since 0.0.1
  */
-export const get = Effect.fnUntraced(function*(id: RunId, app?: string, principal?: string) {
+export const get = Effect.fnUntraced(function*(id: RunId, app?: string, principal?: Principal) {
   const db = yield* Database
   const [row] = yield* db.select().from(runs).where(
     and(eq(runs.id, id), app ? eq(runs.app, app) : undefined, principal ? eq(runs.principal, principal) : undefined)

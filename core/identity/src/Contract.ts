@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
+import type * as Identity from "@envoyos/protocol/Identity"
 import { Effect } from "effect"
 
 import { events } from "./Schema.ts"
@@ -16,7 +17,7 @@ import { events } from "./Schema.ts"
  * @category models
  * @since 0.0.1
  */
-export type Actor = { readonly id: string; readonly kind: "owner" | "guest"; readonly fresh: boolean }
+export type Actor = Identity.Actor
 
 /**
  * Transaction, caller and request context shared by authorization and audit writes.

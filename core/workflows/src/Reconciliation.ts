@@ -5,7 +5,7 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { owner as owners } from "@envoyos/identity/passkeys/Schema"
+import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, type RunId } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -86,7 +86,7 @@ export const resolveJournal = Effect.fn("Journal.resolve")(function*(
       return yield* conflict
     }
 
-    const [actor] = yield* tx.select({ id: owners.id }).from(owners).where(eq(owners.id, owner)).for("share")
+    const actor = yield* ownerOf(tx, owner)
     if (!actor) return yield* new JobError({ reason: "Denied" })
 
     const match = and(eq(steps.run, id), eq(steps.state, "uncertain"))

@@ -733,6 +733,19 @@ it.effect("binds application authority and the image to the publisher before ins
       expectFailure("Application release rejected: Invalid")
     )
 
+    const withJob = (name: string) => ({
+      ...manifest,
+      profile: "background",
+      surfaces: ["web", "api", "worker"],
+      capabilities: { ...manifest.capabilities, required: ["entries.read", "jobs.run"] },
+      jobs: [{ name, version: 1, input: {}, output: {}, timeout: 1000, attempts: 1, concurrency: 1 }]
+    } as const)
+
+    yield* signRelease(withJob("journal.export"), image, 1, 2, key)
+    yield* signRelease(withJob("report.generate"), image, 1, 2, key).pipe(
+      expectFailure("Invalid application manifest, image digest or schema range.")
+    )
+
     const origin = "https://media.example.org"
     const declared = yield* signRelease({ ...manifest, outbound: [origin] }, image, 1, 2, key)
     assert.deepStrictEqual((yield* verify(declared.signed)).release.manifest.outbound, [origin])

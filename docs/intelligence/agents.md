@@ -88,7 +88,7 @@ For automatic runs, include `automaticTask` and a `schedule` or `event`. Schedul
 
 Each matching publication queues a reference for the active policy revision. The scheduler submits the run and removes the reference in one transaction. Events can commit out of order. Paused agents keep pending references until the source events are pruned. Editing or revoking the policy stops the old revision from starting new runs.
 
-If a tool binding expires, changes or is revoked, the next trigger records one failed run in **Agent runs** and pauses automatic work for that revision. Check its reason, review the tool grants and save a new revision to resume. The new revision does not inherit pending events. Resubmit any missed work manually. Temporary connection failures leave the trigger pending for retry.
+If a tool binding expires, changes or is revoked, the next trigger records one failed run in **Agent runs** and pauses automatic work for that revision. Check its reason, review the tool grants and save a new revision to resume. The new revision does not inherit pending events. Resubmit any missed work manually. Temporary connection failures leave the event pending and retry it with backoff, from 30 seconds up to one hour. A failing event does not hold back later ones. After five failed attempts the event is dropped and the revision pauses with a failed run, as above.
 
 ## Installed applications
 

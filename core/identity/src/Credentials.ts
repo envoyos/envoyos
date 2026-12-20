@@ -86,7 +86,9 @@ const associated = (record: Metadata) =>
  * @category errors
  * @since 0.0.1
  */
-export class VaultError extends Schema.TaggedError<VaultError>()("VaultError", {}) {}
+export class VaultError extends Schema.TaggedError<VaultError>()("VaultError", {
+  cause: Schema.optional(Schema.Defect())
+}) {}
 
 const provider = Config.Literals(["database", "vault", "kms"], "SECRETS_PROVIDER").pipe(
   Config.withDefault("database")
@@ -111,7 +113,7 @@ const fileSource = Effect.gen(function*() {
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
       Effect.timeout("5 seconds"),
-      Effect.mapError(() => new VaultError())
+      Effect.mapError((cause) => new VaultError({ cause }))
     )
     return Redacted.make(response.data.data.ring)
   }
@@ -128,7 +130,7 @@ const fileSource = Effect.gen(function*() {
           })
         ),
       (client) => Effect.sync(() => client.destroy())
-    ).pipe(Effect.timeout("10 seconds"), Effect.mapError(() => new VaultError()))
+    ).pipe(Effect.timeout("10 seconds"), Effect.mapError((cause) => new VaultError({ cause })))
     if (!result.Plaintext) return yield* new VaultError()
     return Redacted.make(Buffer.from(result.Plaintext).toString("utf8"))
   }
@@ -167,6 +169,7 @@ export const derivedKey = Effect.fnUntraced(function*(info: string) {
   const source = yield* optionalSource
   if (Option.isNone(source)) return Option.none<Redacted.Redacted<Buffer>>()
 
+  // A decode issue can quote the key ring, so it never becomes the cause.
   const ring = yield* Schema.decodeUnknownEffect(keys)(Redacted.value(source.value)).pipe(
     Effect.mapError(() => new VaultError())
   )
@@ -178,6 +181,7 @@ export const derivedKey = Effect.fnUntraced(function*(info: string) {
 })
 
 const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
+  // A decode issue can quote the key ring, so it never becomes the cause.
   const ring = yield* Schema.decodeUnknownEffect(keys)(Redacted.value(source)).pipe(
     Effect.mapError(() => new VaultError())
   )
@@ -202,7 +206,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
         return Buffer.concat([nonce, cipher.update(Redacted.value(value), "utf8"), cipher.final(), cipher.getAuthTag()])
           .toString("base64")
       },
-      catch: () => new VaultError()
+      catch: (cause) => new VaultError({ cause })
     })
   })
   const open = Effect.fnUntraced(function*(record: typeof vault.$inferSelect) {
@@ -219,7 +223,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
 
         return Redacted.make(Buffer.concat([cipher.update(buf.subarray(12, -16)), cipher.final()]).toString("utf8"))
       },
-      catch: () => new VaultError()
+      catch: (cause) => new VaultError({ cause })
     })
   })
 

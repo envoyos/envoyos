@@ -18,6 +18,13 @@ import { waterfall } from "./tracing/Waterfall.ts"
 
 const enabledUrl = Schema.String.check(Schema.isPattern(/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/))
 
+const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== "object" || value === null) return false
+
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
 const severity = { Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21, All: 1, None: 0 }
 
 const polls = [
@@ -65,6 +72,7 @@ const messages = new Map<string, string>([
   ["Workload outcome write failed", "Workloads.outcome"],
   ["Event dispatch failed", "Events.dispatch"],
   ["Event delivery failed", "Events.deliver"],
+  ["Notification delivery failed", "Notifications.deliver"],
   ["Schedule submission failed", "Schedules.submit"],
   ["Scheduler pass failed. Retrying on the next pass.", "Workflows.tick"],
   ["Scheduler notifications unavailable. Polling until reconnect.", "Scheduler.notifications"],
@@ -176,15 +184,20 @@ export const telemetry = (config: { revision: string; role: string }) =>
       const priority = severity[logLevel]
       if (priority < levels.stdout && priority < levels.output) return
 
-      const first: unknown = Array.isArray(message) ? message[0] : message
+      const [first, ...rest]: ReadonlyArray<unknown> = Array.isArray(message) ? message : [message]
       const operation = typeof first === "string" ? messages.get(first) : undefined
       const text = operation ? first : "runtime"
 
-      const metadata = fields(Object.entries(fiber.getRef(References.CurrentLogAnnotations)))
+      // Extra arguments reach the log only as plain records, and only through the field allowlist.
+      const records = rest.filter(isPlainRecord)
+      const metadata = fields([
+        ...Object.entries(fiber.getRef(References.CurrentLogAnnotations)),
+        ...records.flatMap((record) => Object.entries(record))
+      ])
       metadata.operation ??= operation ?? "runtime"
       metadata.service = config.role
 
-      if (!operation) {
+      if (!operation || records.length < rest.length) {
         Metric.counter("platform_telemetry_redacted_messages_total", { incremental: true }).updateUnsafe(1, context)
       }
 

@@ -7,7 +7,7 @@
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns"
 import type { destination } from "@envoyos/protocol/Notifications"
 import { sendMessage } from "@envoyos/telegram/Delivery"
-import { Config, Effect, Redacted } from "effect"
+import { type Cause, Config, Effect, Redacted } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { createTransport } from "nodemailer"
 import { generateRequestDetails } from "web-push"
@@ -118,6 +118,8 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
   }
 })
 
+const logFailure = (cause: Cause.Cause<unknown>) => Effect.logWarning("Notification delivery failed", cause)
+
 /**
  * Requests never follow redirects. A timeout or server error may follow a committed remote send.
  *
@@ -127,14 +129,18 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
  */
 export const deliver = Effect.fn("Notifications.deliver")(
   function*(target: typeof destination.Type, message: Message, key: string) {
-    const request = yield* prepare(target, message, key).pipe(Effect.option)
+    const request = yield* prepare(target, message, key).pipe(Effect.tapCause(logFailure), Effect.option)
 
     if (request._tag === "None" || request.value === undefined) {
       return { outcome: "failed", status: null } satisfies Result
     }
 
     if (Effect.isEffect(request.value)) {
-      const sent = yield* request.value.pipe(Effect.timeout("10 seconds"), Effect.isSuccess)
+      const sent = yield* request.value.pipe(
+        Effect.timeout("10 seconds"),
+        Effect.tapCause(logFailure),
+        Effect.isSuccess
+      )
       return { outcome: sent ? "accepted" : "unknown", status: null } satisfies Result
     }
     const response = yield* HttpClient.execute(request.value).pipe(
@@ -142,6 +148,7 @@ export const deliver = Effect.fn("Notifications.deliver")(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
       Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
       Effect.timeout("5 seconds"),
+      Effect.tapCause(logFailure),
       Effect.option
     )
 

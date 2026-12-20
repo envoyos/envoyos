@@ -12,7 +12,7 @@ import { vault } from "@envoyos/identity/Schema"
 import { destination } from "@envoyos/protocol/Notifications"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm"
-import { Clock, Config, Effect, Redacted, Schema } from "effect"
+import { Cause, Clock, Config, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { expireInvites } from "./Invitations.ts"
@@ -316,7 +316,7 @@ export const dispatch = Effect.fn("Notifications.tick")(function*(concurrency: n
 
   yield* Effect.forEach(destinations, ({ id }) =>
     sendBatch(id).pipe(
-      Effect.catch(() => Effect.logWarning("Notification channel unavailable"))
+      Effect.catch((error) => Effect.logWarning("Notification channel unavailable", Cause.fail(error)))
     ), { concurrency, discard: true })
 
   return destinations.length > 0

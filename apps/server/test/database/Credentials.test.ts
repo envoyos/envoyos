@@ -71,7 +71,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
         const rows = yield* db.select().from(vault)
         assert.notInclude(JSON.stringify([rows, yield* db.select().from(events)]), marker)
         yield* db.update(vault).set({ ciphertext: rows[0].ciphertext }).where(eq(vault.id, rows[1].id))
-        assert.strictEqual((yield* Effect.flip(read.pipe(Effect.provide(ring("b", { b })))))._tag, "VaultError")
+        const moved = yield* Effect.flip(read.pipe(Effect.provide(ring("b", { b }))))
+        assert.strictEqual(moved._tag, "VaultError")
+        assert.instanceOf(moved._tag === "VaultError" ? moved.cause : undefined, Error)
       }).pipe(Effect.provide(runtime))
     }))
 

@@ -15,7 +15,8 @@ import {
   integer,
   pgSchema,
   primaryKey,
-  text
+  text,
+  uuid
 } from "drizzle-orm/pg-core"
 
 /**
@@ -98,6 +99,21 @@ export const state = searchSchema.table("state", {
   id: integer().primaryKey(),
   active: text().notNull(),
   generation: bigint({ mode: "number" }).notNull()
+})
+
+/**
+ * The one row that serializes external index publishers. A publisher holds it until `until`, in Unix milliseconds,
+ * while it sends a batch with no transaction open. It releases the row when the batch settles, and an expired row
+ * passes to the next publisher.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const deliveryLease = searchSchema.table("delivery_lease", {
+  id: integer().primaryKey(),
+  holder: uuid().notNull(),
+  until: epochMillis().notNull()
 })
 
 /**

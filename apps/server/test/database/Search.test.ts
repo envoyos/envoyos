@@ -12,7 +12,7 @@ import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import { documents } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq, sql } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Layer } from "effect"
+import { Clock, ConfigProvider, Deferred, Effect, Fiber, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { randomUUID } from "node:crypto"
@@ -43,23 +43,35 @@ const file = (id: string, title: string, owner = "owner"): RecordInput => ({
 
 type Delivered = { id: string; scope: string; title: string; body: string }
 
-// Accepts Meilisearch document and deletion batches and reports every task as finished.
+// Accepts Meilisearch document and deletion batches and reports every task as finished. Setting `hold.next` keeps
+// the next batch waiting: the server calls `hold.arrived` and answers when the test calls `hold.release`.
 const meilisearch = Effect.gen(function*() {
   const batches: Array<Array<Delivered>> = []
   const deletions: Array<Array<string>> = []
+  const hold = { next: false, arrived: (): unknown => undefined, release: () => {} }
   const server = createServer((request, response) => {
     const parts: Array<Buffer> = []
 
     request.on("data", (part: Buffer) => parts.push(part))
     request.on("end", () => {
+      const held = request.method === "POST" && hold.next
+
       if (request.method === "POST") {
         const body = JSON.parse(Buffer.concat(parts).toString())
         if (request.url?.endsWith("/documents/delete-batch")) deletions.push(body)
         else batches.push(body)
       }
 
-      response.writeHead(200, { "content-type": "application/json" })
-      response.end(JSON.stringify(request.method === "POST" ? { taskUid: 1 } : { status: "succeeded" }))
+      const respond = () => {
+        response.writeHead(200, { "content-type": "application/json" })
+        response.end(JSON.stringify(request.method === "POST" ? { taskUid: 1 } : { status: "succeeded" }))
+      }
+
+      if (!held) return respond()
+
+      hold.next = false
+      hold.release = respond
+      hold.arrived()
     })
   })
 
@@ -81,7 +93,7 @@ const meilisearch = Effect.gen(function*() {
     SEARCH_KEY: "test",
     SEARCH_INDEX: "documents"
   }))
-  return { batches, deletions, settings }
+  return { batches, deletions, hold, settings }
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
@@ -262,7 +274,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
   it.effect("replaces an externally delivered document when its app loses search grants", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const { batches, deletions, settings } = yield* meilisearch
+      const { batches, deletions, hold, settings } = yield* meilisearch
       yield* Effect.gen(function*() {
         const db = yield* Database
         const app = randomUUID()
@@ -281,7 +293,24 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
           sql`insert into search.documents (app, kind, id, owner, revision, title, body, digest, deleted, indexed_at)
           values (${app}, 'note', 'n1', 'owner', 1, 'Secret title', 'Secret body', 'x', false, 1)`
         )
-        yield* deliver
+
+        // No transaction stays open while the index answers.
+        const arrived = yield* Deferred.make<void>()
+
+        hold.arrived = () => Deferred.doneUnsafe(arrived, Effect.void)
+        hold.next = true
+        const first = yield* Effect.forkChild(deliver)
+
+        yield* Deferred.await(arrived)
+
+        const { rows: [{ open }] } = yield* db.execute<{ open: number }>(sql`select count(*)::int as open
+          from pg_stat_activity where datname = current_database() and state like 'idle in transaction%'`)
+
+        assert.strictEqual(open, 0)
+
+        hold.release()
+        yield* Fiber.join(first)
+
         const pending = db.transaction((tx) => pendingRemoval(tx, app)).pipe(Effect.provide(settings))
         const delivered = batches.flat().find((item) => item.title === "Secret title")
         assert.isDefined(delivered)

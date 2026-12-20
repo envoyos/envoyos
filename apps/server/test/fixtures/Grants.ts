@@ -102,6 +102,7 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "recovery.checks": ["SELECT"],
   "recovery.isolation": ["SELECT"],
   "recovery.points": ["SELECT"],
+  "search.delivery_lease": ["SELECT", "INSERT", "UPDATE"],
   "search.documents": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "search.embeddings": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "search.rebuilds": ["SELECT", "INSERT", "UPDATE"],

@@ -6,12 +6,13 @@
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
-import { and, eq, isNull, or, sql } from "drizzle-orm"
-import { Config, Effect, Redacted, Schema } from "effect"
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm"
+import { Clock, Config, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
+import { randomUUID } from "node:crypto"
 
 import { digest, type Provider, RecordInput, SearchError, type Viewer } from "./Providers.ts"
-import { documents } from "./Schema.ts"
+import { deliveryLease, documents } from "./Schema.ts"
 
 const failure = () => new SearchError({ reason: "Incomplete" })
 const settings = Effect.gen(function*() {
@@ -137,6 +138,9 @@ const settle = Effect.fnUntraced(function*(
   }
 })
 
+// Covers the 25 seconds a batch may take to send, with room for both transactions.
+const leaseMs = 60000
+
 // A 202 response only means the batch was queued. Failed tasks must remain eligible for retry.
 const deliver = Effect.fnUntraced(
   function*(replay: boolean, batchSize: number) {
@@ -145,17 +149,27 @@ const deliver = Effect.fnUntraced(
     const { base, url, meili, execute } = backend
     const db = yield* Database
     const target = digest([url])
+    const holder = randomUUID()
     const hidden = sql<
       boolean
     >`exists(select 1 from ${blockedCapabilities} where ${blockedCapabilities.app} = ${documents.app} and ${blockedCapabilities.capability} = 'search')`
     if (replay) yield* db.update(documents).set({ deliveredTo: null })
     let count = 0
     while (true) {
-      const size = yield* db.transaction((tx) =>
+      // Claim the lease and read a batch, then commit before any remote call.
+      const rows = yield* db.transaction((tx) =>
         Effect.gen(function*() {
-          // Serialize publishers without taking row locks during remote I/O.
-          yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.search.delivery',0))`)
-          const rows = yield* tx.select({
+          const now = yield* Clock.currentTimeMillis
+          const [lease] = yield* tx.insert(deliveryLease).values({ id: 1, holder, until: now + leaseMs })
+            .onConflictDoUpdate({
+              target: deliveryLease.id,
+              set: { holder, until: now + leaseMs },
+              setWhere: sql`${deliveryLease.holder} = ${holder} or ${deliveryLease.until} <= ${now}`
+            })
+            .returning({ id: deliveryLease.id })
+          if (!lease) return undefined
+
+          return yield* tx.select({
             app: documents.app,
             kind: documents.kind,
             id: documents.id,
@@ -173,22 +187,35 @@ const deliver = Effect.fnUntraced(
             documents.kind,
             documents.id
           ).limit(batchSize)
-          if (!rows.length) return 0
+        })
+      )
 
-          // Deleted and hidden documents are removed by ID, so the external index keeps no tombstones.
-          const removed = rows.filter((row) => row.deleted || row.hidden).map((row) =>
-            digest([row.app, row.kind, row.id])
-          )
-          const batch = rows.filter((row) => !row.deleted && !row.hidden).map((row) => ({
-            id: digest([row.app, row.kind, row.id]),
-            record: row.id,
-            revision: row.revision,
-            digest: row.digest,
-            scope: digest([row.owner, row.app, row.kind]),
-            title: row.title,
-            body: row.body
-          }))
+      // Another publisher holds the lease and delivers the same documents.
+      if (!rows) return { submitted: count }
 
+      const lease = and(eq(deliveryLease.id, 1), eq(deliveryLease.holder, holder))
+      const size = yield* Effect.gen(function*() {
+        if (!rows.length) {
+          yield* db.update(deliveryLease).set({ until: 0 }).where(lease)
+
+          return 0
+        }
+
+        // Deleted and hidden documents are removed by ID, so the external index keeps no tombstones.
+        const removed = rows.filter((row) => row.deleted || row.hidden).map((row) =>
+          digest([row.app, row.kind, row.id])
+        )
+        const batch = rows.filter((row) => !row.deleted && !row.hidden).map((row) => ({
+          id: digest([row.app, row.kind, row.id]),
+          record: row.id,
+          revision: row.revision,
+          digest: row.digest,
+          scope: digest([row.owner, row.app, row.kind]),
+          title: row.title,
+          body: row.body
+        }))
+
+        yield* Effect.gen(function*() {
           if (batch.length) {
             const request = meili
               ? HttpClientRequest.post(url + "/documents?primaryKey=id").pipe(HttpClientRequest.bodyJsonUnsafe(batch))
@@ -220,23 +247,40 @@ const deliver = Effect.fnUntraced(
             if (meili) yield* settle(base, execute, response)
             else yield* response.text.pipe(Effect.timeout("5 seconds"))
           }
-          yield* tx.update(documents).set({
-            deliveredTo: sql`case when ${documents.localPath} = 'withdrawn' then ${
-              withdrawnTarget(target)
-            } else ${target} end`
-          }).where(or(...rows.map((row) =>
-            and(
-              eq(documents.app, row.app),
-              eq(documents.kind, row.kind),
-              eq(documents.id, row.id),
-              eq(documents.revision, row.revision),
-              eq(documents.deleted, row.deleted),
-              row.localPath === "withdrawn" ? eq(documents.localPath, "withdrawn") : isNull(documents.localPath),
-              eq(hidden, row.hidden)
-            )
-          )))
-          return rows.length
         }).pipe(Effect.timeout("25 seconds"))
+
+        // Mark only the revisions that were sent, and only while the lease is still ours. A publisher that lost it
+        // leaves the documents to the one that took it over.
+        return yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const now = yield* Clock.currentTimeMillis
+            const [held] = yield* tx.update(deliveryLease).set({ until: 0 }).where(
+              and(lease, gt(deliveryLease.until, now))
+            ).returning({ id: deliveryLease.id })
+            if (!held) return yield* failure()
+
+            yield* tx.update(documents).set({
+              deliveredTo: sql`case when ${documents.localPath} = 'withdrawn' then ${
+                withdrawnTarget(target)
+              } else ${target} end`
+            }).where(or(...rows.map((row) =>
+              and(
+                eq(documents.app, row.app),
+                eq(documents.kind, row.kind),
+                eq(documents.id, row.id),
+                eq(documents.revision, row.revision),
+                eq(documents.deleted, row.deleted),
+                row.localPath === "withdrawn" ? eq(documents.localPath, "withdrawn") : isNull(documents.localPath),
+                eq(hidden, row.hidden)
+              )
+            )))
+
+            return rows.length
+          })
+        )
+      }).pipe(
+        // The batch's own failure is the one to report. An unreleased lease expires on its own.
+        Effect.onError(() => db.update(deliveryLease).set({ until: 0 }).where(lease).pipe(Effect.ignore))
       )
       count += size
       if (!replay || size < batchSize) return { submitted: count }

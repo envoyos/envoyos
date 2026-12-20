@@ -22,7 +22,7 @@ Home and Console expose the workspace name and logo through `/public/owner.json`
 
 Navigate to `/alpha/login` on the API host or `/api/login` on the Beta host. The server registers the callback from the app registry. It verifies a one-use code, S256 challenge and browser state before returning to the app. Each app gets its own host-only cookie. Home holds the seven-day session family in a host-only cookie. Keep all user content and third-party scripts off the Home origin. Use `/system/login` on the API host for owner discovery.
 
-Send credentialed requests to the same API prefix. Read `GET /session` under the prefix and keep the returned `csrf` value in memory. Supply `X-CSRF` on protected writes. The typed fixture client includes cookies. Only registered origins can make credentialed cross-origin requests.
+Send credentialed requests to the same API prefix. Read `GET /session` under the prefix and keep the returned `csrf` value in memory. Supply `X-CSRF` on protected writes. The typed fixture client, `makeClient` from `@envoyos/fixture-contract/Client`, includes cookies. Only registered origins can make credentialed cross-origin requests.
 
 This example uses the Fetch HTTP client provided at the browser entry point.
 

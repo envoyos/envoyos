@@ -116,6 +116,7 @@
         "core/*/src/**",
         "packages/*/src/**",
         "fixtures/apps/**",
+        "fixtures/contract/src/**",
         "scripts/**"
       ],
       "rules": {

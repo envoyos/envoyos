@@ -2,7 +2,7 @@
 
 Browser applications use this package to call the platform API, manage cached queries and respond to live changes. Start with the API origin for the active installation and the current session.
 
-Use `workspaceClient(baseUrl, csrf)` for settings and search, and `EnvoyosApiClient` from [Atoms.ts](src/Atoms.ts) for every other operation. `credentials` and `authenticated(csrf)` attach the browser cookie and the CSRF proof. Use `upload` from [Uploads.ts](src/Uploads.ts) for resumable uploads. Only fixture apps need `makeClient`.
+Use `workspaceClient(baseUrl, csrf)` for settings and search, and `EnvoyosApiClient` from [Atoms.ts](src/Atoms.ts) for every other operation. `credentials` and `authenticated(csrf)` attach the browser cookie and the CSRF proof. Use `upload` from [Uploads.ts](src/Uploads.ts) for resumable uploads. Fixture apps build their client with `makeClient` from [`@envoyos/fixture-contract/Client`](../../fixtures/contract/src/Client.ts).
 
 ## Refresh a run after cancellation
 

@@ -3,7 +3,7 @@ packages:
   - packages/*
   - core/*
   - scripts
-  - fixtures/apps
+  - fixtures/*
 
 # Versions referenced by more than one package.json. A dependency only one package uses is pinned
 # in that package.json instead.

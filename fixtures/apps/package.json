@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@envoyos/client": "workspace:*",
+    "@envoyos/fixture-contract": "workspace:*",
     "@envoyos/react": "workspace:*",
     "@envoyos/react-host": "workspace:*",
     "@envoyos/sdk": "workspace:*",

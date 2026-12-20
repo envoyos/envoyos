@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { fixtureApplications } from "@envoyos/protocol/Application"
+import { fixtureApplications } from "@envoyos/fixture-contract/Applications"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { Config, Effect, Schema } from "effect"
 import { isIPv4 } from "node:net"

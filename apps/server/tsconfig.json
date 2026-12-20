@@ -77,6 +77,9 @@
     },
     {
       "path": "../../packages/sdk"
+    },
+    {
+      "path": "../../fixtures/contract"
     }
   ],
   "compilerOptions": {

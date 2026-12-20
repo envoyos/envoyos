@@ -116,7 +116,7 @@ const scan = Effect.gen(function*() {
   const packages = new Map<string, string>()
   const manifests = yield* fs.glob([
     "{apps,core,packages}/*/package.json",
-    "{scripts,fixtures/apps}/package.json"
+    "{scripts,fixtures/*}/package.json"
   ])
   for (const file of manifests) {
     const manifest = yield* decodeManifest(yield* fs.readFileString(file)).pipe(
@@ -125,7 +125,7 @@ const scan = Effect.gen(function*() {
     if (manifest.name) packages.set(manifest.name, path.dirname(file))
   }
   const files = yield* fs.glob([
-    "{apps,core,packages,scripts,fixtures/apps}/**/*.{ts,tsx}",
+    "{apps,core,packages,scripts,fixtures}/**/*.{ts,tsx}",
     "!**/{dist,coverage,research,node_modules,.output}/**"
   ])
   const sources = yield* Effect.forEach(

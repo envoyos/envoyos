@@ -77,14 +77,3 @@ export const Application = Schema.Struct({
  * @since 0.0.1
  */
 export type Application = typeof Application.Type
-
-/**
- * Test products shared by the local edge, server and release rehearsal.
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export const fixtureApplications = (domain: string): ReadonlyArray<Application> => [
-  { id: "alpha", name: "Alpha", host: "alpha." + domain, proxy: false, commands: [] },
-  { id: "beta", name: "Beta", host: "beta." + domain, proxy: true, commands: [] }
-]

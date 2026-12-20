@@ -6,6 +6,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/sdk/package.json packages/sdk/
 COPY packages/api/package.json packages/api/
 COPY packages/protocol/package.json packages/protocol/
+COPY fixtures/contract/package.json fixtures/contract/
 COPY core/database/package.json core/database/
 COPY core/identity/package.json core/identity/
 COPY core/sharing/package.json core/sharing/
@@ -38,6 +39,7 @@ COPY tsconfig.base.json ./
 COPY packages/sdk packages/sdk
 COPY packages/api packages/api
 COPY packages/protocol packages/protocol
+COPY fixtures/contract fixtures/contract
 COPY core/database core/database
 COPY core/identity core/identity
 COPY core/sharing core/sharing
@@ -92,6 +94,7 @@ COPY --from=build /workspace/packages/sdk/node_modules packages/sdk/node_modules
 COPY --from=build /workspace/packages/sdk/dist packages/sdk/dist
 COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist
+COPY --from=build /workspace/fixtures/contract/dist fixtures/contract/dist
 COPY --from=build /workspace/apps/server/drizzle apps/server/drizzle
 COPY --from=build /workspace/apps/server/drizzle-fixtures apps/server/drizzle-fixtures
 COPY LICENSE /workspace/LICENSE

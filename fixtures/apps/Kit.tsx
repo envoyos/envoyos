@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { makeClient } from "@envoyos/client/Client"
+import { makeClient } from "@envoyos/fixture-contract/Client"
 import { useUpload } from "@envoyos/react-host/Uploads"
 import { useChoice } from "@envoyos/react/Access"
 import { QueryResult, useMutation, useQuery } from "@envoyos/react/Requests"

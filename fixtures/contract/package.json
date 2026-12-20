@@ -1,0 +1,29 @@
+{
+  "name": "@envoyos/fixture-contract",
+  "version": "0.1.0-beta.2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./Applications": {
+      "workspace-source": "./src/Applications.ts",
+      "types": "./dist/Applications.d.ts",
+      "default": "./dist/Applications.js"
+    },
+    "./Client": {
+      "workspace-source": "./src/Client.ts",
+      "types": "./dist/Client.d.ts",
+      "default": "./dist/Client.js"
+    },
+    "./Contract": {
+      "workspace-source": "./src/Contract.ts",
+      "types": "./dist/Contract.d.ts",
+      "default": "./dist/Contract.js"
+    }
+  },
+  "dependencies": {
+    "@envoyos/api": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
+    "effect": "catalog:"
+  }
+}

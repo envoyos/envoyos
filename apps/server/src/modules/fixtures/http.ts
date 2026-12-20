@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { exampleGroup, sessionGroup } from "@envoyos/api/Api"
+import { sessionGroup } from "@envoyos/api/Api"
 import { CurrentActor } from "@envoyos/api/Security"
+import { exampleGroup } from "@envoyos/fixture-contract/Contract"
 import type { Application } from "@envoyos/protocol/Application"
 import { Conflict, Forbidden, Invalid, Missing, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"

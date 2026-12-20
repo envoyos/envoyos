@@ -15,6 +15,7 @@
     "@envoyos/applications": "workspace:*",
     "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
+    "@envoyos/fixture-contract": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@envoyos/integrations": "workspace:*",
     "@envoyos/protocol": "workspace:*",

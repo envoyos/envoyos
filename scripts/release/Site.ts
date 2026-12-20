@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { fixtureApplications } from "@envoyos/protocol/Application"
+import { fixtureApplications } from "@envoyos/fixture-contract/Applications"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect, FileSystem, Path, Schema } from "effect"
 

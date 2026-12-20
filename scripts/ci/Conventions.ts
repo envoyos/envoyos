@@ -222,7 +222,7 @@ const BaselineJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.R
 const scan = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const files = yield* fs.glob([
-    "{apps,core,packages,scripts,fixtures/apps}/**/*.{ts,tsx}",
+    "{apps,core,packages,scripts,fixtures}/**/*.{ts,tsx}",
     "!**/{dist,coverage,research,node_modules,.output,test,typetest}/**",
     "!**/*.{test,spec}.{ts,tsx}",
     "!**/*.d.ts",

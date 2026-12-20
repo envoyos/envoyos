@@ -1,4 +1,4 @@
-import { makeClient } from "@envoyos/client/Client"
+import { makeClient } from "@envoyos/fixture-contract/Client"
 import { install } from "@envoyos/telemetry-browser/BrowserTelemetry"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"

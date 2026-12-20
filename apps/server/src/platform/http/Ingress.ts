@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { fixtureApplications } from "@envoyos/protocol/Application"
+import { fixtureApplications } from "@envoyos/fixture-contract/Applications"
 import { apiPolicy, referencePolicy } from "@envoyos/protocol/SecurityPolicy"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { httpLog } from "@envoyos/telemetry/LogPolicy"

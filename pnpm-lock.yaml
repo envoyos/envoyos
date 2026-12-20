@@ -475,6 +475,9 @@ importers:
       '@envoyos/events':
         specifier: workspace:*
         version: link:../../core/events
+      '@envoyos/fixture-contract':
+        specifier: workspace:*
+        version: link:../../fixtures/contract
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../../core/identity
@@ -1318,6 +1321,9 @@ importers:
       '@envoyos/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@envoyos/fixture-contract':
+        specifier: workspace:*
+        version: link:../contract
       '@envoyos/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -1348,6 +1354,21 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.2(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
+
+  fixtures/contract:
+    dependencies:
+      '@envoyos/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
 
   packages/api:
     dependencies:
@@ -1594,6 +1615,9 @@ importers:
       '@envoyos/database':
         specifier: workspace:*
         version: link:../core/database
+      '@envoyos/fixture-contract':
+        specifier: workspace:*
+        version: link:../fixtures/contract
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../core/identity

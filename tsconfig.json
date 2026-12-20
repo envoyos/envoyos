@@ -120,6 +120,9 @@
     },
     {
       "path": "core/applications"
+    },
+    {
+      "path": "fixtures/contract"
     }
   ]
 }

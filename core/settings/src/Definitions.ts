@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { defaultRetention, RetentionPolicy } from "@envoyos/protocol/Retention"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { DateTime, Option, Schema } from "effect"
 import { Buffer } from "node:buffer"
@@ -119,7 +120,7 @@ const searchFlags = {
 } as const
 
 /**
- * Built-in preferences, search flags and application credential references.
+ * Built-in preferences, search flags, application credential references and the owner's retention policy.
  *
  * @stability unstable
  * @category configuration
@@ -145,5 +146,14 @@ export const definitions = register([
     schema: Schema.NullOr(Uuid),
     scopes: ["application"],
     fallback: null
+  },
+  {
+    key: "retention",
+    kind: "preference",
+    application: "system",
+    version: 1,
+    schema: RetentionPolicy,
+    scopes: ["owner"],
+    fallback: defaultRetention
   }
 ])

@@ -7,6 +7,7 @@
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
+import type { Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { demoAllowed, guestActive } from "@envoyos/identity/access/Invitations"
 import { audit, type Call } from "@envoyos/identity/Contract"
@@ -76,7 +77,10 @@ const target = ({ app, device }: Subject, scope: Scope) => {
   }
 }
 
-const reference = Effect.fnUntraced(function*(call: Call, subject: Subject, value: unknown) {
+// Loading needs only the transaction, so background work without an actor can resolve a value too.
+type Reader = Pick<Call, "tx">
+
+const reference = Effect.fnUntraced(function*(call: Reader, subject: Subject, value: unknown) {
   if (typeof value !== "string") return yield* new SettingsError({ reason: "Invalid" })
   const [row] = yield* call.tx.select({ id: vault.id }).from(vault).where(and(
     eq(vault.id, value),
@@ -91,7 +95,7 @@ const reference = Effect.fnUntraced(function*(call: Call, subject: Subject, valu
 
 const head = ({ id, definition }: Subject) => and(eq(revisions.owner, id), eq(revisions.key, definition.key))
 
-const load = Effect.fnUntraced(function*(call: Call, subject: Subject) {
+const load = Effect.fnUntraced(function*(call: Reader, subject: Subject) {
   const { id, definition, app } = subject
   const { key, fallback, schema } = definition
   const eligible = definition.scopes.filter((scope) => scope === "owner" || app !== "system")
@@ -282,6 +286,27 @@ export const reset = (call: Call, app: string, device: string, key: string, inpu
   mutate(call, app, device, key, { scope: input.scope, revision: input.revision })
 
 /**
+ * Resolves the owner's effective value with no actor, for background work such as the retention runner. `app` names
+ * the application whose application-scope override applies; `"system"` reads only the owner scope. Returns `undefined`
+ * before setup creates the owner.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const ownerValue = Effect.fn("Settings.ownerValue")(
+  function*(tx: Transaction, key: "retention" | "search.enabled", app = "system") {
+    const definition = definitions.get(key)
+    if (!definition) return yield* new SettingsError({ reason: "Invalid" })
+
+    const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
+    if (!account) return undefined
+
+    return yield* load({ tx }, { id: account.id, app, device: "", definition })
+  }
+)
+
+/**
  * Checks the installation owner's effective search policy for an enabled app.
  *
  * @stability unstable
@@ -290,11 +315,7 @@ export const reset = (call: Call, app: string, device: string, key: string, inpu
  */
 export const publicSearchEnabled = Effect.fn("Settings.publicSearchEnabled")(function*(call: Call, app: string) {
   if (!call.apps.includes(app) || (yield* blocked(call.tx, "search", [app]))) return false
-  const definition = definitions.get("search.enabled")
-  if (!definition) return false
-  const [account] = yield* call.tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
-  if (!account) return false
 
-  const result = yield* cached(call, { id: account.id, app, device: "", definition })
-  return result.value === true
+  const result = yield* ownerValue(call.tx, "search.enabled", app)
+  return result?.value === true
 })

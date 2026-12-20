@@ -18,7 +18,7 @@ import { Cause, Clock, Config, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { expireInvites } from "./Invitations.ts"
-import { due, resolve } from "./Preferences.ts"
+import { choose, due, rulesFor } from "./Preferences.ts"
 import { challenges, channels, deliveries, interactions, occurrences, receipts, telegramLinks } from "./Schema.ts"
 import { interactionHash } from "./TelegramCommands.ts"
 import { activeChannel } from "./TelegramLinks.ts"
@@ -49,19 +49,29 @@ const claim = Effect.fnUntraced(function*(id: string) {
       .where(and(eq(deliveries.channel, id), ready(now)))
       .orderBy(deliveries.due, deliveries.id).limit(100).for("update", { of: deliveries, skipLocked: true })
 
+    const rules = yield* rulesFor(tx, channel.owner)
+
+    // Only the host can mark an alert as platform-issued. The app ID still selects owner preferences.
+    const installationOf = ({ content }: typeof occurrences.$inferSelect) =>
+      !content.platform && Schema.is(InstallationId)(content.app) ? content.app : undefined
+    const installationIds = [...new Set(candidates.flatMap(({ source }) => installationOf(source) ?? []))]
+    const rows = installationIds.length
+      ? yield* tx.select().from(installations).where(inArray(installations.id, installationIds))
+        .orderBy(installations.id).for("share")
+      : []
+    const apps = new Map(rows.map((row) => [row.id, row]))
+
     const selected: Array<string> = []
     const admitted = new Map<string, number>()
     let buttons: Array<{ label: string; token: string }> = []
     let answer: string | undefined
 
     for (const { delivery, source } of candidates) {
-      const rule = yield* resolve(tx, channel.owner, source.content)
       const { content } = source
-      // Only the host can mark an alert as platform-issued. The app ID still selects owner preferences.
-      const installed = !content.platform && Schema.is(InstallationId)(content.app)
-      const [app] = installed
-        ? yield* tx.select().from(installations).where(eq(installations.id, content.app)).for("share")
-        : []
+      const rule = choose(rules, content)
+      const installation = installationOf(source)
+      const installed = installation !== undefined
+      const app = installed ? apps.get(installation) : undefined
 
       const denied = installed && (!app?.credential || app.status !== "active" || !app.healthy ||
         !app.grants.includes("notifications.send") || !app.release.manifest.notifications?.includes(content.category))

@@ -1,5 +1,5 @@
 /**
- * Resolve routing overrides and calculate civil time delivery windows.
+ * Choose routing overrides and calculate civil time delivery windows.
  *
  * @stability unstable
  * @since 0.0.1
@@ -7,7 +7,7 @@
 import type { Transaction } from "@envoyos/database/Database"
 import type { ChannelKind, Notification, preference, Rule } from "@envoyos/protocol/Notifications"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { DateTime, Effect } from "effect"
 
 import { preferences } from "./Schema.ts"
@@ -39,26 +39,30 @@ export const save = Effect.fn("Notifications.savePreferences")(
 )
 
 /**
- * App and category together take precedence over app, category and owner defaults.
+ * Loads every rule the owner saved. One row per customized app and category, so the set stays small.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const resolve = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId, { app, category }: Notification) {
-  const rows = yield* tx.select().from(preferences).where(
-    and(
-      eq(preferences.owner, owner),
-      inArray(preferences.app, ["*", app]),
-      inArray(preferences.category, ["*", category])
-    )
-  )
+export const rulesFor = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId) {
+  return yield* tx.select().from(preferences).where(eq(preferences.owner, owner))
+})
 
+/**
+ * Picks the most specific rule: app and category, then app, then category, then the owner default. Without
+ * any match, every channel is off.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export function choose(rows: ReadonlyArray<typeof preferences.$inferSelect>, { app, category }: Notification): Rule {
   const find = (a: string, c: string) => rows.find((row) => row.app === a && row.category === c)?.rule
 
   return find(app, category) ?? find(app, "*") ?? find("*", category) ?? find("*", "*") ??
-    { channels: [], timezone: "UTC", urgentBypass: false } satisfies Rule
-})
+    { channels: [], timezone: "UTC", urgentBypass: false }
+}
 
 /**
  * Returns the next permitted instant, or null when the channel is muted. A late digest keeps its original day.

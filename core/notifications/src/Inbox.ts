@@ -17,7 +17,7 @@ import { and, count, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzl
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { due, resolve } from "./Preferences.ts"
+import { choose, due, rulesFor } from "./Preferences.ts"
 import { channels, deliveries, inbox, occurrences, receipts } from "./Schema.ts"
 import { currentBot } from "./TelegramLinks.ts"
 
@@ -69,7 +69,7 @@ export const send = Effect.fn("Notifications.send")(
     const [occurrence] = yield* tx.insert(occurrences).values({ owner, app, dedupe, item: item.id, at, content })
       .returning()
 
-    const rule = yield* resolve(tx, owner, content)
+    const rule = choose(yield* rulesFor(tx, owner), content)
     const destinations = yield* tx.select().from(channels).where(
       and(
         eq(channels.owner, owner),

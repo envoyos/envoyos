@@ -130,14 +130,14 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   const background = { ...generate, token }
   const revision = { ...background, operation: "services.background", resource: "revision", payload: null }
   assert.containsSubset(yield* post(revision), { allowed: true, value: session.revision })
-  assert.strictEqual((yield* send({ ...revision, resource: "other" })).status, 401)
+  assert.strictEqual((yield* send({ ...revision, resource: "other" })).status, 403)
   assert.strictEqual((yield* send({ ...revision, token: { ...token, backend: randomUUID() } })).status, 401)
   assert.containsSubset(yield* post(background), { allowed: true, value: { failure: "NotConfigured" } })
   assert.strictEqual((yield* send({ ...background, token: { ...token, backend: randomUUID() } })).status, 401)
   assert.strictEqual((yield* send({ ...background, token: { ...token, release: "1.1.0" } })).status, 401)
   assert.strictEqual(
     (yield* send({ ...background, operation: "connections.list", resource: "bindings", payload: {} })).status,
-    401
+    403
   )
   assert.containsSubset(yield* post({ ...background, operation: "telegram.commands" }), {
     allowed: false,
@@ -151,7 +151,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     origin: "https://tasks.os.localhost",
     installation: tasks.id
   }
-  assert.strictEqual((yield* send(ungranted, tasks.credential)).status, 401)
+  assert.strictEqual((yield* send(ungranted, tasks.credential)).status, 403)
 
   assert.containsSubset(yield* post(generate), { value: { failure: "NotConfigured" } })
   assert.containsSubset(yield* post({ ...query, operation: "connections.list", resource: "bindings", payload: {} }), {
@@ -284,6 +284,12 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   yield* post({ ...index, payload: { ...projection, deleted: true } })
   yield* post(index)
   assert.isUndefined(yield* source.resolve(viewer, "private"))
+
+  const revoke = { action: "revoke", id: randomUUID(), shareId: randomUUID() }
+  const missing = yield* send({ ...read, _tag: "Data", operation: "sharing.documents", payload: revoke })
+  assert.strictEqual(missing.status, 404)
+  assert.containsSubset(yield* Effect.promise(() => missing.json()), { _tag: "Missing" })
+
   assert.containsSubset(yield* post(read), { decision: "allow" })
   assert.containsSubset(yield* post({ ...read, operation: "entries.write" }), { decision: "deny" })
   assert.strictEqual(

@@ -97,7 +97,8 @@ function publisher(slug: string, background = false) {
             "connections.list",
             "connections.execute",
             "notifications.send",
-            "agents.run"
+            "agents.run",
+            "sharing.documents"
           ]
         },
         database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
@@ -127,6 +128,7 @@ function publisher(slug: string, background = false) {
         "connections.execute",
         "notifications.send",
         "agents.run",
+        "sharing.documents",
         ...(background ? ["services.background"] : [])
       ]
     }

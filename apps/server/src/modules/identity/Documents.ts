@@ -6,7 +6,8 @@
 import type { Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { guests } from "@envoyos/identity/access/Schema"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
+import { Forbidden, Invalid, Malformed, Missing } from "@envoyos/sdk/Errors"
 import { DocumentDescriptor, DocumentGrant, DocumentView } from "@envoyos/sdk/Sharing"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
 import { createShare, sharing } from "@envoyos/sharing/Shares"
@@ -71,7 +72,7 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
     let bytes = 0
     yield* Stream.runForEach(response.stream, (chunk) => {
       bytes += chunk.byteLength
-      if (bytes > 610000 + 4 * 350000) return denied
+      if (bytes > 610000 + 4 * 350000) return Effect.fail(new Malformed())
       chunks.push(chunk)
       return Effect.void
     })
@@ -117,11 +118,12 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
   payload: Schema.Json,
   origin: string
 ) {
-  if (
-    call.actor?.kind !== "owner" || !app.grants.includes("sharing.documents") ||
-    !app.release.manifest.resources?.some((item) => item.name === resource)
-  ) return yield* denied
-  const input = yield* operation(payload).pipe(Effect.catch(() => denied))
+  if (call.actor?.kind !== "owner" || !app.grants.includes("sharing.documents")) return yield* new Forbidden()
+  if (!app.release.manifest.resources?.some((item) => item.name === resource)) {
+    return yield* new Invalid({ field: "resource" })
+  }
+
+  const input = yield* operation(payload).pipe(Effect.mapError(() => new Invalid({ field: "payload" })))
   const source = and(
     eq(shares.app, app.id),
     eq(shares.resourceType, "document"),
@@ -132,7 +134,7 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
 
   if (input.action === "revoke") {
     const [row] = yield* call.tx.select({ id: shares.id }).from(shares).where(and(source, eq(shares.id, input.shareId)))
-    if (!row) return yield* denied
+    if (!row) return yield* new Missing()
     yield* sharing(call, "share-revoke", row, () => Effect.succeed(undefined))
     return true
   }

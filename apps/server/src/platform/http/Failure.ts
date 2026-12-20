@@ -36,8 +36,8 @@ import { UploadError } from "@envoyos/storage/Contract"
 import { MigrationError } from "@envoyos/storage/maintenance/Migration"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
-import { absurd, Effect } from "effect"
-import { HttpServerError } from "effect/http"
+import { absurd, Effect, Schema, SchemaAST } from "effect"
+import { HttpServerError, HttpServerResponse } from "effect/http"
 
 import { InstallationConflict } from "../../modules/workspace/Installation.ts"
 import { QuotaConflict } from "../../modules/workspace/Workloads.ts"
@@ -91,6 +91,33 @@ export const declare =
 
       return declared === undefined ? Effect.die(error) : Effect.fail(declared)
     })
+
+/**
+ * Answers a typed HTTP error on a route outside the `HttpApi` groups the way `HttpApiBuilder` would: the body is the
+ * class's encoded form with the request ID, and the status is its `httpApiStatus` annotation. `RateLimited` also sets
+ * `retry-after`. A value that does not encode dies, so Ingress reports it and answers 503.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const respond = Effect.fnUntraced(function*(error: Wire, requestId: string) {
+  for (const declared of wire) {
+    if (!(error instanceof declared)) continue
+
+    const encoded = yield* Effect.orDie(Schema.encodeUnknownEffect(declared)(error))
+    const status = SchemaAST.resolve(declared.ast)?.httpApiStatus
+    if (typeof status !== "number") return yield* Effect.die(error)
+
+    const retry = error instanceof RateLimited && error.retryAfter !== undefined
+      ? { "retry-after": String(error.retryAfter) }
+      : undefined
+
+    return HttpServerResponse.jsonUnsafe({ ...encoded, requestId }, { status, headers: retry })
+  }
+
+  return yield* Effect.die(error)
+})
 
 /**
  * Maps a body read past the limit Ingress or the middleware set to `PayloadTooLarge`, which covers chunked requests

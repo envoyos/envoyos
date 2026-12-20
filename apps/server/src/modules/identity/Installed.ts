@@ -7,10 +7,11 @@ import { Exchange, Reply } from "@envoyos/api/Installed"
 import { decide, guestGrant, record, requireCredential, visible } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
+import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
 import { and, eq, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -18,6 +19,8 @@ import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { passthrough, respond, tooLarge } from "../../platform/http/Failure.ts"
+import { RequestId } from "../../platform/http/RequestId.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 import { project } from "../workspace/InstalledSearch.ts"
 import { context } from "./BrowserSession.ts"
@@ -42,7 +45,7 @@ const authorize = Effect.fnUntraced(
     if (
       client.id !== request.installation || client.slug !== request.application ||
       client.origin !== request.origin || request.issuer !== origins.api
-    ) return yield* denied
+    ) return yield* new Unauthorized()
 
     const binding = { installation: client.id, application: client.slug, issuer: request.issuer, origin: client.origin }
     const key = "installed:" + client.id + ":" + client.revision
@@ -66,7 +69,7 @@ const authorize = Effect.fnUntraced(
       const current = { ...call, actor }
       if (actor.kind === "guest") {
         const grant = yield* guestGrant(current, client)
-        if (!grant) return yield* denied
+        if (!grant) return yield* new Forbidden()
         yield* call.tx.update(sessions).set({ workspaceGrant: grant.id }).where(
           eq(sessions.digest, sha256Base64Url(token))
         )
@@ -80,7 +83,10 @@ const authorize = Effect.fnUntraced(
       yield* Effect.gen(function*() {
         if (
           request._tag !== "Data" || typeof request.token === "string" ||
-          request.token.release !== client.release.manifest.version ||
+          request.token.release !== client.release.manifest.version
+        ) return yield* new Unauthorized()
+
+        if (
           !client.grants.includes("services.background") ||
           !(request.operation === "services.background" && request.resource === "revision" &&
             request.payload === null) && ![
@@ -94,22 +100,24 @@ const authorize = Effect.fnUntraced(
             "telegram.commands",
             "telemetry.emit"
           ].includes(request.operation)
-        ) return yield* denied
+        ) return yield* new Forbidden()
 
         const [principal] = yield* call.tx.select({ id: owner.id }).from(owner).where(
           and(eq(owner.id, request.token.backend), isNull(owner.bootstrap))
         )
-        if (!principal) return yield* denied
+        if (!principal) return yield* new Unauthorized()
 
         return { actor: { id: principal.id, kind: "owner" as const, fresh: false } }
       })
-    if (!session) return yield* denied
+    if (!session) return yield* new Unauthorized()
     const current = { ...call, actor: session.actor }
     const grant = yield* guestGrant(current, client)
-    if (
-      session.actor.kind === "guest" &&
-      (!grant || !("workspaceGrant" in session) || grant.id !== session.workspaceGrant)
-    ) return yield* denied
+    if (session.actor.kind === "guest") {
+      if (!grant) return yield* new Forbidden()
+
+      // A session bound to an earlier grant is stale, so the app signs the guest in again.
+      if (!("workspaceGrant" in session) || grant.id !== session.workspaceGrant) return yield* new Unauthorized()
+    }
     if (request._tag === "Session") {
       return {
         ...binding,
@@ -136,10 +144,10 @@ const authorize = Effect.fnUntraced(
       if (
         decision !== "allow" && request.operation === "intelligence.use" &&
         Schema.is(Schema.Struct({ action: Schema.Literal("stream") }))(request.payload)
-      ) return yield* denied
+      ) return yield* new Forbidden()
       if (decision !== "allow") return { ...binding, _tag: request._tag, allowed: false, value: null }
       if (request.operation === "services.background") {
-        if (typeof request.token === "string") return yield* denied
+        if (typeof request.token === "string") return yield* new Forbidden()
         return { ...binding, _tag: request._tag, allowed: true, value: client.revision }
       }
       if (
@@ -155,7 +163,7 @@ const authorize = Effect.fnUntraced(
           "connections.execute"
         ].includes(request.operation)
       ) {
-        if (session.actor.kind !== "owner") return yield* denied
+        if (session.actor.kind !== "owner") return yield* new Forbidden()
 
         const principal = { owner: session.actor.id, apps: [client.id], fresh: false, trace: call.traceId }
         return serve(principal, client, request.issuer, request.operation, request.resource, request.payload)
@@ -167,7 +175,7 @@ const authorize = Effect.fnUntraced(
         ? yield* project(current, client, request.resource, request.payload)
         : request.operation.startsWith("storage.")
         ? yield* storageOperation(current, client, request.operation, request.resource, request.payload)
-        : yield* denied
+        : yield* new Invalid({ field: "operation" })
       if (Effect.isEffect(value)) {
         return Effect.gen(function*() {
           const receipt = yield* value
@@ -205,12 +213,12 @@ export const installedRoutes = (config: Pick<ServerConfig, "branding">) =>
       if (
         !secret || "https://" + request.headers.host !== origins.api || request.headers.origin !== undefined ||
         request.headers.cookie !== undefined || request.headers["content-type"]?.split(";")[0] !== "application/json"
-      ) return yield* denied
+      ) return yield* new Unauthorized()
 
       const input = yield* request.json.pipe(
         Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(8388608)),
         Effect.flatMap(readVersioned(Exchange)),
-        Effect.catch(() => denied)
+        Effect.mapError((error) => tooLarge(error) ?? new Invalid())
       )
       if (input._tag === "Unsupported") {
         return HttpServerResponse.jsonUnsafe(input, { headers: { "cache-control": "no-store" } })
@@ -227,8 +235,14 @@ export const installedRoutes = (config: Pick<ServerConfig, "branding">) =>
       }))
       return yield* result
     }).pipe(
+      // Every other failure dies, so Ingress reports it once and answers 503.
       Effect.catch((error) =>
-        Effect.succeed(HttpServerResponse.empty({ status: error instanceof Unauthorized ? 401 : 503 }))
+        Effect.gen(function*() {
+          const declared = passthrough(error)
+          if (declared === undefined) return yield* Effect.die(error)
+
+          return yield* respond(declared, yield* RequestId)
+        })
       )
     )
   )

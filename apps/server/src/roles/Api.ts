@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { identity, system } from "@envoyos/api/Api"
+import { system } from "@envoyos/api/Api"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Layer } from "effect"
 import { HttpApi, HttpApiBuilder, HttpApiScalar, OpenApi } from "effect/http-api"
@@ -16,7 +16,6 @@ import { eventRoutes } from "../modules/events/Http.ts"
 import { fixtureRoutes, productSession } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
 import { accountRoutes, ceremonyRoutes, domainRoutes } from "../modules/identity/Ceremony.ts"
-import { commands } from "../modules/identity/Commands.ts"
 import { deviceRoutes } from "../modules/identity/Devices.ts"
 import { installedRoutes } from "../modules/identity/Installed.ts"
 import { ownerAccountRoutes } from "../modules/identity/Owner.ts"
@@ -100,7 +99,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     ...ids.map(library)
   ]
 
-  const api = HttpApi.make("workspace").add(system, ...modules.map(({ group }) => group), identity).annotateMerge(
+  const api = HttpApi.make("workspace").add(system, ...modules.map(({ group }) => group)).annotateMerge(
     OpenApi.annotations({
       title: "workspace API",
       version: platformVersion,
@@ -114,7 +113,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
 
   return Layer.mergeAll(
     HttpApiBuilder.layer(api, reference ? { openapiPath: "/openapi.json" } : {}).pipe(
-      Layer.provide([ownerRoutes(config), commands(config), ...modules.map(({ layer }) => layer)]),
+      Layer.provide([ownerRoutes(config), ...modules.map(({ layer }) => layer)]),
       Layer.provide(Security.layer(config))
     ),
     localTransfers,

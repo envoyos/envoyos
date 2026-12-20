@@ -61,8 +61,7 @@ export const deviceRoutes = (config: ServerConfig) => {
             ({ token }) =>
               homeTransaction(
                 apps,
-                (call) =>
-                  terminal(call, "Bearer " + Redacted.value(token), payload.command, config.apps, payload.options)
+                (call) => terminal(call, Redacted.value(token), payload.command, config.apps, payload.options)
               )
           ).pipe(
             deviceDeclared

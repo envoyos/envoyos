@@ -15,8 +15,9 @@ import { deployment } from "@envoyos/integrations/Authority"
 import { bindings, connections } from "@envoyos/integrations/Schema"
 import { clients } from "@envoyos/mcp/Schema"
 import type { Application } from "@envoyos/protocol/Application"
-import * as Telemetry from "@envoyos/protocol/Telemetry"
+import type { TerminalOptions, TerminalSubcommand } from "@envoyos/protocol/IdentityDevices"
 import { points } from "@envoyos/recovery/Schema"
+import { Invalid } from "@envoyos/sdk/Errors"
 import { shares } from "@envoyos/sharing/Schema"
 import { usage } from "@envoyos/storage/uploads/Quota"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
@@ -27,19 +28,12 @@ import { machines } from "@envoyos/workflows/machines/Schema"
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
 import { runs } from "@envoyos/workflows/Schema"
 import { and, count, desc, eq, gt, inArray, max } from "drizzle-orm"
-import { Effect, Schema } from "effect"
-
-const selection = Schema.is(Schema.Struct({
-  app: Schema.optionalKey(Telemetry.application),
-  since: Schema.optionalKey(Telemetry.window),
-  level: Schema.optionalKey(Telemetry.level),
-  mode: Schema.optionalKey(Telemetry.search),
-  id: Schema.optionalKey(Telemetry.traceId),
-  panel: Schema.optionalKey(Telemetry.panel)
-}))
+import { Effect } from "effect"
 
 /**
- * Project only safe columns. The only write a paired terminal can request is self-revocation.
+ * Project only safe columns. The only write a paired terminal can request is self-revocation. An unknown, revoked or
+ * expired terminal token fails `Unauthorized`, so the client pairs again. A filter the request cannot use fails
+ * `Invalid`.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -47,14 +41,11 @@ const selection = Schema.is(Schema.Struct({
 export const terminal = Effect.fnUntraced(
   function*(
     call: Call,
-    authorization: string | undefined,
-    operation: unknown,
+    token: string,
+    command: typeof TerminalSubcommand.Type,
     apps: ReadonlyArray<Application>,
-    options: unknown = {}
+    options: typeof TerminalOptions.Type = {}
   ) {
-    const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(authorization ?? "")?.[1]
-    if (!token) return yield* denied
-
     const { tx } = call
     const [device] = yield* tx.select().from(devices).where(and(
       eq(devices.tokenDigest, sha256Base64Url(token)),
@@ -66,13 +57,12 @@ export const terminal = Effect.fnUntraced(
 
     if (!device?.owner || !device.actions.includes("inspect")) return yield* denied
 
-    if (!selection(options)) return yield* denied
-    if (options.app && !call.apps.includes(options.app)) return yield* denied
+    if (options.app && !call.apps.includes(options.app)) return yield* new Invalid()
 
     const owner = device.owner
     const principal = { owner, apps: call.apps, trace: call.traceId, fresh: false }
 
-    switch (operation) {
+    switch (command) {
       case "whoami":
         return { owner, device: device.id, label: device.label, expires: device.expires, actions: device.actions }
       case "logout":
@@ -139,7 +129,7 @@ export const terminal = Effect.fnUntraced(
       case "traces":
         return yield* Diagnostics.read({ kind: "search", app: options.app, mode: options.mode ?? "all" }, options.since)
       case "trace":
-        if (!options.id) return yield* denied
+        if (!options.id) return yield* new Invalid()
         return yield* Diagnostics.read({ kind: "trace", id: options.id }, options.since)
       case "metrics":
         return yield* Summaries.read(call.apps, options.panel ?? "overview", options.since)
@@ -222,8 +212,6 @@ export const terminal = Effect.fnUntraced(
           revision: bindings.revision,
           active: bindings.active
         }).from(bindings).where(eq(bindings.owner, owner))
-      default:
-        return yield* denied
     }
   }
 )

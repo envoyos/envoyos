@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Application } from "@envoyos/protocol/Application"
-import { Conflict, Unauthorized } from "@envoyos/sdk/Errors"
+import { Conflict } from "@envoyos/sdk/Errors"
 import * as Session from "@envoyos/sdk/Session"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
@@ -14,8 +14,6 @@ import * as Schema from "effect/Schema"
 
 import { ingressErrors, operationErrors, uuid } from "./Contract.ts"
 import { MemberSession, OwnerSession, Public, Surface } from "./Security.ts"
-
-const protectedErrors = [Unauthorized, ...ingressErrors] as const
 
 /**
  * Mounts the session endpoint for one app behind `MemberSession`, so the app's session cookie must be valid and a
@@ -111,64 +109,3 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
     OpenApi.Description,
     "Send the __Host-" + id + " session cookie, and x-csrf on POST."
   )
-
-/**
- * Identity commands accepted on the authentication and share hosts.
- *
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export const identity = HttpApiGroup.make("identity").add(
-  HttpApiEndpoint.post("command", "/identity/:operation", {
-    params: {
-      operation: Schema.Literals([
-        "begin",
-        "finish",
-        "password",
-        "domain",
-        "codes",
-        "logout",
-        "sessions",
-        "terminate",
-        "audit",
-        "passkeys",
-        "passkey-remove",
-        "shares",
-        "uploads",
-        "vault",
-        "vault-rotate",
-        "vault-resume",
-        "terminal",
-        "binding-revoke",
-        "pair",
-        "poll",
-        "inspect",
-        "approve",
-        "devices",
-        "rotate",
-        "revoke",
-        "invite",
-        "email-invite",
-        "verify-invite",
-        "claim",
-        "confirm",
-        "invitations",
-        "cancel",
-        "reset",
-        "disable",
-        "demo",
-        "share-create",
-        "share-revoke",
-        "share-redeem",
-        "share-access"
-      ])
-    },
-    payload: Schema.Record(Schema.String, Schema.Unknown),
-    success: Schema.Unknown,
-    error: protectedErrors
-  }).annotate(OpenApi.Summary, "Manage passkeys, sessions, devices, invitations and shares")
-).annotate(
-  OpenApi.Description,
-  "Use the Home origin for administration and the share origin for redemption and access. Send JSON from the same origin. Pair and poll also accept non-browser clients."
-)

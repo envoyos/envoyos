@@ -42,7 +42,9 @@ Use `GET /items/<uuid>` under the same prefix to read a fixture. Append `/stream
 
 ## Administer access
 
-Send JSON to `POST /identity/<operation>` from the Home origin. Send `{}` for lists. With developer tools on, the API reference at `/docs` on the API origin lists operation names. Sensitive changes require password or passkey verification in the last five minutes. Sign in again to renew it.
+Send JSON to `POST /identity/<operation>` from the Home origin. Send `{}` for lists. Each operation is its own endpoint in `@envoyos/api/Identity`, so a client can call it through `HttpApiClient`. With developer tools on, the API reference at `/docs` on the API origin lists each operation with its input and errors. Sensitive changes require password or passkey verification in the last five minutes. Sign in again to renew it.
+
+`401` means the request has no valid Home session or sign-in. A signed-in caller who is refused gets `403`, and an unknown target gets `404`, so the browser keeps its session. A malformed body answers `400`. Too many attempts answer `429` with `retry-after`. A busy server answers `503`.
 
 | Operations                                  | Inputs and effect                                                                                     |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -87,7 +89,7 @@ A guest may use several apps. Each installation accepts one active workspace gra
 
 AI spend, connected accounts and external sends remain unavailable to guests. Installation capabilities never delegate owner credentials. Core checks the grant on each request. The app must filter every query by the workspace. Revocation prevents new reads. An offline copy or existing signed URL follows the [storage limits](storage.md). Restoring an app database cannot recreate a Core grant. Owner recovery and full Core restore invalidate grants and sessions.
 
-The identity API accepts `invite` with a slug in `app`, a `label`, `role`, `workspace`, `actions`, `days` and `redeemHours`. Use `confirm` with `id` and the verified `guestId`. Use `narrow` with `id`, the current `revision` and the remaining `actions`. Keep at least one read action. A stale revision fails without changing the grant.
+The identity API accepts `invite` with a slug in `app`, a `label`, `role`, `workspace`, `actions`, `days` and `redeemHours`. Use `confirm` with `id` and the verified `guestId`. Reduce a grant in **Guests**, which sends the current `revision` and the remaining `actions`. Keep at least one read action. A stale revision fails without changing the grant.
 
 ### Invite a demo tester
 

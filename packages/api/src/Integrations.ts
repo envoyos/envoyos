@@ -9,7 +9,7 @@ import { importApi } from "@envoyos/protocol/OpenApi"
 import { apiSignIn, discovery, OAuthClientMetadata, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Preview, Receipt, Setup } from "@envoyos/sdk/Connections"
 import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
-import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, ReceiptId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -90,10 +90,8 @@ const schemaDocument = Schema.JsonObject.annotate({ description: "Open by design
 
 const description = Schema.Struct({ name: Schema.String, input: schemaDocument, output: schemaDocument })
 
-// The owner view keeps a plain ID until the receipt column carries the branded type.
 const receipt = Schema.Struct({
   ...Receipt.fields,
-  id: Uuid,
   app: Schema.String,
   binding: BindingId,
   connection: Uuid,
@@ -160,7 +158,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("resumeOperation", "/system/integrations/:app/resume", {
     error,
     params: { app: Schema.String },
-    payload: Schema.Struct({ binding: BindingId, receipt: Uuid }),
+    payload: Schema.Struct({ binding: BindingId, receipt: ReceiptId }),
     success: result
   }).annotate(OpenApi.Summary, "Resume an approved operation from its receipt"),
   HttpApiEndpoint.post("testOperation", "/system/integrations/:app/execute", {

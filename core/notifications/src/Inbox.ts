@@ -12,6 +12,7 @@ import { owner as account } from "@envoyos/identity/passkeys/Schema"
 import { executions } from "@envoyos/integrations/Schema"
 import { type Notification, notification } from "@envoyos/protocol/Notifications"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
+import { ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, count, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -152,7 +153,7 @@ export const enqueue = Effect.fn("Notifications.enqueue")(function*(tx: Transact
   const { type, ...alert } = alerts[event.name as keyof typeof alerts]
 
   // Syncs retry every minute. Group failures by binding and operation so an outage raises one alert.
-  const [execution] = event.name === "integration.failed"
+  const [execution] = event.name === "integration.failed" && Schema.is(ReceiptId)(event.resourceId)
     ? yield* tx.select({ binding: executions.binding, operation: executions.operation }).from(executions).where(
       eq(executions.id, event.resourceId)
     )

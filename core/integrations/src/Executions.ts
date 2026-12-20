@@ -11,9 +11,9 @@ import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { decision, invocation } from "@envoyos/protocol/Integrations"
-import type { BindingId } from "@envoyos/sdk/Identifiers"
+import { type BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm"
-import { Clock, Duration, Effect, Metric, Random, Redacted } from "effect"
+import { Clock, Duration, Effect, Metric, Random, Redacted, Schema } from "effect"
 
 import { context, fresh, type IntegrationError, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
@@ -340,6 +340,7 @@ export const invoke = Effect.fn("Integrations.invoke")(
  */
 export const decide = Effect.fn("Integrations.decide")(
   function*(principal: Principal, id: string, request: typeof decision.Type) {
+    if (!Schema.is(ReceiptId)(id)) return yield* reject("Denied")
     yield* fresh(principal)
 
     const db = yield* Database
@@ -399,6 +400,7 @@ export const resume = Effect.fn("Integrations.resume")(
  * @since 0.0.1
  */
 export const history = Effect.fn("Integrations.history")(function*(owner: string, id?: string) {
+  if (id !== undefined && !Schema.is(ReceiptId)(id)) return []
   const db = yield* Database
 
   return yield* db.select().from(executions).where(

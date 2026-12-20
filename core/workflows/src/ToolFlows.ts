@@ -13,6 +13,7 @@ import { resolve } from "@envoyos/integrations/Bindings"
 import { background } from "@envoyos/integrations/Policy"
 import { executions } from "@envoyos/integrations/Schema"
 import { type controlFlow, invocation, type saveFlow } from "@envoyos/protocol/Integrations"
+import { ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 
@@ -29,6 +30,7 @@ export const nextTime = Effect.fnUntraced(function*(trigger: Trigger, now: numbe
 })
 
 const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: string) {
+  if (!Schema.is(ReceiptId)(id)) return yield* reject("Missing")
   const call = yield* context(tx, actor)
   const creds = yield* Credentials
   const [row] = yield* tx.select({ app: executions.app, secret: vault.id }).from(executions).innerJoin(

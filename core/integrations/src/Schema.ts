@@ -8,7 +8,7 @@ import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
 import type { bindingPolicy, environment, toolPackage } from "@envoyos/protocol/Integrations"
 import type { Route } from "@envoyos/protocol/OpenApi"
-import type { BindingId } from "@envoyos/sdk/Identifiers"
+import type { BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import type { Operation } from "./providers/Contract.ts"
@@ -170,7 +170,7 @@ export const grants = integrations.table("grants", {
 export const executions = integrations.table(
   "executions",
   {
-    id: generatedId(),
+    id: generatedId<ReceiptId>(),
     owner: uuid().notNull(),
     app: text().notNull(),
     binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),

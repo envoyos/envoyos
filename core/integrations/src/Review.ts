@@ -8,7 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { invocation } from "@envoyos/protocol/Integrations"
-import type { BindingId } from "@envoyos/sdk/Identifiers"
+import { type BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 
@@ -33,6 +33,7 @@ export const stored = Effect.fnUntraced(
     const db = yield* Database
     const credentials = yield* Credentials
 
+    if (!Schema.is(ReceiptId)(id)) return yield* reject("Missing")
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* context(tx, principal)
       const [row] = yield* tx.select().from(executions).where(and(

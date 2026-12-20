@@ -21,7 +21,7 @@ import {
 import { importApi } from "@envoyos/protocol/OpenApi"
 import { apiSignIn, discovery } from "@envoyos/protocol/OpenApiOAuth"
 import { signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
-import { BindingId } from "@envoyos/sdk/Identifiers"
+import { BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -45,6 +45,7 @@ const assign = EnvoyosApiClient.mutation("integrations", "assign")
 const discover = EnvoyosApiClient.mutation("integrations", "targets")
 const run = EnvoyosApiClient.mutation("integrations", "testOperation").pipe(Atom.setIdleTTL(0))
 const resume = EnvoyosApiClient.mutation("integrations", "resumeOperation").pipe(Atom.setIdleTTL(0))
+const resumed = Schema.Struct({ receipt: ReceiptId, binding: BindingId })
 const preview = EnvoyosApiClient.mutation("integrations", "previewOperation").pipe(Atom.setIdleTTL(0))
 const review = EnvoyosApiClient.mutation("integrations", "review").pipe(Atom.setIdleTTL(0))
 const decide = EnvoyosApiClient.mutation("integrations", "decide")
@@ -132,12 +133,15 @@ export const grantCommands = {
     })
   }),
   resumeTool: ({ row }, get) =>
-    Effect.flatMap(Schema.decodeUnknownEffect(BindingId)(row.binding), (binding) =>
-      get.setResult(resume, {
-        params: { app: String(row.app) },
-        payload: { receipt: String(row.id), binding },
-        reactivityKeys: queryKeys.connections.invalidate
-      })),
+    Effect.flatMap(
+      Schema.decodeUnknownEffect(resumed)({ receipt: row.id, binding: row.binding }),
+      (payload) =>
+        get.setResult(resume, {
+          params: { app: String(row.app) },
+          payload,
+          reactivityKeys: queryKeys.connections.invalidate
+        })
+    ),
   previewOperation: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(invocation)(row)
     return yield* get.setResult(preview, { params: { app: String(row.app) }, payload })

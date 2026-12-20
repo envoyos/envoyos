@@ -40,6 +40,8 @@ for (const file of readdirSync("dist", { recursive: true })) {
   const source = readFileSync(join("dist", file), "utf8")
 
   for (const [, specifier] of source.matchAll(/(?:from\s*|import\s*\(?\s*)["']([^"']+)["']/g)) {
+    // A package may name its own entry points, as its TSDoc examples do: they resolve through its own exports.
+    if (specifier.startsWith(manifest.name + "/")) continue
     if (specifier.startsWith("@envoyos/")) assert.match(specifier, /^@envoyos\/sdk\/[A-Z]\w*$/, file)
     if (manifest.name !== "@envoyos/runtime") assert.ok(!isBuiltin(specifier), specifier)
   }

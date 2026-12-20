@@ -9,7 +9,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { StorageProvider } from "../provider/StorageProvider.ts"
-import { type Upload, uploadParts, uploads } from "./Schema.ts"
+import { type Upload, uploads } from "./Schema.ts"
 
 /**
  * Returns the number of parts, counting an empty object as one part.
@@ -76,36 +76,20 @@ export const head = Effect.fnUntraced(function*(location: string, key: string) {
 })
 
 /**
- * Refreshes pending upload receipts from provider parts with valid numbers and sizes.
+ * Lists the parts the provider holds for a pending upload, keeping only valid numbers and sizes, in part order. The
+ * provider is the record of received parts, so this writes nothing.
  *
  * @stability unstable
- * @category mutations
+ * @category getters
  * @since 0.0.1
  */
 export const receipts = Effect.fnUntraced(function*(row: Upload) {
-  const db = yield* Database
-  const provider = yield* StorageProvider
   if (!row.providerId) return []
 
+  const provider = yield* StorageProvider
   const listed = yield* provider.parts(row.location, row.key, row.providerId)
-  const valid = listed.filter(({ number, size }) =>
+
+  return listed.filter(({ number, size }) =>
     Number.isSafeInteger(number) && number > 0 && number <= count(row) && size === partBytes(row, number)
   ).sort((a, b) => a.number - b.number)
-
-  yield* db.transaction((tx) => Effect.gen(function*() {
-    const [current] = yield* tx.select().from(uploads).where(eq(uploads.id, row.id)).for("update")
-    if (current.state !== "pending") return
-
-    yield* tx.delete(uploadParts).where(eq(uploadParts.uploadId, row.id))
-    if (valid.length > 0) {
-      yield* tx.insert(uploadParts).values(valid.map(({ number, size, etag }) => ({
-        uploadId: row.id,
-        number,
-        bytes: size,
-        etag
-      })))
-    }
-  }))
-
-  return valid
 })

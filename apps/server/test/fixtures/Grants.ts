@@ -119,7 +119,6 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "storage.processing_jobs": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "storage.quotas": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "storage.recovery_pins": ["SELECT"],
-  "storage.upload_parts": ["SELECT", "INSERT", "DELETE"],
   "storage.uploads": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "telemetry.incidents": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "telemetry.notes": ["SELECT", "INSERT"],

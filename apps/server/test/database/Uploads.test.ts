@@ -17,7 +17,7 @@ import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { usage } from "@envoyos/storage/uploads/Quota"
 import { reserve } from "@envoyos/storage/uploads/Reservation"
-import { blobs, collections, objects, quotas, uploadParts, uploads } from "@envoyos/storage/uploads/Schema"
+import { blobs, collections, objects, quotas, uploads } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
@@ -732,7 +732,6 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
 
         yield* Effect.all([write(3), write(1)], { concurrency: 2 })
         assert.deepStrictEqual((yield* status(actor, id)).received, [1, 3])
-        assert.lengthOf(yield* db.select().from(uploadParts).where(eq(uploadParts.uploadId, id)), 2)
         yield* complete(actor, id).pipe(expectFailure({ _tag: "UploadError", reason: "Incomplete" }))
         yield* sign(actor, id, 4).pipe(expectFailure({ _tag: "UploadError", reason: "Invalid" }))
         yield* write(2)

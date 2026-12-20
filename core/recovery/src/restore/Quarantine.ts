@@ -14,13 +14,13 @@ import { connections, executions } from "@envoyos/integrations/Schema"
 import { deliveries as webhooks } from "@envoyos/integrations/webhooks/Schema"
 import { deliveries as notifications } from "@envoyos/notifications/Schema"
 import type { RunId } from "@envoyos/sdk/Identifiers"
-import { uploadParts, uploads } from "@envoyos/storage/uploads/Schema"
+import { uploads } from "@envoyos/storage/uploads/Schema"
 import { recoveryHold } from "@envoyos/workflows/Approvals"
 import { authorize } from "@envoyos/workflows/Authority"
 import { initialStatus } from "@envoyos/workflows/DispatchPolicy"
 import { history, runs } from "@envoyos/workflows/Schema"
 import { locked, transition } from "@envoyos/workflows/Transitions"
-import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -82,11 +82,7 @@ export const quarantine = Effect.fn("Recovery.quarantine")(function*() {
     yield* holdDeliveries(tx, call.now)
 
     // The replacement buckets contain published objects only. Preserve reservations so clients can resend the parts.
-    const pending = eq(uploads.state, "pending")
-    yield* tx.delete(uploadParts).where(
-      inArray(uploadParts.uploadId, tx.select({ id: uploads.id }).from(uploads).where(pending))
-    )
-    yield* tx.update(uploads).set({ providerId: null, candidateKey: null }).where(pending)
+    yield* tx.update(uploads).set({ providerId: null, candidateKey: null }).where(eq(uploads.state, "pending"))
 
     yield* audit(call, "recovery.quarantine", entry.point)
 

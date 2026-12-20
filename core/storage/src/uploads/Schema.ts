@@ -160,20 +160,6 @@ export const uploads = storage.table("uploads", {
 ])
 
 /**
- * Provider receipts keyed by upload and one-based part number.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const uploadParts = storage.table("upload_parts", {
-  uploadId: uuid("upload_id").notNull().references(() => uploads.id, { onDelete: "cascade" }),
-  number: integer().notNull(),
-  etag: text().notNull(),
-  bytes: integer().notNull()
-}, (r) => [primaryKey({ columns: [r.uploadId, r.number] })])
-
-/**
  * A persisted reservation with the information needed to resume or clean up an upload.
  *
  * @stability unstable

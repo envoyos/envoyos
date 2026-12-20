@@ -1102,6 +1102,9 @@ importers:
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

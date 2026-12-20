@@ -17,6 +17,9 @@
     },
     {
       "path": "../../core/crypto"
+    },
+    {
+      "path": "../../packages/protocol"
     }
   ],
   "compilerOptions": {

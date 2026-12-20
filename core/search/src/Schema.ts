@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, oneOf } from "@envoyos/database/Columns"
+import { embeddingDimension } from "@envoyos/protocol/AI"
 import { sql } from "drizzle-orm"
 import {
   bigint,
@@ -65,13 +66,13 @@ export const documents = searchSchema.table("documents", {
 ])
 
 /**
- * Vector sizes search can index. Each size has its own partial HNSW index, so a new size needs a new index.
+ * Vector sizes search can index, from Core AI's `embeddingDimension`. Each size has its own partial HNSW index, so a new size needs a new index.
  *
  * @stability unstable
  * @category constants
  * @since 0.0.1
  */
-export const dimensions = [384, 768, 1024, 1536] as const
+export const dimensions = embeddingDimension.literals
 
 /**
  * Who registered an embedding model: platform search, or a knowledge index keyed by its configuration digest.

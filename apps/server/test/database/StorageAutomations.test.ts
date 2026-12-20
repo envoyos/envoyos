@@ -152,7 +152,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
           yield* db.update(installations).set({
             grants: installation.grants.filter((grant) => grant !== "storage.objects.write")
           }).where(scope)
-          yield* change(actor.id, { _tag: "preview", definition }).pipe(expectFailure({ _tag: "Unauthorized" }))
+          yield* change(actor.id, { _tag: "preview", definition }).pipe(expectFailure({ _tag: "Forbidden" }))
           yield* db.update(installations).set({ grants: installation.grants }).where(scope)
           yield* change(actor.id, { _tag: "save", definition, revision: 0 })
           const image = yield* Effect.promise(() =>

@@ -164,10 +164,17 @@ it.live("answers Unavailable while the body budget is held by another upload", (
     const client = yield* http("", undefined, "all", { HTTP_BODY_BUDGET_BYTES: String(1024 * 1024) })
     const stalled = Stream.concat(Stream.make(new Uint8Array(1024)), Stream.never)
 
-    yield* client.post("/alpha/ai/generate", {
-      headers: { host: api, authorization: "Bearer " + "a".repeat(32) },
-      body: HttpBody.stream(stalled, "application/json", 1024 * 1024)
-    }).pipe(Effect.forkChild)
+    // Authentication runs before a body is read, so only public endpoints can be stalled without a session.
+    // Sixteen stalled 64 KiB bodies hold the whole 1 MiB budget.
+    yield* Effect.forEach(
+      Array.from({ length: 16 }),
+      () =>
+        client.post("/alpha/example", {
+          headers: { host: api, origin },
+          body: HttpBody.stream(stalled, "application/json", 64 * 1024)
+        }).pipe(Effect.forkChild),
+      { discard: true }
+    )
     yield* Effect.sleep("200 millis")
 
     const second = yield* client.post("/alpha/example", {

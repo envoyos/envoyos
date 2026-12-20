@@ -76,6 +76,7 @@ const messages = new Map<string, string>([
   ["Schedule submission failed", "Schedules.submit"],
   ["Scheduler pass failed. Retrying on the next pass.", "Workflows.tick"],
   ["Scheduler notifications unavailable. Polling until reconnect.", "Scheduler.notifications"],
+  ["Wakeups unavailable. Retrying LISTEN.", "Wakeups.listen"],
   ["Notification channel unavailable", "Notifications.deliver"],
   ["Runner registered", "Workers.register"],
   ["workflow attempt", "Workflows.attempt"],

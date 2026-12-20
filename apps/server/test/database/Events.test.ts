@@ -1,6 +1,7 @@
 import { PgClient } from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
+import { Wakeups } from "@envoyos/database/Wakeups"
 import { observeApplications } from "@envoyos/events/Applications"
 import { acknowledge, type Consumer, dispatch, record, reserve } from "@envoyos/events/Dispatch"
 import { decisions, deliveryHistory, history, inspect, list } from "@envoyos/events/History"
@@ -15,7 +16,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { submit } from "@envoyos/workflows/Runs"
 import { reports } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Cause, Clock, Effect, Logger, Queue } from "effect"
+import { Cause, Clock, Effect, Layer, Logger, Queue } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -25,6 +26,12 @@ import { Postgres } from "../setup/Postgres.ts"
 const app = "alpha"
 const actor = OwnerId.make(randomUUID())
 const registered = consumers([app], { publish: () => Effect.void })
+
+// LISTEN completes on a real connection, so wait in real time while the test clock stays fixed.
+const eventually = (check: Effect.Effect<boolean>) =>
+  Effect.gen(function*() {
+    while (!(yield* check)) yield* TestClock.withLive(Effect.sleep("20 millis"))
+  })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
   it.effect("rolls back a report with its deliveries and recovers a committed projection after lease loss", () =>
@@ -182,6 +189,49 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         assert.lengthOf(entries, 1)
         assert.isTrue(Cause.hasDies(entries[0]))
       }).pipe(Effect.provide([runtime, Logger.layer([capture])]))
+    }))
+
+  it.effect("delivers a payload to prefix subscribers only", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const client = yield* PgClient
+        const wakeups = yield* Wakeups
+        const workers = yield* wakeups.subscribe("worker")
+        const events = yield* wakeups.subscribe("events")
+        yield* eventually(wakeups.listening)
+
+        yield* client.notify("envoyos_work", "worker:abc")
+        yield* client.notify("envoyos_work", "workers")
+
+        assert.strictEqual(yield* Queue.take(workers), "worker:abc")
+        yield* client.notify("envoyos_work", "events:search")
+        assert.strictEqual(yield* Queue.take(events), "events:search")
+        assert.strictEqual(yield* Queue.size(workers), 0)
+      }).pipe(Effect.scoped, Effect.provide(Wakeups.layer.pipe(Layer.provideMerge(runtime))))
+    }))
+
+  it.effect("reports a reconnect", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const client = yield* PgClient
+        const wakeups = yield* Wakeups
+        const connected = yield* wakeups.connected
+        yield* eventually(wakeups.listening)
+        yield* Queue.clear(connected)
+
+        yield* client`select pg_terminate_backend(pid) from pg_stat_activity
+          where usename = current_user and query like 'LISTEN %' and pid <> pg_backend_pid()`
+        yield* eventually(Effect.map(wakeups.listening, (listening) => !listening))
+        assert.strictEqual(yield* Queue.size(connected), 0)
+
+        yield* TestClock.adjust("31 seconds")
+        yield* Queue.take(connected)
+        assert.isTrue(yield* wakeups.listening)
+      }).pipe(Effect.scoped, Effect.provide(Wakeups.layer.pipe(Layer.provideMerge(runtime))))
     }))
 
   it.effect("reports a rebuild blocked by an unfinished delivery as a conflict", () =>

@@ -22,6 +22,7 @@ export class WorkerError extends Schema.TaggedError<WorkerError>()("WorkerError"
     "InvalidCredential",
     "FileExists",
     "PairExpired",
+    "Refused",
     "InvalidImage",
     "LeaseLost"
   ])

@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { identityDevice } from "@envoyos/api/Identity"
-import { Clock, Config, Console, Effect, FileSystem, Schema } from "effect"
+import { Clock, Config, Console, Effect, FileSystem, Schedule, Schema } from "effect"
 import { HttpApiClient } from "effect/http-api"
 
 import { post, WorkerError } from "./Transport.ts"
@@ -31,7 +31,8 @@ export const hosts = Effect.gen(function*() {
 })
 
 /**
- * Displays the pairing code and stores the approved credential once.
+ * Displays the pairing code and stores the approved credential once. A poll that fails in transport retries with
+ * backoff until the pairing expires.
  *
  * @stability unstable
  * @category enrollment
@@ -44,6 +45,7 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
 
   const { auth, server } = yield* hosts
   const client = yield* HttpApiClient.fromGroup(identityDevice, { baseUrl: new URL(auth).origin })
+  // Only a failed or busy transport is worth another try. A refusal or an unknown pairing stops at once.
   const send = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
       Effect.timeout("10 seconds"),
@@ -53,7 +55,11 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
             ? "InvalidResponse"
             : error._tag === "Forbidden"
             ? "Unauthorized"
-            : "Unavailable"
+            : error._tag === "Missing"
+            ? "PairExpired"
+            : ["HttpClientError", "TimeoutError", "Unavailable", "RateLimited"].includes(error._tag)
+            ? "Unavailable"
+            : "Refused"
         })
       )
     )
@@ -64,7 +70,13 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
 
   while ((yield* Clock.currentTimeMillis) < request.pairUntil) {
     yield* Effect.sleep("10 seconds")
-    const result = yield* send(client.poll({ payload: { poll: request.poll } }))
+    const left = request.pairUntil - (yield* Clock.currentTimeMillis)
+    const result = yield* send(client.poll({ payload: { poll: request.poll } })).pipe(
+      Effect.retry({
+        while: (error) => error.reason === "Unavailable",
+        schedule: Schedule.exponential("1 second").pipe(Schedule.upTo({ duration: Math.max(0, left) }))
+      })
+    )
     if (result.status === "pending") continue
 
     yield* fs.writeFileString(file, JSON.stringify({ server, token: result.token }), { mode: 0o600, flag: "wx" })

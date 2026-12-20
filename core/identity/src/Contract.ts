@@ -5,12 +5,9 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import { Unauthorized } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 
 import { events } from "./Schema.ts"
-
-export { Unauthorized } from "@envoyos/sdk/Errors"
 
 /**
  * An authenticated owner or guest with a separate indication of recent verification.
@@ -48,15 +45,6 @@ export type Call = {
     }
   >
 }
-
-/**
- * A failed effect for an unauthorized request.
- *
- * @stability unstable
- * @category errors
- * @since 0.0.1
- */
-export const denied = Effect.failSync(() => new Unauthorized())
 
 /**
  * Records the decision and trace ID in the caller's transaction.

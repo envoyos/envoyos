@@ -5,9 +5,9 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import { Conflict } from "@envoyos/sdk/Errors"
 import { Effect, Redacted, Terminal } from "effect"
 
-import { Unauthorized } from "../Contract.ts"
 import { issueBootstrap } from "./Owner.ts"
 
 /**
@@ -22,7 +22,7 @@ export const printBootstrap = Effect.gen(function*() {
   const token = yield* issueBootstrap.pipe(
     Effect.provide(Database.layer),
     Effect.mapError((error) =>
-      error instanceof Unauthorized
+      error instanceof Conflict
         ? "An owner is already enrolled."
         : "Cannot issue an enrollment secret. Check the database connection and migrations."
     )

@@ -7,11 +7,12 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { PasswordRequest } from "@envoyos/protocol/Identity"
+import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Schema, Semaphore } from "effect"
 import { argon2, timingSafeEqual } from "node:crypto"
 
-import { type Actor, audit, type Call, denied } from "../Contract.ts"
+import { type Actor, audit, type Call } from "../Contract.ts"
 import { checkRecoveryCode, replaceCodes, resetOwner } from "./Owner.ts"
 import { challenges, owner } from "./Schema.ts"
 
@@ -74,33 +75,38 @@ export interface PasswordProof {
 /**
  * Decodes the request, reads the owner without a transaction and derives the key, so no database connection waits on
  * the hash. Checks the setup window, the setup secret and the login password. Only the owner has a password, so an
- * `expect` of `guest` fails before hashing. Fails with `Unauthorized` when a check fails and with `PasswordBusy` when
- * no hashing slot frees up within 2 seconds.
+ * `expect` of `guest` fails before hashing. Fails with `Unauthorized` when a check fails, with `Invalid` for a
+ * malformed request or a new password that is too short, and with `PasswordBusy` when no hashing slot frees up within
+ * 2 seconds.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const provePassword = Effect.fnUntraced(function*(input: unknown, expect?: Actor["kind"]) {
-  const request = yield* Schema.decodeUnknownEffect(PasswordRequest)(input).pipe(Effect.catch(() => denied))
+  const request = yield* Schema.decodeUnknownEffect(PasswordRequest)(input).pipe(Effect.mapError(() => new Invalid()))
   const { mode, password } = request
-  if (expect === "guest") return yield* denied
-  if (/[\uD800-\uDFFF]/u.test(password) || [...password].length < 12) return yield* denied
+  if (expect === "guest") return yield* new Unauthorized()
+
+  // A short password can only be wrong at sign-in, but a new one is invalid input.
+  if (/[\uD800-\uDFFF]/u.test(password) || [...password].length < 12) {
+    return yield* mode === "login" ? new Unauthorized() : new Invalid({ field: "password" })
+  }
 
   const restore = mode === "restore"
   const bootstrap = mode === "setup" || restore
   const secret = request.secret ? sha256Base64Url(request.secret) : null
   const now = yield* Clock.currentTimeMillis
   const [before] = yield* (yield* Database).select(fields).from(owner)
-  if (!before) return yield* denied
+  if (!before) return yield* new Unauthorized()
 
   if (bootstrap) {
     if (
       (!restore && !request.workspaceName?.trim()) || !before.bootstrap || (before.expiresAt ?? 0) <= now ||
       (before.setupMode === "recovery") !== restore ||
       (before.setupMode !== "browser" && before.bootstrap !== secret)
-    ) return yield* denied
-  } else if (before.bootstrap !== null) return yield* denied
+    ) return yield* new Unauthorized()
+  } else if (before.bootstrap !== null) return yield* new Unauthorized()
 
   const [version, salt, digest] = before.passwordHash?.split("$") ?? []
   const nonce = mode === "login" && salt ? salt : opaqueToken()
@@ -109,7 +115,7 @@ export const provePassword = Effect.fnUntraced(function*(input: unknown, expect?
     if (
       version !== "argon2id-v1" || !digest || !/^[a-f0-9]{64}$/.test(digest) ||
       !timingSafeEqual(key, Buffer.from(digest, "hex")) || before.username !== request.username.toLowerCase()
-    ) return yield* denied
+    ) return yield* new Unauthorized()
   }
 
   return { request, before, nonce, key } satisfies PasswordProof
@@ -117,7 +123,9 @@ export const provePassword = Effect.fnUntraced(function*(input: unknown, expect?
 
 /**
  * Rechecks the owner row under a lock, checks the actor and recovery rules, then writes the password and audit row.
- * Returns the same session and recovery instructions as a completed passkey ceremony. Fails with `Unauthorized`.
+ * Returns the same session and recovery instructions as a completed passkey ceremony. A refused proof fails with
+ * `Unauthorized`, a password change by an owner who is not fresh with `FreshSignInRequired`, and an owner row that
+ * changed since the proof with `Conflict`.
  *
  * @stability unstable
  * @category operations
@@ -133,11 +141,13 @@ export const applyPassword = Effect.fnUntraced(function*(call: Call, proof: Pass
   const changed = mode === "change"
   const secret = request.secret ? sha256Base64Url(request.secret) : null
 
-  if (changed && (call.actor?.kind !== "owner" || !call.actor.fresh || call.actor.id !== before.id)) {
-    return yield* denied
+  if (changed) {
+    if (!call.actor) return yield* new Unauthorized()
+    if (call.actor.kind !== "owner" || call.actor.id !== before.id) return yield* new Forbidden()
+    if (!call.actor.fresh) return yield* new FreshSignInRequired()
   }
   if (recover) {
-    if (!secret) return yield* denied
+    if (!secret) return yield* new Unauthorized()
     yield* checkRecoveryCode(call, secret)
   }
 
@@ -147,7 +157,7 @@ export const applyPassword = Effect.fnUntraced(function*(call: Call, proof: Pass
     !current || current.id !== before.id || current.bootstrap !== before.bootstrap ||
     current.passwordHash !== before.passwordHash || current.setupMode !== before.setupMode ||
     (bootstrap && (current.expiresAt ?? 0) <= (yield* Clock.currentTimeMillis))
-  ) return yield* denied
+  ) return yield* new Conflict()
 
   const login: Actor = { id: current.id, kind: "owner", fresh: true }
   const enrolled = { ...call, actor: login }

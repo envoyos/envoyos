@@ -83,7 +83,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Machines", (it) => {
         assert.isNull(yield* command((call) => Machines.claim(call, first.token)))
         assert.strictEqual(
           (yield* Effect.flip(command((call) => authorize(call, first.token, "alpha", "read", objectId))))._tag,
-          "Unauthorized"
+          "Forbidden"
         )
         yield* command((call) => Machines.configure(call, first.id, ["image.checksum"], 1))
         yield* command((call) => Machines.configure(call, second.id, ["image.checksum"], 1))

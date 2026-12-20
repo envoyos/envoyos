@@ -29,7 +29,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { dropCookie, grantCookie } from "../storage/Access.ts"
 import { context } from "./BrowserSession.ts"
-import { declareOnly, refusedAs, setCookie, setHeader } from "./HomeSession.ts"
+import { declareOnly, setCookie, setHeader } from "./HomeSession.ts"
 import { sharedResource } from "./SharedResources.ts"
 
 const declared = declareOnly(Invalid, Missing, Conflict, PayloadTooLarge, RateLimited, Unavailable, Forbidden)
@@ -102,7 +102,6 @@ export const shareRoutes = (config: ServerConfig) => {
 
             return grant
           },
-          refusedAs(() => new Missing()),
           declared
         ),
         "share-access": ({ payload }) =>
@@ -113,10 +112,7 @@ export const shareRoutes = (config: ServerConfig) => {
                 apps,
                 (call, installed) => accessShare(call, Redacted.value(token), payload, sharedResource(call, installed))
               )
-          ).pipe(
-            refusedAs(() => new Forbidden()),
-            grantDeclared
-          )
+          ).pipe(grantDeclared)
       })
   )
 

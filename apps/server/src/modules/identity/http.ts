@@ -4,11 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Unauthorized } from "@envoyos/identity/Contract"
-import { Effect, Layer } from "effect"
-import { HttpRouter, HttpServerResponse } from "effect/http"
+import { Layer } from "effect"
+import { HttpRouter } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { answer } from "../../platform/http/Failure.ts"
 import { brandAssets } from "./BrandAssets.ts"
 import { navigation } from "./BrowserSession.ts"
 import { publicProfile } from "./PublicProfile.ts"
@@ -21,11 +21,7 @@ import { publicProfile } from "./PublicProfile.ts"
  * @since 0.0.1
  */
 export const identityRoutes = (config: ServerConfig) => {
-  const navigate = navigation(config).pipe(Effect.catch((e) =>
-    e instanceof Unauthorized ?
-      Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })) :
-      Effect.die(e)
-  ))
+  const navigate = navigation(config).pipe(answer)
 
   return Layer.mergeAll(
     publicProfile(config),

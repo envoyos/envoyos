@@ -254,7 +254,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         assert.isUndefined(yield* db.transaction((tx) => resolve(call(tx), cookie)))
         assert.isTrue((yield* db.select().from(workspaceGrants).where(eq(workspaceGrants.id, id)))[0]?.revoked)
         assert.isTrue((yield* db.select().from(guests).where(eq(guests.id, guest)))[0]?.disabled)
-        yield* redeem.pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* redeem.pipe(expectFailure({ _tag: "Missing" }))
         yield* reviewConnection(work.id).pipe(expectFailure({ _tag: "QuarantineError", reason: "WrongPhase" }))
         assert.isFalse((yield* inspect()).ownerEnrolled)
 

@@ -61,9 +61,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
       yield* Effect.gen(function*() {
         const { request, create, redeem } = yield* example
         const { id, fragment } = yield* create({ audience: "link", limit: 1 })
-        assert.strictEqual((yield* Effect.flip(redeem(id)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(redeem(id)))._tag, "Missing")
 
-        const claim = redeem(fragment).pipe(Effect.catchTag("Unauthorized", () => Effect.succeed({ session: "" })))
+        const claim = redeem(fragment).pipe(Effect.catchTag("Missing", () => Effect.succeed({ session: "" })))
         const attempts = yield* Effect.all([claim, claim], { concurrency: 2 })
         const sessions = attempts.map((result) => result.session).filter(Boolean)
         assert.lengthOf(sessions, 1)
@@ -73,7 +73,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         assert.deepStrictEqual(yield* read, { content: "private" })
         assert.strictEqual(
           (yield* Effect.flip(request(owner, "access", { session, action: "download" })))._tag,
-          "Unauthorized"
+          "Forbidden"
         )
         yield* request(owner, "revoke", { id })
         assert.strictEqual((yield* Effect.flip(read))._tag, "Unauthorized")
@@ -89,11 +89,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const guest: Actor = { kind: "guest", fresh: true, id: randomUUID() }
         yield* db.insert(guests).values({ id: guest.id })
         const named = yield* create({ audience: "guest", guestId: guest.id })
-        assert.strictEqual((yield* Effect.flip(redeem(named.fragment, owner)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(redeem(named.fragment, owner)))._tag, "Missing")
         const { session } = yield* redeem(named.fragment, guest)
         const read = { session, action: "preview" }
         assert.strictEqual((yield* Effect.flip(request(undefined, "access", read)))._tag, "Unauthorized")
-        assert.strictEqual((yield* Effect.flip(create({ audience: "public" })))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(create({ audience: "public" })))._tag, "Invalid")
 
         const published = yield* create({ audience: "public", confirm: true })
         const publicSession = yield* redeem(published.fragment)
@@ -105,9 +105,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         assert.deepStrictEqual(yield* request(guest, "access", read), { content: "private" })
 
         yield* db.update(alphaItems).set({ message: "new" }).where(eq(alphaItems.id, resourceId))
-        assert.strictEqual((yield* Effect.flip(request(guest, "access", read)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(request(guest, "access", read)))._tag, "Forbidden")
         yield* db.delete(alphaItems).where(eq(alphaItems.id, resourceId))
-        assert.strictEqual((yield* Effect.flip(request(guest, "access", read)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(request(guest, "access", read)))._tag, "Forbidden")
       }).pipe(Effect.provide(runtime))
     }))
 
@@ -123,14 +123,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         yield* Effect.all([wrong, wrong, wrong, wrong, wrong])
         const open = (now: number) =>
           request(undefined, "redeem", { fragment, passphrase }, now).pipe(Effect.flatMap(redeemed))
-        assert.strictEqual((yield* Effect.flip(open(59_999)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(open(59_999)))._tag, "RateLimited")
         const { session } = yield* open(60_000)
         const send = (now: number) => request(undefined, "access", { session, action: "upload", content: "hello" }, now)
         yield* send(99_999)
         assert.strictEqual((yield* Effect.flip(send(100_000)))._tag, "Unauthorized")
         assert.strictEqual(
           (yield* Effect.flip(request(undefined, "access", { session, action: "preview" }, 99_999)))._tag,
-          "Unauthorized"
+          "Forbidden"
         )
         yield* db.transaction((tx) =>
           suspendShares({
@@ -179,7 +179,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const { id, fragment } = yield* create({ audience: "link", passphrase, expiresAt: 10_000_000 })
         const attempt = (now: number, guess = randomUUID()) =>
           request(undefined, "redeem", { fragment, passphrase: guess }, now)
-        const locked = (now: number) => attempt(now, passphrase).pipe(expectFailure({ _tag: "Unauthorized" }))
+        const locked = (now: number) => attempt(now, passphrase).pipe(expectFailure({ _tag: "RateLimited" }))
 
         for (let failure = 0; failure < 5; failure++) {
           assert.deepStrictEqual(yield* attempt(0), { denied: true })
@@ -273,17 +273,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const open = (fragment: string) => recipient("redeem", { fragment }).pipe(Effect.flatMap(redeemed))
         const expiresAt = now + 60000
         tamper = true
-        yield* publish({ expiresAt }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* publish({ expiresAt }).pipe(expectFailure({ _tag: "Missing" }))
         tamper = false
-        yield* publish({ expiresAt }, view("Wrong").revision).pipe(expectFailure({ _tag: "Unauthorized" }))
-        yield* publish({ expiresAt, actions: ["comment"] }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* publish({ expiresAt }, view("Wrong").revision).pipe(expectFailure({ _tag: "Conflict" }))
+        yield* publish({ expiresAt, actions: ["comment"] }).pipe(expectFailure({ _tag: "Invalid" }))
         const pinned = yield* publish({ expiresAt })
         const live = yield* publish({ expiresAt, live: true, actions: ["preview", "comment"] })
         const fixed = yield* open(pinned.token)
         const viewer = yield* open(live.token)
         const read = { ...fixed, action: "preview" }
         assert.deepStrictEqual(yield* recipient("access", read), first)
-        yield* recipient("access", { ...fixed, action: "download" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* recipient("access", { ...fixed, action: "download" }).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* recipient("access", read, []).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* recipient("access", read, [{ ...app, revision: app.revision + 1 }]).pipe(
           expectFailure({ _tag: "Unauthorized" })
@@ -297,24 +297,24 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const tagged = yield* Effect.promise(() => image.clone().withMetadata().toBuffer())
         for (const invalid of ["/9j/AA==", "/9j/AP/Z", tagged.toString("base64")]) {
           current = view(first.content, [invalid])
-          yield* publish({ expiresAt }, current.revision).pipe(expectFailure({ _tag: "Unauthorized" }))
+          yield* publish({ expiresAt }, current.revision).pipe(expectFailure({ _tag: "Missing" }))
         }
 
         // A preview changes the reviewed revision even when the text stays the same.
         const jpeg = yield* Effect.promise(() => image.toBuffer())
         const illustrated = view(first.content, [jpeg.toString("base64")])
         current = { ...illustrated, revision: first.revision }
-        yield* publish({ expiresAt }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* publish({ expiresAt }).pipe(expectFailure({ _tag: "Missing" }))
 
         current = illustrated
-        yield* recipient("access", comment).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* recipient("access", comment).pipe(expectFailure({ _tag: "Conflict" }))
         assert.deepStrictEqual(yield* recipient("access", { ...viewer, action: "preview" }), illustrated)
         const copy = yield* open((yield* publish({ expiresAt }, illustrated.revision)).token)
 
         current = view("Updated")
         assert.deepStrictEqual(yield* recipient("access", { ...copy, action: "preview" }), illustrated)
-        yield* recipient("access", { ...copy, action: "download" }).pipe(expectFailure({ _tag: "Unauthorized" }))
-        yield* recipient("access", comment).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* recipient("access", { ...copy, action: "download" }).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* recipient("access", comment).pipe(expectFailure({ _tag: "Conflict" }))
         assert.deepStrictEqual(yield* recipient("access", read), first)
         assert.deepStrictEqual(yield* recipient("access", { ...viewer, action: "preview" }), current)
         assert.deepStrictEqual(yield* recipient("access", { ...viewer, check: true }), {
@@ -322,19 +322,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
           revision: current.revision
         })
         yield* manage({ action: "revoke", id: randomUUID(), shareId: live.id }).pipe(
-          expectFailure({ _tag: "Unauthorized" })
+          expectFailure({ _tag: "Missing" })
         )
         yield* manage({ action: "revoke", id, shareId: live.id })
         yield* recipient("access", { ...viewer, check: true }).pipe(expectFailure({ _tag: "Unauthorized" }))
         const incompatible = yield* publish({ expiresAt }, current.revision)
         const oldReader = yield* open(incompatible.token)
         yield* db.update(shares).set({ version: "unsupported" }).where(eq(shares.id, incompatible.id))
-        yield* recipient("access", { ...oldReader, check: true }).pipe(expectFailure({ _tag: "Unauthorized" }))
-        yield* open(incompatible.token).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* recipient("access", { ...oldReader, check: true }).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* open(incompatible.token).pipe(expectFailure({ _tag: "Missing" }))
         yield* manage({ action: "revoke", id, shareId: incompatible.id })
         current = undefined
-        yield* recipient("access", read).pipe(expectFailure({ _tag: "Unauthorized" }))
-        yield* open(pinned.token).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* recipient("access", read).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* open(pinned.token).pipe(expectFailure({ _tag: "Missing" }))
         yield* db.update(shares).set({ expiresAt: now }).where(eq(shares.id, pinned.id))
         yield* expireShares
         const [expired] = yield* db.select().from(shares).where(eq(shares.id, pinned.id))

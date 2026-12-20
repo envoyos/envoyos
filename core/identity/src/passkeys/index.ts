@@ -6,12 +6,13 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Begin, Finish } from "@envoyos/protocol/Identity"
+import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, gt, lte } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { claimInvitation, guestActive, invitationValid } from "../access/Invitations.ts"
-import { type Actor, audit, type Call, denied } from "../Contract.ts"
+import { type Actor, audit, type Call } from "../Contract.ts"
 import { checkRecoveryCode, replaceCodes, resetOwner } from "./Owner.ts"
 import { challenges, credentials, owner } from "./Schema.ts"
 import { authenticate, optionsFor, registration } from "./WebAuthn.ts"
@@ -22,26 +23,30 @@ const installationFields = {
   displayName: owner.displayName
 }
 
-const freshOwner = (call: Call, id: string) => call.actor?.kind === "owner" && call.actor.id === id && call.actor.fresh
+const requireFreshOwner = Effect.fnUntraced(function*(call: Call, id: string) {
+  if (!call.actor) return yield* new Unauthorized()
+  if (call.actor.kind !== "owner" || call.actor.id !== id) return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+})
 
 // A login ceremony reveals the account kind only when it finishes. The other ceremonies fix it when they begin.
 const enrolledKind = (mode: typeof Begin.fields.mode.Type): Actor["kind"] | undefined =>
   mode === "login" ? undefined : mode === "guest" ? "guest" : "owner"
 
 const begin = Effect.fnUntraced(function*(call: Call, input: unknown, expect: Actor["kind"] | undefined) {
-  const request = yield* Schema.decodeUnknownEffect(Begin)(input).pipe(Effect.catch(() => denied))
+  const request = yield* Schema.decodeUnknownEffect(Begin)(input).pipe(Effect.mapError(() => new Invalid()))
   const { mode } = request
   const proof = request.secret ? sha256Base64Url(request.secret) : null
   const kind = enrolledKind(mode)
-  if (expect && kind && kind !== expect) return yield* denied
+  if (expect && kind && kind !== expect) return yield* new Invalid({ field: "expect" })
 
   const [installation] = yield* call.tx.select(installationFields).from(owner)
-  if (!installation || installation.bootstrap !== null) return yield* denied
+  if (!installation || installation.bootstrap !== null) return yield* new Unauthorized()
 
-  if (mode === "add" && !freshOwner(call, installation.id)) return yield* denied
-  if (mode === "guest" && (!proof || !(yield* invitationValid(call, proof)))) return yield* denied
+  if (mode === "add") yield* requireFreshOwner(call, installation.id)
+  if (mode === "guest" && (!proof || !(yield* invitationValid(call, proof)))) return yield* new Unauthorized()
   if (mode === "recover") {
-    if (!proof) return yield* denied
+    if (!proof) return yield* new Unauthorized()
     yield* checkRecoveryCode(call, proof)
   }
 
@@ -68,7 +73,7 @@ const finish = Effect.fnUntraced(
     expect: Actor["kind"] | undefined
   ) {
     const { challenge, credential } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(
-      Effect.catch(() => denied)
+      Effect.mapError(() => new Invalid())
     )
 
     const [pending] = yield* call.tx.delete(challenges).where(and(
@@ -76,7 +81,7 @@ const finish = Effect.fnUntraced(
       gt(challenges.expiresAt, call.now)
     )).returning()
 
-    if (!pending || !Schema.is(Begin.fields.mode)(pending.mode)) return yield* denied
+    if (!pending || !Schema.is(Begin.fields.mode)(pending.mode)) return yield* new Unauthorized()
     const { mode, proof, subject } = pending
     // Commit the spent challenge and the denial, but sign nobody in.
     const refuse = Effect.fnUntraced(function*(actor: Actor) {
@@ -87,7 +92,7 @@ const finish = Effect.fnUntraced(
     if (mode === "login") {
       const id = yield* authenticate(call, challenge, credential)
       const kind = id === installation.id ? "owner" : "guest"
-      if (kind === "guest" && !(yield* guestActive(call, id))) return yield* denied
+      if (kind === "guest" && !(yield* guestActive(call, id))) return yield* new Forbidden()
       if (expect && kind !== expect) return yield* refuse({ id, kind, fresh: true })
 
       const login: Actor = { id, kind, fresh: true }
@@ -95,8 +100,8 @@ const finish = Effect.fnUntraced(
       return { login, result: { id, kind: login.kind } }
     }
 
-    if (!subject || (mode !== "guest" && subject !== installation.id)) return yield* denied
-    if (mode === "add" && !freshOwner(call, subject)) return yield* denied
+    if (!subject || (mode !== "guest" && subject !== installation.id)) return yield* new Unauthorized()
+    if (mode === "add") yield* requireFreshOwner(call, subject)
     const kind = enrolledKind(mode) ?? "owner"
     if (expect && kind !== expect) return yield* refuse({ id: subject, kind, fresh: true })
 
@@ -105,18 +110,18 @@ const finish = Effect.fnUntraced(
     const enrolled = { ...call, actor: login }
 
     if (mode === "guest") {
-      if (!proof || subject === installation.id) return yield* denied
+      if (!proof || subject === installation.id) return yield* new Unauthorized()
       yield* claimInvitation(enrolled, proof, subject)
     }
 
     if (mode === "recover") {
-      if (!proof) return yield* denied
+      if (!proof) return yield* new Unauthorized()
       yield* resetOwner(call, subject, proof)
     }
 
     const [created] = yield* call.tx.insert(credentials).values({ ...key, subject }).onConflictDoNothing()
       .returning({ id: credentials.id })
-    if (!created) return yield* denied
+    if (!created) return yield* new Conflict()
 
     yield* audit(enrolled, "passkey." + mode, subject)
     const codes = mode === "recover" ? yield* replaceCodes(enrolled, subject) : undefined
@@ -131,7 +136,8 @@ const finish = Effect.fnUntraced(
 
 /**
  * Starts a passkey ceremony and stores its challenge for two minutes. `add` needs a fresh owner, `guest` a valid
- * invitation and `recover` a recovery code. Fails with `Unauthorized`.
+ * invitation and `recover` a recovery code. A refused proof fails with `Unauthorized`, a malformed request with
+ * `Invalid`, and an owner who is not fresh with `FreshSignInRequired`.
  *
  * @stability unstable
  * @category running
@@ -144,7 +150,7 @@ export const beginCeremony = Effect.fn("Passkeys.begin")(
 // Serialize enrollment and sign-in with recovery, including issuance of the new session.
 const lockedOwner = Effect.fnUntraced(function*(call: Call) {
   const [installation] = yield* call.tx.select(installationFields).from(owner).for("update")
-  if (!installation || installation.bootstrap !== null) return yield* denied
+  if (!installation || installation.bootstrap !== null) return yield* new Unauthorized()
 
   return installation
 })
@@ -152,7 +158,8 @@ const lockedOwner = Effect.fnUntraced(function*(call: Call) {
 /**
  * Verifies a finished ceremony and returns the login to issue. With `expect`, a ceremony for the other account kind
  * spends its challenge, records a denial and returns `{ denied: true }` instead of a login, so the caller can commit
- * and answer without a session. Fails with `Unauthorized`.
+ * and answer without a session. A refused proof fails with `Unauthorized`, an inactive guest with `Forbidden` and a
+ * passkey that is already enrolled with `Conflict`.
  *
  * @stability unstable
  * @category running
@@ -165,7 +172,8 @@ export const finishCeremony = Effect.fn("Passkeys.finish")(
 )
 
 /**
- * Replaces the fresh owner's recovery codes and returns the new ones, shown once. Fails with `Unauthorized`.
+ * Replaces the fresh owner's recovery codes and returns the new ones, shown once. Fails with `FreshSignInRequired`
+ * when the owner is not fresh.
  *
  * @stability unstable
  * @category running
@@ -173,7 +181,7 @@ export const finishCeremony = Effect.fn("Passkeys.finish")(
  */
 export const replaceRecoveryCodes = Effect.fn("Passkeys.codes")(function*(call: Call) {
   const installation = yield* lockedOwner(call)
-  if (!freshOwner(call, installation.id)) return yield* denied
+  yield* requireFreshOwner(call, installation.id)
 
   return { codes: yield* replaceCodes(call, installation.id) }
 })

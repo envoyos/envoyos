@@ -5,17 +5,17 @@
  * @since 0.0.1
  */
 import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
-import { Missing, Reauthorize } from "@envoyos/sdk/Errors"
+import { Forbidden, FreshSignInRequired, Invalid, Missing, Reauthorize, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } from "node:crypto"
 
-import { audit, type Call, denied } from "./Contract.ts"
+import { audit, type Call } from "./Contract.ts"
 import { events, vault } from "./Schema.ts"
 
 /**
- * The failures of `Credentials.use` besides `Unauthorized`, re-exported so packages that only depend on identity can
+ * The failures of `Credentials.use` besides the actor checks, re-exported so packages that only depend on identity can
  * name them in inferred types.
  *
  * @stability unstable
@@ -225,7 +225,8 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
 
   const save = Effect.fn("Credentials.store")(
     function*(call: Call, service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
-      if (call.actor?.kind !== "owner") return yield* denied
+      if (!call.actor) return yield* new Unauthorized()
+      if (call.actor.kind !== "owner") return yield* new Forbidden()
 
       const row = { id: randomUUID(), owner: call.actor.id, service, purpose, version: current }
       const ciphertext = yield* seal(row, value)
@@ -236,18 +237,26 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     }
   )
 
-  const store = (call: Call, service: VaultService, purpose: string, value: Redacted.Redacted<string>) =>
-    call.actor?.fresh ? save(call, service, purpose, value) : denied
+  const store = Effect.fnUntraced(
+    function*(call: Call, service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
+      if (call.actor?.kind === "owner" && !call.actor.fresh) return yield* new FreshSignInRequired()
 
-  const storeManaged = (
+      return yield* save(call, service, purpose, value)
+    }
+  )
+
+  const storeManaged = Effect.fnUntraced(function*(
     call: Call,
     service: Extract<VaultService, "agent" | "approval" | "program">,
     purpose: string,
     value: Redacted.Redacted<string>
-  ) =>
-    service === "agent" || service === "approval" || service === "program"
-      ? save(call, service, purpose, value)
-      : denied
+  ) {
+    if (service !== "agent" && service !== "approval" && service !== "program") {
+      return yield* new Invalid({ field: "service" })
+    }
+
+    return yield* save(call, service, purpose, value)
+  })
 
   const use = Effect.fn("Credentials.use")(
     function*<A, E, R>(
@@ -257,7 +266,8 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
       purpose: string,
       operation: (value: Redacted.Redacted<string>) => Effect.Effect<A, E, R>
     ) {
-      if (call.actor?.kind !== "owner") return yield* denied
+      if (!call.actor) return yield* new Unauthorized()
+      if (call.actor.kind !== "owner") return yield* new Forbidden()
 
       const [row] = yield* call.tx.select().from(vault).where(
         and(eq(vault.id, id), eq(vault.owner, call.actor.id), eq(vault.service, service), eq(vault.purpose, purpose))
@@ -275,7 +285,9 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
   )
 
   const rotate = Effect.fn("Credentials.rotate")(function*(call: Call) {
-    if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+    if (!call.actor) return yield* new Unauthorized()
+    if (call.actor.kind !== "owner") return yield* new Forbidden()
+    if (!call.actor.fresh) return yield* new FreshSignInRequired()
 
     const [row] = yield* call.tx.select().from(vault).where(
       and(eq(vault.owner, call.actor.id), ne(vault.version, current))
@@ -297,7 +309,8 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     purpose: string,
     value: Redacted.Redacted<string>
   ) {
-    if (call.actor?.kind !== "owner") return yield* denied
+    if (!call.actor) return yield* new Unauthorized()
+    if (call.actor.kind !== "owner") return yield* new Forbidden()
 
     const [row] = yield* call.tx.select().from(vault).where(and(
       eq(vault.id, id),
@@ -307,7 +320,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
       eq(vault.suspended, false)
     )).for("update")
 
-    if (!row) return yield* denied
+    if (!row) return yield* new Missing()
 
     const ciphertext = yield* seal(row, value)
 

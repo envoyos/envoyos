@@ -280,7 +280,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     link: binding.origin + projection.path
   })
   assert.isUndefined(yield* source.resolve({ ...viewer, audience: "guest" }, "private"))
-  assert.strictEqual((yield* send({ ...index, payload: { ...projection, path: "//example.org" } })).status, 401)
+  assert.strictEqual((yield* send({ ...index, payload: { ...projection, path: "//example.org" } })).status, 400)
   yield* post({ ...index, payload: { ...projection, deleted: true } })
   yield* post(index)
   assert.isUndefined(yield* source.resolve(viewer, "private"))

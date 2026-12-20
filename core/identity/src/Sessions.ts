@@ -6,11 +6,12 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
+import { Conflict, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { guestActive } from "./access/Invitations.ts"
-import { type Actor, audit, type Call, denied } from "./Contract.ts"
+import { type Actor, audit, type Call } from "./Contract.ts"
 import { families, flows, sessions } from "./Schema.ts"
 
 /**
@@ -145,7 +146,8 @@ export const issueCode = Effect.fn("Sessions.authorize")(function*(call: Call, s
       gt(flows.expires, call.now),
       isNull(flows.code)
     )).returning()
-  if (!row) return yield* denied
+  // The request expired or already has a code.
+  if (!row) return yield* new Conflict()
   return { app: row.app, callback: row.callback, location: row.callback + "?code=" + code + "&state=" + state }
 })
 
@@ -167,15 +169,15 @@ export const exchange = Effect.fn("Sessions.exchange")(
         gt(flows.expires, call.now)
       )
     ).returning()
-    if (!row?.family) return yield* denied
+    if (!row?.family) return yield* new Unauthorized()
 
     // Installed backends retain their own PKCE verifier. First-party flows split it across the DB and browser.
     const verifier = app.startsWith("installed:") ? nonce : sha256Base64Url(row.seed + nonce)
-    if (row.challenge !== sha256Base64Url(verifier)) return yield* denied
+    if (row.challenge !== sha256Base64Url(verifier)) return yield* new Unauthorized()
     const token = opaqueToken()
     yield* call.tx.insert(sessions).values({ digest: sha256Base64Url(token), family: row.family, host, app })
     const session = yield* resolve(call, token, app, host)
-    if (!session) return yield* denied
+    if (!session) return yield* new Unauthorized()
     return { token, actor: session.actor }
   }
 )

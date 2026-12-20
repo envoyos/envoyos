@@ -3,11 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, like, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
-import { audit, type Call, denied } from "../Contract.ts"
+import { audit, type Call } from "../Contract.ts"
 import { families, flows } from "../Schema.ts"
 import { guests, invitations, workspaceGrants } from "./Schema.ts"
 
@@ -40,20 +41,23 @@ const disconnect = Effect.fnUntraced(function*(call: Call, guest: string, app: s
 /** @internal */
 export const activate = Effect.fnUntraced(function*(call: Call, row: typeof invitations.$inferSelect, input: unknown) {
   const app = call.installed?.find((app) => app.id === row.app)
-  if (!app || !Schema.is(Recipient)(input) || input.guestId !== row.guestId || !permits(app, row.role, row.actions)) {
-    return yield* denied
-  }
+  if (!app) return yield* new Missing()
+  if (!Schema.is(Recipient)(input) || input.guestId !== row.guestId) return yield* new Invalid({ field: "guestId" })
+
+  // The app's access rules changed since the invitation was issued.
+  if (!permits(app, row.role, row.actions)) return yield* new Conflict()
 
   // Serialize competing confirmations, even when there is no existing grant to lock.
   const [guest] = yield* call.tx.select().from(guests).where(eq(guests.id, input.guestId)).for("update")
-  if (!guest || guest.disabled) return yield* denied
+  if (!guest) return yield* new Missing()
+  if (guest.disabled) return yield* new Forbidden()
   const [active] = yield* call.tx.select({ id: workspaceGrants.id }).from(workspaceGrants).where(and(
     eq(workspaceGrants.guest, guest.id),
     eq(workspaceGrants.installation, row.app),
     eq(workspaceGrants.revoked, false),
     gt(workspaceGrants.expires, call.now)
   )).limit(1)
-  if (active) return yield* denied
+  if (active) return yield* new Conflict()
   yield* disconnect(call, guest.id, row.app)
   yield* call.tx.insert(workspaceGrants).values({
     id: row.id,
@@ -70,26 +74,27 @@ export const activate = Effect.fnUntraced(function*(call: Call, row: typeof invi
 
 /** @internal */
 export const narrow = Effect.fnUntraced(function*(call: Call, owner: string, input: unknown) {
-  if (!Schema.is(Narrow)(input)) return yield* denied
+  if (!Schema.is(Narrow)(input)) return yield* new Invalid()
   const [row] = yield* call.tx.select().from(invitations).where(
     and(
       eq(invitations.owner, owner),
       eq(invitations.id, input.id),
       eq(invitations.confirmed, true),
       eq(invitations.revoked, false),
-      eq(invitations.revision, input.revision),
       gt(invitations.expires, call.now)
     )
   ).for("update")
+  if (!row) return yield* new Missing()
+  if (row.revision !== input.revision) return yield* new Conflict()
   if (
-    !row || !input.actions.some(read) || input.actions.length >= row.actions.length ||
+    !input.actions.some(read) || input.actions.length >= row.actions.length ||
     new Set(input.actions).size !== input.actions.length || !input.actions.every((a) => row.actions.includes(a))
-  ) return yield* denied
+  ) return yield* new Invalid({ field: "actions" })
   const change = { actions: [...input.actions], revision: row.revision + 1 }
   const [grant] = yield* call.tx.update(workspaceGrants).set(change).where(
     and(eq(workspaceGrants.id, row.id), eq(workspaceGrants.revoked, false), eq(workspaceGrants.revision, row.revision))
   ).returning({ id: workspaceGrants.id })
-  if (!grant) return yield* denied
+  if (!grant) return yield* new Conflict()
   yield* call.tx.update(invitations).set(change).where(eq(invitations.id, row.id))
   yield* audit(call, "invitation.narrow", row.id)
   return grant

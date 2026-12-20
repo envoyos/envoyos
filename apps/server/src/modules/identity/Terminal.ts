@@ -10,14 +10,14 @@ import * as Models from "@envoyos/ai/Models"
 import * as Reports from "@envoyos/ai/Reports"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
-import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
 import { deployment } from "@envoyos/integrations/Authority"
 import { bindings, connections } from "@envoyos/integrations/Schema"
 import { clients } from "@envoyos/mcp/Schema"
 import type { Application } from "@envoyos/protocol/Application"
 import type { TerminalOptions, TerminalSubcommand } from "@envoyos/protocol/IdentityDevices"
 import { points } from "@envoyos/recovery/Schema"
-import { Invalid } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { shares } from "@envoyos/sharing/Schema"
 import { usage } from "@envoyos/storage/uploads/Quota"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
@@ -55,7 +55,8 @@ export const terminal = Effect.fnUntraced(
       gt(devices.expires, call.now)
     )).for("update")
 
-    if (!device?.owner || !device.actions.includes("inspect")) return yield* denied
+    if (!device?.owner) return yield* new Unauthorized()
+    if (!device.actions.includes("inspect")) return yield* new Forbidden()
 
     if (options.app && !call.apps.includes(options.app)) return yield* new Invalid()
 

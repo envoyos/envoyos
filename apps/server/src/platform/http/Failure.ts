@@ -41,6 +41,7 @@ import { HttpServerError, HttpServerResponse } from "effect/http"
 
 import { InstallationConflict } from "../../modules/workspace/Installation.ts"
 import { QuotaConflict } from "../../modules/workspace/Workloads.ts"
+import { RequestId } from "./RequestId.ts"
 
 const wire = [
   Invalid,
@@ -118,6 +119,25 @@ export const respond = Effect.fnUntraced(function*(error: Wire, requestId: strin
 
   return yield* Effect.die(error)
 })
+
+/**
+ * Answers every sdk error a route outside the `HttpApi` groups fails with through {@link respond}, with the request
+ * ID Ingress assigned. Every other failure dies, so Ingress reports it once and answers 503.
+ *
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const answer = <A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<A | HttpServerResponse.HttpServerResponse, never, R> =>
+  Effect.catch(effect, (error) =>
+    Effect.gen(function*() {
+      const declared = passthrough(error)
+      if (declared === undefined) return yield* Effect.die(error)
+
+      return yield* respond(declared, yield* RequestId)
+    }))
 
 /**
  * Maps a body read past the limit Ingress or the middleware set to `PayloadTooLarge`, which covers chunked requests

@@ -37,7 +37,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { transact } from "../../platform/http/Call.ts"
 import { domainAccess } from "../system/DomainAccess.ts"
-import { declareOnly, type HomeSession, homeTransaction, refusedAs, setCookie, setHeader } from "./HomeSession.ts"
+import { declareOnly, type HomeSession, homeTransaction, setCookie, setHeader } from "./HomeSession.ts"
 import { savePortrait } from "./PublicProfile.ts"
 
 // The gate adds `Forbidden`. A refused ceremony or proof answers `Unauthorized`: no credential was valid.
@@ -181,7 +181,6 @@ export const ceremonyRoutes = (config: ServerConfig) => {
         ),
         "verify-invite": ({ payload }) =>
           homeTransaction(apps, (call) => Effect.flatMap(installed(call), (call) => verifyInvite(call, payload))).pipe(
-            refusedAs(() => new Forbidden()),
             // The mail provider needs reconnecting, which the invited guest cannot do.
             Effect.catchIf((error) => error instanceof Reauthorize, () => Effect.fail(new Unavailable())),
             declared
@@ -242,12 +241,8 @@ export const accountRoutes = (config: ServerConfig) => {
           transact(
             apps,
             (call) => Effect.flatMap(listActive(call), (installed) => claim({ ...call, installed }, payload))
-          ).pipe(
-            refusedAs(() => new Forbidden()),
-            declared
-          ),
-        demo: ({ payload }) =>
-          transact(apps, (call) => demoRecords(call, payload)).pipe(refusedAs(() => new Forbidden()), declared)
+          ).pipe(declared),
+        demo: ({ payload }) => transact(apps, (call) => demoRecords(call, payload)).pipe(declared)
       })
   )
 

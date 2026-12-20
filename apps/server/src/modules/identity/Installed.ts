@@ -19,8 +19,7 @@ import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { passthrough, respond, tooLarge } from "../../platform/http/Failure.ts"
-import { RequestId } from "../../platform/http/RequestId.ts"
+import { answer, tooLarge } from "../../platform/http/Failure.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 import { project } from "../workspace/InstalledSearch.ts"
 import { context } from "./BrowserSession.ts"
@@ -234,15 +233,5 @@ export const installedRoutes = (config: Pick<ServerConfig, "branding">) =>
         return Effect.succeed(HttpServerResponse.jsonUnsafe(reply, { headers: { "cache-control": "no-store" } }))
       }))
       return yield* result
-    }).pipe(
-      // Every other failure dies, so Ingress reports it once and answers 503.
-      Effect.catch((error) =>
-        Effect.gen(function*() {
-          const declared = passthrough(error)
-          if (declared === undefined) return yield* Effect.die(error)
-
-          return yield* respond(declared, yield* RequestId)
-        })
-      )
-    )
+    }).pipe(answer)
   )

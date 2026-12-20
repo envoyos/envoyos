@@ -47,7 +47,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { credentialFields } from "./CredentialInventory.ts"
-import { declareOnly, refusedAs, setCookie } from "./HomeSession.ts"
+import { declareOnly, setCookie } from "./HomeSession.ts"
 import { sharedResource } from "./SharedResources.ts"
 
 // Lists run without a fresh sign-in, so only changes may ask for one.
@@ -84,8 +84,6 @@ const mailDeclared = declareOnly(
   FreshSignInRequired,
   Reauthorize
 )
-const forbidden = refusedAs(() => new Forbidden())
-const missing = refusedAs(() => new Missing())
 const done = { ok: true } as const
 
 // The handler resolves the cookie again to learn which session family the caller holds.
@@ -151,8 +149,8 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
         uploads: ({ payload }) =>
           transact(apps, (call) => call.tx.select().from(shareUploads).where(eq(shareUploads.shareId, payload.id)))
             .pipe(declared),
-        devices: () => transact(apps, listDevices).pipe(forbidden, declared),
-        invitations: () => installed(listInvitations).pipe(forbidden, declared),
+        devices: () => transact(apps, listDevices).pipe(declared),
+        invitations: () => installed(listInvitations).pipe(declared),
         "share-create": ({ payload }) =>
           transact(
             apps,
@@ -162,14 +160,13 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
                 (installed) => createShare(call, payload, sharedResource(call, installed))
               )
           )
-            .pipe(forbidden, declared),
+            .pipe(declared),
         "share-revoke": ({ payload }) =>
           transact(apps, (call) => revokeShare(call, payload)).pipe(
             Effect.map(({ id }) => ({ id, revoked: true as const })),
-            missing,
             declared
           ),
-        codes: () => transact(apps, replaceRecoveryCodes).pipe(forbidden, freshDeclared),
+        codes: () => transact(apps, replaceRecoveryCodes).pipe(freshDeclared),
         "passkey-remove": ({ payload }) =>
           owned((call, id) =>
             Effect.gen(function*() {
@@ -199,7 +196,6 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
 
             return yield* transact(apps, service.rotate)
           },
-          forbidden,
           freshDeclared
         ),
         terminate: ({ payload }) =>
@@ -236,20 +232,17 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
             Effect.mapError((error) => Failure.integration(error) ?? error),
             freshDeclared
           ),
-        inspect: ({ payload }) =>
-          transact(apps, (call) => reviewPairing(call, payload, false)).pipe(missing, freshDeclared),
-        approve: ({ payload }) =>
-          transact(apps, (call) => reviewPairing(call, payload, true)).pipe(missing, freshDeclared),
-        rotate: ({ payload }) => transact(apps, (call) => rotateDevice(call, payload)).pipe(missing, freshDeclared),
-        revoke: ({ payload }) => transact(apps, (call) => revokeDevice(call, payload)).pipe(missing, freshDeclared),
-        invite: ({ payload }) => installed((call) => invite(call, payload)).pipe(forbidden, freshDeclared),
-        "email-invite": ({ payload }) => installed((call) => emailInvite(call, payload)).pipe(forbidden, mailDeclared),
-        confirm: ({ payload }) =>
-          installed((call) => settleInvitation(call, "confirm", payload)).pipe(missing, freshDeclared),
+        inspect: ({ payload }) => transact(apps, (call) => reviewPairing(call, payload, false)).pipe(freshDeclared),
+        approve: ({ payload }) => transact(apps, (call) => reviewPairing(call, payload, true)).pipe(freshDeclared),
+        rotate: ({ payload }) => transact(apps, (call) => rotateDevice(call, payload)).pipe(freshDeclared),
+        revoke: ({ payload }) => transact(apps, (call) => revokeDevice(call, payload)).pipe(freshDeclared),
+        invite: ({ payload }) => installed((call) => invite(call, payload)).pipe(freshDeclared),
+        "email-invite": ({ payload }) => installed((call) => emailInvite(call, payload)).pipe(mailDeclared),
+        confirm: ({ payload }) => installed((call) => settleInvitation(call, "confirm", payload)).pipe(freshDeclared),
         cancel: ({ payload }) =>
-          transact(apps, (call) => settleInvitation(call, "cancel", payload)).pipe(missing, freshDeclared),
-        reset: ({ payload }) => transact(apps, (call) => resetDemo(call, payload)).pipe(missing, freshDeclared),
-        disable: ({ payload }) => transact(apps, (call) => disableGuest(call, payload)).pipe(missing, freshDeclared)
+          transact(apps, (call) => settleInvitation(call, "cancel", payload)).pipe(freshDeclared),
+        reset: ({ payload }) => transact(apps, (call) => resetDemo(call, payload)).pipe(freshDeclared),
+        disable: ({ payload }) => transact(apps, (call) => disableGuest(call, payload)).pipe(freshDeclared)
       })
   )
 

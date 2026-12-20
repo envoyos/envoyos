@@ -108,18 +108,18 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
       const pair = yield* run(undefined, "pair", reader).pipe(Effect.flatMap(paired))
 
       assert.deepStrictEqual<unknown>(yield* run(undefined, "poll", pair), { id: pair.id, status: "pending" })
-      assert.strictEqual((yield* Effect.flip(run(guest, "approve", pair)))._tag, "Unauthorized")
+      assert.strictEqual((yield* Effect.flip(run(guest, "approve", pair)))._tag, "Forbidden")
       yield* run(owner, "approve", pair)
       const { token } = yield* run(undefined, "poll", pair).pipe(Effect.flatMap(issued))
-      assert.strictEqual((yield* Effect.flip(run(undefined, "poll", pair)))._tag, "Unauthorized")
+      assert.strictEqual((yield* Effect.flip(run(undefined, "poll", pair)))._tag, "Missing")
 
       const use = (key: string, app: string, action: string, id: string) =>
         db.transaction((tx) => authorize(call(tx, undefined, 1), key, app, action, id))
 
       assert.strictEqual(yield* use(token, "alpha", "read", resource), "agent/" + pair.id)
-      assert.strictEqual((yield* Effect.flip(use(token, "alpha", "read", randomUUID())))._tag, "Unauthorized")
+      assert.strictEqual((yield* Effect.flip(use(token, "alpha", "read", randomUUID())))._tag, "Forbidden")
       assert.strictEqual((yield* Effect.flip(use(token, "beta", "read", resource)))._tag, "Unauthorized")
-      assert.strictEqual((yield* Effect.flip(use(token, "alpha", "create", resource)))._tag, "Unauthorized")
+      assert.strictEqual((yield* Effect.flip(use(token, "alpha", "create", resource)))._tag, "Forbidden")
 
       const rotated = yield* run(owner, "rotate", pair).pipe(Effect.flatMap(issued))
       assert.strictEqual((yield* Effect.flip(use(token, "alpha", "read", resource)))._tag, "Unauthorized")
@@ -127,7 +127,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
 
       yield* run(owner, "revoke", pair)
       assert.deepStrictEqual<unknown>(yield* run(owner, "revoke", pair), { id: pair.id })
-      assert.strictEqual((yield* Effect.flip(run({ ...owner, id: randomUUID() }, "revoke", pair)))._tag, "Unauthorized")
+      assert.strictEqual((yield* Effect.flip(run({ ...owner, id: randomUUID() }, "revoke", pair)))._tag, "Missing")
 
       const revocations = yield* db.select({ id: events.id }).from(events).where(and(
         eq(events.action, "device.revoke"),
@@ -138,7 +138,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
       assert.strictEqual((yield* Effect.flip(use(rotated.token, "alpha", "read", resource)))._tag, "Unauthorized")
 
       const late = yield* run(undefined, "pair", reader)
-      assert.strictEqual((yield* Effect.flip(run(owner, "approve", late, 600_000)))._tag, "Unauthorized")
+      assert.strictEqual((yield* Effect.flip(run(owner, "approve", late, 600_000)))._tag, "Missing")
     }).pipe(Effect.provide(runtime))
   }))
 
@@ -157,17 +157,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
         const claim = Effect.result(run(guest, "claim", alpha))
         const race = yield* Effect.all([claim, claim], { concurrency: 2 })
         assert.sameMembers(race.map((r) => r._tag), ["Success", "Failure"])
-        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "alpha" })))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "alpha" })))._tag, "Forbidden")
         yield* run(owner, "confirm", alpha)
         assert.strictEqual(
           (yield* Effect.flip(run(guest, "demo", { app: "alpha", resource: randomUUID() })))._tag,
-          "Unauthorized"
+          "Invalid"
         )
         assert.strictEqual(
           (yield* Effect.flip(
             db.transaction((tx) => authorize(call(tx, guest, 0), undefined, "alpha", "read", randomUUID()))
           ))._tag,
-          "Unauthorized"
+          "Forbidden"
         )
         yield* run(guest, "demo", { app: "alpha", message: "private note" })
 
@@ -185,7 +185,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
         })
         assert.strictEqual(
           (yield* Effect.flip(run(guest, "demo", { app: "beta", message: "no write" })))._tag,
-          "Unauthorized"
+          "Forbidden"
         )
 
         yield* run(owner, "reset", alpha)
@@ -210,11 +210,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
         assert.strictEqual(notes[0].resourceId, notes[1].resourceId)
         for (const event of changes) assert.deepStrictEqual(event.payload, { id: event.resourceId })
 
-        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "alpha" })))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "alpha" })))._tag, "Forbidden")
         yield* run(guest, "demo", { app: "beta" })
-        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "beta" }, 604_800_000)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "beta" }, 604_800_000)))._tag, "Forbidden")
         yield* run(owner, "disable", { guestId: guest.id })
-        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "beta" })))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "beta" })))._tag, "Forbidden")
       }).pipe(Effect.provide(runtime))
     }))
 })

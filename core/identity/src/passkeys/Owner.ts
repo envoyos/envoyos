@@ -7,11 +7,12 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
+import { Conflict, Unauthorized } from "@envoyos/sdk/Errors"
 import { eq, isNotNull, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { audit, type Call, denied } from "../Contract.ts"
+import { audit, type Call } from "../Contract.ts"
 import { challenges, credentials, owner, recoveryCodes } from "./Schema.ts"
 
 /**
@@ -38,7 +39,8 @@ export const issueBootstrap = Effect.gen(function*() {
     setWhere: isNotNull(owner.bootstrap)
   }).returning({ id: owner.id })
 
-  if (!issued) return yield* denied
+  // An owner is already enrolled.
+  if (!issued) return yield* new Conflict()
   return token
 })
 
@@ -68,7 +70,7 @@ export const replaceCodes = Effect.fnUntraced(function*(call: Call, ownerId: str
  */
 export const checkRecoveryCode = Effect.fnUntraced(function*(call: Call, proof: string) {
   const [valid] = yield* call.tx.select().from(recoveryCodes).where(eq(recoveryCodes.digest, proof))
-  if (!valid) return yield* denied
+  if (!valid) return yield* new Unauthorized()
 })
 
 /**

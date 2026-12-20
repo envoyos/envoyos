@@ -230,9 +230,9 @@ export const installedStorage = Effect.gen(function*() {
   assert.containsSubset(yield* invoke("objects.read", { capacity: true }), { used: 6, reserved: 0 })
   assert.containsSubset(yield* redeem(fixed.token), { file: { id: first.id } })
   assert.containsSubset(yield* redeem(live.token), { file: { id: second.id } })
-  yield* redeem(live.token, []).pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* redeem(live.token, []).pipe(expectFailure({ _tag: "Missing" }))
   yield* invoke("objects.share", { revoke: fixed.id })
-  yield* redeem(fixed.token).pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* redeem(fixed.token).pipe(expectFailure({ _tag: "Missing" }))
   const settings = ConfigProvider.layer(
     ConfigProvider.fromUnknown({
       SCAN_PROVIDER: "managed",
@@ -258,7 +258,7 @@ export const installedStorage = Effect.gen(function*() {
       storageInventory({ ...request, actor: { ...actor, id: randomUUID() }, tx }, "uploads")
     )
   )
-  yield* redeem(live.token).pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* redeem(live.token).pipe(expectFailure({ _tag: "Missing" }))
   yield* invoke("objects.read", { id: second.id }).pipe(expectFailure({ _tag: "Missing" }))
   yield* invoke("objects.delete", read)
   assert.containsSubset(yield* invoke("objects.read", { capacity: true }), { used: 0, reserved: 0, retained: 3 })

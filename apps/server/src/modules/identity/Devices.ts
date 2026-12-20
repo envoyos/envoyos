@@ -21,7 +21,7 @@ import { Effect, Redacted } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { declareOnly, homeTransaction, refusedAs } from "./HomeSession.ts"
+import { declareOnly, homeTransaction } from "./HomeSession.ts"
 import { terminal } from "./Terminal.ts"
 
 const declared = declareOnly(Invalid, Missing, Conflict, PayloadTooLarge, RateLimited, Unavailable, Forbidden)
@@ -51,10 +51,8 @@ export const deviceRoutes = (config: ServerConfig) => {
     "identityDevice",
     (handlers) =>
       handlers.handleAll({
-        pair: ({ payload }) =>
-          homeTransaction(apps, (call) => pair(call, payload)).pipe(refusedAs(() => new Forbidden()), declared),
-        poll: ({ payload }) =>
-          homeTransaction(apps, (call) => poll(call, payload)).pipe(refusedAs(() => new Forbidden()), declared),
+        pair: ({ payload }) => homeTransaction(apps, (call) => pair(call, payload)).pipe(declared),
+        poll: ({ payload }) => homeTransaction(apps, (call) => poll(call, payload)).pipe(declared),
         terminal: ({ payload }) =>
           Effect.flatMap(
             CurrentDevice,

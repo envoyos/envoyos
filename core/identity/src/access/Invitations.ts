@@ -8,11 +8,12 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Claim, Demo } from "@envoyos/protocol/Identity"
 import { Disable, InvitationTarget, Invite } from "@envoyos/protocol/IdentityInvitations"
+import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { audit, type Call, denied } from "../Contract.ts"
+import { audit, type Call } from "../Contract.ts"
 import { demoItems, guests, invitations } from "./Schema.ts"
 
 import { activate, narrow, permits, revokeWorkspaces } from "./Workspaces.ts"
@@ -75,15 +76,16 @@ export const guestActive = Effect.fnUntraced(function*(call: Call, id: string) {
  */
 export const claimInvitation = Effect.fn("Invitations.claim")(
   function*(call: Call, invitationDigest: string, guestId: string) {
-    if (call.actor && (call.actor.kind !== "guest" || call.actor.id !== guestId)) return yield* denied
-    if (!(yield* invitationValid(call, invitationDigest))) return yield* denied
+    if (call.actor && (call.actor.kind !== "guest" || call.actor.id !== guestId)) return yield* new Forbidden()
+    if (!(yield* invitationValid(call, invitationDigest))) return yield* new Missing()
 
     yield* call.tx.insert(guests).values({ id: guestId }).onConflictDoNothing()
-    if (!(yield* guestActive(call, guestId))) return yield* denied
+    if (!(yield* guestActive(call, guestId))) return yield* new Forbidden()
 
     const [claim] = yield* call.tx.update(invitations).set({ guestId, digest: null })
       .where(redeemable(call, invitationDigest)).returning({ id: invitations.id })
-    if (!claim) return yield* denied
+    // Another claim spent the invitation first.
+    if (!claim) return yield* new Conflict()
 
     yield* audit(call, "invitation.claim", claim.id)
     return claim
@@ -117,7 +119,7 @@ export const demoAllowed = Effect.fnUntraced(function*(call: Call, id: string, a
 
 /**
  * Reads the signed-in guest's demo records for one app and, with `message`, adds one when the role is `tester`.
- * Fails with `Unauthorized` without a confirmed invitation.
+ * Fails with `Forbidden` without a confirmed invitation.
  *
  * @stability unstable
  * @category mutations
@@ -125,20 +127,22 @@ export const demoAllowed = Effect.fnUntraced(function*(call: Call, id: string, a
  */
 export const demoRecords = Effect.fnUntraced(function*(call: Call, body: unknown) {
   const input = yield* Schema.decodeUnknownEffect(Demo, { onExcessProperty: "error" })(body).pipe(
-    Effect.catch(() => denied)
+    Effect.mapError(() => new Invalid())
   )
-  if (call.actor?.kind !== "guest" || !demoRegistered(call, input.app)) return yield* denied
-  if (!(yield* guestActive(call, call.actor.id))) return yield* denied
+  if (!call.actor) return yield* new Unauthorized()
+  if (call.actor.kind !== "guest") return yield* new Forbidden()
+  if (!demoRegistered(call, input.app)) return yield* new Missing()
+  if (!(yield* guestActive(call, call.actor.id))) return yield* new Forbidden()
 
   const [grant] = yield* call.tx.select().from(invitations).where(eligible(call, call.actor.id, input.app))
     .orderBy(desc(invitations.expires), invitations.id).limit(1).for("update")
-  if (!grant) return yield* denied
+  if (!grant) return yield* new Forbidden()
 
   const items = yield* call.tx.select({ id: demoItems.id, message: demoItems.message }).from(demoItems)
     .where(eq(demoItems.grant, grant.id)).orderBy(demoItems.id)
 
   if (input.message !== undefined) {
-    if (grant.role !== "tester" || items.length >= 10) return yield* denied
+    if (grant.role !== "tester" || items.length >= 10) return yield* new Forbidden()
 
     const item = { id: randomUUID(), message: input.message }
     yield* call.tx.insert(demoItems).values({ ...item, grant: grant.id })
@@ -161,22 +165,27 @@ export const demoRecords = Effect.fnUntraced(function*(call: Call, body: unknown
  * @since 0.0.1
  */
 export const invite = Effect.fn("Invitations.create")(function*(call: Call, input: unknown) {
-  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+  if (!call.actor) return yield* new Unauthorized()
+  if (call.actor.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
 
   const owner = call.actor.id
-  if (!Schema.is(Invite)(input) || "email" in input) return yield* denied
+  if (!Schema.is(Invite)(input) || "email" in input) return yield* new Invalid()
   const installed = call.installed?.find((app) => app.slug === input.app)
   const id = randomUUID()
   const tester = input.role === "tester"
   if (installed) {
-    if (!input.actions || !permits(installed, input.role, input.actions)) return yield* denied
-    if (tester ? !input.days || input.days > 30 : !input.workspace || input.workspace.startsWith("test-")) {
-      return yield* denied
+    if (!input.actions || !permits(installed, input.role, input.actions)) {
+      return yield* new Invalid({ field: "actions" })
     }
+    if (tester ? !input.days || input.days > 30 : !input.workspace || input.workspace.startsWith("test-")) {
+      return yield* new Invalid()
+    }
+  } else if (!demoRegistered(call, input.app)) {
+    return yield* new Missing()
   } else if (
-    !demoRegistered(call, input.app) || !["reader", "tester"].includes(input.role) ||
-    !input.days || input.days > 30 || input.actions || input.workspace
-  ) return yield* denied
+    !["reader", "tester"].includes(input.role) || !input.days || input.days > 30 || input.actions || input.workspace
+  ) return yield* new Invalid()
 
   const invitation = opaqueToken()
   const expires = input.days ? call.now + input.days * 86_400_000 : 253402300799999
@@ -202,27 +211,31 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
 })
 
 /**
- * Binds an invitation to the signed-in guest. Fails with `Unauthorized` for any other caller or a spent invitation.
+ * Binds an invitation to the signed-in guest. Fails with `Forbidden` for any other caller and `Missing` for a spent
+ * invitation.
  *
  * @stability unstable
  * @category mutations
  * @since 0.0.1
  */
 export const claim = Effect.fnUntraced(function*(call: Call, input: unknown) {
-  if (call.actor?.kind !== "guest" || !Schema.is(Claim)(input)) return yield* denied
+  if (!call.actor) return yield* new Unauthorized()
+  if (call.actor.kind !== "guest") return yield* new Forbidden()
+  if (!Schema.is(Claim)(input)) return yield* new Invalid()
 
   return yield* claimInvitation(call, sha256Base64Url(input.invitation), call.actor.id)
 })
 
 /**
- * Lists the owner's invitations with app slugs, latest expiry first. Fails with `Unauthorized` for any other caller.
+ * Lists the owner's invitations with app slugs, latest expiry first. Fails with `Forbidden` for any other caller.
  *
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
 export const listInvitations = Effect.fnUntraced(function*(call: Call) {
-  if (call.actor?.kind !== "owner") return yield* denied
+  if (!call.actor) return yield* new Unauthorized()
+  if (call.actor.kind !== "owner") return yield* new Forbidden()
 
   const rows = yield* call.tx.select({
     id: invitations.id,
@@ -248,19 +261,22 @@ export const listInvitations = Effect.fnUntraced(function*(call: Call) {
 })
 
 /**
- * Disables a guest, revokes their invitations and workspace grants. Fails with `Unauthorized` for an unknown guest.
+ * Disables a guest, revokes their invitations and workspace grants. Fails with `Missing` for an unknown guest.
  *
  * @stability unstable
  * @category mutations
  * @since 0.0.1
  */
 export const disableGuest = Effect.fnUntraced(function*(call: Call, input: unknown) {
-  if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(Disable)(input)) return yield* denied
+  if (!call.actor) return yield* new Unauthorized()
+  if (call.actor.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+  if (!Schema.is(Disable)(input)) return yield* new Invalid()
 
   const [guest] = yield* call.tx.update(guests).set({ disabled: true }).where(eq(guests.id, input.guestId)).returning(
     { id: guests.id }
   )
-  if (!guest) return yield* denied
+  if (!guest) return yield* new Missing()
 
   yield* call.tx.update(invitations).set({ revoked: true }).where(eq(invitations.guestId, input.guestId))
   yield* revokeWorkspaces(call, { guest: guest.id })
@@ -269,19 +285,25 @@ export const disableGuest = Effect.fnUntraced(function*(call: Call, input: unkno
 })
 
 /**
- * Deletes the records a demo invitation's guest created. Fails with `Unauthorized` for an unknown or installed-app
- * invitation.
+ * Deletes the records a demo invitation's guest created. Fails with `Missing` for an unknown invitation and `Invalid`
+ * for an installed-app invitation.
  *
  * @stability unstable
  * @category mutations
  * @since 0.0.1
  */
 export const resetDemo = Effect.fnUntraced(function*(call: Call, input: unknown) {
-  if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(InvitationTarget)(input)) return yield* denied
+  if (!call.actor) return yield* new Unauthorized()
+  if (call.actor.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+  if (!Schema.is(InvitationTarget)(input)) return yield* new Invalid()
 
   const [grant] = yield* call.tx.select({ id: invitations.id, app: invitations.app }).from(invitations)
     .where(and(eq(invitations.owner, call.actor.id), eq(invitations.id, input.id))).for("update")
-  if (!grant || !demoRegistered(call, grant.app)) return yield* denied
+  if (!grant) return yield* new Missing()
+
+  // Only demo invitations keep records here.
+  if (!demoRegistered(call, grant.app)) return yield* new Invalid({ field: "id" })
 
   yield* call.tx.delete(demoItems).where(eq(demoItems.grant, grant.id))
   yield* audit(call, "demo.reset", grant.id)
@@ -290,14 +312,17 @@ export const resetDemo = Effect.fnUntraced(function*(call: Call, input: unknown)
 
 /**
  * Confirms a claimed invitation, which activates an installed app's workspace grant, or cancels an invitation and
- * revokes its grant. Fails with `Unauthorized` for an unknown, revoked or, on confirm, unclaimed invitation.
+ * revokes its grant. Fails with `Missing` for an unknown, revoked or, on confirm, unclaimed invitation.
  *
  * @stability unstable
  * @category mutations
  * @since 0.0.1
  */
 export const settleInvitation = Effect.fnUntraced(function*(call: Call, op: "confirm" | "cancel", input: unknown) {
-  if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(InvitationTarget)(input)) return yield* denied
+  if (!call.actor) return yield* new Unauthorized()
+  if (call.actor.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+  if (!Schema.is(InvitationTarget)(input)) return yield* new Invalid()
 
   const match = and(eq(invitations.owner, call.actor.id), eq(invitations.id, input.id))
   const unconfirmed = and(
@@ -307,7 +332,7 @@ export const settleInvitation = Effect.fnUntraced(function*(call: Call, op: "con
   )
   const [grant] = yield* call.tx.select().from(invitations)
     .where(and(match, eq(invitations.revoked, false), op === "confirm" ? unconfirmed : undefined)).for("update")
-  if (!grant) return yield* denied
+  if (!grant) return yield* new Missing()
 
   if (op === "confirm" && !demoRegistered(call, grant.app)) yield* activate(call, grant, input)
   if (op === "cancel") yield* revokeWorkspaces(call, { id: grant.id })
@@ -336,7 +361,9 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
     case "invite":
       return yield* invite(call, input)
     case "narrow":
-      if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+      if (!call.actor) return yield* new Unauthorized()
+      if (call.actor.kind !== "owner") return yield* new Forbidden()
+      if (!call.actor.fresh) return yield* new FreshSignInRequired()
       return yield* narrow(call, call.actor.id, input)
     case "disable":
       return yield* disableGuest(call, input)
@@ -346,6 +373,6 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
     case "cancel":
       return yield* settleInvitation(call, op, input)
     default:
-      return yield* denied
+      return yield* new Invalid({ field: "operation" })
   }
 })

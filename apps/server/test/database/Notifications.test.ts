@@ -623,7 +623,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         if (!("invitation" in result) || !result.invitation) return yield* Effect.die("Missing enrollment token")
 
         assert.isTrue(yield* db.transaction((tx) => invitationValid(call(tx), sha256Base64Url(result.invitation))))
-        yield* verify(proof(mail[3])).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* verify(proof(mail[3])).pipe(expectFailure({ _tag: "Missing" }))
 
         yield* db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: invitation.id }))
 
@@ -635,7 +635,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         yield* db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: revoked.id }))
 
         yield* db.transaction((tx) => verifyInvite(call(tx), { link: revokedLink })).pipe(
-          expectFailure({ _tag: "Unauthorized" })
+          expectFailure({ _tag: "Missing" })
         )
         assert.lengthOf(mail, 5)
 

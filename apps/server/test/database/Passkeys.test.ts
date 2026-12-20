@@ -64,9 +64,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
 
       yield* access(setup).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* reopenSetup
-      yield* access({ ...setup, password: "short" }).pipe(expectFailure({ _tag: "Unauthorized" }))
-      yield* access({ ...setup, username: "bad name" }).pipe(expectFailure({ _tag: "Unauthorized" }))
-      yield* begin({ mode: "bootstrap" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* access({ ...setup, password: "short" }).pipe(expectFailure({ _tag: "Invalid", field: "password" }))
+      yield* access({ ...setup, username: "bad name" }).pipe(expectFailure({ _tag: "Invalid" }))
+      yield* begin({ mode: "bootstrap" }).pipe(expectFailure({ _tag: "Invalid" }))
 
       const stale = Redacted.value(yield* issueBootstrap)
       const secret = Redacted.value(yield* issueBootstrap)
@@ -87,8 +87,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       assert.strictEqual(enrolled.username, "casey")
       assert.notInclude(enrolled.passwordHash!, password)
       assert.isNull(enrolled.bootstrap)
-      yield* reopenSetup.pipe(expectFailure({ _tag: "Unauthorized" }))
-      yield* issueBootstrap.pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* reopenSetup.pipe(expectFailure({ _tag: "Conflict" }))
+      yield* issueBootstrap.pipe(expectFailure({ _tag: "Conflict" }))
       yield* access({ ...setup, secret }).pipe(expectFailure({ _tag: "Unauthorized" }))
 
       const signIn = { mode: "login", username: "casey", password }
@@ -103,8 +103,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       assert.lengthOf(yield* db.select().from(credentials), 1)
 
       const change = { ...signIn, mode: "change", password: opaqueToken() }
-      yield* access(change, { ...login, fresh: false }).pipe(expectFailure({ _tag: "Unauthorized" }))
-      yield* access(change, { ...login, kind: "guest" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+      yield* access(change, { ...login, fresh: false }).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
+      yield* access(change, { ...login, kind: "guest" }).pipe(expectFailure({ _tag: "Forbidden" }))
       yield* access(change, login)
       yield* access(signIn).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* access({ ...change, mode: "login" })

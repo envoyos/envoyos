@@ -20,7 +20,7 @@ import { aiAvailability } from "./Services.ts"
 
 const available: Availability = { _tag: "Available" } as const
 const missing = { _tag: "NotConfigured" } as const
-const denied = { _tag: "Denied" } as const
+const refused = { _tag: "Denied" } as const
 const disabled = { _tag: "Disabled" } as const
 
 // Capabilities the platform implements. Other names in these namespaces do not exist.
@@ -59,7 +59,7 @@ const connection = Effect.fnUntraced(function*(call: Call, app: string, owner: s
   const active = yield* list({ owner, apps: [app], fresh: false, trace: call.traceId }, app, call.tx)
   if (active.some((row) => resource === undefined || row.id === resource)) return available
   if (!resource) return missing
-  if (!Schema.is(Uuid)(resource)) return denied
+  if (!Schema.is(Uuid)(resource)) return refused
 
   const [row] = yield* call.tx.select({ state: connections.state, policy: bindings.policy })
     .from(bindings).innerJoin(connections, eq(bindings.connection, connections.id))
@@ -77,7 +77,7 @@ const connection = Effect.fnUntraced(function*(call: Call, app: string, owner: s
   ) {
     return { _tag: "Expired" } as const
   }
-  return denied
+  return refused
 })
 
 /** @internal */
@@ -88,10 +88,10 @@ export const availability = Effect.fn("Installed.discovery")(function*(
   resource?: string
 ) {
   const access = yield* decide(call, client, { operation, resource: resource ?? "*" }, true)
-  if (access.decision !== "allow") return denied
+  if (access.decision !== "allow") return refused
 
   // An app-defined operation is a permission the app enforces itself, so the grant decision is its availability.
-  if (!Schema.is(platform)(operation)) return namespaces.has(operation.split(".")[0]) ? denied : available
+  if (!Schema.is(platform)(operation)) return namespaces.has(operation.split(".")[0]) ? refused : available
 
   const manifest = client.release.manifest
   const owner = call.actor?.kind === "owner" ? call.actor.id : undefined
@@ -105,30 +105,30 @@ export const availability = Effect.fn("Installed.discovery")(function*(
     case "storage.objects.share":
     case "storage.objects.configure":
     case "storage.processing.run":
-      return owner ? yield* storageAvailability(call, client, resource, operation) : denied
+      return owner ? yield* storageAvailability(call, client, resource, operation) : refused
     case "sharing.documents":
-      return owner && manifest.resources?.some((item) => !resource || item.name === resource) ? available : denied
+      return owner && manifest.resources?.some((item) => !resource || item.name === resource) ? available : refused
     case "intelligence.use":
-      return owner ? yield* aiAvailability(call, client, resource) : denied
+      return owner ? yield* aiAvailability(call, client, resource) : refused
     case "connections.execute":
-      return owner ? yield* connection(call, client.id, owner, resource) : denied
+      return owner ? yield* connection(call, client.id, owner, resource) : refused
     case "telegram.commands":
-      if (!owner) return denied
+      if (!owner) return refused
       if (Option.isNone(yield* Config.option(Config.Redacted("TELEGRAM_BOT_TOKEN")))) return disabled
       return (yield* linkStatus(call.tx, owner)) ? available : missing
     case "search.index":
     case "search.content":
     case "search.semantic":
-      if (!owner || (resource && !manifest.resources?.some((item) => item.name === resource))) return denied
+      if (!owner || (resource && !manifest.resources?.some((item) => item.name === resource))) return refused
       return (yield* blocked(call.tx, "search", [client.id])) ? disabled : available
     case "mcp.resources":
     case "mcp.prompts":
     case "mcp.skills":
     case "mcp.tools":
-      if (!owner) return denied
+      if (!owner) return refused
       return (yield* blocked(call.tx, "mcp", [client.id])) ? disabled : available
     case "notifications.send":
-      if (!owner || (resource && !manifest.notifications?.includes(resource))) return denied
+      if (!owner || (resource && !manifest.notifications?.includes(resource))) return refused
       return manifest.notifications?.length ? available : missing
     case "events.publish":
     case "agents.run":
@@ -136,7 +136,7 @@ export const availability = Effect.fn("Installed.discovery")(function*(
     case "connections.list":
     case "telemetry.emit":
     case "services.background":
-      return owner ? available : denied
+      return owner ? available : refused
     default:
       return absurd(operation)
   }

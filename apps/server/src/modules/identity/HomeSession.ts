@@ -7,7 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
 import { familyCookie, resolve } from "@envoyos/identity/Sessions"
-import { type PayloadTooLarge, Unauthorized } from "@envoyos/sdk/Errors"
+import type { PayloadTooLarge } from "@envoyos/sdk/Errors"
 import { type Duration, Effect } from "effect"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
 
@@ -71,20 +71,6 @@ export const setHeader = (name: string, value: string) =>
   HttpEffect.appendPreResponseHandler((_, response) =>
     Effect.succeed(HttpServerResponse.setHeader(response, name, value))
   )
-
-/**
- * Turns a core refusal into the error that names its meaning on this endpoint. Behind a session middleware the
- * caller is signed in, so a refusal must never answer 401 and sign the browser out.
- *
- * @stability unstable
- * @category combinators
- * @since 0.0.1
- */
-export const refusedAs =
-  <W>(make: () => W) => <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, W | Exclude<E, Unauthorized>, R> =>
-    Effect.catch(effect, (error): Effect.Effect<never, W | Exclude<E, Unauthorized>> =>
-      // Every other failure is not an `Unauthorized`, which the compiler cannot narrow for a generic `E`.
-      Effect.fail(error instanceof Unauthorized ? make() : error as Exclude<E, Unauthorized>))
 
 type WireClass = new(...args: never) => Failure.Wire
 

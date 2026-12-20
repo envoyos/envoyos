@@ -9,11 +9,12 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import type { Transaction } from "@envoyos/database/Database"
 import { invitationAppActive, invite as createInvitation } from "@envoyos/identity/access/Invitations"
 import { invitations } from "@envoyos/identity/access/Schema"
-import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { VerifyInvite } from "@envoyos/protocol/IdentityInvitations"
 import { mailbox } from "@envoyos/protocol/Notifications"
+import { Conflict, Forbidden, Invalid, Missing, RateLimited } from "@envoyos/sdk/Errors"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, or } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -32,7 +33,7 @@ import { deliver } from "./Transport.ts"
 export const invite = Effect.fn("Notifications.invite")(function*(call: Call, input: Record<string, unknown>) {
   const { email, ...options } = input
 
-  if (!Schema.is(mailbox)(email)) return yield* denied
+  if (!Schema.is(mailbox)(email)) return yield* new Invalid({ field: "email" })
 
   const grant = yield* createInvitation(call, options)
 
@@ -66,7 +67,7 @@ export const invite = Effect.fn("Notifications.invite")(function*(call: Call, in
  * @since 0.0.1
  */
 export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(call: Call, input: unknown) {
-  if (!Schema.is(VerifyInvite)(input)) return yield* denied
+  if (!Schema.is(VerifyInvite)(input)) return yield* new Invalid()
 
   const [current] = yield* call.tx.select({ challenge: challenges, grant: invitations }).from(challenges)
     .innerJoin(invitations, eq(invitations.id, challenges.invitation))
@@ -79,13 +80,15 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
       gt(invitations.expires, call.now)
     )).for("update")
 
-  if (!current || !invitationAppActive(call, current.grant.app)) return yield* denied
+  if (!current || !invitationAppActive(call, current.grant.app)) return yield* new Missing()
 
   const { challenge, grant } = current
   const match = eq(challenges.invitation, grant.id)
 
   if (input.code === undefined) {
-    if (challenge.sent !== null && challenge.sent + 60000 > call.now) return yield* denied
+    if (challenge.sent !== null && challenge.sent + 60000 > call.now) {
+      return yield* new RateLimited({ retryAfter: Math.max(1, Math.ceil((challenge.sent + 60000 - call.now) / 1000)) })
+    }
 
     const credentials = yield* Credentials
     const proof = code()
@@ -116,7 +119,10 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
     return { delivery: delivery.outcome }
   }
 
-  if (challenge.attempts >= 5 || challenge.expires <= call.now) return yield* denied
+  if (challenge.attempts >= 5) return yield* new Forbidden()
+
+  // The code expired, so the guest asks for a new one.
+  if (challenge.expires <= call.now) return yield* new Conflict()
 
   if (challenge.code !== sha256Base64Url(input.link + input.code)) {
     yield* call.tx.update(challenges).set({ attempts: challenge.attempts + 1 }).where(match)

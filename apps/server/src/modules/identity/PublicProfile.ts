@@ -5,8 +5,9 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { Invalid } from "@envoyos/sdk/Errors"
 import { eq, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -25,12 +26,14 @@ const portrait = Schema.String.check(Schema.isMaxLength(48000), Schema.isPattern
  * @since 0.0.1
  */
 export const savePortrait = Effect.fnUntraced(function*(call: Call, subject: string, image: unknown) {
-  const encoded = yield* Schema.decodeUnknownEffect(portrait)(image).pipe(Effect.catch(() => denied))
+  const encoded = yield* Schema.decodeUnknownEffect(portrait)(image).pipe(
+    Effect.mapError(() => new Invalid({ field: "avatar" }))
+  )
 
   const png = yield* Effect.tryPromise(() =>
     sharp(Buffer.from(encoded, "base64"), { limitInputPixels: 256 * 256, failOn: "warning" })
       .resize(256, 256).png().toBuffer()
-  ).pipe(Effect.catch(() => denied))
+  ).pipe(Effect.mapError(() => new Invalid({ field: "avatar" })))
 
   yield* call.tx.update(owner).set({ avatar: png.toString("base64") }).where(eq(owner.id, subject))
 })

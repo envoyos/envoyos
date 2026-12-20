@@ -8,8 +8,9 @@ import { active, allowsLogin } from "@envoyos/applications/Registry"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { appCookie, beginFlow, exchange, familyCookie, issueCode, proof, resolve } from "@envoyos/identity/Sessions"
+import { Conflict, Forbidden, Unauthorized } from "@envoyos/sdk/Errors"
 import { sql } from "drizzle-orm"
 import { Clock, type Duration, Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -68,12 +69,12 @@ export const context = Effect.fnUntraced(function*(tx: Transaction, request: Req
 export const verifiedSession = Effect.fnUntraced(function*(call: Call, request: Request, app: string) {
   const token = request.cookies[appCookie(app)]
   const session = yield* resolve(call, token, app, request.headers.host)
-  if (!session || !token) return yield* denied
-  if (request.headers.authorization !== undefined) return yield* denied
+  if (!session || !token) return yield* new Unauthorized()
+  if (request.headers.authorization !== undefined) return yield* new Unauthorized()
   const actor = session.actor
   const csrf = proof(token, app)
   if (request.method === "POST" && (!request.headers.origin || request.headers["x-csrf"] !== csrf)) {
-    return yield* denied
+    return yield* new Unauthorized()
   }
   return { actor, csrf }
 })
@@ -87,7 +88,9 @@ export const verifiedSession = Effect.fnUntraced(function*(call: Call, request: 
  */
 export const appSession = Effect.fnUntraced(function*(call: Call, request: Request, app: string) {
   const { actor, csrf } = yield* verifiedSession(call, request, app)
-  if (actor.kind === "guest" && app !== "share" && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
+  if (actor.kind === "guest" && app !== "share" && !(yield* demoAllowed(call, actor.id, app))) {
+    return yield* new Forbidden()
+  }
   return { actor, csrf }
 })
 
@@ -106,12 +109,12 @@ export const session = Effect.fnUntraced(
   ) {
     const db = yield* Database
     const request = yield* HttpServerRequest.HttpServerRequest
-    if (!request.cookies[appCookie(app)]) return yield* denied
+    if (!request.cookies[appCookie(app)]) return yield* new Unauthorized()
     const device = request.cookies[deviceCookie] ?? ""
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* context(tx, request, apps)
       const { actor } = yield* appSession(call, request, app)
-      if (app === "system" && actor.kind !== "owner") return yield* denied
+      if (app === "system" && actor.kind !== "owner") return yield* new Forbidden()
       return yield* work({ ...call, actor }, device)
     }))
   }
@@ -131,7 +134,8 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
   const base = "https://" + host
   const { api, home, console: consoleOrigin, share: shareOrigin } = config.branding.origins
   const url = new URL(request.url, base)
-  if (url.origin !== base) return yield* denied
+  // A sign-in request that cannot proceed leaves the browser without a session, so it answers 401.
+  if (url.origin !== base) return yield* new Unauthorized()
   const query = url.searchParams
   const state = query.get("state") ?? ""
   const apps = config.apps.map((a) => a.id)
@@ -139,7 +143,7 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const call = yield* context(tx, request, apps)
     if (url.pathname === "/auth/authorize" && base === home) {
-      if (!/^[a-zA-Z0-9_-]{43}$/.test(state)) return yield* denied
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(state)) return yield* new Unauthorized()
       const session = yield* resolve(call, request.cookies[familyCookie])
       if (!session) return HttpServerResponse.redirect(home + "/auth?continue=" + state)
       const flow = yield* issueCode(call, state, session.id)
@@ -147,9 +151,9 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
         const installation = yield* active(call, flow.app.split(":")[1])
         if (
           flow.app !== "installed:" + installation.id + ":" + installation.revision ||
-          flow.callback !== installation.origin + "/auth/callback" ||
-          !(yield* allowsLogin({ ...call, actor: session.actor }, installation))
-        ) return yield* denied
+          flow.callback !== installation.origin + "/auth/callback"
+        ) return yield* new Conflict()
+        if (!(yield* allowsLogin({ ...call, actor: session.actor }, installation))) return yield* new Forbidden()
       }
 
       return HttpServerResponse.redirect(flow.location).pipe(
@@ -162,9 +166,9 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
     const action = share ? prefix : route
     const proxy = base !== api && !share
     const entry = config.apps.find((a) => a.id === app)
-    if (!share && !entry && app !== "system") return yield* denied
-    if (app === "system" && proxy) return yield* denied
-    if (proxy && (!entry?.proxy || entry.host + config.suffix !== host)) return yield* denied
+    if (!share && !entry && app !== "system") return yield* new Unauthorized()
+    if (app === "system" && proxy) return yield* new Unauthorized()
+    if (proxy && (!entry?.proxy || entry.host + config.suffix !== host)) return yield* new Unauthorized()
     const callback = base + (share ? "" : proxy ? "/api" : "/" + app) + "/callback"
     const key = "__Host-flow-" + app
     if (action === "login") {
@@ -174,7 +178,7 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
       if (consent && /^[\w-]{43}$/.test(consent)) query.delete("authorize")
 
       if ([...query.keys()].some((k) => k !== "app") || (query.has("app") && query.get("app") !== app)) {
-        return yield* denied
+        return yield* new Unauthorized()
       }
       const flow = yield* beginFlow(call, app, callback)
       return HttpServerResponse.redirect(home + (consent ? "/auth?continue=" : "/auth/authorize?state=") + flow.state)
@@ -191,10 +195,10 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
       const target = app === "system" ? /^(console|home)\./.exec(saved ?? "") : null
       const consent = target?.[1] === "console" ? /^console\.([\w-]{43})\./.exec(saved ?? "") : null
       const nonce = saved?.slice(consent?.[0].length ?? target?.[0].length ?? 0)
-      if (!nonce) return yield* denied
+      if (!nonce) return yield* new Unauthorized()
       const { token, actor } = yield* exchange(call, app, host, callback, state, query.get("code") ?? "", nonce)
       if (actor.kind === "guest" && !share && !(app === "system" && target?.[1] === "home")) {
-        if (!(yield* demoAllowed(call, actor.id, app))) return yield* denied
+        if (!(yield* demoAllowed(call, actor.id, app))) return yield* new Forbidden()
       }
       const destination = consent ? consoleOrigin + "/mcp?authorize=" + consent[1] : target
         ? (target[1] === "console" ? consoleOrigin : home) + "/"
@@ -211,7 +215,7 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
         ? response
         : response.pipe(cookie(deviceCookie, opaqueToken(), "365 days"))
     }
-    if (action !== "session") return yield* denied
+    if (action !== "session") return yield* new Unauthorized()
     return HttpServerResponse.jsonUnsafe(yield* appSession(call, request, app))
   }))
 })

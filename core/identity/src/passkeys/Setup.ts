@@ -5,11 +5,11 @@
  */
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
+import { Conflict, Forbidden } from "@envoyos/sdk/Errors"
 import { and, eq, isNotNull, ne } from "drizzle-orm"
 import { Clock, Config, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { denied } from "../Contract.ts"
 import { owner } from "./Schema.ts"
 
 const mode = Config.Literals(["browser", "protected"], "OWNER_SETUP_MODE").pipe(
@@ -52,7 +52,7 @@ export const initializeSetup = Effect.gen(function*() {
  */
 export const reopenSetup = Effect.gen(function*() {
   if ((yield* mode) !== "browser" || (yield* Config.String("ROLE").pipe(Config.withDefault("all"))) === "recovery") {
-    return yield* denied
+    return yield* new Forbidden()
   }
 
   const db = yield* Database
@@ -63,5 +63,6 @@ export const reopenSetup = Effect.gen(function*() {
     expiresAt: now + duration
   }).where(and(isNotNull(owner.bootstrap), ne(owner.setupMode, "recovery"))).returning({ id: owner.id })
 
-  if (!opened) return yield* denied
+  // An owner is already enrolled, or recovery holds the window.
+  if (!opened) return yield* new Conflict()
 })

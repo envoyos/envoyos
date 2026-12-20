@@ -68,11 +68,11 @@ The owner sets the windows in days. `GET /system/retention` reads them with the 
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | --------------------- |
 | `activity`  | Event and delivery history: events with their deliveries, attempts, receipts and publications, webhook and notification history, integration executions, MCP invocations | 30      | 7 to 365              |
 | `runs`      | Workflow, automation and agent runs                                                                                                                                      | 90      | 7 to 730              |
-| `usage`     | AI usage records                                                                                                                                                         | 400     | 62 to 3650            |
+| `usage`     | AI usage records and their daily rollups                                                                                                                                 | 400     | 62 to 3650            |
 | `incidents` | Resolved incidents                                                                                                                                                       | 180     | 30 to 3650            |
 | `audit`     | `core.identity_audit`, `core.installation_history` and `events.audit`                                                                                                    | 730     | 365 to 3650, or never |
 
-`usage` keeps at least 62 days so a monthly budget always has its history. `audit` keeps at least 365 days. The runtime has no `DELETE` on audit tables. It calls `core.prune_audit`, which refuses a cut inside 365 days by the database's clock. Changing that floor takes a migration.
+`usage` keeps at least 62 days, longer than any budget period. Budget checks read the daily rollups in `ai.usage_days`, so pruning `ai.requests` never changes a balance. `audit` keeps at least 365 days. The runtime has no `DELETE` on audit tables. It calls `core.prune_audit`, which refuses a cut inside 365 days by the database's clock. Changing that floor takes a migration.
 
 An event stays while any delivery is unfinished or completed inside the window, and while an automation run still names it. A finished automation run follows `runs`, then its event goes on a later pass. When an event goes, its publish key stops deduplicating.
 

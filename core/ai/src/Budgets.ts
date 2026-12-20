@@ -12,11 +12,12 @@ import { send } from "@envoyos/notifications/Inbox"
 import type * as AI from "@envoyos/protocol/AI"
 import { Missing } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { and, desc, eq, gte, sql } from "drizzle-orm"
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
+import { record } from "./budgets/Usage.ts"
 import { AIError, reject } from "./Errors.ts"
-import { limits, requestRecord, requests } from "./Schema.ts"
+import { limits, requestRecord, requests, usageDays } from "./Schema.ts"
 
 /**
  * Optional server attribution. Untrusted application payloads cannot assign an agent.
@@ -137,17 +138,24 @@ const balance = Effect.fnUntraced(function*(
 ) {
   const { start, resetsAt } = calendar(config.period, now)
   const [totals] = yield* tx.select({
-    settled: sql<number>`coalesce(sum(${requests.cost}),0)`.mapWith(Number),
-    held: sql<number>`coalesce(sum(${requests.reserved}) filter (where ${requests.cost} is null),0)`.mapWith(Number),
-    unresolved: sql<number>`count(*) filter (where ${requests.cost} is null and
-      (${requests.state} <> 'running' or ${requests.started} <= ${now - 660000}))`.mapWith(Number),
-    requests: sql<number>`count(*)`.mapWith(Number),
-    tokens: sql<number>`coalesce(sum(coalesce(${requests.input}::bigint+${requests.output},${requests.estimated})),0)`
-      .mapWith(Number)
-  }).from(requests).where(and(
+    settled: sql<number>`coalesce(sum(${usageDays.settled}),0)`.mapWith(Number),
+    held: sql<number>`coalesce(sum(${usageDays.held}),0)`.mapWith(Number),
+    requests: sql<number>`coalesce(sum(${usageDays.requests}),0)`.mapWith(Number),
+    tokens: sql<number>`coalesce(sum(${usageDays.tokens}),0)`.mapWith(Number)
+  }).from(usageDays).where(and(
+    eq(usageDays.owner, owner),
+    eq(usageDays.environment, environment),
+    gte(usageDays.day, start),
+    ...budgetDimensions.map((field) => config[field] === undefined ? undefined : eq(usageDays[field], config[field]))
+  ))
+
+  // Open reservations stay few, so the partial index `requests_unsettled` keeps this count small.
+  const [open] = yield* tx.select({ unresolved: sql<number>`count(*)`.mapWith(Number) }).from(requests).where(and(
     eq(requests.owner, owner),
     eq(requests.environment, environment),
+    isNull(requests.cost),
     gte(requests.started, start),
+    sql`(${requests.state} <> 'running' or ${requests.started} <= ${now - 660000})`,
     ...budgetDimensions.map((field) => config[field] === undefined ? undefined : eq(requests[field], config[field]))
   ))
 
@@ -159,7 +167,7 @@ const balance = Effect.fnUntraced(function*(
     notifyAt: config.notifyAt ?? 100,
     settled: totals.settled,
     held: totals.held,
-    unresolved: totals.unresolved,
+    unresolved: open.unresolved,
     resetsAt
   }, requested)
 
@@ -360,6 +368,9 @@ export const reconcile = Effect.fn("AI.reconcile")(function*(principal: Principa
 
     const [updated] = yield* tx.update(requests).set({ cost: input.cost, state: "reconciled", finished: now })
       .where(eq(requests.id, row.id)).returning(requestRecord)
+    const scope = { owner: principal.owner, environment }
+
+    yield* record(tx, { ...scope, ...row }, { ...scope, ...updated })
 
     yield* audit(yield* context(tx, principal), "ai.reconcile", row.id)
 

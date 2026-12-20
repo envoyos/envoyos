@@ -22,6 +22,7 @@ export const closedColumnNames = [
 /** Columns with one of those names that hold an open set, so they carry no CHECK. */
 export const openColumns: Readonly<Record<string, string>> = {
   "ai.requests.role": "a profile name",
+  "ai.usage_days.role": "a profile name, or empty for none",
   "core.authorization_codes.state": "the OAuth state key",
   "core.identity_audit.action": "open labels",
   "core.identity_audit.decision": "policy outcomes plus settled operation states",

@@ -19,6 +19,7 @@ import { installed, workload } from "../Grants.ts"
 import { type Profile, resolve } from "../Models.ts"
 import { requests } from "../Schema.ts"
 import { charge, type Counts, estimate } from "./Price.ts"
+import { record } from "./Usage.ts"
 
 /**
  * Reserve before touching the provider. A key can start only one chain of attempts.
@@ -129,6 +130,7 @@ export const reserve = Effect.fn("AI.reserve")(
 
       const [row] = yield* tx.insert(requests).values(values).returning()
 
+      yield* record(tx, undefined, row)
       yield* audit(call, "ai.reserve", row.id)
 
       return row
@@ -186,6 +188,8 @@ export const finish = Effect.fn("AI.settle")(
 
       if (!row) return yield* reject("Conflict")
 
+      // A running request has no cost or counts yet: only settlement writes them.
+      yield* record(tx, { ...row, cost: null, input: null, output: null }, row)
       yield* audit(
         yield* context(tx, {
           owner: row.owner,

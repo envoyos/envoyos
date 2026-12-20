@@ -3,6 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import * as Library from "@envoyos/agents/library/Context"
 import * as Memory from "@envoyos/agents/library/Memory"
 import * as Budgets from "@envoyos/ai/Budgets"
+import { record } from "@envoyos/ai/budgets/Usage"
 import * as Connections from "@envoyos/ai/Connections"
 import * as Indexing from "@envoyos/ai/context/Indexing"
 import { retrieve } from "@envoyos/ai/context/Retrieval"
@@ -10,8 +11,10 @@ import * as Compare from "@envoyos/ai/evaluations/Compare"
 import { estimate, generate, stream } from "@envoyos/ai/Gateway"
 import * as Models from "@envoyos/ai/Models"
 import { costs, usage } from "@envoyos/ai/Reports"
+import { pruneRequests } from "@envoyos/ai/Retention"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
+import { requests } from "@envoyos/ai/Schema"
 import { intelligence } from "@envoyos/api/Intelligence"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
@@ -24,6 +27,7 @@ import { evaluation } from "@envoyos/protocol/Knowledge"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
 import { expectFailure } from "@envoyos/testing/Failures"
+import { eq, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import { HttpClient, HttpClientRequest, HttpClientResponse, HttpRouter, HttpServer } from "effect/http"
@@ -365,9 +369,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         })
         yield* Budgets.configure(actor, { period: "day", limit: 50000, notifyAt: 80 })
 
-        const inputs = [prompt(), prompt()]
+        // Four reservations race for a limit that fits one. The owner lock and the daily rollup admit exactly one.
+        const inputs = [prompt(), prompt(), prompt(), prompt()]
         const results = yield* Effect.forEach(inputs, (input) => Effect.result(generate(actor, "alpha", input)), {
-          concurrency: 2
+          concurrency: "unbounded"
         })
 
         assert.strictEqual(calls.length, 1)
@@ -433,7 +438,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         yield* generate(actor, "alpha", prompt()).pipe(expectFailure({ _tag: "AIError", reason: "Budget" }))
         assert.strictEqual(calls.length, 1)
 
-        // The concurrent loser hit the day limit. Both later denials share one weekly alert.
+        // The concurrent losers hit the day limit. Both later denials share one weekly alert.
         const blocked = (yield* Inbox.list(actor.owner)).map((item) => item.content.summary)
           .filter((summary) => summary.includes("blocked by the spending limit"))
           .map((summary) => summary.split(". Requests are blocked")[0])
@@ -901,4 +906,87 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       assert.deepStrictEqual(yield* Memory.read(owner), [])
     }).pipe(Effect.provide([runtime, services]))
   }))
+
+  it.effect("keeps a monthly balance equal to its requests through reconciliation and pruning", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services } = yield* receiver
+
+      const start = yield* Clock.currentTimeMillis
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const fixed = (cost: number) => ({ revision: 1, input: 0, output: 0, fixed: cost })
+
+        yield* Models.configure(actor, { ...profile, pricing: fixed(1000) })
+        yield* Models.configure(actor, { ...profile, name: "large", model: "other", aliases: [], pricing: fixed(3000) })
+        yield* Budgets.configure(actor, { period: "month", limit: 10000000 })
+        yield* Budgets.configure(actor, { period: "month", model: "other", limit: 10000000 })
+
+        // Ten settled requests over three days and two models. Each answer uses 6 input and 2 output tokens.
+        for (const [local, large] of [[3, 2], [2, 1], [1, 1]]) {
+          for (let i = 0; i < local; i++) yield* generate(actor, "alpha", prompt())
+          for (let i = 0; i < large; i++) yield* generate(actor, "alpha", { ...prompt(), profile: "large" })
+          yield* TestClock.adjust("1 day")
+        }
+
+        const now = yield* Clock.currentTimeMillis
+        const [settled] = yield* Budgets.usage(actor)
+        const open = (key: string, state: "running" | "unresolved", reserved: number) =>
+          db.transaction((tx) => Effect.gen(function*() {
+            const { id: _, cost: __, input: ___, output: ____, ...request } = settled
+            const [row] = yield* tx.insert(requests).values({
+              ...request,
+              owner: actor.owner,
+              environment: "production",
+              key,
+              state,
+              reserved,
+              estimated: reserved / 10,
+              started: now,
+              finished: state === "running" ? null : now
+            }).returning()
+
+            yield* record(tx, undefined, row)
+
+            return row
+          }))
+
+        yield* open("held", "running", 500)
+        const unresolved = yield* open("unresolved", "unresolved", 700)
+
+        const balances = Effect.map(Budgets.list(actor), (rows) =>
+          Object.fromEntries(rows.map((row) => {
+            const { settled, held, unresolved, requests, tokens } = row.usage
+
+            return [row.config.model ?? "all", { settled, held, unresolved, requests, tokens }]
+          })))
+        const [ledger] = yield* db.select({
+          settled: sql<number>`coalesce(sum(${requests.cost}),0)`.mapWith(Number),
+          held: sql<number>`coalesce(sum(${requests.reserved}) filter (where ${requests.cost} is null),0)`.mapWith(
+            Number
+          ),
+          requests: sql<number>`count(*)`.mapWith(Number),
+          tokens: sql<number>`sum(coalesce(${requests.input}::bigint+${requests.output},${requests.estimated}))`
+            .mapWith(Number)
+        }).from(requests).where(eq(requests.owner, actor.owner))
+
+        assert.deepStrictEqual(yield* balances, {
+          all: { settled: 18000, held: 1200, unresolved: 1, requests: 12, tokens: 200 },
+          other: { settled: 12000, held: 0, unresolved: 0, requests: 4, tokens: 32 }
+        })
+        assert.deepStrictEqual(ledger, { settled: 18000, held: 1200, requests: 12, tokens: 200 })
+
+        yield* Budgets.reconcile(actor, { id: unresolved.id, cost: 650 })
+
+        const reconciled = yield* balances
+
+        assert.deepStrictEqual(reconciled.all, { settled: 18650, held: 500, unresolved: 0, requests: 12, tokens: 200 })
+
+        // Budgets read the daily rollups, so removing every finished request leaves both balances as they were.
+        yield* pruneRequests(now + 1, 500)
+        assert.lengthOf(yield* Budgets.usage(actor), 1)
+        assert.deepStrictEqual(yield* balances, reconciled)
+      }).pipe(Effect.provide([runtime, services]), Effect.ensuring(TestClock.setTime(start)))
+    }))
 })

@@ -1,8 +1,8 @@
 import { assert, layer } from "@effect/vitest"
 import { pruneRuns as pruneAgentRuns } from "@envoyos/agents/Retention"
 import { definitions, runs as agentRuns, steps as agentSteps } from "@envoyos/agents/Schema"
-import { pruneRequests } from "@envoyos/ai/Retention"
-import { requests } from "@envoyos/ai/Schema"
+import { pruneRequests, pruneUsageDays } from "@envoyos/ai/Retention"
+import { requests, usageDays } from "@envoyos/ai/Schema"
 import { Database } from "@envoyos/database/Database"
 import { vault } from "@envoyos/identity/Schema"
 import { type AgentId, type AgentRunId, type ObjectId, OwnerId, type RunId } from "@envoyos/sdk/Identifiers"
@@ -237,7 +237,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and i
       }).pipe(Effect.provide(runtime))
     }))
 
-  it.effect("keeps AI requests inside a monthly budget window", () =>
+  it.effect("keeps AI requests and daily rollups inside a monthly budget window", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
 
@@ -272,6 +272,24 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and i
             row.key
           ),
           ["current", "unsettled"]
+        )
+
+        const rollup = { owner, environment: "production" as const, app: "alpha", provider: "ollama" as const }
+        const cutoffDay = Date.UTC(2026, 0, 28)
+
+        // The day that contains the cutoff stays until it has wholly passed.
+        yield* db.insert(usageDays).values([
+          { ...rollup, day: monthStart, model: "small", settled: 10, requests: 1 },
+          { ...rollup, day: cutoffDay, model: "small", settled: 10, requests: 1 },
+          { ...rollup, day: cutoffDay - day, model: "small", settled: 10, requests: 1 }
+        ])
+
+        assert.strictEqual(yield* pruneUsageDays(cutoffDay + 1000, 500), 1)
+        assert.sameMembers(
+          (yield* db.select({ day: usageDays.day }).from(usageDays).where(eq(usageDays.owner, owner))).map((row) =>
+            row.day
+          ),
+          [monthStart, cutoffDay]
         )
       }).pipe(Effect.provide(runtime))
     }))

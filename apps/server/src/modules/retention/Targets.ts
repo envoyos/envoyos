@@ -6,7 +6,7 @@
  * @since 0.0.1
  */
 import * as Agents from "@envoyos/agents/Retention"
-import { pruneRequests } from "@envoyos/ai/Retention"
+import { pruneRequests, pruneUsageDays } from "@envoyos/ai/Retention"
 import { type Prune, pruneIdempotency } from "@envoyos/database/Retention"
 import { idempotencyTtl } from "@envoyos/database/schema/Idempotency"
 import { pruneAutomations, pruneEvents } from "@envoyos/events/Retention"
@@ -60,6 +60,7 @@ export const targets: ReadonlyArray<Target> = [
   { name: "workflows.tool_runs", category: "runs", prune: Workflows.pruneToolRuns },
   { name: "agents.runs", category: "runs", prune: Agents.pruneRuns },
   { name: "ai.requests", category: "usage", prune: pruneRequests },
+  { name: "ai.usage_days", category: "usage", prune: pruneUsageDays },
   { name: "telemetry.incidents", category: "incidents", prune: pruneIncidents },
   { name: "audit", category: "audit", prune: Identity.pruneAudit },
   // Fixed windows: protocol and security lifetimes, not owner choices.

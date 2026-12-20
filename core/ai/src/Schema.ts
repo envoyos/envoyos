@@ -9,8 +9,19 @@ import { vault } from "@envoyos/identity/Schema"
 import * as AI from "@envoyos/protocol/AI"
 import { environment } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { getTableColumns } from "drizzle-orm"
-import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { getTableColumns, isNull } from "drizzle-orm"
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  text,
+  uniqueIndex,
+  uuid
+} from "drizzle-orm/pg-core"
 
 /**
  * Intelligence data shares the existing PostgreSQL transaction boundary.
@@ -116,10 +127,52 @@ export const requests = ai.table("requests", {
   uniqueIndex("invocation_attempt").on(table.owner, table.environment, table.app, table.key, table.attempt),
   index("usage_period").on(table.owner, table.environment, table.started),
   index("requests_finished").on(table.finished),
+  // Budget checks count only open reservations, which stay few however long the ledger grows.
+  index("requests_unsettled").on(table.owner, table.environment).where(isNull(table.cost)),
   oneOf("requests_environment", table.environment, environment.literals),
   oneOf("requests_provider", table.provider, AI.providers.literals),
   oneOf("requests_mode", table.mode, AI.mode.literals),
   oneOf("requests_state", table.state, requestStates)
+])
+
+/**
+ * Daily totals of the request ledger per budget dimension tuple, so a budget check reads at most 31 rows per tuple.
+ * `day` is the UTC midnight of each request's `started`. A missing agent or role is stored as the empty string so it
+ * can be part of the key. Every write to a request's cost, reservation or counts updates its row in the same
+ * transaction.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const usageDays = ai.table("usage_days", {
+  ...scope(),
+  day: epochMillis().notNull(),
+  app: text().notNull(),
+  agent: text().notNull().default(""),
+  provider: text().$type<typeof AI.providers.Type>().notNull(),
+  role: text().notNull().default(""),
+  model: text().notNull(),
+  settled: microdollars().notNull().default(0),
+  held: microdollars().notNull().default(0),
+  requests: integer().notNull().default(0),
+  tokens: bigint({ mode: "number" }).notNull().default(0)
+}, (table) => [
+  primaryKey({
+    columns: [
+      table.owner,
+      table.environment,
+      table.day,
+      table.app,
+      table.agent,
+      table.provider,
+      table.role,
+      table.model
+    ]
+  }),
+  index("usage_days_day").on(table.day),
+  oneOf("usage_days_environment", table.environment, environment.literals),
+  oneOf("usage_days_provider", table.provider, AI.providers.literals)
 ])
 
 const { owner: _owner, environment: _environment, ...requestColumns } = getTableColumns(requests)

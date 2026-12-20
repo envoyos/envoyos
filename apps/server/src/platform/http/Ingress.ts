@@ -9,8 +9,9 @@ import { apiPolicy, referencePolicy } from "@envoyos/protocol/SecurityPolicy"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { httpLog } from "@envoyos/telemetry/LogPolicy"
 import { observeHttp } from "@envoyos/telemetry/Telemetry"
-import { ByteSize, Cause, Clock, Config, Effect, Option, Ref, Schema, Semaphore } from "effect"
+import { ByteSize, Cause, Clock, Config, Effect, Option, Ref, Result, Schema, Semaphore } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpApiError } from "effect/http-api"
 import { randomUUID } from "node:crypto"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
@@ -185,6 +186,15 @@ export const ingress = (config: ServerConfig) =>
             ),
             Effect.catchCause((cause) => Effect.gen(function*() {
               if (Cause.hasInterruptsOnly(cause)) return yield* Effect.interrupt
+
+              // A request the endpoint schema rejects is the caller's mistake, not an outage. The body names no value.
+              const defect = Cause.findDefect(cause)
+              if (
+                Result.isSuccess(defect) && HttpApiError.HttpApiSchemaError.is(defect.success) &&
+                defect.success.kind !== "ResponseHeaders"
+              ) {
+                return reject(400, "Invalid")
+              }
 
               yield* reportCause(cause, app)
               yield* Effect.logError("request-failure", cause)

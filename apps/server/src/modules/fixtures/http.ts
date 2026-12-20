@@ -6,26 +6,17 @@
  */
 import { exampleGroup, sessionGroup } from "@envoyos/api/Api"
 import { CurrentActor } from "@envoyos/api/Security"
-import { Database } from "@envoyos/database/Database"
 import type { Application } from "@envoyos/protocol/Application"
 import { Conflict, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
-import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { RequestId } from "../../platform/http/RequestId.ts"
-import { appSession, context } from "../identity/BrowserSession.ts"
 import { Items } from "./Items.ts"
 import { fixtureRead } from "./Reads.ts"
 
-const readSession = (id: string) => Effect.fnUntraced(function*() {
-  const request = yield* HttpServerRequest.HttpServerRequest
-  const db = yield* Database
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, request, [id])
-    return yield* appSession(call, request, id)
-  })).pipe(Effect.catch((e) => e instanceof Unauthorized ? Effect.fail(e) : Effect.die(e)))
-})
+const currentSession = () =>
+  Effect.map(CurrentActor, ({ id, kind, fresh, csrf }) => ({ actor: { id, kind, fresh }, csrf }))
 
 /**
  * Mount the shared session endpoint for independent products.
@@ -38,11 +29,7 @@ export function productSession(id: string) {
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(group),
     id,
-    (handlers) =>
-      handlers.handle(
-        "session",
-        () => Effect.map(CurrentActor, ({ id, kind, fresh, csrf }) => ({ actor: { id, kind, fresh }, csrf }))
-      )
+    (handlers) => handlers.handle("session", currentSession)
   )
 
   return { group, layer }
@@ -59,7 +46,7 @@ export const fixtureRoutes = (apps: ReadonlyArray<Application>, revision: string
   const group = exampleGroup(id).prefix(`/${id}`)
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
-    session: readSession(id),
+    session: currentSession,
     readItem: () => fixtureRead(id),
     demo: () => fixtureRead(id),
     createItem: Effect.fnUntraced(function*({ headers, payload, request }) {

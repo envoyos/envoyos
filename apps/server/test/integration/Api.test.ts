@@ -93,11 +93,11 @@ it.effect("accepts bounded messages without reflecting invalid payloads in error
   assert.match(rejected.headers["x-trace-id"], /^[a-f0-9]{32}$/)
 }))
 
-it.effect("answers a handler defect with 503 and the request ID the response carries", () => Effect.gen(function*() {
-  const client = yield* http("", { create: () => Effect.die(new Error("fixture-private-defect")) })
-  const response = yield* client.post("/alpha/items", {
-    headers: { ...headers, "idempotency-key": "defect" },
-    body: HttpBody.jsonUnsafe({ id: randomUUID(), message: "hello" })
+it.effect("answers a defect with 503 and the request ID the response carries", () => Effect.gen(function*() {
+  // The session lookup reaches a database that refuses connections, so the request fails with a defect.
+  const client = yield* http()
+  const response = yield* client.get("/alpha/session", {
+    headers: { ...headers, cookie: "__Host-alpha=" + randomUUID() }
   })
 
   assert.strictEqual(response.status, 503)

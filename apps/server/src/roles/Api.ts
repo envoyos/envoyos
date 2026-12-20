@@ -7,7 +7,7 @@
 import { identity, system } from "@envoyos/api/Api"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Layer } from "effect"
-import { HttpApi, HttpApiBuilder, HttpApiMiddleware, HttpApiScalar, OpenApi } from "effect/http-api"
+import { HttpApi, HttpApiBuilder, HttpApiScalar, OpenApi } from "effect/http-api"
 
 import type { ServerConfig } from "../config/ServerConfig.ts"
 import { agentRoutes, applicationAgents } from "../modules/agents/Http.ts"
@@ -115,7 +115,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
   return Layer.mergeAll(
     HttpApiBuilder.layer(api, reference ? { openapiPath: "/openapi.json" } : {}).pipe(
       Layer.provide([ownerRoutes(config), commands(config), ...modules.map(({ layer }) => layer)]),
-      Layer.provide([HttpApiMiddleware.layerProblemDetails(), Security.layer(config)])
+      Layer.provide(Security.layer(config))
     ),
     localTransfers,
     wallpaperTransfers(ids),

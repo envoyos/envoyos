@@ -5,12 +5,13 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
 import { access } from "@envoyos/identity/access/index"
+import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
-import { events } from "@envoyos/identity/Schema"
+import { events, families } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
-import { and, eq, like } from "drizzle-orm"
-import { ConfigProvider, Effect, Schema } from "effect"
+import { and, eq, like, sql } from "drizzle-orm"
+import { ConfigProvider, Deferred, Effect, Fiber, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { authorize } from "../../src/modules/fixtures/Authority.ts"
@@ -83,6 +84,42 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
           yield* login(c, owner, parent)
           assert.isUndefined(yield* resolve(c, token, key, host))
         }))
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("resolves a guest session while another transaction holds its family and guest rows", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const visitor = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: true } as const
+        yield* db.insert(guests).values({ id: visitor.id })
+        const token = yield* db.transaction((tx) => login(call(tx, visitor, 0), visitor, undefined))
+
+        const held = yield* Deferred.make<void>()
+        const release = yield* Deferred.make<void>()
+        const holder = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            yield* tx.select().from(families).where(eq(families.subject, visitor.id)).for("update")
+            yield* tx.select().from(guests).where(eq(guests.id, visitor.id)).for("update")
+            yield* Deferred.succeed(held, undefined)
+            yield* Deferred.await(release)
+          })
+        ).pipe(Effect.forkChild)
+        yield* Deferred.await(held)
+
+        // A locking read would wait for the holder and fail here instead of hanging the test.
+        const resolved = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            yield* tx.execute(sql`set local lock_timeout = '500ms'`)
+            return yield* resolve(call(tx, undefined, 1), token)
+          })
+        )
+        yield* Deferred.succeed(release, undefined)
+        yield* Fiber.join(holder)
+
+        assert.deepStrictEqual(resolved?.actor, visitor)
       }).pipe(Effect.provide(runtime))
     }))
 

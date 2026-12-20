@@ -67,7 +67,9 @@ export const login = Effect.fn("Sessions.login")(function*(call: Call, actor: Ac
 })
 
 /**
- * Resolves a live session and its verification age. Supply both app and host for an application token.
+ * Resolves a live session and its verification age. Supply both app and host for an application token. The read takes
+ * no row lock: a request that races a revocation finishes as if it came a moment earlier, and later inserts that
+ * reference the deleted family fail on its foreign key.
  *
  * @stability unstable
  * @category getters
@@ -89,13 +91,13 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
         eq(sessions.host, host),
         eq(sessions.app, app),
         gt(families.expires, call.now)
-      )).for("share")
+      ))
     family = row?.family
     workspaceGrant = row?.workspaceGrant ?? undefined
   } else {
     const [row] = yield* tx.select().from(families).where(
       and(eq(families.digest, sha256Base64Url(token)), gt(families.expires, call.now))
-    ).for("share")
+    )
     family = row
   }
   if (!family || (family.kind === "guest" && !(yield* guestActive(call, family.subject)))) return undefined

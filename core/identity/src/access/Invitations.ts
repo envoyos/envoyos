@@ -64,7 +64,8 @@ export const invitationValid = Effect.fnUntraced(function*(call: Call, invitatio
 })
 
 /**
- * Checks whether the guest exists and remains enabled in this transaction.
+ * Checks whether the guest exists and is enabled. It takes no lock, so a disable committed in the same instant is not
+ * seen.
  *
  * @stability unstable
  * @category predicates
@@ -72,7 +73,7 @@ export const invitationValid = Effect.fnUntraced(function*(call: Call, invitatio
  */
 export const guestActive = Effect.fnUntraced(function*(call: Call, id: string) {
   const [guest] = yield* call.tx.select().from(guests)
-    .where(and(eq(guests.id, id), eq(guests.disabled, false))).for("share")
+    .where(and(eq(guests.id, id), eq(guests.disabled, false)))
 
   return guest !== undefined
 })

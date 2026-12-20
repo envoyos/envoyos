@@ -377,7 +377,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
     }).pipe(Effect.provide(runtime))
   }))
   it.effect("clears a deleted binding from its runs and refuses to dispatch them", () => Effect.gen(function*() {
-    const { runtime } = yield* Postgres
+    const { backup, runtime } = yield* Postgres
     yield* Effect.gen(function*() {
       const db = yield* enrollment
       const credential = randomUUID()
@@ -412,7 +412,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       const run = yield* submit(report())
       yield* db.update(runs).set({ binding: slot.id, bindingRevision: slot.revision }).where(eq(runs.id, run.id))
 
-      yield* db.delete(bindings).where(eq(bindings.id, slot.id))
+      // The runtime never deletes a binding, so the migrator stands in for whatever removes one.
+      yield* Effect.gen(function*() {
+        yield* (yield* Database).delete(bindings).where(eq(bindings.id, slot.id))
+      }).pipe(Effect.provide(Layer.fresh(backup)))
 
       assert.isNull((yield* get(run.id)).binding)
       yield* reserve(apps)

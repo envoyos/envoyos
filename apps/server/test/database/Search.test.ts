@@ -205,12 +205,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
 
   it.effect("keeps a rebuild target's vectors when a live write lands behind its cursor", () =>
     Effect.gen(function*() {
-      const { runtime } = yield* Postgres
+      const { backup, runtime } = yield* Postgres
+      // Rebuild runs are never deleted at runtime, so the migrator clears earlier ones.
       yield* Effect.gen(function*() {
         const db = yield* Database
         yield* db.execute(sql`delete from search.documents`)
         yield* db.execute(sql`delete from search.rebuilds`)
+      }).pipe(Effect.provide(Layer.fresh(backup)))
 
+      yield* Effect.gen(function*() {
         const corpus = provider("ledger", [file("1", "Invoice"), file("2", "Bill"), file("3", "Novel")])
         yield* rebuild([corpus])
 
@@ -229,11 +232,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
 
   it.effect("cuts oversized content and skips records with invalid keys during a rebuild", () =>
     Effect.gen(function*() {
-      const { runtime } = yield* Postgres
+      const { backup, runtime } = yield* Postgres
+      // Rebuild runs are never deleted at runtime, so the migrator clears earlier ones.
       yield* Effect.gen(function*() {
         const db = yield* Database
         yield* db.execute(sql`delete from search.documents`)
         yield* db.execute(sql`delete from search.rebuilds`)
+      }).pipe(Effect.provide(Layer.fresh(backup)))
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
 
         const corpus = provider("drafts", [
           { ...file("bad id", "Bill"), id: "bad id" },

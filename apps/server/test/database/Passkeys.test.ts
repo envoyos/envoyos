@@ -11,7 +11,7 @@ import { initializeSetup, reopenSetup } from "@envoyos/identity/passkeys/Setup"
 import { events, families } from "@envoyos/identity/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Redacted, Schema, Semaphore } from "effect"
+import { Clock, ConfigProvider, Effect, Layer, Redacted, Schema, Semaphore } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { passkey } from "../fixtures/Assertions.ts"
@@ -23,6 +23,15 @@ const challenge = Schema.decodeUnknownEffect(Schema.Struct({ result: Schema.Stru
 const issued = Schema.decodeUnknownEffect(Schema.Struct({ challenge: Schema.String }))
 const origin = "https://os.localhost"
 
+// The runtime never deletes the owner row, so the migrator clears it before each fresh enrollment.
+const clearOwner = Effect.gen(function*() {
+  const { backup } = yield* Postgres
+
+  yield* Effect.gen(function*() {
+    yield* (yield* Database).delete(owner)
+  }).pipe(Effect.provide(Layer.fresh(backup)))
+})
+
 layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
   it.effect("requires private proof for owner setup when no mode is set", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
@@ -33,8 +42,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       const [setup] = yield* db.select().from(owner)
       assert.strictEqual(setup.setupMode, "protected")
       assert.strictEqual(setup.expiresAt, 0)
-      yield* db.delete(owner)
     }).pipe(Effect.provide(runtime))
+
+    yield* clearOwner
   }))
 
   it.effect("accepts one owner under concurrent enrollment and invalidates bootstrap", () => Effect.gen(function*() {
@@ -128,7 +138,7 @@ type Post = Effect.Success<ReturnType<typeof identityEndpoints>>
 
 // Sets up a new owner over HTTP and returns the password.
 const enrollOwner = Effect.fnUntraced(function*(post: Post) {
-  yield* (yield* Database).delete(owner)
+  yield* clearOwner
   const secret = Redacted.value(yield* issueBootstrap)
   const password = opaqueToken()
   const setup = { mode: "setup", username: "casey", password, workspaceName: "Studio", secret }

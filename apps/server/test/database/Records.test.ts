@@ -4,6 +4,7 @@ import { assert, layer } from "@effect/vitest"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { databaseReason } from "@envoyos/database/DatabaseError"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { pruneIdempotency } from "@envoyos/database/Retention"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
@@ -11,7 +12,9 @@ import { devices } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { DeviceId } from "@envoyos/sdk/Identifiers"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
+import { history, runs } from "@envoyos/workflows/Schema"
 import { cosineDistance, eq } from "drizzle-orm"
+import { getTableConfig } from "drizzle-orm/pg-core"
 import { Clock, Effect, Layer, Tracer } from "effect"
 import { HttpBody, HttpServerRequest } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -22,6 +25,7 @@ import { alphaItems, betaItems } from "../../src/modules/fixtures/Schema.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { runOnce } from "../../src/platform/http/Idempotency.ts"
 import { domain } from "../fixtures/Applications.ts"
+import { runtimeGrants } from "../fixtures/Grants.ts"
 import { http } from "../setup/Http.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -57,29 +61,110 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
       assert.isTrue(first.applied.length === 0 || second.applied.length === 0)
       assert.isAtLeast(first.applied.length + second.applied.length, 2)
       yield* checkSchema(true).pipe(Effect.provide([runtime, NodeServices.layer]))
+    }))
 
-      const [permissions] = yield* Effect.gen(function*() {
+  it.effect("grants the runtime exactly the reviewed privileges on every Core table", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const fixtures = new Set([alphaItems, betaItems].map((table) => {
+        const config = getTableConfig(table)
+        return config.schema + "." + config.name
+      }))
+
+      const { tables, granted, columns } = yield* Effect.gen(function*() {
         const sql = yield* PgClient.PgClient
 
-        return yield* sql`
-          SELECT
-            has_table_privilege('ai.connections', 'INSERT') AS register,
-            has_table_privilege('ai.connections', 'UPDATE') AS rename,
-            has_table_privilege('events.enabled_apps', 'UPDATE') AS rewrite,
-            has_column_privilege('storage.events', 'published_at', 'UPDATE') AS publish,
-            has_table_privilege('storage.events', 'UPDATE') AS overwrite,
-            has_table_privilege('storage.recovery_pins', 'DELETE') AS unpin
+        // The metadata journals are granted by the migration runner, which the first case checks.
+        const tables = yield* sql<{ name: string }>`
+          SELECT n.nspname || '.' || c.relname AS name
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'metadata')
         `
+        const granted = yield* sql<{ name: string; privilege: string }>`
+          SELECT table_schema || '.' || table_name AS name, privilege_type AS privilege
+          FROM information_schema.role_table_grants WHERE grantee = 'runtime'
+        `
+        const columns = yield* sql<{ name: string; column: string; privilege: string }>`
+          SELECT table_schema || '.' || table_name AS name, column_name AS column, privilege_type AS privilege
+          FROM information_schema.column_privileges WHERE grantee = 'runtime'
+        `
+
+        return { tables, granted, columns }
       }).pipe(Effect.provide(runtime))
 
-      assert.deepStrictEqual(permissions, {
-        register: true,
-        rename: false,
-        rewrite: false,
-        publish: true,
-        overwrite: false,
-        unpin: false
-      })
+      const actual = new Map<string, Set<string>>()
+      for (const row of granted) actual.set(row.name, (actual.get(row.name) ?? new Set()).add(row.privilege))
+
+      // A table privilege shows up on every column as well, so keep only the column-only grants.
+      const actualColumns = new Map<string, Map<string, Set<string>>>()
+      for (const row of columns) {
+        if (actual.get(row.name)?.has(row.privilege)) continue
+        const table = actualColumns.get(row.name) ?? new Map<string, Set<string>>()
+        actualColumns.set(row.name, table.set(row.column, (table.get(row.column) ?? new Set()).add(row.privilege)))
+      }
+
+      const problems: Array<string> = []
+      const compare = (subject: string, expected: ReadonlyArray<string>, held: ReadonlySet<string>) => {
+        for (const privilege of expected) if (!held.has(privilege)) problems.push(subject + ": missing " + privilege)
+        for (const privilege of held) if (!expected.includes(privilege)) problems.push(subject + ": extra " + privilege)
+      }
+
+      const names = tables.map((row) => row.name).filter((name) => !fixtures.has(name)).sort()
+      for (const name of names) {
+        const grant = runtimeGrants[name]
+        if (grant === undefined) {
+          problems.push(name + ": no entry in fixtures/Grants.ts")
+          continue
+        }
+
+        const table = "table" in grant ? grant.table : grant
+        const expectedColumns: Record<string, ReadonlyArray<string>> = "table" in grant ? grant.columns : {}
+        compare(name, table, actual.get(name) ?? new Set())
+
+        const held = actualColumns.get(name) ?? new Map<string, Set<string>>()
+        for (const column of new Set([...Object.keys(expectedColumns), ...held.keys()])) {
+          compare(name + "." + column, expectedColumns[column] ?? [], held.get(column) ?? new Set())
+        }
+      }
+      for (const name of Object.keys(runtimeGrants)) {
+        if (!names.includes(name)) problems.push(name + ": entry for a table that does not exist")
+      }
+
+      assert.deepStrictEqual(problems, [])
+    }))
+
+  it.effect("lets the runtime delete a finished run and its history only through the cascade", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const now = yield* Clock.currentTimeMillis
+        const [run] = yield* db.insert(runs).values({
+          app: "alpha",
+          principal: randomUUID(),
+          job: "demo.echo",
+          status: "completed",
+          key: randomUUID(),
+          digest: "fixture",
+          input: {},
+          created: now,
+          updated: now,
+          due: now,
+          deadline: now + 60000
+        }).returning({ id: runs.id })
+        const entry = { run: run.id, at: now, actor: "test", detail: "", progress: 0 }
+        yield* db.insert(history).values([
+          { ...entry, sequence: 1, state: "running" },
+          { ...entry, sequence: 2, state: "completed" }
+        ])
+
+        const denied = yield* Effect.flip(db.delete(history).where(eq(history.run, run.id)))
+        assert.strictEqual(databaseReason(denied), "AuthorizationError")
+
+        yield* db.delete(runs).where(eq(runs.id, run.id))
+        assert.deepStrictEqual(yield* db.select().from(history).where(eq(history.run, run.id)), [])
+      }).pipe(Effect.provide(runtime))
     }))
 
   it.effect("replays a concurrent HTTP write after reconnect and rejects changed input", () => Effect.gen(function*() {

@@ -104,31 +104,36 @@ export const finish = Effect.fn("Recovery.finish")(function*(id: string, evidenc
 
   if (point.id !== id || point.migration !== (yield* migration)) return yield* new RecoveryError({ reason: "Conflict" })
 
-  return yield* db.transaction(Effect.fnUntraced(function*(tx) {
-    const [row] = yield* tx.select().from(points).where(eq(points.id, id)).for("update")
-    if (!row || row.state === "Unusable" || row.started !== input.started) {
-      return yield* new RecoveryError({ reason: "Conflict" })
-    }
+  const [row] = yield* db.select().from(points).where(eq(points.id, id))
+  if (!row || row.state === "Unusable" || row.started !== input.started) {
+    return yield* new RecoveryError({ reason: "Conflict" })
+  }
 
-    // Publication survives a database rollback. Adopt only the authenticated original, including its timestamp.
-    if (row.state === "Pending" && !(yield* Repository.list).includes(id)) {
-      yield* Repository.publish(id, "json", yield* Repository.seal(point))
-    }
-    const published = yield* Repository.read(id)
-    if (!isDeepStrictEqual(published, { ...point, verified: published.verified })) {
-      return yield* new RecoveryError({ reason: "Conflict" })
-    }
+  // Publication survives a database rollback, so it runs before the update and holds no row. Adopt only the
+  // authenticated original, including its timestamp.
+  if (row.state === "Pending" && !(yield* Repository.list).includes(id)) {
+    yield* Repository.publish(id, "json", yield* Repository.seal(point))
+  }
+  const published = yield* Repository.read(id)
+  if (!isDeepStrictEqual(published, { ...point, verified: published.verified })) {
+    return yield* new RecoveryError({ reason: "Conflict" })
+  }
 
-    yield* tx.update(points).set({
-      state: "Verified",
-      target: Date.parse(evidence.targetTime),
-      verified: published.verified,
-      backup: evidence.backupId,
-      count: point.objects.count,
-      bytes: point.objects.bytes,
-      digest: point.objects.digest
-    }).where(pending(id))
+  const [settled] = yield* db.update(points).set({
+    state: "Verified",
+    target: Date.parse(evidence.targetTime),
+    verified: published.verified,
+    backup: evidence.backupId,
+    count: point.objects.count,
+    bytes: point.objects.bytes,
+    digest: point.objects.digest
+  }).where(and(pending(id), eq(points.started, input.started))).returning({ id: points.id })
 
-    return published
-  }))
+  if (settled) return published
+
+  // Another finish may have verified the point first. An abandoned point stays unusable.
+  const [current] = yield* db.select({ state: points.state }).from(points).where(eq(points.id, id))
+  if (current?.state !== "Verified") return yield* new RecoveryError({ reason: "Conflict" })
+
+  return published
 })

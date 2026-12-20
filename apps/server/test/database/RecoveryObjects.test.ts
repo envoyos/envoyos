@@ -17,8 +17,9 @@ import { ProviderError, StorageProvider } from "@envoyos/storage/provider/Storag
 import { complete, sign, start } from "@envoyos/storage/uploads/Uploads"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq, sql } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect"
+import { Clock, ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
 import { HttpBody, HttpClient } from "effect/http"
+import { TestClock } from "effect/testing"
 import { createHash, generateKeyPairSync, randomUUID } from "node:crypto"
 
 import { Postgres } from "../setup/Postgres.ts"
@@ -66,7 +67,33 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
           BEGIN RAISE EXCEPTION 'Interrupted commit'; END $$`)
         yield* db.execute(sql`CREATE CONSTRAINT TRIGGER interrupted AFTER UPDATE ON recovery.points
           DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION recovery.abort_publication()`)
-        yield* finish(id, evidence).pipe(expectFailure({ _tag: "SqlError" }))
+
+        // Hold the publication open. The point stays free to lock, and the pool of one connection stays free to use.
+        const linking = yield* Deferred.make<void>()
+        const release = yield* Deferred.make<void>()
+        const held = FileSystem.FileSystem.of({
+          ...fs,
+          link: (from, to) =>
+            Deferred.succeed(linking, undefined).pipe(
+              Effect.andThen(Deferred.await(release)),
+              Effect.andThen(fs.link(from, to))
+            )
+        })
+        const finishing = yield* finish(id, evidence).pipe(
+          Effect.provideService(FileSystem.FileSystem, held),
+          Effect.forkChild
+        )
+
+        yield* Deferred.await(linking)
+
+        const locked = yield* db.transaction((tx) =>
+          tx.select({ state: points.state }).from(points).where(eq(points.id, id)).for("update", { noWait: true })
+        ).pipe(Effect.timeout("2 seconds"), TestClock.withLive)
+
+        assert.deepStrictEqual(locked, [{ state: "Pending" }])
+
+        yield* Deferred.succeed(release, undefined)
+        yield* Fiber.join(finishing).pipe(expectFailure({ _tag: "EffectDrizzleQueryError" }))
         yield* db.execute(sql`DROP TRIGGER interrupted ON recovery.points`)
         yield* db.execute(sql`DROP FUNCTION recovery.abort_publication()`)
         assert.strictEqual((yield* db.select().from(points).where(eq(points.id, id)))[0].state, "Pending")

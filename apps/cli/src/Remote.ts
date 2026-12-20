@@ -33,7 +33,8 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
         token ? HttpClient.mapRequest(client, HttpClientRequest.bearerToken(Redacted.value(token))) : client
     }).pipe(Effect.provide(FetchHttpClient.layer))
 
-  const send = <A, E extends { readonly _tag: string }>(effect: Effect.Effect<A, E>) =>
+  // `missing` names what a Missing answer means for this call, since the server sends no detail.
+  const send = <A, E extends { readonly _tag: string }>(effect: Effect.Effect<A, E>, missing?: string) =>
     effect.pipe(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.timeout("15 seconds"),
@@ -46,6 +47,8 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
             return "Too many requests. Wait a minute and try again."
           case "Unavailable":
             return "The service is busy. Try again in a moment."
+          case "Missing":
+            return missing ?? "The service has no such record."
           case "HttpClientError":
           case "TimeoutError":
             return "Cannot reach " + auth
@@ -71,7 +74,10 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
 
     while (true) {
       yield* Effect.sleep("6 seconds")
-      const result = yield* send(api.poll({ payload: { poll: challenge.poll } }))
+      const result = yield* send(
+        api.poll({ payload: { poll: challenge.poll } }),
+        "The pairing code expired or was already used. Run envoyos login again."
+      )
 
       if (result.status === "approved") {
         yield* credentials.save(result.token).pipe(

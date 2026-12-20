@@ -8,7 +8,7 @@ import { queryKeys } from "@envoyos/client/QueryKeys"
 
 import type { Operation } from "../../../atoms/operation.ts"
 
-const activate = EnvoyosApiClient.mutation("workspaceMaintenance", "activate")
+const activate = EnvoyosApiClient.mutation("workspaceMaintenance", "activateModel")
 const workspaceMaintenanceRebuildAtom = EnvoyosApiClient.mutation("workspaceMaintenance", "rebuild")
 
 /**
@@ -21,10 +21,10 @@ export const searchCommands = {
   activateIndex: ({ row }, get) =>
     get.setResult(activate, {
       reactivityKeys: queryKeys.inventory.invalidate,
-      payload: { model: row.value === "fixture-v1" ? "fixture-v1" : "fixture-v2" }
+      params: { key: String(row.value) }
     }),
-  rebuild: ({ row }, get) => get.setResult(workspaceMaintenanceRebuildAtom, {
+  rebuild: (_, get) => get.setResult(workspaceMaintenanceRebuildAtom, {
     reactivityKeys: queryKeys.inventory.invalidate,
-    payload: { model: row.value === "fixture-v1" ? "fixture-v1" : "fixture-v2", steps: 20 }
+    payload: { steps: 20 }
   })
 } satisfies Record<string, Operation>

@@ -1,16 +1,24 @@
 import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import * as Models from "@envoyos/ai/Models"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
+import type * as AI from "@envoyos/protocol/AI"
 import { search, upsert } from "@envoyos/search/Documents"
+import { Embedder } from "@envoyos/search/Embedder"
+import { embedPass } from "@envoyos/search/Embedding"
 import { externalStatus, pendingBatch, pendingRemoval } from "@envoyos/search/External"
 import { write } from "@envoyos/search/Indexing"
+import { activate, add, coverage } from "@envoyos/search/Models"
 import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
-import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
-import { documents, embeddings, models } from "@envoyos/search/Schema"
+import { diagnostics, rebuild } from "@envoyos/search/Rebuild"
+import { documents, embeddingQueue, embeddings, models } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq, sql } from "drizzle-orm"
 import { Cause, Clock, ConfigProvider, Deferred, Effect, Fiber, Layer, Option, Predicate } from "effect"
@@ -20,8 +28,10 @@ import { isSqlError } from "effect/sql/SqlError"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
+import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { receiver } from "../fixtures/Model.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 // The SQLSTATE PostgreSQL raised under a failed Drizzle query.
@@ -105,8 +115,60 @@ const meilisearch = Effect.gen(function*() {
   return { batches, deletions, hold, settings }
 })
 
+// A local embedding profile at 384 dimensions, bound to the system search role.
+const embeddingProfile = (model: string) => ({
+  name: "search-" + model,
+  provider: "ollama",
+  model,
+  apps: [],
+  aliases: [],
+  roles: [{ app: "system", role: "search-embedding" }],
+  enabled: true,
+  modes: ["embedding"],
+  privacy: ["internal", "confidential", "private"],
+  context: 4096,
+  maxTokens: 100,
+  streaming: false,
+  tools: false,
+  pricing: { revision: 1, input: 1000000, output: 1000000 },
+  dimension: 384
+} as const satisfies typeof AI.profile.Type)
+
+// Starts an embedding scenario on an empty index: the fixture receiver, an installation owner it charges, and the
+// search embedder backed by Core AI.
+const embedding = Effect.gen(function*() {
+  const { backup, runtime } = yield* Postgres
+  const fixture = yield* receiver
+
+  yield* Effect.gen(function*() {
+    const db = yield* Database
+
+    yield* db.execute(sql`delete from search.models`)
+    yield* db.execute(sql`delete from search.documents`)
+    yield* db.insert(owner).values({ id: fixture.actor.owner }).onConflictDoUpdate({
+      target: owner.singleton,
+      set: { id: fixture.actor.owner }
+    })
+  }).pipe(Effect.provide(Layer.fresh(backup)))
+
+  const services = searchEmbedder.pipe(Layer.provideMerge(Layer.mergeAll(runtime, fixture.services, local)))
+
+  return { ...fixture, actor: { ...fixture.actor, apps: ["system"] }, services }
+})
+
+// Runs the embed task until it reports no due work.
+const drain = Effect.gen(function*() {
+  for (let pass = 0; pass < 10; pass++) {
+    const outcome = yield* embedPass
+
+    if (outcome._tag === "Idle") return outcome
+  }
+
+  return yield* Effect.die("The embed task never went idle")
+})
+
 layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
-  it.effect("resumes model coverage without mixing distances and excludes unrelated documents", () =>
+  it.effect("resumes a failed projection rebuild and excludes unrelated documents", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
@@ -116,41 +178,33 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
           file("3", "Garden"),
           file("4", "Novel")
         ])
-        yield* rebuild([corpus])
-        const titles = (term: string, semantic = true) =>
-          search([corpus], viewer, term, { semantic }).pipe(Effect.map((r) => r.items.map((item) => item.title)))
-        assert.deepStrictEqual(yield* titles("Invoice", false), ["Invoice"])
-        assert.deepStrictEqual(yield* titles("Invoice"), ["Invoice", "Bill"])
-        assert.deepStrictEqual(yield* titles("invo", false), ["Invoice"])
-        assert.deepStrictEqual(yield* titles("invoicce", false), ["Invoice"])
-        assert.deepStrictEqual(yield* titles("book"), [])
-        const first = yield* rebuild([corpus], "fixture-v2", 2, 1)
+        const titles = (term: string) =>
+          search([corpus], viewer, term, { semantic: false }).pipe(Effect.map((r) => r.items.map((item) => item.title)))
+
+        const first = yield* rebuild([corpus], 2, 1)
         assert.strictEqual(first.processed, 2)
-        assert.strictEqual((yield* Effect.flip(activate("fixture-v2")))._tag, "SearchError")
-        assert.strictEqual((yield* diagnostics()).activeModel, "fixture-v1")
+
         const invalid = { ...corpus, enumerate: () => Effect.succeed([file("4", "Novel"), file("3", "Garden")]) }
-        yield* rebuild([invalid], "fixture-v2", 2).pipe(expectFailure({ _tag: "SearchError", reason: "InvalidPage" }))
+        yield* rebuild([invalid], 2).pipe(expectFailure({ _tag: "SearchError", reason: "InvalidPage" }))
         assert.strictEqual((yield* diagnostics()).rebuilds[0]?.phase, "failed")
-        const finished = yield* rebuild([corpus], "fixture-v2", 2, 2)
+
+        const finished = yield* rebuild([corpus], 2, 2)
         assert.strictEqual(finished.processed, 4)
         assert.strictEqual(finished.phase, "complete")
-        const active = yield* activate("fixture-v2")
-        assert.strictEqual(active.dimension, 768)
-        assert.strictEqual(active.failed, 0)
-        assert.strictEqual(active.covered, active.documents)
-        assert.deepStrictEqual(yield* titles("book"), ["Novel"])
-        assert.deepStrictEqual((yield* search([corpus], viewer, "book", { semanticApps: [] })).items, [])
-        assert.deepStrictEqual(yield* titles("Invoice"), ["Invoice", "Bill"])
-        assert.strictEqual((yield* activate("fixture-v1")).activeModel, "fixture-v1")
+        assert.deepStrictEqual(yield* titles("Invoice"), ["Invoice"])
+        assert.deepStrictEqual(yield* titles("invo"), ["Invoice"])
+        assert.deepStrictEqual(yield* titles("invoicce"), ["Invoice"])
+        assert.deepStrictEqual(yield* titles("book"), [])
+
         const stale = Array.from({ length: 45 }, (_, index) => file(String(100 + index), "Archived"))
         const source = provider("archive", stale)
-        yield* rebuild([source])
+        yield* rebuild([source], 50, 1, true)
         stale.splice(0, 44)
         assert.strictEqual((yield* search([source], viewer, "Archived", { limit: 1 })).items[0]?.id, "144")
       }).pipe(Effect.provide([runtime, local]))
     }))
 
-  it.effect("answers a repair for a model the registry does not know with Invalid", () =>
+  it.effect("answers the activation of a model key that names no model with Invalid", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       const routes = operations([])
@@ -160,7 +214,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
           Layer.provide([ownerSession([]), freshSignIn])
         ),
         { disableListenLog: true, disableLogger: true }
-      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(Layer.merge(runtime, local)))
+      ).pipe(
+        Layer.provide(searchEmbedder),
+        Layer.provide(Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer))),
+        Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provideMerge(Layer.merge(runtime, local))
+      )
 
       yield* Effect.gen(function*() {
         const db = yield* Database
@@ -178,13 +237,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
 
         const response = yield* client.execute(
-          HttpClientRequest.post("/system/search/rebuild", {
+          HttpClientRequest.post("/system/search/models/" + encodeURIComponent("ollama/unknown/384") + "/activate", {
             headers: {
               cookie: appCookie("system") + "=" + token,
               origin: "https://console.example.test",
               "x-csrf": proof(token, "system")
             }
-          }).pipe(HttpClientRequest.bodyJsonUnsafe({ model: "unknown-model" }))
+          })
         )
 
         assert.strictEqual(response.status, 400)
@@ -200,8 +259,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
       const alpha = provider("alpha", rows, () => granted)
       const beta = provider("beta", [file("same", "Other receipt")])
       const guest: Viewer = { ...viewer, owner: "guest", audience: "guest" }
-      yield* rebuild([alpha, beta], "fixture-v1", 2, 5)
-      const lookup = (who: Viewer) => search([alpha], who, "invoice")
+      yield* rebuild([alpha, beta], 2, 5, true)
+      const lookup = (who: Viewer) => search([alpha], who, "receipt")
       assert.strictEqual((yield* lookup(viewer)).items[0]?.title, "Private receipt")
       assert.strictEqual((yield* lookup(guest)).items[0]?.title, "Visitor receipt")
 
@@ -213,7 +272,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
       granted = true
 
       const [removed] = rows.splice(0, 1)
-      yield* rebuild([alpha, beta], "fixture-v1", 1, 8)
+      yield* rebuild([alpha, beta], 1, 8, true)
       assert.isFalse(yield* upsert(alpha, removed))
       rows.unshift(removed)
       assert.deepStrictEqual(yield* lookup(viewer), { items: [], count: 0 })
@@ -223,33 +282,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
       assert.isFalse(yield* upsert(alpha, { ...removed, revision: 3 }))
     }).pipe(Effect.provide([runtime, local]))
   }))
-
-  it.effect("keeps a rebuild target's vectors when a live write lands behind its cursor", () =>
-    Effect.gen(function*() {
-      const { backup, runtime } = yield* Postgres
-      // Rebuild runs are never deleted at runtime, so the migrator clears earlier ones.
-      yield* Effect.gen(function*() {
-        const db = yield* Database
-        yield* db.execute(sql`delete from search.documents`)
-        yield* db.execute(sql`delete from search.rebuilds`)
-      }).pipe(Effect.provide(Layer.fresh(backup)))
-
-      yield* Effect.gen(function*() {
-        const corpus = provider("ledger", [file("1", "Invoice"), file("2", "Bill"), file("3", "Novel")])
-        yield* rebuild([corpus])
-
-        yield* rebuild([corpus], "fixture-v2", 1, 1, true)
-        assert.isTrue(yield* upsert(corpus, { ...file("1", "Invoice paid"), revision: 2 }))
-        const finished = yield* rebuild([corpus], "fixture-v2", 1, 10)
-        assert.strictEqual(finished.phase, "complete")
-
-        const active = yield* activate("fixture-v2")
-        assert.strictEqual(active.activeModel, "fixture-v2")
-        assert.strictEqual(active.covered, active.documents)
-
-        yield* activate("fixture-v1")
-      }).pipe(Effect.provide([runtime, local]))
-    }))
 
   it.effect("cuts oversized content and skips records with invalid keys during a rebuild", () =>
     Effect.gen(function*() {
@@ -269,7 +301,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
           file("long", "Invoice " + "x".repeat(1992)),
           file("short", "Bill\0 paid")
         ])
-        const finished = yield* rebuild([corpus], "fixture-v1", 2, 5, true)
+        const finished = yield* rebuild([corpus], 2, 5, true)
         assert.strictEqual(finished.phase, "complete")
         assert.strictEqual((yield* diagnostics()).failed, 1)
 
@@ -500,5 +532,135 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
 
       assert.include(plan, "\"Index Name\":\"embeddings_hnsw_384\"")
       assert.include(plan, "\"Node Type\":\"Index Scan\"")
+    }))
+
+  it.effect("builds and activates a real model", () =>
+    Effect.gen(function*() {
+      const { actor, embeddings: calls, services } = yield* embedding
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const rows = [
+          file("car", "Red car for sale"),
+          ...Array.from({ length: 39 }, (_, index) => file("note-" + String(index).padStart(2, "0"), "Garden note"))
+        ]
+        const fleet = provider("fleet", rows)
+
+        yield* Models.configure(actor, embeddingProfile("test"))
+        for (const row of rows) yield* upsert(fleet, row)
+
+        const [building] = yield* add("confidential")
+        assert.strictEqual(building.key, "ollama/test/384")
+        assert.strictEqual(building.state, "building")
+
+        const probes = calls.length
+        yield* drain
+
+        assert.deepStrictEqual(calls.slice(probes).map((call) => call.inputs.length), [32, 8])
+
+        const [built] = yield* coverage()
+        assert.deepStrictEqual(
+          { documents: built.documents, covered: built.covered, pending: built.pending, failed: built.failed },
+          { documents: 40, covered: 40, pending: 0, failed: 0 }
+        )
+
+        const [active] = yield* activate("ollama/test/384")
+        assert.strictEqual(active.state, "active")
+
+        // Ranking through Documents.search lands with the query path. Until then, rank the stored vectors directly.
+        const service = yield* Embedder
+        const { vectors: [query] } = yield* service.embed({
+          privacy: "confidential",
+          inputs: ["vehicle"],
+          key: randomUUID(),
+          trace: randomUUID()
+        })
+        const { rows: [nearest] } = yield* db.execute<{ id: string }>(sql`select id from search.embeddings
+          where model = 'ollama/test/384' and dimension = 384
+          order by embedding::vector(384) <=> ${JSON.stringify(query)}::vector(384) limit 1`)
+        assert.strictEqual(nearest.id, "car")
+      }).pipe(Effect.provide(services))
+    }))
+
+  it.effect("embeds a document edited during the call on the next pass", () =>
+    Effect.gen(function*() {
+      const { actor, services } = yield* embedding
+      const notes = provider("edited", [])
+      const original = file("draft", "First draft")
+      const edited = { ...file("draft", "Second draft"), revision: 2 }
+
+      // Edits the document after the claim, while the embedding call runs outside any transaction.
+      const editing = Layer.effect(
+        Embedder,
+        Effect.gen(function*() {
+          const real = yield* Embedder
+          const context = yield* Effect.context<Database>()
+
+          return Embedder.of({
+            embed: (request) =>
+              upsert(notes, edited).pipe(Effect.orDie, Effect.andThen(real.embed(request)), Effect.provide(context))
+          })
+        })
+      ).pipe(Layer.provide(searchEmbedder))
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const stored = db.select({ digest: embeddings.digest }).from(embeddings).where(eq(embeddings.id, "draft"))
+        const queued = db.select({ digest: embeddingQueue.digest }).from(embeddingQueue).where(
+          eq(embeddingQueue.id, "draft")
+        )
+        const current = db.select({ digest: documents.digest }).from(documents).where(eq(documents.id, "draft"))
+
+        yield* Models.configure(actor, embeddingProfile("test"))
+        yield* upsert(notes, original)
+        yield* add("confidential")
+
+        yield* embedPass.pipe(Effect.provide(editing))
+
+        const [document] = yield* current
+        assert.deepStrictEqual(yield* queued, [{ digest: document.digest }])
+        assert.deepStrictEqual(yield* stored, [])
+
+        yield* embedPass
+
+        assert.deepStrictEqual(yield* stored, [{ digest: document.digest }])
+        assert.deepStrictEqual(yield* queued, [])
+      }).pipe(Effect.provide(services))
+    }))
+
+  it.effect("backs off a rate-limited batch without counting an attempt", () =>
+    Effect.gen(function*() {
+      const { actor, services } = yield* embedding
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+
+        // The probe would hit the limit too, so the building model is registered directly.
+        yield* db.insert(models).values({
+          key: "ollama/busy/384",
+          purpose: "search",
+          profile: "search-busy",
+          provider: "ollama",
+          model: "busy",
+          dimension: 384,
+          privacy: "confidential",
+          state: "building",
+          created: 0
+        })
+        yield* Models.configure(actor, embeddingProfile("busy"))
+        yield* upsert(provider("limited", []), file("waiting", "Waiting note"))
+
+        const outcome = yield* embedPass
+        const [row] = yield* db.select({
+          attempts: embeddingQueue.attempts,
+          due: embeddingQueue.due,
+          reason: embeddingQueue.reason
+        })
+          .from(embeddingQueue).where(eq(embeddingQueue.id, "waiting"))
+
+        // The test clock stands at 0, so the first backoff is due at 30 seconds.
+        assert.deepStrictEqual(row, { attempts: 0, due: 30000, reason: null })
+        assert.deepStrictEqual(outcome, Scheduler.Outcome.Idle({ next: 30000 }))
+      }).pipe(Effect.provide(services))
     }))
 })

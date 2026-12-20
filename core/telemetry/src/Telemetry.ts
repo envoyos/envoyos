@@ -44,6 +44,8 @@ const polls = [
   "ToolFlows.tick",
   "Storage.move",
   "Search.publish",
+  "Search.embed",
+  "Search.retire",
   "Integrations.sync",
   "Webhooks.poll",
   "Notifications.poll",

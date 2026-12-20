@@ -15,6 +15,7 @@ import { Effect, Layer } from "effect"
 import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
 import { localTools } from "./modules/ai/LocalTools.ts"
+import { searchEmbedder } from "./modules/ai/SearchEmbedder.ts"
 import { fixtureSources } from "./modules/fixtures/Sources.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { applicationStorage } from "./modules/processing/Uploads.ts"
@@ -34,6 +35,7 @@ serverConfig.pipe(
     )
   ),
   Layer.unwrap,
+  Layer.provide(searchEmbedder),
   Layer.provide([localTools, Database.layer, Credentials.optionalLayer, applicationStorage, LiveUpdates.layer]),
   Layer.launch,
   Effect.provide([

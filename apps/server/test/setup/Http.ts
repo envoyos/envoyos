@@ -8,6 +8,7 @@ import { HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
+import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { Items } from "../../src/modules/fixtures/Items.ts"
 import { fixtureSources } from "../../src/modules/fixtures/Sources.ts"
 import { LiveUpdates } from "../../src/modules/live/LiveUpdates.ts"
@@ -46,6 +47,7 @@ export const http = Effect.fnUntraced(
     const server = NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })
     const live = HttpRouter.serve(routes(config, Effect.succeed(true)), { disableListenLog: true, disableLogger: true })
       .pipe(
+        Layer.provide(searchEmbedder),
         Layer.provide([
           environment,
           config.fixtures ? fixtureSources : Layer.empty,

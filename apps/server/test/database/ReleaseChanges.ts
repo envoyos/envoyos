@@ -3,6 +3,7 @@ import { assert } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { Clock, ConfigProvider, Effect, FileSystem, Layer } from "effect"
@@ -10,6 +11,7 @@ import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/ht
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { randomUUID } from "node:crypto"
 
+import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -44,9 +46,11 @@ export const exerciseReleaseFreshness = Effect.gen(function*() {
     ),
     { disableListenLog: true, disableLogger: true }
   ).pipe(
+    Layer.provide(searchEmbedder),
     Layer.provideMerge(NodeHttpServer.layerTest),
     Layer.provideMerge(runtime),
     Layer.provide([
+      Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer)),
       ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
       ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_CONTROL_DIR: directory }))
     ])

@@ -10,6 +10,7 @@ import { retentionRuns } from "@envoyos/database/schema/Retention"
 import { publish } from "@envoyos/events/Outbox"
 import { pruneEvents } from "@envoyos/events/Retention"
 import { audit, deliveries, executions, outbox, receipts, rules } from "@envoyos/events/Schema"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { pruneAudit } from "@envoyos/identity/Retention"
 import { events as identityAudit, families, sessions } from "@envoyos/identity/Schema"
@@ -25,6 +26,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { sweep } from "../../src/modules/retention/Retention.ts"
 import { type Target, targets } from "../../src/modules/retention/Targets.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
@@ -305,7 +307,12 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
           Layer.provide([ownerSession([]), freshSignIn])
         ),
         { disableListenLog: true, disableLogger: true }
-      ).pipe(Layer.provide(local), Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(runtime))
+      ).pipe(
+        Layer.provide(searchEmbedder),
+        Layer.provide([local, Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer))]),
+        Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provideMerge(runtime)
+      )
 
       yield* Effect.gen(function*() {
         const db = yield* Database

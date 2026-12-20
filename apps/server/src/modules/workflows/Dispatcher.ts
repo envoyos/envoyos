@@ -4,12 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Database } from "@envoyos/database/Database"
+import type { Database } from "@envoyos/database/Database"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import type { RunId } from "@envoyos/sdk/Identifiers"
 import { SearchError } from "@envoyos/search/Providers"
 import { rebuild } from "@envoyos/search/Rebuild"
-import { models } from "@envoyos/search/Schema"
 import { ProviderError, type StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { begin, type Outcome, perform, recover } from "@envoyos/workflows/Attempts"
 import { echoInput, repairInput } from "@envoyos/workflows/Jobs"
@@ -19,7 +18,6 @@ import { deliver, sweep } from "@envoyos/workflows/Queue"
 import { submitScheduled } from "@envoyos/workflows/Runs"
 import { tick as schedules } from "@envoyos/workflows/Schedules"
 import type { Run } from "@envoyos/workflows/Schema"
-import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
@@ -50,11 +48,7 @@ const step = Effect.fnUntraced(
     }
 
     if (row.job === "search.repair" && repair(row.input)) {
-      const db = yield* Database
-      const [current] = yield* db.select({ model: models.key }).from(models).where(
-        and(eq(models.purpose, "search"), eq(models.state, "active"))
-      )
-      const progress = yield* rebuild(yield* rebuildSources(apps), row.input.model ?? current?.model, 50, 5)
+      const progress = yield* rebuild(yield* rebuildSources(apps), 50, 5)
       return progress.phase === "complete"
         ? { kind: "complete", output: progress }
         : { kind: "batch", checkpoint: progress }

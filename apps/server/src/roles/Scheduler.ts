@@ -15,7 +15,9 @@ import * as Sync from "@envoyos/integrations/Sync"
 import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
 import * as Notifications from "@envoyos/notifications/Dispatcher"
 import { collect as collectRecovery } from "@envoyos/recovery/Health"
+import { embedPass } from "@envoyos/search/Embedding"
 import { pendingBatch } from "@envoyos/search/External"
+import { retire } from "@envoyos/search/Models"
 import { moveBatch } from "@envoyos/storage/maintenance/Placement"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
@@ -68,6 +70,8 @@ const published = ({ submitted }: { readonly submitted: number }) => submitted >
  * | `ToolFlows.tick` | `toolflows` | earliest flow time, or 5 s while a ready step waits | |
  * | `Integrations.sync`, `Webhooks.poll`, `Notifications.poll` | `sync`, `webhooks`, `notifications` | earliest due row | |
  * | `Storage.move`, `Search.publish` | `storage.move`, `search.publish` | none | |
+ * | `Search.embed` | `search.embed` | earliest due embedding queue row | |
+ * | `Search.retire` | | 24 hours after the activation that retired a model | |
  * | `Retention.run` | | | 1 hour |
  * | `Memory.expire`, `Integrations.recover`, `Integrations.health` | | | 10 minutes |
  * | `Telemetry.collect`, `Recovery.health`, `Recovery.reports` | | | 60 seconds, when configured |
@@ -136,6 +140,8 @@ export const scheduler = (config: ServerConfig, settings: Config.Success<typeof 
       task("ToolFlows.tick", toolFlows(apps), ["toolflows"]),
       ...storage ? [task("Storage.move", moveBatch, ["storage.move"])] : [],
       ...delivery ? [task("Search.publish", Effect.map(delivery, published), ["search.publish"])] : [],
+      task("Search.embed", embedPass, ["search.embed"]),
+      task("Search.retire", retire, []),
       task("Integrations.sync", Sync.tick(apps, settings.integrationConcurrency), ["sync"]),
       task("Webhooks.poll", Outgoing.tick(apps, settings.webhookConcurrency), ["webhooks"]),
       task("Notifications.poll", Notifications.dispatch(settings.notificationConcurrency), ["notifications"]),

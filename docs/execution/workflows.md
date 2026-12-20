@@ -8,7 +8,7 @@ Use the API origin with the application's session. Send its trusted browser orig
 
 | Job               | Who can submit             | Input                                                                                                                |
 | ----------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `search.repair`   | System owner               | Use `{}` for the current model or specify `model` as `fixture-v1` or `fixture-v2`.                                   |
+| `search.repair`   | System owner               | Use `{}`. It rebuilds the document projection; embedding models change through the search model routes.              |
 | `report.generate` | App owner                  | Supply a `resourceId` UUID and optionally a [connected account](../connections/integrations.md) `bindingId`.         |
 | `demo.echo`       | Owner or authorized tester | Supply a `message` of 1–40 ASCII letters or spaces. Set `wait` to true to exercise signals.                          |
 | `image.checksum`  | App owner                  | Supply the `objectId` of a live image in the app. A [paired machine](workers.md) must have permission to process it. |

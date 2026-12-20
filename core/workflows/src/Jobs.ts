@@ -42,13 +42,13 @@ export const invalid = Effect.failSync(() => new JobError({ reason: "Invalid" })
 export const conflict = Effect.failSync(() => new JobError({ reason: "Conflict" }))
 
 /**
- * Input of `search.repair`: the search model to rebuild, or the active model when absent.
+ * Input of `search.repair`, which rebuilds the document projection. It takes no options.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const repairInput = Schema.Struct({ model: Schema.optionalKey(Schema.Literals(["fixture-v1", "fixture-v2"])) })
+export const repairInput = Schema.Struct({})
 
 /**
  * Input of `report.generate`: the report target and an optional integration binding.

@@ -48,15 +48,23 @@ On the share host, POST to `/search` for public file names. Listing requires a s
 The [event dispatcher](../execution/events.md) indexes committed changes automatically. The [scheduler](../execution/scheduling.md) runs a repair at 03:00 UTC by default. Rebuild manually to repair a gap. If a provider changed during a rebuild, restart with `--restart`. Use the same runtime database, fixture and disabled-app settings as the server. In Docker, run `docker exec "$project-server-1" node apps/server/dist/Search.js status` with the Compose project name in `project`. Substitute the commands below after `Search.js` or run them from the repository with the server environment.
 
 ```sh
-pnpm run search rebuild --model fixture-v1
+pnpm run search rebuild
 pnpm run search status
-pnpm run search rebuild --model fixture-v2 --batch 1 --steps 1
-pnpm run search rebuild --model fixture-v2
-pnpm run search activate --model fixture-v2
+pnpm run search models
+pnpm run search model add --privacy confidential
+pnpm run search model activate --key ollama/nomic-embed-text/768
 ```
 
-Repeat a running rebuild to resume it. One projection rebuild runs at a time, whatever the model. The first model rebuilt becomes active. A later model becomes the building model, and every current document is queued for it. Changes indexed during a rebuild queue a vector for the building and active models, so live writes never undo its progress. Each rebuild step embeds the queued fixture vectors. Use `--restart` to discard the checkpoint if the provider registry changed. Records with an invalid ID, owner or revision are skipped and counted as failed records, with a warning that names the app, kind and ID. Titles and text over their limits are cut, and NUL characters are removed. Check failed records, index age, active model and coverage. Activation requires a completed rebuild with coverage for every live indexed document. The previous model then starts retiring and keeps its vectors. To switch back, rebuild the previous model and activate it.
+Repeat a running rebuild to resume it. One projection rebuild runs at a time. Use `--restart` to discard the checkpoint if the provider registry changed. Records with an invalid ID, owner or revision are skipped and counted as failed records, with a warning that names the app, kind and ID. Titles and text over their limits are cut, and NUL characters are removed. `status` reports failed records, document count, index age and rebuild progress.
 
-The corresponding owner routes are `GET /system/search/status`, `POST /system/search/rebuild` and `POST /system/search/activate`. Send `{"model":"fixture-v2"}` to both POST routes. Rebuild also accepts `batch` (1–100), `steps` (1–20) and `restart`.
+### Embedding models
 
-Index writes lock one document and its app's cache generation, never the whole index. A write in one app keeps every other app's cached searches. PostgreSQL uses full-text and trigram matching. Optional semantic ranking combines lexical results with exact vector matches. The two fixture models use fixed word groups, such as invoice and bill. They exercise model upgrades and ranking without sending data to an AI provider. They do not support general semantic search.
+Semantic search uses the model bound to the `system/search-embedding` role in Core AI. A fresh install has no search model and searches lexically. `model add` probes the role with one input and registers its model as `building`, keyed `<provider>/<model>/<dimension>`. The size must be 384, 768, 1024 or 1536. Only one model builds at a time. The privacy class defaults to `confidential`, so indexed content may leave the machine unless the role resolves to a local model; choose `private` to keep it on Ollama.
+
+Adding a model queues every semantic document for it. The `Search.embed` scheduler task embeds the queue in batches of `SEARCH_EMBED_BATCH` (default 32, 1 to 128), with no transaction open during the call. A vector is stored only while its document still has the digest that was embedded, so an edit during the call is embedded again. Live writes queue a vector for the building and active models. Budget, rate-limit and availability failures retry later with backoff, from 30 seconds up to 1 hour, without counting an attempt. Malformed or invalid answers count an attempt, and a document stays queued as a visible failure after 5. `models` lists each model with its document count, coverage, pending and failed documents.
+
+Activation needs a building model whose queue holds nothing below 5 attempts. It retires the previous model and empties every cached search. The `Search.retire` task deletes a retired model's vectors 24 hours after the activation, 5,000 rows per pass, then the model. To switch back within that time, bind the role to the old model again and add it: only documents without a current vector of that model are embedded. Changing the role's model or size never changes stored vectors; add and activate the new model.
+
+The corresponding owner routes are `GET /system/search/status`, `POST /system/search/rebuild` (`batch` 1–100, `steps` 1–20, `restart`), `GET /system/search/models`, `POST /system/search/models` with `{"privacy":"confidential"}` and a fresh sign-in, and `POST /system/search/models/:key/activate` with the URL-encoded key.
+
+Index writes lock one document and its app's cache generation, never the whole index. A write in one app keeps every other app's cached searches. PostgreSQL uses full-text and trigram matching. Optional semantic ranking combines lexical results with vector matches from the active model.

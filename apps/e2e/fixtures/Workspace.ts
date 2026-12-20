@@ -116,7 +116,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
 
   const rebuild = await request.post(system + "/search/rebuild", {
     headers: admin,
-    data: { model: "fixture-v1", steps: 20 }
+    data: { steps: 20 }
   })
   expect(await rebuild.json()).toMatchObject({ phase: "complete", failed: 0 })
   const global = await request.post(system + "/search", { headers: admin, data: { query: "shared" } })

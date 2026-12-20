@@ -157,6 +157,8 @@ const background = new Set([
   "ToolFlows.tick",
   "Storage.move",
   "Search.publish",
+  "Search.embed",
+  "Search.retire",
   "Schedules.tick",
   "Workers.recover",
   "Notifications.poll",

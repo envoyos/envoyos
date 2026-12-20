@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { embeddingDimension, privacy } from "@envoyos/protocol/AI"
 import { installation, releaseAction } from "@envoyos/protocol/Installation"
 import { retentionCategories, RetentionPolicy } from "@envoyos/protocol/Retention"
-import { FreshSignInRequired } from "@envoyos/sdk/Errors"
+import { Budget, FreshSignInRequired, Malformed } from "@envoyos/sdk/Errors"
 import { JobStatus } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -102,18 +103,14 @@ export const workspaceSearch = HttpApiGroup.make("workspaceSearch").add(find).mi
 )
 
 const progress = Schema.Struct({
-  model: Schema.String,
   phase: Schema.Literals(["running", "failed", "complete"]),
   processed: Schema.Int,
   failed: Schema.Int,
   updatedAt: Schema.Int
 })
 const diagnostics = Schema.Struct({
-  activeModel: Schema.String,
-  dimension: Schema.Int,
   generation: Schema.Int,
   documents: Schema.Int,
-  covered: Schema.Int,
   indexAgeMs: Schema.NullOr(Schema.Int),
   failed: Schema.Int,
   rebuilds: Schema.Array(progress)
@@ -178,8 +175,38 @@ export const RetentionChange = Schema.Struct({
   policy: RetentionPolicy
 })
 
-// The search model registry validates the name, so a new model needs no contract change.
-const model = Schema.NonEmptyString.check(Schema.isMaxLength(128))
+const modelState = Schema.Literals(["building", "active", "retiring"])
+
+/**
+ * One search embedding model and its build progress. `key` is `<provider>/<model>/<dimension>`. `documents` counts
+ * every semantic document, `covered` those with a current vector, `pending` the queued documents still to embed, and
+ * `failed` those that failed 5 times, of which `failures` lists up to 20 with the last reason.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const SearchModel = Schema.Struct({
+  key: Schema.String,
+  state: modelState,
+  profile: Schema.String,
+  provider: Schema.String,
+  model: Schema.String,
+  dimension: embeddingDimension,
+  privacy,
+  created: Schema.Int,
+  activated: Schema.NullOr(Schema.Int),
+  documents: Schema.Int,
+  covered: Schema.Int,
+  pending: Schema.Int,
+  failed: Schema.Int,
+  failures: Schema.Array(Schema.Struct({
+    app: Schema.String,
+    kind: Schema.String,
+    id: Schema.String,
+    reason: Schema.NullOr(Schema.String)
+  }))
+})
 
 /**
  * Owner operations for installation, workloads, cache diagnostics, search models and retention.
@@ -276,18 +303,29 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
   HttpApiEndpoint.post("rebuild", "/system/search/rebuild", {
     error,
     payload: Schema.Struct({
-      model,
       restart: Schema.optionalKey(Schema.Boolean),
       batch: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
       steps: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })))
     }),
     success: progress
-  }).annotate(OpenApi.Summary, "Rebuild the search index with a model"),
-  HttpApiEndpoint.post("activate", "/system/search/activate", {
+  }).annotate(OpenApi.Summary, "Rebuild the search document projection from its providers"),
+  HttpApiEndpoint.get("models", "/system/search/models", { error, success: Schema.Array(SearchModel) }).annotate(
+    OpenApi.Summary,
+    "List search embedding models and their coverage"
+  ),
+  HttpApiEndpoint.post("addModel", "/system/search/models", {
+    error: [...error, Budget, Malformed],
+    payload: Schema.Struct({ privacy }),
+    success: Schema.Array(SearchModel)
+  }).middleware(FreshSignIn).annotate(
+    OpenApi.Summary,
+    "Start building the model assigned to search embeddings, and embed every semantic document with it"
+  ),
+  HttpApiEndpoint.post("activateModel", "/system/search/models/:key/activate", {
     error,
-    payload: Schema.Struct({ model }),
-    success: diagnostics
-  }).annotate(OpenApi.Summary, "Activate a search model"),
+    params: { key: Schema.NonEmptyString.check(Schema.isMaxLength(512)) },
+    success: Schema.Array(SearchModel)
+  }).annotate(OpenApi.Summary, "Switch semantic search to a fully built model"),
   HttpApiEndpoint.get("retention", "/system/retention", { error, success: RetentionStatus }).annotate(
     OpenApi.Summary,
     "Read how long history is kept and the last retention pass"

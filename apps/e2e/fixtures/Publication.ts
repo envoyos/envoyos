@@ -30,7 +30,7 @@ export async function publicationJourney(page: Page, visitor: Page, auth: string
     await expect.poll(async () => {
       const response = await page.request.post(system + "/search/rebuild", {
         headers: { origin: origins.api, "x-csrf": csrf },
-        data: { model: "fixture-v1", steps: 20 }
+        data: { steps: 20 }
       })
       if (response.status() === 409) return "busy"
       expect(response.status()).toBe(200)

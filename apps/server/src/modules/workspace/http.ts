@@ -19,7 +19,8 @@ import { invitations } from "@envoyos/identity/access/Schema"
 import type { Call } from "@envoyos/identity/Contract"
 import { Conflict, Forbidden, FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
 import { search } from "@envoyos/search/Documents"
-import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
+import { activate, add, coverage } from "@envoyos/search/Models"
+import { diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import * as Settings from "@envoyos/settings/Settings"
 import { desc } from "drizzle-orm"
 import { Effect } from "effect"
@@ -218,6 +219,8 @@ export const ownerSearch = (apps: ReadonlyArray<string>) => {
 export const operations = (apps: ReadonlyArray<string>) => {
   const owner = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) => transact(apps, work)
   const declared = Failure.declare((error) => Failure.settings(error) ?? Failure.search(error) ?? Failure.job(error))
+  // Adding a model probes the embedding role, so it can also fail the way an embedding call does.
+  const probed = Failure.declare((error) => Failure.search(error) ?? Failure.embedding(error))
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(workspaceMaintenance),
@@ -247,10 +250,12 @@ export const operations = (apps: ReadonlyArray<string>) => {
         status: () => diagnostics().pipe(declared),
         rebuild: ({ payload }) =>
           rebuildSources(apps).pipe(
-            Effect.flatMap((sources) => rebuild(sources, payload.model, payload.batch, payload.steps, payload.restart)),
+            Effect.flatMap((sources) => rebuild(sources, payload.batch, payload.steps, payload.restart)),
             declared
           ),
-        activate: ({ payload }) => activate(payload.model).pipe(declared),
+        models: () => coverage().pipe(declared),
+        addModel: ({ payload }) => add(payload.privacy).pipe(probed),
+        activateModel: ({ params }) => activate(params.key).pipe(declared),
         retention: () => owner(retentionStatus).pipe(declared),
         changeRetention: ({ payload }) => owner((call) => changeRetention(call, payload)).pipe(declared)
       })

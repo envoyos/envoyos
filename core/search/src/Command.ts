@@ -1,28 +1,36 @@
 /**
- * Operator commands for resuming rebuilds and changing the active model.
+ * Operator commands for the projection rebuild, external sync and the search embedding models.
  *
  * @stability unstable
  * @since 0.0.1
  */
-import { Database } from "@envoyos/database/Database"
+import type { Database } from "@envoyos/database/Database"
+import { privacy } from "@envoyos/protocol/AI"
 import { Console, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import { initialModel } from "./Embeddings.ts"
+import { EmbeddingError } from "./Embedder.ts"
 import { syncExternal } from "./External.ts"
+import { activate, add, coverage } from "./Models.ts"
 import { type Provider, SearchError } from "./Providers.ts"
-import { activate, diagnostics, rebuild } from "./Rebuild.ts"
+import { diagnostics, rebuild } from "./Rebuild.ts"
 
-const show = <A, E>(effect: Effect.Effect<A, E, Database>) =>
+const show = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
-    Effect.provide(Database.layer),
     Effect.tapCause((cause) => Effect.logError("Search command failed", cause)),
-    Effect.mapError((e) => e instanceof SearchError ? "Search: " + e.reason : "Search operation failed"),
+    Effect.mapError((e) =>
+      e instanceof SearchError
+        ? "Search: " + e.reason
+        : e instanceof EmbeddingError
+        ? "Embedding: " + e.reason
+        : "Search operation failed"
+    ),
     Effect.flatMap((value) => Console.log(JSON.stringify(value)))
   )
 
 /**
- * Operator commands for inspecting index health, resuming rebuilds and activating a model.
+ * Operator commands: `status`, `sync`, `rebuild` of the document projection, `models` with their coverage, and
+ * `model add` and `model activate`. The caller provides `Database` and the `Embedder`.
  *
  * @stability unstable
  * @category configuration
@@ -35,20 +43,28 @@ export const searchCommand = <E>(sources: Effect.Effect<ReadonlyArray<Provider>,
     Command.make(
       "rebuild",
       {
-        model: Flag.String("model").pipe(Flag.withDefault(initialModel)),
         batch: Flag.Int("batch").pipe(Flag.withDefault(50)),
         restart: Flag.Boolean("restart").pipe(
           Flag.withDefault(false),
-          Flag.withDescription("Discard the model cursor and rebuild from the first provider")
+          Flag.withDescription("Discard the projection cursor and rebuild from the first provider")
         ),
         steps: Flag.Int("steps").pipe(Flag.withDefault(100))
       },
       (input) =>
-        show(
-          sources.pipe(
-            Effect.flatMap((providers) => rebuild(providers, input.model, input.batch, input.steps, input.restart))
-          )
-        )
+        show(sources.pipe(Effect.flatMap((providers) => rebuild(providers, input.batch, input.steps, input.restart))))
     ),
-    Command.make("activate", { model: Flag.String("model") }, (input) => show(activate(input.model)))
+    Command.make("models", {}, () => show(coverage())),
+    Command.make("model").pipe(Command.withSubcommands([
+      Command.make(
+        "add",
+        {
+          privacy: Flag.Literals("privacy", privacy.literals).pipe(
+            Flag.withDefault("confidential"),
+            Flag.withDescription("Privacy class of the indexed content. Anything but private may leave this machine")
+          )
+        },
+        (input) => show(add(input.privacy))
+      ),
+      Command.make("activate", { key: Flag.String("key") }, (input) => show(activate(input.key)))
+    ]))
   ]))

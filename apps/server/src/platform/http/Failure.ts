@@ -30,6 +30,7 @@ import {
   Unavailable,
   UploadRejected
 } from "@envoyos/sdk/Errors"
+import { EmbeddingError } from "@envoyos/search/Embedder"
 import { SearchError } from "@envoyos/search/Providers"
 import { SettingsError } from "@envoyos/settings/Settings"
 import { UploadError } from "@envoyos/storage/Contract"
@@ -390,6 +391,33 @@ export const search = (error: unknown) => {
       return new Conflict()
     case "Busy":
       return new Unavailable()
+    default:
+      return absurd<never>(error.reason)
+  }
+}
+
+/**
+ * Maps search embedding failures. A transient one answers its own retryable error, and one that points at the
+ * `system/search-embedding` binding answers `Invalid` or `Malformed`.
+ *
+ * @stability unstable
+ * @category mappers
+ * @since 0.0.1
+ */
+export const embedding = (error: unknown) => {
+  if (!(error instanceof EmbeddingError)) return undefined
+
+  switch (error.reason) {
+    case "Budget":
+      return new Budget()
+    case "Limited":
+      return new RateLimited()
+    case "Unavailable":
+      return new Unavailable()
+    case "Malformed":
+      return new Malformed()
+    case "Invalid":
+      return new Invalid()
     default:
       return absurd<never>(error.reason)
   }

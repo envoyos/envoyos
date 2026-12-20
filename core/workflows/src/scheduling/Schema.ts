@@ -67,7 +67,8 @@ export const occurrences = workflowSchema.table("occurrences", {
 }, (row) => [
   primaryKey({ columns: [row.schedule, row.key] }),
   uniqueIndex("occurrence_instant").on(row.schedule, row.revision, row.scheduledAt),
-  index("occurrence_history").on(row.schedule, row.submittedAt)
+  index("occurrence_history").on(row.schedule, row.submittedAt),
+  index("occurrences_run").on(row.run)
 ])
 
 /**

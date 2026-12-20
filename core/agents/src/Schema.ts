@@ -139,6 +139,9 @@ export const runs = agents.table("runs", {
   foreignKey({ columns: [table.agent, table.revision], foreignColumns: [definitions.id, definitions.revision] }),
   index("agent_queue").on(table.status, table.due),
   index("agent_children").on(table.parent),
+  index("agent_runs_agent").on(table.agent, table.revision),
+  index("agent_runs_state").on(table.state),
+  index("agent_runs_receipt").on(table.receipt),
   index("agent_history").on(table.owner, table.created),
   index("agent_retention").on(table.expires)
 ])
@@ -151,7 +154,7 @@ export const runs = agents.table("runs", {
  * @since 0.0.1
  */
 export const steps = agents.table("steps", {
-  run: uuid().notNull().$type<AgentRunId>().references(() => runs.id),
+  run: uuid().notNull().$type<AgentRunId>().references(() => runs.id, { onDelete: "cascade" }),
   generation: integer().notNull(),
   kind: text().notNull(),
   operation: text(),

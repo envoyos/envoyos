@@ -35,7 +35,7 @@ export const events = storage.table("events", {
  */
 export const moves = storage.table("moves", {
   id: uuid().primaryKey(),
-  blobId: uuid("blob_id").notNull().references(() => blobs.id),
+  blobId: uuid("blob_id").notNull().references(() => blobs.id, { onDelete: "cascade" }),
   source: text().notNull(),
   sourceKey: text("source_key").notNull(),
   destination: text().notNull(),

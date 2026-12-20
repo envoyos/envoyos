@@ -87,8 +87,10 @@ export const objects = storage.table("objects", {
   expiresAt: epochMillis("expires_at"),
   deletedAt: epochMillis("deleted_at")
 }, (r) => [
-  foreignKey({ columns: [r.sourceId], foreignColumns: [r.id] }),
-  foreignKey({ columns: [r.previousId], foreignColumns: [r.id] }),
+  foreignKey({ columns: [r.sourceId], foreignColumns: [r.id] }).onDelete("cascade"),
+  // Purging an old version keeps the later versions valid.
+  foreignKey({ columns: [r.previousId], foreignColumns: [r.id] }).onDelete("set null"),
+  index("objects_previous_id").on(r.previousId),
   uniqueIndex("object_version").on(r.rootId, r.version),
   index("object_usage").on(r.app, r.owner, r.deletedAt),
   index("object_blob").on(r.blobId),

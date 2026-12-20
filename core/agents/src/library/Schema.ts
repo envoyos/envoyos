@@ -57,4 +57,7 @@ export const memories = library.table("memories", {
   confirmed: boolean().notNull(),
   expires: epochMillis(),
   metadata: jsonb().$type<Omit<typeof memory.Type, "content" | "revision" | "id">>().notNull()
-}, (row) => [index("memory_scope").on(row.owner, row.environment, row.app)])
+}, (row) => [
+  index("memory_scope").on(row.owner, row.environment, row.app),
+  index("memories_reference").on(row.reference)
+])

@@ -53,7 +53,8 @@ export const runs = workflowSchema.table("runs", {
   version: integer().notNull().default(1),
   principal: text().notNull(),
   environment: text().notNull().default("private"),
-  // Invitations are revoked, never deleted. Clearing the grant would turn a guest run into an owner run.
+  // Invitations are revoked, never deleted, so the column needs no index. Clearing the grant would turn a guest run
+  // into an owner run.
   grant: uuid().references(() => invitations.id),
   // A cleared binding or credential fails authorization, because `bindingRevision` stays pinned.
   binding: uuid().$type<BindingId>().references(() => bindings.id, { onDelete: "set null" }),
@@ -83,7 +84,10 @@ export const runs = workflowSchema.table("runs", {
 }, (r) => [
   unique().on(r.app, r.principal, r.job, r.key),
   index("runs_ready").on(r.status, r.due),
-  index("runs_scope").on(r.app, r.created)
+  index("runs_scope").on(r.app, r.created),
+  index("runs_parent").on(r.parent),
+  index("runs_binding").on(r.binding),
+  index("runs_credential").on(r.credential)
 ])
 
 /**
@@ -217,7 +221,7 @@ export const toolFlows = workflowSchema.table("tool_flows", {
   enabled: boolean().notNull(),
   since: epochMillis().notNull(),
   nextAt: epochMillis()
-})
+}, (r) => [index("tool_flows_credential").on(r.credential)])
 
 /**
  * One receipt per step. A unique trigger prevents duplicate delivery.

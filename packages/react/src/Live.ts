@@ -132,9 +132,11 @@ export const subscribe = ({ app, baseUrl, id, onStatus, principal, resource }: S
         Effect.provide(FetchHttpClient.layer),
         Effect.timeout("10 seconds"),
         Effect.match({
+          // A 401 ends the session. A 403 keeps it but removes this app's grant, so access ends either way.
           onFailure: (error) =>
-            error._tag === "Unauthorized" ||
-              (HttpClientError.isHttpClientError(error) && error.response?.status === 401)
+            error._tag === "Unauthorized" || error._tag === "Forbidden" ||
+              (HttpClientError.isHttpClientError(error) &&
+                (error.response?.status === 401 || error.response?.status === 403))
               ? false
               : undefined,
           onSuccess: ({ actor }) => !principal || actor.id === principal

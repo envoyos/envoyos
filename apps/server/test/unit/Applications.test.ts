@@ -6,7 +6,8 @@ import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
 import { Manifest } from "@envoyos/sdk/Application"
 import { Branding } from "@envoyos/sdk/Branding"
 import { preferenceDefinition } from "@envoyos/settings/Definitions"
-import { ConfigProvider, Effect, Schema } from "effect"
+import { validatePayload } from "@envoyos/workflows/Installed"
+import { Cause, ConfigProvider, Effect, Exit, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import { applications } from "../../src/config/Applications.ts"
@@ -227,3 +228,11 @@ it("admits full UTF-8 preference documents only at matching UI write endpoints",
   assert.isFalse(accepts("/unregistered/settings/ui.unregistered"))
   assert.isFalse(accepts("/system/settings/ui.home", "system", "a".repeat(257 * 1024 + 1)))
 })
+
+it.effect("a malformed output schema is a defect, not Invalid", () =>
+  Effect.gen(function*() {
+    const exit = yield* Effect.exit(validatePayload({ $ref: "#/$defs/missing" }, {}))
+
+    assert.isTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
+    assert.isFalse(Exit.isFailure(exit) && Cause.hasFails(exit.cause))
+  }))

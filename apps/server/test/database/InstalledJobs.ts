@@ -385,6 +385,8 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
   const older = yield* submit(app, account, { ...request, key: randomUUID() })
   assert.containsSubset(yield* claim, { id: older.id, version: 1 })
   yield* db.update(installations).set({
+    // A real release change gets a new descriptor digest, which also fences the worker's release cache.
+    digest: randomUUID(),
     release: {
       ...release,
       manifest: { ...release.manifest, jobs: [{ ...contract, version: 2, attempts: 1 }, ...release.manifest.jobs!] }
@@ -393,7 +395,7 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
   yield* TestClock.adjust("46 seconds")
   yield* recoverInstalled()
   assert.containsSubset(yield* inspect(app, account, older.id), { status: "retrying", failure: "LeaseExpired" })
-  yield* db.update(installations).set({ release }).where(eq(installations.id, app))
+  yield* db.update(installations).set({ digest: randomUUID(), release }).where(eq(installations.id, app))
   yield* cancel(app, account, older.id)
   const periodic = make({
     name: "document.tick",
@@ -407,6 +409,7 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
     optionalCapabilities: ["notifications.send", "telegram.commands"]
   })
   yield* db.update(installations).set({
+    digest: randomUUID(),
     release: {
       ...release,
       manifest: {
@@ -486,7 +489,9 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
     output: Schema.Boolean
   })
   const manifest = { ...release.manifest, jobs: [...release.manifest.jobs!, recurring] }
-  yield* db.update(installations).set({ release: { ...release, manifest } }).where(eq(installations.id, app))
+  yield* db.update(installations).set({ digest: randomUUID(), release: { ...release, manifest } }).where(
+    eq(installations.id, app)
+  )
   yield* tick(submitScheduled)
   const automatic = (yield* list(account)).find((item) => item.job === recurring.name)!
   assert.isTrue(automatic.declared)
@@ -496,7 +501,7 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
   if (!cleanupRun || cleanupRun === true) return assert.fail("Expected declared cleanup")
   assert.strictEqual(cleanupRun.schedule?.scheduledAt, automatic.nextAt)
   yield* poll({ _tag: "Complete", id: cleanupRun.id, generation: cleanupRun.generation, output: true })
-  yield* db.update(installations).set({ release }).where(eq(installations.id, app))
+  yield* db.update(installations).set({ digest: randomUUID(), release }).where(eq(installations.id, app))
   yield* tick(submitScheduled)
   assert.isTrue((yield* list(account)).find((item) => item.id === automatic.id)!.paused)
 

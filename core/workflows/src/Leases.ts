@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { requireCredential } from "@envoyos/applications/Registry"
+import { requireCredentialHeader } from "@envoyos/applications/Registry"
+import type { Release } from "@envoyos/applications/Release"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { inLiterals } from "@envoyos/database/Columns"
@@ -84,9 +85,13 @@ const finish = Effect.fnUntraced(
  */
 export class Restoring extends Schema.TaggedError<Restoring>()("Restoring", {}) {}
 
+// One release per installation, so idle claims skip reading and parsing the release document. A release change
+// bumps the revision, and the digest names the release descriptor, so both fence a stale entry.
+const releases = new Map<string, { readonly revision: number; readonly digest: string; readonly release: Release }>()
+
 /** @internal A valid worker starting under the candidate credentials must wait for activation. */
 export const workerCredential = Effect.fnUntraced(function*(call: Call, id: string, token: string) {
-  return yield* requireCredential(call, id, token).pipe(
+  const header = yield* requireCredentialHeader(call, id, token).pipe(
     Effect.catchTag("Unauthorized", (error) => Effect.gen(function*() {
       if (!Schema.is(InstallationId)(id)) return yield* error
       const [row] = yield* call.tx.select({ id: installations.id }).from(installations).where(and(
@@ -98,6 +103,19 @@ export const workerCredential = Effect.fnUntraced(function*(call: Call, id: stri
       return yield* error
     }))
   )
+
+  const cached = releases.get(header.id)
+  if (cached?.revision === header.revision && cached.digest === header.digest) {
+    return { ...header, release: cached.release }
+  }
+
+  // The header read holds a share lock on the row, so it is still there.
+  const [{ release }] = yield* call.tx.select({ release: installations.release }).from(installations).where(
+    eq(installations.id, header.id)
+  )
+  releases.set(header.id, { revision: header.revision, digest: header.digest, release })
+
+  return { ...header, release }
 })
 
 /**

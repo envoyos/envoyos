@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
-import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
@@ -41,16 +41,34 @@ export const AutomationProof = Schema.Struct({ automation: Schema.String, step: 
 /** @internal */
 export const ToolProof = Schema.Struct({ client: Schema.String, tool: Schema.String, write: Schema.Boolean })
 
-/** @internal */
-export const validatePayload = (contract: Schema.JsonObject, value: unknown) =>
-  Effect.try({
-    try: () => {
-      const schema = SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(contract))
+// Compiled payload guards, least recently used first. Compiling a JSON Schema costs far more than hashing it.
+const guards = new Map<string, (value: unknown) => boolean>()
 
-      return Buffer.byteLength(JSON.stringify(value)) <= 262144 && Schema.is(schema)(value)
-    },
-    catch: () => new JobError({ reason: "Invalid" })
-  }).pipe(Effect.flatMap((valid) => valid ? Effect.void : invalid))
+const guardFor = (contract: Schema.JsonObject) => {
+  const key = sha256Hex(JSON.stringify(contract))
+  const cached = guards.get(key)
+  if (cached) {
+    guards.delete(key)
+    guards.set(key, cached)
+    return cached
+  }
+
+  const guard = Schema.is(SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(contract)))
+  guards.set(key, guard)
+  if (guards.size > 256) guards.delete(guards.keys().next().value!)
+
+  return guard
+}
+
+/**
+ * Fails with `Invalid` for a payload that breaks its contract or exceeds 256 KiB. The manifest was validated at
+ * install, so a contract that does not compile is a defect.
+ * @internal
+ */
+export const validatePayload = (contract: Schema.JsonObject, value: unknown) =>
+  Effect.suspend(() =>
+    Buffer.byteLength(JSON.stringify(value) ?? "") <= 262144 && guardFor(contract)(value) ? Effect.void : invalid
+  )
 
 /** @internal */
 export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, job: string) {

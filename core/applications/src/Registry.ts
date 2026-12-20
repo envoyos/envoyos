@@ -10,7 +10,7 @@ import { evaluate } from "@envoyos/policy/Decision"
 import { displayName } from "@envoyos/sdk/Application"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { and, asc, eq, gt, inArray, isNull, lt, or } from "drizzle-orm"
+import { and, asc, eq, getTableColumns, gt, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { timingSafeEqual } from "node:crypto"
 import { history, type historyOutcomes, installations, operations } from "./Schema.ts"
@@ -72,26 +72,59 @@ export const listActive = (call: Call) =>
   call.tx.select().from(installations)
     .where(and(eq(installations.status, "active"), eq(installations.healthy, true))).orderBy(asc(installations.slug))
 
+// Only an active, healthy, non-static installation with a credential serves backend calls.
+const serving = (
+  row: Pick<Installation, "restoring" | "status" | "healthy" | "credential">,
+  profile: string | null | undefined
+): row is typeof row & { readonly credential: string } =>
+  !row.restoring && row.status === "active" && row.healthy && profile !== "static" && row.credential !== null
+
+const authentic = (credential: string, token: string) =>
+  token !== "" && timingSafeEqual(Buffer.from(credential), Buffer.from(sha256Base64Url(token)))
+
 /** @internal */
 export const active = Effect.fn("Registry.active")(function*(call: Call, id: string) {
   if (!Schema.is(InstallationId)(id)) return yield* new Missing()
   const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, id)).for("share")
-  if (
-    !row || row.restoring || row.status !== "active" || !row.healthy || row.release.manifest.profile === "static" ||
-    !row.credential
-  ) return yield* new Missing()
+  if (!row || !serving(row, row.release.manifest.profile)) return yield* new Missing()
   return { ...row, credential: row.credential }
+})
+
+const { release: _release, ...headerColumns } = getTableColumns(installations)
+
+/**
+ * `active` without the `release` document, for hot paths that cache releases by `id`, `revision` and `digest`. Every
+ * release change bumps `revision`, and `digest` is the hash of the release descriptor.
+ * @internal
+ */
+export const activeHeader = Effect.fn("Registry.activeHeader")(function*(call: Call, id: string) {
+  if (!Schema.is(InstallationId)(id)) return yield* new Missing()
+  const [row] = yield* call.tx.select({
+    ...headerColumns,
+    profile: sql<string | null>`${installations.release}->'manifest'->>'profile'`
+  }).from(installations).where(eq(installations.id, id)).for("share")
+  if (!row || !serving(row, row.profile)) return yield* new Missing()
+
+  const { profile: _profile, ...header } = row
+  return { ...header, credential: row.credential }
 })
 
 /** @internal */
 export const requireCredential = Effect.fn("Registry.authenticate")(function*(call: Call, id: string, token: string) {
   // A credential for an installation that is not active is no credential at all.
   const row = yield* active(call, id).pipe(Effect.catchTag("Missing", () => Effect.fail(new Unauthorized())))
-  if (!token || !timingSafeEqual(Buffer.from(row.credential), Buffer.from(sha256Base64Url(token)))) {
-    return yield* new Unauthorized()
-  }
+  if (!authentic(row.credential, token)) return yield* new Unauthorized()
   return row
 })
+
+/** @internal `requireCredential` without the `release` document. */
+export const requireCredentialHeader = Effect.fn("Registry.authenticateHeader")(
+  function*(call: Call, id: string, token: string) {
+    const row = yield* activeHeader(call, id).pipe(Effect.catchTag("Missing", () => Effect.fail(new Unauthorized())))
+    if (!authentic(row.credential, token)) return yield* new Unauthorized()
+    return row
+  }
+)
 
 const eligible = (actor: string, now: number) =>
   and(

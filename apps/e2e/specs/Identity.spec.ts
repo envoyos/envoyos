@@ -304,9 +304,10 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
     expect((await inspect(grant.token, command)).status(), command).toBe(200)
   }
   expect((await inspect(grant.token, "metrics", { panel: "ai", since: "1h" })).status()).toBe(200)
-  expect((await inspect(grant.token, "jobs", { app: "disabled-app" })).status()).toBe(401)
-  expect((await inspect(grant.token, "trace", { id: "invalid" })).status()).toBe(401)
-  expect((await inspect(grant.token, "migrate")).status()).toBe(401)
+  // A valid terminal token with an unusable request answers 400, so the CLI keeps its pairing.
+  expect((await inspect(grant.token, "jobs", { app: "disabled-app" })).status()).toBe(400)
+  expect((await inspect(grant.token, "trace", { id: "invalid" })).status()).toBe(400)
+  expect((await inspect(grant.token, "migrate")).status()).toBe(400)
   expect((await inspect(grant.token, "logout")).status()).toBe(200)
   expect((await inspect(grant.token, "jobs")).status()).toBe(401)
 
@@ -350,8 +351,9 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   await expect(guest.getByText("No active invitations.", { exact: false })).toBeVisible()
   const system = origins.api + "/system"
   expect((await guest.request.get(system + "/bootstrap/console")).status()).toBe(403)
-  expect((await guest.request.get(system + "/home")).status()).toBe(401)
-  expect((await guest.request.get(system + "/settings/ui.console")).status()).toBe(401)
+  // A guest's session stays valid on owner-only routes, so they refuse with 403 instead of signing the guest out.
+  expect((await guest.request.get(system + "/home")).status()).toBe(403)
+  expect((await guest.request.get(system + "/settings/ui.console")).status()).toBe(403)
   const saveLayout = guest.waitForResponse((r) =>
     r.url() === system + "/settings/ui.home" && r.request().method() === "POST"
   )
@@ -393,7 +395,7 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   await offline.close()
 
   await verifyRevoked()
-  expect((await guest.request.get(api + "/demo")).status()).toBe(401)
+  expect((await guest.request.get(api + "/demo")).status()).toBe(403)
   const revokedHome = await guest.request.get(system + "/bootstrap/home")
   expect(await revokedHome.json()).toMatchObject({ guestApps: [] })
   const { invitations } = await command("invitations", {})
@@ -503,7 +505,7 @@ test("owner storage and recovery invalidate previous sessions, grants and links"
   ).toBe(401)
   expect(
     (await request.post(share + "/identity/share-redeem", { headers: { origin: share }, data: { fragment } })).status()
-  ).toBe(401)
+  ).toBe(404)
   await replacement.locator("#continue").click()
   await expect(replacement).toHaveURL(auth + "/")
   const restored = replacement.getByRole("navigation", { name: "Desktop shortcuts" }).getByText("Reading")

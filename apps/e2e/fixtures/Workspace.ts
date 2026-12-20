@@ -62,15 +62,16 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   const applications = system + "/telemetry/applications"
   const incidents = system + "/telemetry/incidents"
 
-  expect((await guest.request.get(applications)).status()).toBe(401)
-  expect((await guest.request.get(incidents)).status()).toBe(401)
+  // A signed-in guest keeps its session on owner-only routes: they refuse with 403, and only 401 signs out.
+  expect((await guest.request.get(applications)).status()).toBe(403)
+  expect((await guest.request.get(incidents)).status()).toBe(403)
   expect((await request.post(system + "/telemetry/webhook", { headers: admin, data: {} })).status()).toBe(403)
   expect(await (await request.get(applications)).json()).toMatchObject({ panel: "applications" })
   expect((await request.get(incidents)).status()).toBe(200)
 
   const checkpoints = system + "/recovery/points"
 
-  expect((await guest.request.get(checkpoints)).status()).toBe(401)
+  expect((await guest.request.get(checkpoints)).status()).toBe(403)
   expect(await (await request.get(checkpoints)).json()).toEqual([])
   expect(await (await request.get(system + "/recovery/status")).json()).toMatchObject({
     backup_age_seconds: -1,
@@ -81,8 +82,8 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
 
   await intelligenceJourney(page, guest, headers, admin)
   const origin = { headers: { origin: origins.alpha } }
-  expect((await guest.request.get(api + "/live?resource=settings", origin)).status()).toBe(401)
-  expect((await request.get(api + "/live?resource=demo", origin)).status()).toBe(401)
+  expect((await guest.request.get(api + "/live?resource=settings", origin)).status()).toBe(403)
+  expect((await request.get(api + "/live?resource=demo", origin)).status()).toBe(403)
 
   await guest.goto(origins.alpha + "/?demo")
   await expect(guest.locator("#live")).toHaveText("Sample note")
@@ -92,7 +93,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
     (await guest.request.post(api + "/demo", { headers: restricted, data: { message: "private automobile" } })).status()
   ).toBe(200)
   await expect(guest.locator("#live")).toHaveText("Sample note, private automobile")
-  expect((await guest.request.get(timezone)).status()).toBe(401)
+  expect((await guest.request.get(timezone)).status()).toBe(403)
 
   const query = (tab: Page, query: string) =>
     tab.request.post(api + "/search", { headers: tab === guest ? restricted : headers, data: { query } })
@@ -136,13 +137,14 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
       headers: restricted,
       data: { scope: "application", revision: 1, value: false }
     })).status()
-  ).toBe(401)
+  ).toBe(403)
   expect((await request.get(system + "/cache")).status()).toBe(200)
   return async () => {
-    expect((await query(guest, "vehicle")).status()).toBe(401)
+    // Cancelling the invitation removes the app grant but keeps the guest's session, so the app refuses with 403.
+    expect((await query(guest, "vehicle")).status()).toBe(403)
     await expect(guest.locator("#live")).toHaveAttribute("data-status", "revoked")
     await expect(guest.locator("#live")).toHaveText("Access ended")
     expect((await guest.request.get(api + "/live?resource=demo", origin)).status())
-      .toBe(401)
+      .toBe(403)
   }
 }

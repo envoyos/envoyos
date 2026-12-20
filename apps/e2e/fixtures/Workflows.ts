@@ -10,7 +10,7 @@ export async function workflowJourney(page: Page, guest: Page, csrf: string, adm
   const headers = { origin: origins.alpha, "x-csrf": csrf }
   const catalogue = system + "/integrations/operations"
 
-  expect((await guest.request.get(catalogue)).status()).toBe(401)
+  expect((await guest.request.get(catalogue)).status()).toBe(403)
   expect(await (await request.get(app + "/integrations")).json()).toEqual([])
   expect(await (await request.get(catalogue + "?q=calendar")).json()).toContainEqual(
     expect.objectContaining({ name: "google.calendar.events.create", approval: true })
@@ -30,7 +30,7 @@ export async function workflowJourney(page: Page, guest: Page, csrf: string, adm
 
   expect((await (await submit(target, key)).json()).id).toBe(id)
   expect((await submit(randomUUID(), key)).status()).toBe(409)
-  expect((await guest.request.get(system + "/runs/" + id)).status()).toBe(401)
+  expect((await guest.request.get(system + "/runs/" + id)).status()).toBe(403)
   const status = async () => (await (await request.get(system + "/runs/" + id)).json()).status
   await expect.poll(status, { timeout: 12000 }).toBe("waiting_approval")
   const [pending] = await (await request.get(system + "/approvals")).json()
@@ -39,7 +39,7 @@ export async function workflowJourney(page: Page, guest: Page, csrf: string, adm
   const inbox = system + "/notifications"
   const approvals = async () => (await request.get(inbox + "?category=approval")).json()
 
-  expect((await guest.request.get(inbox)).status()).toBe(401)
+  expect((await guest.request.get(inbox)).status()).toBe(403)
 
   await expect.poll(approvals, { timeout: 12000 }).toContainEqual(
     expect.objectContaining({ content: expect.objectContaining({ resource: { type: "approval", id: pending.id } }) })

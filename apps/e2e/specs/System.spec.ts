@@ -82,10 +82,10 @@ policyTest("Home preserves codes across failed requests and ignores revoke links
   await page.getByText("Recover access").click()
   await page.getByText("Pair a device").click()
   const pairing = page.locator("#pairing")
-  await pairing.fill("ABCD-EFGH-IJKL-MNOP")
+  await pairing.fill("ABCD-EF01-2345-6789")
   await page.locator("#inspect").click()
   await expect(page.locator("#status")).toContainText("Check the pairing code")
-  await expect(pairing).toHaveValue("ABCD-EFGH-IJKL-MNOP")
+  await expect(pairing).toHaveValue("ABCD-EF01-2345-6789")
   await expect(page.locator("#verify-pairing")).toBeVisible()
   await page.route("**/identity/inspect", (route) => route.fulfill({
     json: {

@@ -17,12 +17,12 @@ export async function intelligenceJourney(
   const app = origins.api + "/alpha"
   const post = (path: string, data: unknown) => request.post(system + path, { headers: admin, data })
 
-  expect((await guest.request.get(system + "/ai/usage")).status()).toBe(401)
+  expect((await guest.request.get(system + "/ai/usage")).status()).toBe(403)
   expect((await request.get(system + "/ai/providers")).status()).toBe(200)
   expect((await request.get(app + "/agents")).status()).toBe(200)
   const setup = await request.get(system + "/agents/setup")
   expect(await setup.json()).toContainEqual(expect.objectContaining({ id: "alpha", templates: [] }))
-  expect((await guest.request.get(system + "/agents/setup")).status()).toBe(401)
+  expect((await guest.request.get(system + "/agents/setup")).status()).toBe(403)
   expect((await request.get(system + "/mcp/clients")).status()).toBe(200)
 
   if (!fixtures) return

@@ -76,6 +76,7 @@ async function documentReview(visitor: Page, share: string) {
   })
   let revision = "a".repeat(64)
   let comment: unknown
+  let shareHeader: string | undefined
   await visitor.route(share + "/identity/share-redeem", (route) => route.fulfill({
     json: { session, document: true, live: true, actions: ["preview", "comment"] }
   }))
@@ -92,10 +93,11 @@ async function documentReview(visitor: Page, share: string) {
         }
       })
     }
-    if (payload.revision !== revision) return route.fulfill({ status: 401 })
+    if (payload.revision !== revision) return route.fulfill({ status: 409, json: { _tag: "Conflict" } })
 
     comment = payload
-    return route.fulfill({ json: { id: randomUUID() } })
+    shareHeader = route.request().headers()["x-share"]
+    return route.fulfill({ json: { id: randomUUID(), uploaded: true } })
   })
 
   await visitor.setViewportSize({ width: 360, height: 720 })
@@ -117,5 +119,6 @@ async function documentReview(visitor: Page, share: string) {
   await expect(attachment).toHaveCount(0)
   await visitor.getByText("Send comment").click()
   await expect(visitor.getByRole("status")).toHaveText("Comment sent.")
-  expect(comment).toEqual({ session, action: "comment", content: "Which station?", revision })
+  expect(comment).toEqual({ action: "comment", content: "Which station?", revision })
+  expect(shareHeader).toBe(session)
 }

@@ -126,7 +126,9 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   expect(partial.status()).toBe(206)
   expect((await partial.body()).toString()).toBe("tail")
   expect((await visitor.request.get(share + content, { headers: { range: "bytes=9-1" } })).status()).toBe(416)
-  expect((await page.request.get(origins.api + "/beta" + content)).status()).toBe(401)
+  // Refusals with a valid credential never answer 401: another app's object is missing, and a grant that does not
+  // cover a resource answers 404, or 403 when it names the resource but not the action.
+  expect((await page.request.get(origins.api + "/beta" + content)).status()).toBe(404)
   expect(
     (await page.request.post(auth + "/identity/share-revoke", { headers: { origin: auth }, data: { id: grantId } }))
       .status()
@@ -153,15 +155,15 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   await expect(visitor.getByRole("link", { name: source.name })).toBeVisible()
   expect((await visitor.request.get(share + content, { headers: { range: "bytes=0-0" } })).status()).toBe(206)
   await move(null)
-  expect((await visitor.request.get(share + content)).status()).toBe(401)
+  expect((await visitor.request.get(share + content)).status()).toBe(404)
   await visitor.goto("about:blank")
   await visitor.context().clearCookies()
   const redemption = visitor.waitForResponse(share + "/identity/share-redeem")
   const drop = await open("drop", randomUUID())
   const recipient = { headers: { "x-share": (await (await redemption).json()).session } }
   await expect(visitor.getByText("Download file")).toBeHidden()
-  expect((await visitor.request.get(share + "/storage/collections/" + collection, recipient)).status()).toBe(401)
-  expect((await visitor.request.get(share + content, recipient)).status()).toBe(401)
+  expect((await visitor.request.get(share + "/storage/collections/" + collection, recipient)).status()).toBe(404)
+  expect((await visitor.request.get(share + content, recipient)).status()).toBe(403)
   const guestFile = {
     name: "hello.txt",
     mimeType: "text/plain",
@@ -189,7 +191,8 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   })
   const refused = visitor.waitForResponse(share + "/storage/uploads")
   await visitor.getByText("Send file").click()
-  expect((await refused).status()).toBe(401)
+  // The drop already holds its one allowed file, so the quota refuses the second.
+  expect((await refused).status()).toBe(413)
   await expect(visitor.locator("#message")).toContainText("Upload failed")
   await expect(visitor.locator("#discard")).toBeHidden()
   expect((await visitor.request.get(share + "/storage/objects")).status()).toBe(404)

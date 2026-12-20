@@ -187,9 +187,9 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     Effect.mapError((error) => error instanceof WorkerError ? error : new WorkerError({ reason: "Unavailable" }))
   )
 
-  // An empty claim stays open for the server's hold, `x-envoyos-claim-hold-ms`, while the server pulses a space. The
-  // server checks again only after a pulse, so a lease handed out after a wait starts after the last pulse arrived,
-  // give or take one network delay. A reply without a pulse started its lease after the request was sent.
+  // An empty claim stays open for the server's hold, `x-envoyos-claim-hold-ms`, while the server pulses a space. A
+  // lease handed out after a wait started at most one claim check and one network delay before the last pulse
+  // arrived, which the 45-second lease and 12-second renewals absorb. A reply without a pulse leased after the send.
   const claim = Effect.fnUntraced(
     function*(availability: typeof Availability.Type) {
       const sent = yield* Clock.currentTimeMillis

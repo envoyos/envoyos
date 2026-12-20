@@ -25,10 +25,12 @@ export function unavailable() {
 
 const refusals = new Set(["Denied", "Missing", "Invalid", "IdentityChanged", "UnsupportedScope"])
 
+const refusedTags = new Set(["Unauthorized", "Forbidden", "FreshSignInRequired", "Missing", "Invalid", "SchemaError"])
+
 // Grant and input refusals are denials. Provider, limit and infrastructure errors are failures.
 const refused = (error: unknown) => {
   if (typeof error !== "object" || error === null || !("_tag" in error)) return false
-  if (error._tag === "Unauthorized" || error._tag === "SchemaError") return true
+  if (refusedTags.has(String(error._tag))) return true
 
   return error._tag === "IntegrationError" && "reason" in error && refusals.has(String(error.reason))
 }

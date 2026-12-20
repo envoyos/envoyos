@@ -305,7 +305,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         const stale = db.transaction((tx) => Endpoints.replay({ ...call(tx), apps: [] }, current.id, "absent"))
 
-        assert.strictEqual((yield* Effect.flip(stale))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(stale))._tag, "Forbidden")
 
         yield* db.transaction((tx) => Endpoints.replay(call(tx), current.id, "confirmed"))
         yield* deliver(receiver, ["alpha"])

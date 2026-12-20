@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Application } from "@envoyos/protocol/Application"
-import { Conflict, Forbidden, Unauthorized } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import * as Session from "@envoyos/sdk/Session"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
@@ -90,7 +90,7 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
     HttpApiEndpoint.get("readItem", "/items/:id", {
       params: { id: uuid },
       success: item,
-      error: [...ingressErrors, Unauthorized, Forbidden]
+      error: [...ingressErrors, Unauthorized, Forbidden, Missing]
     }).middleware(Public).annotate(OpenApi.Summary, "Read one authorized fixture item").annotate(
       OpenApi.Description,
       deviceOrSession
@@ -111,7 +111,7 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
       }),
       payload: Schema.Struct({ id: uuid, message }),
       success: Schema.Struct({ id: uuid }),
-      error: [...ingressErrors, Unauthorized, Forbidden, Conflict]
+      error: [...ingressErrors, Invalid, Unauthorized, Forbidden, Missing, Conflict]
     }).middleware(Public).annotate(OpenApi.Summary, "Create a local fixture item once per idempotency key").annotate(
       OpenApi.Description,
       deviceOrSession

@@ -26,7 +26,7 @@ export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
     return yield* Effect.promise(() => reply.json())
   })
 
-  assert.strictEqual((yield* post({ ...deliver, revision: 2 })).status, 403)
+  assert.strictEqual((yield* post({ ...deliver, revision: 2 })).status, 409)
   assert.strictEqual((yield* post({ ...deliver, request: original })).status, 403)
   const id = String(yield* json(deliver))
   assert.strictEqual(yield* json(deliver), id)
@@ -74,7 +74,7 @@ export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
   assert.isNull(yield* claim)
   assert.containsSubset(yield* inspectJournal(account, id), { status: "reconciling", canResume: true })
   yield* signal(id, account, 2, "absent").pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
-  yield* resolveJournal(randomUUID(), id, 2, "retry").pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
+  yield* resolveJournal(randomUUID(), id, 2, "retry").pipe(expectFailure({ _tag: "JobError", reason: "Missing" }))
   yield* resolveJournal(account, id, 1, "retry").pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
 
   const resolve = Effect.result(resolveJournal(account, id, 2, "confirm"))

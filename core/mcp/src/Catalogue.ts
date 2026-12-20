@@ -5,10 +5,10 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import { executions, syncs } from "@envoyos/integrations/Schema"
 import { snapshot } from "@envoyos/integrations/Sync"
 import { signedTools } from "@envoyos/protocol/Integrations"
+import { Missing, PayloadTooLarge } from "@envoyos/sdk/Errors"
 import { and, desc, eq, inArray } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { McpSchema } from "effect/ai"
@@ -53,7 +53,7 @@ export type Entry = Effect.Success<typeof available>[number]
 export const bounded = (value: unknown) => {
   const text = JSON.stringify(value)
 
-  return Buffer.byteLength(text) > 256 * 1024 ? denied : Effect.succeed(text)
+  return Buffer.byteLength(text) > 256 * 1024 ? Effect.fail(new PayloadTooLarge()) : Effect.succeed(text)
 }
 
 /**
@@ -101,7 +101,7 @@ export const read = Effect.fn("Mcp.read")(function*(id: string) {
   const client = yield* Current
   const report = (yield* reports).find((entry) => entry.id === id)
 
-  if (!report) return yield* denied
+  if (!report) return yield* new Missing()
 
   const pages = yield* snapshot(client.principal, report.app, id)
 

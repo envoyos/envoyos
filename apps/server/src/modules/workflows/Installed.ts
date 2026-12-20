@@ -5,15 +5,15 @@
  */
 import { active, decide } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
-import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
+import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { Unsupported } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
 import { readPhoto } from "@envoyos/telegram/Photo"
 import { submitIn, TelegramProof } from "@envoyos/workflows/Installed"
-import { denied as jobDenied, JobError } from "@envoyos/workflows/Jobs"
+import { JobError } from "@envoyos/workflows/Jobs"
 import { advance } from "@envoyos/workflows/Journal"
 import { dispatch, exchange, workerCredential } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
@@ -40,9 +40,10 @@ const run = <A, E, R>(rows: Effect.Effect<ReadonlyArray<A>, E, R>) =>
     }))
 
 /**
- * Reauthorize on every poll and release the SQL transaction between polls. Responds 401 for a bad credential, 403 for a
- * refused installation or run, 409 for a lost lease and 422 when the job output breaks its schema. A rejected output
- * closes the run without a retry. A worker waiting for restore activation receives 503.
+ * Reauthorize on every poll and release the SQL transaction between polls. Responds 401 for a bad credential, 400 for
+ * a malformed command, 403 for a refused installation or run, 404 for a resource the run cannot see, 409 for a lost
+ * lease or a stale revision and 422 when the job output breaks its schema. A rejected output closes the run without a
+ * retry. A worker waiting for restore activation receives 503.
  * @stability unstable
  * @category layers
  * @since 0.0.1
@@ -59,13 +60,13 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         !token || request.headers.host !== "api." + config.domain + config.suffix ||
         request.headers.origin !== undefined ||
         request.headers.cookie !== undefined || request.headers["content-type"]?.split(";")[0] !== "application/json"
-      ) return yield* denied
+      ) return yield* new Unauthorized()
 
       const headers = { "cache-control": "no-store" }
       const command = yield* request.json.pipe(
         Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(8388608)),
         Effect.flatMap(readVersioned(Command)),
-        Effect.catch(() => denied)
+        Effect.catch(() => Effect.fail(new Invalid()))
       )
       if (Schema.is(Unsupported)(command)) return HttpServerResponse.jsonUnsafe(command, { headers })
 
@@ -77,7 +78,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           const call = yield* context(tx, request, [])
           const reply = yield* dispatch(call, token, command, allowedTool, linkStatus)
 
-          if (reply === true) return yield* denied
+          if (reply === true) return yield* new Invalid()
           return reply
         }))
         const batch = yield* workers.poll(command.installation, command.worker, operation.availability, check)
@@ -100,31 +101,32 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         if (op._tag === "Deliver") {
           const app = yield* workerCredential(call, command.installation, token)
           const definition = app.release.manifest.jobs?.find((item) => item.name === op.request.job)
-          if (
-            app.slug !== command.application || app.release.manifest.version !== command.release ||
-            app.revision !== op.revision || !definition?.outbox
-          ) return yield* jobDenied
+          if (app.slug !== command.application || app.release.manifest.version !== command.release) {
+            return yield* new JobError({ reason: "Denied" })
+          }
+          if (app.revision !== op.revision) return yield* new JobError({ reason: "Conflict" })
+          if (!definition?.outbox) return yield* new JobError({ reason: "Denied" })
 
           const current = { ...call, actor: { kind: "owner" as const, id: op.owner, fresh: false } }
           const access = yield* decide(current, app, { operation: "jobs.run", resource: op.request.job })
-          if (access.decision !== "allow") return yield* jobDenied
+          if (access.decision !== "allow") return yield* new JobError({ reason: "Denied" })
 
           return (yield* submitIn(tx, app.id, op.owner, op.request)).id
         }
 
         const reply = yield* exchange(call, token, command, allowedTool, linkStatus)
         if (op._tag === "Journal") {
-          if (reply !== true) return yield* denied
+          if (reply !== true) return yield* new Forbidden()
           const app = yield* active(call, command.installation)
           const row = yield* run(tx.select({ job: runs.job }).from(runs).where(eq(runs.id, op.id)))
           const definition = app.release.manifest.jobs?.find((item) => item.name === row.job)
-          if (!definition) return yield* jobDenied
+          if (!definition) return yield* new JobError({ reason: "Missing" })
 
           return yield* advance(tx, op.id, op.action, definition.attempts)
         }
 
         if (op._tag !== "Service") return reply
-        if (reply !== true) return yield* denied
+        if (reply !== true) return yield* new Forbidden()
         const installation = yield* active(call, command.installation)
         const { owner, checkpoint } = yield* run(
           tx.select({ owner: runs.principal, checkpoint: runs.checkpoint }).from(runs).where(eq(runs.id, op.id))
@@ -134,15 +136,15 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           operation: op.capability,
           resource: op.resource
         })
-        if (authorization.decision !== "allow") return yield* denied
+        if (authorization.decision !== "allow") return yield* new Forbidden()
         if (op.capability === "jobs.run") {
           return { value: yield* jobsIn(tx, installation.id, owner, op.resource, op.payload) }
         }
         if (op.capability === "telegram.commands") {
-          if (op.payload !== null) return yield* denied
+          if (op.payload !== null) return yield* new Invalid()
           if (op.resource === "link") return { value: yield* linkStatus(tx, owner) }
           if (op.resource !== "photo" || !Schema.is(TelegramProof)(checkpoint) || !checkpoint.photo) {
-            return yield* denied
+            return yield* new Missing()
           }
           // Release SQL locks before the network call, then recheck the lease and link before disclosing bytes.
           const photo = checkpoint.photo
@@ -150,7 +152,9 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
             const value = yield* readPhoto(photo)
             yield* db.transaction((check) => Effect.gen(function*() {
               const current = yield* context(check, request, [])
-              if ((yield* exchange(current, token, command, allowedTool, linkStatus)) !== true) return yield* denied
+              if ((yield* exchange(current, token, command, allowedTool, linkStatus)) !== true) {
+                return yield* new Forbidden()
+              }
             }))
             return HttpServerResponse.jsonUnsafe({ value }, { headers })
           })
@@ -206,7 +210,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
               Schema.isSchemaError(error) ||
               error instanceof ServiceError && ["Denied", "Invalid", "Conflict"].includes(error.reason)
             ),
-          () => jobDenied
+          () => Effect.fail(new JobError({ reason: "Denied" }))
         ),
         Effect.catch((error) =>
           rejectOutput && error instanceof JobError && error.reason === "Invalid"
@@ -225,6 +229,14 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
     }).pipe(Effect.catch((error) => Effect.succeed(HttpServerResponse.empty({
       status: error instanceof Unauthorized
         ? 401
+        : error instanceof Invalid
+        ? 400
+        : error instanceof Forbidden
+        ? 403
+        : error instanceof Missing
+        ? 404
+        : error instanceof Conflict
+        ? 409
         : error instanceof JobError
         ? error.reason === "Denied" ? 403 : error.reason === "Busy" ? 429 : error.reason === "Invalid" ? 422 : 409
         : 503

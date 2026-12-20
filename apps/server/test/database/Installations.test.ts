@@ -171,7 +171,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           yield* run({ action: "activate", operation }).pipe(expectFailure({ _tag: "Conflict" }))
           const enroll = { action: "enroll", id: plan.id, token: apply.credential }
           const { credential } = yield* run(enroll).pipe(Effect.flatMap(secret))
-          yield* run(enroll).pipe(expectFailure({ _tag: "Unauthorized" }))
+          yield* run(enroll).pipe(expectFailure({ _tag: "Conflict" }))
           for (const step of [1, 2, 3]) yield* run({ action: "progress", operation, step })
           yield* run({ action: "activate", operation })
           yield* run(apply).pipe(expectFailure({ _tag: "Conflict" }))
@@ -204,7 +204,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           credential: token
         })
           .pipe(Effect.flatMap(operationId))
-        yield* run({ action: "enroll", id, token }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* run({ action: "enroll", id, token }).pipe(expectFailure({ _tag: "Invalid" }))
         for (const step of [1, 2, 3]) yield* run({ action: "progress", operation: staticOperation, step })
         yield* run({ action: "activate", operation: staticOperation })
 
@@ -222,9 +222,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         const journal = publisher("journal", true)
         const release = journal("1.0.0")
         yield* run({ action: "plan", ...release, origin: "https://api.os.localhost" }).pipe(
-          expectFailure({ _tag: "Unauthorized" })
+          expectFailure({ _tag: "Invalid" })
         )
-        yield* run({ action: "plan", ...release, grants: [] }).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* run({ action: "plan", ...release, grants: [] }).pipe(expectFailure({ _tag: "Invalid" }))
         yield* run({
           action: "plan",
           ...release,
@@ -283,7 +283,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         assert.isFalse(JSON.stringify(rows).includes(first.credential))
         yield* run({ action: "lock", slug: "journal", name: "Private", revision: 1 })
         yield* transaction((call) => change(call, first.id, { action: "reset", revision: 2 })).pipe(
-          expectFailure({ _tag: "Unauthorized" })
+          expectFailure({ _tag: "Forbidden" })
         )
         yield* run({ action: "disable", slug: "journal", revision: 1 }).pipe(expectFailure({ _tag: "Conflict" }))
         yield* run({ action: "disable", slug: "journal", revision: 2 })

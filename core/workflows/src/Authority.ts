@@ -15,7 +15,7 @@ import { lookup } from "@envoyos/storage/Objects"
 import { and, desc, eq, gt, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { denied } from "./Jobs.ts"
+import { invalid, JobError } from "./Jobs.ts"
 import type { Run } from "./Schema.ts"
 
 /**
@@ -44,7 +44,7 @@ export const guestGrant = Effect.fnUntraced(function*(tx: Transaction, app: stri
     )
     .orderBy(desc(invitations.expires), invitations.id).limit(1).for("share")
 
-  if (!row) return yield* denied
+  if (!row) return yield* new JobError({ reason: "Denied" })
 
   return row.id
 })
@@ -63,12 +63,12 @@ export const bindingRevision = Effect.fnUntraced(
       .where(eq(bindings.id, id)).limit(1)
 
     if (slot) {
-      if (!slot.operation) return yield* denied
+      if (!slot.operation) return yield* new JobError({ reason: "Denied" })
 
       const actor = { owner: principal, apps: [app], fresh: false, trace: "workflow" }
 
       yield* resolve(tx, actor, app, id, slot.revision, slot.operation).pipe(
-        Effect.catchTag("IntegrationError", () => denied)
+        Effect.catchTag("IntegrationError", () => Effect.fail(new JobError({ reason: "Denied" })))
       )
 
       return slot.revision
@@ -85,7 +85,7 @@ export const bindingRevision = Effect.fnUntraced(
         )
       ).for("share")
 
-    if (ref?.value !== id) return yield* denied
+    if (ref?.value !== id) return yield* new JobError({ reason: "Denied" })
 
     const [credential] = yield* tx.select({ id: vault.id }).from(vault).where(
       and(
@@ -97,7 +97,7 @@ export const bindingRevision = Effect.fnUntraced(
       )
     ).for("share")
 
-    if (!credential) return yield* denied
+    if (!credential) return yield* new JobError({ reason: "Denied" })
 
     return ref.revision
   }
@@ -114,31 +114,32 @@ type Scope = Pick<Run, "app" | "job" | "principal" | "grant" | "binding" | "bind
  */
 export const authorize = Effect.fnUntraced(function*(tx: Transaction, run: Scope) {
   if (run.environment === "demo") {
-    if (!run.grant || run.job !== "demo.echo") return yield* denied
+    if (!run.grant || run.job !== "demo.echo") return yield* new JobError({ reason: "Denied" })
 
     yield* guestGrant(tx, run.app, run.principal, run.grant)
     return
   }
 
   if (run.principal === "system") {
-    if (run.job !== "search.repair" || run.app !== "system") return yield* denied
+    if (run.job !== "search.repair" || run.app !== "system") return yield* new JobError({ reason: "Denied" })
     return
   }
 
   const [actor] = yield* tx.select({ id: owner.id }).from(owner)
     .where(and(eq(owner.id, run.principal), isNull(owner.bootstrap))).for("share")
 
-  if (!actor) return yield* denied
+  if (!actor) return yield* new JobError({ reason: "Denied" })
   if (run.binding && (yield* bindingRevision(tx, run.app, run.principal, run.binding)) !== run.bindingRevision) {
-    return yield* denied
+    return yield* new JobError({ reason: "Denied" })
   }
 
   if (run.job === "image.checksum") {
-    if (!run.target) return yield* denied
+    if (!run.target) return yield* invalid
 
     const now = yield* Clock.currentTimeMillis
     const file = yield* lookup(tx, { owner: run.principal, app: run.app }, run.target, now)
 
-    if (!file?.mediaType.startsWith("image/")) return yield* denied
+    if (!file) return yield* new JobError({ reason: "Missing" })
+    if (!file.mediaType.startsWith("image/")) return yield* invalid
   }
 })

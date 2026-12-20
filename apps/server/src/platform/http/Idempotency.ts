@@ -32,7 +32,10 @@ export class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable"
 interface Mutation {
   readonly authorize: (
     tx: Transaction
-  ) => Effect.Effect<string, { readonly _tag: "Unauthorized" } | EffectDrizzleQueryError>
+  ) => Effect.Effect<
+    string,
+    { readonly _tag: "Unauthorized" | "Forbidden" | "Missing" | "Invalid" } | EffectDrizzleQueryError
+  >
   readonly application: string
   readonly operation: string
   readonly key: string
@@ -79,7 +82,10 @@ export const runOnce = Effect.fn("Idempotency.runOnce")(function*(db: Database["
 
     return { id: previous.resultId }
   })).pipe(Effect.catch((failure) => Effect.gen(function*() {
-    if (failure._tag === "Unauthorized") return yield* Effect.fail(failure)
+    if (
+      failure._tag === "Unauthorized" || failure._tag === "Forbidden" || failure._tag === "Missing" ||
+      failure._tag === "Invalid"
+    ) return yield* Effect.fail(failure)
     if (failure._tag === "Conflict") return yield* failure
 
     const reason = databaseReason(failure)

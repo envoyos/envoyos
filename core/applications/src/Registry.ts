@@ -5,9 +5,10 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { guests, workspaceGrants } from "@envoyos/identity/access/Schema"
-import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
 import { evaluate } from "@envoyos/policy/Decision"
 import { displayName } from "@envoyos/sdk/Application"
+import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, gt, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -61,7 +62,7 @@ export const visible = (row: Installation & { lastUsed?: number | null }) => ({
 
 /** @internal */
 export const inventory = Effect.fnUntraced(function*(call: Call) {
-  if (call.actor?.kind !== "owner") return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
   const rows = yield* call.tx.select({
     row: installations,
     lastUsed: sql<number | null>`(
@@ -79,19 +80,22 @@ export const listActive = (call: Call) =>
 
 /** @internal */
 export const active = Effect.fn("Registry.active")(function*(call: Call, id: string) {
-  if (!Schema.is(Uuid)(id)) return yield* denied
+  if (!Schema.is(Uuid)(id)) return yield* new Missing()
   const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, id)).for("share")
   if (
     !row || row.restoring || row.status !== "active" || !row.healthy || row.release.manifest.profile === "static" ||
     !row.credential
-  ) return yield* denied
+  ) return yield* new Missing()
   return { ...row, credential: row.credential }
 })
 
 /** @internal */
 export const requireCredential = Effect.fn("Registry.authenticate")(function*(call: Call, id: string, token: string) {
-  const row = yield* active(call, id)
-  if (!token || !timingSafeEqual(Buffer.from(row.credential), Buffer.from(sha256Base64Url(token)))) return yield* denied
+  // A credential for an installation that is not active is no credential at all.
+  const row = yield* active(call, id).pipe(Effect.catchTag("Missing", () => Effect.fail(new Unauthorized())))
+  if (!token || !timingSafeEqual(Buffer.from(row.credential), Buffer.from(sha256Base64Url(token)))) {
+    return yield* new Unauthorized()
+  }
   return row
 })
 
@@ -124,7 +128,7 @@ export const guestGrant = Effect.fnUntraced(function*(call: Call, row: Installat
 
 /** @internal */
 export const guestLauncher = Effect.fnUntraced(function*(call: Call) {
-  if (call.actor?.kind !== "guest") return yield* denied
+  if (call.actor?.kind !== "guest") return yield* new Forbidden()
   const rows = yield* call.tx.select({ app: installations, grant: workspaceGrants }).from(workspaceGrants)
     .innerJoin(guests, eq(guests.id, workspaceGrants.guest))
     .innerJoin(installations, eq(installations.id, workspaceGrants.installation))
@@ -249,8 +253,9 @@ export function validGrants(
 
 /** @internal */
 export const change = Effect.fn("Registry.change")(function*(call: Call, id: string, input: Change) {
-  if (call.actor?.kind !== "owner" || (!call.actor.fresh && !["disable", "reset", "rename"].includes(input.action))) {
-    return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh && !["disable", "reset", "rename"].includes(input.action)) {
+    return yield* new FreshSignInRequired()
   }
   const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, id)).for("update")
   if (!row || row.restoring || row.revision !== input.revision || row.status === "removed") return yield* new Conflict()
@@ -272,14 +277,14 @@ export const change = Effect.fn("Registry.change")(function*(call: Call, id: str
       patch.grants = []
       break
     case "lock":
-      if (call.origin !== "local" || (input.name !== null && !Schema.is(displayName)(input.name))) return yield* denied
+      if (call.origin !== "local") return yield* new Forbidden()
+      if (input.name !== null && !Schema.is(displayName)(input.name)) return yield* new Invalid({ field: "name" })
       patch.lockedName = input.name
       break
     case "rename":
     case "reset":
-      if (row.lockedName !== null || (input.action === "rename" && !Schema.is(displayName)(input.name))) {
-        return yield* denied
-      }
+      if (row.lockedName !== null) return yield* new Forbidden()
+      if (input.action === "rename" && !Schema.is(displayName)(input.name)) return yield* new Invalid({ field: "name" })
       patch.name = input.action === "rename" ? input.name.trim() : null
       break
     case "grants":

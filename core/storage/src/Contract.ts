@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import type { Forbidden, Missing, QuotaExceeded, Unauthorized } from "@envoyos/sdk/Errors"
+import type { Conflict, Forbidden, Missing, QuotaExceeded, Unauthorized } from "@envoyos/sdk/Errors"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -30,7 +30,7 @@ export type Access = {
     tx: Transaction,
     mode: "reserve" | "complete" | "use",
     bytes: number
-  ) => Effect.Effect<void, Unauthorized | Forbidden | Missing | QuotaExceeded | EffectDrizzleQueryError>
+  ) => Effect.Effect<void, Unauthorized | Forbidden | Missing | Conflict | QuotaExceeded | EffectDrizzleQueryError>
 }
 
 /**

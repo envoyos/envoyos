@@ -8,8 +8,8 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import type { Principal } from "@envoyos/integrations/Authority"
+import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Context, Effect } from "effect"
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -78,17 +78,18 @@ export const recheck = Effect.fnUntraced(function*(client: Current["Service"]) {
     gt(clients.expires, now)
   ))
 
+  if (!active) return yield* new Unauthorized()
   if (
-    !active || !(yield* installedScopesCurrent(db, client.scopes)) ||
+    !(yield* installedScopesCurrent(db, client.scopes)) ||
     (yield* blocked(db, "mcp", client.scopes.map((scope) => scope.app)))
-  ) return yield* denied
+  ) return yield* new Forbidden()
 
   if (client.session) {
     const [live] = yield* db.select({ id: sessions.id }).from(sessions).where(
       ownsSession(client.id, client.session, now)
     )
 
-    if (!live) return yield* denied
+    if (!live) return yield* new Missing()
   }
 })
 

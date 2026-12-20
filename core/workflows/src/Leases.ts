@@ -17,7 +17,7 @@ import { Clock, Effect, Metric, Random, Schema } from "effect"
 import { released } from "./Approvals.ts"
 import { dispatchOrder } from "./DispatchPolicy.ts"
 import { AutomationProof, ScheduleProof, submitIn, TelegramProof, ToolProof, validatePayload } from "./Installed.ts"
-import { conflict, denied } from "./Jobs.ts"
+import { conflict, JobError } from "./Jobs.ts"
 import { pauseStep, unfinished } from "./Journal.ts"
 import { leaseMs } from "./machines/Access.ts"
 import { schedules } from "./scheduling/Schema.ts"
@@ -114,9 +114,9 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   if (
     installation.slug !== command.application || installation.release.manifest.version !== command.release ||
     !installation.grants.includes("jobs.run")
-  ) return yield* denied
+  ) return yield* new JobError({ reason: "Denied" })
 
-  if (operation._tag === "Deliver") return yield* denied
+  if (operation._tag === "Deliver") return yield* new JobError({ reason: "Denied" })
 
   const limits = yield* policy(tx, app)
   const now = yield* Clock.currentTimeMillis
@@ -297,7 +297,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   }
 
   const definition = definitions.find((item) => item.name === row.job && item.version === row.version)
-  if (!definition || !(yield* permitted(row))) return yield* denied
+  if (!definition || !(yield* permitted(row))) return yield* new JobError({ reason: "Denied" })
 
   const lease = and(
     eq(attempts.run, row.id),
@@ -313,14 +313,16 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
 
   if (operation._tag === "Service") {
     if (operation.capability === "jobs.run" && row.checkpoint !== null && !Schema.is(ScheduleProof)(row.checkpoint)) {
-      return yield* denied
+      return yield* new JobError({ reason: "Denied" })
     }
-    if (operation.capability === "events.publish" && Schema.is(AutomationProof)(row.checkpoint)) return yield* denied
+    if (operation.capability === "events.publish" && Schema.is(AutomationProof)(row.checkpoint)) {
+      return yield* new JobError({ reason: "Denied" })
+    }
     if (
       !installation.grants.includes(operation.capability) ||
       !(definition.capabilities?.includes(operation.capability) ||
         definition.optionalCapabilities?.includes(operation.capability))
-    ) return yield* denied
+    ) return yield* new JobError({ reason: "Denied" })
     return true
   }
 

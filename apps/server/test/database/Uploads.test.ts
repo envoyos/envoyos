@@ -3,10 +3,10 @@ import { assert, layer } from "@effect/vitest"
 import { storageGroup } from "@envoyos/api/Storage"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
+import { Forbidden } from "@envoyos/sdk/Errors"
 import type { Access } from "@envoyos/storage/Contract"
 import { migrate, switchLocation } from "@envoyos/storage/maintenance/Migration"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
@@ -625,8 +625,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       const { url } = yield* sign(actor, id, 1)
       yield* send(url, body)
 
-      const revoked: Access = { ...actor, check: (_, mode) => mode === "complete" ? denied : Effect.void }
-      yield* complete(revoked, id).pipe(expectFailure({ _tag: "Unauthorized" }))
+      const revoked: Access = {
+        ...actor,
+        check: (_, mode) => mode === "complete" ? Effect.fail(new Forbidden()) : Effect.void
+      }
+      yield* complete(revoked, id).pipe(expectFailure({ _tag: "Forbidden" }))
       assert.lengthOf(yield* db.select().from(objects).where(eq(objects.id, objectId)), 0)
       yield* send(url, body.slice().reverse())
       assert.deepStrictEqual(yield* complete(actor, id), { id: objectId })
@@ -729,8 +732,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           const { url } = yield* sign(drop, deniedUpload.id, number)
           yield* send(url, bytes.subarray((number - 1) * partSize, number * partSize))
         }
-        const revoked: Access = { ...drop, check: (_, mode) => mode === "complete" ? denied : Effect.void }
-        yield* complete(revoked, deniedUpload.id).pipe(expectFailure({ _tag: "Unauthorized" }))
+        const revoked: Access = {
+          ...drop,
+          check: (_, mode) => mode === "complete" ? Effect.fail(new Forbidden()) : Effect.void
+        }
+        yield* complete(revoked, deniedUpload.id).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* expire(deniedUpload.id, deniedUpload.expiresAt)
         assert.isUndefined(yield* db.transaction((tx) => lookup(tx, actor, deniedUpload.objectId, 0)))
         assert.strictEqual((yield* db.transaction((tx) => usage(tx, actor.app, actor.owner))).reserved, 0)

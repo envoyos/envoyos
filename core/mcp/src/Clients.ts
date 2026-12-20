@@ -10,11 +10,11 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
-import { audit, denied } from "@envoyos/identity/Contract"
+import { audit } from "@envoyos/identity/Contract"
 import { context, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
 import type { mcpRegistration } from "@envoyos/protocol/Mcp"
-import { FreshSignInRequired } from "@envoyos/sdk/Errors"
+import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -247,12 +247,8 @@ export const tools = Effect.fn("Mcp.tools")(function*(owner: string, apps: Reado
   const { clients } = Tables
   const [client] = yield* db.select().from(clients).where(and(eq(clients.id, id), eq(clients.owner, owner)))
 
-  if (
-    !client || client.revoked || client.expires <= (yield* Clock.currentTimeMillis) ||
-    client.scopes.some((s) => !apps.includes(s.app))
-  ) {
-    return yield* denied
-  }
+  if (!client || client.scopes.some((s) => !apps.includes(s.app))) return yield* new Missing()
+  if (client.revoked || client.expires <= (yield* Clock.currentTimeMillis)) return yield* new Conflict()
 
   return yield* listTools({ owner, apps, trace: randomUUID(), fresh: false }, id)
 })

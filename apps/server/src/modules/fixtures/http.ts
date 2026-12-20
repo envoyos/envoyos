@@ -7,7 +7,7 @@
 import { exampleGroup, sessionGroup } from "@envoyos/api/Api"
 import { CurrentActor } from "@envoyos/api/Security"
 import type { Application } from "@envoyos/protocol/Application"
-import { Conflict, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Invalid, Missing, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -58,6 +58,12 @@ export const fixtureRoutes = (apps: ReadonlyArray<Application>, revision: string
           switch (error._tag) {
             case "Unauthorized":
               return new Unauthorized()
+            case "Forbidden":
+              return new Forbidden()
+            case "Missing":
+              return new Missing()
+            case "Invalid":
+              return new Invalid()
             case "Conflict":
               return new Conflict()
             case "Unavailable":

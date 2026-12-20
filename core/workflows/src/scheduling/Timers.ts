@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto"
 import { isDeepStrictEqual } from "node:util"
 
 import { validatePayload, workload } from "../Installed.ts"
-import { conflict, denied, invalid, JobError } from "../Jobs.ts"
+import { conflict, invalid, JobError } from "../Jobs.ts"
 import { policy } from "../WorkerPolicies.ts"
 import { invalidate } from "./Invalidate.ts"
 import { preview } from "./Recurrence.ts"
@@ -31,10 +31,10 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
 
   const [actor] = yield* tx.select({ id: owner.id }).from(owner)
     .where(and(eq(owner.id, principal), isNull(owner.bootstrap))).for("share")
-  if (!actor) return yield* denied
+  if (!actor) return yield* new JobError({ reason: "Denied" })
 
   const key = "timer" in command ? command.timer.key : command.key
-  if (resource !== ("timer" in command ? command.timer.job : key)) return yield* denied
+  if (resource !== ("timer" in command ? command.timer.job : key)) return yield* new JobError({ reason: "Denied" })
   const limits = yield* policy(tx, app)
   const scope = and(eq(schedules.owner, principal), eq(schedules.app, app), eq(schedules.declared, false))
   const [old] = yield* tx.select().from(schedules).where(and(scope, eq(schedules.stableKey, key))).for("update")
@@ -86,7 +86,7 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
     return yield* view(old)
   }
   if (command._tag === "Replace" && (!old || old.revision !== command.revision || old.deleted)) return yield* conflict
-  if (limits.state === "draining" || limits.state === "stopped") return yield* denied
+  if (limits.state === "draining" || limits.state === "stopped") return yield* new JobError({ reason: "Denied" })
   const [nextAt] = yield* preview(rule, now)
   if (old) {
     const [updated] = yield* tx.update(schedules).set({

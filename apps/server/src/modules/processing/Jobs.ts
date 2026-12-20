@@ -6,8 +6,9 @@
 import { NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { capacity } from "@envoyos/limits/Policy"
+import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import type { Job } from "@envoyos/sdk/Processing"
 import { type Access, processingLimit } from "@envoyos/storage/Contract"
 import { lookup, mutate } from "@envoyos/storage/Objects"
@@ -98,7 +99,7 @@ const perform = Effect.fnUntraced(
         })
       ) :
       yield* preview(kind === "pdf" || (kind === "derivative" && pdf) ? "pdf" : "thumbnail", bytes)
-    if (!input.collectionId) return yield* denied
+    if (!input.collectionId) return yield* new Invalid()
     const row = yield* reserve(access, {
       name: input.name.slice(0, 235) + (text ? ".ocr.txt" : ".preview.png"),
       mediaType: text ? "text/plain" : "image/png",
@@ -123,7 +124,7 @@ export const runJob = Effect.fn("Processing.run")(
     const sendsOutput = kind !== "metadata" && kind !== "scan" && (yield* scanProvider) === "managed"
     const rendersPdf = kind === "ocr" && input.mediaType === "application/pdf" &&
       external.includes(yield* pdfProvider)
-    if (!consent && (sendsOutput || rendersPdf || external.includes(implementation))) return yield* denied
+    if (!consent && (sendsOutput || rendersPdf || external.includes(implementation))) return yield* new Forbidden()
     const { tx } = call
     const now = yield* Clock.currentTimeMillis
     const fields = {
@@ -180,13 +181,13 @@ export const runJob = Effect.fn("Processing.run")(
           "share"
         )
 
-        if (!active) return yield* denied
+        if (!active) return yield* new Conflict()
       })
     }
     const check = Effect.fnUntraced(function*(transaction: Transaction) {
       yield* scoped.check(transaction, "use", units)
 
-      if (!(yield* lookup(transaction, access, input.id, yield* Clock.currentTimeMillis))) return yield* denied
+      if (!(yield* lookup(transaction, access, input.id, yield* Clock.currentTimeMillis))) return yield* new Missing()
     })
     const trace = call.traceId
 
@@ -228,7 +229,7 @@ export const runJob = Effect.fn("Processing.run")(
           updatedAt
         }).where(current).returning({ id: processingJobs.id })
       }))
-      if (!finished) return yield* denied
+      if (!finished) return yield* new Conflict()
       if (outcome._tag === "Failure" && outcome.failure._tag !== "TimeoutError") {
         return yield* Effect.fail(outcome.failure)
       }

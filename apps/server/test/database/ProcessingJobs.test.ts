@@ -106,7 +106,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
             })
           )
 
-        yield* ocr(false).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* ocr(false).pipe(expectFailure({ _tag: "Forbidden" }))
         assert.isEmpty(recognized)
 
         const { output } = yield* Schema.decodeUnknownEffect(Schema.Struct({ output: Schema.String }))(yield* ocr(true))

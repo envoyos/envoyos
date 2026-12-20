@@ -6,10 +6,10 @@
 import * as Tools from "@envoyos/agents/Tools"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { context, type IntegrationError, reject } from "@envoyos/integrations/Authority"
+import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
@@ -89,9 +89,12 @@ export const runProgram = Effect.fn("Mcp.program")(
     const key = sha256Base64Url(JSON.stringify([client.id, request.key]))
     const digest = sha256Base64Url(JSON.stringify(request.steps))
     const now = yield* Clock.currentTimeMillis
-    const selected = yield* Effect.forEach(request.steps, (item, index) => {
+    const selected = yield* Effect.forEach(request.steps, (item, index): Effect.Effect<Entry, Missing | Invalid> => {
       const entry = entries.find((e) => e.operation === item.operation && e.binding === item.binding)
-      return entry && !item.links?.some((link) => link.step >= index) ? Effect.succeed(entry) : denied
+      if (!entry) return Effect.fail(new Missing())
+
+      // A link may read only from an earlier step.
+      return item.links?.some((link) => link.step >= index) ? Effect.fail(new Invalid()) : Effect.succeed(entry)
     })
     yield* db.insert(programs).values({ key, digest, expires: now + 1800000 }).onConflictDoNothing()
     const [saved] = yield* db.select().from(programs).where(eq(programs.key, key))

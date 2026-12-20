@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { relayEvent, replayAction, signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
-import { Unauthorized } from "@envoyos/sdk/Errors"
+import { FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -61,6 +61,9 @@ const history = Schema.Struct({
   )
 })
 
+// Selecting an endpoint, rotating its key, disabling it and replaying a delivery need a fresh owner.
+const fresh = [...error, FreshSignInRequired]
+
 /**
  * Owner management of signing keys, delivery history and replays.
  *
@@ -70,22 +73,22 @@ const history = Schema.Struct({
  */
 export const webhooks = HttpApiGroup.make("webhooks").add(
   HttpApiEndpoint.get("list", "/system/webhooks", { error, success: Schema.Array(endpoint) }),
-  HttpApiEndpoint.post("create", "/system/webhooks", { error, payload: webhookRegistration, success: receipt }),
+  HttpApiEndpoint.post("create", "/system/webhooks", { error: fresh, payload: webhookRegistration, success: receipt }),
   HttpApiEndpoint.post("configure", "/system/webhooks/:id/configure", {
-    error,
+    error: fresh,
     params,
     payload: Schema.Struct({ enabled: Schema.Boolean }),
     success: receipt
   }),
   HttpApiEndpoint.post("rotate", "/system/webhooks/:id/rotate", {
-    error,
+    error: fresh,
     params,
     payload: Schema.Struct({ key: signingKey }),
     success: receipt
   }),
   HttpApiEndpoint.get("history", "/system/webhooks/:id/deliveries", { error, params, success: history }),
   HttpApiEndpoint.post("replay", "/system/webhooks/deliveries/:id/replay", {
-    error,
+    error: fresh,
     params,
     payload: Schema.Struct({ action: replayAction }),
     success: Schema.Struct({ id: uuid, state: Schema.String })

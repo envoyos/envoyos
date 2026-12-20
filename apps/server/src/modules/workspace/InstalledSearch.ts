@@ -8,7 +8,8 @@ import { installations } from "@envoyos/applications/Schema"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
+import { Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Projection } from "@envoyos/sdk/Search"
 import { advance, lockIndex, write } from "@envoyos/search/Indexing"
 import type { Provider } from "@envoyos/search/Providers"
@@ -20,10 +21,10 @@ import { providers } from "./Providers.ts"
 /** @internal */
 export const project = Effect.fn("Installed.project")(
   function*(call: Call, row: Installation, kind: string, payload: Schema.Json) {
-    if (
-      call.actor?.kind !== "owner" || !Schema.is(Projection)(payload) || payload.kind !== kind ||
-      !row.release.manifest.resources?.some((resource) => resource.name === kind)
-    ) return yield* denied
+    if (call.actor?.kind !== "owner") return yield* new Forbidden()
+    if (!Schema.is(Projection)(payload) || payload.kind !== kind) return yield* new Invalid({ field: "payload" })
+    if (!row.release.manifest.resources?.some((resource) => resource.name === kind)) return yield* new Missing()
+
     const { tx } = call
     if (yield* blocked(tx, "search", [row.id])) return false
     const { active, models } = yield* lockIndex(tx)

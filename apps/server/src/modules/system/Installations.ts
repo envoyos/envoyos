@@ -9,7 +9,7 @@ import { active, change, Conflict, decide, inventory, record, visible } from "@e
 import { history, installations } from "@envoyos/applications/Schema"
 import { invite } from "@envoyos/identity/access/Invitations"
 import { audit } from "@envoyos/identity/Contract"
-import { Forbidden, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
+import { FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { desc, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -62,7 +62,7 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
     list: () => transact(apps, inventory).pipe(failure),
     invite: ({ params, payload }) =>
       transact(apps, (call) => Effect.gen(function*() {
-        const row = yield* active(call, params.id).pipe(Effect.catchTag("Unauthorized", () => new Missing()))
+        const row = yield* active(call, params.id)
         const { revision, ...request } = payload
         if (row.revision !== revision) return yield* new Conflict()
 
@@ -78,8 +78,7 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
       transact(apps, (call) => Effect.gen(function*() {
         if (!["disable", "reset", "rename"].includes(payload.action)) yield* requireFresh
 
-        // The owner is fresh enough here, so a refusal means a locked name.
-        const row = yield* change(call, params.id, payload).pipe(Effect.catchTag("Unauthorized", () => new Forbidden()))
+        const row = yield* change(call, params.id, payload)
 
         return visible(row)
       })).pipe(failure),

@@ -5,10 +5,11 @@
  * @since 0.0.1
  */
 import { catalogue } from "@envoyos/events/Events"
-import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { type replayAction, signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
+import { Forbidden, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -39,7 +40,8 @@ export class WebhookError extends Schema.TaggedError<WebhookError>()("WebhookErr
 export const create = Effect.fn("Webhooks.create")(function*(call: Call, request: typeof webhookRegistration.Type) {
   const { actor, tx } = call
 
-  if (actor?.kind !== "owner" || !actor.fresh) return yield* denied
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(webhookRegistration)(request) || new Set(request.events).size !== request.events.length) {
     return yield* new WebhookError({ reason: "Invalid" })
   }
@@ -57,12 +59,12 @@ export const create = Effect.fn("Webhooks.create")(function*(call: Call, request
           and(eq(connections.id, request.connection), eq(connections.owner, actor.id), eq(connections.state, "active"))
         ).for("share")
 
-      if (!account) return yield* denied
+      if (!account) return yield* new Missing()
 
       return account
     }
 
-    if (request.app !== "system" && !(yield* authorized(tx, request.app, call.apps))) return yield* denied
+    if (request.app !== "system" && !(yield* authorized(tx, request.app, call.apps))) return yield* new Forbidden()
 
     if (
       !(yield* destination(request.destination)) ||
@@ -102,7 +104,8 @@ export const change = Effect.fn("Webhooks.change")(
   function*(call: Call, id: string, request: { key: string } | { enabled: boolean }) {
     const { actor, tx } = call
 
-    if (actor?.kind !== "owner" || !actor.fresh) return yield* denied
+    if (actor?.kind !== "owner") return yield* new Forbidden()
+    if (!actor.fresh) return yield* new FreshSignInRequired()
 
     const [endpoint] = yield* tx.select().from(endpoints).where(
       and(eq(endpoints.id, id), eq(endpoints.owner, actor.id))
@@ -141,7 +144,7 @@ export const change = Effect.fn("Webhooks.change")(
  * @since 0.0.1
  */
 export const list = Effect.fn("Webhooks.list")(function*(call: Call) {
-  if (call.actor?.kind !== "owner") return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
 
   return yield* call.tx.select({
     id: endpoints.id,
@@ -167,7 +170,7 @@ export const list = Effect.fn("Webhooks.list")(function*(call: Call) {
  * @since 0.0.1
  */
 export const history = Effect.fn("Webhooks.history")(function*(call: Call, id: string) {
-  if (call.actor?.kind !== "owner") return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
 
   const { tx } = call
 
@@ -210,7 +213,8 @@ export const history = Effect.fn("Webhooks.history")(function*(call: Call, id: s
  * @since 0.0.1
  */
 export const replay = Effect.fn("Webhooks.replay")(function*(call: Call, id: string, action: typeof replayAction.Type) {
-  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
 
   const [row] = yield* call.tx.select({
     state: deliveries.state,
@@ -231,7 +235,7 @@ export const replay = Effect.fn("Webhooks.replay")(function*(call: Call, id: str
   if (
     action !== "confirmed" && (!row.app || !row.destination || !(yield* destination(row.destination)) ||
       (row.app !== "system" && !(yield* authorized(call.tx, row.app, call.apps))))
-  ) return yield* denied
+  ) return yield* new Forbidden()
 
   const state = action === "confirmed" ? "accepted" : "pending"
 

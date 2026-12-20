@@ -16,7 +16,7 @@ import { Clock, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 import { isDeepStrictEqual } from "node:util"
 
 import { request as approval } from "./Approvals.ts"
-import { conflict, denied, invalid, JobError } from "./Jobs.ts"
+import { conflict, invalid, JobError } from "./Jobs.ts"
 import { history, runs } from "./Schema.ts"
 import { locked, terminal, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
@@ -53,16 +53,19 @@ export const validatePayload = (contract: Schema.JsonObject, value: unknown) =>
 
 /** @internal */
 export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, job: string) {
-  if (!Schema.is(Uuid)(app)) return yield* denied
+  if (!Schema.is(Uuid)(app)) return yield* new JobError({ reason: "Missing" })
 
   const [installation] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
   if (
     !installation?.credential || installation.restoring || installation.status !== "active" || !installation.healthy ||
     !installation.grants.includes("jobs.run")
-  ) return yield* denied
+  ) return yield* new JobError({ reason: "Denied" })
 
   const definition = installation.release.manifest.jobs?.find((item) => item.name === job)
-  if (!definition || definition.capabilities?.some((name) => !installation.grants.includes(name))) return yield* denied
+  if (!definition) return yield* new JobError({ reason: "Missing" })
+  if (definition.capabilities?.some((name) => !installation.grants.includes(name))) {
+    return yield* new JobError({ reason: "Denied" })
+  }
 
   return { definition, revision: installation.revision, restoreGeneration: installation.restoreGeneration }
 })
@@ -91,13 +94,15 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
 
   const { job, version, input } = request
   const { definition, revision, restoreGeneration } = yield* workload(tx, app, job)
-  if ((source === "interval") !== (definition.intervalMinutes !== undefined)) return yield* denied
-  if (definition.recurring && !Schema.is(ScheduleProof)(proof)) return yield* denied
+  if ((source === "interval") !== (definition.intervalMinutes !== undefined)) {
+    return yield* new JobError({ reason: "Denied" })
+  }
+  if (definition.recurring && !Schema.is(ScheduleProof)(proof)) return yield* new JobError({ reason: "Denied" })
   if (version !== definition.version) return yield* conflict
 
   const [actor] = yield* tx.select({ id: owner.id }).from(owner)
     .where(and(eq(owner.id, principal), isNull(owner.bootstrap))).for("share")
-  if (!actor) return yield* denied
+  if (!actor) return yield* new JobError({ reason: "Denied" })
 
   yield* validatePayload(definition.input, input)
 
@@ -122,7 +127,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     return prior
   }
 
-  if (limits.state === "stopped" || limits.state === "draining") return yield* denied
+  if (limits.state === "stopped" || limits.state === "draining") return yield* new JobError({ reason: "Denied" })
 
   const [pending] = yield* tx.select({ n: count() }).from(runs)
     .where(and(eq(runs.app, app), notInArray(runs.status, terminal)))
@@ -181,10 +186,12 @@ export const inspectIn = Effect.fnUntraced(function*(tx: Transaction, app: strin
   if (!Schema.is(Uuid)(id)) return yield* invalid
 
   const row = yield* locked(tx, id)
-  if (row.app !== app || row.principal !== principal || row.installationRevision === null) return yield* denied
+  if (row.app !== app || row.principal !== principal || row.installationRevision === null) {
+    return yield* new JobError({ reason: "Missing" })
+  }
 
   const { revision, restoreGeneration } = yield* workload(tx, app, row.job)
-  if (restoreGeneration !== row.restoreGeneration || revision !== row.installationRevision) return yield* denied
+  if (restoreGeneration !== row.restoreGeneration || revision !== row.installationRevision) return yield* conflict
 
   return row
 })

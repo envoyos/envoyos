@@ -21,7 +21,7 @@ import { Database } from "@envoyos/database/Database"
 import { catalogue, EventError } from "@envoyos/events/Events"
 import * as History from "@envoyos/events/History"
 import * as Replay from "@envoyos/events/Replay"
-import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
@@ -38,6 +38,7 @@ import * as Inbox from "@envoyos/notifications/Inbox"
 import * as AI from "@envoyos/protocol/AI"
 import { HostAlert } from "@envoyos/protocol/DiagnosticsHost"
 import { platformVersion } from "@envoyos/protocol/Version"
+import { Missing } from "@envoyos/sdk/Errors"
 import { pendingRemoval } from "@envoyos/search/External"
 import { retireStorage } from "@envoyos/storage/Objects"
 import * as Approvals from "@envoyos/workflows/Approvals"
@@ -57,6 +58,7 @@ import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
 import { processing } from "./modules/processing/Command.ts"
 import { restore } from "./modules/system/Restore.ts"
+import { passthrough } from "./platform/http/Failure.ts"
 import { telemetryCommands } from "./TelemetryOperator.ts"
 
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
@@ -73,7 +75,10 @@ const print = <A, E>(work: Effect.Effect<A, E, Database | Credentials>, format?:
         error instanceof ReleaseError
       ) return error.reason
 
-      if (error instanceof Conflict || error instanceof Unauthorized) return error._tag
+      if (error instanceof Conflict) return error._tag
+
+      const declared = passthrough(error)
+      if (declared) return declared._tag
 
       return "Operation failed. Check the owner, permissions and database configuration."
     }),
@@ -89,7 +94,7 @@ const asOwner = <A, E>(
       const db = yield* Database
       const [actor] = yield* db.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
 
-      if (!actor) return yield* denied
+      if (!actor) return yield* new Missing()
 
       const config = yield* serverConfig
 
@@ -367,7 +372,7 @@ Command.make("operator").pipe(
       }
       if (Schema.is(HostAlert)(request)) {
         return yield* withCall((call) => Effect.gen(function*() {
-          if (!call.actor) return yield* denied
+          if (!call.actor) return yield* new Missing()
           return yield* Inbox.send(call.tx, call.actor.id, {
             app: "system",
             platform: true,

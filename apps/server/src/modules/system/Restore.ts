@@ -6,9 +6,10 @@
  */
 import { Conflict, type Installation, record } from "@envoyos/applications/Registry"
 import { installations, operations } from "@envoyos/applications/Schema"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { RestoreReceipt } from "@envoyos/protocol/AppPoints"
 import type { RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
+import { Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { shares } from "@envoyos/sharing/Schema"
 import { lookup } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -103,7 +104,8 @@ const review = Effect.fnUntraced(function*(call: Call, app: Installation, owner:
 
 /** @internal */
 export const restore = Effect.fn("Applications.restore")(function*(call: Call, input: Command) {
-  if (call.origin !== "local" || call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+  if (call.origin !== "local" || call.actor?.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
   const { tx, now } = call
   const { receipt, credential } = input
   const { id, slug, ticket, generation, candidate } = receipt

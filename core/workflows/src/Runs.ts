@@ -13,7 +13,7 @@ import { Clock, Effect, Schema } from "effect"
 import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
 import { initialStatus } from "./DispatchPolicy.ts"
 import { submitIn, workload } from "./Installed.ts"
-import { conflict, definition, denied, imageInput, invalid, JobError, reportInput, validate } from "./Jobs.ts"
+import { conflict, definition, imageInput, invalid, JobError, reportInput, validate } from "./Jobs.ts"
 import { attempts as attemptRows, history, runs } from "./Schema.ts"
 import { locked, terminal, transition } from "./Transitions.ts"
 
@@ -44,7 +44,7 @@ const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission,
   const input = yield* validate(app, job, request.input)
   const priority = request.priority ?? item.priority
   if (!Number.isInteger(priority) || priority < 0 || priority > 4) return yield* invalid
-  if (request.guest && (job !== "demo.echo" || priority > 2)) return yield* denied
+  if (request.guest && (job !== "demo.echo" || priority > 2)) return yield* new JobError({ reason: "Denied" })
   const key = sha256Base64Url(namespace + request.key)
   const hash = sha256Base64Url(JSON.stringify([input, priority, parent]))
   const grant = request.guest ? yield* guestGrant(tx, app, principal) : null
@@ -225,9 +225,8 @@ export const retry = Effect.fn("Runs.retry")(function*(id: string, key: string) 
     if (run.journaled || !["failed", "cancelled", "timed_out"].includes(run.status)) return yield* conflict
     if (run.installationRevision !== null) {
       const { revision, restoreGeneration } = yield* workload(tx, run.app, run.job)
-      if (
-        revision !== run.installationRevision || restoreGeneration !== run.restoreGeneration || run.checkpoint !== null
-      ) return yield* denied
+      if (revision !== run.installationRevision || restoreGeneration !== run.restoreGeneration) return yield* conflict
+      if (run.checkpoint !== null) return yield* new JobError({ reason: "Denied" })
 
       return yield* submitIn(tx, run.app, run.principal, {
         job: run.job,

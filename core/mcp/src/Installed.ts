@@ -6,7 +6,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
+import { Conflict } from "@envoyos/sdk/Errors"
 import * as Jobs from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -173,7 +173,7 @@ export const invoke = Effect.fn("Mcp.installed")(
         if (["timed_out", "failed", "cancelled", "cancelling"].includes(row.status)) {
           settle(row.status === "cancelling" ? "cancelled" : row.status)
 
-          return yield* denied
+          return yield* new Conflict()
         }
 
         yield* Effect.sleep("300 millis")

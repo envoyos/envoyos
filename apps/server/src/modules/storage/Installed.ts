@@ -6,8 +6,8 @@
 import { active, type Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
-import { type Call, denied } from "@envoyos/identity/Contract"
-import { Conflict, Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import type { Call } from "@envoyos/identity/Contract"
+import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Job } from "@envoyos/sdk/Processing"
 import { Grant } from "@envoyos/sdk/Sharing"
@@ -48,9 +48,8 @@ const revoke = Schema.Struct({ revoke: id })
 /** @internal */
 export const storageOperation = Effect.fn("Installed.storage")(
   function*(call: Call, installation: Installation, operation: string, resource: string, payload: Schema.Json) {
-    if (
-      call.actor?.kind !== "owner" || !installation.release.manifest.resources?.some((item) => item.name === resource)
-    ) return yield* denied
+    if (call.actor?.kind !== "owner") return yield* new Forbidden()
+    if (!installation.release.manifest.resources?.some((item) => item.name === resource)) return yield* new Missing()
     const app = installation.id
     const owner = call.actor.id
     const collection = collectionId(app, resource)
@@ -60,7 +59,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
       owner,
       principal: owner,
       check: Effect.fnUntraced(function*(transaction) {
-        if (yield* blocked(transaction, "storage", [app])) return yield* denied
+        if (yield* blocked(transaction, "storage", [app])) return yield* new Forbidden()
       })
     }
     yield* access.check(tx, "use", 0)
@@ -71,7 +70,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
     }
     const file = Effect.fnUntraced(function*(objectId: string) {
       const row = yield* lookup(tx, access, objectId, now)
-      if (!row || row.collectionId !== collection) return yield* denied
+      if (!row || row.collectionId !== collection) return yield* new Missing()
       return row
     })
     if (operation === "storage.objects.configure" && Schema.is(Collection)(payload)) {
@@ -79,7 +78,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
       if (
         (yield* tx.$count(objects, and(eq(objects.collectionId, collection), isNull(objects.deletedAt)))) ||
         (yield* tx.$count(uploads, and(eq(uploads.collectionId, collection), eq(uploads.state, "pending"))))
-      ) return yield* denied
+      ) return yield* new Conflict()
       const rules = {
         mediaTypes: [...payload.mediaTypes],
         limitBytes: payload.limitBytes,
@@ -106,26 +105,26 @@ export const storageOperation = Effect.fn("Installed.storage")(
     }
     if (operation === "storage.objects.write" && Schema.is(target)(payload)) {
       const row = yield* authorize(access, payload.id, true)
-      if (row.collectionId !== collection) return yield* denied
+      if (row.collectionId !== collection) return yield* new Missing()
       if (Schema.is(cancel)(payload)) {
         yield* abort(access, row.id)
         return true
       }
       yield* pending(row)
       if (Schema.is(signed)(payload)) return yield* sign(access, row.id, payload.number)
-      if (!Schema.is(inline)(payload) || row.bytes > 1024 ** 2) return yield* denied
+      if (!Schema.is(inline)(payload) || row.bytes > 1024 ** 2) return yield* new Invalid()
       const body = Buffer.from(payload.body, "base64")
       if (body.length !== row.bytes || sha256Hex(body) !== row.sha256 || body.toString("base64") !== payload.body) {
-        return yield* denied
+        return yield* new Invalid()
       }
       yield* (yield* StorageProvider).put(row.location, row.key, body)
       return true
     }
     if (operation === "storage.objects.publish" && Schema.is(publish)(payload)) {
       const row = yield* authorize(access, payload.id, true)
-      if (row.collectionId !== collection) return yield* denied
+      if (row.collectionId !== collection) return yield* new Missing()
       const scanner = yield* scanProvider
-      if (row.state !== "completed" && scanner === "managed" && !payload.consent) return yield* denied
+      if (row.state !== "completed" && scanner === "managed" && !payload.consent) return yield* new Forbidden()
       const result = yield* complete(access, row.id).pipe(
         Effect.catchTag(
           "UploadError",
@@ -158,7 +157,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
         const { stored, reserved, reclaimable, limit } = yield* statistics(tx, access)
         return { used: stored, reserved, retained: reclaimable, limit }
       }
-      if (!Schema.is(target)(payload)) return yield* denied
+      if (!Schema.is(target)(payload)) return yield* new Invalid()
       const row = yield* file(payload.id)
       if (Schema.is(download)(payload)) {
         const url = yield* (yield* StorageProvider).signRead(row.location, row.key, row.name)
@@ -166,13 +165,13 @@ export const storageOperation = Effect.fn("Installed.storage")(
       }
       if (Schema.is(part)(payload)) {
         const { offset } = payload
-        if (offset >= row.bytes) return yield* denied
+        if (offset >= row.bytes) return yield* new Invalid({ field: "offset" })
         const end = Math.min(row.bytes, offset + 1024 ** 2) - 1
         const body = yield* collect(yield* (yield* StorageProvider).read(row.location, row.key, { start: offset, end }))
         if (body.byteLength !== end - offset + 1) return yield* new UploadError({ reason: "Integrity" })
         return { body: Buffer.from(body).toString("base64"), sha256: row.sha256, bytes: row.bytes }
       }
-      if (row.bytes > 1024 ** 2) return yield* denied
+      if (row.bytes > 1024 ** 2) return yield* new Invalid()
       const bytes = yield* collect(yield* (yield* StorageProvider).read(row.location, row.key))
       if (bytes.length !== row.bytes || sha256Hex(bytes) !== row.sha256) {
         return yield* new UploadError({ reason: "Integrity" })
@@ -184,21 +183,21 @@ export const storageOperation = Effect.fn("Installed.storage")(
       return yield* mutate(access, payload.id, "delete", access)
     }
     if (operation === "storage.processing.run" && Schema.is(Job)(payload)) {
-      if (!installation.grants.includes("storage.objects.read")) return yield* denied
+      if (!installation.grants.includes("storage.objects.read")) return yield* new Forbidden()
       if (
         payload.kind !== "metadata" && payload.kind !== "scan" &&
         !["storage.objects.reserve", "storage.objects.write", "storage.objects.publish"].every((key) =>
           installation.grants.includes(key)
         )
-      ) return yield* denied
+      ) return yield* new Forbidden()
       const row = yield* file(payload.id)
-      if (row.sourceId && payload.kind !== "scan" && payload.kind !== "metadata") return yield* denied
+      if (row.sourceId && payload.kind !== "scan" && payload.kind !== "metadata") return yield* new Invalid()
       const scoped: Access = {
         ...access,
         check: Effect.fnUntraced(function*(transaction, mode, bytes) {
           yield* access.check(transaction, mode, bytes)
           const live = yield* active({ ...call, tx: transaction }, app)
-          if (live.revision !== installation.revision) return yield* denied
+          if (live.revision !== installation.revision) return yield* new Conflict()
         })
       }
 
@@ -221,11 +220,11 @@ export const storageOperation = Effect.fn("Installed.storage")(
             eq(objects.owner, owner)
           )
         )
-        if (!row) return yield* denied
+        if (!row) return yield* new Missing()
         yield* sharing(call, "share-revoke", row, resolve)
         return true
       }
-      if (!Schema.is(grant)(payload)) return yield* denied
+      if (!Schema.is(grant)(payload)) return yield* new Invalid()
       yield* file(payload.id)
       const options = yield* Schema.decodeUnknownEffect(Grant)(payload.options, { onExcessProperty: "error" })
       const result = yield* createShare(
@@ -243,7 +242,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
       )
       return { id: result.id, token: result.fragment }
     }
-    return yield* denied
+    return yield* new Invalid()
   }
 )
 
@@ -275,23 +274,11 @@ export const storageAvailability = Effect.fnUntraced(
   }
 )
 
-// The installed route answers 401 for a refusal and 503 for anything else until it carries the typed errors, so the
-// refusals that core storage now names keep the installed channel's answer.
-const refusal = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.catchIf(
-    effect,
-    (error) => error instanceof Missing || error instanceof Forbidden || error instanceof Conflict,
-    () => Effect.fail(new Unauthorized())
-  )
-
 /** Return expected transfer failures as data on the installed application channel only. @internal */
 export const installedStorageOperation = Effect.fnUntraced(
   function*(call: Call, installation: Installation, operation: string, resource: string, payload: Schema.Json) {
-    const value = yield* storageOperation(call, installation, operation, resource, payload).pipe(
-      Effect.catchTag("UploadError", (error) => Effect.succeed({ storageFailure: error.reason })),
-      refusal
+    return yield* storageOperation(call, installation, operation, resource, payload).pipe(
+      Effect.catchTag("UploadError", (error) => Effect.succeed({ storageFailure: error.reason }))
     )
-
-    return Effect.isEffect(value) ? refusal(value) : value
   }
 )

@@ -96,8 +96,8 @@ export const installedStorage = Effect.gen(function*() {
   const put = Effect.fnUntraced(function*(previousId?: string) {
     const { id } = yield* reserve(previousId)
     const write = { id, body: body.toString("base64") }
-    yield* invoke("objects.write", write, "draft").pipe(expectFailure({ _tag: "Unauthorized" }))
-    yield* invoke("objects.write", { id, body: "AAAA" }).pipe(expectFailure({ _tag: "Unauthorized" }))
+    yield* invoke("objects.write", write, "draft").pipe(expectFailure({ _tag: "Missing" }))
+    yield* invoke("objects.write", { id, body: "AAAA" }).pipe(expectFailure({ _tag: "Invalid" }))
     yield* invoke("objects.write", write)
     const publish = invoke("objects.publish", { id, consent: false })
     const result = yield* publish
@@ -120,7 +120,7 @@ export const installedStorage = Effect.gen(function*() {
 
   assert.containsSubset(yield* invoke("processing.run", job), { state: "retry", attempts: 1 })
   yield* db.update(installations).set({ revision: 2 }).where(eq(installations.id, installation.id))
-  yield* lease.pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* lease.pipe(expectFailure({ _tag: "Conflict" }))
   yield* db.update(installations).set({ revision: 1 }).where(eq(installations.id, installation.id))
   yield* TestClock.adjust("1 second")
   assert.containsSubset(yield* invoke("processing.run", job), { state: "completed", attempts: 2 })
@@ -133,7 +133,7 @@ export const installedStorage = Effect.gen(function*() {
     bytes: 3
   })
   yield* invoke("objects.read", read, "entry", { ...installation, id: randomUUID() }).pipe(
-    expectFailure({ _tag: "Unauthorized" })
+    expectFailure({ _tag: "Missing" })
   )
   const share = (live: boolean) =>
     invoke("objects.share", { ...read, options: { expiresAt: now + 60000, live } }).pipe(
@@ -177,7 +177,7 @@ export const installedStorage = Effect.gen(function*() {
   )
   const fetched = yield* Effect.tryPromise(async () => Buffer.from(await (await fetch(link.url)).arrayBuffer()))
   assert.deepStrictEqual(fetched, body)
-  yield* invoke("objects.read", { ...read, download: true }, "draft").pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* invoke("objects.read", { ...read, download: true }, "draft").pipe(expectFailure({ _tag: "Missing" }))
   yield* db.transaction((tx) =>
     storageOperation(
       { ...request, tx, actor: { ...actor, id: randomUUID() } },
@@ -186,7 +186,7 @@ export const installedStorage = Effect.gen(function*() {
       "entry",
       { ...read, download: true }
     )
-  ).pipe(expectFailure({ _tag: "Unauthorized" }))
+  ).pipe(expectFailure({ _tag: "Missing" }))
   const availability = (operation: string) =>
     db.transaction((tx) => storageAvailability({ ...request, tx }, installation, "entry", operation))
   assert.strictEqual((yield* availability("storage.objects.read"))._tag, "Available")
@@ -245,7 +245,7 @@ export const installedStorage = Effect.gen(function*() {
       Effect.provide(settings),
       Effect.provideService(FetchHttpClient.Fetch, () => Promise.resolve(Response.json(response)))
     )
-  yield* scan(false, { clean: true }).pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* scan(false, { clean: true }).pipe(expectFailure({ _tag: "Forbidden" }))
   assert.containsSubset(yield* scan(true, {}), { state: "retry", attempts: 1 })
   yield* TestClock.adjust("1 second")
   assert.containsSubset(yield* scan(true, { clean: false }), { state: "rejected", attempts: 2 })
@@ -259,7 +259,7 @@ export const installedStorage = Effect.gen(function*() {
     )
   )
   yield* redeem(live.token).pipe(expectFailure({ _tag: "Unauthorized" }))
-  yield* invoke("objects.read", { id: second.id }).pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* invoke("objects.read", { id: second.id }).pipe(expectFailure({ _tag: "Missing" }))
   yield* invoke("objects.delete", read)
   assert.containsSubset(yield* invoke("objects.read", { capacity: true }), { used: 0, reserved: 0, retained: 3 })
   const inventory = yield* db.transaction((tx) => storageInventory({ ...request, tx }, "storage"))
@@ -270,7 +270,7 @@ export const installedStorage = Effect.gen(function*() {
   yield* invoke("objects.write", { id, body: body.toString("base64") })
   yield* invoke("objects.publish", { id, consent: false }).pipe(
     Effect.provide(settings),
-    expectFailure({ _tag: "Unauthorized" })
+    expectFailure({ _tag: "Forbidden" })
   )
   const image = yield* Effect.promise(() =>
     sharp({ create: { width: 800, height: 400, channels: 3, background: "blue" } }).jpeg().toBuffer()
@@ -301,5 +301,5 @@ export const installedStorage = Effect.gen(function*() {
   const info = yield* Effect.promise(() => sharp(Buffer.from(file.body, "base64")).metadata())
   assert.strictEqual(info.width, 512)
   yield* invoke("objects.delete", source, "draft")
-  yield* invoke("objects.read", { id: output }, "draft").pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* invoke("objects.read", { id: output }, "draft").pipe(expectFailure({ _tag: "Missing" }))
 })

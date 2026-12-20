@@ -7,12 +7,12 @@
 import * as Tools from "@envoyos/agents/Tools"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { resume } from "@envoyos/integrations/Executions"
 import { requestSetup } from "@envoyos/integrations/Setup"
 import * as Packages from "@envoyos/integrations/ToolPackages"
 import { platformVersion } from "@envoyos/protocol/Version"
+import { Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer } from "effect/ai"
 
@@ -74,7 +74,7 @@ const execute = Effect.fnUntraced(
         const input = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
         const scope = client.scopes.find((item) => item.content?.includes(input.name) && item.revision !== undefined)
         const slot = input.name.split(".setup.")[1]
-        if (!scope || !slot) return yield* denied
+        if (!scope || !slot) return yield* new Missing()
         yield* recheck(client)
         const ticket = yield* requestSetup(
           client.principal,
@@ -82,7 +82,7 @@ const execute = Effect.fnUntraced(
           input.status ? { status: input.status } : { setup: slot },
           scope.revision
         )
-        if (ticket.slot !== slot) return yield* denied
+        if (ticket.slot !== slot) return yield* new Forbidden()
         return ticket
       }
       case "workspace.resume": {
@@ -91,7 +91,7 @@ const execute = Effect.fnUntraced(
         const entry = entries.find((item) =>
           item.binding === row?.binding && item.operation === row.operation && item.revision === row.revision
         )
-        if (!entry) return yield* denied
+        if (!entry) return yield* new Missing()
         yield* recheck(client)
         const result = yield* resume(client.principal, entry.app, entry.binding, receipt, "mcp")
         yield* recheck(client)
@@ -124,13 +124,13 @@ const execute = Effect.fnUntraced(
           item.binding === selected.binding && item.operation === selected.operation
         )
 
-        if (!entry) return yield* denied
+        if (!entry) return yield* new Missing()
 
         return { entry }
       }
     }
 
-    if (name !== "workspace.execute" && "operation" in payload) return yield* denied
+    if (name !== "workspace.execute" && "operation" in payload) return yield* new Invalid({ field: "operation" })
 
     const request = yield* Schema.decodeUnknownEffect(helpers["workspace.execute"], validate)(
       name === "workspace.execute" ? payload : { ...payload, operation: name }
@@ -143,7 +143,7 @@ const execute = Effect.fnUntraced(
       e.operation === ("adapter" in selected ? selected.adapter : selected.operation)
     )
 
-    if (!entry) return yield* denied
+    if (!entry) return yield* new Missing()
 
     const metadata = (yield* McpSchema.McpRequestContext).requestMetadata
     const progressToken = metadata?.progressToken
@@ -201,7 +201,7 @@ const invoke = Effect.fn("Mcp.invoke")(
       (settle) =>
         Effect.gen(function*() {
           if (installed) return yield* Installed.invoke(installed, payload, settle)
-          if (!entries.length && name !== "workspace.connect") return yield* denied
+          if (!entries.length && name !== "workspace.connect") return yield* new Forbidden()
           return yield* execute(name, payload, registry, entries, settle)
         }).pipe(Effect.tap((value) => Catalogue.bounded(value))),
       (value) =>

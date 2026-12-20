@@ -9,7 +9,7 @@ import { owner as owners } from "@envoyos/identity/passkeys/Schema"
 import { and, asc, eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { conflict, denied } from "./Jobs.ts"
+import { conflict, JobError } from "./Jobs.ts"
 import { policies, type Run, steps } from "./Schema.ts"
 import { locked, transition } from "./Transitions.ts"
 
@@ -37,7 +37,7 @@ export const inspectJournal = Effect.fn("Journal.inspect")(function*(owner: stri
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const row = yield* locked(tx, id)
-    if (row.principal !== owner) return yield* denied
+    if (row.principal !== owner) return yield* new JobError({ reason: "Missing" })
 
     const records = yield* tx.select({
       name: steps.name,
@@ -79,19 +79,19 @@ export const resolveJournal = Effect.fn("Journal.resolve")(function*(
   const db = yield* Database
   yield* db.transaction((tx) => Effect.gen(function*() {
     const row = yield* locked(tx, id)
-    if (row.principal !== owner) return yield* denied
+    if (row.principal !== owner) return yield* new JobError({ reason: "Missing" })
     if (row.status !== "reconciling" || row.failure !== "EffectUncertain" || row.generation !== generation) {
       return yield* conflict
     }
 
     const [actor] = yield* tx.select({ id: owners.id }).from(owners).where(eq(owners.id, owner)).for("share")
-    if (!actor) return yield* denied
+    if (!actor) return yield* new JobError({ reason: "Denied" })
 
     const match = and(eq(steps.run, id), eq(steps.state, "uncertain"))
     const [step] = yield* tx.select().from(steps).where(match)
     if (!step || decision === "confirm" && step.mode !== "external") return yield* conflict
 
-    if (decision !== "cancel" && !(yield* current(tx, row))) return yield* denied
+    if (decision !== "cancel" && !(yield* current(tx, row))) return yield* new JobError({ reason: "Denied" })
 
     const now = yield* Clock.currentTimeMillis
     yield* tx.update(steps).set({

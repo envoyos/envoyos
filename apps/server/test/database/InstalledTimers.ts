@@ -228,7 +228,7 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   const token = randomUUID()
   const target = { receipt, digest: before.digest, credential: sha256Base64Url(token) }
   const freeze = { ...target, action: "freezeRestore" as const }
-  yield* operator(freeze, false).pipe(expectFailure({ _tag: "Unauthorized" }))
+  yield* operator(freeze, false).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
   const link = randomUUID()
   yield* db.insert(shares).values({
     id: link,
@@ -344,7 +344,7 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
     ),
     conflict
   )
-  yield* retry(queued.id, randomUUID()).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
+  yield* retry(queued.id, randomUUID()).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
   yield* resolveJournal(account, run.id, 1, "retry").pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
   yield* resolveJournal(account, run.id, 1, "cancel")
   assert.containsSubset(yield* read("edited"), { paused: true, nextAt: now + 30000 })

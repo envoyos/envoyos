@@ -3,17 +3,16 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Conflict } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
-import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
 import { applyPassword, provePassword } from "@envoyos/identity/passkeys/Password"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, flows, sessions } from "@envoyos/identity/Schema"
 import { appCookie } from "@envoyos/identity/Sessions"
 import { type DomainRequest, type DomainStatus, hostsFor, pendingDomain } from "@envoyos/protocol/Domains"
-import { Unavailable } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Invalid, Missing, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
 import { and, eq, gt, isNotNull } from "drizzle-orm"
 import { Array, Effect, Option } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -89,7 +88,9 @@ export const authorizeDomain = Effect.fnUntraced(function*(call: Call, input: Do
 
 /** @internal */
 export const consumeDomainProof = Effect.fnUntraced(function*(call: Call, change: DomainStatus, proof: string) {
-  if (change.stage !== "ready" || change.expires <= call.now) return yield* denied
+  if (change.stage !== "ready") return yield* new Conflict()
+  if (change.expires <= call.now) return yield* new Unauthorized()
+
   const [used] = yield* call.tx.delete(flows).where(and(
     eq(flows.state, sha256Base64Url(proof)),
     eq(flows.app, "domain:" + change.operation),
@@ -98,7 +99,7 @@ export const consumeDomainProof = Effect.fnUntraced(function*(call: Call, change
     eq(flows.challenge, String(change.revision)),
     gt(flows.expires, call.now)
   )).returning({ state: flows.state })
-  if (!used) return yield* denied
+  if (!used) return yield* new Unauthorized()
 })
 
 /** @internal */
@@ -106,13 +107,13 @@ export const domainAccess = Effect.fnUntraced(function*(payload: Record<string, 
   const request = yield* HttpServerRequest.HttpServerRequest
   const host = request.headers.host
   const change = (yield* readAgent)?.domainChange
-  if (
-    !change || !host || request.headers.origin !== "https://" + host ||
-    typeof payload.proof !== "string" || payload.proof.length > 128
-  ) return yield* denied
+  if (!change) return yield* new Missing()
+  if (!host || request.headers.origin !== "https://" + host) return yield* new Unauthorized()
+  if (typeof payload.proof !== "string" || payload.proof.length > 128) return yield* new Invalid({ field: "proof" })
+
   const proof = payload.proof
   const [home, , consoleHost] = hostsFor(change.address)
-  if (consoleHost === undefined || (host !== home && host !== consoleHost)) return yield* denied
+  if (consoleHost === undefined || (host !== home && host !== consoleHost)) return yield* new Forbidden()
   if (yield* retryAfter("password")) return HttpServerResponse.empty({ status: 429 })
 
   // Hash before the transaction so a slow KDF never holds a pooled connection.
@@ -126,7 +127,7 @@ export const domainAccess = Effect.fnUntraced(function*(payload: Record<string, 
     yield* consumeDomainProof(call, change, proof)
     if (password) {
       const result = yield* applyPassword(call, password)
-      if (result.login.id !== change.owner) return yield* denied
+      if (result.login.id !== change.owner) return yield* new Forbidden()
       return HttpServerResponse.jsonUnsafe(yield* issue(call, change, consoleHost))
     }
 

@@ -4,7 +4,8 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
+import { Forbidden } from "@envoyos/sdk/Errors"
 import { heldReservation, inventory, liveObject } from "@envoyos/storage/uploads/Quota"
 import { blobs, objects, processingJobs, quotas, uploads } from "@envoyos/storage/uploads/Schema"
 import { and, count, desc, eq, isNotNull, isNull, sum } from "drizzle-orm"
@@ -12,7 +13,7 @@ import { Effect } from "effect"
 
 /** @internal */
 export const storageInventory = Effect.fn("Storage.inventory")(function*(call: Call, section: "storage" | "uploads") {
-  if (call.actor?.kind !== "owner") return yield* denied
+  if (call.actor?.kind !== "owner") return yield* new Forbidden()
   const { tx } = call
   const owner = call.actor.id
   const apps = yield* tx.select({ id: installations.id, slug: installations.slug }).from(installations)

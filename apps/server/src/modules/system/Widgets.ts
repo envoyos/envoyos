@@ -25,7 +25,7 @@ export const widgetResult = Effect.fn("Home.widget")(
   function*(call: Call, { installation, revision, key, input }: Request) {
     if (call.actor?.kind !== "owner") return yield* new Forbidden()
 
-    const row = yield* active(call, installation).pipe(Effect.catchTag("Unauthorized", () => new Missing()))
+    const row = yield* active(call, installation)
     if (revision !== row.revision) return yield* conflict
 
     const { jobs, desktop } = row.release.manifest

@@ -28,15 +28,6 @@ export class JobError extends Schema.TaggedError<JobError>()("JobError", {
 export const invalid = Effect.failSync(() => new JobError({ reason: "Invalid" }))
 
 /**
- * A principal or binding no longer authorized for this action.
- *
- * @stability unstable
- * @category errors
- * @since 0.0.1
- */
-export const denied = Effect.failSync(() => new JobError({ reason: "Denied" }))
-
-/**
  * An incompatible replay or stale transition.
  *
  * @stability unstable

@@ -6,8 +6,8 @@
  */
 import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
-import { denied } from "@envoyos/identity/Contract"
 import { maxBytes } from "@envoyos/protocol/WallpaperArchive"
+import { Unauthorized } from "@envoyos/sdk/Errors"
 import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { charge } from "@envoyos/storage/uploads/Native"
@@ -34,7 +34,11 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
   const transfer = Effect.fnUntraced(
     function*(action: "upload" | "download" | "remove") {
       const request = yield* HttpServerRequest.HttpServerRequest
-      const owner = yield* session(apps, "system", ({ actor }) => actor ? Effect.succeed(actor.id) : denied)
+      const owner = yield* session(
+        apps,
+        "system",
+        ({ actor }) => actor ? Effect.succeed(actor.id) : Effect.fail(new Unauthorized())
+      )
       const db = yield* Database
       const storage = (yield* StorageProvider).product("system")
       const id = action === "upload"
@@ -76,7 +80,7 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
 
       // A slow upload can outlive the session that started it.
       yield* session(apps, "system", ({ actor, tx }) => Effect.gen(function*() {
-        if (actor?.id !== owner) return yield* denied
+        if (actor?.id !== owner) return yield* new Unauthorized()
 
         yield* charge(tx, target, { bytes: body.byteLength }, storage.put(key, body, contentType))
       }))

@@ -145,7 +145,8 @@ export const run = Effect.fn("Worker.run")(function*<R>(
       })
       if (response.status !== 200) {
         return yield* new WorkerError({
-          reason: response.status === 401 || response.status === 403
+          reason: response.status === 400 || response.status === 401 || response.status === 403 ||
+              response.status === 404
             ? "Denied"
             : response.status === 409
             ? "LeaseLost"

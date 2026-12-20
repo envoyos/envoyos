@@ -5,8 +5,9 @@
  */
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { displayName } from "@envoyos/sdk/Application"
+import { Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -70,7 +71,7 @@ const propose = Effect.fn("Deployment.plan")(
       !label || !Schema.is(applicationId)(label) || ["uikit", "alpha", "beta", "favicon"].includes(label) ||
       origin !== "https://" + label + "." + domain || call.apps.includes(label) || call.apps.includes(slug) ||
       !validGrants(capabilities, grants)
-    ) return yield* denied
+    ) return yield* new Invalid()
     const [previous] = yield* call.tx.select().from(installations).where(eq(installations.slug, slug)).for("update")
     if (previous?.restoring) return yield* new Conflict()
     const applying = input.action === "apply"
@@ -160,9 +161,10 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   pendingRemoval: (tx: Call["tx"], app: string) => Effect.Effect<boolean, E>,
   retireStorage: (tx: Call["tx"], scope: { app: string }, now: number) => Effect.Effect<void, E>
 ) {
-  if (call.origin !== "local" || call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+  if (call.origin !== "local" || call.actor?.kind !== "owner") return yield* new Forbidden()
+  if (!call.actor.fresh) return yield* new FreshSignInRequired()
   const input = yield* Schema.decodeUnknownEffect(command)(body, { onExcessProperty: "error" }).pipe(
-    Effect.catch(() => denied)
+    Effect.catch(() => Effect.fail(new Invalid()))
   )
   // Serialize reservations across the live and pending origin indexes.
   yield* call.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('core.installations',0))`)
@@ -224,7 +226,9 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   const where = eq(operations.operation, pending.operation)
   const isStatic = pending.release.manifest.profile === "static"
   if (input.action === "enroll") {
-    if (isStatic || pending.credential || sha256Base64Url(input.token) !== pending.token) return yield* denied
+    if (isStatic) return yield* new Invalid()
+    if (pending.credential) return yield* new Conflict()
+    if (sha256Base64Url(input.token) !== pending.token) return yield* new Unauthorized()
     const credential = opaqueToken()
     yield* call.tx.update(operations).set({ credential: sha256Base64Url(credential) }).where(where)
     yield* record(call, row, "enroll", row.revision)

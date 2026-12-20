@@ -9,7 +9,7 @@ import type { workerStatus } from "@envoyos/protocol/Workflows"
 import { and, count, eq, gt, inArray, min, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { conflict, denied, invalid } from "./Jobs.ts"
+import { conflict, invalid, JobError } from "./Jobs.ts"
 import { attempts, policies, runs } from "./Schema.ts"
 import { transition } from "./Transitions.ts"
 
@@ -145,7 +145,8 @@ export const change = Effect.fn("Workers.change")(function*(actor: string, app: 
     const [row] = yield* tx.select({ restoring: installations.restoring }).from(installations)
       .where(eq(installations.id, app)).for("share")
 
-    if (!row || row.restoring) return yield* denied
+    if (!row) return yield* new JobError({ reason: "Missing" })
+    if (row.restoring) return yield* new JobError({ reason: "Denied" })
 
     const current = yield* policy(tx, app)
     if (current.revision !== input.revision) return yield* conflict

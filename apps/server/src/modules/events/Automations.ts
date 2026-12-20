@@ -8,9 +8,10 @@ import { active } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { executions, outbox, publications, rules } from "@envoyos/events/Schema"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { invoke } from "@envoyos/integrations/Executions"
 import { send } from "@envoyos/notifications/Inbox"
+import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { submitIn } from "@envoyos/workflows/Installed"
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm"
@@ -100,7 +101,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
   const principal = { owner, apps: [source], trace: event.trace, fresh: false }
   const values = { ...run.values }
   const read = Effect.fnUntraced(function*(field: string) {
-    if (!Object.hasOwn(values, field)) return yield* denied
+    if (!Object.hasOwn(values, field)) return yield* new Invalid()
     return values[field]
   })
   const scope = Effect.fnUntraced(function*(tx: Call["tx"]) {
@@ -113,13 +114,12 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
       actor: { id: owner, kind: "owner", fresh: false }
     }
     const [current] = yield* tx.select().from(rules).where(eq(rules.id, rule.id)).for("share")
-    if (
-      !current || current.paused || current.revision !== run.revision ||
-      run.approvedUntil !== null && run.approvedUntil <= call.now
-    ) return yield* denied
+    if (!current) return yield* new Missing()
+    if (current.revision !== run.revision) return yield* new Conflict()
+    if (current.paused || run.approvedUntil !== null && run.approvedUntil <= call.now) return yield* new Forbidden()
 
     for (const [id, revision] of Object.entries(rule.pins)) {
-      if ((yield* active(call, id)).revision !== revision) return yield* denied
+      if ((yield* active(call, id)).revision !== revision) return yield* new Conflict()
     }
     return call
   })
@@ -183,7 +183,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
       }
     }
   } else if (step?._tag === "generate") {
-    if (cost >= definition.maxCost) return yield* denied
+    if (cost >= definition.maxCost) return yield* new Forbidden()
     const result = yield* generate(
       principal,
       source,
@@ -197,21 +197,21 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
       { requireRole: true }
     )
     reference = result.id
-    if (result.cost === null) return yield* denied
+    if (result.cost === null) return yield* new Forbidden()
     cost += result.cost
     values[run.step + ".text"] = result.text
   } else if (step) {
     const task = yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* scope(tx)
       const installation = yield* active(call, source)
-      if (!installation.grants.includes("storage.processing.run")) return yield* denied
+      if (!installation.grants.includes("storage.processing.run")) return yield* new Forbidden()
       return yield* storageOperation(call, installation, "storage.processing.run", step.collection, {
         id: event.resourceId,
         kind: step._tag,
         consent: step.consent
       })
     }))
-    if (!Effect.isEffect(task)) return yield* denied
+    if (!Effect.isEffect(task)) return yield* new Invalid()
     const receipt = yield* task
     reference = receipt.id
     if (receipt.state === "retry") state = "waiting"
@@ -223,7 +223,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
           id: receipt.output
         })
       }))
-      if (!Schema.is(Schema.Struct({ body: Schema.String }))(result)) return yield* denied
+      if (!Schema.is(Schema.Struct({ body: Schema.String }))(result)) return yield* new Invalid()
       values[run.step + ".text"] = Buffer.from(result.body, "base64").toString("utf8")
     }
   }
@@ -253,6 +253,8 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     .where(and(eq(executions.id, run.id), eq(executions.generation, generation)))
 })
 
+const refusals = [Unauthorized, Forbidden, FreshSignInRequired, Missing, Conflict] as const
+
 /** @internal */
 export const tick = Effect.gen(function*() {
   const now = yield* Clock.currentTimeMillis
@@ -277,7 +279,8 @@ export const tick = Effect.gen(function*() {
         eventId: event.id
       }),
       Effect.catch((error) => {
-        const outcome = error._tag === "Unauthorized" ? "denied" : "failed"
+        // A run that lost its authority, its rule or its pinned release forgets the values it carried.
+        const outcome = refusals.some((refusal) => error instanceof refusal) ? "denied" : "failed"
         return db.update(executions).set({
           state: outcome,
           ...outcome === "denied" && { values: {} },

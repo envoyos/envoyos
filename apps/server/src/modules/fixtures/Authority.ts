@@ -6,7 +6,7 @@
  */
 import type { Transaction } from "@envoyos/database/Database"
 import { authorize } from "@envoyos/identity/access/Devices"
-import { denied } from "@envoyos/identity/Contract"
+import { Unauthorized } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
 
@@ -24,7 +24,7 @@ export const authority = Effect.fnUntraced(
     const call = yield* context(tx, request, [app])
     const bearer = request.headers.authorization
     if (bearer !== undefined) {
-      if (!bearer.startsWith("Bearer ")) return yield* denied
+      if (!bearer.startsWith("Bearer ")) return yield* new Unauthorized()
       return yield* authorize(call, bearer.slice(7), app, action, id)
     }
     const { actor } = yield* appSession(call, request, app)

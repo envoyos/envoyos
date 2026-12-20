@@ -10,7 +10,7 @@ import { and, desc, eq, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { authorize } from "./Authority.ts"
-import { conflict, denied, JobError } from "./Jobs.ts"
+import { conflict, JobError } from "./Jobs.ts"
 import { approvals, type Run, runs } from "./Schema.ts"
 import { locked, transition } from "./Transitions.ts"
 
@@ -121,12 +121,11 @@ export const decide = Effect.fn("Approvals.decide")(
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const [ref] = yield* tx.select({ run: approvals.run }).from(approvals).where(eq(approvals.id, id))
-      if (!ref) return yield* denied
+      if (!ref) return yield* new JobError({ reason: "Missing" })
       const row = yield* locked(tx, ref.run)
       const [pending] = yield* tx.select().from(approvals).where(eq(approvals.id, id)).for("update")
-      if (!pending || pending.approver !== actor || proof !== pending.digest || action(row) !== proof) {
-        return yield* denied
-      }
+      if (!pending || pending.approver !== actor) return yield* new JobError({ reason: "Missing" })
+      if (proof !== pending.digest || action(row) !== proof) return yield* new JobError({ reason: "Denied" })
       if (pending.decision === decision) return row
       if (pending.decision || row.status !== "waiting_approval" || pending.generation !== row.generation) {
         return yield* conflict

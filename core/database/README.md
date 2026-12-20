@@ -4,7 +4,7 @@ Server packages use PostgreSQL for application records, job state and authorizat
 
 ## Choose a column
 
-Use [Columns](src/Columns.ts) for shared units. For example, `id: generatedId()` lets PostgreSQL allocate a UUID. Use `uuid().primaryKey()` when the caller owns the ID. Write `expiresAt: epochMillis("expires_at").notNull()` for an absolute deadline and `elapsed: durationMillis()` for a nullable interval. Use `byteCount()` for sizes and `microdollars()` for AI charges. These numeric columns require safe integers. Keep SQL timestamps, revision counters and foreign keys explicit.
+Use [Columns](src/Columns.ts) for shared units. For example, `id: generatedId<RunId>()` lets PostgreSQL allocate a UUID and gives the column the table's branded ID type. Use `uuid().primaryKey().$type<RunId>()` when the caller owns the ID. Brand a foreign key the same way: `run: uuid().notNull().references(() => runs.id).$type<RunId>()`. Write `expiresAt: epochMillis("expires_at").notNull()` for an absolute deadline and `elapsed: durationMillis()` for a nullable interval. Use `byteCount()` for sizes and `microdollars()` for AI charges. These numeric columns require safe integers. Keep SQL timestamps, revision counters and foreign keys explicit.
 
 ## Change a table
 

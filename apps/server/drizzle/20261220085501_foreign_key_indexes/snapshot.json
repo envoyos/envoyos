@@ -1,0 +1,443 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f5a85b3e-afbc-42c8-95aa-65e7236cdbf1",
+  "prevIds": [
+    "b667d2e1-608e-4c70-a39a-1dad94ea7150"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "connections",
+        "connections_oauth_client"
+      ],
+      "writes": [
+        "s|idx|integrations.connections_oauth_client",
+        "n|idx|integrations.connections_oauth_client",
+        "e|idx|integrations.connections_oauth_client",
+        "n|rel|integrations.connections_oauth_client"
+      ],
+      "reads": [
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|integrations.connections.oauth_client"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "setups",
+        "setups_app"
+      ],
+      "writes": [
+        "s|idx|integrations.setups_app",
+        "n|idx|integrations.setups_app",
+        "e|idx|integrations.setups_app",
+        "n|rel|integrations.setups_app"
+      ],
+      "reads": [
+        "n|tbl|integrations.setups",
+        "n|sch|integrations",
+        "n|col|integrations.setups.app"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "syncs",
+        "syncs_input"
+      ],
+      "writes": [
+        "s|idx|integrations.syncs_input",
+        "n|idx|integrations.syncs_input",
+        "e|idx|integrations.syncs_input",
+        "n|rel|integrations.syncs_input"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|col|integrations.syncs.input"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "syncs",
+        "syncs_cursor"
+      ],
+      "writes": [
+        "s|idx|integrations.syncs_cursor",
+        "n|idx|integrations.syncs_cursor",
+        "e|idx|integrations.syncs_cursor",
+        "n|rel|integrations.syncs_cursor"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|col|integrations.syncs.cursor"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "syncs",
+        "syncs_result"
+      ],
+      "writes": [
+        "s|idx|integrations.syncs_result",
+        "n|idx|integrations.syncs_result",
+        "e|idx|integrations.syncs_result",
+        "n|rel|integrations.syncs_result"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|col|integrations.syncs.result"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "deliveries",
+        "deliveries_batch"
+      ],
+      "writes": [
+        "s|idx|notifications.deliveries_batch",
+        "n|idx|notifications.deliveries_batch",
+        "e|idx|notifications.deliveries_batch",
+        "n|rel|notifications.deliveries_batch"
+      ],
+      "reads": [
+        "n|tbl|notifications.deliveries",
+        "n|sch|notifications",
+        "n|col|notifications.deliveries.batch"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "telegram_interactions",
+        "telegram_interactions_app"
+      ],
+      "writes": [
+        "s|idx|notifications.telegram_interactions_app",
+        "n|idx|notifications.telegram_interactions_app",
+        "e|idx|notifications.telegram_interactions_app",
+        "n|rel|notifications.telegram_interactions_app"
+      ],
+      "reads": [
+        "n|tbl|notifications.telegram_interactions",
+        "n|sch|notifications",
+        "n|col|notifications.telegram_interactions.app"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "receipts",
+        "receipts_channel"
+      ],
+      "writes": [
+        "s|idx|notifications.receipts_channel",
+        "n|idx|notifications.receipts_channel",
+        "e|idx|notifications.receipts_channel",
+        "n|rel|notifications.receipts_channel"
+      ],
+      "reads": [
+        "n|tbl|notifications.receipts",
+        "n|sch|notifications",
+        "n|col|notifications.receipts.channel"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "mcp",
+        "grants",
+        "grants_binding"
+      ],
+      "writes": [
+        "s|idx|mcp.grants_binding",
+        "n|idx|mcp.grants_binding",
+        "e|idx|mcp.grants_binding",
+        "n|rel|mcp.grants_binding"
+      ],
+      "reads": [
+        "n|tbl|mcp.grants",
+        "n|sch|mcp",
+        "n|col|mcp.grants.binding"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "mcp",
+        "invocations",
+        "invocations_binding"
+      ],
+      "writes": [
+        "s|idx|mcp.invocations_binding",
+        "n|idx|mcp.invocations_binding",
+        "e|idx|mcp.invocations_binding",
+        "n|rel|mcp.invocations_binding"
+      ],
+      "reads": [
+        "n|tbl|mcp.invocations",
+        "n|sch|mcp",
+        "n|col|mcp.invocations.binding"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "connections_oauth_client",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "oauth_client",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "setups",
+        "name": "setups_app",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "syncs_input",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "input",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "syncs_cursor",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "cursor",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "syncs_result",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "result",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "deliveries_batch",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "batch",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_interactions",
+        "name": "telegram_interactions_app",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "receipts",
+        "name": "receipts_channel",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "channel",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "mcp",
+        "table": "grants",
+        "name": "grants_binding",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "binding",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "mcp",
+        "table": "invocations",
+        "name": "invocations_binding",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "binding",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

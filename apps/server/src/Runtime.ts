@@ -18,6 +18,7 @@ import { executionSettings } from "./config/ExecutionSettings.ts"
 import type { ServerConfig } from "./config/ServerConfig.ts"
 import { workerDispatch } from "./modules/workflows/Availability.ts"
 import { idleTimeout, platform } from "./Platform.ts"
+import { poolMetrics } from "./platform/PoolMetrics.ts"
 import { scheduler } from "./roles/Scheduler.ts"
 
 /**
@@ -33,7 +34,7 @@ export const runtime = <ExecuteError>(config: ServerConfig, execute: Execute<Exe
 
     yield* admit(config.role === "recovery")
 
-    if (config.role === "recovery") return platform(config)
+    if (config.role === "recovery") return Layer.merge(platform(config), poolMetrics)
     if (config.role === "api" || config.role === "all") yield* initializeSetup
 
     const apps = config.apps.map((app) => app.id)
@@ -60,7 +61,7 @@ export const runtime = <ExecuteError>(config: ServerConfig, execute: Execute<Exe
 
     const api = Layer.merge(platform(config, webhook, workers), claims)
 
-    if (config.role === "api") return api.pipe(Layer.provide(wakeups))
+    if (config.role === "api") return Layer.mergeAll(api, poolMetrics).pipe(Layer.provide(wakeups))
 
     const execution = engine(
       config.role,
@@ -73,7 +74,7 @@ export const runtime = <ExecuteError>(config: ServerConfig, execute: Execute<Exe
       ? Layer.empty
       : platformBot.pipe(Layer.provide(FetchHttpClient.layer))
 
-    return Layer.merge(bot, config.role === "all" ? api : Layer.empty).pipe(
+    return Layer.mergeAll(bot, config.role === "all" ? api : Layer.empty, poolMetrics).pipe(
       Layer.provide(execution),
       Layer.provide(wakeups)
     )

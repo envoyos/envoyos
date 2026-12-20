@@ -305,7 +305,7 @@
     },
     {
       "id": 11,
-      "title": "Pool checkout probe",
+      "title": "Pool connections in use",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -320,12 +320,16 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "platform_pool_checkout_ms"
+          "expr": "platform_pool_used"
+        },
+        {
+          "refId": "B",
+          "expr": "platform_pool_idle"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ms",
+          "unit": "short",
           "min": 0
         },
         "overrides": []

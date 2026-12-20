@@ -25,6 +25,7 @@ import { alphaItems, betaItems } from "../../src/modules/fixtures/Schema.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { runOnce } from "../../src/platform/http/Idempotency.ts"
 import { domain } from "../fixtures/Applications.ts"
+import { closedColumnNames, openColumns, unindexedForeignKeys } from "../fixtures/Constraints.ts"
 import { runtimeGrants } from "../fixtures/Grants.ts"
 import { http } from "../setup/Http.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -165,6 +166,56 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         yield* db.delete(runs).where(eq(runs.id, run.id))
         assert.deepStrictEqual(yield* db.select().from(history).where(eq(history.run, run.id)), [])
       }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("constrains every closed text column with a CHECK", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      const unchecked = yield* Effect.gen(function*() {
+        const sql = yield* PgClient.PgClient
+
+        return yield* sql<{ name: string }>`
+          SELECT n.nspname || '.' || c.relname || '.' || a.attname AS name
+          FROM pg_attribute a
+          JOIN pg_class c ON c.oid = a.attrelid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          LEFT JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'c' AND a.attnum = ANY (k.conkey)
+          WHERE c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'text'::regtype
+            AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'metadata')
+            AND a.attname IN ${sql.in(closedColumnNames)}
+          GROUP BY 1 HAVING count(k.oid) = 0 ORDER BY 1
+        `
+      }).pipe(Effect.provide(runtime))
+
+      assert.deepStrictEqual(unchecked.map((row) => row.name), Object.keys(openColumns).sort())
+    }))
+
+  it.effect("indexes the columns of every foreign key", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      const unindexed = yield* Effect.gen(function*() {
+        const sql = yield* PgClient.PgClient
+
+        // An index serves a foreign key when the key's columns, in any order, are its leading columns.
+        return yield* sql<{ name: string }>`
+          SELECT n.nspname || '.' || c.relname || '.'
+            || (SELECT string_agg(a.attname, ',' ORDER BY a.attname) FROM pg_attribute a
+                WHERE a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)) AS name
+          FROM pg_constraint k
+          JOIN pg_class c ON c.oid = k.conrelid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE k.contype = 'f' AND NOT EXISTS (
+            SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid AND i.indpred IS NULL
+              AND (SELECT array_agg(x ORDER BY x) FROM unnest((i.indkey::int2[])[0:cardinality(k.conkey) - 1]) x)
+                = (SELECT array_agg(x ORDER BY x) FROM unnest(k.conkey) x)
+          )
+          ORDER BY 1
+        `
+      }).pipe(Effect.provide(runtime))
+
+      assert.deepStrictEqual(unindexed.map((row) => row.name), Object.keys(unindexedForeignKeys).sort())
     }))
 
   it.effect("replays a concurrent HTTP write after reconnect and rejects changed input", () => Effect.gen(function*() {

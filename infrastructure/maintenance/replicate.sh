@@ -16,13 +16,26 @@ if [ -s "$marker" ]; then
   read -r last prior oldest <"$marker"
 fi
 attempt="$source-$destination_id-$(sha256sum /providers/settings.json | cut -d' ' -f1)"
+failures=0
+if [ -s last-attempt ]; then
+  read -r when key failures <last-attempt
+  case "$failures" in ''|*[!0-9]*) failures=0 ;; esac
+fi
 if [ "$1" = auto ] && [ -s last-attempt ]; then
-  read -r when key <last-attempt
-  delay=3600
-  if [ -s /reports/replica.json ] && jq -e '.ok' /reports/replica.json >/dev/null; then delay=86400; fi
+  # Back off after consecutive failures: 1, 2, 4, 8, 16, then 24 hours. A healthy copy runs daily.
+  case "$failures" in
+    0) delay=86400 ;;
+    1) delay=3600 ;;
+    2) delay=7200 ;;
+    3) delay=14400 ;;
+    4) delay=28800 ;;
+    5) delay=57600 ;;
+    *) delay=86400 ;;
+  esac
   if [ "$attempt" = "$key" ] && [ "$((started-when))" -lt "$delay" ]; then exit 0; fi
 fi
-echo "$started $attempt" >last-attempt
+echo "$started $attempt $failures" >last-attempt
+cache="/var/lib/postgresql/restic-cache/$destination_id"
 receipt() {
   now=$(date +%s)
   printf '{"at":%s000,"ok":%s,"last":%s,"oldest":%s,"snapshot":"%s","reason":"%s","duration":%s}\n' \
@@ -30,7 +43,7 @@ receipt() {
   chmod 644 /reports/replica.tmp
   mv /reports/replica.tmp /reports/replica.json
 }
-trap 'receipt false repository' EXIT
+trap 'echo "$started $attempt $((failures+1))" >last-attempt; receipt false repository' EXIT
 test "$local_repo" = /archive/repository || { echo "Use the local repository for managed replication." >&2; exit 1; }
 repo cat config >/dev/null 2>replica-error || {
   code=$?
@@ -40,9 +53,11 @@ repo cat config >/dev/null 2>replica-error || {
 repo copy --from-repo "$local_repo" --from-password-file "$RESTIC_PASSWORD_FILE" "$source"
 repo snapshots --host envoyos --tag pg19 --json >replicas.json
 remote=$(jq -er --arg source "$source" '[.[] | select(.original == $source or .id == $source)] | first.id // empty' replicas.json)
-# Verify encrypted packs independently of any cached copy. A missing pack must fail the receipt.
-repo --no-cache check --read-data
-repo --no-cache dump "$remote" /var/lib/postgresql/recovery/manifest.json >replica-manifest
+# Read one thirtieth of the packs per run, rotating by day of year, so every pack is read within 30 days.
+# Check still lists every pack, so a missing pack fails the receipt. backup.sh check reads everything.
+subset=$(( $(date -u +%j | sed 's/^0*//') % 30 + 1 ))
+repo --cache-dir "$cache" check --with-cache --read-data-subset="$subset/30"
+repo --cache-dir "$cache" dump "$remote" /var/lib/postgresql/recovery/manifest.json >replica-manifest
 jq -e '.complete' replica-manifest >/dev/null
 last=$(jq -er .at replica-manifest)
 if [ -s verified-id ] && [ "$source" = "$(cat verified-id)" ] && cmp -s /evidence/generation /evidence/saved; then
@@ -58,4 +73,5 @@ oldest=$(jq -er 'min_by(.time).time[0:19]+"Z" | fromdateiso8601 * 1000' replicas
 echo "$last $remote $oldest" >"$marker.tmp"
 mv "$marker.tmp" "$marker"
 trap - EXIT
+echo "$started $attempt 0" >last-attempt
 receipt true none

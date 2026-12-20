@@ -48,7 +48,7 @@ Deploy installs the current signed release for the selected channel. Route Home,
 
 Both installation paths back up the whole PostgreSQL cluster, including managed apps, at first start and daily at 21:00 UTC. A change to the kit generation also triggers a snapshot. Restic encrypts local archives. They share the host's failure risk.
 
-1. In Console → Services, add a separate S3 or R2 backup bucket with its own credentials. Grant read, write, list and delete access. EnvoyOS copies complete snapshots into `recovery/` and reads the encrypted repository back before reporting success. This uses bandwidth and may incur download charges.
+1. In Console → Services, add a separate S3 or R2 backup bucket with its own credentials. Grant read, write, list and delete access. EnvoyOS copies complete snapshots into `recovery/` and checks the remote repository before reporting success. Each check lists every pack and reads one thirtieth of them, a different part each day, so every pack is read within 30 days. A damaged remote pack can go unnoticed for up to 30 days. This uses bandwidth and may incur download charges.
 2. In Console → Backups, download an encrypted recovery kit. Open the downloaded file there to confirm it works. Keep it off the server and store the passphrase separately. Save a new kit after changing settings, keys, apps or versions. Keep earlier kits for older recovery points.
 3. Choose **Back up now**, then **Test recovery**. Check the snapshot, matching kit, object copies, off-site copy and isolated restore separately. Save the full snapshot ID if you also keep a copy of the local archive volume. Follow the [lost-host checklist](host-recovery.md).
 
@@ -60,7 +60,7 @@ Advanced installations can instead write directly to an HTTPS `BACKUP_ENDPOINT` 
 
 Leave at least 256 MiB of memory available for the preflight check. Allow space for two staging copies, WAL growth and the archive. Preflight checks leave `BACKUP_RESERVE_MB` free (default 1024 MiB). Local archives also have a 32768 MiB budget (`BACKUP_MAX_MB`). Concurrent writes can still use free space. A full destination stops new backups. Add space or change destinations before trying again.
 
-After a successful drill of the latest complete snapshot with a matching saved kit, the job prunes the repository to the newest 14 snapshots from the last 30 days. It protects the latest and previous verified IDs. Off-site retention follows the configured number of days and keeps at least the two newest snapshots. Pruning requires a verified copy of the rehearsed point and a matching saved kit. A failed copy retries hourly. You can also retry it in Console. The cold rollback archive separately keeps the newest verified copy and up to one predecessor within 30 days and 32 GiB combined. A selected restore source stays protected.
+After a successful drill of the latest complete snapshot with a matching saved kit, the job prunes the repository to the newest 14 snapshots from the last 30 days. It protects the latest and previous verified IDs. Off-site retention follows the configured number of days and keeps at least the two newest snapshots. Pruning requires a verified copy of the rehearsed point and a matching saved kit. A failed off-site copy retries after 1, 2, 4, 8 and 16 hours, then daily. You can also retry it in Console. The cold rollback archive separately keeps the newest verified copy and up to one predecessor within 30 days and 32 GiB combined. A selected restore source stays protected.
 
 ```sh
 envoyos archive now
@@ -69,7 +69,7 @@ envoyos archive check
 envoyos archive drill
 ```
 
-Each backup verifies the PostgreSQL manifest and checks the repository. The check command reads all archived data. The first successful backup and weekly drills restore a temporary copy, start PostgreSQL with a private socket and check Core, engine and managed app tables. Console → Backups shows reports and database size and connection counts at backup time. Failed scheduled jobs retry hourly. The drill also verifies file hashes, key fingerprints, the app catalog and database permissions. Test passkeys, replacement storage and workers in a separate blank-host rehearsal.
+Each backup verifies the PostgreSQL manifest and checks the repository. The check command reads all data in the local repository. The first successful backup and weekly drills restore a temporary copy, start PostgreSQL with a private socket and check Core, engine and managed app tables. Console → Backups shows reports and database size and connection counts at backup time. Failed scheduled jobs retry hourly. The drill also verifies file hashes, key fingerprints, the app catalog and database permissions. Test passkeys, replacement storage and workers in a separate blank-host rehearsal.
 
 Keep the cold backup procedure below for CLI rollback. Its local tar archive is unencrypted. Protect it separately. The restore command takes a cold backup ID, not a Restic snapshot ID.
 

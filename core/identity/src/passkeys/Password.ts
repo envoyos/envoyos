@@ -6,6 +6,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
+import { outside } from "@envoyos/database/Isolation"
 import { PasswordRequest } from "@envoyos/protocol/Identity"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { eq } from "drizzle-orm"
@@ -47,7 +48,7 @@ const derive = (message: string, nonce: string) =>
       Effect.timeoutOrElse({ duration: "2 seconds", orElse: () => Effect.fail(new PasswordBusy()) }),
       Effect.andThen(argon2Key(message, nonce).pipe(Effect.uninterruptible))
     )
-  )
+  ).pipe(outside("password.derive"))
 
 const fields = {
   id: owner.id,

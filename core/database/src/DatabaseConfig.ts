@@ -101,6 +101,10 @@ export const databaseConfig = Effect.gen(function*() {
     idleTimeout,
     connectTimeout: acquireTimeout,
     applicationName: "runtime",
-    startupParameters: { statement_timeout: String(Duration.toMillis(statementTimeout)) }
+    // A transaction stuck behind a hung call loses its locks instead of holding them until the process exits.
+    startupParameters: {
+      statement_timeout: String(Duration.toMillis(statementTimeout)),
+      idle_in_transaction_session_timeout: "30s"
+    }
   }
 })

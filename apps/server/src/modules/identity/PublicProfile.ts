@@ -5,6 +5,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { outside } from "@envoyos/database/Isolation"
 import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { Invalid } from "@envoyos/sdk/Errors"
@@ -38,7 +39,7 @@ export const decodePortrait = Effect.fnUntraced(function*(image: unknown) {
   ).pipe(Effect.mapError(() => new Invalid({ field: "avatar" })))
 
   return png.toString("base64")
-})
+}, outside("portrait.decode"))
 
 /**
  * Saves a portrait from `decodePortrait` in the enrollment transaction.

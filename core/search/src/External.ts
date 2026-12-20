@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { outside } from "@envoyos/database/Isolation"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm"
 import { Clock, Config, Effect, Redacted, Schema } from "effect"
@@ -35,7 +36,8 @@ const settings = Effect.gen(function*() {
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-      Effect.provideService(HttpClient.TracerDisabledWhen, () => true)
+      Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+      outside("search.request")
     )
   return { base, meili, url, execute }
 })

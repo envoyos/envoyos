@@ -6,6 +6,7 @@
 import { active, type Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { outside } from "@envoyos/database/Isolation"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Call } from "@envoyos/identity/Contract"
 import { Conflict, Forbidden, Invalid, Malformed, Missing } from "@envoyos/sdk/Errors"
@@ -112,7 +113,8 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.timeout("2 seconds"),
   Effect.tapCause((cause) => Effect.logWarning("Shared document resolution fell back", cause)),
-  Effect.orElseSucceed(() => undefined)
+  Effect.orElseSucceed(() => undefined),
+  outside("document.resolve")
 )
 
 /**

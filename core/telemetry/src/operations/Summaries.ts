@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { outside } from "@envoyos/database/Isolation"
 import { reject } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Config, Effect, Option, Schema } from "effect"
@@ -194,4 +195,4 @@ export const read = Effect.fn("Telemetry.summary")(function*(
   const freshness = collectedAt !== null && collectedAt <= to + 30000 && collectedAt >= to - 90000 ? "current" : "stale"
 
   return { panel, scope, to, dashboard, ...result.success, freshness } satisfies typeof Telemetry.panelSummary.Type
-})
+}, outside("telemetry.summary"))

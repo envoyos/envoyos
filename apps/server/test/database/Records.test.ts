@@ -5,6 +5,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { databaseReason } from "@envoyos/database/DatabaseError"
+import { TransactionHeld } from "@envoyos/database/Isolation"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { pruneIdempotency } from "@envoyos/database/Retention"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
@@ -14,11 +15,12 @@ import { routes, subscribers } from "@envoyos/events/Schema"
 import { devices } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { DeviceId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
 import { history, runs } from "@envoyos/workflows/Schema"
 import { cosineDistance, eq } from "drizzle-orm"
 import { getTableConfig } from "drizzle-orm/pg-core"
-import { Clock, Effect, Layer, Tracer } from "effect"
+import { Cause, Clock, Effect, Exit, Layer, Tracer } from "effect"
 import { HttpBody, HttpServerRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -462,4 +464,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
       assert.deepStrictEqual(rows, [{ id: nearest }])
     }).pipe(Effect.provide(runtime))
   }))
+
+  it.effect("rejects storage I/O inside a transaction", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const storage = yield* StorageProvider
+        const put = storage.put(storage.primary, "guard/object", new Uint8Array([1]))
+
+        const inside = yield* Effect.exit(db.transaction(() => put))
+        const defect = Exit.isFailure(inside) ? Cause.squash(inside.cause) : undefined
+        assert.instanceOf(defect, TransactionHeld)
+        assert.strictEqual(defect.operation, "storage.put")
+
+        const outside = yield* Effect.exit(put)
+        assert.isTrue(Exit.isFailure(outside) && !Cause.hasDies(outside.cause))
+      }).pipe(Effect.provide(Layer.fresh(runtime)))
+    }))
 })

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns"
+import { outside } from "@envoyos/database/Isolation"
 import type { destination } from "@envoyos/protocol/Notifications"
 import { sendMessage } from "@envoyos/telegram/Delivery"
 import { type Cause, Config, Effect, Redacted } from "effect"
@@ -161,5 +162,6 @@ export const deliver = Effect.fn("Notifications.deliver")(
     if (status >= 200 && status < 300) return { outcome: "accepted", status } satisfies Result
 
     return { outcome: "rejected", status } satisfies Result
-  }
+  },
+  outside("notifications.deliver")
 )

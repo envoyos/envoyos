@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { outside } from "@envoyos/database/Isolation"
 import { type discovery, type OAuthClientMetadata, oauthEndpoint as endpoint } from "@envoyos/protocol/OpenApiOAuth"
 import { Effect, Schema } from "effect"
 import { request as http } from "node:http"
@@ -92,7 +93,8 @@ export const request = Effect.fnUntraced(
     )
   },
   Effect.timeout("10 seconds"),
-  Effect.mapError((e) => e._tag === "IntegrationError" ? e : reject("Unavailable"))
+  Effect.mapError((e) => e._tag === "IntegrationError" ? e : reject("Unavailable")),
+  outside("oauth.client")
 )
 
 const strings = (value: unknown) => Array.isArray(value) ? value.filter((s): s is string => typeof s === "string") : []

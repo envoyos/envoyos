@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { generate } from "@envoyos/ai/Gateway"
+import { outside } from "@envoyos/database/Isolation"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { processingLimit } from "@envoyos/storage/Contract"
 import { Config, Effect, Redacted, Schema } from "effect"
@@ -63,7 +64,8 @@ export const scan = Effect.fn("Processing.scan")(
     if (!verdict.clean) return yield* new ProcessingError({ reason: "Infected" })
   },
   Effect.timeout("60 seconds"),
-  Effect.mapError(unavailable)
+  Effect.mapError(unavailable),
+  outside("processing.scan")
 )
 
 const render = Effect.fnUntraced(function*(operation: "thumbnail" | "pdf", bytes: Uint8Array) {
@@ -127,7 +129,8 @@ export const preview = Effect.fn("Processing.preview")(
     })
   },
   Effect.timeout("30 seconds"),
-  Effect.mapError(unavailable)
+  Effect.mapError(unavailable),
+  outside("processing.preview")
 )
 
 const annotation = Schema.fromJsonString(Schema.Struct({
@@ -195,5 +198,6 @@ export const recognize = Effect.fn("Processing.recognize")(
     return first.fullTextAnnotation?.text ?? ""
   },
   Effect.timeout("90 seconds"),
-  Effect.mapError(unavailable)
+  Effect.mapError(unavailable),
+  outside("processing.recognize")
 )

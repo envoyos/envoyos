@@ -14,6 +14,7 @@ import {
   UploadPartCommand
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
+import { outside } from "@envoyos/database/Isolation"
 import { Config, Context, Effect, Exit, Layer, Option, Stream } from "effect"
 import { createHash } from "node:crypto"
 import { Readable } from "node:stream"
@@ -83,7 +84,7 @@ const make = Effect.gen(function*() {
     })
 
     yield* send((abortSignal) => s3.send(command, { abortSignal }))
-  })
+  }, outside("storage.put"))
 
   const head = Effect.fn("Storage.head")(function*(id: string, key: string) {
     if (local && id === "local") return yield* local.head(key)
@@ -95,7 +96,7 @@ const make = Effect.gen(function*() {
 
     if (result.ContentLength === undefined) return yield* invalid
     return { size: result.ContentLength }
-  })
+  }, outside("storage.head"))
 
   const body = Effect.fn("Storage.body")(function*(id: string, key: string, range?: Range) {
     const { s3, bucket, prefix } = yield* resolve(id, key)
@@ -134,7 +135,7 @@ const make = Effect.gen(function*() {
 
     if (range && (range.start < 0 || range.end < range.start || range.end >= size)) return yield* invalid
     return stream(id, key, range)
-  })
+  }, outside("storage.read"))
 
   const verify = Effect.fn("Storage.verify")(
     function*(id: string, key: string, upload?: { bytes: number; sha256: string }) {
@@ -162,7 +163,8 @@ const make = Effect.gen(function*() {
       )
 
       return { ...digest, scan: verdict, body }
-    }
+    },
+    outside("storage.verify")
   )
 
   const copy = Effect.fn("Storage.copy")(
@@ -225,7 +227,8 @@ const make = Effect.gen(function*() {
             Effect.catch((error) => Effect.logWarning("Storage copy abort failed", error.reason))
           )
       )
-    }
+    },
+    outside("storage.copy")
   )
 
   const remove = Effect.fn("Storage.remove")(function*(id: string, key: string) {
@@ -234,7 +237,7 @@ const make = Effect.gen(function*() {
     const command = new DeleteObjectCommand({ Bucket: bucket, Key: prefix + key })
 
     yield* send((abortSignal) => s3.send(command, { abortSignal })).pipe(Effect.catch(removed))
-  })
+  }, outside("storage.remove"))
 
   const list = Effect.fn("Storage.list")(function*(id: string, path: string, cursor?: string) {
     if (local && id === "local") return yield* local.list(path)
@@ -260,7 +263,7 @@ const make = Effect.gen(function*() {
     if (!result.NextContinuationToken || result.NextContinuationToken === cursor) return yield* invalid
 
     return { items, next: result.NextContinuationToken }
-  })
+  }, outside("storage.list"))
 
   const signWrite = Effect.fn("Storage.signWrite")(function*(id: string, key: string, size: number) {
     if (local && id === "local") return yield* local.sign(key, size)
@@ -311,21 +314,29 @@ const make = Effect.gen(function*() {
     signWrite,
     signRead,
     initiate: (id: string, key: string, type?: string) =>
-      local && id === "local" ? local.initiate(key) : uploads.initiate(id, key, type),
+      (local && id === "local" ? local.initiate(key) : uploads.initiate(id, key, type)).pipe(
+        outside("storage.initiate")
+      ),
     signPart: (id: string, key: string, uploadId: string, number: number, size: number) =>
       local && id === "local"
         ? local.signPart(key, uploadId, number, size) :
         uploads.signPart(id, key, uploadId, number, size),
     parts: (id: string, key: string, uploadId: string) =>
-      local && id === "local" ? local.parts(key, uploadId) : uploads.parts(id, key, uploadId),
+      (local && id === "local" ? local.parts(key, uploadId) : uploads.parts(id, key, uploadId)).pipe(
+        outside("storage.parts")
+      ),
     complete: (id: string, key: string, uploadId: string, receipts: ReadonlyArray<{ number: number; etag: string }>) =>
-      local && id === "local"
+      (local && id === "local"
         ? local.complete(key, uploadId, receipts) :
-        uploads.complete(id, key, uploadId, receipts),
+        uploads.complete(id, key, uploadId, receipts)).pipe(outside("storage.complete")),
     abort: (id: string, key: string, uploadId: string) =>
-      local && id === "local" ? local.abort(uploadId) : uploads.abort(id, key, uploadId),
+      (local && id === "local" ? local.abort(uploadId) : uploads.abort(id, key, uploadId)).pipe(
+        outside("storage.abort")
+      ),
     pending: (id: string, prefix: string, cursor?: string) =>
-      local && id === "local" ? local.pending(prefix) : uploads.pending(id, prefix, cursor)
+      local && id === "local"
+        ? outside("storage.pending")(local.pending(prefix)) :
+        outside("storage.pending")(uploads.pending(id, prefix, cursor))
   }
 })
 

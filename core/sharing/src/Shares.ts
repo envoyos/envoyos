@@ -6,6 +6,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
+import { outside } from "@envoyos/database/Isolation"
 import { guestActive } from "@envoyos/identity/access/index"
 import { audit, type Call } from "@envoyos/identity/Contract"
 import {
@@ -85,7 +86,7 @@ const hashPassword = (message: string, nonce: string) =>
     argon2("argon2id", { message, nonce, tagLength: 32, memory: 19456, passes: 2, parallelism: 1 }, (error, key) => {
       resume(error ? Effect.die(error) : Effect.succeed(key))
     })
-  })
+  }).pipe(outside("share.derive"))
 
 /** Only a verified backend can supply an installation binding. @internal */
 export const createShare = Effect.fnUntraced(

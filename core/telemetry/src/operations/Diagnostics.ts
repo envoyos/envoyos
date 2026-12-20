@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { outside } from "@envoyos/database/Isolation"
 import { reject } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Config, Effect, Option, Schema } from "effect"
@@ -210,4 +211,4 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
     to,
     rows: rows.filter((row) => row.at >= from && row.at <= to)
   } satisfies typeof Telemetry.records.Type
-})
+}, outside("telemetry.diagnostics"))

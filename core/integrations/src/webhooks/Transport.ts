@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { outside } from "@envoyos/database/Isolation"
 import { Config, Effect } from "effect"
 import { request } from "node:https"
 import { isIP } from "node:net"
@@ -112,4 +113,4 @@ export const send = Effect.fn("Webhooks.send")(function*({ url, body, headers }:
     Effect.timeout("8 seconds"),
     Effect.orElseSucceed(() => ({ failure: connected ? "Uncertain" : "Connect" } as const))
   )
-})
+}, outside("webhooks.send"))

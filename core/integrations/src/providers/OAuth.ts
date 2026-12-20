@@ -7,6 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
+import { outside } from "@envoyos/database/Isolation"
 import { type authorize, consentOrigins, oauthProvider } from "@envoyos/protocol/Integrations"
 import { and, eq, gt, lt } from "drizzle-orm"
 import { ByteSize, Clock, Config, Effect, Option, Redacted, Schema } from "effect"
@@ -132,7 +133,8 @@ const post = Effect.fnUntraced(
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
   Effect.provide(FetchHttpClient.layer),
   Effect.timeout("10 seconds"),
-  Effect.mapError((error) => error._tag === "IntegrationError" ? error : reject("Unavailable"))
+  Effect.mapError((error) => error._tag === "IntegrationError" ? error : reject("Unavailable")),
+  (effect, _provider, path) => outside("oauth." + path)(effect)
 )
 
 const clientFields = Effect.fnUntraced(function*(provider: Provider) {

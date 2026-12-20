@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { outside } from "@envoyos/database/Isolation"
 import * as AI from "@envoyos/protocol/AI"
 import { Config, Effect, Redacted, Ref, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
@@ -154,7 +155,8 @@ export const dispatch = Effect.fnUntraced(
   Effect.provideService(HttpClient.TracerPropagationEnabled, false),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
   Effect.provide(FetchHttpClient.layer),
-  Effect.mapError((error) => error instanceof AIError ? error : reject(unsent(error) ? "Unavailable" : "Unknown"))
+  Effect.mapError((error) => error instanceof AIError ? error : reject(unsent(error) ? "Unavailable" : "Unknown")),
+  outside("ai.dispatch")
 )
 
 /**
@@ -212,5 +214,6 @@ export const discover = Effect.fn("AI.discover")(
   Effect.provideService(HttpClient.TracerPropagationEnabled, false),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
   Effect.provide(FetchHttpClient.layer),
-  Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable"))
+  Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable")),
+  outside("ai.discover")
 )

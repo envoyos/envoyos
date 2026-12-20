@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
+import { outside } from "@envoyos/database/Isolation"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Reauthorize, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
@@ -208,6 +209,9 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     const key = material.get(current)
 
     if (!key) return yield* new VaultError()
+
+    // Small secrets seal in microseconds. A large snapshot is CPU work that must not hold a transaction open.
+    if (Redacted.value(value).length > 65536) yield* outside("credentials.seal")(Effect.void)
 
     return yield* Effect.try({
       try: () => {

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import { outside } from "@envoyos/database/Isolation"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Cause, Effect, Option, Predicate } from "effect"
 import { AiError } from "effect/ai"
@@ -70,6 +71,9 @@ export const authorize = Effect.fnUntraced(function*(
     structured: boolean
   }
 ) {
+  // The SDK adapters call the provider as soon as this returns.
+  yield* outside("ai.model")(Effect.void)
+
   // The ledger reserves the entire context. Encoded image bytes are not text tokens.
   let vision = false
   const prompt = JSON.stringify(request.messages, (_, value: unknown) => {

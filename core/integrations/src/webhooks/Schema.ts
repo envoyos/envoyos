@@ -6,6 +6,7 @@
  */
 import { durationMillis, epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
+import { sql } from "drizzle-orm"
 import { boolean, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import { providers } from "../providers/Contract.ts"
@@ -80,18 +81,28 @@ export const receipts = webhooks.table(
     uniqueIndex("hook_receipt").on(t.provider, t.connection, t.delivery),
     index("hook_received").on(t.endpoint, t.received),
     index("receipts_connection").on(t.connection),
+    index("receipts_received").on(t.received),
     oneOf("receipts_provider", t.provider, providers)
   ]
 )
 
 /**
- * Every state of an outgoing delivery. `accepted`, `failed` and `unknown` are final until the owner retries or confirms.
+ * Outgoing delivery states that stay until the owner retries or confirms. Retention prunes these deliveries.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export const deliveryStates = ["pending", "sending", "accepted", "retry", "failed", "unknown"] as const
+export const finishedDeliveryStates = ["accepted", "failed", "unknown"] as const
+
+/**
+ * Every state of an outgoing delivery.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const deliveryStates = ["pending", "sending", "retry", ...finishedDeliveryStates] as const
 
 /**
  * How one outgoing attempt ended. An attempt starts as `sending`.
@@ -127,6 +138,9 @@ export const deliveries = webhooks.table(
     uniqueIndex("hook_delivery").on(t.endpoint, t.event),
     index("hook_due").on(t.state, t.due),
     index("hook_history").on(t.endpoint, t.created),
+    index("deliveries_finished").on(t.created).where(
+      sql`${t.state} IN (${sql.raw(finishedDeliveryStates.map((state) => `'${state}'`).join(", "))})`
+    ),
     oneOf("deliveries_state", t.state, deliveryStates)
   ]
 )

@@ -94,15 +94,21 @@ export const sessions = mcp.table("sessions", {
  * @category models
  * @since 0.0.1
  */
-export const invocations = mcp.table("invocations", {
-  id: generatedId(),
-  client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),
-  operation: text().notNull(),
-  binding: uuid().references(() => bindings.id, { onDelete: "set null" }).$type<BindingId>(),
-  state: text().notNull(),
-  trace: text().notNull(),
-  started: epochMillis().notNull()
-}, (table) => [index("mcp_activity_client").on(table.client, table.started)])
+export const invocations = mcp.table(
+  "invocations",
+  {
+    id: generatedId(),
+    client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),
+    operation: text().notNull(),
+    binding: uuid().references(() => bindings.id, { onDelete: "set null" }).$type<BindingId>(),
+    state: text().notNull(),
+    trace: text().notNull(),
+    started: epochMillis().notNull()
+  },
+  (
+    table
+  ) => [index("mcp_activity_client").on(table.client, table.started), index("invocations_started").on(table.started)]
+)
 
 /** @internal */
 export const requests = mcp.table("requests", {

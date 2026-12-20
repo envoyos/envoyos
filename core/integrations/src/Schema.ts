@@ -10,6 +10,7 @@ import { vault } from "@envoyos/identity/Schema"
 import { type bindingPolicy, type environment, toolPackage } from "@envoyos/protocol/Integrations"
 import type { Route } from "@envoyos/protocol/OpenApi"
 import type { BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
+import { sql } from "drizzle-orm"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import { providers } from "./providers/Contract.ts"
@@ -205,17 +206,23 @@ export const grants = integrations.table("grants", {
 }, (t) => [primaryKey({ columns: [t.binding, t.operation, t.principal] })])
 
 /**
- * Every state of an execution receipt. `pending`, `approved` and `running` are unfinished. `unknown` waits for the
- * owner to reconcile a write whose outcome is uncertain.
+ * Execution states that can still change without the owner. Retention keeps these receipts.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const unfinishedExecutionStates = ["pending", "approved", "running"] as const
+
+/**
+ * Every state of an execution receipt. `unknown` waits for the owner to reconcile a write whose outcome is uncertain.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export const executionStates = [
-  "pending",
-  "approved",
-  "running",
+  ...unfinishedExecutionStates,
   "completed",
   "rejected",
   "expired",
@@ -268,6 +275,9 @@ export const executions = integrations.table(
     index("execution_budget").on(t.connection, t.updated),
     index("execution_history").on(t.owner, t.started),
     index("executions_binding").on(t.binding),
+    index("executions_finished").on(t.updated).where(
+      sql`${t.state} NOT IN (${sql.raw(unfinishedExecutionStates.map((state) => `'${state}'`).join(", "))})`
+    ),
     oneOf("executions_state", t.state, executionStates),
     oneOf("executions_source", t.source, executionSources)
   ]

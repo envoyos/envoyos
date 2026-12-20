@@ -83,7 +83,11 @@ export const occurrences = notifications.table("occurrences", {
   item: uuid().notNull().references(() => inbox.id),
   at: epochMillis().notNull(),
   content: jsonb().$type<Notification>().notNull()
-}, (t) => [uniqueIndex("notification_once").on(t.owner, t.app, t.dedupe), index("inbox_history").on(t.item, t.at)])
+}, (t) => [
+  uniqueIndex("notification_once").on(t.owner, t.app, t.dedupe),
+  index("inbox_history").on(t.item, t.at),
+  index("occurrences_at").on(t.at)
+])
 
 /**
  * Verified destinations refer to a vault record for addresses and push credentials.

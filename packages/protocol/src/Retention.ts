@@ -33,7 +33,22 @@ export const RetentionCategory = Schema.Literals(retentionCategories)
  */
 export type RetentionCategory = typeof RetentionCategory.Type
 
-const days = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
+/**
+ * The fewest and most days each category may keep, inclusive. `audit` can also be `null`, which keeps it forever.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const retentionLimits = {
+  activity: { minimum: 7, maximum: 365 },
+  runs: { minimum: 7, maximum: 730 },
+  usage: { minimum: 62, maximum: 3650 },
+  incidents: { minimum: 30, maximum: 3650 },
+  audit: { minimum: 365, maximum: 3650 }
+} as const satisfies Record<RetentionCategory, { readonly minimum: number; readonly maximum: number }>
+
+const days = (category: RetentionCategory) => Schema.Int.check(Schema.isBetween(retentionLimits[category]))
 
 /**
  * Days to keep each category. `usage` keeps at least 62 days so a monthly budget window always has its full history.
@@ -44,11 +59,11 @@ const days = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBet
  * @since 0.0.1
  */
 export const RetentionPolicy = Schema.Struct({
-  activity: days(7, 365),
-  runs: days(7, 730),
-  usage: days(62, 3650),
-  incidents: days(30, 3650),
-  audit: Schema.NullOr(days(365, 3650))
+  activity: days("activity"),
+  runs: days("runs"),
+  usage: days("usage"),
+  incidents: days("incidents"),
+  audit: Schema.NullOr(days("audit"))
 })
 
 /**

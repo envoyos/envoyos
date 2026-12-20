@@ -126,7 +126,7 @@ export const runs = workflowSchema.table("runs", {
   binding: uuid().$type<BindingId>().references(() => bindings.id, { onDelete: "set null" }),
   // The application credential setting lets a report's `bindingId` name a vault credential in place of a slot binding.
   credential: uuid().$type<BindingId>().references(() => vault.id, { onDelete: "set null" }),
-  bindingRevision: bigint({ mode: "number" }),
+  bindingRevision: bigint("binding_revision", { mode: "number" }),
   // No foreign key: a report names an app-owned resource and an image job names a storage object.
   target: uuid(),
   key: text().notNull(),
@@ -295,10 +295,10 @@ export const toolFlows = workflowSchema.table("tool_flows", {
   credential: uuid().notNull().references(() => vault.id),
   steps: jsonb().$type<ReadonlyArray<{ app: string; operation: string; account: string; target: string }>>().notNull(),
   trigger: jsonb().$type<typeof saveFlow.Type.trigger>().notNull(),
-  onFailure: text({ enum: saveFlow.fields.onFailure.literals }).notNull(),
+  onFailure: text("on_failure", { enum: saveFlow.fields.onFailure.literals }).notNull(),
   enabled: boolean().notNull(),
   since: epochMillis().notNull(),
-  nextAt: epochMillis()
+  nextAt: epochMillis("next_at")
 }, (r) => [
   index("tool_flows_credential").on(r.credential),
   oneOf("tool_flows_on_failure", r.onFailure, saveFlow.fields.onFailure.literals)

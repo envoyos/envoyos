@@ -142,7 +142,7 @@ export const uploads = storage.table("uploads", {
   key: text().notNull(),
   providerId: text("provider_id"),
   candidateKey: text("candidate_key"),
-  partSize: integer("part_size").notNull(),
+  partSize: byteCount("part_size").notNull(),
   createdAt: epochMillis("created_at").notNull(),
   expiresAt: epochMillis("expires_at").notNull(),
   state: text({ enum: uploadStates }).notNull(),

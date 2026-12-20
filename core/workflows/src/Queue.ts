@@ -5,7 +5,8 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import { and, eq, gt, inArray, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm"
+import * as Scheduler from "@envoyos/database/Scheduler"
+import { and, eq, gt, inArray, isNull, lt, lte, min, ne, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Metric } from "effect"
 
 import { appCapacity, dispatchOrder } from "./DispatchPolicy.ts"
@@ -87,7 +88,18 @@ export const deliver = Effect.fn("Queue.deliver")(function*(apps: ReadonlyArray<
     )
   }), { concurrency: 4, discard: true })
 
-  return batch.length > 0
+  if (batch.length) return Scheduler.Outcome.Worked()
+
+  // A due run left over waits for capacity, and the scheduler rechecks it shortly.
+  const now = yield* Clock.currentTimeMillis
+  const [ready] = yield* db.select({ due: min(runs.due) }).from(runs).where(and(
+    isNull(runs.installationRevision),
+    inArray(runs.app, ["system", ...apps]),
+    sql`${runs.status} in ('queued', 'retrying')`,
+    gt(runs.deadline, now)
+  ))
+
+  return Scheduler.idleUntil(ready.due)
 })
 
 /**
@@ -100,7 +112,7 @@ export const deliver = Effect.fn("Queue.deliver")(function*(apps: ReadonlyArray<
 export const sweep = Effect.fn("Queue.sweep")(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
-  yield* db.transaction((tx) => Effect.gen(function*() {
+  const full = yield* db.transaction((tx) => Effect.gen(function*() {
     const rows = yield* tx.select({ row: runs }).from(runs).leftJoin(
       approvals,
       and(eq(approvals.run, runs.id), eq(approvals.generation, runs.generation))
@@ -126,5 +138,26 @@ export const sweep = Effect.fn("Queue.sweep")(function*() {
         })
       } else yield* transition(tx, row, "scheduler", "expired", { status: "timed_out" })
     }
+
+    return rows.length === 100
   }))
+  if (full) return Scheduler.Outcome.Worked()
+
+  // The same candidates without the time bound: the earliest deadline, unclaimed reservation or approval expiry.
+  const [waiting] = yield* db.select({
+    deadline: min(runs.deadline),
+    unclaimed: sql<number | null>`min(${runs.updated}) filter (where ${runs.status} = 'dispatching')`.mapWith(Number),
+    approval: sql<number | null>`min(${approvals.expires}) filter (where ${runs.status} = 'waiting_approval')`
+      .mapWith(Number)
+  }).from(runs).leftJoin(approvals, and(eq(approvals.run, runs.id), eq(approvals.generation, runs.generation)))
+    .where(and(
+      ne(runs.job, "image.checksum"),
+      sql`${runs.status} in ('queued', 'dispatching', 'waiting_capacity', 'waiting_signal', 'waiting_approval', 'retrying')`
+    ))
+
+  return Scheduler.idleUntil(
+    waiting.deadline,
+    waiting.unclaimed === null ? null : waiting.unclaimed + 60000,
+    waiting.approval
+  )
 })

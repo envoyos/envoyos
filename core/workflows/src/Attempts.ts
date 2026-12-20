@@ -5,8 +5,9 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import type { RunId } from "@envoyos/sdk/Identifiers"
-import { and, eq, isNull, lte } from "drizzle-orm"
+import { and, eq, isNull, lte, min, ne } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Result } from "effect"
 
 import { released, request } from "./Approvals.ts"
@@ -205,6 +206,16 @@ export const recover = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) 
       yield* finish(row.id, row.generation, { kind: "failure", reason: "LeaseExpired", temporary: true }, apps, true)
     }
   }
+  if (expired.length === 100) return Scheduler.Outcome.Worked()
+
+  // Machine checksums expire through their own pass, so their leases never make this one due.
+  const [open] = yield* db.select({ lease: min(attempts.lease) }).from(attempts).innerJoin(
+    runs,
+    eq(attempts.run, runs.id)
+  )
+    .where(and(isNull(runs.installationRevision), isNull(attempts.finished), ne(runs.job, "image.checksum")))
+
+  return Scheduler.idleUntil(open.lease)
 })
 
 /**

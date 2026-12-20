@@ -138,16 +138,29 @@ const domains = new Set([
 ])
 
 const background = new Set([
+  "Workflows.expire",
+  "Workflows.recoverInstalled",
+  "Workflows.recover",
+  "Workflows.sweep",
+  "Workflows.schedules",
+  "Workflows.deliver",
+  "Agents.expire",
+  "Agents.dispatch",
+  "Agents.join",
+  "Agents.claim",
+  "Events.search",
+  "Events.searchRebuild",
+  "Events.live",
+  "Events.webhooks",
+  "Events.inbox",
   "Automations.tick",
   "ToolFlows.tick",
+  "Storage.move",
+  "Search.publish",
   "Schedules.tick",
   "Workers.recover",
-  "Workflows.tick",
-  "Telemetry.pool",
   "Notifications.poll",
-  "Events.dispatch",
   "Events.reserve",
-  "Agents.tick",
   "Integrations.sync",
   "Integrations.health",
   "Integrations.recover",
@@ -156,7 +169,9 @@ const background = new Set([
   "Retention.run",
   "Memory.expire",
   "Events.observeApplications",
-  "Telemetry.collect"
+  "Telemetry.collect",
+  "Recovery.health",
+  "Recovery.reports"
 ])
 
 const visible = (name: string) =>

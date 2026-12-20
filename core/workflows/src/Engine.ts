@@ -5,11 +5,9 @@
  * @since 0.0.1
  */
 import type { Database } from "@envoyos/database/Database"
-import { type Polling, repeatPoll } from "@envoyos/database/Polling"
 import { RunId } from "@envoyos/sdk/Identifiers"
 import { Effect, Layer, Schema } from "effect"
-import { Singleton } from "effect/cluster"
-import { Workflow, type WorkflowEngine } from "effect/workflow"
+import { Workflow } from "effect/workflow"
 
 import { cluster, runnerAddress } from "./engine/Cluster.ts"
 
@@ -30,34 +28,16 @@ const attempt = Workflow.make("workspace.attempt.v1", {
 export const dispatch = (run: RunId, generation: number) => attempt.execute({ run, generation }, { discard: true })
 
 /**
- * Scheduler and worker operations supplied by the application runtime. `tick` succeeds with whether it found work.
- * The engine logs a failure of either and retries on the next pass or attempt, so the error types stay visible to
- * the runtime that supplies them.
+ * The worker operation supplied by the application runtime. The engine logs a failed attempt and fails it with
+ * `ExecutionFailed`, so the error type stays visible to the runtime that supplies it.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export interface Operations<TickError, ExecuteError> {
-  readonly tick: Effect.Effect<boolean, TickError, Database | WorkflowEngine.WorkflowEngine>
-  readonly execute: (run: RunId, generation: number, runner: string) => Effect.Effect<void, ExecuteError, Database>
-}
+export type Execute<E> = (run: RunId, generation: number, runner: string) => Effect.Effect<void, E, Database>
 
-const scheduler = <E>(tick: Operations<E, unknown>["tick"], interval: number, polling?: Polling) =>
-  Singleton.make(
-    "workspace.scheduler",
-    repeatPoll(
-      tick.pipe(
-        Effect.withSpan("Workflows.tick"),
-        Effect.catchCause((cause) => Effect.logError("Scheduler pass failed. Retrying on the next pass.", cause))
-      ),
-      interval,
-      polling
-    ),
-    { shardGroup: "scheduler" }
-  )
-
-const worker = <E>(execute: Operations<unknown, E>["execute"], runner: string) =>
+const worker = <E>(execute: Execute<E>, runner: string) =>
   attempt.toLayer(({ run, generation }) =>
     execute(run, generation, runner).pipe(
       Effect.asVoid,
@@ -72,29 +52,25 @@ const worker = <E>(execute: Operations<unknown, E>["execute"], runner: string) =
   )
 
 /**
- * Registers the scheduler singleton and execution shards for the selected process role.
+ * Joins the workflow cluster for the selected process role and registers execution shards on worker runners. The
+ * scheduler role brings its singletons through `extensions`, which receive the cluster's `Sharding`.
  *
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
-export const engine = <TickError, ExecuteError, E = never, R = never>(
+export const engine = <ExecuteError, E = never, R = never>(
   role: "scheduler" | "worker" | "all",
-  operations: Operations<TickError, ExecuteError>,
+  execute: Execute<ExecuteError>,
   extensions: Layer.Layer<never, E, R> = Layer.empty,
-  { schedulerPollMs, workerPollMs } = { schedulerPollMs: 1000, workerPollMs: 1000 },
-  polling?: Polling
+  workerPollMs = 1000
 ) =>
   Layer.unwrap(Effect.gen(function*() {
     const address = yield* runnerAddress
     const runner = address.host + ":" + address.port
     const groups = role === "all" ? ["default", "scheduler"] : [role === "worker" ? "default" : "scheduler"]
 
-    return Layer.mergeAll(
-      extensions,
-      role === "worker" ? Layer.empty : scheduler(operations.tick, schedulerPollMs, polling),
-      role === "scheduler" ? Layer.empty : worker(operations.execute, runner)
-    ).pipe(
+    return Layer.merge(extensions, role === "scheduler" ? Layer.empty : worker(execute, runner)).pipe(
       Layer.provideMerge(cluster(address, groups, workerPollMs)),
       Layer.tap(() => Effect.logInfo("Runner registered").pipe(Effect.annotateLogs({ runner, groups, role })))
     )

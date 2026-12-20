@@ -1,16 +1,14 @@
 /**
- * Sends committed hints and refreshes the current authorized search projection.
+ * Event consumers: committed hints and the current authorized search projection. Each runs as its own scheduler task.
  *
  * @stability unstable
  * @since 0.0.1
  */
-import { type Polling, repeatPoll } from "@envoyos/database/Polling"
-import { type Consumer, dispatch, record } from "@envoyos/events/Dispatch"
+import { type Consumer, record } from "@envoyos/events/Dispatch"
 import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { advance, lockIndex, write } from "@envoyos/search/Indexing"
 import { documents } from "@envoyos/search/Schema"
-import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import type { LiveUpdates } from "../live/LiveUpdates.ts"
@@ -64,24 +62,4 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
     ],
     ["inbox", (claim) => record(claim, (tx) => Inbox.enqueue(tx, claim.event)).pipe(Effect.as("completed" as const))]
   ])
-}
-
-/**
- * Runs alongside the scheduler without holding the scheduler loop open during subscriber work.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const pump = (apps: ReadonlyArray<string>, live: Pick<LiveUpdates["Service"], "publish">, polling?: Polling) => {
-  const registered = consumers(apps, live)
-  return repeatPoll(
-    dispatch(registered).pipe(
-      Effect.catchCause((cause) =>
-        reportCause(cause).pipe(Effect.andThen(Effect.logError("Event dispatch failed", cause)))
-      )
-    ),
-    500,
-    polling
-  )
 }

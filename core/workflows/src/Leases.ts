@@ -7,13 +7,14 @@ import { requireCredential } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { executions, rules } from "@envoyos/events/Schema"
 import type { Call } from "@envoyos/identity/Contract"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease } from "@envoyos/sdk/Jobs"
-import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
+import { and, eq, gt, inArray, isNotNull, isNull, lte, min, ne, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Schema } from "effect"
 
 import { released } from "./Approvals.ts"
@@ -365,7 +366,7 @@ export const recoverInstalled = Effect.fn("Workers.recover")(function*() {
   const now = yield* Clock.currentTimeMillis
   const db = yield* Database
 
-  yield* db.transaction((tx) => Effect.gen(function*() {
+  const full = yield* db.transaction((tx) => Effect.gen(function*() {
     const rows = yield* tx.select({
       row: runs,
       revision: installations.revision,
@@ -401,5 +402,21 @@ export const recoverInstalled = Effect.fn("Workers.recover")(function*() {
         revoked ? 0 : job?.attempts ?? 0
       )
     }
+
+    return rows.length === 100
   }))
+  if (full) return Scheduler.Outcome.Worked()
+
+  // Installation changes and cancellations wake the scheduler. Only leases and deadlines need a due time.
+  const [open] = yield* db.select({ lease: min(attempts.lease), deadline: min(runs.deadline) }).from(runs)
+    .leftJoin(
+      attempts,
+      and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation), isNull(attempts.finished))
+    )
+    .where(and(
+      isNotNull(runs.installationRevision),
+      sql`${runs.status} in ('queued', 'dispatching', 'waiting_capacity', 'waiting_signal', 'waiting_approval', 'running', 'retrying', 'cancelling')`
+    ))
+
+  return Scheduler.idleUntil(open.lease, open.deadline)
 })

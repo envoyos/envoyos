@@ -6,9 +6,10 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, type OwnerId, type RunId, Uuid } from "@envoyos/sdk/Identifiers"
-import { and, count, eq, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
+import { and, count, eq, inArray, isNull, lte, min, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Result, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -319,17 +320,18 @@ const enabled = (apps: ReadonlyArray<string> | undefined) =>
     )`
   )
 
-const ready = (now: number, apps: ReadonlyArray<string> | undefined) =>
+const runnable = (apps: ReadonlyArray<string> | undefined) =>
   and(
     enabled(apps),
     eq(schedules.deleted, false),
     eq(schedules.paused, false),
-    lte(schedules.nextAt, now),
     sql`not exists (
       select 1 from ${policies} where ${policies.app}::text=${schedules.app}
       and ${policies.state} in ('draining','stopped')
     )`
   )
+
+const ready = (now: number, apps: ReadonlyArray<string> | undefined) => and(runnable(apps), lte(schedules.nextAt, now))
 
 /**
  * Claims due schedules and commits their occurrences and cursor updates atomically.
@@ -428,6 +430,9 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
     }
   }
   if (failed) return yield* Effect.fail(failed.failure)
+  if (remaining < 32) return Scheduler.Outcome.Worked()
 
-  return remaining < 32
+  const [upcoming] = yield* db.select({ next: min(schedules.nextAt) }).from(schedules).where(runnable(apps))
+
+  return Scheduler.idleUntil(upcoming.next)
 })

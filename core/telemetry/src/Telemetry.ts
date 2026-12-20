@@ -25,26 +25,39 @@ const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
 const severity = { Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21, All: 1, None: 0 }
 
 const polls = [
-  "Recovery.health",
-  "Recovery.reports",
-  "Telemetry.pool",
-  "Telemetry.collect",
+  "Workflows.expire",
+  "Workflows.recoverInstalled",
+  "Workflows.recover",
+  "Workflows.sweep",
+  "Workflows.schedules",
+  "Workflows.deliver",
+  "Agents.expire",
+  "Agents.dispatch",
+  "Agents.join",
+  "Agents.claim",
+  "Events.search",
+  "Events.searchRebuild",
+  "Events.live",
+  "Events.webhooks",
+  "Events.inbox",
   "Automations.tick",
   "ToolFlows.tick",
-  "Workloads.expire",
-  "Search.publish",
-  "Retention.run",
   "Storage.move",
-  "Memory.expire",
+  "Search.publish",
   "Integrations.sync",
+  "Webhooks.poll",
+  "Notifications.poll",
+  "Retention.run",
+  "Memory.expire",
   "Integrations.recover",
   "Integrations.health",
-  "Webhooks.poll",
-  "Notifications.poll"
+  "Telemetry.collect",
+  "Recovery.health",
+  "Recovery.reports"
 ] as const
 
 /**
- * Scheduled operations whose failure messages may leave the server.
+ * Scheduler task names. They name each task's span and its `<name> failed` log, which may leave the server.
  * @stability unstable
  * @category models
  * @since 0.1.0
@@ -62,17 +75,13 @@ const messages = new Map<string, string>([
   ["database-write-failed", "database-write-failed"],
   ["identity-command-failed", "identity-command-failed"],
   ["Agent step failed", "Agents.step"],
-  ["Agent scheduler pass failed", "Agents.tick"],
   ["Agent trigger deferred", "Agents.trigger"],
   ["Workflow dispatch failed", "Workflows.dispatch"],
   ["Workload heartbeat failed", "Workloads.heartbeat"],
   ["Workload outcome write failed", "Workloads.outcome"],
-  ["Event dispatch failed", "Events.dispatch"],
   ["Event delivery failed", "Events.deliver"],
   ["Notification delivery failed", "Notifications.deliver"],
   ["Schedule submission failed", "Schedules.submit"],
-  ["Scheduler pass failed. Retrying on the next pass.", "Workflows.tick"],
-  ["Scheduler notifications unavailable. Polling until reconnect.", "Scheduler.notifications"],
   ["Wakeups unavailable. Retrying LISTEN.", "Wakeups.listen"],
   ["Notification channel unavailable", "Notifications.deliver"],
   ["Runner registered", "Workers.register"],

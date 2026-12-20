@@ -5,9 +5,10 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import type { Envelope } from "@envoyos/events/Events"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { and, arrayContains, eq, inArray, isNotNull, lte } from "drizzle-orm"
+import { and, arrayContains, eq, inArray, isNotNull, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random } from "effect"
 
 import { authorized } from "../Policy.ts"
@@ -258,7 +259,14 @@ export const deliver = Effect.fn("Webhooks.deliver")(
       yield* complete(job, result)
     }), { concurrency, discard: true })
 
-    return batch.length > 0
+    if (batch.length === concurrency) return Scheduler.Outcome.Worked()
+
+    const db = yield* Database
+    const [next] = yield* db.select({ due: min(deliveries.due) }).from(deliveries)
+      .innerJoin(endpoints, eq(endpoints.id, deliveries.endpoint))
+      .where(and(eq(endpoints.enabled, true), sql`${deliveries.state} in ('pending', 'retry', 'sending')`))
+
+    return Scheduler.idleUntil(next.due)
   }
 )
 

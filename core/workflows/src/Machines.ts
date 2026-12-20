@@ -5,12 +5,13 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import type { Call } from "@envoyos/identity/Contract"
 import { Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import type { RunId } from "@envoyos/sdk/Identifiers"
 import { lookup } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { and, count, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm"
+import { and, count, eq, gt, inArray, isNull, lte, min, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { appCapacity, dispatchOrder } from "./DispatchPolicy.ts"
@@ -233,7 +234,7 @@ export const fail = Effect.fn("Machines.fail")(function*(call: Call, token: stri
 export const expire = Effect.gen(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
-  yield* db.transaction((tx) => Effect.gen(function*() {
+  const full = yield* db.transaction((tx) => Effect.gen(function*() {
     // The zero-capacity transition emits one offline hint while preserving the last heartbeat.
     yield* tx.update(machines).set({ advertised: 0 }).where(and(
       gt(machines.advertised, 0),
@@ -267,5 +268,24 @@ export const expire = Effect.gen(function*() {
     for (const run of waiting) {
       yield* transition(tx, run, "scheduler", "Machine deadline expired", { status: "timed_out" })
     }
+
+    return rows.length === 50 || waiting.length === 50
   }))
+  if (full) return Scheduler.Outcome.Worked()
+
+  // The same predicates as above without the time bound: the earliest lease, deadline or heartbeat to expire.
+  const [open] = yield* db.select({ lease: min(attempts.lease), deadline: min(runs.deadline) }).from(runs)
+    .innerJoin(attempts, and(eq(runs.id, attempts.run), eq(runs.generation, attempts.generation)))
+    .where(and(eq(runs.job, checksum), sql`${runs.status} in ('running', 'cancelling')`, isNull(attempts.finished)))
+  const [queued] = yield* db.select({ deadline: min(runs.deadline) }).from(runs)
+    .where(and(eq(runs.job, checksum), sql`${runs.status} = 'waiting_capacity'`))
+  const [advertised] = yield* db.select({ heartbeat: min(machines.heartbeat) }).from(machines)
+    .where(gt(machines.advertised, 0))
+
+  return Scheduler.idleUntil(
+    open.lease,
+    open.deadline,
+    queued.deadline,
+    advertised.heartbeat === null ? null : advertised.heartbeat + leaseMs
+  )
 })

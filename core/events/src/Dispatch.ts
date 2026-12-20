@@ -5,8 +5,9 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { attemptSpan } from "@envoyos/database/TraceContext"
-import { and, count, eq, gt, inArray, lte, min } from "drizzle-orm"
+import { and, count, eq, gt, inArray, lte, min, sql } from "drizzle-orm"
 import { Cause, Clock, Effect, Metric, Random } from "effect"
 import { type Envelope, supports } from "./Events.ts"
 import { attempts, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
@@ -200,55 +201,53 @@ export const record = Effect.fn("Events.record")(
 export type Consumer = (claim: Claim, idempotencyKey: string) => Effect.Effect<Result, unknown, Database>
 
 /**
- * Drains one bounded batch without delaying unrelated subscribers on a failed delivery.
+ * Drains one bounded batch for `subscriber`. Each claim runs on its own, so a failure or defect retries only that
+ * claim. Returns `Worked` after any claim, or the earliest due delivery the subscriber may take next. A paused
+ * subscriber has no due time.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const dispatch = Effect.fn("Events.dispatch")(function*(consumers: ReadonlyMap<string, Consumer>) {
-  const db = yield* Database
-  const now = yield* Clock.currentTimeMillis
-  const [published] = yield* db.select({ total: count() }).from(outbox).where(gt(outbox.occurred, now - 60000))
-  yield* Metric.update(Metric.gauge("platform_events_published_last_minute"), published.total)
-  const [summary] = yield* db.select({ total: count(), oldest: min(outbox.occurred) }).from(deliveries).innerJoin(
-    outbox,
-    eq(deliveries.event, outbox.id)
-  ).where(inArray(deliveries.state, ["pending", "claimed", "retry"]))
-  yield* Metric.update(Metric.gauge("platform_events_backlog"), summary.total)
-  yield* Metric.update(
-    Metric.gauge("platform_events_oldest_ms"),
-    summary.oldest ? Math.max(0, now - summary.oldest) : 0
-  )
-  if (summary.total === 0) return false
+export const deliver = Effect.fnUntraced(function*(subscriber: string, consume: Consumer) {
+  const claims = yield* reserve(subscriber)
 
-  const counts = yield* Effect.forEach(consumers, ([id, consume]) => Effect.gen(function*() {
-    const claims = yield* reserve(id)
-    yield* Effect.forEach(claims, (claim) =>
-      Effect.gen(function*() {
-        const result = supports(claim.event, id)
-          ? yield* consume(claim, id + ":" + claim.event.id).pipe(
-            Effect.timeout("20 seconds"),
-            // A defect retries this claim only. Shutdown still interrupts the pass.
-            Effect.catchCause((cause) =>
-              Cause.hasInterruptsOnly(cause)
-                ? Effect.failCause(cause)
-                : Effect.logWarning("Event delivery failed", cause).pipe(Effect.as<Result>("retry"))
-            )
+  yield* Effect.forEach(claims, (claim) =>
+    Effect.gen(function*() {
+      const result = supports(claim.event, subscriber)
+        ? yield* consume(claim, subscriber + ":" + claim.event.id).pipe(
+          Effect.timeout("20 seconds"),
+          // A defect retries this claim only. Shutdown still interrupts the pass.
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.failCause(cause)
+              : Effect.logWarning("Event delivery failed", cause).pipe(Effect.as<Result>("retry"))
           )
-          : "quarantined"
-        yield* Effect.annotateCurrentSpan({ subscriber: id, outcome: result })
-        yield* acknowledge(claim, result)
-      }).pipe(
-        attemptSpan("Events.deliver", claim.event.originatingSpan, claim.event.app, claim.generation, {
-          eventId: claim.event.id
-        })
-      ), {
-      concurrency: Math.min(64, Math.max(1, claims.length)),
-      discard: true
-    })
-    return claims.length
-  }), { concurrency: 3 })
+        )
+        : "quarantined"
+      yield* Effect.annotateCurrentSpan({ subscriber, outcome: result })
+      yield* acknowledge(claim, result)
+    }).pipe(
+      attemptSpan("Events.deliver", claim.event.originatingSpan, claim.event.app, claim.generation, {
+        eventId: claim.event.id
+      })
+    ), {
+    concurrency: Math.min(64, Math.max(1, claims.length)),
+    discard: true
+  })
 
-  return counts.some((count) => count > 0)
+  if (claims.length) return Scheduler.Outcome.Worked()
+
+  const db = yield* Database
+  const [policy] = yield* db.select({ mode: subscribers.mode }).from(subscribers).where(eq(subscribers.id, subscriber))
+  if (!policy || policy.mode === "paused") return Scheduler.Outcome.Idle({ next: undefined })
+
+  const [next] = yield* db.select({ due: min(deliveries.due) }).from(deliveries).where(and(
+    eq(deliveries.subscriber, subscriber),
+    policy.mode === "draining"
+      ? sql`${deliveries.state} = 'claimed'`
+      : sql`${deliveries.state} in ('pending', 'retry', 'claimed')`
+  ))
+
+  return Scheduler.idleUntil(next.due)
 })

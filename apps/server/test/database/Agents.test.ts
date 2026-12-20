@@ -3,7 +3,7 @@ import * as Definitions from "@envoyos/agents/Definitions"
 import { leaseMs } from "@envoyos/agents/execution/Queue"
 import { dispatch as triggers } from "@envoyos/agents/execution/Triggers"
 import * as Memory from "@envoyos/agents/library/Memory"
-import { tick as dispatch, worker } from "@envoyos/agents/Runner"
+import { worker } from "@envoyos/agents/Runner"
 import * as Runs from "@envoyos/agents/Runs"
 import { pendingEvents, runs } from "@envoyos/agents/Schema"
 import { usage } from "@envoyos/ai/Budgets"
@@ -26,13 +26,14 @@ import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
+import { agentPass } from "../fixtures/AgentStages.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 // Each pass starts a new engine so only the durable checkpoint can carry work across approval.
 const tick = (apps: ReadonlyArray<string>) =>
-  dispatch(apps).pipe(
+  agentPass(apps).pipe(
     Effect.provide(worker(apps).pipe(Layer.provideMerge(WorkflowEngine.layerMemory)))
   )
 

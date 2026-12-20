@@ -434,7 +434,7 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
     reason: "Invalid"
   })
   yield* tick(submitScheduled, [])
-  assert.isFalse(yield* tick(submitScheduled))
+  assert.strictEqual((yield* tick(submitScheduled))._tag, "Idle")
   assert.isEmpty(yield* history(account, legacy.id))
   assert.containsSubset((yield* list(account)).find((row) => row.id === legacy.id), {
     paused: true,
@@ -515,7 +515,7 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
   })
   yield* db.update(installations).set({ revision: 2, grants: [] }).where(eq(installations.id, app))
   yield* TestClock.adjust("1 minute")
-  assert.isFalse(yield* tick(submitScheduled))
+  assert.strictEqual((yield* tick(submitScheduled))._tag, "Idle")
   assert.isEmpty(yield* history(account, pinned.id))
   yield* claim.pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
   yield* submit(app, account, request).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))

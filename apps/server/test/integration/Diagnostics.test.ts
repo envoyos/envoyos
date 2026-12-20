@@ -233,16 +233,16 @@ it.effect("serves correlated local logs and traces even with stale remote settin
     assert.isEmpty((yield* read({ kind: "logs", level: "error" })).rows)
     assert.isEmpty((yield* read({ kind: "search", mode: "failures" })).rows)
 
-    yield* Effect.void.pipe(Effect.withSpan("Workflows.tick"))
+    yield* Effect.void.pipe(Effect.withSpan("Workflows.deliver"))
     yield* Effect.void.pipe(Effect.withSpan("Notifications.deliver"), Effect.withSpan("Notifications.poll"))
     const visible = (yield* read({ kind: "search", mode: "all" })).rows.map((row) => row.operation)
-    assert.notInclude(visible, "Workflows.tick")
+    assert.notInclude(visible, "Workflows.deliver")
     assert.notInclude(visible, "Notifications.poll")
     assert.include(visible, "Notifications.deliver")
-    yield* Effect.fail("poll failed").pipe(Effect.withSpan("Workflows.tick"), Effect.ignore)
+    yield* Effect.fail("poll failed").pipe(Effect.withSpan("Workflows.deliver"), Effect.ignore)
     assert.include(
       (yield* read({ kind: "search", mode: "failures" })).rows.map((row) => row.operation),
-      "Workflows.tick"
+      "Workflows.deliver"
     )
 
     const runId = randomUUID()

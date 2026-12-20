@@ -33,6 +33,20 @@ export type Outcome = Data.TaggedEnum<{
 export const Outcome = Data.taggedEnum<Outcome>()
 
 /**
+ * `Idle` until the earliest of `times`. Missing times, such as a `min` over no rows, are ignored, and none at all
+ * means only a wake-up or the idle ceiling runs the task again.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const idleUntil = (...times: ReadonlyArray<number | null | undefined>): Outcome => {
+  const known = times.filter((time) => typeof time === "number")
+
+  return Outcome.Idle({ next: known.length ? Math.min(...known) : undefined })
+}
+
+/**
  * One background job. `name` is the log and span name, so it must be an allowlisted operation. `wake` lists the
  * Wakeups keys that make the task due now. `every` makes it a cadence task that runs at its last start plus `every`
  * and ignores `Idle.next`; use it only for maintenance with no due time of its own.

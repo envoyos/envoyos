@@ -6,13 +6,14 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { outbox } from "@envoyos/events/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { deployment } from "@envoyos/integrations/Authority"
 import { bindings } from "@envoyos/integrations/Schema"
 import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { due } from "@envoyos/workflows/scheduling/Recurrence"
-import { and, eq, exists, inArray, isNotNull, lte, notExists, or, sql, type SQLWrapper } from "drizzle-orm"
+import { and, eq, exists, inArray, isNotNull, lte, min, notExists, or, sql, type SQLWrapper } from "drizzle-orm"
 import { Cause, Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -53,7 +54,9 @@ const trigger = Effect.fnUntraced(function*(
   const { schedule, event, automaticTask } = row.policy
   const scope = and(eq(definitions.id, row.id), eq(definitions.revision, row.revision))
 
-  if (!automaticTask) return
+  if (!automaticTask) return false
+
+  let enqueued = false
 
   if (schedule && row.next !== null && row.next <= now) {
     const { nextAt } = yield* due({ rule: schedule, misfire: "catch_up_once", catchUpLimit: 1 }, row.next, now)
@@ -65,9 +68,10 @@ const trigger = Effect.fnUntraced(function*(
     }, "schedule")
 
     yield* tx.update(definitions).set({ next: nextAt }).where(scope)
+    enqueued = true
   }
 
-  if (!event) return
+  if (!event) return enqueued
 
   const pending = and(eq(pendingEvents.agent, row.id), eq(pendingEvents.revision, row.revision))
   const [change] = yield* tx.select({ id: outbox.id, resourceId: outbox.resourceId, revision: outbox.revision })
@@ -75,7 +79,7 @@ const trigger = Effect.fnUntraced(function*(
     .where(and(pending, eq(outbox.app, row.app), eq(outbox.name, event)))
     .orderBy(pendingEvents.occurred, pendingEvents.event).limit(1)
 
-  if (!change) return
+  if (!change) return enqueued
 
   const reference = JSON.stringify({ event, id: change.resourceId, revision: change.revision })
 
@@ -86,6 +90,8 @@ const trigger = Effect.fnUntraced(function*(
   }, "event")
 
   yield* tx.delete(pendingEvents).where(and(pending, eq(pendingEvents.event, change.id)))
+
+  return true
 })
 
 /**
@@ -99,7 +105,8 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
   const db = yield* Database
   const environment = yield* deployment
   const now = yield* Clock.currentTimeMillis
-  const ready = and(
+  // A definition that already has a failed review run waits for a new revision.
+  const enabled = and(
     eq(definitions.environment, environment),
     eq(definitions.active, true),
     inArray(definitions.app, apps),
@@ -110,7 +117,10 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
         eq(runs.app, definitions.app),
         eq(runs.key, reviewKey(definitions.id, definitions.revision))
       ))
-    ),
+    )
+  )
+  const ready = and(
+    enabled,
     or(
       lte(definitions.next, now),
       exists(
@@ -132,15 +142,17 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
       )
     ).where(ready)
 
+  let triggered = 0
+
   for (const candidate of candidates) {
-    yield* db.transaction((tx) => Effect.gen(function*() {
+    const worked = yield* db.transaction((tx) => Effect.gen(function*() {
       const [row] = yield* tx.select().from(definitions).where(and(
         ready,
         eq(definitions.id, candidate.id),
         eq(definitions.revision, candidate.revision)
       )).for("update", { skipLocked: true })
 
-      if (!row) return
+      if (!row) return false
       if (!(yield* needsReview(tx, row, now))) return yield* trigger(tx, apps, row, now)
 
       const [failure] = yield* tx.insert(runs).values({
@@ -167,12 +179,38 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
       }).onConflictDoNothing().returning()
 
       if (failure) yield* progress(tx, failure)
+      return true
     })).pipe(Effect.catch((error) =>
       Effect.logWarning("Agent trigger deferred", Cause.fail(error)).pipe(
-        Effect.annotateLogs({ agent: candidate.id, reason: error._tag })
+        Effect.annotateLogs({ agent: candidate.id, reason: error._tag }),
+        Effect.as(false)
       )
     ))
+
+    if (worked) triggered++
   }
+  if (triggered > 0) return Scheduler.Outcome.Worked()
+
+  // A deferred event keeps its definition due, so the scheduler rechecks it shortly.
+  const [upcoming] = yield* db.select({
+    next: min(definitions.next),
+    pending: sql<boolean>`bool_or(exists (
+      select 1 from ${pendingEvents} where ${pendingEvents.agent} = ${definitions.id}
+      and ${pendingEvents.revision} = ${definitions.revision}
+    ))`
+  })
+    .from(definitions)
+    .innerJoin(
+      controls,
+      and(
+        eq(controls.owner, definitions.owner),
+        eq(controls.paused, false),
+        sql`not (${definitions.app} = any(${controls.pausedApps}))`
+      )
+    )
+    .where(enabled)
+
+  return Scheduler.idleUntil(upcoming.next, upcoming.pending ? now : null)
 })
 
 /**
@@ -187,7 +225,7 @@ export const expire = Effect.gen(function*() {
   const environment = yield* deployment
   const now = yield* Clock.currentTimeMillis
 
-  yield* db.transaction((tx) => Effect.gen(function*() {
+  const full = yield* db.transaction((tx) => Effect.gen(function*() {
     const expired = yield* tx.update(runs).set({
       status: "timed_out",
       updated: now,
@@ -206,12 +244,24 @@ export const expire = Effect.gen(function*() {
       lte(runs.expires, now)
     )).limit(50).for("update", { skipLocked: true })
 
-    if (!stale.length) return
+    if (!stale.length) return false
 
     yield* tx.update(runs).set({ state: null }).where(inArray(runs.id, stale.map((row) => row.id)))
     yield* tx.delete(vault).where(and(
       eq(vault.service, "agent"),
       inArray(vault.id, stale.flatMap((row) => row.state ? [row.state] : []))
     ))
+
+    return stale.length === 50
   }))
+  if (full) return Scheduler.Outcome.Worked()
+
+  const [upcoming] = yield* db.select({
+    deadline: sql<number | null>`min(${runs.deadline}) filter (
+      where ${runs.status} in ('queued', 'waiting_children', 'running', 'waiting_approval')
+    )`.mapWith(Number),
+    expires: sql<number | null>`min(${runs.expires}) filter (where ${runs.state} is not null)`.mapWith(Number)
+  }).from(runs).where(eq(runs.environment, environment))
+
+  return Scheduler.idleUntil(upcoming.deadline, upcoming.expires)
 })

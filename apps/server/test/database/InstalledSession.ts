@@ -1,6 +1,6 @@
 import { assert } from "@effect/vitest"
 import { save } from "@envoyos/agents/Definitions"
-import { tick, worker } from "@envoyos/agents/Runner"
+import { worker } from "@envoyos/agents/Runner"
 import * as Budgets from "@envoyos/ai/Budgets"
 import { configure } from "@envoyos/ai/Models"
 import { Reply } from "@envoyos/api/Installed"
@@ -23,6 +23,7 @@ import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
 import { installedProviders } from "../../src/modules/workspace/InstalledSearch.ts"
+import { agentPass } from "../fixtures/AgentStages.ts"
 import { receiver } from "../fixtures/Model.ts"
 import { verifyInbox } from "./InstalledInbox.ts"
 
@@ -254,7 +255,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   const { value: { id } } = yield* Schema.decodeUnknownEffect(
     Schema.Struct({ value: Schema.Struct({ id: Schema.String }) })
   )(submitted)
-  yield* TestClock.withLive(tick([])).pipe(
+  yield* TestClock.withLive(agentPass([])).pipe(
     Effect.provide(worker([]).pipe(Layer.provideMerge(WorkflowEngine.layerMemory), Layer.provideMerge(services)))
   )
   assert.containsSubset(yield* post({ ...command, resource: id, payload: { action: "inspect" } }), {

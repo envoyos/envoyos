@@ -4,64 +4,21 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { PgClient } from "@effect/sql-pg/PgClient"
-import { purge } from "@envoyos/agents/library/Memory"
 import { agents } from "@envoyos/agents/Runner"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
-import { type Polling, repeatPoll } from "@envoyos/database/Polling"
-import { expireAttempts } from "@envoyos/database/Workloads"
-import { observeApplications } from "@envoyos/events/Applications"
+import { Wakeups } from "@envoyos/database/Wakeups"
 import { initializeSetup } from "@envoyos/identity/passkeys/Setup"
-import { sweep } from "@envoyos/integrations/Executions"
-import { probe } from "@envoyos/integrations/Health"
-import * as Sync from "@envoyos/integrations/Sync"
-import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
 import { platformBot, platformWebhook } from "@envoyos/notifications/Bot"
-import * as Notifications from "@envoyos/notifications/Dispatcher"
-import { collect as collectRecovery } from "@envoyos/recovery/Health"
 import { admit } from "@envoyos/recovery/restore/Isolation"
-import { pendingBatch } from "@envoyos/search/External"
-import { moveBatch } from "@envoyos/storage/maintenance/Placement"
-import { reportCause } from "@envoyos/telemetry/errors/Reporter"
-import { collect } from "@envoyos/telemetry/operations/Gauges"
-import type { PollOperation } from "@envoyos/telemetry/Telemetry"
-import { engine, type Operations } from "@envoyos/workflows/Engine"
-import { installRepair } from "@envoyos/workflows/Schedules"
-import { tick as toolFlowTick } from "@envoyos/workflows/ToolRunner"
-import { Config, Duration, Effect, Layer, Metric } from "effect"
+import { engine, type Execute } from "@envoyos/workflows/Engine"
+import { Effect, Layer, Queue } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 import { executionSettings } from "./config/ExecutionSettings.ts"
 import type { ServerConfig } from "./config/ServerConfig.ts"
-import { tick as automations } from "./modules/events/Automations.ts"
-import { pump } from "./modules/events/Dispatch.ts"
-import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
-import { alertRecovery } from "./modules/recovery/Alerts.ts"
-import { run as retention } from "./modules/retention/Retention.ts"
 import { workerDispatch } from "./modules/workflows/Availability.ts"
 import { idleTimeout, platform } from "./Platform.ts"
-import { schedulerHints } from "./platform/Polling.ts"
-
-const samplePool = Effect.gen(function*() {
-  const client = yield* PgClient
-  const stats = yield* client.poolStats
-
-  yield* Metric.update(Metric.gauge("platform_pool_pending"), stats.pending)
-
-  const [wait] = yield* Effect.scoped(Effect.timed(client.reserve)).pipe(Effect.timeout("2 seconds"))
-
-  yield* Metric.update(Metric.gauge("platform_pool_checkout_ms"), Duration.toMillis(wait))
-})
-
-const poll = <A, E, R>(name: PollOperation, work: Effect.Effect<A, E, R>, delay: number, polling?: Polling) =>
-  repeatPoll(
-    work.pipe(
-      Effect.withSpan(name),
-      Effect.catchCause((cause) => reportCause(cause).pipe(Effect.andThen(Effect.logError(name + " failed", cause))))
-    ),
-    delay,
-    polling
-  ).pipe(Effect.forkScoped)
+import { scheduler } from "./roles/Scheduler.ts"
 
 /**
  * Starts the configured API and execution roles after schema verification.
@@ -70,10 +27,7 @@ const poll = <A, E, R>(name: PollOperation, work: Effect.Effect<A, E, R>, delay:
  * @category layers
  * @since 0.0.1
  */
-export const runtime = <TickError, ExecuteError>(
-  config: ServerConfig,
-  operations: Operations<TickError, ExecuteError>
-) =>
+export const runtime = <ExecuteError>(config: ServerConfig, execute: Execute<ExecuteError>) =>
   Layer.unwrap(Effect.gen(function*() {
     yield* checkSchema(config.fixtures)
 
@@ -88,79 +42,39 @@ export const runtime = <TickError, ExecuteError>(
     )
 
     const settings = yield* executionSettings
+    const wakeups = settings.schedulerNotifications ? Wakeups.layer : Wakeups.disabled
 
     // Leave time for request handling and reconnect before either the socket or SDK timeout.
     const workers = workerDispatch(Math.min(12000, Math.floor((yield* idleTimeout) * 0.8)))
 
-    const hints = config.role === "worker"
-      ? undefined
-      : yield* schedulerHints(settings.idlePollMaxMs, settings.schedulerNotifications, workers)
+    // Parked worker claims wake on `worker:<app>`. The database stays the source of truth for every claim.
+    const claims = Layer.effectDiscard(Effect.gen(function*() {
+      const payloads = yield* (yield* Wakeups).subscribe("worker")
 
-    if (config.role === "api") return platform(config, webhook, workers)
-
-    if (hints) {
-      const delivery = yield* pendingBatch
-
-      yield* installRepair()
-      yield* observeApplications(apps)
-
-      if (yield* Config.String("TELEMETRY_ENDPOINT").pipe(Config.withDefault(""))) {
-        if (yield* Config.Boolean("BACKUP_ENABLED").pipe(Config.withDefault(false))) {
-          yield* poll("Recovery.health", collectRecovery, 30000)
-        }
-
-        yield* poll("Telemetry.pool", samplePool, 30000)
-        yield* poll("Telemetry.collect", collect(apps), 30000)
-      }
-
-      if (yield* Config.String("BACKUP_REPORTS").pipe(Config.withDefault(""))) {
-        yield* poll("Recovery.reports", alertRecovery, 60000)
-      }
-      yield* poll("ToolFlows.tick", toolFlowTick(apps), 5000)
-      yield* poll("Automations.tick", automations, settings.schedulerPollMs, hints.automations)
-      if (yield* Config.String("STORAGE_DIRECTORY").pipe(Config.withDefault(""))) {
-        yield* poll("Storage.move", moveBatch, 5000)
-      }
-      yield* poll("Retention.run", retention, 3600000)
-      yield* poll("Workloads.expire", expireAttempts, settings.maintenancePollMs)
-      if (delivery) yield* poll("Search.publish", delivery, settings.deliveryPollMs)
-      yield* poll("Memory.expire", purge, settings.maintenancePollMs)
-      yield* poll(
-        "Integrations.sync",
-        Sync.tick(apps, settings.integrationConcurrency),
-        settings.deliveryPollMs,
-        hints.sync
+      yield* Queue.take(payloads).pipe(
+        Effect.flatMap((payload) => workers.wake(payload.slice("worker:".length))),
+        Effect.forever,
+        Effect.forkScoped
       )
-      yield* poll("Integrations.recover", sweep, settings.maintenancePollMs)
-      yield* poll("Integrations.health", probe(apps, settings.integrationConcurrency), settings.maintenancePollMs)
-      yield* poll(
-        "Webhooks.poll",
-        Outgoing.tick(apps, settings.webhookConcurrency),
-        settings.deliveryPollMs,
-        hints.webhooks
-      )
-      yield* poll(
-        "Notifications.poll",
-        Notifications.dispatch(settings.notificationConcurrency),
-        settings.deliveryPollMs,
-        hints.notifications
-      )
-      yield* Effect.forkScoped(pump(apps, yield* LiveUpdates, hints.events))
-    }
+    }))
+
+    const api = Layer.merge(platform(config, webhook, workers), claims)
+
+    if (config.role === "api") return api.pipe(Layer.provide(wakeups))
 
     const execution = engine(
       config.role,
-      operations,
-      agents(config.role, apps, settings, hints?.agents),
-      settings,
-      hints?.workflows
+      execute,
+      Layer.merge(agents(config.role, apps), config.role === "worker" ? Layer.empty : scheduler(config, settings)),
+      settings.workerPollMs
     )
 
     const bot = config.role === "worker"
       ? Layer.empty
       : platformBot.pipe(Layer.provide(FetchHttpClient.layer))
 
-    return Layer.merge(bot, config.role === "all" ? platform(config, webhook, workers) : Layer.empty).pipe(
-      Layer.provide(execution)
+    return Layer.merge(bot, config.role === "all" ? api : Layer.empty).pipe(
+      Layer.provide(execution),
+      Layer.provide(wakeups)
     )
   }))

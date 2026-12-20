@@ -131,11 +131,10 @@ export const sweep = Effect.fn("Retention.sweep")(
 )
 
 /**
- * The scheduled pass over every registered target. It returns `false` when nothing was deleted, so the poll loop can
- * back off.
+ * The scheduled pass over every registered target. The scheduler runs it hourly.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const run = sweep(targets).pipe(Effect.map((outcomes) => outcomes.some((outcome) => outcome.deleted > 0)))
+export const run = Effect.asVoid(sweep(targets))

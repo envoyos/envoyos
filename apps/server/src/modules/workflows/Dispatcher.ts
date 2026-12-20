@@ -20,7 +20,7 @@ import { submitScheduled } from "@envoyos/workflows/Runs"
 import { tick as schedules } from "@envoyos/workflows/Schedules"
 import type { Run } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Cause, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { rebuildSources } from "../workspace/InstalledSearch.ts"
@@ -92,22 +92,22 @@ export const execute = (config: ServerConfig, storage: StorageProvider["Service"
   })
 
 /**
- * Recovers expired work, processes schedules and dispatches available runs.
+ * The workflow scheduler stages. Each runs as its own scheduler task, so one failing stage never stops another, and
+ * each reports when it is next due.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const tick = Effect.fnUntraced(function*(config: ServerConfig) {
+export const stages = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
-  yield* expire
-  yield* recoverInstalled()
-  yield* recover(apps)
-  yield* sweep()
-  const scheduled = yield* schedules(submitScheduled, apps).pipe(
-    Effect.catch((error) => Effect.logError("Schedule submission failed", Cause.fail(error)))
-  )
-  const dispatched = yield* deliver(apps)
 
-  return scheduled !== false || dispatched
-})
+  return {
+    expire,
+    recoverInstalled: recoverInstalled(),
+    recover: recover(apps),
+    sweep: sweep(),
+    schedules: schedules(submitScheduled, apps),
+    deliver: deliver(apps)
+  }
+}

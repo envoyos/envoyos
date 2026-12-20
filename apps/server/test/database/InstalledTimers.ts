@@ -253,7 +253,7 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   rotate(token)
 
   yield* TestClock.adjust("2 seconds")
-  assert.isFalse(yield* tick(submitScheduled))
+  assert.strictEqual((yield* tick(submitScheduled))._tag, "Idle")
   assert.strictEqual((yield* post({ _tag: "Claim" })).status, 503)
   assert.strictEqual((yield* post({ _tag: "Renew", ...late })).status, 503)
   assert.strictEqual(

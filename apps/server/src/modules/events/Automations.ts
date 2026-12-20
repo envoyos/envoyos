@@ -6,6 +6,7 @@
 import { generate } from "@envoyos/ai/Gateway"
 import { active } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { type automationStates, executions, outbox, publications, rules } from "@envoyos/events/Schema"
 import type { Call } from "@envoyos/identity/Contract"
@@ -15,7 +16,7 @@ import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorize
 import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { submitIn } from "@envoyos/workflows/Installed"
-import { and, asc, eq, inArray, lte, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { storageOperation } from "../storage/Installed.ts"
@@ -262,12 +263,14 @@ export const tick = Effect.gen(function*() {
   const now = yield* Clock.currentTimeMillis
   const db = yield* Database
   const items = []
-  let claimed = false
+  let drained = false
 
   for (let index = 0; index < 4; index++) {
     const item = yield* claim(now)
-    if (item === null) break
-    claimed = true
+    if (item === null) {
+      drained = true
+      break
+    }
     if (item) items.push(item)
   }
 
@@ -293,5 +296,11 @@ export const tick = Effect.gen(function*() {
     )
   }, { concurrency: 4, discard: true })
 
-  return claimed
+  if (!drained) return Scheduler.Outcome.Worked()
+
+  const [next] = yield* db.select({ due: min(executions.due) }).from(executions)
+    .innerJoin(rules, eq(rules.id, executions.rule))
+    .where(and(eq(rules.paused, false), sql`${executions.state} in ('queued', 'waiting', 'running', 'approval')`))
+
+  return Scheduler.idleUntil(next.due)
 })

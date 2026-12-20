@@ -4,13 +4,14 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { outbox } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { context, reject } from "@envoyos/integrations/Authority"
 import { invoke } from "@envoyos/integrations/Executions"
 import { invocation } from "@envoyos/protocol/Integrations"
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { and, asc, eq, gt, inArray, lte, notExists, or, sql } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, lte, min, notExists, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
 import { toolFlows as flows, toolRuns as runs, type toolRunStatuses } from "./Schema.ts"
@@ -129,4 +130,12 @@ export const tick = Effect.fn("ToolFlows.tick")(function*(apps: ReadonlyArray<st
     const installed = flow.steps.map((s) => s.app).filter(Schema.is(Uuid))
     yield* advance([...apps, ...installed], flow, run)
   }
+  if (work.length === 50) return Scheduler.Outcome.Worked()
+
+  // Receipts and events wake this task. A ready step left behind failed on infrastructure and retries shortly.
+  const [upcoming] = yield* db.select({ next: min(flows.nextAt) }).from(flows).where(eq(flows.enabled, true))
+  const [ready] = yield* db.select({ id: runs.id }).from(runs).innerJoin(flows, eq(flows.id, runs.flow))
+    .where(and(eq(flows.enabled, true), sql`${runs.status} = 'ready'`)).limit(1)
+
+  return Scheduler.idleUntil(upcoming.next, ready ? now + 5000 : null)
 })

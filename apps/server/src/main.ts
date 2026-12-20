@@ -17,7 +17,7 @@ import { serverConfig } from "./config/ServerConfig.ts"
 import { localTools } from "./modules/ai/LocalTools.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { applicationStorage } from "./modules/processing/Uploads.ts"
-import { execute, tick } from "./modules/workflows/Dispatcher.ts"
+import { execute } from "./modules/workflows/Dispatcher.ts"
 import { runtime } from "./Runtime.ts"
 
 serverConfig.pipe(
@@ -25,7 +25,7 @@ serverConfig.pipe(
     Effect.map(
       StorageProvider,
       (storage) =>
-        runtime(config, { tick: tick(config), execute: execute(config, storage) }).pipe(
+        runtime(config, execute(config, storage)).pipe(
           Layer.provide(ErrorReporter.layer(config.revision)),
           Layer.provide(telemetry(config))
         )

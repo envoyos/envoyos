@@ -4,7 +4,7 @@ import * as Budgets from "@envoyos/ai/Budgets"
 import { requests } from "@envoyos/ai/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { dispatch } from "@envoyos/events/Dispatch"
+import { deliver } from "@envoyos/events/Dispatch"
 import { publish } from "@envoyos/events/Outbox"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
@@ -302,7 +302,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
 
         assert.strictEqual(delayed.values["search.seconds"], first.values["search.seconds"] + 30)
 
-        yield* dispatch(consumers(apps, { publish: () => Effect.void }))
+        yield* Effect.forEach(
+          consumers(apps, { publish: () => Effect.void }),
+          ([subscriber, consume]) => deliver(subscriber, consume),
+          { discard: true }
+        )
         // The spending panel rejects an unknown environment. The later events panel must still refresh.
         const failures = yield* collect(apps).pipe(
           Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVIRONMENT: "invalid" }))),

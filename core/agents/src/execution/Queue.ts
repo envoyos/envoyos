@@ -5,10 +5,11 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import { executions } from "@envoyos/integrations/Schema"
-import { and, eq, gt, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
+import { and, eq, gt, inArray, isNull, lte, min, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { type Run, runs, type stepKinds, steps } from "../Schema.ts"
@@ -22,6 +23,31 @@ import { type Checkpoint, encode, policy, progress, read } from "../State.ts"
  * @since 0.0.1
  */
 export const leaseMs = 120_000
+
+/**
+ * The earliest due time of a step `claim` could take, or `undefined` when none is waiting. A step waiting on an
+ * unfinished approval has no due time: the execution's state change wakes the scheduler.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const nextClaim = Effect.gen(function*() {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  const environment = yield* deployment
+
+  const [ready] = yield* db.select({ due: min(runs.due) }).from(runs)
+    .leftJoin(executions, eq(executions.id, runs.receipt))
+    .where(and(
+      eq(runs.environment, environment),
+      gt(runs.deadline, now),
+      sql`(${runs.status} in ('queued', 'running') or (${runs.status} = 'waiting_approval'
+        and ${executions.state} not in ('pending', 'running', 'unknown')))`
+    ))
+
+  return ready.due ?? undefined
+})
 
 /**
  * Claim no more work than the runner can start. Another runner may recover expired leases.
@@ -226,7 +252,7 @@ export const join = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
   const environment = yield* deployment
   const now = yield* Clock.currentTimeMillis
 
-  yield* db.transaction((tx) => Effect.gen(function*() {
+  const full = yield* db.transaction((tx) => Effect.gen(function*() {
     const parents = yield* tx.select().from(runs).where(and(
       eq(runs.environment, environment),
       eq(runs.status, "waiting_children"),
@@ -250,5 +276,17 @@ export const join = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
         yield* Effect.forEach(stopped, (item) => progress(tx, item))
       })))
     }
+
+    return parents.length === 8
   }))
+  if (full) return Scheduler.Outcome.Worked()
+
+  const [waiting] = yield* db.select({ due: min(runs.due) }).from(runs).where(and(
+    eq(runs.environment, environment),
+    sql`${runs.status} = 'waiting_children'`,
+    isNull(runs.parent),
+    gt(runs.deadline, now)
+  ))
+
+  return Scheduler.idleUntil(waiting.due)
 })

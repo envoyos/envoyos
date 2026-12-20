@@ -1,5 +1,4 @@
 import { assert, it } from "@effect/vitest"
-import { repeatPoll } from "@envoyos/database/Polling"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { Wakeups } from "@envoyos/database/Wakeups"
 import { searchBatchSize } from "@envoyos/search/External"
@@ -14,7 +13,7 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
   Effect.gen(function*() {
     const settings = ConfigProvider.fromUnknown({
       ENGINE_ACQUIRE_TIMEOUT: "250 millis",
-      SCHEDULER_POLL_MS: "500",
+      SCHEDULER_IDLE_MAX_MS: "60000",
       WEBHOOK_CONCURRENCY: "1",
       SEARCH_BATCH_SIZE: "25"
     })
@@ -22,7 +21,8 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
     const execution = yield* executionSettings.parse(settings)
     const pool = yield* enginePoolConfig.parse(settings)
 
-    assert.strictEqual(execution.schedulerPollMs, 500)
+    assert.strictEqual(execution.schedulerIdleMaxMs, 60000)
+    assert.strictEqual(execution.schedulerFallbackMs, 5000)
     assert.strictEqual(execution.workerPollMs, 1000)
     assert.strictEqual(execution.webhookConcurrency, 1)
     assert.strictEqual(yield* searchBatchSize.parse(settings), 25)
@@ -39,6 +39,7 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
     assert.strictEqual(limited.notificationConcurrency, 1)
     assert.strictEqual(limited.integrationConcurrency, 1)
     assert.strictEqual(limited.agentDispatchBatchSize, 1)
+    assert.strictEqual(limited.schedulerConcurrency, 1)
     const polling = yield* executionSettings.parse(ConfigProvider.fromUnknown({
       DATABASE_POOL_MAX: "4",
       SCHEDULER_NOTIFICATIONS: "false"
@@ -46,11 +47,10 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
     assert.strictEqual(polling.webhookConcurrency, 2)
 
     for (const invalid of [
-      { IDLE_POLL_MAX_MS: "0" },
-      { SCHEDULER_POLL_MS: "0" },
+      { SCHEDULER_IDLE_MAX_MS: "4999" },
+      { SCHEDULER_FALLBACK_MS: "60001" },
+      { SCHEDULER_FALLBACK_MS: "1000.5" },
       { WORKER_POLL_MS: "5001" },
-      { DELIVERY_POLL_MS: "1000.5" },
-      { MAINTENANCE_POLL_MS: "1" },
       { AGENT_DISPATCH_BATCH_SIZE: "17" },
       { INTEGRATION_CONCURRENCY: "-1" },
       { NOTIFICATION_CONCURRENCY: "unlimited" },
@@ -112,29 +112,6 @@ it.effect("bounds catch-up without shifting the interval or repeating a delayed 
 
     const delayed = { rule: { kind: "once", at: 5000 }, misfire: "catch_up_once", catchUpLimit: 1 } as const
     assert.deepStrictEqual(yield* due(delayed, 5000, 8000), { times: [5000], nextAt: null })
-  }))
-
-it.effect("backs off empty passes, wakes on new work and returns to normal pacing", () =>
-  Effect.gen(function*() {
-    const wake = yield* Queue.dropping<void>(1)
-    const passes: Array<number> = []
-
-    yield* TestClock.setTime(0)
-    yield* repeatPoll(
-      Effect.gen(function*() {
-        passes.push(yield* Clock.currentTimeMillis)
-        return passes.length === 5
-      }),
-      100,
-      { maximum: 250, wake }
-    ).pipe(Effect.forkScoped)
-
-    yield* TestClock.adjust(600)
-    assert.deepStrictEqual(passes, [0, 100, 300, 550])
-
-    yield* Queue.offer(wake, undefined)
-    yield* TestClock.adjust(100)
-    assert.deepStrictEqual(passes, [0, 100, 300, 550, 600, 700])
   }))
 
 const settings = { ceiling: Duration.seconds(300), fallback: Duration.seconds(5), concurrency: 4 }

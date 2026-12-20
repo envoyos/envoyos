@@ -7,16 +7,15 @@
 import type { AIError } from "@envoyos/ai/Errors"
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
-import { type Polling, repeatPoll } from "@envoyos/database/Polling"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { deployment, type IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNotNull } from "drizzle-orm"
 import { type Cause, Clock, Effect, Layer, Schema } from "effect"
-import { Singleton } from "effect/cluster"
 import { Workflow } from "effect/workflow"
 
-import { claim, commit, join, load, renew } from "./execution/Queue.ts"
+import { claim, commit, join, load, nextClaim, renew } from "./execution/Queue.ts"
 import { dispatch, expire } from "./execution/Triggers.ts"
 import { turn } from "./execution/Turn.ts"
 import { type Run, runs } from "./Schema.ts"
@@ -160,52 +159,36 @@ export const worker = (apps: ReadonlyArray<string>) =>
   )
 
 /**
- * Claim a batch of ready leases and dispatch each generation to its workflow shard.
+ * The agent scheduler stages. Each runs as its own scheduler task and reports when it is next due. `dispatch` and
+ * `join` read the eligible apps once per pass. `claim` takes ready leases and starts each generation on its workflow
+ * shard; `discard` returns without waiting for the step.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const tick = Effect.fn("Agents.tick")(function*(apps: ReadonlyArray<string>, discard = false, batchSize = 4) {
-  yield* expire
-  const current = yield* eligible(apps)
-  yield* dispatch(current)
-  yield* join(current)
+export const stages = (apps: ReadonlyArray<string>, discard = false, batchSize = 4) => ({
+  expire,
+  dispatch: Effect.flatMap(eligible(apps), dispatch),
+  join: Effect.flatMap(eligible(apps), join),
+  claim: Effect.gen(function*() {
+    const rows = yield* claim(batchSize)
 
-  const rows = yield* claim(batchSize)
+    yield* Effect.forEach(rows, (row) => attempt.execute({ run: row.id, generation: row.generation }, { discard }), {
+      concurrency: batchSize,
+      discard: true
+    })
 
-  yield* Effect.forEach(rows, (row) => attempt.execute({ run: row.id, generation: row.generation }, { discard }), {
-    concurrency: batchSize,
-    discard: true
+    return rows.length > 0 ? Scheduler.Outcome.Worked() : Scheduler.idleUntil(yield* nextClaim)
   })
-
-  return rows.length > 0
 })
 
 /**
- * Use the existing workflow cluster and runner roles for agent scheduling and execution.
+ * Registers the agent step workflow on worker runners. The scheduler runs the stages from {@link stages}.
  *
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
-export const agents = (
-  role: "all" | "scheduler" | "worker",
-  apps: ReadonlyArray<string>,
-  { schedulerPollMs, agentDispatchBatchSize } = { schedulerPollMs: 1000, agentDispatchBatchSize: 4 },
-  polling?: Polling
-) => {
-  const scheduler = Singleton.make(
-    "workspace.agents",
-    repeatPoll(
-      tick(apps, true, agentDispatchBatchSize).pipe(
-        Effect.catchCause((cause) => Effect.logError("Agent scheduler pass failed", cause))
-      ),
-      schedulerPollMs,
-      polling
-    ),
-    { shardGroup: "scheduler" }
-  )
-
-  return Layer.merge(role === "worker" ? Layer.empty : scheduler, role === "scheduler" ? Layer.empty : worker(apps))
-}
+export const agents = (role: "all" | "scheduler" | "worker", apps: ReadonlyArray<string>) =>
+  role === "scheduler" ? Layer.empty : worker(apps)

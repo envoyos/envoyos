@@ -5,12 +5,13 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { publish } from "@envoyos/events/Outbox"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import type { schedule } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { and, eq, inArray, lte, sql } from "drizzle-orm"
+import { and, eq, inArray, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -319,5 +320,10 @@ export const tick = Effect.fn("Sync.tick")(function*(apps: ReadonlyArray<string>
       })
     ), { concurrency, discard: true })
 
-  return jobs.length > 0
+  if (jobs.length === concurrency * 2) return Scheduler.Outcome.Worked()
+
+  const [next] = yield* db.select({ due: min(syncs.due) }).from(syncs)
+    .where(sql`${syncs.state} in ('ready', 'running')`)
+
+  return Scheduler.idleUntil(next.due)
 })

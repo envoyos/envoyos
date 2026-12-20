@@ -7,17 +7,19 @@
 import { installations } from "@envoyos/applications/Schema"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
+import { invitations } from "@envoyos/identity/access/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { destination } from "@envoyos/protocol/Notifications"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { and, count, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm"
+import { and, count, eq, gt, inArray, isNotNull, isNull, lte, min, sql } from "drizzle-orm"
 import { Cause, Clock, Config, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { expireInvites } from "./Invitations.ts"
 import { due, resolve } from "./Preferences.ts"
-import { channels, deliveries, interactions, occurrences, receipts, telegramLinks } from "./Schema.ts"
+import { challenges, channels, deliveries, interactions, occurrences, receipts, telegramLinks } from "./Schema.ts"
 import { interactionHash } from "./TelegramCommands.ts"
 import { activeChannel } from "./TelegramLinks.ts"
 import { deliver, type Result } from "./Transport.ts"
@@ -319,7 +321,17 @@ export const dispatch = Effect.fn("Notifications.tick")(function*(concurrency: n
       Effect.catch((error) => Effect.logWarning("Notification channel unavailable", Cause.fail(error)))
     ), { concurrency, discard: true })
 
-  return destinations.length > 0
+  if (destinations.length === 16) return Scheduler.Outcome.Worked()
+
+  // Pending sends, lost senders and invitation links to scrub when their invitation expires.
+  const [queued] = yield* db.select({ due: min(deliveries.due) }).from(deliveries)
+    .where(sql`${deliveries.state} in ('pending', 'sending')`)
+  const [links] = yield* db.select({
+    expires: sql<number | null>`min(least(${invitations.redeemUntil}, ${invitations.expires}))`.mapWith(Number)
+  }).from(challenges).innerJoin(invitations, eq(invitations.id, challenges.invitation))
+    .where(isNotNull(challenges.link))
+
+  return Scheduler.idleUntil(queued.due, links.expires)
 })
 
 /** @internal */

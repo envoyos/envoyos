@@ -1,9 +1,10 @@
 import { PgClient } from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { Wakeups } from "@envoyos/database/Wakeups"
 import { observeApplications } from "@envoyos/events/Applications"
-import { acknowledge, type Consumer, dispatch, record, reserve } from "@envoyos/events/Dispatch"
+import { acknowledge, type Consumer, deliver, record, reserve } from "@envoyos/events/Dispatch"
 import { decisions, deliveryHistory, history, inspect, list } from "@envoyos/events/History"
 import { publish } from "@envoyos/events/Outbox"
 import { configure, recover } from "@envoyos/events/Replay"
@@ -16,7 +17,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { submit } from "@envoyos/workflows/Runs"
 import { reports } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Cause, Clock, Effect, Layer, Logger, Queue } from "effect"
+import { Cause, Clock, Deferred, Duration, Effect, Fiber, Layer, Logger, Queue } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -27,8 +28,12 @@ const app = "alpha"
 const actor = OwnerId.make(randomUUID())
 const registered = consumers([app], { publish: () => Effect.void })
 
+// One scheduler pass of every subscriber task.
+const dispatch = (subscribers: ReadonlyMap<string, Consumer>) =>
+  Effect.forEach(subscribers, ([subscriber, consume]) => deliver(subscriber, consume), { discard: true })
+
 // LISTEN completes on a real connection, so wait in real time while the test clock stays fixed.
-const eventually = Effect.fnUntraced(function*(check: Effect.Effect<boolean>) {
+const eventually = Effect.fnUntraced(function*<E, R>(check: Effect.Effect<boolean, E, R>) {
   while (!(yield* check)) yield* TestClock.withLive(Effect.sleep("20 millis"))
 })
 
@@ -61,7 +66,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         assert.isEmpty(yield* db.select().from(reports))
         assert.strictEqual(yield* Queue.size(hints), 0)
         yield* db.insert(reports).values(values)
-        assert.strictEqual((yield* Queue.take(hints)).payload, "events")
+        const woken = [(yield* Queue.take(hints)).payload, (yield* Queue.take(hints)).payload]
+        assert.deepEqual(woken.sort(), ["events:live", "events:search"])
         const [fact] = yield* list({ name })
         assert.lengthOf(yield* deliveryHistory(fact.id), 2)
         const claims = (yield* Effect.all([reserve("search"), reserve("search")], { concurrency: 2 })).flat()
@@ -188,6 +194,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         assert.lengthOf(entries, 1)
         assert.isTrue(Cause.hasDies(entries[0]))
       }).pipe(Effect.provide([runtime, Logger.layer([capture])]))
+    }))
+
+  it.effect("a slow subscriber does not delay another", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2100, 0, 5))
+      const { runtime } = yield* Postgres
+      const release = yield* Deferred.make<void>()
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const id = yield* db.transaction((tx) => publish(tx, { app, name: "storage.object.created", id: randomUUID() }))
+        const slow: Consumer = () => Effect.as(Deferred.await(release), "completed")
+        const fast: Consumer = () => Effect.succeed("completed")
+        const tasks = [
+          { name: "Events.search", run: deliver("search", slow) },
+          { name: "Events.live", run: deliver("live", fast) }
+        ]
+        const settings = { ceiling: Duration.minutes(5), fallback: Duration.seconds(5), concurrency: 2 }
+        const state = (subscriber: string) =>
+          deliveryHistory(id).pipe(Effect.map((rows) => rows.find((row) => row.subscriber === subscriber)?.state))
+
+        const scheduler = yield* Effect.forkChild(Scheduler.run(tasks, settings))
+        yield* eventually(Effect.map(state("live"), (current) => current === "completed"))
+        assert.strictEqual(yield* state("search"), "claimed")
+
+        yield* Deferred.succeed(release, undefined)
+        yield* eventually(Effect.map(state("search"), (current) => current === "completed"))
+        yield* Fiber.interrupt(scheduler)
+      }).pipe(Effect.scoped, Effect.provide([runtime, Wakeups.disabled]))
     }))
 
   it.effect("delivers a payload to prefix subscribers only", () =>

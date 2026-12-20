@@ -1,21 +1,22 @@
 # Execution settings
 
-Set these variables on the server and restart the affected processes. The scheduler, worker and combined server validate the polling and concurrency settings on startup. Use whole numbers within the listed ranges. Omit a variable to keep its default.
+Set these variables on the server and restart the affected processes. The scheduler, worker and combined server validate the scheduling and concurrency settings on startup. Use whole numbers within the listed ranges. Omit a variable to keep its default.
 
-## Polling
+## Scheduling
 
-| Variable              | Default (ms) |   Range (ms) | What runs                                                                    |
-| --------------------- | -----------: | -----------: | ---------------------------------------------------------------------------- |
-| `SCHEDULER_POLL_MS`   |         1000 |    250–10000 | Workflow, agent and automation scheduling                                    |
-| `WORKER_POLL_MS`      |         1000 |     100–5000 | Cluster message polling                                                      |
-| `DELIVERY_POLL_MS`    |         2000 |    250–60000 | Integration sync, webhooks, notifications and external search indexing       |
-| `MAINTENANCE_POLL_MS` |        60000 | 10000–300000 | Expired attempts, agent memory cleanup, stale integrations and health checks |
+One scheduler runs every durable job as a task. Each task records when its next row becomes due and sleeps until then. Inserts wake the matching task after commit through PostgreSQL NOTIFY. Maintenance tasks run on fixed intervals: retention every hour, memory and integration cleanup every 10 minutes, and telemetry and backup checks every minute when configured.
 
-Empty workflow, agent, automation, event, webhook, notification and sync polls double their wait up to `IDLE_POLL_MAX_MS` (default 5000, range 500–60000). The wait never drops below the configured base interval unless a notification arrives. Work resets the delay. Longer waits can delay scheduled work, retries and recovery from missed notifications.
+| Variable                | Default (ms) |   Range (ms) | Effect                                                         |
+| ----------------------- | -----------: | -----------: | -------------------------------------------------------------- |
+| `SCHEDULER_IDLE_MAX_MS` |       300000 | 5000–3600000 | Longest an idle task sleeps while LISTEN is connected          |
+| `SCHEDULER_FALLBACK_MS` |         5000 |    500–60000 | Longest an idle task sleeps while LISTEN is down or turned off |
+| `WORKER_POLL_MS`        |         1000 |     100–5000 | Cluster message polling                                        |
 
-By default, each scheduler with a pool larger than one reserves one PostgreSQL session for LISTEN. Inserts wake the relevant idle queue after commit. Set `SCHEDULER_NOTIFICATIONS=false` for transaction pooling. Timed polls continue with or without a listener.
+Work written without a wake trigger waits up to `SCHEDULER_IDLE_MAX_MS`. Unpausing an automation rule or an event subscriber is one such case.
 
-Scheduler loops wait after each pass. Shorter waits increase database traffic. Each integration account keeps its 15-minute health check interval. Polling changes leave leases and retry rules in place.
+By default, each process with a pool larger than one reserves one PostgreSQL session for LISTEN. Set `SCHEDULER_NOTIFICATIONS=false` for transaction pooling. Every task then rechecks at least every `SCHEDULER_FALLBACK_MS`.
+
+A failed task retries after 1 second, doubling up to the idle limit, with 20% jitter. Other tasks keep running. Each integration account keeps its 15-minute health check interval.
 
 ## Throughput
 
@@ -27,7 +28,7 @@ Scheduler loops wait after each pass. Shorter waits increase database traffic. E
 | `NOTIFICATION_CONCURRENCY`  |       2 |  1–16 | Parallel notification deliveries from a batch of up to 16                                                    |
 | `SEARCH_BATCH_SIZE`         |      50 | 1–200 | Documents per batch sent to Meilisearch or Typesense                                                         |
 
-The scheduler caps each agent, integration, webhook and notification pass at half the application pool after subtracting a LISTEN connection, rounded down with a minimum of one. Separate passes can overlap. With eight connections and a listener, each pass can run at most three tasks at once.
+The scheduler runs at most half the application pool's tasks at once, after subtracting a LISTEN connection, rounded down with a minimum of one. The same cap limits each agent, integration, webhook and notification pass. With eight connections and a listener, at most three tasks run at once.
 
 The scheduler publishes one search batch per pass. Manual replay processes successive batches. The batch size leaves query result limits unchanged.
 

@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { and, count, eq, gt, isNull, lte, min, ne, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -115,11 +116,17 @@ const relocate = Effect.fnUntraced(function*(id: string, destination: string, no
   yield* switchLocation(yield* prepare(id, destination))
 })
 
-/** @internal */
+/**
+ * Moves one batch of blobs toward the requested location. A request to move wakes the scheduler, so an idle or failed
+ * move has no due time. While old uploads may still publish at the source, the move rechecks every 5 seconds.
+ *
+ * @internal
+ */
 export const moveBatch = Effect.gen(function*() {
+  const idle = Scheduler.Outcome.Idle({ next: undefined })
   const db = yield* Database
   const [row] = yield* db.select().from(placement).where(and(singleton, eq(placement.state, "moving")))
-  if (!row) return
+  if (!row) return idle
   const current = and(singleton, eq(placement.revision, row.revision), eq(placement.state, "moving"))
   const remaining = and(isNull(blobs.deletedAt), ne(blobs.location, row.destination))
   const selected = yield* db.select({ id: blobs.id }).from(blobs).where(remaining).orderBy(blobs.id).limit(16)
@@ -129,10 +136,10 @@ export const moveBatch = Effect.gen(function*() {
       const error = result.failure
       const reason = error._tag === "ProviderError" || error instanceof MigrationError ? error.reason : "Unavailable"
       yield* db.update(placement).set({ state: "failed", reason }).where(current)
-      return
+      return idle
     }
   }
-  if (selected.length === 16) return
+  if (selected.length === 16) return Scheduler.Outcome.Worked()
   // Old reservations can still publish at their original location. Wait for them before marking the move done.
   const now = yield* Clock.currentTimeMillis
   const outstanding = and(ne(uploads.location, row.destination), isNull(uploads.cleanedAt))
@@ -143,9 +150,12 @@ export const moveBatch = Effect.gen(function*() {
     const done = yield* expire(id, now).pipe(Effect.result)
     if (done._tag === "Failure") {
       yield* db.update(placement).set({ state: "failed", reason: "Cleanup" }).where(current)
-      return
+      return idle
     }
   }
-  if (yield* db.$count(uploads, outstanding)) return
-  if (!(yield* db.$count(blobs, remaining))) yield* db.update(placement).set({ state: "ready" }).where(current)
+  if (yield* db.$count(uploads, outstanding)) return Scheduler.Outcome.Idle({ next: now + 5000 })
+  if (yield* db.$count(blobs, remaining)) return Scheduler.Outcome.Idle({ next: now + 5000 })
+
+  yield* db.update(placement).set({ state: "ready" }).where(current)
+  return idle
 })

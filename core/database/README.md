@@ -24,6 +24,10 @@ Review the generated SQL before applying it. For a development fixture, use `pnp
 
 Keep generated SQL in [the server migration history](../../apps/server/drizzle). Fixture tables have a [separate history](../../apps/server/drizzle-fixtures). Run `pnpm test:database` at the repository root to exercise the schema in Docker.
 
+## Wake the scheduler
+
+The scheduler sleeps until a task's next due time or a NOTIFY on `envoyos_work`. Any new queue table needs a wake trigger in the migration history. Without one, new rows wait up to `SCHEDULER_IDLE_MAX_MS` (5 minutes by default). Prefer statement-level triggers, so a batch write sends one NOTIFY, and fire only on real changes, so a task's own writes do not wake it again.
+
 ## Check the result
 
 Check the rehearsal output for the expected migration. If startup reports a schema mismatch, compare the database status with the migration history for that build before retrying.

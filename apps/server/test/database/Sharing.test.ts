@@ -95,7 +95,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         let opened = 0
         const transact: Transact<SqlError | EffectDrizzleQueryError> = (work) =>
           Effect.suspend(() =>
-            ++opened === 2 ? db.update(shares).set({ revokedAt: 1 }).where(eq(shares.id, id)) : Effect.void
+            ++opened === 2
+              ? Effect.asVoid(db.update(shares).set({ revokedAt: 1 }).where(eq(shares.id, id)))
+              : Effect.void
           ).pipe(Effect.andThen(db.transaction((tx) =>
             work(
               {

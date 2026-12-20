@@ -12,7 +12,17 @@ import { Clock, Config, ConfigProvider, Console, Effect, FileSystem, Schema, Str
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { credentials as archiveCredentials } from "./ArchiveCredentials.ts"
-import { checksum, copyLocal, localProducts, restoreFiles } from "./ArchiveFiles.ts"
+import {
+  cachedCopy,
+  checksum,
+  copyLocal,
+  type Entry,
+  keep,
+  localProducts,
+  pruneCache,
+  readIndex,
+  restoreFiles
+} from "./ArchiveFiles.ts"
 
 const digest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
 const size = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -164,7 +174,13 @@ const capture = Effect.fnUntraced(function*(slug?: string) {
     expected: 0
   }
   yield* fs.writeFileString(path, JSON.stringify(record))
-  const bytes = [...files, ...products].reduce((sum, item) => sum + item.bytes, 0)
+
+  // Budget space only for content the cache lacks.
+  const index = yield* readIndex
+  let bytes = 0
+  for (const row of [...files, ...products]) {
+    if (!(yield* cachedCopy(index, row))) bytes += row.bytes
+  }
 
   yield* Console.log(slug ? "app_" + apps[0].id.replaceAll("-", "") : Math.ceil(bytes / 1024))
 })
@@ -180,31 +196,35 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
   const matches = (yield* fs.exists(marker))
     ? (yield* fs.readFileString(marker)) === sha256Hex(endpoint + "/" + bucket)
     : !live || (live === bucket && (!origin || origin === endpoint))
-  const entries = new Map([...record.catalogue.files, ...record.products].map((row) => [row.key, row]))
-  const objects: Array<Manifest["objects"][number]> = []
+  const entries = new Map<string, Entry>([...record.catalogue.files, ...record.products].map((row) => [row.key, row]))
+  const index = yield* readIndex
 
-  for (const row of entries.values()) {
-    if (row.key.startsWith("local/")) {
-      objects.push(yield* copyLocal(row))
-    } else if (store) {
-      if (!row.key.startsWith("primary/")) return yield* Effect.fail("Unsupported object location.")
-      const result = yield* Effect.scoped(Effect.gen(function*() {
-        const file = yield* store.fetch(row.key, row.bytes, "etag" in row ? row.etag : undefined)
-        const pending = yield* fs.makeTempFileScoped({ directory: "." })
-        yield* Stream.run(file.body, fs.sink(pending))
-        const sha256 = yield* checksum(fs.stream(pending))
+  const copyOne = Effect.fnUntraced(function*(row: Entry) {
+    const cached = yield* cachedCopy(index, row)
+    if (cached) return { ...cached, etag: row.etag, fetched: false }
 
-        if ("sha256" in row && row.sha256 !== sha256) return yield* Effect.fail("Object checksum mismatch.")
-        yield* fs.copyFile(pending, "recovery/" + sha256)
+    if (row.key.startsWith("local/")) return { ...yield* copyLocal(row), etag: row.etag, fetched: true }
+    if (!store) return undefined
+    if (!row.key.startsWith("primary/")) return yield* Effect.fail("Unsupported object location.")
 
-        return { key: row.key, bytes: row.bytes, sha256, type: file.type }
-      })).pipe(Effect.result)
-      if (result._tag === "Success") objects.push(result.success)
-      else if (typeof result.failure === "string" || result.failure._tag !== "ProviderError") {
-        return yield* Effect.fail(result.failure)
-      }
+    const result = yield* Effect.scoped(Effect.gen(function*() {
+      const file = yield* store.fetch(row.key, row.bytes, row.etag)
+      const sha256 = yield* keep(file.body, row.sha256)
+
+      return { key: row.key, bytes: row.bytes, sha256, type: file.type, etag: row.etag, fetched: true }
+    })).pipe(Effect.result)
+    if (result._tag === "Success") return result.success
+    // A missing or unreadable object leaves coverage incomplete instead of failing the database backup.
+    if (typeof result.failure === "string" || result.failure._tag !== "ProviderError") {
+      return yield* Effect.fail(result.failure)
     }
-  }
+    return undefined
+  })
+
+  const copies = (yield* Effect.forEach(entries.values(), copyOne, { concurrency: 4 })).filter((row) =>
+    row !== undefined
+  )
+  const objects = copies.map(({ key, bytes, sha256, type }) => ({ key, bytes, sha256, type }))
   const remote = store ? yield* store.list("primary/products/") : []
   if (JSON.stringify([...(yield* localProducts), ...remote]) !== JSON.stringify(record.products)) {
     return yield* Effect.fail("Product files changed during backup. Retry.")
@@ -219,6 +239,15 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
 
   const complete = objects.length === entries.size && matches
   yield* fs.writeFileString(path, JSON.stringify({ ...record, objects, expected: entries.size, complete }))
+  const removed = yield* pruneCache(copies)
+  const fetched = copies.filter((row) => row.fetched)
+
+  yield* Console.log(JSON.stringify({
+    objects: objects.length,
+    fetched: fetched.length,
+    fetchedBytes: fetched.reduce((sum, row) => sum + row.bytes, 0),
+    removed
+  }))
   if (!complete) yield* Console.error("Incomplete object coverage. Check the reader, bucket and missing files.")
 })
 

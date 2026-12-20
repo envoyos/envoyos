@@ -89,7 +89,8 @@ finish() {
   code=$?
   if [ "$code" != 0 ]; then report false; fi
   if [ -n "$sandbox" ]; then rm -rf "$sandbox"; rm -f rehearsals/current; fi
-  rm -rf snapshot recovery backup-result
+  # recovery/ is the archive cache. The next copy reuses it and clears its partial downloads.
+  rm -rf snapshot backup-result
   exit "$code"
 }
 if [ "$1" = check ]; then stage=check; fi
@@ -159,6 +160,8 @@ if [ "$1" = drill ] || [ "$1" = recover ]; then
     mkdir "$sandbox"
     target="$PWD/$sandbox/data"
   fi
+  # Restore archived objects beside the cache in recovery/, never into it.
+  unpacked=${sandbox:-recovering}
   repo --no-lock stats --json "$id" > restore-size
   required=$(jq -er '.total_size/1024 | ceil' restore-size)
   reason=space
@@ -167,22 +170,24 @@ if [ "$1" = drill ] || [ "$1" = recover ]; then
     space /restore "$((required+65536))"
   fi
   reason=repository
-  rm -rf recovery
-  repo --no-lock restore "$id:/var/lib/postgresql/recovery" --target recovery --verify
+  rm -rf recovering
+  mkdir -p "$unpacked"
+  repo --no-lock restore "$id:/var/lib/postgresql/recovery" --target "$unpacked/recovery" --verify
+  restored_inventory() { (cd "$unpacked" && inventory "$@"); }
   reason=kit
-  test "$(jq -er .kit.generation recovery/manifest.json)" = "$(cat /evidence/generation)" || {
+  test "$(jq -er .kit.generation "$unpacked/recovery/manifest.json")" = "$(cat /evidence/generation)" || {
     echo "Stale kit. Choose a matching kit and snapshot." >&2; exit 1;
   }
   reason=objects
-  inventory verify
+  restored_inventory verify
   if [ "$1" = recover ]; then
     if [ -d /restore-files ]; then
       reason=space
-      bytes=$(jq -er '[.objects[].bytes] | add // 0' recovery/manifest.json)
+      bytes=$(jq -er '[.objects[].bytes] | add // 0' "$unpacked/recovery/manifest.json")
       space /restore-files "$((bytes/1024+65536))"
     fi
     reason=objects
-    inventory rehydrate
+    restored_inventory rehydrate
   fi
   reason=database
   repo --no-lock restore "$id:/var/lib/postgresql/snapshot" --target "$target" --verify
@@ -190,9 +195,9 @@ if [ "$1" = drill ] || [ "$1" = recover ]; then
   pg_verifybackup "$target"
   # No network listener or inherited archive/replication commands during inspection.
   pg_ctl -D "$target" -l /tmp/drill.log -o "-c listen_addresses='' -c archive_mode=off -c shared_buffers=32MB -c max_logical_replication_workers=0 -c autovacuum=off -c shared_preload_libraries='' -k /tmp" -w start
-  trap 'pg_ctl -D "$target" -m fast -w stop || exit 1; if [ "$1" = drill ]; then report false; rm -rf "$sandbox" recovery; rm -f rehearsals/current; fi; exit 1' EXIT
+  trap 'pg_ctl -D "$target" -m fast -w stop || exit 1; if [ "$1" = drill ]; then report false; rm -rf "$sandbox"; rm -f rehearsals/current; fi; exit 1' EXIT
   reason=permissions
-  inventory cluster
+  restored_inventory cluster
   if [ "$1" = recover ] && [ "${RECOVERY_LOCAL:-}" = 1 ]; then
     # Only this fresh, private restore is writable. Quarantine before it can
     # boot and retire references to the original host's staging and copies.
@@ -214,10 +219,11 @@ SQL
   trap - EXIT
   if [ "$1" = recover ]; then
     if [ "${RECOVERY_REMOTE:-}" = 1 ] && [ "${RECOVERY_LOCAL:-}" = 1 ]; then
-      rm -rf recovery
+      rm -rf recovering
     else
       mkdir restored
-      mv recovery restored/
+      mv recovering/recovery restored/
+      rmdir recovering
     fi
     touch /restore/19/.verified
     echo "Verified cluster, kit generation, object copies and application permissions. Services remain stopped."
@@ -262,8 +268,8 @@ repo cat config >/dev/null 2>open-error || {
 }
 
 echo "Starting PostgreSQL cluster backup at $(date -u)"
-rm -rf snapshot recovery
-mkdir recovery
+rm -rf snapshot
+mkdir -p recovery
 reason=objects
 objects=$(inventory capture)
 reason=space

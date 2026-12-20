@@ -54,6 +54,8 @@ Both installation paths back up the whole PostgreSQL cluster, including managed 
 
 Backups include local objects and product files. For Console-managed storage the backup service receives encrypted storage credentials separately from the server vault. A separate reader with read and list access is optional. For environment-managed external files, supply `BACKUP_OBJECT_ENDPOINT` (HTTPS origin), `BACKUP_OBJECT_BUCKET`, `BACKUP_OBJECT_ACCESS_KEY_ID`, `BACKUP_OBJECT_SECRET_ACCESS_KEY` and optionally `BACKUP_OBJECT_REGION` (default `auto`). Keep the reader separate from the repository writer.
 
+The backup service keeps archived files on its staging volume between runs. Each backup fetches only files that are new or changed, four at a time, and hashes them as they arrive. Files no longer in the catalogue leave the cache after the next successful copy. Allow staging space for one copy of all files.
+
 Advanced installations can instead write directly to an HTTPS `BACKUP_ENDPOINT` with `BACKUP_BUCKET`, `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY`. That repository uses the `postgres` prefix. Use the terminal recovery path for this layout. Keep the default local archive for Console-managed replication.
 
 Leave at least 256 MiB of memory available for the preflight check. Allow space for two staging copies, WAL growth and the archive. Preflight checks leave `BACKUP_RESERVE_MB` free (default 1024 MiB). Local archives also have a 32768 MiB budget (`BACKUP_MAX_MB`). Concurrent writes can still use free space. A full destination stops new backups. Add space or change destinations before trying again.

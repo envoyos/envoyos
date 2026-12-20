@@ -41,11 +41,16 @@ SSL_CERT_FILE=/tmp/root.crt
 EOF
 export BACKUP_ENV=$PWD/backup.env
 run(){ compose run --rm --no-deps -T -v "$scratch/cert:/tmp/root.crt:ro" "$@"; }
-run backup backup now
+run backup backup now >"$work/first"
+grep '"fetched"' "$work/first" | jq -ce 'select(.objects == 2 and .fetched == 2)'
+# The staging volume keeps archived objects, so an unchanged run fetches nothing.
+run backup backup now >"$work/repeat"
+grep '"fetched"' "$work/repeat" | jq -ce 'select(.objects == 2 and .fetched == 0 and .fetchedBytes == 0 and .removed == 0)'
 run backup backup drill
 run backup backup check
 id=$(run backup backup list|jq -er '.[0]|select(.tags|index("objects"))|.id')
 run --entrypoint sh backup -c 'cat /reports/inventory.json; jq -e ".copied == 2 and .complete and .remote == 1" /reports/inventory.json'
+snapshots=$(run backup backup list | jq -c '[.[].id]')
 # Force a real pack upload to fail, then interrupt Restic during its retry window.
 cat >"$scratch/Caddyfile" <<'CADDY'
 https://files.test {
@@ -94,11 +99,16 @@ done
 test ! -f "$scratch/interrupt"
 if wait "$job"; then echo "upload not interrupted"; exit 1; fi
 run --entrypoint sh backup -ec 'jq -e ".ok==false and .reason==\"repository\"" /reports/snapshot.json'
-test "$id" = "$(run backup backup list|jq -er 'if length==1 then .[0].id else empty end')"
+test "$snapshots" = "$(run backup backup list | jq -c '[.[].id]')"
 echo 'Interrupted repository upload preserved earlier snapshot'
-s3 -X DELETE http://localhost:8333/workspace/primary/blob1
+# A file the bucket never held leaves coverage incomplete. Archived files stay covered by their copies.
+missing=$(printf 'missing object'|shasum -a 256|awk '{print $1}')
+compose exec -T postgres psql -Xwq -U postgres -d workspace -v ON_ERROR_STOP=1 <<SQL
+INSERT INTO storage.blobs(id,app,owner,bytes,sha256,location,key,created_at) values ('00000000-0000-4000-8000-000000000020','journal','test',14,'$missing','primary','blob2',0);
+INSERT INTO storage.objects(id,app,owner,bytes,sha256,name,media_type,blob_id,root_id,version,created_at) values ('00000000-0000-4000-8000-000000000021','journal','test',14,'$missing','missing','text/plain','00000000-0000-4000-8000-000000000020','00000000-0000-4000-8000-000000000021',1,0);
+SQL
 if run backup backup now; then echo 'should have refused'; exit 2; fi
-run --entrypoint sh backup -c 'cat /reports/inventory.json; jq -e ".copied == 1 and .expected == 2 and (.complete|not)" /reports/inventory.json'
+run --entrypoint sh backup -c 'cat /reports/inventory.json; jq -e ".copied == 2 and .expected == 3 and (.complete|not)" /reports/inventory.json'
 partial=$(run backup backup list|jq -er '.[]|select(.tags|index("incomplete"))|.id')
 if run backup backup drill "$partial" >"$work/refusal" 2>&1; then exit 1; fi
 grep -q 'Incomplete object coverage' "$work/refusal"

@@ -6,8 +6,8 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { localFileKey } from "@envoyos/storage/provider/LocalFiles"
-import { Effect, FileSystem, Option, Stream } from "effect"
-import { createHash } from "node:crypto"
+import { Console, Effect, FileSystem, Option, Schema, Stream } from "effect"
+import { createHash, randomUUID } from "node:crypto"
 import { dirname } from "node:path"
 
 const mime = (root: string, path: string) => root + "/mime-" + sha256Hex(path)
@@ -24,6 +24,113 @@ export const checksum = Effect.fnUntraced(function*<E, R>(stream: Stream.Stream<
 })
 
 type Copy = { key: string; bytes: number; sha256: string; type: string }
+
+/**
+ * A catalogue file names its digest. A product names only its ETag until it is read.
+ * @internal
+ */
+export type Entry = { key: string; bytes: number; sha256?: string; etag?: string }
+
+const archived = Schema.Struct({
+  bytes: Schema.Int,
+  sha256: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)),
+  type: Schema.String,
+  etag: Schema.optional(Schema.String)
+})
+
+/** Archived copies by object key. The staging volume keeps them between backups. */
+const indexFile = "recovery/objects.json"
+
+/** Downloads land here first. It shares the cache's filesystem, so the rename never copies. */
+const partial = "recovery/.partial"
+
+/** @internal */
+export type ArchiveIndex = ReadonlyMap<string, typeof archived.Type>
+
+/** @internal */
+export const readIndex = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists(indexFile))) return new Map() as ArchiveIndex
+
+  const decoded = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, archived)))(
+    yield* fs.readFileString(indexFile)
+  )
+  if (Option.isSome(decoded)) return new Map(Object.entries(decoded.value)) as ArchiveIndex
+
+  // A damaged index only costs a full fetch. Every copy is hashed again on the way in.
+  yield* Console.error("Ignoring an unreadable archive index. Fetching every object again.")
+  return new Map() as ArchiveIndex
+})
+
+/**
+ * Return the archived copy of an entry when its digest or ETag and its size still match, without reading it.
+ * @internal
+ */
+export const cachedCopy = Effect.fnUntraced(function*(index: ArchiveIndex, row: Entry) {
+  const fs = yield* FileSystem.FileSystem
+  const entry = index.get(row.key)
+  if (!entry || entry.bytes !== row.bytes) return undefined
+  if (row.sha256 !== undefined ? entry.sha256 !== row.sha256 : entry.etag !== row.etag) return undefined
+
+  const file = "recovery/" + entry.sha256
+  if (!(yield* fs.exists(file)) || Number((yield* fs.stat(file)).size) !== row.bytes) return undefined
+
+  return { key: row.key, bytes: row.bytes, sha256: entry.sha256, type: entry.type }
+})
+
+/**
+ * Hash a stream while writing it beside the cache, then rename it to its digest. A mismatch with the declared
+ * digest fails before the copy becomes visible.
+ * @internal
+ */
+export const keep = Effect.fnUntraced(function*<E, R>(body: Stream.Stream<Uint8Array, E, R>, expected?: string) {
+  const fs = yield* FileSystem.FileSystem
+  const hash = createHash("sha256")
+  const pending = partial + "/" + randomUUID()
+
+  yield* fs.makeDirectory(partial, { recursive: true })
+  yield* body.pipe(
+    Stream.tap((bytes) =>
+      Effect.sync(() => {
+        hash.update(bytes)
+      })
+    ),
+    Stream.run(fs.sink(pending, { flag: "wx" }))
+  )
+
+  const sha256 = hash.digest("hex")
+  if (expected !== undefined && expected !== sha256) return yield* Effect.fail("Object checksum mismatch.")
+  yield* fs.rename(pending, "recovery/" + sha256)
+
+  return sha256
+})
+
+/**
+ * Keep only the listed copies, record them for the next run and return how many unlisted copies were removed.
+ * @internal
+ */
+export const pruneCache = Effect.fnUntraced(function*(objects: ReadonlyArray<Copy & { etag?: string | undefined }>) {
+  const fs = yield* FileSystem.FileSystem
+  const listed = new Set(objects.map((row) => row.sha256))
+  let removed = 0
+
+  for (const name of yield* fs.readDirectory("recovery")) {
+    if (!/^[0-9a-f]{64}$/.test(name) || listed.has(name)) continue
+    yield* fs.remove("recovery/" + name)
+    removed++
+  }
+
+  const index = Object.fromEntries(objects.map(({ key, bytes, sha256, type, etag }) => [
+    key,
+    { bytes, sha256, type, ...etag === undefined ? {} : { etag } }
+  ]))
+  yield* fs.makeDirectory(partial, { recursive: true })
+  yield* fs.writeFileString(partial + "/objects.json", JSON.stringify(index))
+  yield* fs.rename(partial + "/objects.json", indexFile)
+  yield* fs.remove(partial, { recursive: true })
+
+  return removed
+})
 
 /** @internal */
 export const localProducts = Effect.gen(function*() {
@@ -61,7 +168,7 @@ export const localProducts = Effect.gen(function*() {
 })
 
 /** @internal */
-export const copyLocal = Effect.fnUntraced(function*(row: { key: string; bytes: number; sha256?: string }) {
+export const copyLocal = Effect.fnUntraced(function*(row: Entry) {
   const fs = yield* FileSystem.FileSystem
   const path = row.key.slice("local/".length)
   if (!localFileKey(path)) return yield* Effect.fail("Invalid local file path.")
@@ -76,14 +183,10 @@ export const copyLocal = Effect.fnUntraced(function*(row: { key: string; bytes: 
   const type = path.startsWith("products/")
     ? yield* fs.readFileString(mime("/files", path))
     : "application/octet-stream"
-  const pending = (yield* fs.makeTempDirectoryScoped({ directory: "." })) + "/copy"
-  yield* fs.copyFile(file, pending)
-  const sha256 = yield* checksum(fs.stream(pending))
-  if (row.sha256 && row.sha256 !== sha256) return yield* Effect.fail("Local file checksum mismatch.")
-  yield* fs.rename(pending, "recovery/" + sha256)
+  const sha256 = yield* keep(fs.stream(file), row.sha256)
 
   return { key: row.key, bytes: row.bytes, sha256, type }
-}, Effect.scoped)
+})
 
 /** @internal */
 export const restoreFiles = Effect.fnUntraced(

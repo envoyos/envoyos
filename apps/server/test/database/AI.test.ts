@@ -931,7 +931,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         }
 
         const now = yield* Clock.currentTimeMillis
-        const [settled] = yield* Budgets.usage(actor)
+        const settled = (yield* Budgets.usage(actor)).find((row) => row.model === "test")
+
+        if (!settled) return yield* Effect.die("Missing settled request")
+
+        // Open requests copy a settled one on the first model, so only the unfiltered policy counts them.
         const open = (key: string, state: "running" | "unresolved", reserved: number) =>
           db.transaction((tx) => Effect.gen(function*() {
             const { id: _, cost: __, input: ___, output: ____, ...request } = settled

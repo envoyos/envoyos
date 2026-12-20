@@ -197,15 +197,19 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
 
   const operator = Effect.fnUntraced(function*(input: typeof RestoreCommand.Type, fresh = true) {
     const at = yield* Clock.currentTimeMillis
-    return yield* db.transaction((tx) =>
-      restore({
-        tx,
-        origin: "local",
-        apps: [],
-        actor: { kind: "owner", id: account, fresh },
-        traceId: randomUUID(),
-        now: at
-      }, input)
+    return yield* restore(
+      (work) =>
+        db.transaction((tx) =>
+          work({
+            tx,
+            origin: "local",
+            apps: [],
+            actor: { kind: "owner", id: account, fresh },
+            traceId: randomUUID(),
+            now: at
+          })
+        ),
+      input
     ).pipe(Effect.provide(NodeServices.layer))
   })
   const [before] = yield* db.select().from(installations).where(eq(installations.id, app))

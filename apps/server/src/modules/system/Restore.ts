@@ -6,6 +6,7 @@
  */
 import { Conflict, type Installation, record } from "@envoyos/applications/Registry"
 import { installations, operations } from "@envoyos/applications/Schema"
+import type { Database } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
 import { RestoreReceipt } from "@envoyos/protocol/AppPoints"
 import type { RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
@@ -18,18 +19,55 @@ import { installedKey } from "@envoyos/workflows/Installed"
 import { freeze, reconcile } from "@envoyos/workflows/Restore"
 import { runs } from "@envoyos/workflows/Schema"
 import { and, eq, inArray, isNull } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Schema } from "effect"
+import type { SqlError } from "effect/sql/SqlError"
 import { isDeepStrictEqual } from "node:util"
 
 type Command = typeof RestoreCommand.Type
 type Review = Extract<Command, { action: "reviewRestore" }>
 
-const missingFiles = Effect.fnUntraced(function*(call: Call, app: Installation, owner: OwnerId, input: Review) {
-  const ids = [...new Set(input.work.flatMap((entry) => entry.files))]
-  if (!ids.length) return new Set<string>()
-  if (!app.grants.includes("storage.objects.read") || ids.length > 128) return new Set(ids)
+/**
+ * Runs `work` in its own short transaction with the operator's call.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Transact = <A, E, R>(
+  work: (call: Call) => Effect.Effect<A, E, R>
+) => Effect.Effect<A, E | EffectDrizzleQueryError | SqlError, R | Database>
 
-  const objects = yield* Effect.forEach(ids, (id) => lookup(call.tx, { app: app.id, owner }, id, call.now))
+type Stored = Effect.Success<ReturnType<typeof lookup>>
+
+// Only the database reads. The provider checks run after the transaction commits.
+const reviewReads = Effect.fnUntraced(function*(call: Call, app: Installation, owner: OwnerId, input: Review) {
+  const ids = [...new Set(input.work.flatMap((entry) => entry.files))]
+  // Without the grant, or past 128 files, every referenced file counts as missing.
+  const readable = app.grants.includes("storage.objects.read") && ids.length <= 128
+  const objects = readable && ids.length
+    ? yield* Effect.forEach(ids, (id) => lookup(call.tx, { app: app.id, owner }, id, call.now))
+    : undefined
+
+  const keys = input.intents.map(({ request }) => installedKey(request.key))
+  const known = keys.length ?
+    yield* call.tx.select().from(runs).where(and(
+      eq(runs.app, app.id),
+      eq(runs.principal, owner),
+      inArray(runs.key, keys)
+    )) :
+    []
+
+  return { app, owner, ids, objects, known }
+})
+
+const missingFiles = Effect.fnUntraced(function*(
+  ids: ReadonlyArray<string>,
+  objects: ReadonlyArray<Stored> | undefined
+) {
+  if (!ids.length) return new Set<string>()
+  if (!objects) return new Set(ids)
+
   const check = Effect.gen(function*() {
     const provider = yield* StorageProvider
     return yield* Effect.forEach(objects, (object) =>
@@ -52,8 +90,11 @@ const missingFiles = Effect.fnUntraced(function*(call: Call, app: Installation, 
   return new Set(ids.filter((_, index) => !available[index]))
 })
 
-const review = Effect.fnUntraced(function*(call: Call, app: Installation, owner: OwnerId, input: Review) {
-  const missing = yield* missingFiles(call, app, owner, input)
+const review = (
+  { app, owner, known }: Effect.Success<ReturnType<typeof reviewReads>>,
+  input: Review,
+  missing: ReadonlySet<string>
+) => {
   const timers = []
   const blocked = []
   const desired = new Map<string, boolean>()
@@ -63,15 +104,6 @@ const review = Effect.fnUntraced(function*(call: Call, app: Installation, owner:
     else if (ready) timers.push(item.timer)
     else blocked.push(item.timer.key)
   }
-
-  const keys = input.intents.map(({ request }) => installedKey(request.key))
-  const known = keys.length ?
-    yield* call.tx.select().from(runs).where(and(
-      eq(runs.app, app.id),
-      eq(runs.principal, owner),
-      inArray(runs.key, keys)
-    )) :
-    []
 
   const acknowledged = []
   const pending = []
@@ -101,10 +133,9 @@ const review = Effect.fnUntraced(function*(call: Call, app: Installation, owner:
     pending,
     quarantined: quarantined + desired.size
   } satisfies typeof RestorePlan.Type
-})
+}
 
-/** @internal */
-export const restore = Effect.fn("Applications.restore")(function*(call: Call, input: Command) {
+const decide = Effect.fnUntraced(function*(call: Call, input: Command) {
   if (call.origin !== "local" || call.actor?.kind !== "owner") return yield* new Forbidden()
   if (!call.actor.fresh) return yield* new FreshSignInRequired()
   const { tx, now } = call
@@ -149,7 +180,9 @@ export const restore = Effect.fn("Applications.restore")(function*(call: Call, i
     app.restoring !== ticket || app.credential !== credential || !Schema.is(RestoreReceipt)(previous) ||
     previous.point !== receipt.point
   ) return yield* new Conflict()
-  if (input.action === "reviewRestore") return yield* review(call, app, call.actor.id, input)
+  if (input.action === "reviewRestore") {
+    return { _tag: "Review" as const, reads: yield* reviewReads(call, app, call.actor.id, input) }
+  }
 
   yield* tx.update(installations).set({ restoring: null, restoreGeneration: candidate, healthy: !input.stopped }).where(
     where
@@ -167,3 +200,21 @@ export const restore = Effect.fn("Applications.restore")(function*(call: Call, i
   yield* record(call, app, "restore." + result.stage, app.revision, ticket)
   return result
 })
+
+/**
+ * Applies one restore command for the local owner. A review reads in one transaction and checks the provider for
+ * each referenced file after it commits, so the installation lock is never held across storage calls. The other
+ * actions run in one transaction.
+ *
+ * @internal
+ */
+export const restore = Effect.fn("Applications.restore")(
+  function*(transact: Transact, input: Command) {
+    const decided = yield* transact((call) => decide(call, input))
+    if (input.action !== "reviewRestore" || !("_tag" in decided) || decided._tag !== "Review") return decided
+
+    const missing = yield* missingFiles(decided.reads.ids, decided.reads.objects)
+
+    return review(decided.reads, input, missing)
+  }
+)

@@ -108,14 +108,27 @@ const asOwner = <A, E>(
     format
   )
 
-const withCall = <A, E>(work: (call: Call) => Effect.Effect<A, E>) => asOwner((actor, apps) => Effect.gen(function*() {
-  const db = yield* Database
-  const now = yield* Clock.currentTimeMillis
+// Each call runs in its own transaction, so a command can commit before remote work and continue in another.
+const ownerTransact =
+  (actor: OwnerId, apps: ReadonlyArray<string>) => <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
+    Effect.gen(function*() {
+      const db = yield* Database
+      const now = yield* Clock.currentTimeMillis
 
-  return yield* db.transaction((tx) =>
-    work({ tx, actor: { id: actor, kind: "owner", fresh: true }, apps, now, origin: "local", traceId: randomUUID() })
-  )
-}))
+      return yield* db.transaction((tx) =>
+        work({
+          tx,
+          actor: { id: actor, kind: "owner", fresh: true },
+          apps,
+          now,
+          origin: "local",
+          traceId: randomUUID()
+        })
+      )
+    })
+
+const withCall = <A, E>(work: (call: Call) => Effect.Effect<A, E>) =>
+  asOwner((actor, apps) => ownerTransact(actor, apps)(work))
 
 const runs = Command.make("runs").pipe(Command.withSubcommands([
   Command.make("list", {}, () => print(Runs.list())),
@@ -366,7 +379,9 @@ Command.make("operator").pipe(
         Effect.mapError(() => "Invalid application request")
       )
       if (Schema.is(RestoreCommand)(request)) {
-        return yield* withCall((call) => restore(call, request).pipe(Effect.provide(NodeServices.layer)))
+        return yield* asOwner((actor, apps) =>
+          restore(ownerTransact(actor, apps), request).pipe(Effect.provide(NodeServices.layer))
+        )
       }
       if (Schema.is(HostAlert)(request)) {
         return yield* withCall((call) => Effect.gen(function*() {

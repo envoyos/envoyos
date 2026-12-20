@@ -1,4 +1,7 @@
+import { Installed } from "@envoyos/api/Installations"
 import { platformVersion } from "@envoyos/protocol/Version"
+import { Schema } from "effect"
+
 import type { Page } from "../../features/shell/model/pages.ts"
 import { type Entry, pageSizes, type View } from "../../lib/records.ts"
 import { automationWorld } from "./automations.ts"
@@ -917,16 +920,13 @@ export function createWorld(scenario: string) {
     }
   }
 
+  fixtures.applications.push(...previewInstallations(now))
+
+  // Installed apps are keyed by installation ID, as the API keys them.
   const workloads = fixtures.applications.map((item, index) => ({
-    app: item.id,
+    app: Schema.is(Installed)(item.installation) ? item.installation.id : item.id,
     blocked: new Array<string>(),
-    capabilities: [
-      ...new Set([
-        ...(Array.isArray(item.capabilities) ? item.capabilities : []),
-        "storage",
-        ...(item.id === "tide" ? ["mcp", "search"] : [])
-      ])
-    ],
+    capabilities: ["storage", "mcp", "search"],
     storage: { stored: 3600000000 + index * 50000000, reserved: 480000000, limit: 10000000000 },
     runs: item.id === "tide" ?
       Array.from({ length: 12 }, (_, i) => ({
@@ -941,13 +941,12 @@ export function createWorld(scenario: string) {
       [],
     schedules: item.id === "tide" ?
       [
-        { name: "tide.people.stats", enabled: true, paused: false, nextRun: now + 8 * minute },
-        { name: "tide.tags.nightly", enabled: true, paused: false, nextRun: now + 132 * minute },
-        { name: "tide.alerts.brief", enabled: false, paused: false, nextRun: null }
+        { id: "schedule-people", name: "tide.people.stats", revision: 1, paused: false, nextRun: now + 8 * minute },
+        { id: "schedule-tags", name: "tide.tags.nightly", revision: 1, paused: false, nextRun: now + 132 * minute },
+        { id: "schedule-alerts", name: "tide.alerts.brief", revision: 3, paused: true, nextRun: null }
       ] :
       []
   }))
 
-  fixtures.applications.push(...previewInstallations(now))
   return { fixtures, records, runs, minute, trace, now, workloads }
 }

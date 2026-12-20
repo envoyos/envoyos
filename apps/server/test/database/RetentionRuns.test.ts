@@ -4,8 +4,6 @@ import { definitions, runs as agentRuns, steps as agentSteps } from "@envoyos/ag
 import { pruneRequests } from "@envoyos/ai/Retention"
 import { requests } from "@envoyos/ai/Schema"
 import { Database } from "@envoyos/database/Database"
-import { attempts as workloadAttempts } from "@envoyos/database/schema/Workloads"
-import { pruneWorkloads } from "@envoyos/database/Workloads"
 import { vault } from "@envoyos/identity/Schema"
 import { type AgentId, type AgentRunId, type ObjectId, OwnerId, type RunId } from "@envoyos/sdk/Identifiers"
 import { pruneEvents, pruneMoves, pruneUploads } from "@envoyos/storage/maintenance/Retention"
@@ -308,38 +306,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and i
           [open.id]
         )
         assert.isEmpty(yield* db.select().from(notes).where(eq(notes.incident, resolved.id)))
-      }).pipe(Effect.provide(runtime))
-    }))
-
-  it.effect("prunes finished workload attempts and keeps running ones", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-
-      yield* Effect.gen(function*() {
-        const db = yield* Database
-        const old = now - 91 * day
-        const attempt = (status: "running" | "completed", finishedAt: number | null) => ({
-          id: randomUUID(),
-          app: "retention",
-          name: "sample.tick",
-          kind: "schedule" as const,
-          status,
-          startedAt: old,
-          heartbeat: old,
-          finishedAt
-        })
-        const finished = attempt("completed", old)
-        const running = attempt("running", null)
-
-        yield* db.insert(workloadAttempts).values([finished, running])
-
-        assert.strictEqual(yield* pruneWorkloads(now - 90 * day, 500), 1)
-        assert.deepStrictEqual(
-          (yield* db.select({ id: workloadAttempts.id }).from(workloadAttempts).where(
-            eq(workloadAttempts.app, "retention")
-          )).map((row) => row.id),
-          [running.id]
-        )
       }).pipe(Effect.provide(runtime))
     }))
 

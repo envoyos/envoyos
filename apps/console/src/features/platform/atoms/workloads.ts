@@ -41,7 +41,12 @@ const schedule = EnvoyosApiClient.mutation("workspaceMaintenance", "schedule")
 /** @internal */
 export const setSchedule: Operation = ({ row }, get) => get.setResult(schedule, {
   reactivityKeys: queryKeys.platform.invalidate,
-  payload: { app: String(row.app), name: String(row.name), paused: Boolean(row.paused) }
+  payload: {
+    app: String(row.app),
+    id: String(row.id),
+    revision: Number(row.revision),
+    paused: Boolean(row.paused)
+  }
 })
 
 const capability = EnvoyosApiClient.mutation("workspaceMaintenance", "capability")

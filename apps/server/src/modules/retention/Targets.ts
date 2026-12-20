@@ -9,7 +9,6 @@ import * as Agents from "@envoyos/agents/Retention"
 import { pruneRequests } from "@envoyos/ai/Retention"
 import { type Prune, pruneIdempotency } from "@envoyos/database/Retention"
 import { idempotencyTtl } from "@envoyos/database/schema/Idempotency"
-import { pruneWorkloads } from "@envoyos/database/Workloads"
 import { pruneAutomations, pruneEvents } from "@envoyos/events/Retention"
 import * as Identity from "@envoyos/identity/Retention"
 import * as Integrations from "@envoyos/integrations/Retention"
@@ -60,7 +59,6 @@ export const targets: ReadonlyArray<Target> = [
   { name: "workflows.occurrences", category: "runs", prune: Workflows.pruneOccurrences },
   { name: "workflows.tool_runs", category: "runs", prune: Workflows.pruneToolRuns },
   { name: "agents.runs", category: "runs", prune: Agents.pruneRuns },
-  { name: "core.workload_attempts", category: "runs", prune: pruneWorkloads },
   { name: "ai.requests", category: "usage", prune: pruneRequests },
   { name: "telemetry.incidents", category: "incidents", prune: pruneIncidents },
   { name: "audit", category: "audit", prune: Identity.pruneAudit },

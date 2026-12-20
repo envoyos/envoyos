@@ -2,8 +2,6 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { attempts } from "@envoyos/database/schema/Workloads"
-import { expireAttempts, recordAttempt, scheduled } from "@envoyos/database/Workloads"
 import { guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, sessions, vault } from "@envoyos/identity/Schema"
@@ -25,11 +23,10 @@ import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/ht
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
-import { scheduler } from "../fixtures/Scheduler.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
 
 import { management } from "../../src/modules/workflows/Http.ts"
-import { changeCapability, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
+import { changeCapability, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseWorker } from "./InstalledJobs.ts"
@@ -85,73 +82,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
           "interrupted"
         )
         yield* toggle(true)
-        const [installation] = yield* db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
+        const [installation] = yield* db.transaction((tx) => workloads({ ...operator, tx }))
         assert.deepStrictEqual(installation.blocked, ["storage"])
         assert.strictEqual(installation.storage.stored, 50)
         yield* write.pipe(expectFailure({ _tag: "Forbidden" }))
         yield* charge(db, item, null, Effect.void)
         yield* toggle(false)
         yield* write
-      }).pipe(Effect.provide(runtime))
-    }))
-
-  it.effect("honors owner pauses and records successful and failed attempts without trace sampling", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-      yield* Effect.gen(function*() {
-        const db = yield* enrollment
-        const app = "sample"
-        const name = "sample.capture.resume"
-        const operator = {
-          actor: { kind: "owner" as const, id: account, fresh: true },
-          apps: [app],
-          now: 0,
-          traceId: randomUUID(),
-          origin: "https://api.os.localhost"
-        }
-        const pause = (paused: boolean, fresh = true) => db.transaction((tx) =>
-          changeSchedule(
-            { ...operator, actor: { ...operator.actor, fresh }, tx },
-            { app, name, paused },
-            [scheduler]
-          )
-        )
-        const inspect = db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
-        yield* pause(true, false).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
-
-        yield* pause(true)
-        yield* scheduled(app, name, Effect.die("paused schedule executed"))
-        const [stopped] = yield* inspect
-        assert.isTrue(stopped.schedules.some((item) => item.name === name && item.paused && item.nextRun === null))
-        assert.isEmpty(stopped.runs)
-
-        yield* pause(false)
-        yield* scheduled(app, name, Effect.void)
-        yield* TestClock.adjust("1 second")
-        assert.strictEqual(
-          yield* Effect.flip(recordAttempt(app, "sample.ParseCapture", "workflow", Effect.fail("private failure"))),
-          "private failure"
-        )
-        const [resumed] = yield* inspect
-        assert.deepStrictEqual(resumed.runs.map(({ name, status, kind }) => [name, status, kind]), [
-          ["sample.ParseCapture", "failed", "workflow"],
-          ["sample.capture.resume", "completed", "schedule"]
-        ])
-        assert.notInclude(JSON.stringify(resumed), "private failure")
-
-        const startedAt = (yield* Clock.currentTimeMillis) + 1000
-        yield* db.insert(attempts).values({
-          id: randomUUID(),
-          app,
-          name,
-          kind: "schedule",
-          status: "running",
-          startedAt,
-          heartbeat: startedAt
-        })
-        yield* TestClock.adjust("6 minutes")
-        yield* expireAttempts
-        assert.strictEqual((yield* inspect)[0].runs[0].status, "interrupted")
       }).pipe(Effect.provide(runtime))
     }))
 

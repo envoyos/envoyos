@@ -20,7 +20,7 @@ const attempts = Schema.Array(Schema.Struct({
 export function WorkloadHistory({ runs, trace }: { runs: unknown; trace: (id: string) => string }) {
   const [failed, setFailed] = useState(false)
   if (!Schema.is(attempts)(runs) || !runs.length) return null
-  const issues = runs.filter((item) => item.status === "failed" || item.status === "interrupted")
+  const issues = runs.filter((item) => item.status === "failed" || item.status === "timed_out")
   const visible = failed && issues.length ? issues : runs
   return (
     <Dialog>

@@ -1,5 +1,5 @@
 /**
- * Shared storage reservations and product-owned schedules.
+ * Shared storage reservations, schedules and recent runs of a registered or installed app.
  * @stability unstable
  * @since 0.0.1
  */
@@ -29,7 +29,8 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
-import { display, type Entry, humanize, keyOf, title } from "../../../lib/records.ts"
+import { display, type Entry, humanize, title } from "../../../lib/records.ts"
+import { serviceApp } from "../../../lib/serviceApp.ts"
 
 import { WorkloadHistory } from "./WorkloadHistory.tsx"
 
@@ -76,8 +77,9 @@ function AccessControls({ app, row }: { app: string; row: Entry }) {
 const storage = Schema.Struct({ stored: Schema.Int, reserved: Schema.Int, limit: Schema.Int })
 const schedules = Schema.Array(
   Schema.Struct({
+    id: Schema.String,
     name: Schema.String,
-    enabled: Schema.Boolean,
+    revision: Schema.Int,
     paused: Schema.Boolean,
     nextRun: Schema.NullOr(Schema.Int)
   })
@@ -111,7 +113,7 @@ function QuotaDialog({ app, usage, close }: { app: Entry; usage: typeof storage.
 
       setError("")
       setStarted(true)
-      submit({ row: { app: keyOf(app), previous, limit }, key: crypto.randomUUID(), value: "" })
+      submit({ row: { app: serviceApp(app).id, previous, limit }, key: crypto.randomUUID(), value: "" })
     }
   })
 
@@ -212,7 +214,8 @@ function StorageUsage({ app, usage }: { app: Entry; usage: typeof storage.Type }
 }
 
 /**
- * Show product schedules separately from workflow schedules.
+ * Show an app's storage, schedules and recent runs. Controls address the installation ID, or the app ID of a
+ * registered app.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -234,27 +237,29 @@ export function ApplicationWorkloads({ app, trace, settings = false }: {
     }
   )
   const { result, refresh } = useQuery(operator.detail(view))
+  const { id } = serviceApp(app)
   const loading = result._tag === "Initial"
   const row: Entry | undefined = loading
     ? {
       capabilities: Object.keys(permissions),
       storage: { stored: 2500000000, reserved: 125000000, limit: 10000000000 },
       schedules: ["Scheduled export", "Daily backup"].map((name) => ({
+        id: name,
         name,
-        enabled: true,
+        revision: 1,
         paused: false,
         nextRun: Date.now()
       }))
     }
     : result._tag === "Success"
-    ? result.value.find((item) => item.app === keyOf(app))
+    ? result.value.find((item) => item.app === id)
     : undefined
   if (settings) {
     if (result._tag === "Failure") return <Button variant="ghost" onClick={refresh}>Retry access settings</Button>
     if (!row) return <p>No access controls available for this app.</p>
     return (
       <Skeleton loading={loading} label="Loading access settings">
-        <AccessControls app={keyOf(app)} row={row} />
+        <AccessControls app={id} row={row} />
       </Skeleton>
     )
   }
@@ -267,7 +272,7 @@ export function ApplicationWorkloads({ app, trace, settings = false }: {
     )
   }
   const jobs = Schema.is(schedules)(row?.schedules)
-    ? row.schedules.filter((job) => job.enabled).sort((a, b) => (a.nextRun ?? Infinity) - (b.nextRun ?? Infinity))
+    ? [...row.schedules].sort((a, b) => (a.nextRun ?? Infinity) - (b.nextRun ?? Infinity))
     : []
   const usage = Schema.is(storage)(row?.storage) ? row.storage : undefined
   const history = Array.isArray(row?.runs) && row.runs.length > 0
@@ -296,7 +301,7 @@ export function ApplicationWorkloads({ app, trace, settings = false }: {
             {!jobs.length && <p className="p-4 text-xs text-fg-muted">No scheduled jobs</p>}
             <ul className="divide-y divide-hairline">
               {jobs.map((job) => (
-                <li key={job.name} className="flex min-h-[61px] items-center justify-between gap-3 px-4 py-3">
+                <li key={job.id} className="flex min-h-[61px] items-center justify-between gap-3 px-4 py-3">
                   <div className="grid min-w-0 gap-0.5">
                     <span className="truncate" title={job.name}>{humanize(job.name)}</span>
                     {job.paused ? <StatusValue name="Paused" /> : (
@@ -311,12 +316,12 @@ export function ApplicationWorkloads({ app, trace, settings = false }: {
                     size="sm"
                     variant={job.paused ? "secondary" : "ghost"}
                     aria-label={(job.paused ? "Resume " : "Pause ") + humanize(job.name)}
-                    loading={saving === job.name && change.result.waiting}
+                    loading={saving === job.id && change.result.waiting}
                     disabled={change.result.waiting}
                     onClick={() => {
-                      setSaving(job.name)
+                      setSaving(job.id)
                       change.submit({
-                        row: { app: keyOf(app), name: job.name, paused: !job.paused },
+                        row: { app: id, id: job.id, revision: job.revision, paused: !job.paused },
                         key: crypto.randomUUID(),
                         value: ""
                       })
@@ -330,7 +335,8 @@ export function ApplicationWorkloads({ app, trace, settings = false }: {
             </ul>
             {change.result._tag === "Failure" && (
               <p role="alert" className="px-4 pb-3 text-xs text-danger">
-                Couldn’t update {humanize(saving)}. Refresh and try again.
+                Couldn’t update{" "}
+                {humanize(jobs.find((job) => job.id === saving)?.name ?? "the schedule")}. Refresh and try again.
               </p>
             )}
           </ApplicationPanel>

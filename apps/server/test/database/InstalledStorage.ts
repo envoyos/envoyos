@@ -30,7 +30,8 @@ import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 export const installedContext = Effect.gen(function*() {
   const db = yield* Database
   const actor = { kind: "owner", id: OwnerId.make(randomUUID()), fresh: true } as const
-  yield* db.insert(owner).values({ id: actor.id })
+  // A file whose other cases enrolled the owner keeps that row. Nothing here joins on it.
+  yield* db.insert(owner).values({ id: actor.id }).onConflictDoNothing()
   const installation: Installation = {
     id: InstallationId.make(randomUUID()),
     slug: "storage-fixture",

@@ -24,7 +24,6 @@ import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
-import { scheduler } from "../fixtures/Scheduler.ts"
 
 import { createHash, randomUUID } from "node:crypto"
 import sharp from "sharp"
@@ -494,12 +493,12 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
 
         const operator = {
           actor: { kind: "owner" as const, id, fresh: true },
-          apps: [app, "sample"],
+          apps: [app],
           now: 0,
           traceId: randomUUID(),
           origin: "https://api.os.localhost"
         }
-        const inspect = db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
+        const inspect = db.transaction((tx) => workloads({ ...operator, tx }))
         const allocation = yield* db.transaction((tx) => storageInventory({ ...operator, tx }, "storage"))
         assert.containsSubset(allocation.find((row) => row.id === app), {
           principals: [
@@ -507,14 +506,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
             { principal: "Uploader 1", used: 0, reserved: body.length }
           ]
         })
-        const [current, sample] = yield* inspect
+        const [current] = yield* inspect
         assert.deepStrictEqual(current.storage, { stored: 0, reserved: body.length, limit: body.length })
-        assert.deepStrictEqual(sample.capabilities, ["schedules"])
-        assert.isTrue(sample.schedules.some((row) => row.name === "sample.capture.resume" && row.nextRun === 120000))
-        const [, paused] = yield* inspect.pipe(Effect.provide(ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ SAMPLE_SCHEDULES_ENABLED: "false" })
-        )))
-        assert.isTrue(paused.schedules.every((row) => !row.enabled && row.nextRun === null))
         const resize = (limit: number, previous: number, fresh = true) =>
           db.transaction((tx) =>
             changeQuota({ ...operator, tx, actor: { ...operator.actor, fresh } }, { app, previous, limit })

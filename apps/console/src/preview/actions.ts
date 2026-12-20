@@ -124,8 +124,8 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       }
       if (action === "setSchedule") {
         const item = workloads.find((item) => item.app === row.app)
-        const job = item?.schedules.find((job) => job.name === row.name)
-        if (job) job.paused = Boolean(row.paused)
+        const job = item?.schedules.find((job) => job.id === row.id)
+        if (job) Object.assign(job, { paused: Boolean(row.paused), revision: job.revision + 1 })
         return
       }
       if (action === "quota") {

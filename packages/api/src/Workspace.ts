@@ -7,6 +7,7 @@
 import { installation, releaseAction } from "@envoyos/protocol/Installation"
 import { retentionCategories, RetentionPolicy } from "@envoyos/protocol/Retention"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
+import { JobStatus } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -133,7 +134,8 @@ export const CapabilityControl = Schema.Struct({
 })
 const scheduleControl = Schema.Struct({
   app: Schema.NonEmptyString,
-  name: Schema.NonEmptyString,
+  id: Schema.String,
+  revision: Schema.Int,
   paused: Schema.Boolean
 })
 const storageQuota = Schema.Struct({ stored: bytes, reserved: bytes, limit: bytes })
@@ -220,19 +222,20 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
         id: Schema.String,
         name: Schema.String,
         kind: Schema.Literals(["schedule", "workflow"]),
-        status: Schema.Literals(["running", "completed", "failed", "interrupted"]),
+        status: JobStatus,
         startedAt: Schema.Int,
         finishedAt: Schema.NullOr(Schema.Int),
         trace: Schema.NullOr(Schema.String)
       })),
       schedules: Schema.Array(Schema.Struct({
+        id: Schema.String,
         name: Schema.String,
-        enabled: Schema.Boolean,
+        revision: Schema.Int,
         paused: Schema.Boolean,
         nextRun: Schema.NullOr(Schema.Int)
       }))
     }))
-  }).annotate(OpenApi.Summary, "List each application's workloads and capabilities"),
+  }).annotate(OpenApi.Summary, "List each registered and installed application's workloads and capabilities"),
   HttpApiEndpoint.post("capability", "/system/workloads/capability", {
     error,
     payload: CapabilityControl,

@@ -213,7 +213,7 @@ export const ownerSearch = (apps: ReadonlyArray<string>) => {
  */
 export const operations = (apps: ReadonlyArray<string>) => {
   const owner = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) => transact(apps, work)
-  const declared = Failure.declare((error) => Failure.settings(error) ?? Failure.search(error))
+  const declared = Failure.declare((error) => Failure.settings(error) ?? Failure.search(error) ?? Failure.job(error))
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(workspaceMaintenance),

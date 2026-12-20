@@ -13,6 +13,7 @@ import { InstallationId, ObjectId, OwnerId, PrincipalId } from "@envoyos/sdk/Ide
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
 import { blobs, nativeObjects, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
+import { schedules } from "@envoyos/workflows/scheduling/Schema"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
@@ -20,10 +21,12 @@ import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 import { setup } from "../../src/modules/agents/Http.ts"
 import { homeApps } from "../../src/modules/system/Dashboard.ts"
 import { serviceUsage } from "../../src/modules/workspace/ServiceUsage.ts"
+import { changeQuota, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { receiver } from "../fixtures/NotificationReceiver.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseConfiguration } from "./HostConfiguration.ts"
 import { exerciseSession } from "./InstalledSession.ts"
+import { installedContext } from "./InstalledStorage.ts"
 import { exerciseOwnerFailures } from "./OwnerFailures.ts"
 import { exerciseReleaseFreshness } from "./ReleaseChanges.ts"
 
@@ -534,6 +537,55 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
 
         yield* run(first.apply).pipe(expectFailure({ _tag: "Conflict" }))
         assert.notStrictEqual((yield* install(release)).id, first.id)
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("workload controls work for an installed app with fixtures off", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const { db, actor, installation, request } = yield* installedContext
+        const schedule = randomUUID()
+        yield* db.insert(schedules).values({
+          id: schedule,
+          owner: actor.id,
+          app: installation.id,
+          job: "entries.digest",
+          input: {},
+          rule: { kind: "cron", expression: "0 3 * * *", timezone: "UTC" },
+          misfire: "skip",
+          catchUpLimit: 1,
+          allowOverlap: false,
+          nextAt: 86_400_000
+        })
+        const transaction = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
+          db.transaction((tx) => work({ ...request, tx }))
+
+        const controls = transaction(workloads).pipe(
+          Effect.map((rows) => rows.find((row) => row.app === installation.id))
+        )
+
+        const listed = yield* controls
+        assert.isDefined(listed)
+        assert.deepStrictEqual(listed.schedules, [{
+          id: schedule,
+          name: "entries.digest",
+          revision: 1,
+          paused: false,
+          nextRun: 86_400_000
+        }])
+
+        const paused = yield* transaction((call) =>
+          changeSchedule(call, { app: installation.id, id: schedule, revision: 1, paused: true })
+        )
+        assert.deepStrictEqual(paused, { app: installation.id, id: schedule, revision: 2, paused: true })
+        assert.include((yield* controls)?.schedules[0], { paused: true, revision: 2 })
+
+        const limit = yield* transaction((call) =>
+          changeQuota(call, { app: installation.id, previous: listed.storage.limit, limit: 1_000 })
+        )
+        assert.strictEqual(limit.limit, 1_000)
       }).pipe(Effect.provide(runtime))
     }))
 })

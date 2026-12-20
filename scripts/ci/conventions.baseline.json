@@ -74,7 +74,6 @@
     "apps/console/src/hooks/useScreen.ts": 1,
     "apps/console/src/lib/collection.ts": 1,
     "apps/console/src/preview/install.ts": 1,
-    "apps/console/src/preview/world/console.ts": 1,
     "apps/console/src/preview/world/installed.ts": 1,
     "apps/console/src/preview/world/toolPreview.ts": 1,
     "apps/console/src/preview/world/toolRuns.ts": 1,

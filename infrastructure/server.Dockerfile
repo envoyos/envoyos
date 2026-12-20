@@ -100,6 +100,7 @@ COPY --from=build /workspace/apps/server/drizzle-fixtures apps/server/drizzle-fi
 COPY LICENSE /workspace/LICENSE
 ARG REVISION=development
 ENV REVISION=${REVISION} BIND=0.0.0.0 NODE_ENV=production
+ENV MIGRATIONS_DIRECTORY=/workspace/apps/server/drizzle FIXTURE_MIGRATIONS_DIRECTORY=/workspace/apps/server/drizzle-fixtures
 RUN install -d -o node -g node -m 0750 /files
 USER node
 CMD ["node", "apps/server/dist/main.js"]

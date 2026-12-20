@@ -1,3 +1,4 @@
+import { NodeServices } from "@effect/platform-node"
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
@@ -52,7 +53,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
       const [first, second] = reports
       assert.isTrue(first.applied.length === 0 || second.applied.length === 0)
       assert.isAtLeast(first.applied.length + second.applied.length, 2)
-      yield* checkSchema(true).pipe(Effect.provide(runtime))
+      yield* checkSchema(true).pipe(Effect.provide([runtime, NodeServices.layer]))
 
       const [permissions] = yield* Effect.gen(function*() {
         const sql = yield* PgClient.PgClient

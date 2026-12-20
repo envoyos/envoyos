@@ -13,16 +13,16 @@ Run `pnpm dev`. Compose verifies database roles and runs a one-shot migrator bef
 | `pnpm db:status --local`                   | List applied and pending migrations without writes.         |
 | `pnpm db:generate --name feature`          | Generate application SQL and a snapshot for review.         |
 | `pnpm db:generate:fixtures --name example` | Generate a change for local fixtures.                       |
-| `pnpm db:migrate --local`                  | Apply pending application and fixture migrations.           |
+| `pnpm db:migrate --local --fixtures`       | Apply pending application and fixture migrations.           |
 | `pnpm db:check --local`                    | Check that the target has the expected history.             |
 | `pnpm test:database`                       | Test transactions in a disposable Docker project.           |
 | `pnpm db:rehearse`                         | Rehearse a backfill and compare clean and upgraded schemas. |
 
-Without `--local`, provide `DATABASE_MIGRATION_URL` through the environment. Use the migrator login. Fixture migrations require `FIXTURES=true`. Run from the repository root so Drizzle can find the migration directories.
+`--local` reads the development credentials from `.env.dev.local`. Without it, provide `DATABASE_MIGRATION_URL` through the environment. Use the migrator login. Fixture migrations run only with `--fixtures` or `FIXTURES=true`. The runner reads `MIGRATIONS_DIRECTORY` and `FIXTURE_MIGRATIONS_DIRECTORY`, which default to `apps/server/drizzle` and `apps/server/drizzle-fixtures` relative to the working directory. The server image sets both to absolute paths.
 
 ## Ownership
 
-PostgreSQL 19 starts with separate workspace and engine databases. Each managed installation adds a dedicated database and two restricted logins. See [installed app ownership](../operations/applications.md). Privileged provisioning installs vector and pg_trgm in `workspace`. The `migrator` role owns application schemas. The API uses `runtime` with explicit object grants. The engine has its own login and database, both named `engine`. The [workflow engine](../execution/engine.md) manages its own tables and connection pool.
+PostgreSQL 19 starts with separate workspace and engine databases. Each managed installation adds a dedicated database and two restricted logins. See [installed app ownership](../operations/applications.md). Privileged provisioning installs vector and pg_trgm in `workspace`. The migrator cannot create them, so a migration stops with `Missing PostgreSQL extension vector. Run provisioning first.` until provisioning has run. The `migrator` role owns application schemas. The API uses `runtime` with explicit object grants. The engine has its own login and database, both named `engine`. The [workflow engine](../execution/engine.md) manages its own tables and connection pool.
 
 Register module schema files explicitly in [drizzle.config.ts](../../drizzle.config.ts). Use a stable schema identifier independent of the display name and hostname. Review generated SQL and add schema usage, table grants and any sequence privileges to the migration. Disabling a module preserves its rows. A shared runtime role trusts first-party code and cannot isolate malicious extensions.
 
@@ -38,7 +38,7 @@ Run nontransactional operations separately. For a concurrent index, inspect its 
 
 ## Server settings
 
-Supply `DATABASE_URL` with the runtime login. Private Compose mounts separate credentials for migration and runtime. The web process checks the exact migration history before listening. An older binary with a shorter history will refuse startup even after an additive change. Prepare a rollback build with the current migration files and verify its readers first.
+Supply `DATABASE_URL` with the runtime login. Private Compose mounts separate credentials for migration and runtime. With a mounted password file, `DATABASE_HOST`, `DATABASE_PORT` and `DATABASE_NAME` locate the server instead of the URL. Migrations and the startup check refuse a database with another name than `DATABASE_NAME`. The web process checks the exact migration history before listening. An older binary with a shorter history will refuse startup even after an additive change. Prepare a rollback build with the current migration files and verify its readers first.
 
 | Variable                     | Default                           |
 | ---------------------------- | --------------------------------- |
@@ -46,6 +46,9 @@ Supply `DATABASE_URL` with the runtime login. Private Compose mounts separate cr
 | `DATABASE_ACQUIRE_TIMEOUT`   | `5 seconds`                       |
 | `DATABASE_STATEMENT_TIMEOUT` | `15 seconds`                      |
 | `DATABASE_IDLE_TIMEOUT`      | `60 seconds`                      |
+| `DATABASE_HOST`              | `postgres`                        |
+| `DATABASE_PORT`              | `5432`                            |
+| `DATABASE_NAME`              | `workspace`                       |
 
 Use Effect durations such as `250 millis` or `5 seconds`. Budget the pool limit per process, including overlapping releases. Reserve one connection for migrations, headroom for maintenance and recovery, and a separate engine budget before enabling workers. Inspect `pg_stat_activity` and acquisition delays before raising limits.
 

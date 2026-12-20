@@ -14,18 +14,20 @@ import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
 
 import { migratorConnection } from "../DatabaseConfig.ts"
+import { databaseReason } from "../DatabaseError.ts"
 import { MigrationError, runMigrations } from "./Runner.ts"
 
 /**
- * Runs the selected migration operation with the migrator role and reports the affected batches.
+ * Runs the selected migration operation with the migrator role and reports the affected batches. Fixture migrations
+ * run when `options.fixtures` is set or `FIXTURES` is true.
  *
  * @stability unstable
  * @category migrations
  * @since 0.0.1
  */
 export const executeMigrations = Effect.fn("Database.executeMigrations")(
-  function*(mode: "migrate" | "check" | "status") {
-    const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
+  function*(mode: "migrate" | "check" | "status", options?: { readonly fixtures?: boolean | undefined }) {
+    const fixtures = options?.fixtures || (yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false)))
     const client = PgClient.layer({
       ...yield* migratorConnection,
       maxConnections: 1,
@@ -43,16 +45,19 @@ export const executeMigrations = Effect.fn("Database.executeMigrations")(
     if (error._tag === "PlatformError") {
       return new MigrationError({ message: "Cannot read migration files or credentials" })
     }
-    return new MigrationError({ message: "Migration database operation failed (" + error.reason._tag + ")" })
+    return new MigrationError({ message: "Migration database operation failed (" + databaseReason(error) + ")" })
   })
 )
 
 const operation = (mode: "migrate" | "status" | "check") =>
   Command.make(
     mode,
-    { local: Flag.Boolean("local").pipe(Flag.withDefault(false)) },
-    ({ local }) => Effect.gen(function*() {
-      if (!local) return yield* executeMigrations(mode)
+    {
+      local: Flag.Boolean("local").pipe(Flag.withDefault(false)),
+      fixtures: Flag.Boolean("fixtures").pipe(Flag.withDefault(false))
+    },
+    ({ local, fixtures }) => Effect.gen(function*() {
+      if (!local) return yield* executeMigrations(mode, { fixtures })
 
       const provider = yield* ConfigProvider.fromDotEnv({ path: ".env.dev.local" })
       const port = yield* Config.Port("PG_PORT").parse(provider)
@@ -61,10 +66,12 @@ const operation = (mode: "migrate" | "status" | "check") =>
       const url = new URL("postgresql://migrator@127.0.0.1:" + port + "/workspace")
       url.password = Redacted.value(password)
 
-      return yield* executeMigrations(mode).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
-        DATABASE_MIGRATION_URL: url.href,
-        FIXTURES: "true"
-      }))))
+      // The environment still supplies the migration directories and the database name.
+      const settings = ConfigProvider.fromUnknown({ DATABASE_MIGRATION_URL: url.href }).pipe(
+        ConfigProvider.orElse(ConfigProvider.fromEnv())
+      )
+
+      return yield* executeMigrations(mode, { fixtures }).pipe(Effect.provide(ConfigProvider.layer(settings)))
     })
   )
 

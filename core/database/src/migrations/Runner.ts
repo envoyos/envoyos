@@ -9,9 +9,12 @@ import * as PgDrizzle from "drizzle-orm/effect-postgres"
 import { migrate } from "drizzle-orm/effect-postgres/migrator"
 import { readMigrationFiles } from "drizzle-orm/migrator"
 import { getMigrationsToRun } from "drizzle-orm/migrator.utils"
+import * as Config from "effect/Config"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Path from "effect/Path"
 
+import { databaseName } from "../DatabaseConfig.ts"
 import { databaseReason } from "../DatabaseError.ts"
 
 /**
@@ -27,19 +30,37 @@ export class MigrationError extends Data.TaggedError("MigrationError")<{
 
 type Mode = "migrate" | "check" | "status"
 
-const application = {
-  migrationsFolder: "apps/server/drizzle",
-  migrationsSchema: "metadata",
-  migrationsTable: "migrations"
+interface Journal {
+  readonly migrationsFolder: string
+  readonly migrationsSchema: string
+  readonly migrationsTable: string
 }
 
-const examples = {
-  ...application,
-  migrationsFolder: "apps/server/drizzle-fixtures",
-  migrationsTable: "fixture_migrations"
-}
+// Provisioning creates these as a superuser. The migrator usually cannot, so the runner only checks.
+const extensions = ["vector", "pg_trgm"]
 
-const inspect = Effect.fnUntraced(function*(sql: PgClient.PgClient, config: typeof application) {
+const journals = Effect.gen(function*() {
+  const path = yield* Path.Path
+  const application = yield* Config.String("MIGRATIONS_DIRECTORY").pipe(Config.withDefault("apps/server/drizzle"))
+  const examples = yield* Config.String("FIXTURE_MIGRATIONS_DIRECTORY").pipe(
+    Config.withDefault("apps/server/drizzle-fixtures")
+  )
+
+  return {
+    application: {
+      migrationsFolder: path.resolve(application),
+      migrationsSchema: "metadata",
+      migrationsTable: "migrations"
+    },
+    examples: {
+      migrationsFolder: path.resolve(examples),
+      migrationsSchema: "metadata",
+      migrationsTable: "fixture_migrations"
+    }
+  }
+})
+
+const inspect = Effect.fnUntraced(function*(sql: PgClient.PgClient, config: Journal) {
   const localMigrations = yield* Effect.try({
     try: () => readMigrationFiles(config),
     catch: () => new MigrationError({ message: "Cannot read " + config.migrationsFolder })
@@ -78,6 +99,8 @@ const inspect = Effect.fnUntraced(function*(sql: PgClient.PgClient, config: type
 
 const reconcile = Effect.fnUntraced(function*(mode: Mode, fixtures: boolean, runtime: boolean) {
   const sql = yield* PgClient.PgClient
+  const { application, examples } = yield* journals
+  const database = yield* databaseName
 
   if (mode === "migrate") {
     // Take a new snapshot after waiting for an earlier runner to commit.
@@ -90,8 +113,18 @@ const reconcile = Effect.fnUntraced(function*(mode: Mode, fixtures: boolean, run
   const [target] = yield* sql<{ database: string; role: string }>`
     SELECT current_database() AS database, current_user AS role
   `
-  if (target.database !== "workspace" || target.role !== (runtime ? "runtime" : "migrator")) {
+  if (target.database !== database || target.role !== (runtime ? "runtime" : "migrator")) {
     return yield* new MigrationError({ message: "Unexpected database or role" })
+  }
+
+  if (mode === "migrate") {
+    const installed = yield* sql<{ name: string }>`SELECT extname AS name FROM pg_extension`
+    const missing = extensions.find((name) => !installed.some((row) => row.name === name))
+    if (missing) {
+      return yield* new MigrationError({
+        message: "Missing PostgreSQL extension " + missing + ". Run provisioning first."
+      })
+    }
   }
 
   const pending: Array<string> = []
@@ -136,7 +169,9 @@ const run = Effect.fnUntraced(function*(mode: Mode, fixtures: boolean, runtime: 
 })
 
 /**
- * Verifies the applied history before inspecting or applying pending batches under the migrator role.
+ * Verifies the applied history before inspecting or applying pending batches under the migrator role. Reads the
+ * journals from `MIGRATIONS_DIRECTORY` and `FIXTURE_MIGRATIONS_DIRECTORY`, resolved against the working directory.
+ * Migrating fails with `MigrationError` when provisioning has not installed the `vector` or `pg_trgm` extension.
  *
  * @stability unstable
  * @category migrations

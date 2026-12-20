@@ -27,6 +27,15 @@ export const enginePoolLimit = Config.schema(
   "ENGINE_POOL_MAX"
 ).pipe(Config.withDefault(enginePoolDefault))
 
+/**
+ * The Core database name. Migrations and the startup check refuse any other target.
+ *
+ * @category configuration
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const databaseName = Config.String("DATABASE_NAME").pipe(Config.withDefault("workspace"))
+
 /** @internal */
 export const corePoolLimit = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 })),
@@ -42,10 +51,14 @@ const connection = Effect.fnUntraced(function*(role: "runtime" | "migrator") {
     return { url: yield* Config.Redacted(role === "runtime" ? "DATABASE_URL" : "DATABASE_MIGRATION_URL") }
   }
 
+  const host = yield* Config.String("DATABASE_HOST").pipe(Config.withDefault("postgres"))
+  const port = yield* Config.Port("DATABASE_PORT").pipe(Config.withDefault(5432))
+  const database = yield* databaseName
+
   const fs = yield* FileSystem.FileSystem
   const password = Redacted.make((yield* fs.readFileString(file.value)).trimEnd())
 
-  return { host: "postgres", port: 5432, database: "workspace", username: role, password }
+  return { host, port, database, username: role, password }
 })
 
 /**
@@ -66,7 +79,8 @@ export const migratorConnection = Effect.gen(function*() {
 })
 
 /**
- * Pool limits and runtime credentials. A mounted password file takes precedence over the connection URL.
+ * Pool limits and runtime credentials. A mounted password file takes precedence over the connection URL, and then
+ * `DATABASE_HOST`, `DATABASE_PORT` and `DATABASE_NAME` locate the server.
  *
  * @stability unstable
  * @category configuration

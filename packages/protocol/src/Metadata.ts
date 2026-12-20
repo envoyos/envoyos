@@ -63,12 +63,15 @@ export function documentFor(source: string, installation: Branding, id: string) 
   const sourceTitle = source.match(/<title>([^<]*)<\/title>/)?.[1]
   const title = app.seoTitle !== undefined ? escape(app.seoTitle) : sourceTitle ?? escape(app.name)
   const description = app.seoDescription ?? app.description ?? original("description") ?? ""
+  // A description read from a source `<meta>` is already attribute text, like the source title.
+  const descriptionText = app.seoDescription ?? app.description
+  const descriptionAttribute = descriptionText !== undefined ? escape(descriptionText) : original("description") ?? ""
   const image = new URL(app.seoImage ?? app.icon ?? original("og:image") ?? "/assets/icon-512.png", app.origin).href
   // Values are attribute-safe markup.
   const metadata: Record<string, string> = {
     "og:title": title.replaceAll("\"", "&quot;"),
-    "og:description": escape(description),
-    description: escape(description),
+    "og:description": descriptionAttribute,
+    description: descriptionAttribute,
     "og:site_name": escape(app.name),
     "og:image": escape(image),
     "og:image:alt": escape(app.seoImageAlt ?? app.name),

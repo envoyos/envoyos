@@ -275,15 +275,48 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       }
       const scheduled = yield* Definitions.save(owner, { app: "alpha", definition: automatic })
       const other = yield* Definitions.save(owner, { app: "alpha", definition: { ...automatic, grants: [] } })
+      const retried = yield* Definitions.save(owner, {
+        app: "alpha",
+        definition: { ...automatic, event: "fixture.item.updated" }
+      })
+      const updated = (id: string) =>
+        db.transaction((tx) => publish(tx, { app: "alpha", name: "fixture.item.updated", id }))
+      const waiting = (agent: typeof retried.id) =>
+        db.select().from(pendingEvents).where(eq(pendingEvents.agent, agent))
+      const disconnect = (state: "active" | "disconnected") =>
+        db.update(connections).set({ state }).where(eq(connections.id, connection.id))
 
       yield* db.transaction((tx) => publish(tx, { app: "alpha", name: automatic.event, id: randomUUID() }))
-      yield* db.update(connections).set({ state: "disconnected" }).where(eq(connections.id, connection.id))
+      yield* updated(randomUUID())
+      yield* disconnect("disconnected")
       yield* triggers(owner.apps)
       const history = yield* Runs.history(owner)
-      assert.isFalse(history.some((run) => run.agent === scheduled.id))
+      assert.isFalse(history.some((run) => run.agent === scheduled.id || run.agent === retried.id))
       assert.isTrue(history.some((run) => run.agent === other.id && run.status === "queued"))
 
-      yield* db.update(connections).set({ state: "active" }).where(eq(connections.id, connection.id))
+      // The failed event backs off, and a later event of the same agent goes ahead of it.
+      const [failed] = yield* waiting(retried.id)
+      assert.strictEqual(failed.attempts, 1)
+      assert.isNotNull(failed.retryAt)
+
+      yield* disconnect("active")
+      yield* updated(randomUUID())
+      yield* triggers(owner.apps)
+      assert.isTrue((yield* Runs.history(owner)).some((run) => run.agent === retried.id && run.status === "queued"))
+      assert.deepStrictEqual((yield* waiting(retried.id)).map((row) => row.event), [failed.event])
+
+      // The fifth failure parks the agent for review and drops the event.
+      yield* db.update(pendingEvents).set({ attempts: 4, retryAt: null }).where(eq(pendingEvents.agent, retried.id))
+      yield* disconnect("disconnected")
+      yield* triggers(owner.apps)
+      const parked = (yield* Runs.history(owner)).filter((run) => run.agent === retried.id && run.status === "failed")
+      assert.lengthOf(parked, 1)
+      assert.include(parked[0].reason, "Review tool grants")
+      assert.lengthOf(yield* waiting(retried.id), 0)
+
+      // The backoff of the first agent's event ends, so the revocation below reaches it.
+      yield* disconnect("active")
+      yield* db.update(pendingEvents).set({ retryAt: null }).where(eq(pendingEvents.agent, scheduled.id))
       yield* Bindings.revoke(owner, slot.id, slot.revision)
       yield* Effect.all([triggers(owner.apps), triggers(owner.apps)], { concurrency: 2 })
       yield* triggers(owner.apps)

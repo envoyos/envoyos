@@ -11,6 +11,7 @@ import { executions } from "@envoyos/integrations/Schema"
 import { type definition, type grant, status } from "@envoyos/protocol/Agents"
 import { environment } from "@envoyos/protocol/Integrations"
 import type { AgentId, AgentRunId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
   boolean,
@@ -97,7 +98,11 @@ export const pendingEvents = agents.table("pending_events", {
   agent: uuid().notNull().$type<AgentId>(),
   revision: integer().notNull(),
   occurred: epochMillis().notNull(),
-  event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" })
+  event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),
+  // Failed admissions of this event so far. The fifth parks the agent for review.
+  attempts: integer().notNull().default(0),
+  // A failed event waits until this time, and later events of the agent go first.
+  retryAt: epochMillis("retry_at")
 }, (table) => [
   primaryKey({ columns: [table.agent, table.revision, table.occurred, table.event] }),
   foreignKey({ columns: [table.agent, table.revision], foreignColumns: [definitions.id, definitions.revision] }),
@@ -153,7 +158,9 @@ export const runs = agents.table("runs", {
   index("agent_runs_state").on(table.state),
   index("agent_runs_receipt").on(table.receipt),
   index("agent_history").on(table.owner, table.created),
-  index("agent_retention").on(table.expires),
+  // Expiry looks only at runs that still hold sealed state. Released runs keep their row until retention, and would
+  // otherwise fill the front of a plain index on expires.
+  index("agent_runs_sealed").on(table.expires).where(sql`${table.state} IS NOT NULL`),
   oneOf("runs_environment", table.environment, environment.literals),
   oneOf("runs_status", table.status, status.literals)
 ])

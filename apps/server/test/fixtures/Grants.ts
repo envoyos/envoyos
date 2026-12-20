@@ -18,7 +18,7 @@ export type RuntimeGrant = ReadonlyArray<TablePrivilege> | {
 export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "agents.controls": ["SELECT", "INSERT", "UPDATE"],
   "agents.definitions": ["SELECT", "INSERT", "UPDATE"],
-  "agents.pending_events": ["SELECT", "INSERT", "DELETE"],
+  "agents.pending_events": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "agents.runs": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "agents.steps": ["SELECT", "INSERT"],
   "ai.connections": ["SELECT", "INSERT"],

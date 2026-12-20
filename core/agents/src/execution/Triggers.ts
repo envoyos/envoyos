@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { outbox } from "@envoyos/events/Schema"
@@ -13,7 +14,7 @@ import { deployment } from "@envoyos/integrations/Authority"
 import { bindings } from "@envoyos/integrations/Schema"
 import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { due } from "@envoyos/workflows/scheduling/Recurrence"
-import { and, eq, exists, inArray, isNotNull, lte, min, notExists, or, sql, type SQLWrapper } from "drizzle-orm"
+import { and, eq, exists, inArray, isNotNull, isNull, lte, min, notExists, or, sql, type SQLWrapper } from "drizzle-orm"
 import { Cause, Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -44,21 +45,77 @@ const needsReview = Effect.fnUntraced(function*(tx: Transaction, row: Definition
   })
 })
 
+// One review run per revision parks the definition until the owner saves a new revision.
+const park = Effect.fnUntraced(function*(tx: Transaction, row: Definition, epoch: number, now: number) {
+  const [failure] = yield* tx.insert(runs).values({
+    id: AgentRunId.make(randomUUID()),
+    owner: row.owner,
+    environment: row.environment,
+    app: row.app,
+    agent: row.id,
+    revision: row.revision,
+    grants: [],
+    pins: {},
+    epoch,
+    position: -1,
+    key: reviewKey(row.id, row.revision),
+    digest: sha256Base64Url(JSON.stringify(["review", row.id, row.revision])),
+    status: "failed",
+    reason: "Automatic runs paused. Review tool grants and save a new agent revision.",
+    budget: 0,
+    due: now,
+    created: now,
+    updated: now,
+    deadline: now,
+    expires: now
+  }).onConflictDoNothing().returning()
+
+  if (failure) yield* progress(tx, failure)
+})
+
+const eventReady = (now: number) => or(isNull(pendingEvents.retryAt), lte(pendingEvents.retryAt, now))
+
+// The oldest event of the revision that is not backing off. A failed event therefore never blocks later ones.
+const head = Effect.fnUntraced(function*(tx: Transaction, row: Definition, event: string, now: number) {
+  const [change] = yield* tx.select({
+    id: outbox.id,
+    resourceId: outbox.resourceId,
+    revision: outbox.revision,
+    attempts: pendingEvents.attempts
+  })
+    .from(pendingEvents).innerJoin(outbox, eq(outbox.id, pendingEvents.event))
+    .where(and(
+      eq(pendingEvents.agent, row.id),
+      eq(pendingEvents.revision, row.revision),
+      eventReady(now),
+      eq(outbox.app, row.app),
+      eq(outbox.name, event)
+    ))
+    .orderBy(pendingEvents.occurred, pendingEvents.event).limit(1).for("update", { of: pendingEvents })
+
+  return change
+})
+
+const pendingEvent = (row: Definition, id: string) =>
+  and(eq(pendingEvents.agent, row.id), eq(pendingEvents.revision, row.revision), eq(pendingEvents.event, id))
+
+type Source = "schedule" | "event"
+
 const trigger = Effect.fnUntraced(function*(
   tx: Transaction,
   apps: ReadonlyArray<string>,
   row: Definition,
-  now: number
+  now: number,
+  source: Source
 ) {
   const principal = { apps, owner: row.owner, fresh: false, trace: row.id }
   const { schedule, event, automaticTask } = row.policy
-  const scope = and(eq(definitions.id, row.id), eq(definitions.revision, row.revision))
 
   if (!automaticTask) return false
 
-  let enqueued = false
+  if (source === "schedule") {
+    if (!schedule || row.next === null || row.next > now) return false
 
-  if (schedule && row.next !== null && row.next <= now) {
     const { nextAt } = yield* due({ rule: schedule, misfire: "catch_up_once", catchUpLimit: 1 }, row.next, now)
 
     yield* enqueue(tx, principal, row.app, row.id, {
@@ -67,19 +124,17 @@ const trigger = Effect.fnUntraced(function*(
       key: row.id + "." + row.revision + "." + row.next
     }, "schedule")
 
-    yield* tx.update(definitions).set({ next: nextAt }).where(scope)
-    enqueued = true
+    yield* tx.update(definitions).set({ next: nextAt }).where(
+      and(eq(definitions.id, row.id), eq(definitions.revision, row.revision))
+    )
+    return true
   }
 
-  if (!event) return enqueued
+  if (!event) return false
 
-  const pending = and(eq(pendingEvents.agent, row.id), eq(pendingEvents.revision, row.revision))
-  const [change] = yield* tx.select({ id: outbox.id, resourceId: outbox.resourceId, revision: outbox.revision })
-    .from(pendingEvents).innerJoin(outbox, eq(outbox.id, pendingEvents.event))
-    .where(and(pending, eq(outbox.app, row.app), eq(outbox.name, event)))
-    .orderBy(pendingEvents.occurred, pendingEvents.event).limit(1)
+  const change = yield* head(tx, row, event, now)
 
-  if (!change) return enqueued
+  if (!change) return false
 
   const reference = JSON.stringify({ event, id: change.resourceId, revision: change.revision })
 
@@ -89,13 +144,73 @@ const trigger = Effect.fnUntraced(function*(
     key: row.id + "." + row.revision + "." + change.id
   }, "event")
 
-  yield* tx.delete(pendingEvents).where(and(pending, eq(pendingEvents.event, change.id)))
+  yield* tx.delete(pendingEvents).where(pendingEvent(row, change.id))
 
   return true
 })
 
+// Reasons that no retry can fix. The agent waits for its owner instead. `Denied` is not one: an offline account denies
+// until the owner reconnects it, and then the same revision may run again.
+const permanent = new Set(["Missing", "Invalid"])
+
+// A failed event waits 30 s, doubling to at most an hour, and the fifth failure parks the agent.
+const retryDelay = (attempts: number) => Math.min(3_600_000, 30_000 * 2 ** attempts)
+
+const maxAttempts = 5
+
+// Runs after the failed admission rolled back, in its own short transaction. A permanent failure, or the fifth one of
+// an event, parks the agent and drops the event. Otherwise the event backs off, and a schedule skips its occurrence.
+const defer = Effect.fnUntraced(function*(
+  candidate: { readonly id: Definition["id"]; readonly revision: number; readonly epoch: number },
+  source: Source,
+  reason: string,
+  now: number
+) {
+  const db = yield* Database
+
+  yield* db.transaction((tx) =>
+    Effect.gen(function*() {
+      const [row] = yield* tx.select().from(definitions).where(
+        and(eq(definitions.id, candidate.id), eq(definitions.revision, candidate.revision))
+      ).for("update", { skipLocked: true })
+
+      if (!row) return
+
+      const { schedule, event } = row.policy
+
+      if (source === "schedule") {
+        if (permanent.has(reason)) return yield* park(tx, row, candidate.epoch, now)
+        if (!schedule || row.next === null || row.next > now) return
+
+        const { nextAt } = yield* due({ rule: schedule, misfire: "catch_up_once", catchUpLimit: 1 }, row.next, now)
+
+        yield* tx.update(definitions).set({ next: nextAt }).where(
+          and(eq(definitions.id, row.id), eq(definitions.revision, row.revision))
+        )
+        return
+      }
+
+      const change = event ? yield* head(tx, row, event, now) : undefined
+
+      if (!change) return
+
+      if (permanent.has(reason) || change.attempts + 1 >= maxAttempts) {
+        yield* park(tx, row, candidate.epoch, now)
+        yield* tx.delete(pendingEvents).where(pendingEvent(row, change.id))
+        return
+      }
+
+      yield* tx.update(pendingEvents).set({ attempts: change.attempts + 1, retryAt: now + retryDelay(change.attempts) })
+        .where(pendingEvent(row, change.id))
+    })
+  )
+})
+
 /**
- * Scheduled and event triggers run with current app policy and no interactive authority.
+ * Scheduled and event triggers run with current app policy and no interactive authority. Each candidate admits its
+ * schedule and its oldest ready event in separate transactions. A failed event backs off from 30 seconds to an hour while
+ * later events go first, and a permanent failure (`Missing`, `Invalid`) or the fifth one parks the agent
+ * with a failed review run. A failed schedule skips its occurrence.
  *
  * @stability unstable
  * @category operations
@@ -126,91 +241,69 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
       exists(
         db.select({ one: sql`1` }).from(pendingEvents).where(and(
           eq(pendingEvents.agent, definitions.id),
-          eq(pendingEvents.revision, definitions.revision)
+          eq(pendingEvents.revision, definitions.revision),
+          eventReady(now)
         ))
       )
     )
   )
+  const owners = and(
+    eq(controls.owner, definitions.owner),
+    eq(controls.paused, false),
+    sql`not (${definitions.app} = any(${controls.pausedApps}))`
+  )
   const candidates = yield* db.select({ id: definitions.id, revision: definitions.revision, epoch: controls.epoch })
     .from(definitions)
-    .innerJoin(
-      controls,
-      and(
-        eq(controls.owner, definitions.owner),
-        eq(controls.paused, false),
-        sql`not (${definitions.app} = any(${controls.pausedApps}))`
+    .innerJoin(controls, owners).where(ready)
+
+  const admit = (candidate: typeof candidates[number], source: Source) =>
+    db.transaction((tx) =>
+      Effect.gen(function*() {
+        const [row] = yield* tx.select().from(definitions).where(and(
+          ready,
+          eq(definitions.id, candidate.id),
+          eq(definitions.revision, candidate.revision)
+        )).for("update", { skipLocked: true })
+
+        if (!row) return false
+        if (!(yield* needsReview(tx, row, now))) return yield* trigger(tx, apps, row, now, source)
+
+        yield* park(tx, row, candidate.epoch, now)
+        return true
+      })
+    ).pipe(Effect.catch((error) => {
+      const reason = error._tag === "IntegrationError" ? error.reason : error._tag
+
+      return Effect.logWarning("Agent trigger deferred", Cause.fail(error)).pipe(
+        Effect.annotateLogs({ agent: candidate.id, reason }),
+        Effect.andThen(defer(candidate, source, reason, now)),
+        Effect.as(false)
       )
-    ).where(ready)
+    }))
 
   let triggered = 0
 
   for (const candidate of candidates) {
-    const worked = yield* db.transaction((tx) => Effect.gen(function*() {
-      const [row] = yield* tx.select().from(definitions).where(and(
-        ready,
-        eq(definitions.id, candidate.id),
-        eq(definitions.revision, candidate.revision)
-      )).for("update", { skipLocked: true })
+    const scheduled = yield* admit(candidate, "schedule")
+    const evented = yield* admit(candidate, "event")
 
-      if (!row) return false
-      if (!(yield* needsReview(tx, row, now))) return yield* trigger(tx, apps, row, now)
-
-      const [failure] = yield* tx.insert(runs).values({
-        id: AgentRunId.make(randomUUID()),
-        owner: row.owner,
-        environment: row.environment,
-        app: row.app,
-        agent: row.id,
-        revision: row.revision,
-        grants: [],
-        pins: {},
-        epoch: candidate.epoch,
-        position: -1,
-        key: reviewKey(row.id, row.revision),
-        digest: sha256Base64Url(JSON.stringify(["review", row.id, row.revision])),
-        status: "failed",
-        reason: "Automatic runs paused. Review tool grants and save a new agent revision.",
-        budget: 0,
-        due: now,
-        created: now,
-        updated: now,
-        deadline: now,
-        expires: now
-      }).onConflictDoNothing().returning()
-
-      if (failure) yield* progress(tx, failure)
-      return true
-    })).pipe(Effect.catch((error) =>
-      Effect.logWarning("Agent trigger deferred", Cause.fail(error)).pipe(
-        Effect.annotateLogs({ agent: candidate.id, reason: error._tag }),
-        Effect.as(false)
-      )
-    ))
-
-    if (worked) triggered++
+    if (scheduled || evented) triggered++
   }
   if (triggered > 0) return Scheduler.Outcome.Worked()
 
-  // A deferred event keeps its definition due, so the scheduler rechecks it shortly.
+  // An event ready now but not admitted keeps its definition due, so the scheduler rechecks it shortly.
   const [upcoming] = yield* db.select({
     next: min(definitions.next),
-    pending: sql<boolean>`bool_or(exists (
-      select 1 from ${pendingEvents} where ${pendingEvents.agent} = ${definitions.id}
-      and ${pendingEvents.revision} = ${definitions.revision}
-    ))`
+    retry: sql<number | null>`min((
+      select min(coalesce(${pendingEvents.retryAt}, ${now})) from ${pendingEvents}
+      where ${pendingEvents.agent} = ${definitions.id} and ${pendingEvents.revision} = ${definitions.revision}
+    ))`.mapWith(Number)
   })
     .from(definitions)
-    .innerJoin(
-      controls,
-      and(
-        eq(controls.owner, definitions.owner),
-        eq(controls.paused, false),
-        sql`not (${definitions.app} = any(${controls.pausedApps}))`
-      )
-    )
+    .innerJoin(controls, owners)
     .where(enabled)
 
-  return Scheduler.idleUntil(upcoming.next, upcoming.pending ? now : null)
+  return Scheduler.idleUntil(upcoming.next, upcoming.retry)
 })
 
 /**
@@ -232,7 +325,7 @@ export const expire = Effect.gen(function*() {
       generation: sql`${runs.generation}+1`
     }).where(and(
       eq(runs.environment, environment),
-      inArray(runs.status, active),
+      inLiterals(runs.status, active),
       lte(runs.deadline, now)
     )).returning()
 
@@ -256,12 +349,11 @@ export const expire = Effect.gen(function*() {
   }))
   if (full) return Scheduler.Outcome.Worked()
 
-  const [upcoming] = yield* db.select({
-    deadline: sql<number | null>`min(${runs.deadline}) filter (
-      where ${runs.status} in ('queued', 'waiting_children', 'running', 'waiting_approval')
-    )`.mapWith(Number),
-    expires: sql<number | null>`min(${runs.expires}) filter (where ${runs.state} is not null)`.mapWith(Number)
-  }).from(runs).where(eq(runs.environment, environment))
+  // Two queries, so each reads its own index: active runs through agent_queue, sealed state through agent_runs_sealed.
+  const [running] = yield* db.select({ deadline: min(runs.deadline) }).from(runs)
+    .where(and(eq(runs.environment, environment), inLiterals(runs.status, active)))
+  const [sealed] = yield* db.select({ expires: min(runs.expires) }).from(runs)
+    .where(and(eq(runs.environment, environment), isNotNull(runs.state)))
 
-  return Scheduler.idleUntil(upcoming.deadline, upcoming.expires)
+  return Scheduler.idleUntil(running.deadline, sealed.expires)
 })

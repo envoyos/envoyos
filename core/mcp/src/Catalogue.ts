@@ -58,16 +58,16 @@ export const bounded = (value: unknown) => {
 }
 
 /**
- * Selects published snapshots for the exact delegated slot, operation and revision.
+ * Selects published snapshots for the exact delegated slot, operation and revision among `available` entries.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const reports = Effect.gen(function*() {
+export const reports = Effect.fnUntraced(function*(available: ReadonlyArray<Entry>) {
   const client = yield* Current
 
-  const entries = (yield* available).filter((entry) => client.scopes.some((s) => s.app === entry.app && s.resources))
+  const entries = available.filter((entry) => client.scopes.some((s) => s.app === entry.app && s.resources))
   const db = yield* Database
 
   if (!entries.length) return []
@@ -100,7 +100,7 @@ export const reports = Effect.gen(function*() {
  */
 export const read = Effect.fn("Mcp.read")(function*(id: string) {
   const client = yield* Current
-  const report = (yield* reports).find((entry) => entry.id === id)
+  const report = (yield* reports(yield* available)).find((entry) => entry.id === id)
 
   if (!report) return yield* new Missing()
 
@@ -112,15 +112,14 @@ export const read = Effect.fn("Mcp.read")(function*(id: string) {
 })
 
 /**
- * A client can see status only for its own still-authorized actions.
+ * A client can see status only for its own actions that `entries` still authorize.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const approvals = Effect.gen(function*() {
+export const approvals = Effect.fnUntraced(function*(entries: ReadonlyArray<Entry>) {
   const client = yield* Current
-  const entries = yield* available
   const db = yield* Database
   const rows = yield* db.select({
     id: executions.id,

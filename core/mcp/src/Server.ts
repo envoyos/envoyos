@@ -19,6 +19,7 @@ import { McpProtocol, McpSchema, McpServer } from "effect/ai"
 
 import { authorization, Current, recheck } from "./Access.ts"
 import * as Catalogue from "./Catalogue.ts"
+import { listTools } from "./Clients.ts"
 import { contentRegistry } from "./Content.ts"
 import * as Installed from "./Installed.ts"
 import { auditInvocation, unavailable } from "./Invocation.ts"
@@ -57,7 +58,6 @@ const execute = Effect.fnUntraced(
     switch (name) {
       case "workspace.propose": {
         const signed = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
-        yield* recheck(client)
         return yield* Packages.propose(client.principal, signed, new Set(entries.map((e) => e.operation)))
       }
       case "workspace.program": {
@@ -76,7 +76,6 @@ const execute = Effect.fnUntraced(
         const scope = client.scopes.find((item) => item.content?.includes(input.name) && item.revision !== undefined)
         const slot = input.name.split(".setup.")[1]
         if (!scope || !slot) return yield* new Missing()
-        yield* recheck(client)
         const ticket = yield* requestSetup(
           client.principal,
           scope.app,
@@ -88,12 +87,11 @@ const execute = Effect.fnUntraced(
       }
       case "workspace.resume": {
         const { receipt } = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
-        const row = (yield* Catalogue.approvals).find((r) => r.id === receipt && r.state === "approved")
+        const row = (yield* Catalogue.approvals(entries)).find((r) => r.id === receipt && r.state === "approved")
         const entry = entries.find((item) =>
           item.binding === row?.binding && item.operation === row.operation && item.revision === row.revision
         )
         if (!entry) return yield* new Missing()
-        yield* recheck(client)
         const result = yield* resume(client.principal, entry.app, entry.binding, receipt, "mcp")
         yield* recheck(client)
         const { id, state, reason } = result.receipt
@@ -112,12 +110,12 @@ const execute = Effect.fnUntraced(
       case "workspace.approvals":
         yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
 
-        return { receipts: yield* Catalogue.approvals }
+        return { receipts: yield* Catalogue.approvals(entries) }
 
       case "workspace.resources":
         yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
 
-        return { reports: yield* Catalogue.reports }
+        return { reports: yield* Catalogue.reports(entries) }
 
       case "workspace.describe": {
         const selected = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
@@ -156,8 +154,6 @@ const execute = Effect.fnUntraced(
 
     yield* progress(1, "Checking grants")
 
-    yield* recheck(client)
-
     const result = yield* Tools.invoke(client.principal, entry.app, [entry], {
       ...request,
       operation: entry.operation,
@@ -186,8 +182,12 @@ const invoke = Effect.fn("Mcp.invoke")(
     const client = yield* Current
     const db = yield* Database
     const operation = name === "workspace.execute" ? payload.operation : name
-    const entries = yield* Catalogue.available
-    const installed = (yield* Installed.visible).find((entry) => entry.name === name)
+
+    // One recheck and one catalogue serve the whole call. Long operations recheck again before releasing data.
+    yield* recheck(client)
+
+    const entries = yield* listTools(client.principal, client.id)
+    const installed = (yield* Installed.visibleTo(client)).find((entry) => entry.name === name)
     const grant = entries.find((entry) => entry.binding === payload.binding && entry.operation === operation)
 
     const result = yield* auditInvocation(
@@ -260,7 +260,8 @@ export const server = (audience: string, apps: ReadonlyArray<string>) => Layer.u
       uri: "workspace://reports",
       name: "Reports",
       mimeType: "application/json",
-      content: Catalogue.reports.pipe(
+      content: Catalogue.available.pipe(
+        Effect.flatMap(Catalogue.reports),
         Effect.flatMap(Catalogue.bounded),
         Effect.provide(services),
         Effect.mapError(unavailable)

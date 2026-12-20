@@ -308,7 +308,7 @@ export const ownerValue = Effect.fn("Settings.ownerValue")(
     const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account) return undefined
 
-    return yield* load({ tx }, { id: account.id, app, device: "", definition })
+    return yield* load({ tx }, { kind: "owner", id: account.id, app, device: "", definition })
   }
 )
 

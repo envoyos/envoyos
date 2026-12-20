@@ -7,7 +7,7 @@ import { Database } from "@envoyos/database/Database"
 import { attempts as workloadAttempts } from "@envoyos/database/schema/Workloads"
 import { pruneWorkloads } from "@envoyos/database/Workloads"
 import { vault } from "@envoyos/identity/Schema"
-import type { AgentId, AgentRunId, ObjectId, RunId } from "@envoyos/sdk/Identifiers"
+import { type AgentId, type AgentRunId, type ObjectId, OwnerId, type RunId } from "@envoyos/sdk/Identifiers"
 import { pruneEvents, pruneMoves, pruneUploads } from "@envoyos/storage/maintenance/Retention"
 import { events, moves } from "@envoyos/storage/maintenance/Schema"
 import { blobs, uploads } from "@envoyos/storage/uploads/Schema"
@@ -24,7 +24,7 @@ import { Postgres } from "../setup/Postgres.ts"
 
 const day = 86_400_000
 const now = Date.UTC(2026, 2, 31, 23)
-const owner = randomUUID()
+const owner = OwnerId.make(randomUUID())
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and incidents", (it) => {
   it.effect("prunes terminal runs with their attempts, history and occurrences", () =>

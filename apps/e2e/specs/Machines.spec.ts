@@ -30,7 +30,7 @@ policyTest("an unknown machine shows a not-found state and keeps the owner signe
         headers,
         json: {
           version: 1,
-          installation: origins.api,
+          origin: origins.api,
           revision: "test",
           grants: ["console"],
           csrf: "fixture",

@@ -1312,7 +1312,7 @@ policyTest(
     const headers = { "access-control-allow-origin": home, "access-control-allow-credentials": "true" }
     const record = {
       version: 1,
-      installation: origins.api,
+      origin: origins.api,
       revision: "test",
       grants: ["home"],
       csrf: "fixture",
@@ -1398,7 +1398,7 @@ policyTest("Console repairs the exact blocked restore even when the app inventor
         headers,
         json: {
           version: 1,
-          installation: origins.api,
+          origin: origins.api,
           revision: "test",
           grants: ["console"],
           csrf: "fixture",

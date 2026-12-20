@@ -334,7 +334,8 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   const writerHeaders = { authorization: "Bearer " + writer.token, "idempotency-key": randomUUID() }
   write = { headers: writerHeaders, data: { id: randomUUID(), message: "Authorized once" } }
   expect((await request.post(api + "/items", write)).status()).toBe(200)
-  expect((await request.get(api + "/items/" + id, { headers: writerHeaders })).status()).toBe(401)
+  // The writer's token is valid but grants only create, so the read is refused without ending the pairing.
+  expect((await request.get(api + "/items/" + id, { headers: writerHeaders })).status()).toBe(403)
 
   const guestContext = await browser.newContext({ ignoreHTTPSErrors: true })
   const guestPolicy = await recordPolicyViolations(guestContext)
@@ -346,7 +347,8 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   expect(new URL(guest.url()).hash).toBe("")
   await guest.getByText("Accept invitation").click()
   await expect(guest.locator("#status")).toContainText("Waiting for owner approval")
-  expect((await guest.request.get(api + "/login")).status()).toBe(401)
+  // The guest is signed in to Home but not yet admitted to the app, so its sign-in refuses with 403.
+  expect((await guest.request.get(api + "/login")).status()).toBe(403)
   await guest.getByRole("button", { name: "Open Home" }).click()
   await expect(guest.getByText("No active invitations.", { exact: false })).toBeVisible()
   const system = origins.api + "/system"
@@ -367,7 +369,7 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   await expect(guest.getByRole("link")).toHaveCount(1)
   await guest.getByRole("link", { name: /Alpha/ }).click()
   await expect(guest).toHaveURL(origins.alpha + "/")
-  expect((await guest.request.get(api + "/items/" + id)).status()).toBe(401)
+  expect((await guest.request.get(api + "/items/" + id)).status()).toBe(403)
   expect((await guest.request.get(api + "/demo")).status()).toBe(200)
   const verifyRevoked = await workspaceJourney(page, guest, csrf)
   const offline = await guest.context().newPage()

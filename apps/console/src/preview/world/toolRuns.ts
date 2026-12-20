@@ -7,6 +7,7 @@ import { invocation } from "@envoyos/protocol/Integrations"
 import { importApi, type Route } from "@envoyos/protocol/OpenApi"
 import { apiSignIn, discovery, oauthEndpoint } from "@envoyos/protocol/OpenApiOAuth"
 import { routeInput, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
+import { Missing } from "@envoyos/sdk/Errors"
 import { Effect, Schema, SchemaRepresentation } from "effect"
 import { Atom } from "effect/reactivity"
 import type { Entry } from "../../lib/records.ts"
@@ -162,7 +163,7 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
           if (!step) throw new Error("Unknown request")
           check({ ...step.request, app: step.app })
           return step
-        }).pipe(Effect.mapError(() => ({ _tag: "Unavailable" as const })))
+        }).pipe(Effect.mapError(() => new Missing()))
       )
     ),
     schema: Atom.family((name: string) =>
@@ -184,7 +185,7 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
           const item = builtIn(name)
           if (!item) throw new Error("Unknown tool")
           return { name, input: item.input, output: item.output }
-        }).pipe(Effect.mapError(() => ({ _tag: "Unavailable" as const })))
+        }).pipe(Effect.mapError(() => new Missing()))
       )
     ),
     step(id: string) {

@@ -50,10 +50,11 @@ export function useApiSignIn(done: (id: string) => void, setup = false) {
   return {
     waiting: result.waiting,
     failed: error || result._tag === "Failure",
-    signIn: (input: unknown) => {
+    signIn: (input: unknown, reviewed?: string) => {
       if (!Schema.is(apiSignIn)(input)) return show(true)
       show(false)
-      submit({ key: crypto.randomUUID(), value: "", row: input })
+      // The payload schema drops `reviewed`; the command reads it to pin the sign-in origin the owner saw.
+      submit({ key: crypto.randomUUID(), value: "", row: { ...input, reviewed } })
     }
   }
 }
@@ -131,7 +132,7 @@ export function ApiSignIn({ source, routes, back, done, setup }: {
               clientId: field("clientId"),
               ...method !== "none" && { clientSecret: Redacted.make(field("clientSecret")) }
             }
-        })
+        }, review.authorization)
       }}
     >
       <DialogBody className="grid grid-cols-1 gap-4">

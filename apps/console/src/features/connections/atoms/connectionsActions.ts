@@ -5,9 +5,11 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import { consentOrigins } from "@envoyos/protocol/Integrations"
 import { Effect } from "effect"
 
 import type { Operation } from "../../../atoms/operation.ts"
+import { consentUrl } from "../model/consentUrl.ts"
 
 const reconnectGoogleAtom = EnvoyosApiClient.mutation("integrations", "oauth")
 
@@ -39,11 +41,9 @@ export const connectionsCommands = {
       payload: { label: String(row.label), reconnect: params.id, operations: value.trim().split(/[,\s]+/) }
     })
 
-    const url = yield* Effect.try(() => new URL(consent.url))
+    const url = yield* consentUrl(consent.url, consentOrigins.google)
 
-    if (url.origin !== "https://accounts.google.com") return yield* Effect.fail("Invalid Google consent origin")
-
-    return { url: url.href }
+    return { url }
   }),
 
   unbind: ({ params, row }, get) => get.setResult(integrationsRevokeAtom, {

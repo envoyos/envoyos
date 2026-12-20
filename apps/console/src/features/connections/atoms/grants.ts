@@ -25,6 +25,7 @@ import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import type { Operation } from "../../../atoms/operation.ts"
+import { consentUrl } from "../model/consentUrl.ts"
 
 const discoverApi = EnvoyosApiClient.mutation("integrations", "discoverApi").pipe(Atom.setIdleTTL(0))
 const authorizeApi = EnvoyosApiClient.mutation("integrations", "authorizeApi").pipe(Atom.setIdleTTL(0))
@@ -59,9 +60,8 @@ export const grantCommands = {
   authorizeApi: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(apiSignIn)(row)
     const result = yield* get.setResult(authorizeApi, { payload })
-    const url = URL.parse(result.url)
-    if (!url || url.protocol !== "https:" || url.username || url.password) return yield* Effect.fail("Invalid provider")
-    return url.href
+
+    return yield* consentUrl(result.url, "reconnect" in payload ? undefined : String(row.reviewed ?? ""))
   }),
   importOpenApi: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(importApi)(row)
@@ -97,9 +97,8 @@ export const grantCommands = {
   connectGoogle: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(authorize)(row)
     const result = yield* get.setResult(google, { payload })
-    const url = yield* Effect.try(() => new URL(result.url))
-    if (url.origin !== consentOrigins[payload.provider ?? "google"]) return yield* Effect.fail("Invalid consent origin")
-    return url.href
+
+    return yield* consentUrl(result.url, consentOrigins[payload.provider ?? "google"])
   }),
   discoverTargets: ({ row, params }, get) =>
     get.setResult(discover, {

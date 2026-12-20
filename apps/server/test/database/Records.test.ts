@@ -6,6 +6,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { devices } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { DeviceId } from "@envoyos/sdk/Identifiers"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
 import { cosineDistance, eq } from "drizzle-orm"
 import { Effect, Layer, Tracer } from "effect"
@@ -23,7 +24,7 @@ import { Postgres } from "../setup/Postgres.ts"
 const grant = Effect.fnUntraced(function*(app: string) {
   const db = yield* Database
   const token = opaqueToken()
-  const id = randomUUID()
+  const id = DeviceId.make(randomUUID())
   yield* db.insert(devices).values({
     id,
     app,

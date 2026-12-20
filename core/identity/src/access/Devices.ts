@@ -8,6 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { DeviceTarget, Pair, PairingCode, Poll } from "@envoyos/protocol/IdentityDevices"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, RateLimited, Unauthorized } from "@envoyos/sdk/Errors"
+import { DeviceId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, isNotNull, isNull, lt } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -38,7 +39,7 @@ export const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
   if (!Schema.is(Pair)(input)) return yield* new Invalid()
   if (input.kind !== "terminal" && !call.apps.includes(input.app)) return yield* new Invalid({ field: "app" })
 
-  const id = randomUUID()
+  const id = DeviceId.make(randomUUID())
   const code = randomBytes(8).toString("hex").toUpperCase().replace(/(.{4})(?=.)/g, "$1-")
   const poll = opaqueToken()
   const pairUntil = call.now + 600_000

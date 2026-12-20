@@ -39,7 +39,7 @@ import * as AI from "@envoyos/protocol/AI"
 import { HostAlert } from "@envoyos/protocol/DiagnosticsHost"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Missing } from "@envoyos/sdk/Errors"
-import { BindingId, RunId } from "@envoyos/sdk/Identifiers"
+import { BindingId, DeviceId, RunId } from "@envoyos/sdk/Identifiers"
 import { pendingRemoval } from "@envoyos/search/External"
 import { retireStorage } from "@envoyos/storage/Objects"
 import * as Approvals from "@envoyos/workflows/Approvals"
@@ -64,6 +64,7 @@ import { telemetryCommands } from "./TelemetryOperator.ts"
 
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
 const run = Argument.String("id").pipe(Argument.withSchema(RunId))
+const device = Argument.String("id").pipe(Argument.withSchema(DeviceId))
 
 const key = Flag.String("key").pipe(Flag.withSchema(uuid))
 
@@ -150,16 +151,16 @@ const schedules = Command.make("schedules").pipe(Command.withSubcommands([
 
 const machines = Command.make("machines").pipe(Command.withSubcommands([
   Command.make("list", {}, () => withCall((call) => Machines.list(call))),
-  Command.make("inspect", { id }, ({ id }) => withCall((call) => Machines.list(call, id))),
+  Command.make("inspect", { id: device }, ({ id }) => withCall((call) => Machines.list(call, id))),
   Command.make(
     "configure",
-    { id, capacity: Flag.Int("capacity") },
+    { id: device, capacity: Flag.Int("capacity") },
     ({ id, capacity }) => withCall((call) => Machines.configure(call, id, ["image.checksum"], capacity))
   ),
   ...(["drain", "resume"] as const).map((action) =>
-    Command.make(action, { id }, ({ id }) => withCall((call) => Machines.drain(call, id, action === "drain")))
+    Command.make(action, { id: device }, ({ id }) => withCall((call) => Machines.drain(call, id, action === "drain")))
   ),
-  Command.make("revoke", { id }, ({ id }) => withCall((call) => Machines.revoke(call, id)))
+  Command.make("revoke", { id: device }, ({ id }) => withCall((call) => Machines.revoke(call, id)))
 ]))
 
 const approvals = Command.make("approvals").pipe(Command.withSubcommands([

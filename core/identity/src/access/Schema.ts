@@ -6,6 +6,7 @@
  */
 import { epochMillis } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
+import type { DeviceId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -16,7 +17,7 @@ import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
  * @since 0.0.1
  */
 export const devices = core.table("devices", {
-  id: uuid().primaryKey(),
+  id: uuid().primaryKey().$type<DeviceId>(),
   kind: text().notNull(),
   label: text().notNull(),
   app: text().notNull(),

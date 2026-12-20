@@ -5,7 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { DeviceId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import * as Telemetry from "./Telemetry.ts"
@@ -52,7 +52,12 @@ export const Pair = Schema.Union([
  * @category schemas
  * @since 0.0.1
  */
-export const Pairing = Schema.Struct({ id: Uuid, code: Schema.String, poll: Schema.String, pairUntil: Schema.Number })
+export const Pairing = Schema.Struct({
+  id: DeviceId,
+  code: Schema.String,
+  poll: Schema.String,
+  pairUntil: Schema.Number
+})
 
 /**
  * Polls a pending pairing with the secret from {@link Pairing}.
@@ -71,8 +76,8 @@ export const Poll = Schema.Struct({ poll: Schema.NonEmptyString.check(Schema.isM
  * @since 0.0.1
  */
 export const PollResult = Schema.Union([
-  Schema.Struct({ status: Schema.Literal("pending"), id: Uuid }),
-  Schema.Struct({ status: Schema.Literal("approved"), id: Uuid, token: Schema.String, expires: Schema.Number })
+  Schema.Struct({ status: Schema.Literal("pending"), id: DeviceId }),
+  Schema.Struct({ status: Schema.Literal("approved"), id: DeviceId, token: Schema.String, expires: Schema.Number })
 ])
 
 /**
@@ -109,7 +114,7 @@ export const PairingRequest = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const DeviceTarget = Schema.Struct({ id: Uuid })
+export const DeviceTarget = Schema.Struct({ id: DeviceId })
 
 /**
  * One paired client of the owner.
@@ -141,7 +146,7 @@ export const DeviceList = Schema.Struct({ devices: Schema.Array(DeviceRecord) })
  * @category schemas
  * @since 0.0.1
  */
-export const Rotated = Schema.Struct({ id: Uuid, expires: Schema.NullOr(Schema.Number), token: Schema.String })
+export const Rotated = Schema.Struct({ id: DeviceId, expires: Schema.NullOr(Schema.Number), token: Schema.String })
 
 /**
  * Options of a terminal snapshot. Windows and filters use the telemetry vocabulary.

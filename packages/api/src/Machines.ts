@@ -6,14 +6,14 @@
  */
 import { capability } from "@envoyos/sdk/Capability"
 import { Forbidden } from "@envoyos/sdk/Errors"
-import { RunId } from "@envoyos/sdk/Identifiers"
+import { DeviceId, RunId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { operationErrors as error, uuid } from "./Contract.ts"
+import { operationErrors as error } from "./Contract.ts"
 import { FreshSignIn, OwnerSession, WorkerBearer } from "./Security.ts"
 
-const params = { id: uuid }
+const params = { id: DeviceId }
 
 // A run transition the job policy refuses answers Forbidden. The bearer middleware adds Unauthorized.
 const workerErrors = [...error, Forbidden]
@@ -21,7 +21,7 @@ const workerErrors = [...error, Forbidden]
 const capacity = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }))
 const capabilities = Schema.Array(capability).check(Schema.isMaxLength(1))
 const details = Schema.Struct({
-  id: uuid,
+  id: DeviceId,
   app: Schema.String,
   label: Schema.String,
   expires: Schema.NullOr(Schema.Int),
@@ -55,7 +55,7 @@ const inspection = Schema.Struct({
  */
 export { leaseMs } from "@envoyos/sdk/Jobs"
 
-const result = Schema.Struct({ id: uuid })
+const result = Schema.Struct({ id: DeviceId })
 
 const lease = { run: RunId, generation: Schema.Int.check(Schema.isGreaterThan(0)) }
 
@@ -80,7 +80,7 @@ export const Assignment = Schema.NullOr(Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const Status = Schema.Struct({ id: uuid, capacity: Schema.Int, draining: Schema.Boolean })
+export const Status = Schema.Struct({ id: DeviceId, capacity: Schema.Int, draining: Schema.Boolean })
 
 /**
  * Schema for acknowledgement of a worker update.

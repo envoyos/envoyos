@@ -10,6 +10,7 @@ import { devices } from "@envoyos/identity/access/Schema"
 import { audit, type Call } from "@envoyos/identity/Contract"
 import type { Capability } from "@envoyos/sdk/Capability"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import type { DeviceId } from "@envoyos/sdk/Identifiers"
 import { leaseMs } from "@envoyos/sdk/Jobs"
 import { and, desc, eq, gt } from "drizzle-orm"
 import { Effect } from "effect"
@@ -19,7 +20,7 @@ import { machines } from "./Schema.ts"
 
 export { leaseMs }
 
-const current = Effect.fnUntraced(function*(call: Call, id: string) {
+const current = Effect.fnUntraced(function*(call: Call, id: DeviceId) {
   if (call.actor?.kind !== "owner") return yield* new Forbidden()
   if (!call.actor.fresh) return yield* new FreshSignInRequired()
 
@@ -41,7 +42,7 @@ const current = Effect.fnUntraced(function*(call: Call, id: string) {
  * @category queries
  * @since 0.0.1
  */
-export const list = Effect.fnUntraced(function*(call: Call, id?: string) {
+export const list = Effect.fnUntraced(function*(call: Call, id?: DeviceId) {
   if (call.actor?.kind !== "owner") return yield* new Forbidden()
 
   const rows = yield* call.tx.select({
@@ -80,7 +81,7 @@ export const list = Effect.fnUntraced(function*(call: Call, id?: string) {
  * @category queries
  * @since 0.0.1
  */
-export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: string) {
+export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: DeviceId) {
   if (call.actor?.kind !== "owner") return yield* new Forbidden()
 
   const [machine] = yield* list(call, id)
@@ -118,7 +119,7 @@ export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: s
  * @since 0.0.1
  */
 export const configure = Effect.fnUntraced(
-  function*(call: Call, id: string, capabilities: ReadonlyArray<Capability>, capacity: number) {
+  function*(call: Call, id: DeviceId, capabilities: ReadonlyArray<Capability>, capacity: number) {
     const device = yield* current(call, id)
     if (!call.apps.includes(device.app)) return yield* new Forbidden()
     if (
@@ -140,7 +141,7 @@ export const configure = Effect.fnUntraced(
  * @category commands
  * @since 0.0.1
  */
-export const drain = Effect.fnUntraced(function*(call: Call, id: string, draining: boolean) {
+export const drain = Effect.fnUntraced(function*(call: Call, id: DeviceId, draining: boolean) {
   yield* current(call, id)
   yield* call.tx.insert(machines).values({ id, draining }).onConflictDoUpdate({
     target: machines.id,
@@ -157,7 +158,7 @@ export const drain = Effect.fnUntraced(function*(call: Call, id: string, drainin
  * @category commands
  * @since 0.0.1
  */
-export const revoke = Effect.fnUntraced(function*(call: Call, id: string) {
+export const revoke = Effect.fnUntraced(function*(call: Call, id: DeviceId) {
   yield* current(call, id)
   yield* deviceAccess(call, "revoke", { id })
   return { id }

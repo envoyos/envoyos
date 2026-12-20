@@ -17,7 +17,7 @@ import { deliveries } from "@envoyos/integrations/webhooks/Schema"
 import { admit, release } from "@envoyos/recovery/restore/Isolation"
 import { inspect, quarantine, reconcile, reviewConnection } from "@envoyos/recovery/restore/Quarantine"
 import { isolation } from "@envoyos/recovery/Schema"
-import { ObjectId, ShareId } from "@envoyos/sdk/Identifiers"
+import { DeviceId, ObjectId, ShareId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -322,7 +322,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           deviceAccess(call(tx), "pair", { app: "alpha", kind: "worker", label: "Restored", actions: ["execute"] })
         ).pipe(
           Effect.flatMap(
-            Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String, code: Schema.String, poll: Schema.String }))
+            Schema.decodeUnknownEffect(Schema.Struct({ id: DeviceId, code: Schema.String, poll: Schema.String }))
           )
         )
         yield* db.transaction((tx) => deviceAccess(call(tx), "approve", pair))

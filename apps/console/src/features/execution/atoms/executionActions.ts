@@ -6,7 +6,7 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Change } from "@envoyos/protocol/Automation"
-import { RunId } from "@envoyos/sdk/Identifiers"
+import { DeviceId, RunId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
 import { journalResolution, workerPolicy } from "@envoyos/protocol/Workflows"
@@ -20,6 +20,8 @@ const updatePolicy = EnvoyosApiClient.mutation("execution", "policy")
 const resolveJournal = EnvoyosApiClient.mutation("execution", "resolveJournal")
 
 const runParams = Schema.decodeUnknownEffect(Schema.Struct({ id: RunId }))
+
+const machineParams = Schema.decodeUnknownEffect(Schema.Struct({ id: DeviceId }))
 
 const recover = (decision: typeof journalResolution.Type["decision"]): Operation => ({ params, row }, get) =>
   Effect.all([
@@ -111,15 +113,19 @@ export const executionCommands = {
     payload: { key }
   }),
 
-  drain: ({ params }, get) => get.setResult(machinesDrainAtom, {
-    reactivityKeys: queryKeys.machines.changed(params.id),
-    params,
-    payload: { draining: true }
-  }),
+  drain: ({ params }, get) =>
+    Effect.flatMap(machineParams(params), (params) =>
+      get.setResult(machinesDrainAtom, {
+        reactivityKeys: queryKeys.machines.changed(params.id),
+        params,
+        payload: { draining: true }
+      })),
 
-  enable: ({ params }, get) => get.setResult(machinesDrainAtom, {
-    reactivityKeys: queryKeys.machines.changed(params.id),
-    params,
-    payload: { draining: false }
-  })
+  enable: ({ params }, get) =>
+    Effect.flatMap(machineParams(params), (params) =>
+      get.setResult(machinesDrainAtom, {
+        reactivityKeys: queryKeys.machines.changed(params.id),
+        params,
+        payload: { draining: false }
+      }))
 } satisfies Record<string, Operation>

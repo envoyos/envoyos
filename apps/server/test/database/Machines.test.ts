@@ -4,7 +4,7 @@ import { outbox } from "@envoyos/events/Schema"
 import { authorize, deviceAccess } from "@envoyos/identity/access/Devices"
 import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { ObjectId } from "@envoyos/sdk/Identifiers"
+import { DeviceId, ObjectId } from "@envoyos/sdk/Identifiers"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -18,7 +18,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { Postgres } from "../setup/Postgres.ts"
 
 const paired = Schema.decodeUnknownEffect(
-  Schema.Struct({ id: Schema.String, code: Schema.String, poll: Schema.String })
+  Schema.Struct({ id: DeviceId, code: Schema.String, poll: Schema.String })
 )
 const issued = Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String }))
 
@@ -94,7 +94,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Machines", (it) => {
 
         const worker = yield* command((call) => Machines.inspect(call, first.id))
         assert.include(worker.attempts[0], { run: run.id, active: true })
-        yield* command((call) => Machines.inspect(call, randomUUID())).pipe(expectFailure({ _tag: "Missing" }))
+        yield* command((call) => Machines.inspect(call, DeviceId.make(randomUUID()))).pipe(
+          expectFailure({ _tag: "Missing" })
+        )
         assert.isEmpty((yield* command((call) => Machines.inspect(call, second.id))).attempts)
 
         const next = yield* enqueue("secondary")

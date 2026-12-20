@@ -2,7 +2,7 @@ import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
 import { events, families, vault } from "@envoyos/identity/Schema"
-import { ShareId } from "@envoyos/sdk/Identifiers"
+import { DeviceId, ShareId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -52,7 +52,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
             expires: 200
           })))
           yield* tx.insert(devices).values(rows.map(({ id, createdAt }) => ({
-            id,
+            id: DeviceId.make(id),
             owner,
             label: id,
             kind: "worker",

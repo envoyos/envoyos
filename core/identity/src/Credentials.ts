@@ -76,6 +76,18 @@ const keys = Schema.fromJsonString(Schema.Struct({
 
 type Metadata = Pick<typeof vault.$inferSelect, "owner" | "service" | "purpose" | "id" | "version">
 
+/**
+ * A value encrypted for one vault record with the current key, ready for `replaceSealed`. Sealing needs no
+ * transaction, so a large value can be encrypted before the write that stores it.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Sealed extends Metadata {
+  readonly ciphertext: string
+}
+
 const associated = (record: Metadata) =>
   Buffer.from(JSON.stringify([record.owner, record.service, record.id, record.purpose, record.version]))
 
@@ -332,7 +344,36 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     yield* audit(call, "credential.replace", row.id)
   })
 
-  return { store, storeManaged, use, rotate, replace }
+  const sealRecord = Effect.fn("Credentials.seal")(
+    function*(record: Omit<Metadata, "version">, value: Redacted.Redacted<string>) {
+      const sealed = { ...record, version: current }
+      return { ...sealed, ciphertext: yield* seal(sealed, value) } satisfies Sealed
+    }
+  )
+
+  // The caller fences the write with its own row. This only checks that the record still exists for the actor.
+  const replaceSealed = Effect.fn("Credentials.replaceSealed")(function*(call: Call, sealed: Sealed) {
+    if (!call.actor) return yield* new Unauthorized()
+    if (call.actor.kind !== "owner") return yield* new Forbidden()
+    if (call.actor.id !== sealed.owner) return yield* new Missing()
+    if (!material.has(sealed.version)) return yield* new VaultError()
+
+    const [row] = yield* call.tx.select({ id: vault.id }).from(vault).where(and(
+      eq(vault.id, sealed.id),
+      eq(vault.owner, sealed.owner),
+      eq(vault.service, sealed.service),
+      eq(vault.purpose, sealed.purpose),
+      eq(vault.suspended, false)
+    )).for("update")
+
+    if (!row) return yield* new Missing()
+
+    yield* call.tx.update(vault).set({ ciphertext: sealed.ciphertext, version: sealed.version, rotatedAt: call.now })
+      .where(eq(vault.id, row.id))
+    yield* audit(call, "credential.replace", row.id)
+  })
+
+  return { store, storeManaged, use, rotate, replace, seal: sealRecord, replaceSealed }
 })
 
 /**
@@ -362,7 +403,9 @@ export class Credentials
         store: unavailable,
         use: unavailable,
         rotate: unavailable,
-        replace: unavailable
+        replace: unavailable,
+        seal: unavailable,
+        replaceSealed: unavailable
       })
     )
   }))

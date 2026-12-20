@@ -245,23 +245,31 @@ const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<str
     return
   }
 
+  if (!row.cursor || !row.result) return yield* reject("Missing")
+
+  // A snapshot can reach 8 MiB, so encrypt it before the write locks the subscription and its vault rows.
+  const sealed = (id: string, field: "cursor" | "result", value: string) =>
+    credentials.seal({ id, owner: row.owner, service: "sync", purpose: row.id + ":" + field }, Redacted.make(value))
+  const cursor = yield* sealed(
+    row.cursor,
+    "cursor",
+    JSON.stringify({ cursor: response.next, pages: response.next ? pages : [] })
+  )
+  const result = response.next ? undefined : yield* sealed(row.result, "result", snapshot)
+
   yield* db.transaction((tx) => Effect.gen(function*() {
     const call = yield* context(tx, principal)
     const [current] = yield* tx.select().from(syncs).where(
       and(eq(syncs.id, row.id), eq(syncs.generation, row.generation))
     ).for("update")
 
-    if (!current?.cursor || !current.result) return
+    // A pause, refresh or reconfiguration while the page ran moved the generation, so this page is stale.
+    if (current?.cursor !== row.cursor || current.result !== row.result) return yield* reject("Conflict")
 
     yield* resolve(tx, principal, app, row.binding, row.revision, row.operation)
 
-    const next = JSON.stringify({ cursor: response.next, pages: response.next ? pages : [] })
-
-    yield* credentials.replace(call, current.cursor, "sync", row.id + ":cursor", Redacted.make(next))
-
-    if (!response.next) {
-      yield* credentials.replace(call, current.result, "sync", row.id + ":result", Redacted.make(snapshot))
-    }
+    yield* credentials.replaceSealed(call, cursor)
+    if (result) yield* credentials.replaceSealed(call, result)
 
     yield* tx.update(syncs).set({
       state: "ready",

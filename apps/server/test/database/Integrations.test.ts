@@ -1,7 +1,8 @@
-import { PgClient } from "@effect/sql-pg/PgClient"
+import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { owner as passkeyOwner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { RefreshWakeups } from "@envoyos/integrations/Access"
@@ -32,6 +33,7 @@ import { randomUUID } from "node:crypto"
 
 import { credentialFields } from "../../src/modules/identity/CredentialInventory.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { outsideTransaction } from "../fixtures/Isolation.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const callback = "https://api.os.localhost/integrations/google/callback"
@@ -238,6 +240,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* Sync.tick(owner.apps)
 
+        assert.deepStrictEqual(yield* snapshot, [{ items: [{ id: "work" }] }, { items: [{ id: "work-2" }] }])
+
+        // A pause that commits while the next page is sealed wins, so that page is discarded.
+        const client = yield* PgClient.PgClient
+        const credentials = yield* Credentials
+        const scope = yield* Effect.context<Database>()
+        const pause = Sync.change(owner, sync.id, "pause").pipe(Effect.provide(scope), Effect.orDie)
+        let seals = 0
+        const pausing = Credentials.of({
+          ...credentials,
+          seal: (record, value) =>
+            outsideTransaction(client, "seal").pipe(
+              Effect.andThen(seals++ === 0 ? pause : Effect.void),
+              Effect.andThen(credentials.seal(record, value))
+            )
+        })
+        yield* Sync.change(owner, sync.id, "refresh")
+        yield* Sync.tick(owner.apps).pipe(Effect.provideService(Credentials, pausing))
+
+        assert.strictEqual(seals, 1)
+        assert.include((yield* Sync.list(owner.owner)).find((item) => item.id === sync.id), {
+          state: "paused",
+          pages: 2
+        })
         assert.deepStrictEqual(yield* snapshot, [{ items: [{ id: "work" }] }, { items: [{ id: "work-2" }] }])
 
         yield* Effect.all([advance, advance], { concurrency: 2 })
@@ -471,7 +497,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
       yield* Effect.gen(function*() {
         const db = yield* Database
-        const client = yield* PgClient
+        const client = yield* PgClient.PgClient
         const request = yield* OAuth.start(owner, callback, { label: "Calendar", operations: [list] })
         const consent = new URL(request.url)
 

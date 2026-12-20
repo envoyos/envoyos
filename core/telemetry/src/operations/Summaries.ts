@@ -177,7 +177,7 @@ export const read = Effect.fn("Telemetry.summary")(function*(
   })
 
   const result = yield* Effect.result(query.pipe(Effect.timeout("4 seconds")))
-  const unavailable: typeof Telemetry.summary.Type = {
+  const unavailable: typeof Telemetry.panelSummary.Type = {
     panel,
     scope,
     from,
@@ -193,5 +193,5 @@ export const read = Effect.fn("Telemetry.summary")(function*(
   const { collectedAt } = result.success
   const freshness = collectedAt !== null && collectedAt <= to + 30000 && collectedAt >= to - 90000 ? "current" : "stale"
 
-  return { panel, scope, to, dashboard, ...result.success, freshness } satisfies typeof Telemetry.summary.Type
+  return { panel, scope, to, dashboard, ...result.success, freshness } satisfies typeof Telemetry.panelSummary.Type
 })

@@ -3,7 +3,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import type { Principal } from "@envoyos/integrations/Authority"
 import * as Clients from "@envoyos/mcp/Clients"
-import type { registration } from "@envoyos/protocol/Mcp"
+import type { mcpRegistration } from "@envoyos/protocol/Mcp"
 import { Effect, Schema } from "effect"
 
 /** @internal */
@@ -24,7 +24,7 @@ export const oauthClient = Effect.fnUntraced(function*(url: string, audience: st
       Schema.Struct({ access_token: Schema.String, refresh_token: Schema.String, expires_in: Schema.Int })
     )(yield* Effect.tryPromise(() => response.json()))
   })
-  const connect = Effect.fnUntraced(function*(input: Omit<typeof registration.Type, "request">) {
+  const connect = Effect.fnUntraced(function*(input: Omit<typeof mcpRegistration.Type, "request">) {
     const verifier = opaqueToken()
     const query = new URLSearchParams({
       response_type: "code",

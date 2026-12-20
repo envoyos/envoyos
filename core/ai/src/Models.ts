@@ -154,7 +154,7 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
  * @category operations
  * @since 0.0.1
  */
-export const install = Effect.fn("AI.install")(function*(principal: Principal, input: typeof AI.installation.Type) {
+export const install = Effect.fn("AI.install")(function*(principal: Principal, input: typeof AI.modelSetup.Type) {
   if (!principal.fresh) return yield* reject("Denied")
 
   if (

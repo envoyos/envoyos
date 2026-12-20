@@ -56,7 +56,7 @@ export const panel = Schema.Literals([
  * @category schemas
  * @since 0.0.1
  */
-export const summary = Schema.Struct({
+export const panelSummary = Schema.Struct({
   panel,
   scope: Schema.Literals(["installation", "prometheus", "process", "axiom"]),
   from: time,
@@ -172,7 +172,7 @@ export const detail = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const notification = Schema.Struct({
+export const alertNotification = Schema.Struct({
   alerts: Schema.Array(Schema.Struct({
     fingerprint: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,128}$/)),
     status: Schema.Literals(["firing", "resolved"]),

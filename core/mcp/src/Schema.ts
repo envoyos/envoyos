@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
-import type { registration } from "@envoyos/protocol/Mcp"
+import type { mcpRegistration } from "@envoyos/protocol/Mcp"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -28,7 +28,7 @@ export const clients = mcp.table("clients", {
   id: generatedId(),
   owner: uuid().notNull(),
   name: text().notNull(),
-  scopes: jsonb().$type<typeof registration.Type.scopes>().notNull(),
+  scopes: jsonb().$type<typeof mcpRegistration.Type.scopes>().notNull(),
   discovery: text().$type<"direct" | "dynamic">().notNull(),
   audience: text().notNull(),
   clientId: text().notNull(),

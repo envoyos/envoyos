@@ -16,7 +16,7 @@ import {
   settlement
 } from "@envoyos/protocol/AI"
 import { evaluation } from "@envoyos/protocol/Knowledge"
-import { registration } from "@envoyos/protocol/Mcp"
+import { mcpRegistration } from "@envoyos/protocol/Mcp"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -109,10 +109,10 @@ export const intelligenceCommands = {
 
   consentMcp: Effect.fnUntraced(function*({ row }, get) {
     if (row.deny === true) {
-      const request = yield* Schema.decodeUnknownEffect(registration.fields.request)(row.request)
+      const request = yield* Schema.decodeUnknownEffect(mcpRegistration.fields.request)(row.request)
       return yield* get.setResult(denyAtom, { payload: { request } })
     }
-    const payload = yield* Schema.decodeUnknownEffect(registration)(row)
+    const payload = yield* Schema.decodeUnknownEffect(mcpRegistration)(row)
 
     return yield* get.setResult(approveAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
   }),

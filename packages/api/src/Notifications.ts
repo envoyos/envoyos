@@ -6,10 +6,10 @@
  */
 import {
   channelKind,
+  destinationRegistration,
   notification,
   preference,
   pushDestination,
-  registration,
   verificationCode
 } from "@envoyos/protocol/Notifications"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
@@ -113,7 +113,7 @@ export const notifications = HttpApiGroup.make("notifications").add(
     success: Schema.Struct({ url: Schema.String, expires: Schema.Int })
   }).middleware(FreshSignIn),
   HttpApiEndpoint.post("register", "/system/notifications/channels", {
-    payload: registration,
+    payload: destinationRegistration,
     error: destinationErrors,
     success: registered
   }),
@@ -147,7 +147,7 @@ export const pushGroup = <const App extends string>(app: App) =>
       success: Schema.Struct({ publicKey: Schema.NonEmptyString })
     }),
     HttpApiEndpoint.post("subscribe", "/notifications/push", {
-      payload: Schema.Struct({ label: registration.fields.label, destination: pushDestination }),
+      payload: Schema.Struct({ label: destinationRegistration.fields.label, destination: pushDestination }),
       error: destinationErrors,
       success: registered
     })

@@ -20,7 +20,7 @@ import {
 } from "@envoyos/protocol/Integrations"
 import { importApi } from "@envoyos/protocol/OpenApi"
 import { apiSignIn, discovery } from "@envoyos/protocol/OpenApiOAuth"
-import { registration, signingKey } from "@envoyos/protocol/Webhooks"
+import { signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -146,7 +146,7 @@ export const grantCommands = {
     return yield* get.setResult(decide, { params, payload, reactivityKeys: queryKeys.connections.invalidate })
   }),
   addWebhook: Effect.fnUntraced(function*({ row }, get) {
-    const payload = yield* Schema.decodeUnknownEffect(registration)(row)
+    const payload = yield* Schema.decodeUnknownEffect(webhookRegistration)(row)
     return yield* get.setResult(register, { payload, reactivityKeys: queryKeys.webhooks.invalidate })
   }),
   rotateWebhook: Effect.fnUntraced(function*({ row, params }, get) {

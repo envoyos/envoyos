@@ -8,7 +8,7 @@ import { catalogue } from "@envoyos/events/Events"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { registration, type replayAction, signingKey } from "@envoyos/protocol/Webhooks"
+import { type replayAction, signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -36,11 +36,11 @@ export class WebhookError extends Schema.TaggedError<WebhookError>()("WebhookErr
  * @category operations
  * @since 0.0.1
  */
-export const create = Effect.fn("Webhooks.create")(function*(call: Call, request: typeof registration.Type) {
+export const create = Effect.fn("Webhooks.create")(function*(call: Call, request: typeof webhookRegistration.Type) {
   const { actor, tx } = call
 
   if (actor?.kind !== "owner" || !actor.fresh) return yield* denied
-  if (!Schema.is(registration)(request) || new Set(request.events).size !== request.events.length) {
+  if (!Schema.is(webhookRegistration)(request) || new Set(request.events).size !== request.events.length) {
     return yield* new WebhookError({ reason: "Invalid" })
   }
 

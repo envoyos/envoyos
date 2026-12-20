@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { registration, relayEvent, replayAction, signingKey } from "@envoyos/protocol/Webhooks"
+import { relayEvent, replayAction, signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
 import { Unauthorized } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -70,7 +70,7 @@ const history = Schema.Struct({
  */
 export const webhooks = HttpApiGroup.make("webhooks").add(
   HttpApiEndpoint.get("list", "/system/webhooks", { error, success: Schema.Array(endpoint) }),
-  HttpApiEndpoint.post("create", "/system/webhooks", { error, payload: registration, success: receipt }),
+  HttpApiEndpoint.post("create", "/system/webhooks", { error, payload: webhookRegistration, success: receipt }),
   HttpApiEndpoint.post("configure", "/system/webhooks/:id/configure", {
     error,
     params,

@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { grant } from "@envoyos/protocol/Agents"
-import { activity, client, registration, session } from "@envoyos/protocol/Mcp"
+import { activity, client, mcpRegistration, session } from "@envoyos/protocol/Mcp"
 import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
@@ -44,7 +44,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
   HttpApiEndpoint.get("clients", "/system/mcp/clients", { error, success: Schema.Array(client) }),
   HttpApiEndpoint.get("request", "/system/mcp/requests/:request", {
     error,
-    params: { request: registration.fields.request },
+    params: { request: mcpRegistration.fields.request },
     success: Schema.Struct({
       fresh: Schema.Boolean,
       clientId: Schema.String,
@@ -54,12 +54,12 @@ export const mcp = HttpApiGroup.make("mcp").add(
   }),
   HttpApiEndpoint.post("approve", "/system/mcp/approve", {
     error,
-    payload: registration,
+    payload: mcpRegistration,
     success: Schema.Struct({ redirect: Schema.String })
   }).middleware(FreshSignIn),
   HttpApiEndpoint.post("deny", "/system/mcp/deny", {
     error,
-    payload: Schema.Struct({ request: registration.fields.request }),
+    payload: Schema.Struct({ request: mcpRegistration.fields.request }),
     success: Schema.Struct({ redirect: Schema.String })
   }),
   HttpApiEndpoint.post("revoke", "/system/mcp/clients/:id/revoke", { error, params, success }),

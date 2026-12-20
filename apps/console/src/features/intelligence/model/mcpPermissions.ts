@@ -3,11 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { registration } from "@envoyos/protocol/Mcp"
+import type { mcpRegistration } from "@envoyos/protocol/Mcp"
 
 import { type Entry, humanize } from "../../../lib/records.ts"
 
-type Operation = typeof registration.Type["grants"][number]
+type Operation = typeof mcpRegistration.Type["grants"][number]
 
 /** @internal */
 export function applicationPermissions(rows: ReadonlyArray<Entry>) {

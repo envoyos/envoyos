@@ -19,7 +19,7 @@ import { OwnerSession } from "./Security.ts"
  * @since 0.0.1
  */
 export const recovery = HttpApiGroup.make("recovery").add(
-  HttpApiEndpoint.get("status", "/system/recovery/status", { success: Recovery.summary, error }),
+  HttpApiEndpoint.get("status", "/system/recovery/status", { success: Recovery.recoverySummary, error }),
   HttpApiEndpoint.get("points", "/system/recovery/points", {
     success: Schema.Array(Recovery.point),
     error

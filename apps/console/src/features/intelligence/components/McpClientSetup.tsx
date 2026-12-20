@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { consentLimits, type registration } from "@envoyos/protocol/Mcp"
+import { consentLimits, type mcpRegistration } from "@envoyos/protocol/Mcp"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { installation, origins } from "@envoyos/react/Branding"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
@@ -113,7 +113,7 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
             }
           }),
           grants
-        } satisfies typeof registration.Type
+        } satisfies typeof mcpRegistration.Type
       })
     }
   })

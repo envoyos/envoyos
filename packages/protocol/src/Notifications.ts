@@ -164,7 +164,7 @@ export const destination = Schema.Union([
  * @category schemas
  * @since 0.0.1
  */
-export const registration = Schema.Struct({
+export const destinationRegistration = Schema.Struct({
   label: text(80),
   destination: Schema.Union([
     Schema.Struct({ kind: Schema.Literal("email"), address: mailbox }),

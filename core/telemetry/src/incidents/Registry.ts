@@ -28,7 +28,7 @@ const timestamp = (value: string) => Option.getOrUndefined(Option.map(DateTime.m
  * @category operations
  * @since 0.0.1
  */
-export const receive = Effect.fn("Incidents.receive")(function*(payload: typeof Telemetry.notification.Type) {
+export const receive = Effect.fn("Incidents.receive")(function*(payload: typeof Telemetry.alertNotification.Type) {
   const db = yield* Database
   const detected = yield* Clock.currentTimeMillis
   const environment = yield* deployment

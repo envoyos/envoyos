@@ -29,7 +29,7 @@ export const signingKey = Schema.String.check(Schema.isPattern(/^whsec_[A-Za-z0-
  * @category schemas
  * @since 0.0.1
  */
-export const registration = Schema.Union([
+export const webhookRegistration = Schema.Union([
   Schema.Struct({
     direction: Schema.Literal("incoming"),
     label,

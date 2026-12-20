@@ -33,4 +33,4 @@ export const point = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const summary = Schema.Record(Schema.String, Schema.Number)
+export const recoverySummary = Schema.Record(Schema.String, Schema.Number)

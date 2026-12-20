@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Installed } from "@envoyos/api/Installations"
-import type { summary } from "@envoyos/protocol/Telemetry"
+import type { panelSummary } from "@envoyos/protocol/Telemetry"
 
 import type { Entry } from "../../../lib/records.ts"
 import { intervals, type MetricChart, metricCharts } from "./metrics.ts"
@@ -12,7 +12,7 @@ import { intervals, type MetricChart, metricCharts } from "./metrics.ts"
 /** @internal */
 export type Dashboard = NonNullable<typeof Installed.Type["dashboard"]>
 type Panel = Dashboard[number]
-type Sample = Pick<typeof summary.Type, "values" | "scope" | "freshness">
+type Sample = Pick<typeof panelSummary.Type, "values" | "scope" | "freshness">
 
 const systemDashboard: Dashboard = [
   { name: "Log entries", display: "counter", metric: "logs" },

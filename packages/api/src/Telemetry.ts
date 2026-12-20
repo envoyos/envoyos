@@ -20,7 +20,7 @@ const params = { id: uuid }
 const query = { since: Schema.optionalKey(Telemetry.window) }
 
 const summary = <const Name extends typeof Telemetry.panel.Type>(name: Name) =>
-  HttpApiEndpoint.get(name, `/system/telemetry/${name}`, { query, success: Telemetry.summary, error })
+  HttpApiEndpoint.get(name, `/system/telemetry/${name}`, { query, success: Telemetry.panelSummary, error })
 
 const history = { success: Schema.Array(Telemetry.incident), error }
 
@@ -99,7 +99,7 @@ export const telemetry = HttpApiGroup.make("telemetry").add(
  */
 export const telemetryAlerts = HttpApiGroup.make("telemetryAlerts").add(
   HttpApiEndpoint.post("webhook", "/system/telemetry/webhook", {
-    payload: Telemetry.notification,
+    payload: Telemetry.alertNotification,
     success: Schema.Struct({ accepted: Schema.Int }),
     error: [...ingressErrors, Invalid]
   })

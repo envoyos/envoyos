@@ -183,7 +183,7 @@ export const changeConnection = Schema.Union([secret, Schema.Struct({ provider: 
  * @category schemas
  * @since 0.0.1
  */
-export const installation = Schema.Struct({
+export const modelSetup = Schema.Struct({
   secret,
   profiles: Schema.Array(profile).check(Schema.isMinLength(1), Schema.isMaxLength(2))
 })

@@ -40,7 +40,7 @@ const id = Uuid
  * @category schemas
  * @since 0.0.1
  */
-export const registration = Schema.Struct({
+export const mcpRegistration = Schema.Struct({
   request: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)),
   ongoing: Schema.Boolean,
   scopes: policies,
@@ -63,7 +63,7 @@ export const client = Schema.Struct({
   clientId: Schema.String,
   lastUsed: Schema.NullOr(Schema.Int),
   scopes: policies,
-  discovery: registration.fields.discovery,
+  discovery: mcpRegistration.fields.discovery,
   audience: Schema.String,
 
   created: Schema.Int,

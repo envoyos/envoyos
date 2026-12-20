@@ -70,7 +70,7 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     error
   }),
   HttpApiEndpoint.post("install", "/system/ai/install", {
-    payload: AI.installation,
+    payload: AI.modelSetup,
     success: Schema.Array(AI.profile),
     error
   }),

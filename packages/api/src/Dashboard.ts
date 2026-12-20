@@ -43,7 +43,12 @@ export const SystemBootstrap = Schema.Struct({
  */
 export type SystemBootstrap = typeof SystemBootstrap.Type
 
-/** @internal */
+/**
+ * An owner change to a share or guest access, checked against the current revision where it narrows access.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const AccessChange = Schema.Union([
   Schema.Struct({ action: Schema.Literals(["reset", "cancel", "revoke", "unpublish"]) }),
   Schema.Struct({ action: Schema.Literals(["confirm", "disable"]), guestId: uuid }),

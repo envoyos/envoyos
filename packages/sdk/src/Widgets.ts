@@ -28,7 +28,12 @@ const unique = Schema.makeFilter((items: ReadonlyArray<{ id: string }>) =>
   new Set(items.map((item) => item.id)).size === items.length || "Duplicate widget field"
 )
 
-/** @internal */
+/**
+ * A same-origin path a widget may open. Protocol-relative paths, backslashes, whitespace and control characters are refused.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const destination = Schema.String.check(
   Schema.isMaxLength(512),
   Schema.makeFilter((path) => path.startsWith("/") && !path.startsWith("//") && !/[\\\s\p{Cc}]/u.test(path))

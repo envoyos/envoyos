@@ -7,7 +7,12 @@ import { DatabaseProfile } from "@envoyos/sdk/Application"
 import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-/** @internal */
+/**
+ * CPU, memory and database connection limits for one application.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const ResourceLimits = Schema.Struct({
   cpu: Schema.Finite.check(Schema.isBetween({ minimum: 0.25, maximum: 32 }), Schema.isMultipleOf(0.25)),
   memoryMiB: Schema.Int.check(Schema.isBetween({ minimum: 128, maximum: 65536 })),
@@ -25,7 +30,12 @@ export const presets = {
   Large: { cpu: 2, memoryMiB: 1024, connections: 5 }
 } as const
 
-/** @internal */
+/**
+ * An owner request to change the resource limits of one application.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const ResourceRequest = Schema.Struct({
   action: Schema.Literal("resources"),
   id: Uuid,
@@ -35,7 +45,12 @@ export const ResourceRequest = Schema.Struct({
   ...ResourceLimits.fields
 })
 
-/** @internal */
+/**
+ * An alert the host raises to the server.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const HostAlert = Schema.Struct({
   action: Schema.Literal("hostAlert"),
   key: Schema.String.check(Schema.isPattern(/^[a-z0-9.-]{1,85}$/)),
@@ -44,7 +59,12 @@ export const HostAlert = Schema.Struct({
   resolved: Schema.Boolean
 })
 
-/** @internal */
+/**
+ * An open host alert as diagnostics report it.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Incident = Schema.Struct({
   key: HostAlert.fields.key,
   summary: HostAlert.fields.summary,
@@ -55,7 +75,12 @@ export const Incident = Schema.Struct({
   notified: Schema.Boolean
 })
 
-/** @internal */
+/**
+ * CPU and memory of the host machine.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Capacity = Schema.Struct({
   cores: Schema.Int,
   memoryMiB: Schema.Int,
@@ -73,7 +98,12 @@ const sessions = {
   blocked: Schema.Int
 }
 
-/** @internal */
+/**
+ * How the database connection limit is shared out.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const ConnectionBudget = Schema.Struct({
   ...sessions,
   maximum: Schema.Int,
@@ -84,7 +114,12 @@ export const ConnectionBudget = Schema.Struct({
   available: Schema.Int
 })
 
-/** @internal */
+/**
+ * Sessions and size of one database.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const DatabaseStatus = Schema.Struct({
   ...sessions,
   name: Schema.String,
@@ -103,7 +138,12 @@ export const DatabaseStatus = Schema.Struct({
 const capability = Schema.Literals(["unknown", "available", "disabled", "unavailable"])
 const timestamp = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 8640000000000000 }))
 
-/** @internal */
+/**
+ * One classified application log line.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const AppLog = Schema.Struct({
   at: timestamp,
   level: Schema.Literals(["Error", "Warning", "Info", "Other"]),
@@ -157,7 +197,12 @@ export function diagnosis(sample: typeof AppSample.Type | undefined, now: number
   if (!sample.ready) return "Required issuer unavailable. Check Core readiness, DNS and TLS."
 }
 
-/** @internal */
+/**
+ * The host diagnostics snapshot.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const DiagnosticsHost = Schema.Struct({
   sampledAt: Schema.Int,
   capacity: Capacity,

@@ -116,7 +116,12 @@ export const Decision = Schema.Struct({
   reason: Schema.String
 })
 
-/** @internal */
+/**
+ * Input for inviting a person to one installation with a role.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Invite = Schema.Struct({
   label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(100)),
   revision,
@@ -130,7 +135,12 @@ export const Invite = Schema.Struct({
   (role !== "tester" || days >= 1 && days <= 30)
 ))
 
-/** @internal */
+/**
+ * A created invitation. `redeemUntil` is in Unix milliseconds.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Invitation = Schema.Struct({
   id: uuid,
   invitation: Schema.NonEmptyString,

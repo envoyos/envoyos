@@ -12,7 +12,12 @@ const repository = Schema.String.check(
   Schema.isPattern(/^(?:[a-zA-Z0-9_-]{1,80}\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,99})?$/)
 )
 
-/** @internal */
+/**
+ * When and how the host applies application updates. `hour` is local to `zone`.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const UpdatePolicy = Schema.Struct({
   mode,
   zone: Schema.NonEmptyString.check(Schema.isMaxLength(80)),
@@ -21,7 +26,12 @@ export const UpdatePolicy = Schema.Struct({
   overrides: Schema.Array(Schema.Struct({ slug: applicationId, mode, repository })).check(Schema.isMaxLength(128))
 })
 
-/** @internal */
+/**
+ * An owner request to the host updater: change the policy, scan for releases or approve updates.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const UpdateRequest = Schema.Union([
   Schema.Struct({ action: Schema.Literal("policy"), policy: UpdatePolicy }),
   Schema.Struct({ action: Schema.Literal("scan") }),
@@ -29,7 +39,12 @@ export const UpdateRequest = Schema.Union([
   Schema.Struct({ action: Schema.Literal("unschedule") })
 ])
 
-/** @internal */
+/**
+ * One application release the host can install, identified by its approval digest.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Candidate = Schema.Struct({
   slug: applicationId,
   id: Uuid,
@@ -48,7 +63,12 @@ export const Candidate = Schema.Struct({
   maximum: Schema.String
 })
 
-/** @internal */
+/**
+ * The updater state the host reports: its policy, the last scan and the pending candidates.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Updates = Schema.Struct({
   policy: UpdatePolicy,
   at: Schema.Int,

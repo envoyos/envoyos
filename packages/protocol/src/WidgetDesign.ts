@@ -6,13 +6,23 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-/** @internal */
+/**
+ * A request to design a widget from a question. `key` makes the request idempotent.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const designRequest = Schema.Struct({
   key: Uuid,
   question: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(600))
 })
 
-/** @internal */
+/**
+ * The block kinds a designed widget may use.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const parts = [
   "text",
   "checkbox",
@@ -27,7 +37,12 @@ export const parts = [
   "runs"
 ] as const
 
-/** @internal */
+/**
+ * A designed widget: its title and blocks.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const designResult = Schema.Struct({
   title: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(64)),
   blocks: Schema.Array(Schema.Struct({

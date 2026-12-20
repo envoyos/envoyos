@@ -9,7 +9,12 @@ import { strFromU8 } from "fflate"
 import { Manifest, validateManifest } from "./Wallpaper.ts"
 import { readArchive } from "./WallpaperArchive.ts"
 
-/** @internal */
+/**
+ * Largest widget archive accepted, in bytes.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const widgetBytes = 4 * 1024 * 1024
 
 const metadata = Schema.Struct({

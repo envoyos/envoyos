@@ -6,7 +6,12 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-/** @internal */
+/**
+ * A lowercase DNS name with at least two labels.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const domainName = Schema.String.check(
   Schema.isMaxLength(245),
   Schema.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/)
@@ -39,7 +44,12 @@ export const Address = Schema.Struct({
  */
 export type Address = typeof Address.Type
 
-/** @internal */
+/**
+ * One step of an owner-approved domain move, sent to the host.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const DomainRequest = Schema.Union([
   Schema.Struct({
     action: Schema.Literal("domain"),
@@ -62,7 +72,12 @@ export const DomainRequest = Schema.Union([
   })
 ])
 
-/** @internal */
+/**
+ * One step of an owner-approved domain move.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type DomainRequest = typeof DomainRequest.Type
 
 /**
@@ -96,7 +111,12 @@ export const DomainStatus = Schema.Struct({
  */
 export type DomainStatus = typeof DomainStatus.Type
 
-/** @internal */
+/**
+ * Every host name the workspace serves on `domain`: Home, the platform hosts and one per extra label.
+ * @stability unstable
+ * @category routing
+ * @since 0.0.1
+ */
 export function hostsFor(
   { domain, subdomain }: Pick<Address, "domain" | "subdomain">,
   labels: ReadonlyArray<string> = []

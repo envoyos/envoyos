@@ -25,10 +25,20 @@ const track = Schema.Struct({
  */
 export type Track = typeof track.Type
 
-/** @internal */
+/**
+ * Most audio tracks one wallpaper may declare.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const maxTracks = 12
 
-/** @internal */
+/**
+ * Archive paths that may hold an audio track.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const audioPath = /\.(?:mp3|wav|ogg|m4a|aac|opus)$/i
 
 const control = Schema.Union([
@@ -98,10 +108,20 @@ export type Manifest = typeof Manifest.Type
  */
 export type Values = Readonly<Record<string, string | number | boolean>>
 
-/** @internal */
+/**
+ * Archive paths that may hold an image.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const imagePath = /\.(?:jpe?g|webp|avif|png)$/i
 
-/** @internal */
+/**
+ * The path pattern each wallpaper entry kind must match.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const entryFormats = {
   image: imagePath,
   video: /\.(mp4|webm)$/i,

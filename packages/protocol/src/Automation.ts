@@ -12,7 +12,12 @@ const topic = Schema.NonEmptyString.check(Schema.isMaxLength(160))
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
 const mapping = Schema.Record(Schema.String.check(Schema.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)), label)
 
-/** @internal */
+/**
+ * One step of an automation rule.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Step = Schema.Union([
   Schema.TaggedStruct("job", { app: id, job: label, version, mapping }),
   Schema.TaggedStruct("approval", { minutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })) }),
@@ -24,7 +29,12 @@ export const Step = Schema.Union([
   Schema.TaggedStruct("connection", { binding: id, revision: version, operation: label, mapping })
 ])
 
-/** @internal */
+/**
+ * An automation rule: the event it reacts to, its filter, budget and steps.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Rule = Schema.Struct({
   name: label,
   source: id,
@@ -36,7 +46,12 @@ export const Rule = Schema.Struct({
   steps: Schema.Array(Step).check(Schema.isMinLength(1), Schema.isMaxLength(16))
 })
 
-/** @internal */
+/**
+ * An owner change to an automation rule. Writes carry the revision they replace.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Change = Schema.Union([
   Schema.TaggedStruct("save", { id: Schema.optionalKey(id), revision: Schema.Int, definition: Rule }),
   Schema.TaggedStruct("preview", { definition: Rule }),
@@ -69,7 +84,12 @@ export const AutomationPreview = Schema.Struct({
  */
 export const ChangeResult = Schema.Union([AutomationPreview, Schema.Struct({ id })])
 
-/** @internal */
+/**
+ * The apps, jobs and collections a rule may reference.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Inventory = Schema.Struct({
   apps: Schema.Array(Schema.Struct({
     id,

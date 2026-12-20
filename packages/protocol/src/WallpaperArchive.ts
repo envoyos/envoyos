@@ -9,10 +9,20 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate"
 import { type Manifest, validateManifest } from "./Wallpaper.ts"
 import { decodeScene } from "./WallpaperScene.ts"
 
-/** @internal */
+/**
+ * Largest wallpaper archive accepted, in bytes.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const maxBytes = 64 * 1024 * 1024
 
-/** @internal */
+/**
+ * Most entries one wallpaper archive may hold.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const maxEntries = 256
 
 /**
@@ -32,7 +42,12 @@ export const WallpaperCatalog = Schema.Struct({
   })).check(Schema.isMinLength(1), Schema.isMaxLength(128))
 })
 
-/** @internal */
+/**
+ * Throw when an archive path is too long, has control or reserved characters, or escapes the archive.
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export function checkPath(path: string) {
   if (
     path.length > 256 || /[\\:#?%]/.test(path) || Array.from(path).some((letter) => letter.charCodeAt(0) < 32) ||

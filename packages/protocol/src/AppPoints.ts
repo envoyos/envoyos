@@ -9,14 +9,24 @@ import { Schema } from "effect"
 const uuid = Uuid
 const target = { id: uuid, slug: applicationId, revision: Schema.Int }
 
-/** @internal */
+/**
+ * An owner request to snapshot, restore or repair the restore of one application.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const PointRequest = Schema.Union([
   Schema.Struct({ ...target, action: Schema.Literal("snapshot") }),
   Schema.Struct({ ...target, action: Schema.Literal("repairRestore"), ticket: uuid, confirm: applicationId }),
   Schema.Struct({ ...target, action: Schema.Literal("restore"), point: uuid, confirm: applicationId })
 ])
 
-/** @internal */
+/**
+ * One restore point of an application.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Point = Schema.Struct({
   id: uuid,
   slug: applicationId,
@@ -27,7 +37,12 @@ export const Point = Schema.Struct({
   bytes: Schema.Int
 })
 
-/** @internal */
+/**
+ * Restore points of an application.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Points = Schema.Array(Point)
 
 /**

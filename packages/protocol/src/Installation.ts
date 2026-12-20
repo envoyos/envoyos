@@ -13,7 +13,12 @@ const approval = Candidate.fields.digest
 
 const window = { version, zone: UpdatePolicy.fields.zone, hour: UpdatePolicy.fields.hour }
 
-/** @internal */
+/**
+ * The update window and pause state the host applies to one installation.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const releaseSchedule = Schema.Struct({ ...window, paused: Schema.Boolean })
 
 /**

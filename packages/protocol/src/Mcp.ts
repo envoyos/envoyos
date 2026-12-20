@@ -21,7 +21,12 @@ const scope = Schema.Struct({
   prompts: Schema.Boolean
 })
 
-/** @internal */
+/**
+ * Most apps and operations one MCP client consent may grant.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const consentLimits = { apps: 50, operations: 250 } as const
 
 const policies = Schema.Array(scope).check(Schema.isMinLength(1), Schema.isMaxLength(consentLimits.apps))

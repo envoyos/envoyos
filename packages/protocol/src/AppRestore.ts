@@ -11,7 +11,12 @@ import { RestoreReceipt } from "./AppPoints.ts"
 
 const uuid = Uuid
 
-/** @internal */
+/**
+ * A restore the owner approved that the host has not finished.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const PendingIntent = Schema.Struct({
   id: uuid,
   installation: uuid,
@@ -63,5 +68,10 @@ export const RestoreCommand = Schema.Union([
   })
 ])
 
-/** @internal */
+/**
+ * Re-exported from `@envoyos/sdk/Jobs` so the host reads the restore envelope from one module.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export { RestoreWork }

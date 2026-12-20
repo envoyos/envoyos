@@ -8,7 +8,12 @@ import { Effect, Redacted, Schema } from "effect"
 
 const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
 
-/** @internal */
+/**
+ * An owner request to the host for an encrypted recovery kit.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const KitRequest = Schema.Union([
   Schema.Struct({
     action: Schema.Literal("kit"),
@@ -18,7 +23,12 @@ export const KitRequest = Schema.Union([
   Schema.Struct({ action: Schema.Literal("confirmKit"), proof: digest })
 ])
 
-/** @internal */
+/**
+ * Largest recovery kit accepted, in bytes.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const kitLimit = 64 * 1024 * 1024
 
 /**
@@ -29,7 +39,12 @@ export const kitLimit = 64 * 1024 * 1024
  */
 export const downloadWindow = 10 * 60 * 1000
 
-/** @internal */
+/**
+ * The bytes every recovery kit file starts with.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const kitMagic = new TextEncoder().encode("EnvoyOS1")
 
 const saltEnd = kitMagic.length + 16
@@ -69,7 +84,12 @@ export const prepareKit = Effect.fnUntraced(function*(passphrase: Redacted.Redac
   return { action: "kit", salt: kitHex(salt), key: kitHex(key) } as const
 })
 
-/** @internal */
+/**
+ * Decrypt a recovery kit with the owner passphrase. Fails when the file is too large, malformed or the passphrase is wrong.
+ * @stability unstable
+ * @category decoding
+ * @since 0.0.1
+ */
 export const decryptKit = Effect.fnUntraced(function*(file: Uint8Array, passphrase: Redacted.Redacted<string>) {
   if (file.length > kitLimit || file.length <= header + 16 || !kitMagic.every((b, i) => file[i] === b)) {
     return yield* Effect.fail(invalid)

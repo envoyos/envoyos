@@ -9,13 +9,28 @@ import { Schema } from "effect"
 
 const id = Uuid
 
-/** Actions available to viewers of a share. @internal */
+/**
+ * Actions available to viewers of a share.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const ShareAction = Schema.Literals(["preview", "download", "upload", "comment"])
 
-/** Kinds of resource a grant can reference. @internal */
+/**
+ * Kinds of resource a grant can reference.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const ShareResource = Schema.Literals(["text", "file", "collection", "drop", "document"])
 
-/** Who can redeem a grant. @internal */
+/**
+ * Who can redeem a grant.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const ShareAudience = Schema.Literals(["guest", "link", "public"])
 
 /**

@@ -55,7 +55,12 @@ export const consentOrigins = {
   posthog: "https://oauth.posthog.com"
 }
 
-/** @internal */
+/**
+ * Input for starting provider consent for a labelled account and its operations.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const authorize = Schema.Struct({
   provider: Schema.optionalKey(oauthProvider),
   label,

@@ -19,7 +19,12 @@ const settings = Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLe
 const target = { id, slug: applicationId, revision: Schema.Int }
 const names = Schema.Array(Schema.String)
 
-/** @internal */
+/**
+ * An owner decision on a deployment: review it, approve it or decline it.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const DeploymentRequest = Schema.Union([
   Schema.Struct({ action: Schema.Literal("decline"), approval: digest }),
   Schema.Struct({
@@ -37,7 +42,12 @@ export const DeploymentRequest = Schema.Union([
   })
 ])
 
-/** @internal */
+/**
+ * Every owner request the host agent accepts.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Request = Schema.Union([
   DeploymentRequest,
   KitRequest,
@@ -56,7 +66,12 @@ export const Request = Schema.Union([
  */
 export const Ticket = Schema.Struct({ id, owner: id, at: Schema.Int, request: Request })
 
-/** @internal */
+/**
+ * What the owner reviews before approving a deployment.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Review = Schema.Struct({
   ...target,
   approval: digest,
@@ -91,7 +106,12 @@ export const Review = Schema.Struct({
   update: Schema.Boolean
 })
 
-/** @internal */
+/**
+ * An application the host agent manages and its health.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Managed = Schema.Struct({
   static: Schema.optionalKey(Schema.Literal(true)),
   ...target,
@@ -110,7 +130,12 @@ export const Managed = Schema.Struct({
   databaseBytes: Schema.Number
 })
 
-/** @internal */
+/**
+ * The host record of one owner request and its progress.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Receipt = Schema.Struct({
   id,
   owner: id,
@@ -120,14 +145,24 @@ export const Receipt = Schema.Struct({
   phase: Schema.Literals(["running", "failed", "complete"])
 })
 
-/** @internal */
+/**
+ * How the host was installed and routes its hosts.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Setup = Schema.Struct({
   method: Schema.Literals(["portable", "dokploy"]),
   routing: Schema.Literals(["explicit", "wildcard"]),
   hosts: names
 })
 
-/** @internal */
+/**
+ * The host agent state Console shows.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Agent = Schema.Struct({
   setup: Schema.optionalKey(Setup),
   at: Schema.Int,

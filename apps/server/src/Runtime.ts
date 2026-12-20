@@ -57,7 +57,7 @@ const poll = <A, E, R>(name: PollOperation, work: Effect.Effect<A, E, R>, delay:
   repeatPoll(
     work.pipe(
       Effect.withSpan(name),
-      Effect.catchCause((cause) => reportCause(cause).pipe(Effect.andThen(Effect.logError(name + " failed"))))
+      Effect.catchCause((cause) => reportCause(cause).pipe(Effect.andThen(Effect.logError(name + " failed", cause))))
     ),
     delay,
     polling

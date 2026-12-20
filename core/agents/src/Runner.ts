@@ -150,8 +150,8 @@ const execute = Effect.fn("Agents.execute")(function*(apps: ReadonlyArray<string
 export const worker = (apps: ReadonlyArray<string>) =>
   attempt.toLayer(({ run, generation }) =>
     execute(apps, run, generation).pipe(
-      Effect.catchCause(() =>
-        Effect.logError("Agent step failed").pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError("Agent step failed", cause).pipe(
           Effect.annotateLogs({ run, generation }),
           Effect.andThen(Effect.fail("AgentStepFailed" as const))
         )
@@ -199,7 +199,7 @@ export const agents = (
     "workspace.agents",
     repeatPoll(
       tick(apps, true, agentDispatchBatchSize).pipe(
-        Effect.catchCause(() => Effect.logError("Agent scheduler pass failed"))
+        Effect.catchCause((cause) => Effect.logError("Agent scheduler pass failed", cause))
       ),
       schedulerPollMs,
       polling

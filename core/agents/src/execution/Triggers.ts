@@ -13,7 +13,7 @@ import { bindings } from "@envoyos/integrations/Schema"
 import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { due } from "@envoyos/workflows/scheduling/Recurrence"
 import { and, eq, exists, inArray, isNotNull, lte, notExists, or, sql, type SQLWrapper } from "drizzle-orm"
-import { Clock, Effect } from "effect"
+import { Cause, Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { controls, type Definition, definitions, pendingEvents, runs } from "../Schema.ts"
@@ -168,7 +168,7 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
 
       if (failure) yield* progress(tx, failure)
     })).pipe(Effect.catch((error) =>
-      Effect.logWarning("Agent trigger deferred").pipe(
+      Effect.logWarning("Agent trigger deferred", Cause.fail(error)).pipe(
         Effect.annotateLogs({ agent: candidate.id, reason: error._tag })
       )
     ))

@@ -1,8 +1,10 @@
+import { PgClient } from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
 import { owner as passkeyOwner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
+import { RefreshWakeups } from "@envoyos/integrations/Access"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
@@ -12,7 +14,7 @@ import * as ApiAuthorization from "@envoyos/integrations/providers/ApiAuthorizat
 import * as ApiClients from "@envoyos/integrations/providers/ApiClients"
 import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
-import { bindings, executions } from "@envoyos/integrations/Schema"
+import { bindings, connections, executions } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { save } from "@envoyos/notifications/Preferences"
@@ -23,7 +25,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import * as Flows from "@envoyos/workflows/ToolFlows"
 import { tick as advanceFlows } from "@envoyos/workflows/ToolRunner"
 import { and, eq, inArray } from "drizzle-orm"
-import { Clock, ConfigProvider, Deferred, Effect, Fiber, Redacted } from "effect"
+import { Clock, ConfigProvider, Deferred, Effect, Fiber, Layer, Queue, Redacted } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -459,6 +461,76 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         const [stored] = yield* (yield* Database).select().from(bindings).where(eq(bindings.id, slot.id))
 
         assert.include(stored, { active: false, connectionRevision: 3 })
+      }).pipe(Effect.provide([services, runtime]))
+    }))
+
+  it.effect("uses the valid token during another refresh and wakes waiters when the refresh ends", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, services, challenges, refreshes } = yield* providerReceiver(callback)
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* PgClient
+        const request = yield* OAuth.start(owner, callback, { label: "Calendar", operations: [list] })
+        const consent = new URL(request.url)
+
+        challenges.set("work", consent.searchParams.get("code_challenge") ?? "")
+
+        const account = yield* Connections.connectOAuth(
+          owner,
+          callback,
+          consent.searchParams.get("state") ?? "",
+          "work"
+        )
+        const lease = (patch: { refreshUntil: number | null; expires: number }) =>
+          db.update(connections).set(patch).where(eq(connections.id, account.id))
+        const issued = refreshes.length
+        const listening = yield* Deferred.make<void>()
+        let waits = 0
+
+        // Waits only for a real NOTIFY. Under the test clock a sleep never ends, so a polling waiter would hang.
+        const wakeups = Layer.succeed(RefreshWakeups, {
+          await: Effect.fnUntraced(
+            function*(key) {
+              waits++
+
+              const messages = yield* client.listen("envoyos_work")
+
+              yield* Deferred.succeed(listening, undefined)
+
+              while ((yield* Queue.take(messages)).payload !== key) continue
+
+              return true
+            },
+            Effect.scoped,
+            Effect.orDie
+          )
+        })
+        const now = yield* Clock.currentTimeMillis
+
+        yield* lease({ refreshUntil: now + 15000, expires: now + 30000 })
+
+        const valid = yield* Connections.credential(owner, account.id).pipe(Effect.provide(wakeups))
+
+        assert.strictEqual(waits, 0)
+        assert.strictEqual(refreshes.length, issued)
+
+        yield* lease({ refreshUntil: now + 15000, expires: now - 1 })
+
+        const waiter = yield* Connections.credential(owner, account.id).pipe(
+          Effect.provide(wakeups),
+          Effect.forkChild
+        )
+
+        yield* Deferred.await(listening)
+        yield* lease({ refreshUntil: null, expires: now + 3600000 })
+
+        const woken = yield* Fiber.join(waiter)
+
+        assert.strictEqual(waits, 1)
+        assert.strictEqual(Redacted.value(woken.token), Redacted.value(valid.token))
+        assert.strictEqual(refreshes.length, issued)
       }).pipe(Effect.provide([services, runtime]))
     }))
 

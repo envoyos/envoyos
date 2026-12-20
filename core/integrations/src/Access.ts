@@ -10,7 +10,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { oauthProvider } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
-import { Clock, Effect, Random, Redacted, Schema } from "effect"
+import { Clock, Context, type Duration, Effect, Option, Random, Redacted, Schema } from "effect"
 
 import { context, IntegrationError, type Principal, reject } from "./Authority.ts"
 import { classify, connectionPatch } from "./Failures.ts"
@@ -71,7 +71,21 @@ const recordFailure = Effect.fnUntraced(
 )
 
 /**
- * One caller owns refresh for up to 15 seconds. OAuth calls time out after 10 seconds.
+ * Wakes callers waiting for another caller's token refresh. `await` returns `true` when a payload equal to `key`
+ * arrives on `envoyos_work` before the timeout. The `connection:<id>` payload is sent when a refresh lease ends.
+ * Without this service, waiters back off from 50 ms to 1 second until the lease ends.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class RefreshWakeups extends Context.Service<RefreshWakeups, {
+  readonly await: (key: string, timeout: Duration.Input) => Effect.Effect<boolean>
+}>()("@envoyos/integrations/Access/RefreshWakeups") {}
+
+/**
+ * One caller owns refresh for up to 15 seconds. OAuth calls time out after 10 seconds. While another caller refreshes,
+ * a token that has not expired is used as it is, and otherwise the caller waits for the refresh to end.
  * A reconnect, disconnect or expired lease invalidates late provider responses. A rate-limited or unavailable token
  * endpoint keeps the current token while it lasts, and otherwise cools the connection down without revoking it.
  *
@@ -82,6 +96,7 @@ const recordFailure = Effect.fnUntraced(
 export const credential = Effect.fn("Accounts.credential")(
   function*(principal: Principal, id: string, revision?: number, rejected?: Redacted.Redacted<string>) {
     const db = yield* Database
+    const wakeups = yield* Effect.serviceOption(RefreshWakeups)
 
     const claim = db.transaction((tx) => Effect.gen(function*() {
       const [row] = yield* tx.select().from(connections).where(owned(principal.owner, id)).for("update")
@@ -93,23 +108,37 @@ export const credential = Effect.fn("Accounts.credential")(
       if (row.cooldown !== null && row.cooldown > now) {
         return yield* new IntegrationError({ reason: "Limited", retryAfter: Math.ceil((row.cooldown - now) / 1000) })
       }
-      if ((row.refreshUntil ?? 0) > now) return
 
       const token = yield* read(tx, principal, row)
       const stale = row.oauthClient && rejected && token.access === Redacted.value(rejected)
-      if (!stale && (row.expires === null || row.expires > now + (token.refresh ? 60000 : 0))) {
-        return { row, token, lease: null, stale }
+      const refreshing = (row.refreshUntil ?? 0) > now
+
+      // Refresh starts a minute early, so a caller that finds a refresh running can almost always use the old token.
+      const margin = refreshing || !token.refresh ? 0 : 60000
+
+      if (!stale && (row.expires === null || row.expires > now + margin)) {
+        return { _tag: "Ready" as const, row, token, lease: null, stale }
       }
+      if (refreshing) return { _tag: "Waiting" as const, wait: (row.refreshUntil ?? now) - now }
 
       const lease = now + 15000
       yield* tx.update(connections).set({ refreshUntil: lease }).where(eq(connections.id, id))
 
-      return { row, token, lease, stale }
+      return { _tag: "Ready" as const, row, token, lease, stale }
     }))
 
     let access = yield* claim
-    while (!access) {
-      yield* Effect.sleep("50 millis")
+    let backoff = 50
+
+    while (access._tag === "Waiting") {
+      // A refresh that ends before the wait starts sends no wake, so the wait never outlasts the lease.
+      if (Option.isSome(wakeups)) {
+        yield* wakeups.value.await("connection:" + id, access.wait)
+      } else {
+        yield* Effect.sleep(Math.min(backoff, access.wait))
+        backoff = Math.min(backoff * 2, 1000)
+      }
+
       access = yield* claim
     }
 

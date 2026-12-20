@@ -9,7 +9,7 @@ import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { bootstrapSchema } from "@envoyos/sdk/Session"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import { Schema, Struct } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors, uuid } from "./Contract.ts"
 import { FreshSignIn, MemberSession, OwnerSession } from "./Security.ts"
@@ -95,7 +95,7 @@ export const dashboardBootstrap = HttpApiGroup.make("dashboardBootstrap").add(
     params: { surface: Schema.Literals(["home", "console"]) },
     success: SystemBootstrap,
     error: operationErrors
-  })
+  }).annotate(OpenApi.Summary, "Read startup state for Home or Console")
 ).middleware(MemberSession)
 
 /**
@@ -109,7 +109,7 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
     payload: Schema.Struct({ installation: InstallationId, revision: Schema.Int, key: uuid, input: WidgetInput }),
     success: Schema.NullOr(Snapshot),
     error: operationErrors
-  }),
+  }).annotate(OpenApi.Summary, "Render a Home widget snapshot"),
   HttpApiEndpoint.get("home", "/system/home", {
     error: operationErrors,
     success: Schema.Struct({
@@ -121,12 +121,12 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
         Schema.Struct({ id: text, name: text, heartbeat: Schema.NullOr(Schema.Int), draining: Schema.Boolean })
       )
     })
-  }),
+  }).annotate(OpenApi.Summary, "Read the owner's Home summary"),
   HttpApiEndpoint.get("runOrigin", "/system/runs/:id/origin", {
     params: { id: uuid },
     success: Schema.Array(Schema.Struct({ id: uuid, trace: Schema.NullOr(text) })),
     error: operationErrors
-  }),
+  }).annotate(OpenApi.Summary, "Read the trace that started a run"),
   HttpApiEndpoint.get("inventory", "/system/inventory/:section", {
     params: { section: inventory },
     query: { before: Schema.optionalKey(uuid) },
@@ -144,7 +144,7 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
         ])
       )
     )
-  }),
+  }).annotate(OpenApi.Summary, "List one inventory section"),
   HttpApiEndpoint.get("storagePlacement", "/system/storage/placement", {
     error: operationErrors,
     success: Schema.Struct({
@@ -159,7 +159,7 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
       until: Schema.NullOr(Schema.Int),
       files: Schema.Array(Schema.Struct({ location: text, files: Schema.Int, bytes: Schema.Int }))
     })
-  }),
+  }).annotate(OpenApi.Summary, "Read where files are stored"),
   HttpApiEndpoint.post("moveStorage", "/system/storage/placement", {
     error: operationErrors,
     payload: Schema.Struct({
@@ -167,11 +167,11 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
       revision: uuid
     }),
     success: Schema.Struct({ ok: Schema.Boolean })
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Move file storage to another destination"),
   HttpApiEndpoint.post("changeAccess", "/system/access/:id", {
     params: { id: uuid },
     error: operationErrors,
     payload: AccessChange,
     success: Schema.Struct({ id: uuid })
-  }).middleware(FreshSignIn)
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Change a share or guest access")
 ).middleware(OwnerSession)

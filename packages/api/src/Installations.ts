@@ -11,7 +11,7 @@ import { Requirement } from "@envoyos/sdk/Connections"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { applicationId, InstallationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
 import { operationErrors as error, uuid } from "./Contract.ts"
 import { FreshSignIn, OwnerSession } from "./Security.ts"
@@ -160,42 +160,50 @@ export const installations = HttpApiGroup.make("installations").add(
     params,
     error: freshErrors,
     success: file
-  }),
-  HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error: freshErrors, success: file }),
-  HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(Agent) }),
+  }).annotate(OpenApi.Summary, "Download a prepared recovery kit"),
+  HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error: freshErrors, success: file })
+    .annotate(OpenApi.Summary, "Export an installation's data"),
+  HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(Agent) }).annotate(
+    OpenApi.Summary,
+    "Read the host agent state"
+  ),
   HttpApiEndpoint.post("domainLink", "/system/application-host/domain-link", {
     error,
     payload: Schema.Struct({ operation: uuid }),
     success: Schema.Struct({ host: Schema.String, proof: Schema.String })
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Issue the domain proof for a host operation"),
   HttpApiEndpoint.post("planConfiguration", "/system/application-host/plan", {
     error,
     payload: ConfigurationEdit,
     success: ConfigurationPlan
-  }).middleware(FreshSignIn),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Plan an application configuration change"),
   HttpApiEndpoint.post("submit", "/system/application-host", {
     error: freshErrors,
     payload: Request,
     success: Schema.Struct({ id: uuid })
-  }),
+  }).annotate(OpenApi.Summary, "Send a request to the host agent"),
   HttpApiEndpoint.post("invite", "/system/installations/:id/invite", {
     params: installation,
     error,
     payload: Invite,
     success: Invitation
-  }).middleware(FreshSignIn),
-  HttpApiEndpoint.get("list", "/system/installations", { error, success: Schema.Array(Installed) }),
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Invite a guest to an installation"),
+  HttpApiEndpoint.get("list", "/system/installations", { error, success: Schema.Array(Installed) }).annotate(
+    OpenApi.Summary,
+    "List installations"
+  ),
   HttpApiEndpoint.post("change", "/system/installations/:id", {
     params: installation,
     error: freshErrors,
     payload: Change,
     success: Installed
-  }),
-  HttpApiEndpoint.get("audit", "/system/installations/:id/audit", { params: installation, error, success: History }),
+  }).annotate(OpenApi.Summary, "Approve or change an installation revision"),
+  HttpApiEndpoint.get("audit", "/system/installations/:id/audit", { params: installation, error, success: History })
+    .annotate(OpenApi.Summary, "List an installation's audit history"),
   HttpApiEndpoint.post("simulate", "/system/installations/:id/simulate", {
     params: installation,
     error,
     payload: Simulation,
     success: Decision
-  })
+  }).annotate(OpenApi.Summary, "Explain the policy decision for a simulated request")
 ).middleware(OwnerSession)

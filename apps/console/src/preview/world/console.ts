@@ -166,6 +166,7 @@ export function createWorld(scenario: string) {
         capacity: 1000,
         startMinute: 0,
         endMinute: 1440,
+        timezone: "UTC",
         state: "active",
         revision: 2
       },
@@ -175,8 +176,9 @@ export function createWorld(scenario: string) {
         dispatch: { active: 1, queued: 0, oldestSeconds: 0, reason: "draining" },
         concurrency: 2,
         capacity: 500,
-        startMinute: 180,
-        endMinute: 420,
+        startMinute: 540,
+        endMinute: 1020,
+        timezone: "Asia/Kolkata",
         state: "draining",
         revision: 4
       }

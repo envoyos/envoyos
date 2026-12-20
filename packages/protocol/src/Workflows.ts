@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { JobStatus } from "@envoyos/sdk/Jobs"
-import { Schema } from "effect"
+import { DateTime, Option, Schema } from "effect"
 
 /**
  * States visible while a durable run waits, executes or reaches a final outcome.
@@ -26,7 +26,8 @@ export const runStatus = JobStatus
 export { ScheduleRule as scheduleRule } from "@envoyos/sdk/Jobs"
 
 /**
- * Per-installation job policy. UTC start is inclusive and end is exclusive.
+ * Per-installation job policy. The window uses wall-clock minutes in `timezone`, an IANA zone. The start is inclusive
+ * and the end is exclusive.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -37,7 +38,11 @@ export const workerPolicy = {
   concurrency: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 32 })),
   capacity: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 })),
   startMinute: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 })),
-  endMinute: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 }))
+  endMinute: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
+  timezone: Schema.NonEmptyString.check(
+    Schema.isMaxLength(100),
+    Schema.makeFilter((zone) => Option.isSome(DateTime.zoneMakeNamed(zone)))
+  )
 }
 
 /**

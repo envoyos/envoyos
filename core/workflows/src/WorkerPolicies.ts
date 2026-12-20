@@ -5,10 +5,10 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import type { workerStatus } from "@envoyos/protocol/Workflows"
+import { workerPolicy, type workerStatus } from "@envoyos/protocol/Workflows"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, gt, inArray, min, sql } from "drizzle-orm"
-import { Clock, Effect, Schema } from "effect"
+import { Clock, DateTime, Effect, Schema } from "effect"
 
 import { conflict, invalid, JobError } from "./Jobs.ts"
 import { attempts, policies, runs } from "./Schema.ts"
@@ -22,8 +22,11 @@ const defaults = {
   capacity: 1000,
   startMinute: 0,
   endMinute: 1440,
+  timezone: "UTC",
   revision: 0
 } as const
+
+const policyInput = Schema.Struct(workerPolicy)
 
 /** @internal */
 export const policy = Effect.fnUntraced(function*(tx: Transaction, app: string) {
@@ -56,9 +59,10 @@ export const list = Effect.fn("Workers.policies")(function*() {
   return rows.map(({ id, name, slug, policy }) => ({ ...defaults, app: id, ...policy, name: name ?? slug }))
 })
 
-/** @internal */
-export function openAt(limits: Pick<Policy, "startMinute" | "endMinute">, now: number) {
-  const minute = Math.floor(now / 60000) % 1440
+/** @internal The policy's zone was validated when it was saved. */
+export function openAt(limits: Pick<Policy, "startMinute" | "endMinute" | "timezone">, now: number) {
+  const local = DateTime.makeZonedUnsafe(now, { timeZone: limits.timezone })
+  const minute = DateTime.getPart(local, "hour") * 60 + DateTime.getPart(local, "minute")
   return limits.startMinute < limits.endMinute
     ? minute >= limits.startMinute && minute < limits.endMinute
     : minute >= limits.startMinute || minute < limits.endMinute
@@ -133,12 +137,16 @@ export const inspect = Effect.fn("Workers.inspect")(function*() {
 })
 
 /**
- * A stop fences pending runs even when the owner immediately resumes dispatch.
+ * A stop fences pending runs even when the owner immediately resumes dispatch. Every caller gets the protocol bounds,
+ * so a payload outside them fails with `Invalid`.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const change = Effect.fn("Workers.change")(function*(actor: string, app: string, input: Omit<Policy, "app">) {
+export const change = Effect.fn("Workers.change")(function*(actor: string, app: string, raw: typeof policyInput.Type) {
+  const input = yield* Schema.decodeUnknownEffect(policyInput)(raw).pipe(
+    Effect.mapError(() => new JobError({ reason: "Invalid" }))
+  )
   if (input.startMinute === input.endMinute) return yield* invalid
   if (!Schema.is(InstallationId)(app)) return yield* new JobError({ reason: "Missing" })
 

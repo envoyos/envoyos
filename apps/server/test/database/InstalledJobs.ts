@@ -160,7 +160,19 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
     expectFailure({ _tag: "JobError", reason: "Conflict" })
   )
 
-  const policy = { capacity: 2, state: "paused" as const, revision: 0, startMinute: 0, endMinute: 1440, concurrency: 2 }
+  const policy = {
+    capacity: 2,
+    state: "paused" as const,
+    revision: 0,
+    startMinute: 0,
+    endMinute: 1440,
+    concurrency: 2,
+    timezone: "UTC"
+  }
+  // The service applies the protocol bounds, so a caller that skips HTTP validation cannot store a zero limit.
+  yield* change(account, app, { ...policy, concurrency: 0 }).pipe(
+    expectFailure({ _tag: "JobError", reason: "Invalid" })
+  )
   yield* change(account, app, policy)
   const status = Effect.map(workerStatus(), (rows) => rows.find((item) => item.app === app)?.dispatch)
   assert.containsSubset(yield* status, { reason: "paused", queued: 1, active: 0 })

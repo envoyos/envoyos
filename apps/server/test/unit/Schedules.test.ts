@@ -4,6 +4,7 @@ import { Wakeups } from "@envoyos/database/Wakeups"
 import { searchBatchSize } from "@envoyos/search/External"
 import { enginePoolConfig } from "@envoyos/workflows/engine/Cluster"
 import { due, preview, type Rule } from "@envoyos/workflows/scheduling/Recurrence"
+import { openAt } from "@envoyos/workflows/WorkerPolicies"
 import { Clock, ConfigProvider, Deferred, Duration, Effect, Layer, Logger, Queue } from "effect"
 import { TestClock } from "effect/testing"
 
@@ -314,3 +315,16 @@ it.effect("uses the fallback ceiling while disconnected", () =>
 
     assert.deepStrictEqual(runs("A"), [0, 5000, 10000])
   }))
+
+const kolkata = { startMinute: 540, endMinute: 1020, timezone: "Asia/Kolkata" }
+const overnight = { startMinute: 1320, endMinute: 360, timezone: "America/New_York" }
+
+it.each([
+  { limits: kolkata, at: Date.UTC(2026, 11, 21, 4), open: true },
+  { limits: kolkata, at: Date.UTC(2026, 11, 21, 12), open: false },
+  { limits: kolkata, at: Date.UTC(2026, 11, 21, 3, 29), open: false },
+  { limits: overnight, at: Date.UTC(2026, 11, 21, 4), open: true },
+  { limits: overnight, at: Date.UTC(2026, 11, 21, 12), open: false }
+])("opens the window in the policy's zone: $limits.timezone at $at", ({ limits, at, open }) => {
+  assert.strictEqual(openAt(limits, at), open)
+})

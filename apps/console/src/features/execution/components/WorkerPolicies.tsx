@@ -84,7 +84,9 @@ function Editor({ row, close }: { row: Policy; close: () => void }) {
       concurrency: String(row.concurrency),
       capacity: String(row.capacity),
       start: clock(row.startMinute),
-      end: clock(row.endMinute)
+      end: clock(row.endMinute),
+      // A policy that was never saved runs in UTC. Offer the owner's own zone for the first save.
+      timezone: row.revision === 0 ? Intl.DateTimeFormat().resolvedOptions().timeZone : row.timezone
     },
     onSubmit: ({ value }) => {
       const current = {
@@ -93,9 +95,14 @@ function Editor({ row, close }: { row: Policy; close: () => void }) {
         concurrency: Number(value.concurrency),
         capacity: Number(value.capacity),
         startMinute: minutes(value.start),
-        endMinute: minutes(value.end)
+        endMinute: minutes(value.end),
+        timezone: value.timezone.trim()
       }
 
+      if (!Schema.is(workerPolicy.timezone)(current.timezone)) {
+        setError("Enter a time zone such as America/New_York.")
+        return
+      }
       if (!Schema.is(policy)(current) || current.startMinute === current.endMinute) {
         setError("Use 1–32 slots, a capacity of 1–10,000 jobs and different start and end times in HH:MM.")
         return
@@ -161,16 +168,20 @@ function Editor({ row, close }: { row: Policy; close: () => void }) {
               {([
                 ["concurrency", "Concurrent jobs"],
                 ["capacity", "Outstanding jobs"],
-                ["start", "Start (UTC)"],
-                ["end", "End (UTC)"]
+                ["start", "Start"],
+                ["end", "End"],
+                ["timezone", "Time zone"]
               ] as const).map(([name, label]) => (
                 <form.Field name={name} key={name}>
                   {(field) => (
-                    <label className="grid min-w-0 gap-1.5 text-xs font-medium">
+                    <label
+                      className={"grid min-w-0 gap-1.5 text-xs font-medium" +
+                        (name === "timezone" ? " col-span-full" : "")}
+                    >
                       {label}
                       <Input
                         value={field.state.value}
-                        inputMode={name === "start" || name === "end" ? "text" : "numeric"}
+                        inputMode={name === "concurrency" || name === "capacity" ? "numeric" : "text"}
                         onChange={(event) => field.handleChange(event.target.value)}
                       />
                     </label>
@@ -179,7 +190,7 @@ function Editor({ row, close }: { row: Policy; close: () => void }) {
               ))}
             </div>
             <p className="text-xs text-fg-muted">
-              For all-day access, enter 00:00 and 24:00. Overnight hours are allowed.
+              Start and end use the time zone. For all-day access, enter 00:00 and 24:00. Overnight hours are allowed.
             </p>
             {error && <p role="alert" className="text-xs text-danger">{error}</p>}
             {pending && result._tag === "Failure" && (
@@ -252,6 +263,9 @@ export function WorkerPolicies() {
                   </>
                 ) :
                 <span>{item.concurrency} at once</span>}
+              {(item.startMinute !== 0 || item.endMinute !== 1440) && (
+                <span>{clock(item.startMinute)} to {clock(item.endMinute)} {item.timezone}</span>
+              )}
             </span>
             <Button
               className="col-start-2 row-span-3 row-start-1 @min-[620px]:col-auto @min-[620px]:row-auto"

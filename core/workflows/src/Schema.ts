@@ -268,6 +268,7 @@ export const policies = workflowSchema.table("worker_policies", {
   capacity: integer().notNull(),
   startMinute: integer("start_minute").notNull(),
   endMinute: integer("end_minute").notNull(),
+  timezone: text().notNull(),
   revision: integer().notNull()
 }, (r) => [oneOf("worker_policies_state", r.state, workerPolicy.state.literals)])
 

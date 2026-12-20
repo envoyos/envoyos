@@ -882,7 +882,9 @@ previewTest("Console builds the assigned search model and switches to it", async
   await expect(page.getByRole("dialog").getByRole("status")).toContainText("768-dimension vectors")
   await page.keyboard.press("Escape")
 
-  await page.goto(consoleOrigin + "/search?preview=workspace")
+  // The recorder treats a document load of /search as Core search, so open the screen inside the app.
+  await page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "Data" }).click()
+  await page.getByRole("navigation", { name: "Data pages" }).getByRole("link", { name: "Search index" }).click()
   const semantic = page.locator("section").filter({ has: page.getByRole("heading", { name: "Semantic search" }) })
     .last()
   await expect(semantic).toContainText("all-minilm")

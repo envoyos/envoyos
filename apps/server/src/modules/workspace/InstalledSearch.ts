@@ -11,7 +11,7 @@ import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import type { Call } from "@envoyos/identity/Contract"
 import { Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Projection } from "@envoyos/sdk/Search"
-import { advance, lockIndex, write } from "@envoyos/search/Indexing"
+import { write } from "@envoyos/search/Indexing"
 import type { Provider } from "@envoyos/search/Providers"
 import { documents } from "@envoyos/search/Schema"
 import { and, eq, sql } from "drizzle-orm"
@@ -27,17 +27,14 @@ export const project = Effect.fn("Installed.project")(
 
     const { tx } = call
     if (yield* blocked(tx, "search", [row.id])) return false
-    const { active, models } = yield* lockIndex(tx)
     const { id, revision, title, text, deleted, path } = payload
     const content = row.grants.includes("search.content")
-    const changed = yield* write(
+    yield* write(
       tx,
       { app: row.id, kind },
       { id, revision, title, text: content ? text : "", deleted, owner: call.actor.id },
-      models,
       { path: deleted ? "" : path, semantic: content && row.grants.includes("search.semantic") }
     )
-    if (changed) yield* advance(tx, active)
     return true
   }
 )

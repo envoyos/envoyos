@@ -6,13 +6,13 @@
  */
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm"
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
-import { dimension, embed, initialModel } from "./Embeddings.ts"
+import { dimension, embed } from "./Embeddings.ts"
 import { externalCandidates } from "./External.ts"
 import { fingerprint, type Provider, RecordInput, registered, SearchError, type Viewer } from "./Providers.ts"
-import { documents, embeddings, state } from "./Schema.ts"
+import { documents, embeddings, generations, models } from "./Schema.ts"
 
 /**
  * Applies one provider revision to the search index.
@@ -139,9 +139,16 @@ export const search = Effect.fn("Search.query")(
 
     const db = yield* Database
     const cache = yield* ReadCache
-    const [current] = yield* db.select().from(state).where(eq(state.id, 1))
-    const active = options.vector?.model ?? current?.active ?? initialModel
-    const semantic = options.semantic !== false && (options.vector || dimension(active))
+    const [current] = yield* db.select({ key: models.key }).from(models).where(
+      and(eq(models.purpose, "search"), eq(models.state, "active"))
+    )
+    const active = options.vector?.model ?? current?.key
+    const semantic = options.semantic !== false && active !== undefined && (options.vector || dimension(active))
+    // Each app's generation versions its cached ranks, so a write in one app keeps every other app's cache.
+    const versions = new Map(
+      (yield* db.select().from(generations).where(inArray(generations.app, providers.map((item) => item.app))))
+        .map((row) => [row.app, row.generation])
+    )
     const window = offset + limit + 20
     for (let size = window;; size = Math.min(4096, size * 2)) {
       const selections = yield* Effect.forEach(
@@ -164,7 +171,7 @@ export const search = Effect.fn("Search.query")(
                 viewer.connectionId,
                 viewer.targetId
               ]),
-              revision: current?.generation ?? 0,
+              revision: versions.get(provider.app) ?? 0,
               args: [provider.kind, model ?? null, query, size]
             },
             candidates,

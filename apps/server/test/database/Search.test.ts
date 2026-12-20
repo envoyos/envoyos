@@ -9,18 +9,26 @@ import { search, upsert } from "@envoyos/search/Documents"
 import { externalStatus, pendingBatch, pendingRemoval } from "@envoyos/search/External"
 import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
 import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
-import { documents } from "@envoyos/search/Schema"
+import { documents, embeddings, models } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq, sql } from "drizzle-orm"
-import { Clock, ConfigProvider, Deferred, Effect, Fiber, Layer } from "effect"
+import { Cause, Clock, ConfigProvider, Deferred, Effect, Fiber, Layer, Option, Predicate } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { isSqlError } from "effect/sql/SqlError"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
 import { operations } from "../../src/modules/workspace/http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
+
+// The SQLSTATE PostgreSQL raised under a failed Drizzle query.
+const sqlState = (failure: { readonly cause?: unknown }) => {
+  const error = Cause.isCause(failure.cause) ? Option.getOrUndefined(Cause.findErrorOption(failure.cause)) : undefined
+
+  return isSqlError(error) && Predicate.hasProperty(error.reason.cause, "code") ? error.reason.cause.code : undefined
+}
 
 const viewer: Viewer = { owner: "owner", audience: "owner", environment: "test", grantRevision: "1" }
 const local = ReadCache.layer.pipe(
@@ -121,12 +129,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.strictEqual((yield* diagnostics()).activeModel, "fixture-v1")
         const invalid = { ...corpus, enumerate: () => Effect.succeed([file("4", "Novel"), file("3", "Garden")]) }
         yield* rebuild([invalid], "fixture-v2", 2).pipe(expectFailure({ _tag: "SearchError", reason: "InvalidPage" }))
-        assert.strictEqual((yield* diagnostics()).rebuilds.find((job) => job.model === "fixture-v2")?.phase, "failed")
+        assert.strictEqual((yield* diagnostics()).rebuilds[0]?.phase, "failed")
         const finished = yield* rebuild([corpus], "fixture-v2", 2, 2)
         assert.strictEqual(finished.processed, 4)
         assert.strictEqual(finished.phase, "complete")
         const active = yield* activate("fixture-v2")
-        assert.strictEqual(active.dimension, 5)
+        assert.strictEqual(active.dimension, 768)
         assert.strictEqual(active.failed, 0)
         assert.strictEqual(active.covered, active.documents)
         assert.deepStrictEqual(yield* titles("book"), ["Novel"])
@@ -346,5 +354,87 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.isUndefined(batches.flat().find((item) => item.id === draft!.id))
         assert.deepStrictEqual(deletions, [[draft!.id]])
       }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("rejects a vector whose length differs from its model", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      const state = yield* Effect.gen(function*() {
+        const db = yield* Database
+
+        yield* db.insert(models).values({
+          key: "sized-384",
+          purpose: "search",
+          profile: "fixture",
+          provider: "fixture",
+          model: "sized",
+          dimension: 384,
+          privacy: "confidential",
+          state: "retiring",
+          created: 1
+        })
+        yield* upsert(provider("sized", []), file("long", "Long vector"))
+
+        const failure = yield* Effect.flip(
+          db.insert(embeddings).values({
+            app: "sized",
+            kind: "file",
+            id: "long",
+            model: "sized-384",
+            dimension: 384,
+            digest: "x",
+            embedding: Array<number>(768).fill(1)
+          })
+        )
+
+        return sqlState(failure)
+      }).pipe(Effect.provide(runtime))
+
+      assert.strictEqual(state, "23514")
+    }))
+
+  it.effect("ranks 384-dimension vectors through their HNSW index", () =>
+    Effect.gen(function*() {
+      const { backup, runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+
+        yield* db.execute(sql`insert into search.models (key, purpose, profile, provider, model, dimension, privacy,
+          state, created) values ('hnsw-384', 'search', 'fixture', 'fixture', 'hnsw', 384, 'confidential', 'retiring', 1)`)
+        yield* db.execute(
+          sql`insert into search.documents (app, kind, id, owner, revision, title, body, digest, deleted,
+          indexed_at) select 'hnsw', 'file', n::text, 'owner', 1, 'Row', 'Row', 'd', false, 1
+          from generate_series(1, 2000) n`
+        )
+        yield* db.execute(sql`insert into search.embeddings (app, kind, id, model, dimension, digest, embedding)
+          select 'hnsw', 'file', n::text, 'hnsw-384', 384, 'd',
+            (select array_agg(random())::vector from generate_series(1, 384) where n > 0)
+          from generate_series(1, 2000) n`)
+        yield* db.execute(sql`analyze search.documents, search.embeddings`)
+      }).pipe(Effect.provide(Layer.fresh(backup)))
+
+      const plan = yield* Effect.gen(function*() {
+        const db = yield* Database
+        const query = JSON.stringify(Array.from({ length: 384 }, (_, index) => index % 7))
+
+        return yield* db.transaction((tx) => Effect.gen(function*() {
+          yield* tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`)
+
+          const { rows: [row] } = yield* tx.execute<{ "QUERY PLAN": unknown }>(sql`explain (format json)
+            select e.app, e.kind, e.id from search.embeddings e
+            join search.documents d using (app, kind, id)
+            where e.dimension = 384 and e.model = 'hnsw-384' and e.digest = d.digest
+              and d.owner = 'owner' and not d.deleted
+            order by e.embedding::vector(384) <=> ${query}::vector(384)
+            limit 50`)
+
+          return JSON.stringify(row["QUERY PLAN"])
+        }))
+      }).pipe(Effect.provide(runtime))
+
+      assert.include(plan, "\"Index Name\":\"embeddings_hnsw_384\"")
+      assert.include(plan, "\"Node Type\":\"Index Scan\"")
     }))
 })

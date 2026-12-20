@@ -1,61 +1,29 @@
 /**
- * Revision guards for out-of-order updates and deletions.
+ * Per-document index writes: revision guards for out-of-order updates and deletions, embedding queue entries and
+ * per-app cache generations.
  *
  * @stability unstable
  * @since 0.0.1
  */
+import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-import { embed, initialModel } from "./Embeddings.ts"
 import { fingerprint, normalizeRecord, type Provider, RecordInput, registered, SearchError } from "./Providers.ts"
-import { documents, embeddings, rebuilds, state } from "./Schema.ts"
+import { documents, embeddingQueue, generations, models } from "./Schema.ts"
 
 /**
- * Lists every model a write must embed: the active model and each model with a saved rebuild. A failed rebuild
- * stays tracked because it resumes from its cursor, and rows behind that cursor must keep their vectors.
+ * Applies a record and preserves deletion markers against older revisions. Content is normalized first, so only an
+ * invalid `id`, `owner` or `revision` fails `InvalidRecord`, before any SQL runs.
  *
- * @stability unstable
- * @category getters
- * @since 0.0.1
- */
-export const trackedModels = Effect.fnUntraced(function*(tx: Transaction, active: string) {
-  const rows = yield* tx.select({ model: rebuilds.model }).from(rebuilds)
-  return Array.from(new Set([active, ...rows.map((row) => row.model)]))
-})
-
-/**
- * Initializes and locks the index state for the caller's transaction, and reads the models its writes embed.
- *
- * @stability unstable
- * @category resource management
- * @since 0.0.1
- */
-export const lockIndex = Effect.fnUntraced(function*(tx: Transaction) {
-  yield* tx.insert(state).values({ id: 1, active: initialModel, generation: 0 }).onConflictDoNothing()
-  const [current] = yield* tx.select().from(state).where(eq(state.id, 1)).for("update")
-  const models = yield* trackedModels(tx, current.active)
-
-  return { ...current, models }
-})
-
-/**
- * Updates the active model and increments the generation used to invalidate cached searches.
- *
- * @stability unstable
- * @category mutations
- * @since 0.0.1
- */
-export const advance = Effect.fnUntraced(function*(tx: Transaction, active: string) {
-  yield* tx.update(state).set({ active, generation: sql`${state.generation}+1` }).where(eq(state.id, 1))
-})
-
-/**
- * Applies a record under the index lock and preserves deletion markers against older revisions. Content is
- * normalized first, so only an invalid `id`, `owner` or `revision` fails `InvalidRecord`, before any SQL runs.
- * Every write embeds each model in `models`, so a live change never drops the vectors a running rebuild already
- * wrote. An unchanged record only fills in missing vectors.
+ * The write locks its app's cache generation row and then its own document, with a transaction advisory lock, so
+ * writers in different apps never wait on each other. The revision guard, not a global lock, stops a stale row from
+ * bringing back a deleted one. A changed semantic document is queued once for every `building` or `active` search
+ * model, and the `search.embed` task embeds it later outside any transaction. Stored vectors are never deleted here:
+ * a vector whose digest no longer matches its document stays out of results until it is overwritten. A changed write
+ * bumps its app's cache generation. One transaction must write documents of one app only, or two writers could lock
+ * the generation rows in opposite orders.
  *
  * @stability unstable
  * @category mutations
@@ -66,7 +34,6 @@ export const write = Effect.fnUntraced(
     tx: Transaction,
     provider: Pick<Provider, "app" | "kind">,
     input: RecordInput,
-    models: ReadonlyArray<string>,
     local?: { path: string; semantic: boolean }
   ) {
     const row = normalizeRecord(input)
@@ -74,6 +41,7 @@ export const write = Effect.fnUntraced(
 
     const key = { app: provider.app, kind: provider.kind, id: row.id }
     const deleted = row.deleted ?? false
+    const now = yield* Clock.currentTimeMillis
     const incoming = {
       ...key,
       localPath: local?.path ?? null,
@@ -85,41 +53,70 @@ export const write = Effect.fnUntraced(
       deleted,
       digest: deleted ? "" : fingerprint(row),
       deliveredTo: null,
-      indexedAt: yield* Clock.currentTimeMillis
+      indexedAt: now
     }
-    const [stored] = yield* tx.select().from(documents).where(
-      and(eq(documents.app, key.app), eq(documents.kind, key.kind), eq(documents.id, key.id))
+
+    // The generation row is locked before the document, in every writer, so a transaction that writes many documents
+    // of one app cannot deadlock with a single write of one of them.
+    yield* tx.insert(generations).values({ app: key.app, generation: 0 }).onConflictDoUpdate({
+      target: generations.app,
+      set: { generation: sql`${generations.generation}` }
+    })
+    yield* tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${"search:" + key.app + ":" + key.kind + ":" + key.id}, 0))`
     )
+
+    const document = and(eq(documents.app, key.app), eq(documents.kind, key.kind), eq(documents.id, key.id))
+    const [stored] = yield* tx.select().from(documents).where(document)
     const changed = !stored || incoming.revision > stored.revision ||
       (incoming.revision === stored.revision && (
         (deleted && !stored.deleted) ||
         (local !== undefined && stored.localPath === "withdrawn")
       ))
-    const current = changed ? incoming : stored
 
-    if (changed) {
-      yield* tx.insert(documents).values(incoming).onConflictDoUpdate({
-        target: [documents.app, documents.kind, documents.id],
-        set: incoming
+    if (!changed) return false
+
+    yield* tx.insert(documents).values(incoming).onConflictDoUpdate({
+      target: [documents.app, documents.kind, documents.id],
+      set: incoming
+    })
+
+    const queued = and(
+      eq(embeddingQueue.app, key.app),
+      eq(embeddingQueue.kind, key.kind),
+      eq(embeddingQueue.id, key.id)
+    )
+
+    if (incoming.deleted || !incoming.semantic) {
+      yield* tx.delete(embeddingQueue).where(queued)
+    } else {
+      yield* tx.insert(embeddingQueue).select(
+        tx.select({
+          model: models.key,
+          app: sql`${key.app}`.as("app"),
+          kind: sql`${key.kind}`.as("kind"),
+          id: sql`${key.id}`.as("id"),
+          digest: sql`${incoming.digest}`.as("digest"),
+          due: sql`${now}::bigint`.as("due"),
+          attempts: sql`0`.as("attempts"),
+          reason: sql`null::text`.as("reason")
+        }).from(models).where(and(eq(models.purpose, "search"), inLiterals(models.state, ["building", "active"])))
+      ).onConflictDoUpdate({
+        target: [embeddingQueue.model, embeddingQueue.app, embeddingQueue.kind, embeddingQueue.id],
+        set: { digest: incoming.digest, due: now, attempts: 0, reason: null }
       })
-      yield* tx.delete(embeddings).where(
-        and(eq(embeddings.app, key.app), eq(embeddings.kind, key.kind), eq(embeddings.id, key.id))
-      )
     }
-    if (!current.deleted && current.semantic) {
-      // A change deletes every vector above, so any vector left belongs to the current digest.
-      for (const model of models) {
-        const embedding = embed(model, current.title + " " + current.body)
-        const values = { ...key, model, digest: current.digest, dimension: embedding.length, embedding }
-        yield* tx.insert(embeddings).values(values).onConflictDoNothing()
-      }
-    }
-    return changed
+
+    yield* tx.update(generations).set({ generation: sql`${generations.generation} + 1` }).where(
+      eq(generations.app, key.app)
+    )
+
+    return true
   }
 )
 
 /**
- * Applies one provider update and advances the index generation when the record changes.
+ * Applies one provider update in its own transaction.
  *
  * @stability unstable
  * @category mutations
@@ -127,11 +124,8 @@ export const write = Effect.fnUntraced(
  */
 export const upsert = Effect.fn("Search.upsert")(function*(provider: Provider, row: RecordInput) {
   if (!registered([provider])) return yield* new SearchError({ reason: "InvalidProvider" })
+
   const db = yield* Database
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const { active, models } = yield* lockIndex(tx)
-    const changed = yield* write(tx, provider, row, models)
-    if (changed) yield* advance(tx, active)
-    return changed
-  }))
+
+  return yield* db.transaction((tx) => write(tx, provider, row))
 })

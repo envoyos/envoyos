@@ -7,9 +7,8 @@
 import { Database } from "@envoyos/database/Database"
 import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
 import type { index } from "@envoyos/protocol/Knowledge"
-import { lockIndex } from "@envoyos/search/Indexing"
 import { digest, fingerprint, type Provider, type Viewer } from "@envoyos/search/Providers"
-import { documents, embeddings } from "@envoyos/search/Schema"
+import { documents, embeddings, models } from "@envoyos/search/Schema"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -84,9 +83,30 @@ export const build = Effect.fn("Knowledge.build")(
     const environment = yield* deployment
     const { profile, revision, privacy, dimension, batch } = config
 
-    yield* resolve(actor, app, { key: randomUUID(), profile, revision, privacy, mode: "embedding", prompt: "validate" })
+    const [chosen] = yield* resolve(actor, app, {
+      key: randomUUID(),
+      profile,
+      revision,
+      privacy,
+      mode: "embedding",
+      prompt: "validate"
+    })
 
     const model = digest([environment, actor.owner, app, profile, revision, dimension, privacy])
+
+    // Stored vectors reference their model row, so it exists before the first vector and becomes active below.
+    yield* db.insert(models).values({
+      key: model,
+      purpose: "knowledge",
+      profile,
+      provider: chosen.provider,
+      model: chosen.model,
+      dimension,
+      privacy,
+      state: "building",
+      created: yield* Clock.currentTimeMillis
+    }).onConflictDoNothing()
+
     const registered = sources.filter((source) => source.app === app)
     const filter = missing(actor, app, model, registered.map((source) => source.kind))
     const pending = yield* db.select().from(documents).where(filter).orderBy(documents.kind, documents.id).limit(batch)
@@ -147,8 +167,6 @@ export const build = Effect.fn("Knowledge.build")(
     }))
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      yield* lockIndex(tx)
-
       const [remaining] = yield* tx.select({ id: documents.id }).from(documents).where(filter).limit(1)
 
       if (remaining) return { model, indexed, complete: false }
@@ -162,6 +180,7 @@ export const build = Effect.fn("Knowledge.build")(
           target: [indexes.owner, indexes.environment, indexes.app, indexes.model],
           set: { active: true, config, created }
         })
+      yield* tx.update(models).set({ state: "active", activated: created }).where(eq(models.key, model))
 
       return { model, indexed, complete: true }
     }))

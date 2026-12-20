@@ -1,5 +1,6 @@
 /**
- * Fixed concept vectors for exercising model changes without an external provider.
+ * Fixed concept vectors for exercising model changes without an external provider. The concept hits are padded with
+ * zeros to a supported vector size, which leaves every cosine distance unchanged.
  *
  * @stability unstable
  * @since 0.0.1
@@ -28,8 +29,8 @@ export const initialModel = "fixture-v1"
  * @since 0.0.1
  */
 export function dimension(model: string) {
-  if (model === initialModel) return 4
-  if (model === "fixture-v2") return 5
+  if (model === initialModel) return 384
+  if (model === "fixture-v2") return 768
   return undefined
 }
 
@@ -43,5 +44,5 @@ export function dimension(model: string) {
 export function embed(model: string, input: string) {
   const values = concepts.map((pattern) => Number(pattern.test(input)))
   if (model === "fixture-v2") values.push(Number(/\b(?:book|books|novel|novels)\b/i.test(input)))
-  return values
+  return [...values, ...Array<number>((dimension(model) ?? values.length) - values.length).fill(0)]
 }

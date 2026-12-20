@@ -36,6 +36,7 @@ export const openColumns: Readonly<Record<string, string>> = {
   "mcp.requests.audience": "a URL",
   "mcp.requests.state": "the client's OAuth state",
   "search.documents.kind": "each app names its own kinds",
+  "search.embedding_queue.kind": "each app names its own kinds",
   "search.embeddings.kind": "each app names its own kinds",
   "storage.events.kind": "an event name that grows with the API",
   "storage.moves.destination": "a provider location name",

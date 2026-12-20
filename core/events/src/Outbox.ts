@@ -10,7 +10,8 @@ import { Effect } from "effect"
 import { definition, type Envelope, EventError } from "./Events.ts"
 
 /**
- * Appends a reference and its deliveries to the caller's transaction.
+ * Appends a reference and its deliveries to the caller's transaction. The database routes it to its subscribers from
+ * `events.routes`, the same way as an event a trigger publishes.
  *
  * @stability unstable
  * @category operations
@@ -40,15 +41,12 @@ export const publish = Effect.fn("Events.publish")(
     const origin = span._tag === "Some" ? span.value.traceId + ":" + span.value.spanId : ""
     const trace = change.trace ?? (span._tag === "Some" ? span.value.traceId : null)
 
-    // Conditional subscribers are resolved by a database trigger for every publication path.
-    const direct = contract.subscribers.filter((id) => id !== "webhooks" && id !== "inbox")
-
     const { rows: [row] } = yield* tx.execute<{ id: string }>(sql`
       with submission as materialized (select set_config('workspace.originating_span',${origin}, true))
       select events.publish(
         ${change.app}, ${change.name}, ${contract.resource}, ${change.id},
         ${change.revision ?? null}::bigint, ${trace}, ${change.parent?.correlation ?? null}::uuid,
-        ${change.parent?.id ?? null}::uuid, ${contract.version}, ${JSON.stringify(direct)}::jsonb
+        ${change.parent?.id ?? null}::uuid, ${contract.version}
       ) as id from submission
     `)
 

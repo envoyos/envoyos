@@ -64,7 +64,7 @@ export function register(
  * @category models
  * @since 0.0.1
  */
-export const catalogue = lifecycle.map(({ name, resource, search }) => ({
+export const catalogue = lifecycle.map(({ name, resource, search, webhooks, inbox }) => ({
   name,
   resource,
   version: 1,
@@ -73,12 +73,8 @@ export const catalogue = lifecycle.map(({ name, resource, search }) => ({
   subscribers: [
     "live",
     ...search ? ["search"] : [],
-    .../^(identity|demo|notification)\./.test(name) ? [] : ["webhooks"],
-    ...["workflow.run.failed", "workflow.approval.requested", "integration.failed", "integration.approval"].includes(
-        name
-      )
-      ? ["inbox"]
-      : []
+    ...webhooks ? ["webhooks"] : [],
+    ...inbox ? ["inbox"] : []
   ]
 }))
 

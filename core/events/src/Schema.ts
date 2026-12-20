@@ -77,6 +77,23 @@ export const outbox = events.table(
 )
 
 /**
+ * The subscribers of each event name that database triggers publish, seeded from `lifecycle`. `events.publish` adds
+ * `search` when no subscribers are passed, and `events.integration_subscribers` adds `inbox` and, for an enabled
+ * endpoint, `webhooks`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const routes = events.table("routes", {
+  name: text().primaryKey(),
+  resource: text().notNull(),
+  search: boolean().notNull(),
+  webhooks: boolean().notNull(),
+  inbox: boolean().notNull()
+})
+
+/**
  * Admission limits and operator overrides for each registered consumer.
  *
  * @stability unstable

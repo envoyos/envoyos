@@ -34,7 +34,14 @@ import { alertRecovery } from "../modules/recovery/Alerts.ts"
 import { run as retention } from "../modules/retention/Retention.ts"
 import { stages as workflowStages } from "../modules/workflows/Dispatcher.ts"
 
-const subscriberTasks: Record<string, PollOperation> = {
+/**
+ * The scheduler task of each event subscriber. Records.test.ts keeps it equal to the `events.subscribers` rows.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const subscriberTasks: Record<string, PollOperation> = {
   search: "Events.search",
   "search.rebuild": "Events.searchRebuild",
   live: "Events.live",

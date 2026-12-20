@@ -60,6 +60,7 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "events.publications": ["SELECT", "INSERT"],
   "events.receipts": ["SELECT", "INSERT", "DELETE"],
   "events.revisions": ["SELECT", "INSERT", "UPDATE"],
+  "events.routes": ["SELECT"],
   "events.rules": ["SELECT", "INSERT", "UPDATE"],
   "events.subscribers": ["SELECT", "UPDATE"],
   "integrations.api_clients": ["SELECT", "INSERT"],

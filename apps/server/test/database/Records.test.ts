@@ -8,6 +8,9 @@ import { databaseReason } from "@envoyos/database/DatabaseError"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { pruneIdempotency } from "@envoyos/database/Retention"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
+import { deliveryPolicy } from "@envoyos/events/Events"
+import { lifecycle } from "@envoyos/events/Lifecycle"
+import { routes, subscribers } from "@envoyos/events/Schema"
 import { devices } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { DeviceId, OwnerId } from "@envoyos/sdk/Identifiers"
@@ -20,11 +23,13 @@ import { HttpBody, HttpServerRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { consumers } from "../../src/modules/events/Dispatch.ts"
 import { Items } from "../../src/modules/fixtures/Items.ts"
 import { alphaItems, betaItems, demoItems } from "../../src/modules/fixtures/Schema.ts"
 import { fixtureSources } from "../../src/modules/fixtures/Sources.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { runOnce } from "../../src/platform/http/Idempotency.ts"
+import { subscriberTasks } from "../../src/roles/Scheduler.ts"
 import { domain } from "../fixtures/Applications.ts"
 import { closedColumnNames, openColumns, unindexedForeignKeys } from "../fixtures/Constraints.ts"
 import { runtimeGrants } from "../fixtures/Grants.ts"
@@ -223,6 +228,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
       }).pipe(Effect.provide(runtime))
 
       assert.deepStrictEqual(unindexed.map((row) => row.name), Object.keys(unindexedForeignKeys).sort())
+    }))
+
+  it.effect("event routes match the lifecycle catalogue", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name)
+
+      const stored = yield* Effect.gen(function*() {
+        const db = yield* Database
+
+        return {
+          routes: yield* db.select().from(routes),
+          subscribers: yield* db.select({ id: subscribers.id }).from(subscribers)
+        }
+      }).pipe(Effect.provide(runtime))
+
+      assert.deepStrictEqual(stored.routes.sort(byName), [...lifecycle].sort(byName))
+
+      // The wake trigger announces `events:<subscriber>` for every delivery, so each subscriber needs a consumer task.
+      const ids = stored.subscribers.map((row) => row.id).sort()
+
+      assert.deepStrictEqual([...consumers([], { publish: () => Effect.void }).keys()].sort(), ids)
+      assert.deepStrictEqual(Object.keys(subscriberTasks).sort(), ids)
+      assert.isTrue(ids.every((id) => deliveryPolicy(id) !== undefined))
     }))
 
   it.effect("replays a concurrent HTTP write after reconnect and rejects changed input", () => Effect.gen(function*() {

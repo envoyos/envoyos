@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import { Missing } from "@envoyos/sdk/Errors"
 import { Context, Effect, Layer } from "effect"
 import type { HttpServerRequest } from "effect/http"
 
@@ -22,7 +23,7 @@ const make = Effect.gen(function*() {
     request: HttpServerRequest.HttpServerRequest
   ) {
     const table = application === "alpha" ? alphaItems : application === "beta" ? betaItems : undefined
-    if (!table) return yield* Effect.fail({ _tag: "Unauthorized" } as const)
+    if (!table) return yield* new Missing()
 
     return yield* runOnce(db, {
       authorize: (tx) => authority(tx, request, application, "create", item.id),

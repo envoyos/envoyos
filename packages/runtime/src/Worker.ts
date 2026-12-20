@@ -9,7 +9,7 @@ import type { Manifest } from "@envoyos/sdk/Application"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { protocol } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
-import { type Assignment, Batch, Command, type Lease, leaseMs } from "@envoyos/sdk/Jobs"
+import { type Assignment, type Availability, Batch, Command, type Lease, leaseMs } from "@envoyos/sdk/Jobs"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import {
   Cause,
@@ -187,6 +187,38 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     Effect.mapError((error) => error instanceof WorkerError ? error : new WorkerError({ reason: "Unavailable" }))
   )
 
+  // An empty claim stays open for the server's hold, `x-envoyos-claim-hold-ms`, while the server pulses a space. The
+  // server checks again only after a pulse, so a lease handed out after a wait starts after the last pulse arrived,
+  // give or take one network delay. A reply without a pulse started its lease after the request was sent.
+  const claim = Effect.fnUntraced(
+    function*(availability: typeof Availability.Type) {
+      const sent = yield* Clock.currentTimeMillis
+      const response = yield* request({ _tag: "Claim", availability }).pipe(Effect.timeout("18 seconds"))
+      const hold = Number(response.headers["x-envoyos-claim-hold-ms"])
+      let granted = sent
+      let body = ""
+
+      yield* response.stream.pipe(
+        Stream.decodeText,
+        Stream.runForEach((chunk) =>
+          Effect.gen(function*() {
+            const at = yield* Clock.currentTimeMillis
+            workers.set(manifest, { at: Date.now(), connected: true })
+            if (chunk.trim() === "") granted = at
+            body += chunk
+          })
+        ),
+        Effect.timeout(Number.isSafeInteger(hold) && hold > 0 ? hold + 30000 : 30000)
+      )
+
+      return { granted, batch: yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Batch))(body) }
+    },
+    Effect.catchIf(
+      (error) => !(error instanceof WorkerError) && !Schema.isSchemaError(error),
+      () => Effect.fail(new WorkerError({ reason: "Unavailable" }))
+    )
+  )
+
   const execute = Effect.fnUntraced(function*(lease: typeof Lease.Type, confirmedAt: number) {
     const { installationRevision, restoreGeneration: _, ...assignment } = lease
     const { id, generation, job, deadline, traceId, parentSpanId } = assignment
@@ -308,9 +340,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
   const dispatch = Effect.gen(function*() {
     free += (yield* Queue.takeBetween(completed, free === 0 ? 1 : 0, capacity)).length
 
-    const sent = yield* Clock.currentTimeMillis
-    const reply = yield* send({ _tag: "Claim", availability: { capacity: free, observed } })
-    const batch = yield* Schema.decodeUnknownEffect(Batch)(reply)
+    const { granted, batch } = yield* claim({ capacity: free, observed })
 
     if (
       batch.assignments.length > free ||
@@ -324,7 +354,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     free -= batch.assignments.length
 
     for (const assignment of batch.assignments) {
-      yield* execute(assignment, sent).pipe(
+      yield* execute(assignment, granted).pipe(
         Effect.catch((error) =>
           error.reason === "LeaseLost" ? Effect.void : Effect.logWarning("Worker settlement unavailable")
         ),

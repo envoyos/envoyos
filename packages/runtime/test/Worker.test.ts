@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest"
 import { RunId } from "@envoyos/sdk/Identifiers"
 import { Command, make } from "@envoyos/sdk/Jobs"
-import { ConfigProvider, Deferred, Effect, Fiber, Schema, Stream } from "effect"
+import { ConfigProvider, Deferred, Effect, Fiber, Queue, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -393,4 +393,98 @@ it.effect("ends only the refused run and reports rejected output without stoppin
     assert.includeMembers(operations, ["Renew:paused", "Complete:active"])
     assert.notInclude(operations, "Fail:paused")
     assert.notInclude(operations, "Fail:active")
+  }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+it.effect("waits through the server's claim hold and keeps the lease of the work handed out at its end", () =>
+  Effect.gen(function*() {
+    const installation = randomUUID()
+    const id = RunId.make(randomUUID())
+    const parked = yield* Deferred.make<void>()
+    const chunks = yield* Queue.unbounded<string>()
+    const operations: Array<string> = []
+    const job = make({
+      name: "document.create",
+      version: 1,
+      timeout: 60000,
+      attempts: 2,
+      concurrency: 1,
+      input: Schema.String,
+      output: Schema.String
+    })
+    const lease = {
+      id,
+      owner: randomUUID(),
+      installation,
+      installationRevision: 1,
+      restoreGeneration: 1,
+      traceId: null,
+      parentSpanId: null,
+      job: job.name,
+      version: 1,
+      generation: 1,
+      input: "Notes",
+      deadline: 600000
+    }
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      HttpRouter.add(
+        "POST",
+        "/installed/worker",
+        Effect.gen(function*() {
+          const { operation } = yield* HttpServerRequest.schemaBodyJson(Command)
+          operations.push(operation._tag)
+
+          if (operation._tag !== "Claim") return HttpServerResponse.jsonUnsafe(true)
+          if (operations.length > 1) return HttpServerResponse.empty({ status: 403 })
+
+          yield* Deferred.succeed(parked, undefined)
+          return HttpServerResponse.stream(
+            Stream.fromQueue(chunks).pipe(Stream.takeUntil((chunk) => chunk !== " "), Stream.encodeText),
+            { contentType: "application/json", headers: { "x-envoyos-claim-hold-ms": "240000" } }
+          )
+        }).pipe(Effect.orDie)
+      ),
+      { disableLogger: true }
+    )
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
+    const worker = yield* run(
+      {
+        id: "notes",
+        version: "1.0.0",
+        format: 1,
+        name: "Notes",
+        description: "Test",
+        jobs: [job],
+        capabilities: { required: ["jobs.run"], optional: [] }
+      },
+      { [job.name]: (assignment) => Effect.sleep("1 second").pipe(Effect.as(assignment.input)) },
+      1
+    ).pipe(
+      Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_INSTALLATION: installation,
+        ENVOYOS_CREDENTIAL: randomUUID(),
+        ENVOYOS_ISSUER: "https://api.example.org"
+      }))),
+      Effect.flip,
+      Effect.forkChild
+    )
+
+    // The server pulses every 20 seconds and hands out work one minute into the hold.
+    yield* Deferred.await(parked)
+    for (let pulse = 0; pulse < 3; pulse++) {
+      yield* Queue.offer(chunks, " ")
+      yield* TestClock.withLive(Effect.sleep("5 millis"))
+      yield* TestClock.adjust("20 seconds")
+    }
+    yield* Queue.offer(chunks, " ")
+    yield* Queue.offer(chunks, JSON.stringify({ generation: 1, assignments: [lease] }))
+
+    while (worker.pollUnsafe() === undefined) {
+      yield* TestClock.adjust("1 second")
+      yield* TestClock.withLive(Effect.sleep("1 millis"))
+    }
+
+    assert.deepStrictEqual(yield* Fiber.join(worker), new WorkerError({ reason: "Denied" }))
+    assert.deepStrictEqual(operations, ["Claim", "Complete", "Claim"])
   }).pipe(Effect.provide(FetchHttpClient.layer)))

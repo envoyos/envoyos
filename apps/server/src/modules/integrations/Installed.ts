@@ -11,6 +11,7 @@ import { list } from "@envoyos/integrations/Bindings"
 import { invoke, preview, resume } from "@envoyos/integrations/Executions"
 import { requestSetup } from "@envoyos/integrations/Setup"
 import { invocation } from "@envoyos/protocol/Integrations"
+import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
 /**
@@ -61,6 +62,7 @@ export const connections = Effect.fn("Installed.connections")(
     if (operation !== "connections.execute") return yield* reject("Denied")
 
     if (Schema.is(Schema.Struct({ resume: Schema.String.check(Schema.isUUID()) }))(payload)) {
+      if (!Schema.is(BindingId)(resource)) return yield* reject("Missing")
       const { receipt: { id, state, reason }, data, next } = yield* resume(
         principal,
         app,

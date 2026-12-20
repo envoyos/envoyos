@@ -17,6 +17,7 @@ import * as Sync from "@envoyos/integrations/Sync"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { save } from "@envoyos/notifications/Preferences"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
+import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { expectFailure } from "@envoyos/testing/Failures"
 import * as Flows from "@envoyos/workflows/ToolFlows"
@@ -39,7 +40,7 @@ const create = "google.calendar.events.create"
 
 const summary = "posthog.analytics.summary"
 
-type Slot = { id: string; revision: number }
+type Slot = { id: BindingId; revision: number }
 
 const invocation = (slot: Slot, operation = list) => ({
   binding: slot.id,

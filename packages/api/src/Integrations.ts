@@ -9,7 +9,7 @@ import { importApi } from "@envoyos/protocol/OpenApi"
 import { apiSignIn, discovery, OAuthClientMetadata, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Preview, Receipt, Setup } from "@envoyos/sdk/Connections"
 import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -95,7 +95,7 @@ const receipt = Schema.Struct({
   ...Receipt.fields,
   id: Uuid,
   app: Schema.String,
-  binding: Uuid,
+  binding: BindingId,
   connection: Uuid,
   revision,
   operation: Schema.String,
@@ -117,7 +117,7 @@ const result = Schema.Struct({
 
 const sync = Schema.Struct({
   id: Uuid,
-  binding: Uuid,
+  binding: BindingId,
   revision,
   operation: Schema.String,
   interval: Schema.Int,
@@ -160,7 +160,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("resumeOperation", "/system/integrations/:app/resume", {
     error,
     params: { app: Schema.String },
-    payload: Schema.Struct({ binding: Uuid, receipt: Uuid }),
+    payload: Schema.Struct({ binding: BindingId, receipt: Uuid }),
     success: result
   }).annotate(OpenApi.Summary, "Resume an approved operation from its receipt"),
   HttpApiEndpoint.post("testOperation", "/system/integrations/:app/execute", {
@@ -271,7 +271,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   ),
   HttpApiEndpoint.post("revoke", "/system/bindings/:id/revoke", {
     error,
-    params,
+    params: { id: BindingId },
     payload: Schema.Struct({ revision, operation: Schema.optionalKey(Schema.NonEmptyString) }),
     success: changed
   }).annotate(OpenApi.Summary, "Revoke a binding or one of its operations"),

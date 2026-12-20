@@ -7,7 +7,7 @@
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { saveFlow } from "@envoyos/protocol/Integrations"
 import type { runStatus } from "@envoyos/protocol/Workflows"
-import type { RunId } from "@envoyos/sdk/Identifiers"
+import type { BindingId, RunId } from "@envoyos/sdk/Identifiers"
 import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -38,7 +38,7 @@ export const runs = workflowSchema.table("runs", {
   principal: text().notNull(),
   environment: text().notNull().default("private"),
   grant: uuid(),
-  binding: uuid(),
+  binding: uuid().$type<BindingId>(),
   bindingRevision: bigint({ mode: "number" }),
   target: uuid(),
   key: text().notNull(),

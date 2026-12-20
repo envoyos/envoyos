@@ -8,6 +8,7 @@ import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
 import type { bindingPolicy, environment, toolPackage } from "@envoyos/protocol/Integrations"
 import type { Route } from "@envoyos/protocol/OpenApi"
+import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import type { Operation } from "./providers/Contract.ts"
@@ -116,7 +117,7 @@ export const targets = integrations.table("targets", {
  * @since 0.0.1
  */
 export const bindings = integrations.table("bindings", {
-  id: generatedId(),
+  id: generatedId<BindingId>(),
   owner: uuid().notNull(),
   app: text().notNull(),
   slot: text().notNull(),
@@ -139,7 +140,7 @@ export const bindings = integrations.table("bindings", {
  * @since 0.0.1
  */
 export const callWindows = integrations.table("call_windows", {
-  binding: uuid().primaryKey().references(() => bindings.id, { onDelete: "cascade" }),
+  binding: uuid().primaryKey().references(() => bindings.id, { onDelete: "cascade" }).$type<BindingId>(),
   day: integer().notNull(),
   calls: integer().notNull()
 })
@@ -152,7 +153,7 @@ export const callWindows = integrations.table("call_windows", {
  * @since 0.0.1
  */
 export const grants = integrations.table("grants", {
-  binding: uuid().notNull().references(() => bindings.id),
+  binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),
   operation: text().notNull(),
   principal: uuid().notNull(),
   revision: integer().notNull().default(1),
@@ -172,7 +173,7 @@ export const executions = integrations.table(
     id: generatedId(),
     owner: uuid().notNull(),
     app: text().notNull(),
-    binding: uuid().notNull().references(() => bindings.id),
+    binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),
     revision: integer().notNull(),
     connection: uuid().notNull().references(() => connections.id),
     target: text().notNull(),
@@ -206,7 +207,7 @@ export const executions = integrations.table(
 export const syncs = integrations.table("syncs", {
   id: generatedId(),
   owner: uuid().notNull(),
-  binding: uuid().notNull().references(() => bindings.id),
+  binding: uuid().notNull().references(() => bindings.id).$type<BindingId>(),
   revision: integer().notNull(),
   operation: text().notNull(),
   input: uuid().notNull(),

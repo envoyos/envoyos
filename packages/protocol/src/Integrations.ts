@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Invocation } from "@envoyos/sdk/Connections"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { ScheduleRule } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
@@ -165,7 +165,7 @@ export const invocation = Invocation
  * @since 0.0.1
  */
 export const schedule = Schema.Struct({
-  binding: id,
+  binding: BindingId,
   revision: positive,
   operation: name,
   input: Schema.Record(Schema.String, Schema.Json).annotate({

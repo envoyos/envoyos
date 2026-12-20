@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { ObjectId, Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, ObjectId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
 /**
@@ -52,7 +52,7 @@ export const repairInput = Schema.Struct({ model: Schema.optionalKey(Schema.Lite
  * @category schemas
  * @since 0.0.1
  */
-export const reportInput = Schema.Struct({ resourceId: Uuid, bindingId: Schema.optionalKey(Uuid) })
+export const reportInput = Schema.Struct({ resourceId: Uuid, bindingId: Schema.optionalKey(BindingId) })
 
 /**
  * Input of `image.checksum`: a stored image owned by the submitting application.

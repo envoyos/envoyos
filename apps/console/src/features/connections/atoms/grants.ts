@@ -21,6 +21,7 @@ import {
 import { importApi } from "@envoyos/protocol/OpenApi"
 import { apiSignIn, discovery } from "@envoyos/protocol/OpenApiOAuth"
 import { signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
+import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -131,11 +132,12 @@ export const grantCommands = {
     })
   }),
   resumeTool: ({ row }, get) =>
-    get.setResult(resume, {
-      params: { app: String(row.app) },
-      payload: { receipt: String(row.id), binding: String(row.binding) },
-      reactivityKeys: queryKeys.connections.invalidate
-    }),
+    Effect.flatMap(Schema.decodeUnknownEffect(BindingId)(row.binding), (binding) =>
+      get.setResult(resume, {
+        params: { app: String(row.app) },
+        payload: { receipt: String(row.id), binding },
+        reactivityKeys: queryKeys.connections.invalidate
+      })),
   previewOperation: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(invocation)(row)
     return yield* get.setResult(preview, { params: { app: String(row.app) }, payload })

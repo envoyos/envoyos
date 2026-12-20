@@ -10,6 +10,7 @@ import { publish } from "@envoyos/events/Outbox"
 import { audit } from "@envoyos/identity/Contract"
 import { vault } from "@envoyos/identity/Schema"
 import type { bind } from "@envoyos/protocol/Integrations"
+import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -120,7 +121,7 @@ export const assign = Effect.fn("Bindings.assign")(function*(principal: Principa
  * @since 0.0.1
  */
 export const resolve = Effect.fnUntraced(
-  function*(tx: Transaction, principal: Principal, app: string, id: string, revision: number, operation: string) {
+  function*(tx: Transaction, principal: Principal, app: string, id: BindingId, revision: number, operation: string) {
     if (!principal.apps.includes(app) || !(yield* authorized(tx, app, principal.apps, "connections.execute"))) {
       return yield* reject("Denied")
     }
@@ -260,7 +261,7 @@ export const list = Effect.fn("Bindings.list")(
  * @since 0.0.1
  */
 export const revoke = Effect.fn("Bindings.revoke")(
-  function*(principal: Principal, id: string, revision: number, operation?: string) {
+  function*(principal: Principal, id: BindingId, revision: number, operation?: string) {
     yield* fresh(principal)
 
     const db = yield* Database

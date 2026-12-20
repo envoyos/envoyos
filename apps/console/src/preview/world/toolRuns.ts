@@ -8,6 +8,7 @@ import { importApi, type Route } from "@envoyos/protocol/OpenApi"
 import { apiSignIn, discovery, oauthEndpoint } from "@envoyos/protocol/OpenApiOAuth"
 import { routeInput, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { Missing } from "@envoyos/sdk/Errors"
+import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema, SchemaRepresentation } from "effect"
 import { Atom } from "effect/reactivity"
 import type { Entry } from "../../lib/records.ts"
@@ -59,7 +60,7 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
       account: String(findAccount(grant.connection)?.label),
       request: {
         key: String(row.id),
-        binding: String(grant.id),
+        binding: BindingId.make(String(grant.id)),
         revision: Number(grant.revision),
         operation: String(row.operation),
         input: row.operation === "github.issues.create"

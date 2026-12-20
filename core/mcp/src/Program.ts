@@ -10,6 +10,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { context, type IntegrationError, reject } from "@envoyos/integrations/Authority"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
+import { BindingId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
@@ -32,7 +33,7 @@ const field = Schema.NonEmptyString.check(
 const path = Schema.Array(field).check(Schema.isMaxLength(12))
 const step = Schema.Struct({
   operation: Schema.NonEmptyString,
-  binding: Schema.String.check(Schema.isUUID()),
+  binding: BindingId,
   input: Schema.JsonObject,
   links: Schema.optionalKey(
     Schema.Array(Schema.Struct({ field, step: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 7 })), path }))

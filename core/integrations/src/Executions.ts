@@ -11,6 +11,7 @@ import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { decision, invocation } from "@envoyos/protocol/Integrations"
+import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm"
 import { Clock, Duration, Effect, Metric, Random, Redacted } from "effect"
 
@@ -384,7 +385,7 @@ export const decide = Effect.fn("Integrations.decide")(
  * @since 0.0.1
  */
 export const resume = Effect.fn("Integrations.resume")(
-  function*(principal: Principal, app: string, binding: string, id: string, source: "app" | "mcp" | "owner") {
+  function*(principal: Principal, app: string, binding: BindingId, id: string, source: "app" | "mcp" | "owner") {
     const { request } = yield* stored(principal, id, { app, binding, source })
     return yield* invoke(principal, app, request, source)
   }

@@ -4,6 +4,8 @@
  * @since 0.0.1
  */
 import type { mcpRegistration } from "@envoyos/protocol/Mcp"
+import { BindingId } from "@envoyos/sdk/Identifiers"
+import { Schema } from "effect"
 
 import { type Entry, humanize } from "../../../lib/records.ts"
 
@@ -39,7 +41,7 @@ export function applicationPermissions(rows: ReadonlyArray<Entry>) {
 export function connectedPermissions(rows: ReadonlyArray<Entry>) {
   return rows.flatMap(({ id, app, revision, target, active, operations, expires }) => {
     if (
-      !active || typeof id !== "string" || typeof app !== "string" || typeof revision !== "number" ||
+      !active || !Schema.is(BindingId)(id) || typeof app !== "string" || typeof revision !== "number" ||
       typeof target !== "string" || !Array.isArray(operations) || (typeof expires === "number" && expires <= Date.now())
     ) return []
 

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { grant } from "./Agents.ts"
@@ -97,7 +97,7 @@ export const activity = Schema.Struct({
   id,
   client: id,
   started: Schema.Int,
-  binding: Schema.NullOr(id),
+  binding: Schema.NullOr(BindingId),
   operation: Schema.String,
   trace: Schema.String,
   state: Schema.String

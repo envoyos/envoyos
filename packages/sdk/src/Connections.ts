@@ -5,7 +5,7 @@
  */
 import { Context, type Effect, Schema } from "effect"
 
-import { BindingId, ReceiptId, Uuid } from "./Identifiers.ts"
+import { BindingId, ReceiptId } from "./Identifiers.ts"
 import type { ServiceError } from "./Intelligence.ts"
 
 const name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159}$/))
@@ -67,7 +67,7 @@ export const Binding = Schema.Struct({
  * @since 0.0.1
  */
 export const Invocation = Schema.Struct({
-  binding: Uuid,
+  binding: BindingId,
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
   operation: name,
   input: Schema.Record(Schema.String, Schema.Json).annotate({

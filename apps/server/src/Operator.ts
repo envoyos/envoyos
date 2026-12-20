@@ -39,7 +39,7 @@ import * as AI from "@envoyos/protocol/AI"
 import { HostAlert } from "@envoyos/protocol/DiagnosticsHost"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Missing } from "@envoyos/sdk/Errors"
-import { RunId } from "@envoyos/sdk/Identifiers"
+import { BindingId, RunId } from "@envoyos/sdk/Identifiers"
 import { pendingRemoval } from "@envoyos/search/External"
 import { retireStorage } from "@envoyos/storage/Objects"
 import * as Approvals from "@envoyos/workflows/Approvals"
@@ -286,7 +286,7 @@ const bindings = Command.make("bindings").pipe(Command.withSubcommands([
   Command.make("list", {}, () => withPrincipal((actor) => Bindings.list(actor))),
   Command.make(
     "revoke",
-    { id, revision: Flag.Int("revision") },
+    { id: Argument.String("id").pipe(Argument.withSchema(BindingId)), revision: Flag.Int("revision") },
     ({ id, revision }) => withPrincipal((actor) => Bindings.revoke(actor, id, revision))
   )
 ]))

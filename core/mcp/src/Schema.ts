@@ -6,6 +6,7 @@
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { mcpRegistration } from "@envoyos/protocol/Mcp"
+import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -59,7 +60,7 @@ export const clients = mcp.table("clients", {
 export const grants = mcp.table("grants", {
   client: uuid().notNull().references(() => clients.id),
   app: text().notNull(),
-  binding: uuid().notNull(),
+  binding: uuid().notNull().$type<BindingId>(),
   revision: integer().notNull(),
   operation: text().notNull(),
   target: text().notNull()
@@ -92,7 +93,7 @@ export const invocations = mcp.table("invocations", {
   id: generatedId(),
   client: uuid().notNull().references(() => clients.id),
   operation: text().notNull(),
-  binding: uuid(),
+  binding: uuid().$type<BindingId>(),
   state: text().notNull(),
   trace: text().notNull(),
   started: epochMillis().notNull()

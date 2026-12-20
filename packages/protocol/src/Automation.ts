@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 const id = Uuid
@@ -27,7 +27,7 @@ export const Step = Schema.Union([
   Schema.TaggedStruct("scan", { collection: label, consent: Schema.Boolean }),
   Schema.TaggedStruct("ocr", { collection: label, consent: Schema.Boolean }),
   Schema.TaggedStruct("generate", { role: label, field: label, privacy: Schema.Literals(["private", "confidential"]) }),
-  Schema.TaggedStruct("connection", { binding: id, revision: version, operation: label, mapping })
+  Schema.TaggedStruct("connection", { binding: BindingId, revision: version, operation: label, mapping })
 ])
 
 /**
@@ -101,7 +101,7 @@ export const Inventory = Schema.Struct({
     jobs: Schema.Array(Schema.Struct({ name: label, version, input: jobSchema, output: jobSchema })),
     connections: Schema.Array(
       Schema.Struct({
-        binding: id,
+        binding: BindingId,
         revision: version,
         slot: Schema.String,
         operation: Schema.String,

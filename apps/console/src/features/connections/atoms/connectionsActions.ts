@@ -6,7 +6,8 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { consentOrigins } from "@envoyos/protocol/Integrations"
-import { Effect } from "effect"
+import { BindingId } from "@envoyos/sdk/Identifiers"
+import { Effect, Schema } from "effect"
 
 import type { Operation } from "../../../atoms/operation.ts"
 import { consentUrl } from "../model/consentUrl.ts"
@@ -46,9 +47,14 @@ export const connectionsCommands = {
     return { url }
   }),
 
-  unbind: ({ params, row }, get) => get.setResult(integrationsRevokeAtom, {
-    reactivityKeys: queryKeys.connections.invalidate,
-    params,
-    payload: { revision: Number(row.revision) }
-  })
+  unbind: ({ params, row }, get) =>
+    Effect.flatMap(
+      Schema.decodeUnknownEffect(Schema.Struct({ id: BindingId }))(params),
+      (params) =>
+        get.setResult(integrationsRevokeAtom, {
+          reactivityKeys: queryKeys.connections.invalidate,
+          params,
+          payload: { revision: Number(row.revision) }
+        })
+    )
 } satisfies Record<string, Operation>

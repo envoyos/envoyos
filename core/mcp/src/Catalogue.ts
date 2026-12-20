@@ -9,6 +9,7 @@ import { executions, syncs } from "@envoyos/integrations/Schema"
 import { snapshot } from "@envoyos/integrations/Sync"
 import { signedTools } from "@envoyos/protocol/Integrations"
 import { Missing, PayloadTooLarge } from "@envoyos/sdk/Errors"
+import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { McpSchema } from "effect/ai"
@@ -147,7 +148,7 @@ export const approvals = Effect.gen(function*() {
 
 const name = Schema.NonEmptyString.check(Schema.isMaxLength(160))
 
-const selected = { operation: name, binding: Schema.String.check(Schema.isUUID()) }
+const selected = { operation: name, binding: BindingId }
 
 /**
  * Every action has a client-scoped retry key. The server supplies the pinned revision.
@@ -172,8 +173,8 @@ export const action = Schema.Struct({
 export const helpers = {
   "workspace.propose": signedTools,
   "workspace.program": program,
-  "workspace.connect": Schema.Struct({ name, status: Schema.optionalKey(selected.binding) }),
-  "workspace.resume": Schema.Struct({ receipt: selected.binding }),
+  "workspace.connect": Schema.Struct({ name, status: Schema.optionalKey(Uuid) }),
+  "workspace.resume": Schema.Struct({ receipt: Uuid }),
   "workspace.search": Schema.Struct({
     query: Schema.optionalKey(name),
     offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))

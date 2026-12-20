@@ -8,6 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { invocation } from "@envoyos/protocol/Integrations"
+import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 
@@ -28,7 +29,7 @@ export const review = Effect.fn("Integrations.review")(function*(principal: Prin
 
 /** @internal */
 export const stored = Effect.fnUntraced(
-  function*(principal: Principal, id: string, match?: { app: string; binding: string; source: string }) {
+  function*(principal: Principal, id: string, match?: { app: string; binding: BindingId; source: string }) {
     const db = yield* Database
     const credentials = yield* Credentials
 

@@ -10,7 +10,7 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { resolve } from "@envoyos/integrations/Bindings"
 import { bindings, grants } from "@envoyos/integrations/Schema"
-import { ObjectId } from "@envoyos/sdk/Identifiers"
+import { type BindingId, ObjectId } from "@envoyos/sdk/Identifiers"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { lookup } from "@envoyos/storage/Objects"
 import { and, desc, eq, gt, isNull } from "drizzle-orm"
@@ -58,7 +58,7 @@ export const guestGrant = Effect.fnUntraced(function*(tx: Transaction, app: stri
  * @since 0.0.1
  */
 export const bindingRevision = Effect.fnUntraced(
-  function*(tx: Transaction, app: string, principal: string, id: string) {
+  function*(tx: Transaction, app: string, principal: string, id: BindingId) {
     const [slot] = yield* tx.select({ revision: bindings.revision, operation: grants.operation }).from(bindings)
       .leftJoin(grants, and(eq(grants.binding, bindings.id), eq(grants.active, true), eq(grants.principal, principal)))
       .where(eq(bindings.id, id)).limit(1)

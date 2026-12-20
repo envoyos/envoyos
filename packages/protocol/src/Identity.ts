@@ -5,7 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 /**
@@ -204,7 +204,7 @@ export const PasskeyTarget = Schema.Struct({ id: Schema.NonEmptyString.check(Sch
  * @category schemas
  * @since 0.0.1
  */
-export const BindingRevision = Schema.Struct({ id: Uuid, revision: Schema.Int })
+export const BindingRevision = Schema.Struct({ id: BindingId, revision: Schema.Int })
 
 /**
  * An active Home session. Times use Unix milliseconds.

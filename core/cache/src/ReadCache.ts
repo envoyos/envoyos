@@ -11,7 +11,9 @@ import { cacheConfig, connect } from "./Valkey.ts"
 
 const policies = {
   settings: { capacity: 512, ttl: 60000 },
-  search: { capacity: 128, ttl: 15000 }
+  search: { capacity: 128, ttl: 15000 },
+  // A query vector depends only on the model and the query text, so it outlives the ranks built from it.
+  "search.query-vector": { capacity: 256, ttl: 600000 }
 }
 
 type Operation = keyof typeof policies
@@ -47,20 +49,25 @@ const local = (policy: typeof policies[Operation]) => Cache.make({
 const make = Effect.gen(function*() {
   const { profile, environment } = yield* cacheConfig
   const remote = profile !== "local" ? yield* connect : undefined
-  const caches = { settings: yield* local(policies.settings), search: yield* local(policies.search) }
+  const caches = {
+    settings: yield* local(policies.settings),
+    search: yield* local(policies.search),
+    "search.query-vector": yield* local(policies["search.query-vector"])
+  }
   const counts = { hits: 0, misses: 0, evictions: 0, waits: 0, errors: 0, remoteHits: 0, remoteErrors: 0, loads: 0 }
 
   const prefix = (operation: Operation, app: string) =>
     "workspace:" + environment + ":" + encodeURIComponent(app) + ":" + operation + ":v1:"
   const stats = Effect.gen(function*() {
-    const size = (yield* Cache.size(caches.settings)) + (yield* Cache.size(caches.search))
+    const size = (yield* Cache.size(caches.settings)) + (yield* Cache.size(caches.search)) +
+      (yield* Cache.size(caches["search.query-vector"]))
     return {
       profile,
       ...counts,
       size,
       settingsTtlMs: policies.settings.ttl,
       searchTtlMs: policies.search.ttl,
-      capacity: policies.search.capacity + policies.settings.capacity
+      capacity: policies.search.capacity + policies.settings.capacity + policies["search.query-vector"].capacity
     }
   })
 

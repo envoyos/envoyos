@@ -12,7 +12,7 @@ import { ObjectId, RunId } from "@envoyos/sdk/Identifiers"
 import { type Provider, type RecordInput, registered } from "@envoyos/search/Providers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { reports, runs } from "@envoyos/workflows/Schema"
-import { and, eq, gt, isNotNull, isNull, sql, type SQLWrapper } from "drizzle-orm"
+import { and, eq, gt, inArray, isNotNull, isNull, sql, type SQLWrapper } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { publicFiles } from "./PublicFiles.ts"
@@ -40,23 +40,27 @@ export const revisionFor = (
 
 /** @internal */
 export function ownerRecords(
-  rows: (after: string | undefined, limit: number, id?: string) => ReturnType<Provider["enumerate"]>
-): Pick<Provider, "enumerate" | "load" | "resolve"> {
+  rows: (after: string | undefined, limit: number, ids?: ReadonlyArray<string>) => ReturnType<Provider["enumerate"]>
+): Pick<Provider, "enumerate" | "load" | "resolveMany"> {
   return {
     enumerate: rows,
-    load: (id) => rows(undefined, 1, id),
-    resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "owner" || !isUuid(id)) return
-      const [row] = yield* rows(undefined, 1, id)
-      return row?.owner === viewer.owner && !row.deleted ? row : undefined
+    load: (id) => rows(undefined, 1, [id]),
+    resolveMany: Effect.fnUntraced(function*(viewer, ids) {
+      const wanted = viewer.audience === "owner" ? ids.filter(isUuid) : []
+      if (!wanted.length) return new Map()
+
+      const found = yield* rows(undefined, wanted.length, wanted)
+
+      return new Map(found.filter((row) => row.owner === viewer.owner && !row.deleted).map((row) => [row.id, row]))
     })
   }
 }
 
 function files(app: string): Provider {
-  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, ids?: ReadonlyArray<string>) {
     // File rows are keyed by object. A cursor or ID that is not an object ID matches nothing.
-    if (after !== undefined && !isObjectId(after) || id !== undefined && !isObjectId(id)) return []
+    const keys = ids?.filter(isObjectId)
+    if (after !== undefined && !isObjectId(after) || keys?.length === 0) return []
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
     const result = yield* db.select({
@@ -68,7 +72,7 @@ function files(app: string): Provider {
       deleted: objects.deletedAt,
       expires: objects.expiresAt
     }).from(objects).leftJoin(revisions, revisionFor(app, "file", objects.id)).where(
-      and(eq(objects.app, app), after ? gt(objects.id, after) : undefined, id ? eq(objects.id, id) : undefined)
+      and(eq(objects.app, app), after ? gt(objects.id, after) : undefined, keys ? inArray(objects.id, keys) : undefined)
     ).orderBy(objects.id).limit(limit)
 
     return result.map((row) => {
@@ -110,9 +114,10 @@ export const currentGrant = (app: string, guest: string, now: number) =>
   )
 
 function publishedReports(app: string): Provider {
-  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, ids?: ReadonlyArray<string>) {
     // Report rows are keyed by run. A cursor or ID that is not a run ID matches nothing.
-    if (after !== undefined && !isRunId(after) || id !== undefined && !isRunId(id)) return []
+    const keys = ids?.filter(isRunId)
+    if (after !== undefined && !isRunId(after) || keys?.length === 0) return []
     const db = yield* Database
     const result = yield* db.select({ id: reports.run, resource: reports.resource, owner: runs.principal })
       .from(reports).innerJoin(runs, eq(reports.run, runs.id)).where(and(
@@ -120,7 +125,7 @@ function publishedReports(app: string): Provider {
         isNotNull(reports.published),
         isNull(reports.compensated),
         after ? gt(reports.run, after) : undefined,
-        id ? eq(reports.run, id) : undefined
+        keys ? inArray(reports.run, keys) : undefined
       )).orderBy(reports.run).limit(limit)
 
     return result.map(({ id, resource, owner }) => ({

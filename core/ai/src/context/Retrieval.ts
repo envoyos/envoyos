@@ -7,7 +7,7 @@
 import type { Principal } from "@envoyos/integrations/Authority"
 import type { query } from "@envoyos/protocol/Knowledge"
 import { search } from "@envoyos/search/Documents"
-import type { Provider } from "@envoyos/search/Providers"
+import type { Provider, Resolved } from "@envoyos/search/Providers"
 import { Effect } from "effect"
 
 import { reject } from "../Errors.ts"
@@ -59,12 +59,23 @@ export const retrieve = Effect.fn("Knowledge.retrieve")(
     let remaining = Math.min(request.bytes, request.tokens) - 2
     const citations = []
 
+    // The second check reads each provider once for the whole page.
+    const current = new Map(
+      yield* Effect.forEach(
+        providers,
+        Effect.fnUntraced(function*(source) {
+          const ids = result.items.filter((item) => item.kind === source.kind).map((item) => item.id)
+          const records: ReadonlyMap<string, Resolved> = ids.length
+            ? yield* source.resolveMany(audience, ids)
+            : new Map()
+
+          return [source.kind, records] as const
+        })
+      )
+    )
+
     for (const item of result.items) {
-      const source = providers.find((source) => source.kind === item.kind)
-
-      if (!source) continue
-
-      const record = yield* source.resolve(audience, item.id)
+      const record = current.get(item.kind)?.get(item.id)
 
       if (!record || record.deleted || record.owner !== actor.owner || record.id !== item.id) continue
 

@@ -7,7 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
 import type { index } from "@envoyos/protocol/Knowledge"
-import { digest, fingerprint, type Provider, type Viewer } from "@envoyos/search/Providers"
+import { digest, fingerprint, type Provider, type Resolved, type Viewer } from "@envoyos/search/Providers"
 import { documents, embeddings, models } from "@envoyos/search/Schema"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -112,12 +112,22 @@ export const build = Effect.fn("Knowledge.build")(
     const pending = yield* db.select().from(documents).where(filter).orderBy(documents.kind, documents.id).limit(batch)
     const current: Array<{ readonly row: typeof pending[number]; readonly text: string }> = []
 
+    const resolved = new Map(
+      yield* Effect.forEach(
+        registered,
+        Effect.fnUntraced(function*(source) {
+          const ids = pending.filter((row) => row.kind === source.kind).map((row) => row.id)
+          const records: ReadonlyMap<string, Resolved> = ids.length
+            ? yield* source.resolveMany(viewer(actor), ids)
+            : new Map()
+
+          return [source.kind, records] as const
+        })
+      )
+    )
+
     for (const row of pending) {
-      const source = registered.find((source) => source.kind === row.kind)
-
-      if (!source) continue
-
-      const live = yield* source.resolve(viewer(actor), row.id)
+      const live = resolved.get(row.kind)?.get(row.id)
 
       if (
         !live || live.deleted || live.owner !== actor.owner || live.revision !== row.revision ||

@@ -773,10 +773,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         kind: "item",
         route: "/alpha/items",
         enumerate: () => Effect.succeed(records),
-        resolve: (_, id) => Effect.sync(() => {
+        resolveMany: (_, ids) => Effect.sync(() => {
           resolutions++
 
-          return revoke && resolutions > 1 ? undefined : records.find((row) => row.id === id)
+          const visible = revoke && resolutions > 1 ? [] : records.filter((row) => ids.includes(row.id))
+
+          return new Map(visible.map((row) => [row.id, row]))
         })
       }
 
@@ -855,7 +857,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         kind: "note",
         route: "/alpha/notes",
         enumerate: () => Effect.succeed(records),
-        resolve: (_, id) => Effect.succeed(records.find((row) => row.id === id))
+        resolveMany: (_, ids) =>
+          Effect.succeed(new Map(records.filter((row) => ids.includes(row.id)).map((row) => [row.id, row])))
       }
       const config = { profile: "local", privacy: "private", revision: 1, dimension: 384, batch: 5 } as const
 

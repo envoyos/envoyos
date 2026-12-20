@@ -27,8 +27,12 @@ const fnv1a = (text: string) => {
   return hash
 }
 
-// A normalized bag of hashed words, so texts that share words have a high cosine similarity.
-const fixtureVector = (text: string, size: number) => {
+/**
+ * A normalized bag of hashed words, so texts that share words have a high cosine similarity.
+ *
+ * @internal
+ */
+export const fixtureVector = (text: string, size: number) => {
   const vector = Array.from({ length: size }, () => 0)
 
   for (const word of words(text)) vector[fnv1a(synonyms[word] ?? word) % size] += 1

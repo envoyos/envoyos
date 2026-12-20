@@ -277,16 +277,19 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   assert.containsSubset(yield* post(index), { allowed: true, value: true })
   const source = (yield* installedProviders).find((item) => item.app === journal.id)!
   const viewer = { owner: actor.id, audience: "owner" as const, grantRevision: "1", environment: "private" }
-  assert.containsSubset(yield* source.resolve(viewer, "private"), {
+  const guest = { ...viewer, audience: "guest" as const }
+  const lookup = (who: typeof viewer | typeof guest) =>
+    Effect.map(source.resolveMany(who, ["private"]), (found) => found.get("private"))
+  assert.containsSubset(yield* lookup(viewer), {
     title: "First",
     text: "",
     link: binding.origin + projection.path
   })
-  assert.isUndefined(yield* source.resolve({ ...viewer, audience: "guest" }, "private"))
+  assert.isUndefined(yield* lookup(guest))
   assert.strictEqual((yield* send({ ...index, payload: { ...projection, path: "//example.org" } })).status, 400)
   yield* post({ ...index, payload: { ...projection, deleted: true } })
   yield* post(index)
-  assert.isUndefined(yield* source.resolve(viewer, "private"))
+  assert.isUndefined(yield* lookup(viewer))
 
   const revoke = { action: "revoke", id: randomUUID(), shareId: randomUUID() }
   const missing = yield* send({ ...read, _tag: "Data", operation: "sharing.documents", payload: revoke })

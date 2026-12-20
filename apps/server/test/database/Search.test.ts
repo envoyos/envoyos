@@ -11,7 +11,7 @@ import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import type * as AI from "@envoyos/protocol/AI"
 import { search, upsert } from "@envoyos/search/Documents"
-import { Embedder } from "@envoyos/search/Embedder"
+import { Embedder, EmbeddingError } from "@envoyos/search/Embedder"
 import { embedPass } from "@envoyos/search/Embedding"
 import { externalStatus, pendingBatch, pendingRemoval } from "@envoyos/search/External"
 import { write } from "@envoyos/search/Indexing"
@@ -20,7 +20,7 @@ import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
 import { diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import { documents, embeddingQueue, embeddings, models } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { eq, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { Cause, Clock, ConfigProvider, Deferred, Effect, Fiber, Layer, Option, Predicate } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -31,7 +31,7 @@ import { createServer } from "node:http"
 import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
-import { receiver } from "../fixtures/Model.ts"
+import { fixtureVector, receiver } from "../fixtures/Model.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 // The SQLSTATE PostgreSQL raised under a failed Drizzle query.
@@ -50,7 +50,8 @@ const provider = (app: string, rows: Array<RecordInput>, granted: () => boolean 
   kind: "file",
   route: "/" + app + "/files",
   enumerate: (cursor, limit) => Effect.sync(() => rows.filter((row) => row.id > (cursor ?? "")).slice(0, limit)),
-  resolve: (_, id) => Effect.sync(() => granted() ? rows.find((row) => row.id === id) : undefined)
+  resolveMany: (_, ids) =>
+    Effect.sync(() => new Map(granted() ? rows.filter((row) => ids.includes(row.id)).map((row) => [row.id, row]) : []))
 })
 const file = (id: string, title: string, owner = "owner"): RecordInput => ({
   id,
@@ -59,6 +60,68 @@ const file = (id: string, title: string, owner = "owner"): RecordInput => ({
   revision: 1,
   text: title + " record"
 })
+
+// Makes `key` the active search model until the test's scope closes, then restores the model it replaced.
+const activeModel = (key: string) =>
+  Effect.acquireRelease(
+    Effect.gen(function*() {
+      const db = yield* Database
+
+      return yield* db.transaction((tx) =>
+        Effect.gen(function*() {
+          const active = and(eq(models.purpose, "search"), eq(models.state, "active"))
+          const [previous] = yield* tx.update(models).set({ state: "retiring" }).where(active).returning({
+            key: models.key
+          })
+
+          yield* tx.insert(models).values({
+            key,
+            purpose: "search",
+            profile: "search-embedding",
+            provider: "fixture",
+            model: "fixture-embed",
+            dimension: 384,
+            privacy: "confidential",
+            state: "active",
+            created: 1,
+            activated: 1
+          })
+
+          return previous
+        })
+      )
+    }),
+    (previous) =>
+      Effect.gen(function*() {
+        const db = yield* Database
+
+        yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            yield* tx.update(models).set({ state: "retiring" }).where(eq(models.key, key))
+            if (previous) yield* tx.update(models).set({ state: "active" }).where(eq(models.key, previous.key))
+          })
+        )
+      }).pipe(Effect.orDie)
+  )
+
+// Answers like the fixture model receiver: word-hash vectors where "vehicle" and "car" share a bucket.
+const fixtureEmbedder = Layer.succeed(
+  Embedder,
+  Embedder.of({
+    embed: (request) =>
+      Effect.succeed({
+        vectors: request.inputs.map((input) => fixtureVector(input, 384)),
+        dimension: 384,
+        profile: "search-embedding",
+        provider: "fixture",
+        model: "fixture-embed"
+      })
+  })
+)
+const failingEmbedder = Layer.succeed(
+  Embedder,
+  Embedder.of({ embed: () => Effect.fail(new EmbeddingError({ reason: "Unavailable" })) })
+)
 
 type Delivered = { id: string; scope: string; title: string; body: string }
 
@@ -662,5 +725,92 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.deepStrictEqual(row, { attempts: 0, due: 30000, reason: null })
         assert.deepStrictEqual(outcome, Scheduler.Outcome.Idle({ next: 30000 }))
       }).pipe(Effect.provide(services))
+    }))
+
+  it.effect("resolves each candidate once", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const rows = Array.from({ length: 300 }, (_, index) => file(String(index).padStart(3, "0"), "Ledger entry"))
+        const calls: Array<ReadonlyArray<string>> = []
+        const source: Provider = {
+          ...provider("batched", rows),
+          resolveMany: (_, ids) =>
+            Effect.sync(() => {
+              calls.push(ids)
+
+              return new Map(rows.filter((row) => ids.includes(row.id)).map((row) => [row.id, row]))
+            })
+        }
+
+        yield* Effect.forEach(rows, (row) => upsert(source, row), { discard: true })
+
+        // The first 30 candidates changed after indexing, so the first window comes up short and the search widens.
+        rows.splice(0, 30, ...rows.slice(0, 30).map((row) => ({ ...row, revision: 2 })))
+
+        const result = yield* search([source], viewer, "ledger", { offset: 200, limit: 20, semantic: false })
+        const sent = calls.flat()
+
+        assert.strictEqual(result.items.length, 20)
+        assert.strictEqual(result.items[0]?.id, "230")
+        assert.strictEqual(result.items[19]?.id, "249")
+        assert.isAtMost(calls.length, 2)
+        assert.strictEqual(new Set(sent).size, sent.length)
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
+  it.effect("falls back to lexical when embedding fails", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const source = provider("fallback", [file("car", "Car insurance"), file("garden", "Garden plan")])
+
+        yield* upsert(source, file("car", "Car insurance"))
+        yield* upsert(source, file("garden", "Garden plan"))
+        yield* activeModel("fixture/fixture-embed/384/fallback")
+
+        const lexical = yield* search([source], viewer, "insurance", { semantic: false })
+        const fallback = yield* search([source], viewer, "insurance")
+
+        assert.deepStrictEqual(lexical.items.map((item) => item.id), ["car"])
+        assert.deepStrictEqual(fallback.items, lexical.items)
+        assert.strictEqual(fallback.semantic, "unavailable")
+        assert.isUndefined(lexical.semantic)
+      }).pipe(Effect.scoped, Effect.provide([runtime, local, failingEmbedder]))
+    }))
+
+  it.effect("ranks a synonym match through the active model's vectors", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const key = "fixture/fixture-embed/384/synonyms"
+        const records = [file("car", "Car service"), file("garden", "Garden plan"), file("kitchen", "Kitchen notes")]
+        const source = provider("synonyms", records)
+
+        yield* Effect.forEach(records, (row) => upsert(source, row), { discard: true })
+        yield* activeModel(key)
+
+        const stored = yield* db.select().from(documents).where(eq(documents.app, "synonyms"))
+        yield* db.insert(embeddings).values(stored.map((row) => ({
+          app: row.app,
+          kind: row.kind,
+          id: row.id,
+          model: key,
+          dimension: 384,
+          digest: row.digest,
+          embedding: fixtureVector(row.title + " " + row.body, 384)
+        })))
+
+        const lexical = yield* search([source], viewer, "vehicle", { semantic: false })
+        const hybrid = yield* search([source], viewer, "vehicle")
+
+        assert.deepStrictEqual(lexical.items, [])
+        assert.strictEqual(hybrid.items[0]?.title, "Car service")
+        assert.isUndefined(hybrid.semantic)
+      }).pipe(Effect.scoped, Effect.provide([runtime, local, fixtureEmbedder]))
     }))
 })

@@ -14,7 +14,7 @@ import { Projection } from "@envoyos/sdk/Search"
 import { write } from "@envoyos/search/Indexing"
 import type { Provider } from "@envoyos/search/Providers"
 import { documents } from "@envoyos/search/Schema"
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { providers } from "./Providers.ts"
 
@@ -82,9 +82,10 @@ export const installedProviders = Effect.gen(function*() {
           sql`${documents.id} collate "C"`
         ).limit(limit)
       }),
-      resolve: Effect.fnUntraced(function*(viewer, id) {
-        if (viewer.audience !== "owner") return
-        const [item] = yield* db.select({ ...fields, path: documents.localPath }).from(documents).innerJoin(
+      resolveMany: Effect.fnUntraced(function*(viewer, ids) {
+        if (viewer.audience !== "owner" || !ids.length) return new Map()
+
+        const items = yield* db.select({ ...fields, path: documents.localPath }).from(documents).innerJoin(
           installations,
           eq(installations.id, app)
         ).where(
@@ -92,12 +93,16 @@ export const installedProviders = Effect.gen(function*() {
             scope,
             allowed,
             eq(installations.revision, row.revision),
-            eq(documents.id, id),
+            inArray(documents.id, ids),
             eq(documents.owner, viewer.owner)
           )
         )
-        if (!item?.path || !Schema.is(Projection.fields.path)(item.path)) return
-        return { ...item, link: row.origin + item.path }
+
+        return new Map(
+          items.flatMap(({ path, ...item }) =>
+            path && Schema.is(Projection.fields.path)(path) ? [[item.id, { ...item, link: row.origin + path }]] : []
+          )
+        )
       })
     }
   }))

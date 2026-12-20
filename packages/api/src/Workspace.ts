@@ -61,7 +61,12 @@ const reset = HttpApiEndpoint.post("reset", "/settings/:key/reset", {
   error,
   success: setting
 }).annotate(OpenApi.Summary, "Remove a scoped override with the last observed revision")
-const found = Schema.Struct({ items: Schema.Array(item), count: Schema.Int })
+// `semantic: "unavailable"` marks a lexical-only answer because the embedding provider failed.
+const found = Schema.Struct({
+  items: Schema.Array(item),
+  count: Schema.Int,
+  semantic: Schema.optionalKey(Schema.Literal("unavailable"))
+})
 const find = HttpApiEndpoint.post("find", "/search", { payload: Schema.Struct(options), success: found, error })
   .annotate(OpenApi.Summary, "Find currently authorized records")
 

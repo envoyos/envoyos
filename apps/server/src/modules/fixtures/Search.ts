@@ -10,7 +10,7 @@ import { revisions } from "@envoyos/events/Schema"
 import { guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import type { Provider } from "@envoyos/search/Providers"
-import { and, desc, eq, gt } from "drizzle-orm"
+import { and, desc, eq, gt, inArray } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { currentGrant, note, ownerRecords, revisionFor } from "../workspace/Providers.ts"
@@ -19,7 +19,7 @@ import { alphaItems, betaItems, demoItems } from "./Schema.ts"
 const isUuid = Schema.is(uuid)
 
 function items(app: string, table: typeof alphaItems | typeof betaItems): Provider {
-  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, ids?: ReadonlyArray<string>) {
     const db = yield* Database
     const result = yield* db.select({
       id: table.id,
@@ -28,7 +28,7 @@ function items(app: string, table: typeof alphaItems | typeof betaItems): Provid
       revision: revisions.revision
     }).from(table).crossJoin(owner)
       .leftJoin(revisions, revisionFor(app, "item", table.id)).where(
-        and(after ? gt(table.id, after) : undefined, id ? eq(table.id, id) : undefined)
+        and(after ? gt(table.id, after) : undefined, ids ? inArray(table.id, ids) : undefined)
       ).orderBy(table.id).limit(limit)
     return result.map(note)
   })
@@ -42,7 +42,7 @@ function items(app: string, table: typeof alphaItems | typeof betaItems): Provid
 }
 
 function demos(app: string): Provider {
-  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, ids?: ReadonlyArray<string>) {
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
     const result = yield* db.select({
@@ -62,7 +62,7 @@ function demos(app: string): Provider {
           eq(invitations.revoked, false),
           gt(invitations.expires, now),
           after ? gt(demoItems.id, after) : undefined,
-          id ? eq(demoItems.id, id) : undefined
+          ids ? inArray(demoItems.id, ids) : undefined
         )
       ).orderBy(demoItems.id).limit(limit)
     return result.map(note)
@@ -74,9 +74,11 @@ function demos(app: string): Provider {
     route: "/" + app + "/demo",
     listOnly: true,
     enumerate: rows,
-    load: (id) => rows(undefined, 1, id),
-    resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "guest" || !isUuid(id)) return
+    load: (id) => rows(undefined, 1, [id]),
+    resolveMany: Effect.fnUntraced(function*(viewer, ids) {
+      const wanted = viewer.audience === "guest" ? ids.filter(isUuid) : []
+      if (!wanted.length) return new Map()
+
       const db = yield* Database
       const now = yield* Clock.currentTimeMillis
       const active = db.select({ id: invitations.id }).from(invitations).innerJoin(
@@ -87,7 +89,7 @@ function demos(app: string): Provider {
         invitations.id
       ).limit(1).as("active_grant")
 
-      const [item] = yield* db.select({
+      const items = yield* db.select({
         id: demoItems.id,
         message: demoItems.message,
         grant: demoItems.grant,
@@ -96,8 +98,14 @@ function demos(app: string): Provider {
         revisions,
         revisionFor(app, "demo", demoItems.id)
       )
-        .where(eq(demoItems.id, id))
-      if (item && item.grant === viewer.grantRevision) return note({ ...item, owner: viewer.owner })
+        .where(inArray(demoItems.id, wanted))
+
+      return new Map(
+        items.filter((item) => item.grant === viewer.grantRevision).map((item) => [
+          item.id,
+          note({ ...item, owner: viewer.owner })
+        ])
+      )
     })
   }
 }

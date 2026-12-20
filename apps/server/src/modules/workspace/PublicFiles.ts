@@ -12,7 +12,7 @@ import type { Provider } from "@envoyos/search/Providers"
 import { shares } from "@envoyos/sharing/Schema"
 import { fingerprint } from "@envoyos/storage/Objects"
 import { objects } from "@envoyos/storage/uploads/Schema"
-import { and, arrayContains, eq, gt, isNull, or } from "drizzle-orm"
+import { and, arrayContains, eq, gt, inArray, isNull, or } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 const isShareId = Schema.is(ShareId)
@@ -25,9 +25,10 @@ const isShareId = Schema.is(ShareId)
  * @since 0.0.1
  */
 export function publicFiles(app: string): Provider {
-  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, ids?: ReadonlyArray<string>) {
     // Public file rows are keyed by share. A cursor or ID that is not a share ID matches nothing.
-    if (after !== undefined && !isShareId(after) || id !== undefined && !isShareId(id)) return []
+    const keys = ids?.filter(isShareId)
+    if (after !== undefined && !isShareId(after) || keys?.length === 0) return []
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
 
@@ -52,7 +53,7 @@ export function publicFiles(app: string): Provider {
       isNull(objects.deletedAt),
       or(isNull(objects.expiresAt), gt(objects.expiresAt, now)),
       after ? gt(shares.id, after) : undefined,
-      id ? eq(shares.id, id) : undefined
+      keys ? inArray(shares.id, keys) : undefined
     )).orderBy(shares.id).limit(limit)
 
     return files.map((file) => {
@@ -66,11 +67,12 @@ export function publicFiles(app: string): Provider {
     kind: "public-file",
     route: "/" + app + "/share",
     enumerate: rows,
-    load: (id) => rows(undefined, 1, id),
-    resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "public" || !Schema.is(uuid)(id)) return
-      const [row] = yield* rows(undefined, 1, id)
-      return row
+    load: (id) => rows(undefined, 1, [id]),
+    resolveMany: Effect.fnUntraced(function*(viewer, ids) {
+      const wanted = viewer.audience === "public" ? ids.filter(Schema.is(uuid)) : []
+      if (!wanted.length) return new Map()
+
+      return new Map((yield* rows(undefined, wanted.length, wanted)).map((row) => [row.id, row]))
     })
   }
 }

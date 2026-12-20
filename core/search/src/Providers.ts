@@ -78,7 +78,18 @@ export type Viewer = {
 }
 
 /**
- * A source that enumerates indexable revisions and resolves candidates for the current viewer.
+ * A provider's current view of one record, with an optional link that replaces the route-based one.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Resolved = RecordInput & { readonly link?: string }
+
+/**
+ * A source that enumerates indexable revisions and resolves candidates for the current viewer. `resolveMany` answers
+ * a batch of IDs in one query and returns only the records the viewer may see now, keyed by ID. An ID that is
+ * missing, malformed or hidden from the viewer is absent from the map.
  *
  * @stability unstable
  * @category protocols
@@ -96,10 +107,10 @@ export interface Provider {
     after: string | undefined,
     limit: number
   ) => Effect.Effect<ReadonlyArray<RecordInput>, EffectDrizzleQueryError, Database>
-  readonly resolve: (
+  readonly resolveMany: (
     viewer: Viewer,
-    id: string
-  ) => Effect.Effect<(RecordInput & { link?: string }) | undefined, EffectDrizzleQueryError, Database>
+    ids: ReadonlyArray<string>
+  ) => Effect.Effect<ReadonlyMap<string, Resolved>, EffectDrizzleQueryError, Database>
 }
 
 /**

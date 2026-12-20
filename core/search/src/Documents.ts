@@ -1,18 +1,28 @@
 /**
- * Candidate ranking and live authorization before exposing search metadata.
+ * Hybrid candidate ranking and live authorization before exposing search metadata.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { embeddingDimension, type privacy } from "@envoyos/protocol/AI"
+import { type SQL, sql } from "drizzle-orm"
+import { Effect, Option, Schema } from "effect"
+import { randomUUID } from "node:crypto"
 
-import { dimension, embed } from "./Embeddings.ts"
+import { Embedder, EmbeddingError } from "./Embedder.ts"
 import { externalCandidates } from "./External.ts"
-import { fingerprint, type Provider, RecordInput, registered, SearchError, type Viewer } from "./Providers.ts"
-import { documents, embeddings, generations, models } from "./Schema.ts"
+import {
+  fingerprint,
+  type Provider,
+  RecordInput,
+  registered,
+  type Resolved,
+  SearchError,
+  type Viewer
+} from "./Providers.ts"
 
 /**
  * Applies one provider revision to the search index.
@@ -23,92 +33,42 @@ import { documents, embeddings, generations, models } from "./Schema.ts"
  */
 export { upsert } from "./Indexing.ts"
 
-const candidates = Schema.Array(
-  Schema.Struct({ id: RecordInput.fields.id, revision: Schema.Int, digest: Schema.String, rank: Schema.Number })
-)
+// The standard reciprocal rank fusion constant: a list position p adds 1 / (60 + p) to a candidate's rank.
+const fusionConstant = 60
+
+// Cosine distance above which a vector neighbor is not a match. It suits normalized vectors. Change it only with
+// measured recall.
+const semanticCutoff = 0.5
+
+const candidates = Schema.Array(Schema.Struct({
+  app: Schema.String,
+  kind: Schema.String,
+  id: RecordInput.fields.id,
+  revision: Schema.Number,
+  digest: Schema.String,
+  rank: Schema.Number
+}))
 const page = Schema.Struct({
   limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })),
   offset: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 200 }))
 })
 const queryText = Schema.String.check(Schema.isMaxLength(256), Schema.makeFilter((q) => !q.includes("\0")))
+const queryVector = Schema.Array(Schema.Finite)
 
-const rankCandidates = Effect.fnUntraced(
-  function*(
-    provider: Provider,
-    viewer: Viewer,
-    query: string,
-    words: ReadonlyArray<string>,
-    model: string | undefined,
-    window: number,
-    external?: Options["vector"]
-  ) {
-    const db = yield* Database
-    const terms = sql`to_tsvector('english', ${documents.title} || ' ' || ${documents.body})`
-    const search = sql`to_tsquery('english', ${words.join(" | ")})`
-    const matches = sql`${terms} @@ ${search}`
-    const title = ilike(documents.title, "%" + query.replace(/[\\%_]/g, "\\$&") + "%")
-    const similar = sql`${documents.title} % ${query}`
-    const matched = sql.join(words.map((word) => sql`(${terms} @@ plainto_tsquery('english', ${word}))::int`), sql` + `)
-    const lexical = sql`(case when lower(${documents.title}) = lower(${query}) then 4 when ${title} then 2 else 0 end
-    + (${matched})::float / ${words.length}
-    + ts_rank_cd(${terms}, ${search}, 32)
-    + similarity(${documents.title}, ${query}))`
-    const vector = external?.values ?? (model ? embed(model, query) : [])
-    const useVector = Boolean(model && vector.some((v) => v !== 0))
-    const semantic = useVector ?
-      sql`case when ${embeddings.model} = ${model} and vector_dims(${embeddings.embedding}) = ${vector.length}
-     and vector_norm(${embeddings.embedding}) > 0 then 1 - (${embeddings.embedding} <=> ${
-       JSON.stringify(vector)
-     }::vector) else 0 end` :
-      sql`0`
-    const rank = sql<number>`(${external?.only ? sql`0` : lexical} + ${semantic})`.mapWith(Number)
-    const select = db.select({ id: documents.id, revision: documents.revision, digest: documents.digest, rank }).from(
-      documents
-    )
-    const source = useVector ?
-      select.leftJoin(
-        embeddings,
-        and(
-          eq(embeddings.app, documents.app),
-          eq(embeddings.kind, documents.kind),
-          eq(embeddings.id, documents.id),
-          eq(embeddings.model, model!),
-          eq(embeddings.dimension, vector.length),
-          eq(embeddings.digest, documents.digest)
-        )
-      ) :
-      select
-    if (!external?.only) {
-      const remote = yield* externalCandidates(provider, viewer, query, window).pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("Search provider unavailable, using PostgreSQL", error).pipe(Effect.as(undefined))
-        )
-      )
-      if (remote?.length) {
-        const seen = new Set<string>()
-        const local = yield* localRows()
-        return [...remote, ...local].filter((row) => {
-          const key = JSON.stringify([row.id, row.revision, row.digest])
-          if (seen.has(key)) return false
-          seen.add(key)
-          return true
-        })
-      }
-    }
-    return yield* localRows()
-    function localRows() {
-      return source.where(and(
-        eq(documents.owner, viewer.owner),
-        eq(documents.app, provider.app),
-        eq(documents.kind, provider.kind),
-        eq(documents.deleted, false),
-        external?.only
-          ? sql`${semantic} >= 0.5`
-          : or(matches, title, similar, useVector ? sql`${semantic} >= 0.5` : undefined)
-      )).orderBy(desc(rank), documents.id).limit(window)
-    }
-  }
-)
+type ActiveModel = {
+  readonly key: string
+  readonly dimension: typeof embeddingDimension.Type
+  readonly privacy: typeof privacy.Type
+  readonly provider: string
+  readonly model: string
+}
+
+type Semantic = {
+  readonly model: string
+  readonly dimension: typeof embeddingDimension.Type
+  readonly values: ReadonlyArray<number>
+  readonly providers: ReadonlyArray<Provider>
+}
 
 type Options = {
   readonly limit?: number
@@ -117,10 +77,180 @@ type Options = {
   readonly semantic?: boolean
   readonly semanticApps?: ReadonlyArray<string>
 }
-const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
+
+const providerKey = (app: string, kind: string) => JSON.stringify([app, kind])
+const candidateKey = (app: string, kind: string, id: string) => JSON.stringify([app, kind, id])
+
+const scope = (providers: ReadonlyArray<Provider>) =>
+  sql`(d.app, d.kind) in (${sql.join(providers.map(({ app, kind }) => sql`(${app}, ${kind})`), sql`, `)})`
+
+// One statement per pass: a lexical list, an external list and a k-NN list, each ranked by position and fused by
+// reciprocal rank. `semantic.dimension` comes from the `embeddingDimension` literals, so it is safe to inline, and
+// it must be a literal for the planner to pick the partial `embeddings_hnsw_<N>` index.
+const rankStatement = (input: {
+  readonly owner: string
+  readonly query: string
+  readonly words: ReadonlyArray<string>
+  readonly window: number
+  readonly lexical: ReadonlyArray<Provider>
+  readonly remote: ReadonlyArray<{ readonly app: string; readonly kind: string; readonly id: string }>
+  readonly semantic: Semantic | undefined
+}) => {
+  const { owner, query, words, window, lexical, remote, semantic } = input
+  const lists: Array<SQL> = []
+
+  if (lexical.length) {
+    const terms = sql`to_tsvector('english', d.title || ' ' || d.body)`
+    const tsquery = sql`to_tsquery('english', ${words.join(" | ")})`
+    const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%"
+    const matched = sql.join(
+      words.map((word) => sql`(${terms} @@ plainto_tsquery('english', ${word}))::int`),
+      sql` + `
+    )
+    const score = sql`(case when lower(d.title) = lower(${query}) then 4 when d.title ilike ${pattern} then 2 else 0 end
+      + (${matched})::float8 / ${words.length}::float8
+      + ts_rank_cd(${terms}, ${tsquery}, 32)
+      + similarity(d.title, ${query}))`
+
+    lists.push(sql`select app, kind, id, row_number() over (order by score desc, app, kind, id) as position
+      from (
+        select d.app, d.kind, d.id, ${score} as score
+        from search.documents d
+        where d.owner = ${owner} and ${scope(lexical)} and not d.deleted
+          and (${terms} @@ ${tsquery} or d.title ilike ${pattern} or d.title % ${query})
+        order by score desc, d.app, d.kind, d.id
+        limit ${window}
+      ) lexical`)
+  }
+
+  if (remote.length) {
+    const ranked = JSON.stringify(remote.map(({ app, kind, id }, index) => ({ app, kind, id, position: index + 1 })))
+
+    lists.push(sql`select app, kind, id, position
+      from jsonb_to_recordset(${ranked}::jsonb) as remote(app text, kind text, id text, position bigint)`)
+  }
+
+  if (semantic) {
+    const size = sql.raw(String(semantic.dimension))
+    const vector = sql`${JSON.stringify(semantic.values)}::vector(${size})`
+
+    // The cutoff applies after the limit. Both follow distance order, so the result is the same, and a query with
+    // no near neighbor does not make the iterative scan read the whole index.
+    lists.push(sql`select app, kind, id, row_number() over (order by distance, app, kind, id) as position
+      from (
+        select e.app, e.kind, e.id, e.embedding::vector(${size}) <=> ${vector} as distance
+        from search.embeddings e
+        join search.documents d using (app, kind, id)
+        where e.dimension = ${size} and e.model = ${semantic.model} and e.digest = d.digest
+          and d.owner = ${owner} and ${scope(semantic.providers)} and d.semantic and not d.deleted
+        order by distance
+        limit ${window}
+      ) semantic
+      where distance <= ${sql.raw(String(semanticCutoff))}`)
+  }
+
+  return sql`select d.app, d.kind, d.id, d.revision::float8 as revision, d.digest,
+      sum(1.0 / (${sql.raw(String(fusionConstant))} + fused.position))::float8 as rank
+    from (${sql.join(lists.map((list) => sql`(${list})`), sql` union all `)}) fused
+    join search.documents d using (app, kind, id)
+    where d.owner = ${owner} and not d.deleted
+    group by d.app, d.kind, d.id, d.revision, d.digest
+    order by rank desc, d.app, d.kind, d.id
+    limit ${window}`
+}
+
+const rank = Effect.fnUntraced(function*(input: Parameters<typeof rankStatement>[0]) {
+  if (!input.lexical.length && !input.remote.length && !input.semantic) return []
+
+  const db = yield* Database
+  const statement = rankStatement(input)
+
+  if (!input.semantic) return (yield* db.execute<typeof candidates.Type[number]>(statement)).rows
+
+  // The transaction only scopes the settings. Owner and app filters drop most neighbors, so the k-NN scan must keep
+  // reading past ef_search candidates.
+  return yield* db.transaction((tx) =>
+    Effect.gen(function*() {
+      yield* tx.execute(
+        sql`select set_config('hnsw.iterative_scan', 'relaxed_order', true), set_config('hnsw.ef_search', '100', true)`
+      )
+
+      return (yield* tx.execute<typeof candidates.Type[number]>(statement)).rows
+    })
+  )
+})
+
+// The external engine replaces the PostgreSQL lexical list of the providers it indexes. `undefined` means no engine
+// is configured or it failed, and PostgreSQL ranks every provider.
+const externalList = Effect.fnUntraced(function*(
+  providers: ReadonlyArray<Provider>,
+  viewer: Viewer,
+  query: string,
+  window: number
+) {
+  const indexed = providers.filter((provider) => !provider.localOnly)
+  if (!indexed.length) return
+
+  const lists = yield* Effect.forEach(
+    indexed,
+    (provider) =>
+      Effect.map(
+        externalCandidates(provider, viewer, query, window),
+        (rows) => rows?.map((row) => ({ ...row, app: provider.app, kind: provider.kind }))
+      ),
+    { concurrency: 4 }
+  ).pipe(
+    Effect.catch((error) =>
+      Effect.logWarning("Search provider unavailable, using PostgreSQL", error).pipe(Effect.as(undefined))
+    )
+  )
+  if (!lists || lists.some((rows) => rows === undefined)) return
+
+  const rows = lists.flatMap((rows) => rows ?? []).sort((a, b) => b.rank - a.rank)
+
+  return { indexed, rows: rows.slice(0, window) }
+})
+
+// Embeds the query once per model and query text. The vector depends on nothing else, so it is cached for every
+// viewer. A result from another model or size lies in another vector space and is rejected. Callers that never embed,
+// such as lexical tools, need not provide an `Embedder`.
+const embedQuery = Effect.fnUntraced(function*(model: ActiveModel, query: string) {
+  const cache = yield* ReadCache
+  const embedder = yield* Effect.serviceOption(Embedder)
+  if (Option.isNone(embedder)) return yield* new EmbeddingError({ reason: "Unavailable" })
+
+  return yield* cache.read(
+    { operation: "search.query-vector", app: "system", audience: "", revision: model.key, args: [query] },
+    queryVector,
+    Effect.gen(function*() {
+      const span = yield* Effect.option(Effect.currentSpan)
+      const result = yield* embedder.value.embed({
+        privacy: model.privacy,
+        inputs: [query],
+        key: "search.query:" + sha256Hex(JSON.stringify([model.key, query])),
+        trace: Option.match(span, { onNone: () => randomUUID(), onSome: (span) => span.traceId })
+      })
+      const [values] = result.vectors
+
+      if (
+        result.provider !== model.provider || result.model !== model.model || result.dimension !== model.dimension ||
+        values?.length !== model.dimension
+      ) return yield* new EmbeddingError({ reason: "Invalid" })
+
+      return values
+    })
+  )
+})
 
 /**
- * Ranks indexed candidates and resolves each against current access and content before returning the page.
+ * Ranks indexed candidates and resolves them against current access and content before returning the page.
+ *
+ * Each pass runs one rank statement for every provider: a lexical list and, with an active search model, a k-NN list
+ * over its vectors, fused by reciprocal rank. The query vector comes from the `Embedder` outside any transaction and
+ * is cached for 10 minutes per model and query. When embedding fails the search stays lexical and the result carries
+ * `semantic: "unavailable"`, as it does without an `Embedder` in context. `options.vector` supplies a vector instead,
+ * with its model key. Candidates are resolved in one `resolveMany` call per provider per pass, and a candidate checked
+ * in an earlier pass is never sent again.
  *
  * @stability unstable
  * @category getters
@@ -135,70 +265,126 @@ export const search = Effect.fn("Search.query")(
     }
     const query = input.trim().toLowerCase()
     const words = [...new Set(query.match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 16)
-    if (!words.length) return { items: [], count: 0 }
+    if (!words.length || !providers.length) return { items: [], count: 0 }
 
     const db = yield* Database
     const cache = yield* ReadCache
-    const [current] = yield* db.select({ key: models.key }).from(models).where(
-      and(eq(models.purpose, "search"), eq(models.state, "active"))
-    )
-    const active = options.vector?.model ?? current?.key
-    const semantic = options.semantic !== false && active !== undefined && (options.vector || dimension(active))
+    const apps = [...new Set(providers.map((provider) => provider.app))].sort()
+
     // Each app's generation versions its cached ranks, so a write in one app keeps every other app's cache.
-    const versions = new Map(
-      (yield* db.select().from(generations).where(inArray(generations.app, providers.map((item) => item.app))))
-        .map((row) => [row.app, row.generation])
-    )
+    const { rows: [current] } = yield* db.execute<{
+      readonly model: ActiveModel | null
+      readonly generations: Readonly<Record<string, number>>
+    }>(sql`select
+      (select json_build_object('key', key, 'dimension', dimension, 'privacy', privacy, 'provider', provider,
+        'model', model) from search.models where purpose = 'search' and state = 'active') as model,
+      (select coalesce(json_object_agg(app, generation), '{}'::json) from search.generations
+        where app in (${sql.join(apps.map((app) => sql`${app}`), sql`, `)})) as generations`)
+
+    const semanticProviders = options.semantic === false ?
+      [] :
+      providers.filter((provider) => options.semanticApps === undefined || options.semanticApps.includes(provider.app))
+    let semantic: Omit<Semantic, "providers"> | undefined
+    let unavailable = false
+
+    if (options.vector) {
+      const { model, values } = options.vector
+      const dimension = values.length
+      if (Schema.is(embeddingDimension)(dimension)) semantic = { model, dimension, values }
+    } else if (current.model && semanticProviders.length) {
+      const model = current.model
+      const values = yield* embedQuery(model, query).pipe(
+        Effect.catchTag(
+          "EmbeddingError",
+          (error) =>
+            Effect.logWarning("Search embedding unavailable, using lexical search", error).pipe(Effect.as(undefined))
+        )
+      )
+
+      if (values) semantic = { model: model.key, dimension: model.dimension, values }
+      else unavailable = true
+    }
+
+    const vectors = semantic && semanticProviders.length ? { ...semantic, providers: semanticProviders } : undefined
+    const lexical = options.vector?.only !== true
+    const revision = JSON.stringify(apps.map((app) => current.generations[app] ?? 0))
+    const byProvider = new Map(providers.map((provider) => [providerKey(provider.app, provider.kind), provider]))
+    const checked = new Map<string, Resolved | undefined>()
     const window = offset + limit + 20
+
     for (let size = window;; size = Math.min(4096, size * 2)) {
-      const selections = yield* Effect.forEach(
-        providers,
-        Effect.fnUntraced(function*(provider) {
-          const model = semantic && (options.semanticApps === undefined || options.semanticApps.includes(provider.app))
-            ? active
-            : undefined
-          const rank = rankCandidates(provider, viewer, query, words, model, size, options.vector)
+      const load = Effect.gen(function*() {
+        const external = lexical ? yield* externalList(providers, viewer, query, size) : undefined
+        const indexed = new Set(external?.indexed)
 
-          const rows = options.vector ? yield* rank : yield* cache.read(
-            {
-              operation: "search",
-              app: provider.app,
-              audience: JSON.stringify([
-                viewer.environment,
-                viewer.audience,
-                viewer.owner,
-                viewer.grantRevision,
-                viewer.connectionId,
-                viewer.targetId
-              ]),
-              revision: versions.get(provider.app) ?? 0,
-              args: [provider.kind, model ?? null, query, size]
-            },
-            candidates,
-            rank
-          )
-          return rows.map((row) => ({ ...row, provider }))
-        }),
-        { concurrency: 4 }
+        return yield* rank({
+          owner: viewer.owner,
+          query,
+          words,
+          window: size,
+          lexical: lexical ? providers.filter((provider) => !indexed.has(provider)) : [],
+          remote: external?.rows ?? [],
+          semantic: vectors
+        })
+      })
+      const ordered = options.vector ? yield* load : yield* cache.read(
+        {
+          operation: "search",
+          app: apps.join(","),
+          audience: JSON.stringify([
+            viewer.environment,
+            viewer.audience,
+            viewer.owner,
+            viewer.grantRevision,
+            viewer.connectionId,
+            viewer.targetId
+          ]),
+          revision,
+          args: [
+            JSON.stringify(providers.map((provider) => [provider.app, provider.kind])),
+            JSON.stringify(vectors?.providers.map((provider) => [provider.app, provider.kind]) ?? []),
+            vectors?.model ?? null,
+            query,
+            size
+          ]
+        },
+        candidates,
+        load
       )
 
-      const ordered = selections.flat().sort((a, b) =>
-        b.rank - a.rank || compare(a.provider.app, b.provider.app) || compare(a.provider.kind, b.provider.kind) ||
-        compare(a.id, b.id)
+      const unchecked = new Map<Provider, Array<string>>()
+      for (const { app, kind, id } of ordered) {
+        const provider = byProvider.get(providerKey(app, kind))
+        if (!provider || checked.has(candidateKey(app, kind, id))) continue
+
+        const ids = unchecked.get(provider)
+        if (ids) ids.push(id)
+        else unchecked.set(provider, [id])
+      }
+
+      yield* Effect.forEach(
+        unchecked,
+        ([provider, ids]) =>
+          Effect.map(provider.resolveMany(viewer, ids), (found) => {
+            for (const id of ids) checked.set(candidateKey(provider.app, provider.kind, id), found.get(id))
+          }),
+        { concurrency: 4, discard: true }
       )
+
       const items = []
       let allowed = 0
       for (const candidate of ordered) {
-        const { provider, id } = candidate
-        const current = yield* provider.resolve(viewer, id)
+        const { app, kind, id } = candidate
+        const provider = byProvider.get(providerKey(app, kind))
+        const current = checked.get(candidateKey(app, kind, id))
         if (
-          !current || current.deleted || current.id !== id || current.owner !== viewer.owner ||
+          !provider || !current || current.deleted || current.id !== id || current.owner !== viewer.owner ||
           current.revision !== candidate.revision || fingerprint(current) !== candidate.digest
         ) continue
         if (allowed++ < offset) continue
         items.push({
-          app: provider.app,
-          kind: provider.kind,
+          app,
+          kind,
           id,
           title: current.title,
           snippet: current.text.slice(0, 220),
@@ -208,8 +394,9 @@ export const search = Effect.fn("Search.query")(
         })
         if (items.length === limit) break
       }
-      if (items.length === limit || size >= 4096 || selections.every((rows) => rows.length < size)) {
-        return { items, count: items.length }
+
+      if (items.length === limit || size >= 4096 || ordered.length < size) {
+        return { items, count: items.length, ...unavailable ? { semantic: "unavailable" as const } : {} }
       }
     }
   }

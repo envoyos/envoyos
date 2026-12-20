@@ -344,7 +344,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         const sources = (yield* providers(["alpha", "beta"]).pipe(Effect.provide(fixtureSources))).filter((source) =>
           source.kind === "item"
         )
-        const records = yield* Effect.forEach(sources, (source) => source.resolve(viewer, id))
+        const records = yield* Effect.forEach(
+          sources,
+          (source) => Effect.map(source.resolveMany(viewer, [id]), (found) => found.get(id))
+        )
         assert.include(records[0], { title: "updated", revision: 2 })
         assert.include(records[1], { title: "two", revision: 1 })
       }).pipe(Effect.provide(Layer.fresh(runtime)))

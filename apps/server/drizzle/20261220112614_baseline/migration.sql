@@ -2240,12 +2240,16 @@ $$;
 CREATE TRIGGER wake_waiters AFTER UPDATE ON integrations.executions
 REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION integrations.execution_changed();
 --> statement-breakpoint
-CREATE FUNCTION workflows.cancel_requested() RETURNS trigger
+-- A run that enters a state a workflows task acts on, or a queued run whose due time moves, changes that task's next
+-- due time. Moves into dispatching, running and the terminal states are handled by the worker that made them.
+CREATE FUNCTION workflows.run_changed() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id
-    WHERE new_rows.status = 'cancelling' AND old_rows.status <> 'cancelling'
+    WHERE (new_rows.status <> old_rows.status
+        AND new_rows.status NOT IN ('dispatching', 'running', 'cancelled', 'completed', 'failed', 'timed_out'))
+      OR (new_rows.due IS DISTINCT FROM old_rows.due AND new_rows.status IN ('queued', 'retrying'))
   ) THEN
     PERFORM pg_notify('envoyos_work', 'workflows');
   END IF;
@@ -2253,8 +2257,8 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
-CREATE TRIGGER wake_cancelling AFTER UPDATE ON workflows.runs
-REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION workflows.cancel_requested();
+CREATE TRIGGER wake_runs AFTER UPDATE ON workflows.runs
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION workflows.run_changed();
 --> statement-breakpoint
 CREATE FUNCTION storage.move_requested() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$

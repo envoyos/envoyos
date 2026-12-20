@@ -1,4 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node"
+import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
@@ -18,7 +19,7 @@ import { expireSteps } from "@envoyos/workflows/Retention"
 import { cancel, get, inspect, retry, submit } from "@envoyos/workflows/Runs"
 import { attempts, reports, runs, steps } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Clock, Effect, Layer } from "effect"
+import { Clock, Effect, Layer, Queue } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
@@ -237,7 +238,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       yield* begin(run.id, 1, "primary", apps)
       yield* finish(run.id, 1, { kind: "approval", checkpoint: { draft: true } }, apps)
       const decision = (yield* Approvals.list(account)).find((item) => item.run === run.id)!
-      yield* Approvals.decide(decision.id, account, decision.digest, "approve")
+      // NOTIFYs arrive in commit order, so every wake the decision sent comes before the marker.
+      const woken = yield* Effect.scoped(Effect.gen(function*() {
+        const client = yield* PgClient.PgClient
+        const hints = yield* client.listen("envoyos_work")
+        yield* Approvals.decide(decision.id, account, decision.digest, "approve")
+        yield* client.notify("envoyos_work", "marker")
+        const payloads: Array<string> = []
+        for (let hint = yield* Queue.take(hints); hint.payload !== "marker"; hint = yield* Queue.take(hints)) {
+          payloads.push(hint.payload)
+        }
+        return payloads
+      }))
+      assert.include(woken, "workflows")
 
       yield* reserve(apps)
       yield* begin(run.id, 2, "primary", apps)

@@ -5,12 +5,13 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { Wakeups } from "@envoyos/database/Wakeups"
 import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { oauthProvider } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
-import { Clock, Context, type Duration, Effect, Option, Random, Redacted, Schema } from "effect"
+import { Clock, Effect, Option, Random, Redacted, Schema } from "effect"
 
 import { context, IntegrationError, type Principal, reject } from "./Authority.ts"
 import { classify, connectionPatch } from "./Failures.ts"
@@ -71,19 +72,6 @@ const recordFailure = Effect.fnUntraced(
 )
 
 /**
- * Wakes callers waiting for another caller's token refresh. `await` returns `true` when a payload equal to `key`
- * arrives on `envoyos_work` before the timeout. The `connection:<id>` payload is sent when a refresh lease ends.
- * Without this service, waiters back off from 50 ms to 1 second until the lease ends.
- *
- * @stability unstable
- * @category services
- * @since 0.0.1
- */
-export class RefreshWakeups extends Context.Service<RefreshWakeups, {
-  readonly await: (key: string, timeout: Duration.Input) => Effect.Effect<boolean>
-}>()("@envoyos/integrations/Access/RefreshWakeups") {}
-
-/**
  * One caller owns refresh for up to 15 seconds. OAuth calls time out after 10 seconds. While another caller refreshes,
  * a token that has not expired is used as it is, and otherwise the caller waits for the refresh to end.
  * A reconnect, disconnect or expired lease invalidates late provider responses. A rate-limited or unavailable token
@@ -96,7 +84,7 @@ export class RefreshWakeups extends Context.Service<RefreshWakeups, {
 export const credential = Effect.fn("Accounts.credential")(
   function*(principal: Principal, id: string, revision?: number, rejected?: Redacted.Redacted<string>) {
     const db = yield* Database
-    const wakeups = yield* Effect.serviceOption(RefreshWakeups)
+    const wakeups = yield* Effect.serviceOption(Wakeups)
 
     const claim = db.transaction((tx) => Effect.gen(function*() {
       const [row] = yield* tx.select().from(connections).where(owned(principal.owner, id)).for("update")
@@ -132,7 +120,8 @@ export const credential = Effect.fn("Accounts.credential")(
 
     while (access._tag === "Waiting") {
       // A refresh that ends before the wait starts sends no wake, so the wait never outlasts the lease.
-      if (Option.isSome(wakeups)) {
+      // The `connection:<id>` NOTIFY is sent when the refresh lease ends. Without LISTEN, back off until the lease ends.
+      if (Option.isSome(wakeups) && (yield* wakeups.value.listening)) {
         yield* wakeups.value.await("connection:" + id, access.wait)
       } else {
         yield* Effect.sleep(Math.min(backoff, access.wait))

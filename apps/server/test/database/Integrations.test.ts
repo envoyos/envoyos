@@ -1,11 +1,11 @@
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
+import { Wakeups } from "@envoyos/database/Wakeups"
 import { outbox } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { owner as passkeyOwner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
-import { RefreshWakeups } from "@envoyos/integrations/Access"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
@@ -516,7 +516,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         let waits = 0
 
         // Waits only for a real NOTIFY. Under the test clock a sleep never ends, so a polling waiter would hang.
-        const wakeups = Layer.succeed(RefreshWakeups, {
+        const wakeups = Layer.succeed(Wakeups, {
+          subscribe: () => Effect.die("unused"),
+          connected: Effect.die("unused"),
+          listening: Effect.succeed(true),
           await: Effect.fnUntraced(
             function*(key) {
               waits++

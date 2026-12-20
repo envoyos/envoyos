@@ -1,6 +1,6 @@
 import { assert, layer } from "@effect/vitest"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
-import { Database } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events } from "@envoyos/identity/Schema"
@@ -9,7 +9,7 @@ import { OwnerId, PrincipalId, ShareId } from "@envoyos/sdk/Identifiers"
 import { sharing, suspendShares } from "@envoyos/sharing/index"
 import { expireShares } from "@envoyos/sharing/Retention"
 import { shares, shareSessions, shareUploads } from "@envoyos/sharing/Schema"
-import { accessShare, redeemShare, type Transact } from "@envoyos/sharing/Shares"
+import { accessShare, createShare, redeemShare, type Transact } from "@envoyos/sharing/Shares"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq, sql } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
@@ -37,16 +37,27 @@ const example = Effect.gen(function*() {
   const resourceId = randomUUID()
   yield* db.insert(alphaItems).values({ id: resourceId, message: "private" })
 
+  const call = (tx: Transaction, actor: Actor | undefined, now: number) => ({
+    tx,
+    actor,
+    now,
+    origin: "https://share.os.localhost",
+    traceId: randomUUID(),
+    apps: ["alpha"]
+  })
+  const resolve = (tx: Transaction) => (_app: string, id: string) =>
+    tx.select().from(alphaItems).where(eq(alphaItems.id, id)).pipe(Effect.map((rows) => rows[0]?.message))
+
+  // Creation and redemption hash passphrases between short transactions, as the request paths do.
+  const transact = (actor: Actor | undefined, now: number): Transact<EffectDrizzleQueryError | SqlError> => (work) =>
+    db.transaction((tx) => work(call(tx, actor, now), resolve(tx)))
+
   const request = (actor: Actor | undefined, op: string, input: unknown, now = 0) =>
-    db.transaction((tx) =>
-      sharing(
-        { tx, actor, now, origin: "https://share.os.localhost", traceId: randomUUID(), apps: ["alpha"] },
-        "share-" + op,
-        input,
-        (_app, id) =>
-          tx.select().from(alphaItems).where(eq(alphaItems.id, id)).pipe(Effect.map((rows) => rows[0]?.message))
-      )
-    )
+    op === "create" ?
+      createShare(transact(actor, now), input) :
+      op === "redeem" ?
+      redeemShare(transact(actor, now), input) :
+      db.transaction((tx) => sharing(call(tx, actor, now), "share-" + op, input, resolve(tx)))
 
   const create = (options: object) =>
     request(owner, "create", { app: "alpha", resourceId, actions: ["preview"], expiresAt: 100_000, ...options }).pipe(

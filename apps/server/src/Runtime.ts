@@ -21,7 +21,6 @@ import * as Notifications from "@envoyos/notifications/Dispatcher"
 import { collect as collectRecovery } from "@envoyos/recovery/Health"
 import { admit } from "@envoyos/recovery/restore/Isolation"
 import { pendingBatch } from "@envoyos/search/External"
-import { expireShares } from "@envoyos/sharing/Retention"
 import { moveBatch } from "@envoyos/storage/maintenance/Placement"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
@@ -123,7 +122,6 @@ export const runtime = <TickError, ExecuteError>(
         yield* poll("Storage.move", moveBatch, 5000)
       }
       yield* poll("Retention.run", retention, 3600000)
-      yield* poll("Sharing.expire", expireShares, 3600000)
       yield* poll("Workloads.expire", expireAttempts, settings.maintenancePollMs)
       if (delivery) yield* poll("Search.publish", delivery, settings.deliveryPollMs)
       yield* poll("Memory.expire", purge, settings.maintenancePollMs)

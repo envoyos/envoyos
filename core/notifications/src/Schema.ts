@@ -227,7 +227,7 @@ export const receipts = notifications.table("receipts", {
   outcome: text({ enum: batchOutcomes }).notNull(),
   status: integer(),
   total: integer().notNull()
-}, (t) => [oneOf("receipts_outcome", t.outcome, batchOutcomes)])
+}, (t) => [index("receipts_finished").on(t.finished), oneOf("receipts_outcome", t.outcome, batchOutcomes)])
 
 /**
  * The email link cannot be used as a guest invitation until the second challenge is verified.

@@ -337,7 +337,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         yield* recipient("access", read).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* open(pinned.token).pipe(expectFailure({ _tag: "Missing" }))
         yield* db.update(shares).set({ expiresAt: now }).where(eq(shares.id, pinned.id))
-        yield* expireShares
+        yield* expireShares(now, 500)
         const [expired] = yield* db.select().from(shares).where(eq(shares.id, pinned.id))
         assert.isNull(expired.snapshot)
         assert.isEmpty(yield* db.select().from(shareUploads).where(eq(shareUploads.shareId, live.id)))

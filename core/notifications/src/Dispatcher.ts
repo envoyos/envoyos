@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto"
 
 import { expireInvites } from "./Invitations.ts"
 import { due, resolve } from "./Preferences.ts"
-import { channels, deliveries, interactions, occurrences, receipts, telegramLinks, updates } from "./Schema.ts"
+import { channels, deliveries, interactions, occurrences, receipts, telegramLinks } from "./Schema.ts"
 import { interactionHash } from "./TelegramCommands.ts"
 import { activeChannel } from "./TelegramLinks.ts"
 import { deliver, type Result } from "./Transport.ts"
@@ -297,8 +297,6 @@ export const dispatch = Effect.fn("Notifications.tick")(function*(concurrency: n
 
   yield* db.transaction((tx) => Effect.gen(function*() {
     yield* expireInvites(tx, now)
-    yield* tx.delete(interactions).where(lte(interactions.expires, now))
-    yield* tx.delete(updates).where(lte(updates.at, now - 172800000))
 
     const lost = yield* tx.update(deliveries).set({
       state: "unknown",

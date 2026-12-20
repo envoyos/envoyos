@@ -811,6 +811,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.deepStrictEqual(lexical.items, [])
         assert.strictEqual(hybrid.items[0]?.title, "Car service")
         assert.isUndefined(hybrid.semantic)
+
+        // A vector embedded from earlier content no longer ranks its document.
+        records[0] = { ...file("car", "Shed repairs"), revision: 2 }
+        yield* upsert(source, records[0])
+
+        assert.deepStrictEqual((yield* search([source], viewer, "vehicle")).items, [])
       }).pipe(Effect.scoped, Effect.provide([runtime, local, fixtureEmbedder]))
     }))
 })

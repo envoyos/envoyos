@@ -112,7 +112,8 @@ const rankStatement = (input: {
       + ts_rank_cd(${terms}, ${tsquery}, 32)
       + similarity(d.title, ${query}))`
 
-    lists.push(sql`select app, kind, id, row_number() over (order by score desc, app, kind, id) as position
+    lists.push(sql`select app, kind, id, null::text as digest,
+        row_number() over (order by score desc, app, kind, id) as position
       from (
         select d.app, d.kind, d.id, ${score} as score
         from search.documents d
@@ -126,7 +127,7 @@ const rankStatement = (input: {
   if (remote.length) {
     const ranked = JSON.stringify(remote.map(({ app, kind, id }, index) => ({ app, kind, id, position: index + 1 })))
 
-    lists.push(sql`select app, kind, id, position
+    lists.push(sql`select app, kind, id, null::text as digest, position
       from jsonb_to_recordset(${ranked}::jsonb) as remote(app text, kind text, id text, position bigint)`)
   }
 
@@ -135,13 +136,14 @@ const rankStatement = (input: {
     const vector = sql`${JSON.stringify(semantic.values)}::vector(${size})`
 
     // The cutoff applies after the limit. Both follow distance order, so the result is the same, and a query with
-    // no near neighbor does not make the iterative scan read the whole index.
-    lists.push(sql`select app, kind, id, row_number() over (order by distance, app, kind, id) as position
+    // no near neighbor does not make the iterative scan read the whole index. The digest check waits for the outer
+    // join: as a join key here it makes the planner expect one row and trade the index for a sequential scan.
+    lists.push(sql`select app, kind, id, digest, row_number() over (order by distance, app, kind, id) as position
       from (
-        select e.app, e.kind, e.id, e.embedding::vector(${size}) <=> ${vector} as distance
+        select e.app, e.kind, e.id, e.digest, e.embedding::vector(${size}) <=> ${vector} as distance
         from search.embeddings e
         join search.documents d using (app, kind, id)
-        where e.dimension = ${size} and e.model = ${semantic.model} and e.digest = d.digest
+        where e.dimension = ${size} and e.model = ${semantic.model}
           and d.owner = ${owner} and ${scope(semantic.providers)} and d.semantic and not d.deleted
         order by distance
         limit ${window}
@@ -153,7 +155,7 @@ const rankStatement = (input: {
       sum(1.0 / (${sql.raw(String(fusionConstant))} + fused.position))::float8 as rank
     from (${sql.join(lists.map((list) => sql`(${list})`), sql` union all `)}) fused
     join search.documents d using (app, kind, id)
-    where d.owner = ${owner} and not d.deleted
+    where d.owner = ${owner} and not d.deleted and (fused.digest is null or fused.digest = d.digest)
     group by d.app, d.kind, d.id, d.revision, d.digest
     order by rank desc, d.app, d.kind, d.id
     limit ${window}`

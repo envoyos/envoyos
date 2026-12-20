@@ -43,13 +43,14 @@ import { directory, operations, ownerSearch, systemWorkspace, workspace } from "
 import * as Security from "../platform/http/Security.ts"
 
 /**
- * Builds the OpenAPI contract and live route layers from the same registry.
+ * Builds the HTTP API contract and the route module behind each group from one registry, so the served routes, the
+ * OpenAPI reference and the contract test read the same declaration.
  *
  * @stability unstable
- * @category layers
+ * @category constructors
  * @since 0.0.1
  */
-export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof workerDispatch>) => {
+export const apiContract = (config: ServerConfig) => {
   const { apps, revision } = config
   const ids = apps.map((a) => a.id)
   const fixtures = apps.filter((app) => config.fixtures && (app.id === "alpha" || app.id === "beta"))
@@ -107,6 +108,20 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
         "Use the application prefix on the central API host. Local fixture items persist in the development database."
     })
   )
+
+  return { api, fixtures, modules }
+}
+
+/**
+ * Builds the OpenAPI contract and live route layers from the same registry.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof workerDispatch>) => {
+  const { api, fixtures, modules } = apiContract(config)
+  const ids = config.apps.map((a) => a.id)
 
   // The reference lists every route, including operator and recovery routes, so only developers get it.
   const reference = config.branding.developerTools || config.fixtures

@@ -43,7 +43,9 @@ Keep the same key ring when changing sources. Verify that an existing [connected
 
 ## Embeddings and search
 
-`EMBEDDINGS_PROVIDER=gateway` uses the application's assigned embedding profile by default. Select `ollama` to restrict the provider. Use `fixtures` only for tests with `FIXTURES` and `AI_FIXTURE_ORIGIN`.
+Semantic search embeds through the AI gateway with the profile assigned to Search embeddings (`system/search-embedding`). A fresh install has no search model and searches lexically. See [embedding models](workspace.md#embedding-models).
+
+`EMBEDDINGS_PROVIDER=gateway` uses the assigned embedding profile by default. Select `ollama` to allow only Ollama profiles. Use `fixtures` only for tests with `FIXTURES` and `AI_FIXTURE_ORIGIN`. `SEARCH_EMBED_BATCH` sets the documents in one embedding call: 32 by default, 1 to 128.
 
 `SEARCH_PROVIDER=postgres` keeps search in PostgreSQL. Selecting `meilisearch` or `typesense` copies titles and document bodies to the external service. Set `SEARCH_URL`, `SEARCH_INDEX` and `SEARCH_KEY`. Use a private index and make `scope` filterable.
 

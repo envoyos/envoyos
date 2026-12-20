@@ -9,9 +9,16 @@ The gateway lets each application ask for a capability by name. Operators can sw
 3. In Model access, select Studio and assign each profile to its role.
 4. In Budgets, give Studio a monthly limit of $10. Add a $1 daily limit if you also want to cap bursts. Both roles draw from the same application limits.
 
+## Turn on semantic search
+
+1. In Models, create an embedding profile and choose its vector size: 384, 768, 1024 or 1536. Test model reports the size the model returned.
+2. In AI access, select System and assign the profile to Search embeddings (`system/search-embedding`).
+3. In Budgets, optionally limit the Search embeddings role.
+4. In Data > Search, choose the privacy class and use the assigned model. Switch to it once every document is embedded.
+
 ## Where to make changes
 
-Applications request a role. The gateway resolves its model profile and provider connection. [Gateway.ts](src/Gateway.ts) handles generation and streaming. [Budgets.ts](src/Budgets.ts) enforces overlapping limits and tracks charges that need review.
+Applications request a role. The gateway resolves its model profile and provider connection. [Gateway.ts](src/Gateway.ts) handles generation, streaming and batched embeddings. [Budgets.ts](src/Budgets.ts) enforces overlapping limits and tracks charges that need review.
 
 Configure connections, profiles, role assignments, and spending limits in Console. Keep provider credentials out of app settings. [Reports.ts](src/Reports.ts) supplies usage and cost summaries.
 

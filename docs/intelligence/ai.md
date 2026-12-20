@@ -13,6 +13,18 @@ For API changes, use a recently verified owner session and CSRF proof. Each requ
 
 A role identifies a workload within one application. Grant each role separately. Roles in the same app share its budget.
 
+## Turn on semantic search
+
+Search uses the System role **Search embeddings** (`system/search-embedding`). It accepts only enabled embedding profiles with a vector size and the `internal` privacy class.
+
+1. In **Profiles**, select the embedding capability and choose the **Vector size** the model returns: 384, 768, 1024 or 1536. **Test model** embeds one short text and reports the size it got back. A different size fails with a message to change it.
+2. In **Model access**, select System and assign the profile to Search embeddings. A hosted provider also needs external processing allowed.
+3. In **Budgets**, you can limit the Search embeddings role like any other role. A limit that stops embedding leaves documents queued until it resets.
+4. In **Data → Search**, choose the privacy class and select **Use the assigned model**. The class defaults to confidential, and Console warns that the text of every searchable document goes to the model's provider. Choose private to keep content on Ollama. Adding a model needs a recent sign-in.
+5. Follow the coverage while the model builds. Documents that fail 5 times are listed with their reason. When nothing is left in the queue, select **Switch to new model**.
+
+Search keeps the previous model until you switch. The previous model's vectors are deleted 24 hours after the switch. Changing the role's profile or vector size never changes stored vectors: use the new model and switch again. If the query cannot be embedded, search answers lexically and its result carries `semantic: "unavailable"`. See [embedding models](../platform/workspace.md#embedding-models) for the API.
+
 Installed apps request `intelligence.use` and declare their roles in the manifest. Each role states the operations, streaming and tool access the app needs. Until the owner approves the capability and assigns the role, keep the rest of the app available.
 
 Installed AI accepts only the owner. Guests and testers cannot use a model, including external providers. Every request draws against the signed-in owner’s ceilings and each matching app policy. Discovery reports paused profiles and exhausted windows before submission. The gateway rechecks the grant and reserves the full quote at dispatch.
@@ -130,7 +142,7 @@ Use the application's session and CSRF proof. Send a unique key for each logical
 The stream returns server-sent events. Text can be partial. Trust a structured result only after `completed`. Tool proposals are checked against the submitted schemas and never executed by this layer. Closing the stream cancels the HTTP request. The gateway can fall back before dispatch or after an explicit provider rate rejection. A dropped stream or uncertain outcome never triggers a second generation.
 
 - Use `structured` or `rerank` with a `schema` containing an Effect-supported JSON Schema draft 2020-12 definition. Reranking uses a structured prompt with candidate IDs. Avoid regular expression constraints and external references.
-- Use `POST /<app>/ai/embed` with `key`, `profile` and one `prompt` of at most 32,768 characters for one vector. The result lists `vectors` and their `dimension`. An embedding profile must declare `dimension`: 384, 768, 1024 or 1536. OpenAI, OpenRouter and compatible endpoints receive it as `dimensions`. Other providers must return that length. A reply with another count or length fails as `Malformed`. A generation request in `embedding` mode only tests the model and returns no vector.
+- Use `POST /<app>/ai/embed` with `key`, `profile` and one `prompt` of at most 32,768 characters for one vector. The result lists `vectors` and their `dimension`. An embedding profile must declare `dimension`: 384, 768, 1024 or 1536. OpenAI, OpenRouter and compatible endpoints receive it as `dimensions`. Other providers must return that length. A reply with another count or length fails as `Malformed`. A generation request in `embedding` mode only tests the model and returns no vector. An evaluation case in `embedding` mode embeds its prompt and reports the returned `dimension`.
 - Use `vision` with a `media` object containing `mime` and `base64` for PNG, JPEG or WebP. Use `transcription` for WAV or MP3. Keep the request within the server's body limit.
 - Use `image` with an OpenAI model returning base64 image data. The gateway does not follow provider image URLs. Image, transcription and embedding requests use the non-streaming API.
 

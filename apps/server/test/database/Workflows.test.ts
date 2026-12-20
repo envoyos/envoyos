@@ -16,7 +16,7 @@ import { begin, finish, recover } from "@envoyos/workflows/Attempts"
 import { reserve, sweep } from "@envoyos/workflows/Queue"
 import { expireSteps } from "@envoyos/workflows/Retention"
 import { cancel, get, inspect, retry, submit } from "@envoyos/workflows/Runs"
-import { reports, runs, steps } from "@envoyos/workflows/Schema"
+import { attempts, reports, runs, steps } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
@@ -123,6 +123,80 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       assert.deepStrictEqual(result.progress.map((p) => p.sequence), result.progress.map((_, i) => i))
     }).pipe(Effect.provide(runtime))
   }))
+  it.effect("recovers other attempts when one cannot finish and sets the failing run aside", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* enrollment
+        const now = yield* Clock.currentTimeMillis
+        const running = {
+          digest: "d",
+          input: {},
+          status: "running" as const,
+          created: now,
+          updated: now,
+          due: now,
+          deadline: now + 3600000
+        }
+        // An owner run reads core.owner to finish. A system run does not, so only the first fails below.
+        const [owned, system] = yield* db.insert(runs).values([
+          { ...running, app: "alpha", job: "demo.echo", principal: account, key: randomUUID() },
+          { ...running, app: "system", job: "search.repair", principal: "system", key: randomUUID() }
+        ]).returning()
+        yield* db.insert(attempts).values([owned, system].map((run) => ({
+          run: run.id,
+          generation: 1,
+          machine: "lost",
+          started: now,
+          lease: now - 1
+        })))
+
+        // The scheduler keeps one pass and its failure counts across runs.
+        const pass = recover(apps)
+
+        yield* withoutTable("core.owner", Effect.all([pass, pass], { discard: true }))
+        assert.strictEqual((yield* get(system.id)).status, "retrying")
+        assert.strictEqual((yield* get(owned.id)).status, "running")
+
+        yield* withoutTable("core.owner", pass)
+        const result = yield* inspect(owned.id)
+        assert.strictEqual(result.run.status, "reconciling")
+        assert.deepStrictEqual(result.attempts.map((attempt) => attempt.outcome), ["reconciling"])
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("ignores an unfinished attempt of an earlier generation", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      const db = yield* enrollment
+      const now = yield* Clock.currentTimeMillis
+      const [run] = yield* db.insert(runs).values({
+        app: "alpha",
+        job: "demo.echo",
+        principal: account,
+        key: randomUUID(),
+        digest: "d",
+        input: {},
+        status: "running",
+        generation: 2,
+        created: now,
+        updated: now,
+        due: now,
+        deadline: now + 3600000
+      }).returning()
+      yield* db.insert(attempts).values([
+        { run: run.id, generation: 1, machine: "stale", started: now, lease: now - 1 },
+        { run: run.id, generation: 2, machine: "current", started: now, lease: now + 60000 }
+      ])
+
+      // A stale lease would make the pass due again at once, forever.
+      const outcome = yield* recover(apps)
+      assert.strictEqual(outcome._tag, "Idle")
+      assert.isTrue(outcome._tag === "Idle" && (outcome.next === undefined || outcome.next > now))
+      assert.strictEqual((yield* get(run.id)).status, "running")
+    }).pipe(Effect.provide(runtime))
+  }))
+
   it.effect("expires approval, compensates the draft and links a single manual retry", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {

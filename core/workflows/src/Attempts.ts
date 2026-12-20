@@ -4,8 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
+import * as Strikes from "@envoyos/database/Strikes"
 import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull, lte, min, ne } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Result } from "effect"
@@ -14,7 +16,7 @@ import { released, request } from "./Approvals.ts"
 import { authorize } from "./Authority.ts"
 import { definition, JobError } from "./Jobs.ts"
 import { attempts, reports, type Run, runs } from "./Schema.ts"
-import { locked, transition } from "./Transitions.ts"
+import { locked, quarantine, transition } from "./Transitions.ts"
 
 /**
  * A step result that determines whether to wait, retry, reconcile or finish.
@@ -185,38 +187,53 @@ export const finish = Effect.fn("Attempts.finish")(
   }
 )
 
+// A local attempt is current while its generation matches the run and the run still holds it.
+const held: Array<Run["status"]> = ["running", "cancelling"]
+
+const current = and(
+  eq(attempts.run, runs.id),
+  eq(attempts.generation, runs.generation),
+  isNull(runs.installationRevision),
+  isNull(attempts.finished),
+  inLiterals(runs.status, held)
+)
+
+const recoverBatch = Effect.fnUntraced(function*(strikes: Strikes.Strikes, apps: ReadonlyArray<string>) {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+
+  // Machine checksums expire through their own pass.
+  const expired = yield* db.select({ id: runs.id, generation: attempts.generation }).from(attempts)
+    .innerJoin(runs, current)
+    .where(and(lte(attempts.lease, now), ne(runs.job, "image.checksum")))
+    .limit(100)
+  const generations = new Map(expired.map((row) => [row.id, row.generation]))
+
+  yield* Strikes.each(
+    strikes,
+    "Workflows.recover failed",
+    expired.map(({ id }) => id),
+    (id) =>
+      finish(id, generations.get(id) ?? 0, { kind: "failure", reason: "LeaseExpired", temporary: true }, apps, true),
+    quarantine
+  )
+  if (expired.length === 100) return Scheduler.Outcome.Worked()
+
+  const [open] = yield* db.select({ lease: min(attempts.lease) }).from(attempts).innerJoin(runs, current)
+    .where(ne(runs.job, "image.checksum"))
+
+  return Scheduler.idleUntil(open.lease)
+})
+
 /**
- * Closes abandoned local attempts and applies the retry budget.
+ * Closes abandoned local attempts and applies the retry budget. Only the attempt of the run's current generation
+ * counts. Each attempt closes in its own transaction, and a run that fails 3 passes in a row moves to `reconciling`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const recover = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
-  const db = yield* Database
-  const now = yield* Clock.currentTimeMillis
-  const expired = yield* db.select({ id: runs.id, generation: attempts.generation, job: runs.job }).from(attempts)
-    .innerJoin(runs, eq(attempts.run, runs.id)).where(
-      and(isNull(runs.installationRevision), isNull(attempts.finished), lte(attempts.lease, now))
-    ).limit(
-      100
-    )
-  for (const row of expired) {
-    if (row.job !== "image.checksum") {
-      yield* finish(row.id, row.generation, { kind: "failure", reason: "LeaseExpired", temporary: true }, apps, true)
-    }
-  }
-  if (expired.length === 100) return Scheduler.Outcome.Worked()
-
-  // Machine checksums expire through their own pass, so their leases never make this one due.
-  const [open] = yield* db.select({ lease: min(attempts.lease) }).from(attempts).innerJoin(
-    runs,
-    eq(attempts.run, runs.id)
-  )
-    .where(and(isNull(runs.installationRevision), isNull(attempts.finished), ne(runs.job, "image.checksum")))
-
-  return Scheduler.idleUntil(open.lease)
-})
+export const recover = (apps: ReadonlyArray<string>) => recoverBatch(Strikes.make(3), apps)
 
 /**
  * Bounds a step by its deadline and records its outcome.

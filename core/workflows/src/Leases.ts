@@ -6,15 +6,17 @@
 import { requireCredential } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
+import * as Strikes from "@envoyos/database/Strikes"
 import { executions, rules } from "@envoyos/events/Schema"
 import type { Call } from "@envoyos/identity/Contract"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, type OwnerId, type RunId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease } from "@envoyos/sdk/Jobs"
-import { and, eq, gt, inArray, isNotNull, isNull, lte, min, ne, notInArray, or, sql } from "drizzle-orm"
+import { and, eq, gt, inArray, isNotNull, isNull, lte, min, ne, or, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Schema } from "effect"
 
 import { released } from "./Approvals.ts"
@@ -24,8 +26,8 @@ import { conflict, JobError } from "./Jobs.ts"
 import { pauseStep, unfinished } from "./Journal.ts"
 import { leaseMs } from "./machines/Access.ts"
 import { schedules } from "./scheduling/Schema.ts"
-import { attempts, type Run, runs, steps, terminal } from "./Schema.ts"
-import { locked, transition } from "./Transitions.ts"
+import { attempts, nonTerminal, type Run, runs, steps } from "./Schema.ts"
+import { locked, quarantine, transition } from "./Transitions.ts"
 import { openAt, policy } from "./WorkerPolicies.ts"
 
 const finish = Effect.fnUntraced(
@@ -356,44 +358,45 @@ export const exchange = <E>(...args: Parameters<typeof dispatch<E>>) => {
   )
 }
 
-/**
- * Recover expired leases, close revoked generations and release abandoned capacity.
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const recoverInstalled = Effect.fn("Workers.recover")(function*() {
-  const now = yield* Clock.currentTimeMillis
+// Reconciling runs wait for the owner, so recovery leaves them alone.
+const recoverable = nonTerminal.filter((status) => status !== "reconciling")
+
+const revokedOrExpired = (now: number) =>
+  and(
+    isNotNull(runs.installationRevision),
+    inLiterals(runs.status, recoverable),
+    or(
+      isNull(installations.id),
+      ne(runs.installationRevision, installations.revision),
+      ne(runs.restoreGeneration, installations.restoreGeneration),
+      lte(attempts.lease, now),
+      lte(runs.deadline, now),
+      eq(runs.status, "cancelling")
+    )
+  )
+
+const recoverRun = Effect.fnUntraced(function*(id: RunId, now: number) {
   const db = yield* Database
 
-  const full = yield* db.transaction((tx) => Effect.gen(function*() {
-    const rows = yield* tx.select({
-      row: runs,
-      revision: installations.revision,
-      restoreGeneration: installations.restoreGeneration,
-      release: installations.release
-    })
-      .from(runs).leftJoin(installations, eq(runs.app, sql<string>`${installations.id}::text`))
-      .leftJoin(attempts, and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation)))
-      .where(
-        and(
-          isNotNull(runs.installationRevision),
-          notInArray(runs.status, [...terminal, "reconciling"]),
-          or(
-            isNull(installations.id),
-            ne(runs.installationRevision, installations.revision),
-            ne(runs.restoreGeneration, installations.restoreGeneration),
-            lte(attempts.lease, now),
-            lte(runs.deadline, now),
-            eq(runs.status, "cancelling")
-          )
-        )
-      )
-      .limit(100).for("update", { of: runs, skipLocked: true })
+  yield* db.transaction((tx) =>
+    Effect.gen(function*() {
+      // Relock and recheck: a worker or another pass may have settled the run since the candidates were read.
+      const [found] = yield* tx.select({
+        row: runs,
+        revision: installations.revision,
+        restoreGeneration: installations.restoreGeneration,
+        release: installations.release
+      })
+        .from(runs).leftJoin(installations, eq(runs.app, sql<string>`${installations.id}::text`))
+        .leftJoin(attempts, and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation)))
+        .where(and(eq(runs.id, id), revokedOrExpired(now)))
+        .for("update", { of: runs, skipLocked: true })
+      if (!found) return
 
-    for (const { row, revision, restoreGeneration, release } of rows) {
+      const { row, revision, restoreGeneration, release } = found
       const job = release?.manifest.jobs?.find((item) => item.name === row.job && item.version === row.version)
       const revoked = revision !== row.installationRevision || restoreGeneration !== row.restoreGeneration
+
       yield* finish(
         tx,
         row,
@@ -401,11 +404,28 @@ export const recoverInstalled = Effect.fn("Workers.recover")(function*() {
         revoked ? "AuthorizationChanged" : row.status === "cancelling" ? "Cancelled" : "LeaseExpired",
         revoked ? 0 : job?.attempts ?? 0
       )
-    }
+    })
+  )
+})
 
-    return rows.length === 100
-  }))
-  if (full) return Scheduler.Outcome.Worked()
+const recoverBatch = Effect.fn("Workers.recover")(function*(strikes: Strikes.Strikes) {
+  const now = yield* Clock.currentTimeMillis
+  const db = yield* Database
+
+  const candidates = yield* db.select({ id: runs.id }).from(runs)
+    .leftJoin(installations, eq(runs.app, sql<string>`${installations.id}::text`))
+    .leftJoin(attempts, and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation)))
+    .where(revokedOrExpired(now))
+    .limit(100)
+
+  yield* Strikes.each(
+    strikes,
+    "Workflows.recoverInstalled failed",
+    candidates.map(({ id }) => id),
+    (id) => recoverRun(id, now),
+    quarantine
+  )
+  if (candidates.length === 100) return Scheduler.Outcome.Worked()
 
   // Installation changes and cancellations wake the scheduler. Only leases and deadlines need a due time.
   const [open] = yield* db.select({ lease: min(attempts.lease), deadline: min(runs.deadline) }).from(runs)
@@ -413,10 +433,17 @@ export const recoverInstalled = Effect.fn("Workers.recover")(function*() {
       attempts,
       and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation), isNull(attempts.finished))
     )
-    .where(and(
-      isNotNull(runs.installationRevision),
-      sql`${runs.status} in ('queued', 'dispatching', 'waiting_capacity', 'waiting_signal', 'waiting_approval', 'running', 'retrying', 'cancelling')`
-    ))
+    .where(and(isNotNull(runs.installationRevision), inLiterals(runs.status, recoverable)))
 
   return Scheduler.idleUntil(open.lease, open.deadline)
 })
+
+/**
+ * Recovers expired leases, closes revoked generations and releases abandoned capacity of installed-app runs. Each run
+ * recovers in its own transaction. A run that fails 3 passes in a row moves to `reconciling`.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const recoverInstalled = () => recoverBatch(Strikes.make(3))

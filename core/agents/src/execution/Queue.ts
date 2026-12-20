@@ -4,16 +4,19 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
+import * as Strikes from "@envoyos/database/Strikes"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import { executions } from "@envoyos/integrations/Schema"
-import { and, eq, gt, inArray, isNull, lte, min, notInArray, or, sql } from "drizzle-orm"
+import type { AgentRunId } from "@envoyos/sdk/Identifiers"
+import { and, eq, gt, inArray, isNull, lte, min, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { type Run, runs, type stepKinds, steps } from "../Schema.ts"
-import { type Checkpoint, encode, policy, progress, read } from "../State.ts"
+import { active, type Checkpoint, encode, policy, progress, read } from "../State.ts"
 
 /**
  * How long one claim owns a step, in milliseconds. A worker renews it while the step runs.
@@ -69,10 +72,10 @@ export const claim = Effect.fnUntraced(function*(batchSize: number) {
         lte(runs.due, now),
         gt(runs.deadline, now),
         or(
-          inArray(runs.status, ["queued", "running"]),
+          inLiterals(runs.status, ["queued", "running"]),
           and(
-            eq(runs.status, "waiting_approval"),
-            notInArray(executions.state, ["pending", "running", "unknown"])
+            inLiterals(runs.status, ["waiting_approval"]),
+            sql`${executions.state} not in ('pending', 'running', 'unknown')`
           )
         )
       )).orderBy(runs.due, runs.id).limit(batchSize).for("update", { of: runs, skipLocked: true })
@@ -240,53 +243,81 @@ const collect = Effect.fnUntraced(function*(tx: Transaction, principal: Principa
   yield* progress(tx, queued)
 })
 
-/**
- * Aggregate completed children in declaration order. Failed delegations stop the whole tree.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const join = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
+// Stops a parent and every unfinished child, so a broken delegation cannot hold the tree until its deadline.
+const stop = Effect.fnUntraced(function*(tx: Transaction, id: AgentRunId, reason: string) {
+  const now = yield* Clock.currentTimeMillis
+  const stopped = yield* tx.update(runs).set({ status: "failed", reason, updated: now }).where(and(
+    or(eq(runs.id, id), eq(runs.parent, id)),
+    inLiterals(runs.status, active)
+  )).returning()
+
+  yield* Effect.forEach(stopped, (item) => progress(tx, item))
+})
+
+const joinable = (environment: Run["environment"], now: number) =>
+  and(
+    eq(runs.environment, environment),
+    inLiterals(runs.status, ["waiting_children"]),
+    isNull(runs.parent),
+    lte(runs.due, now),
+    gt(runs.deadline, now)
+  )
+
+const joinParent = Effect.fnUntraced(
+  function*(apps: ReadonlyArray<string>, environment: Run["environment"], now: number, id: AgentRunId) {
+    const db = yield* Database
+
+    yield* db.transaction((tx) =>
+      Effect.gen(function*() {
+        // Relock and recheck: another pass or a cancellation may have moved the parent since the candidates were read.
+        const [row] = yield* tx.select().from(runs).where(and(eq(runs.id, id), joinable(environment, now)))
+          .for("update", { skipLocked: true })
+        if (!row) return
+
+        const principal = { apps, owner: row.owner, fresh: false, trace: row.id }
+
+        yield* collect(tx, principal, row).pipe(
+          Effect.catchTag("IntegrationError", () => stop(tx, row.id, "Delegation"))
+        )
+      })
+    )
+  }
+)
+
+const joinBatch = Effect.fnUntraced(function*(strikes: Strikes.Strikes, apps: ReadonlyArray<string>) {
   const db = yield* Database
   const environment = yield* deployment
   const now = yield* Clock.currentTimeMillis
 
-  const full = yield* db.transaction((tx) => Effect.gen(function*() {
-    const parents = yield* tx.select().from(runs).where(and(
-      eq(runs.environment, environment),
-      eq(runs.status, "waiting_children"),
-      isNull(runs.parent),
-      lte(runs.due, now),
-      gt(runs.deadline, now)
-    )).orderBy(runs.due).limit(8).for("update", { skipLocked: true })
+  const parents = yield* db.select({ id: runs.id }).from(runs).where(joinable(environment, now))
+    .orderBy(runs.due).limit(8)
 
-    for (const row of parents) {
-      const principal = { apps, owner: row.owner, fresh: false, trace: row.id }
-
-      yield* collect(tx, principal, row).pipe(Effect.catchTag("IntegrationError", () => Effect.gen(function*() {
-        const stopped = yield* tx.update(runs).set({ status: "failed", reason: "Delegation", updated: now })
-          .where(
-            and(
-              or(eq(runs.id, row.id), eq(runs.parent, row.id)),
-              inArray(runs.status, ["waiting_children", "running", "queued", "waiting_approval"])
-            )
-          ).returning()
-
-        yield* Effect.forEach(stopped, (item) => progress(tx, item))
-      })))
-    }
-
-    return parents.length === 8
-  }))
-  if (full) return Scheduler.Outcome.Worked()
+  yield* Strikes.each(
+    strikes,
+    "Agents.join failed",
+    parents.map(({ id }) => id),
+    (id) => joinParent(apps, environment, now, id),
+    (id) => db.transaction((tx) => stop(tx, id, "JoinFailed"))
+  )
+  if (parents.length === 8) return Scheduler.Outcome.Worked()
 
   const [waiting] = yield* db.select({ due: min(runs.due) }).from(runs).where(and(
     eq(runs.environment, environment),
-    sql`${runs.status} = 'waiting_children'`,
+    inLiterals(runs.status, ["waiting_children"]),
     isNull(runs.parent),
     gt(runs.deadline, now)
   ))
 
   return Scheduler.idleUntil(waiting.due)
 })
+
+/**
+ * Aggregates completed children in declaration order. Failed delegations stop the whole tree. Each parent joins in its
+ * own transaction, so one parent that fails cannot stop the others, and a parent that fails 3 passes in a row stops
+ * its tree with reason `JoinFailed`.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const join = (apps: ReadonlyArray<string>) => joinBatch(Strikes.make(3), apps)

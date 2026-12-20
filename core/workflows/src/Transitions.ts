@@ -4,13 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Transaction } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import type { RunId } from "@envoyos/sdk/Identifiers"
-import { and, eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { conflict, JobError } from "./Jobs.ts"
-import { history, reports, type Run, runs, terminal } from "./Schema.ts"
+import { attempts, history, reports, type Run, runs, terminal } from "./Schema.ts"
 
 /**
  * Locks a run for a state change or reports that its ID is missing.
@@ -68,3 +68,30 @@ export const transition = Effect.fnUntraced(
     return row
   }
 )
+
+/**
+ * Sets aside a run that a scheduler pass failed to recover several times in a row. The run moves to `reconciling` and
+ * its open attempt closes, so no tick query selects it again. The owner sees it in the runs list and decides. A run
+ * that has ended or is already reconciling stays as it is.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const quarantine = Effect.fnUntraced(function*(id: RunId) {
+  const db = yield* Database
+
+  yield* db.transaction((tx) =>
+    Effect.gen(function*() {
+      const row = yield* locked(tx, id)
+      if (terminal.includes(row.status) || row.status === "reconciling") return
+
+      const now = yield* Clock.currentTimeMillis
+
+      yield* tx.update(attempts).set({ finished: now, lease: null, outcome: "reconciling" }).where(
+        and(eq(attempts.run, id), eq(attempts.generation, row.generation), isNull(attempts.finished))
+      )
+      yield* transition(tx, row, "scheduler", "recovery failed", { status: "reconciling" })
+    })
+  )
+})

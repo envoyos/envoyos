@@ -4,6 +4,7 @@
  * @stability experimental
  * @since 0.0.1
  */
+import { sql } from "drizzle-orm"
 import { index, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 import { epochMillis } from "../Columns.ts"
@@ -40,7 +41,8 @@ export const attempts = core.table("workload_attempts", {
   trace: text()
 }, (r) => [
   index("workload_recent").on(r.app, r.startedAt),
-  index("workload_expiry").on(r.finishedAt)
+  index("workload_expiry").on(r.finishedAt),
+  index("workload_running").on(r.heartbeat).where(sql`${r.status} = 'running'`)
 ])
 
 /**

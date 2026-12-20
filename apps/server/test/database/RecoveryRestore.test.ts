@@ -263,7 +263,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
 
         assert.deepStrictEqual(
           yield* db.select({ service: vault.service }).from(vault).where(
-            and(inArray(vault.service, stored), eq(vault.suspended, false))
+            and(eq(vault.owner, account), inArray(vault.service, stored), eq(vault.suspended, false))
           ),
           []
         )

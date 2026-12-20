@@ -9,7 +9,7 @@ import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
 import { demoItems, guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { RunId } from "@envoyos/sdk/Identifiers"
+import { ObjectId, RunId } from "@envoyos/sdk/Identifiers"
 import { type Provider, type RecordInput, registered } from "@envoyos/search/Providers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { reports, runs } from "@envoyos/workflows/Schema"
@@ -21,6 +21,7 @@ import { publicFiles } from "./PublicFiles.ts"
 
 const isUuid = Schema.is(uuid)
 const isRunId = Schema.is(RunId)
+const isObjectId = Schema.is(ObjectId)
 const note = (row: { id: string; message: string; owner: string; revision: number | null }): RecordInput => ({
   id: row.id,
   owner: row.owner,
@@ -74,6 +75,8 @@ function notes(app: string, table: typeof alphaItems | typeof betaItems): Provid
 
 function files(app: string): Provider {
   const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+    // File rows are keyed by object. A cursor or ID that is not an object ID matches nothing.
+    if (after !== undefined && !isObjectId(after) || id !== undefined && !isObjectId(id)) return []
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
     const result = yield* db.select({

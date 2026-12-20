@@ -11,13 +11,14 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { appCookie, resolve } from "@envoyos/identity/Sessions"
 import { Forbidden, Missing, QuotaExceeded, Unauthorized } from "@envoyos/sdk/Errors"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { sessionShare } from "@envoyos/sharing/Shares"
 import type { Access } from "@envoyos/storage/Contract"
 import { fingerprint, lookup } from "@envoyos/storage/Objects"
 import { heldReservation } from "@envoyos/storage/uploads/Quota"
 import { objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { and, count, desc, eq, isNull, or, sum } from "drizzle-orm"
-import { Clock, Effect, Redacted } from "effect"
+import { Clock, Effect, Redacted, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import { context, verifiedSession } from "../identity/BrowserSession.ts"
@@ -50,6 +51,8 @@ export const dropCookie = "__Host-uploader"
 export const resourceVersion = Effect.fnUntraced(
   function*(tx: Transaction, app: string, id: string, type: string, now: number, live = false) {
     if (type === "drop" || type === "collection") return id
+    if (!Schema.is(ObjectId)(id)) return undefined
+    let object = id
     const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account) return undefined
     if (live) {
@@ -62,9 +65,9 @@ export const resourceVersion = Effect.fnUntraced(
         and(eq(objects.rootId, anchor.root), eq(objects.app, app), eq(objects.owner, account.id))
       ).orderBy(desc(objects.version)).limit(1)
       if (!head) return undefined
-      id = head.id
+      object = head.id
     }
-    const row = yield* lookup(tx, { app, owner: account.id }, id, now)
+    const row = yield* lookup(tx, { app, owner: account.id }, object, now)
     return row ? fingerprint(row) : undefined
   }
 )
@@ -135,7 +138,7 @@ export const shareAccess = Effect.fnUntraced(
         return { ...scope, grant, principal: sha256Base64Url(grant.id + ":" + uploader) }
       }
 
-      const file = target ? yield* lookup(tx, scope, target, call.now) : undefined
+      const file = Schema.is(ObjectId)(target) ? yield* lookup(tx, scope, target, call.now) : undefined
       if (!file) return yield* new Missing()
 
       const covered = grant.resourceType === "collection"

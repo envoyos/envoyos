@@ -4,6 +4,7 @@ import { outbox } from "@envoyos/events/Schema"
 import { authorize, deviceAccess } from "@envoyos/identity/access/Devices"
 import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -27,7 +28,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Machines", (it) => {
     () => Effect.gen(function*() {
       const { runtime } = yield* Postgres
       const id = randomUUID()
-      const objectId = randomUUID()
+      const objectId = ObjectId.make(randomUUID())
       const sha256 = createHash("sha256").update("image").digest("hex")
       const actor = { id, kind: "owner", fresh: true } as const
       const command = Effect.fnUntraced(function*<A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) {

@@ -7,6 +7,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { Forbidden } from "@envoyos/sdk/Errors"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
 import { migrate, switchLocation } from "@envoyos/storage/maintenance/Migration"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
@@ -359,7 +360,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           yield* send((yield* sign(actor, attempt.id, 1)).url, bytes)
           return yield* complete(actor, attempt.id)
         })
-        const location = (id: string) =>
+        const location = (id: ObjectId) =>
           db.transaction((tx) => lookup(tx, actor, id, 0)).pipe(Effect.map((row) => row?.location))
 
         const first = yield* upload(body)
@@ -529,7 +530,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
 
         const drop = { ...actor, dropId: randomUUID() }
         yield* start(drop, { ...request, collectionId: randomUUID() }).pipe(expectFailure({ _tag: "Forbidden" }))
-        yield* start(drop, { ...request, previousId: randomUUID() }).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* start(drop, { ...request, previousId: ObjectId.make(randomUUID()) }).pipe(
+          expectFailure({ _tag: "Forbidden" })
+        )
 
         yield* abort(actor, attempt.id)
         yield* abort(actor, attempt.id)
@@ -660,7 +663,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         const db = yield* Database
         const actor = owner()
         const upload = Effect.fnUntraced(
-          function*(access: Access, links: { previousId?: string; sourceId?: string; variant?: string } = {}) {
+          function*(access: Access, links: { previousId?: ObjectId; sourceId?: ObjectId; variant?: string } = {}) {
             const { id } = yield* start(access, { ...proposal(body), ...links })
             yield* send((yield* sign(access, id, 1)).url, body)
             const published = yield* complete(access, id)
@@ -686,7 +689,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         yield* upload(actor, { previousId: first.id }).pipe(expectFailure({ _tag: "Conflict" }))
 
         yield* mutate(actor, second.id, "delete")
-        const read = (id: string) => db.transaction((tx) => lookup(tx, actor, id, 0))
+        const read = (id: ObjectId) => db.transaction((tx) => lookup(tx, actor, id, 0))
         assert.isUndefined(yield* read(second.id))
         assert.strictEqual((yield* read(first.id)).version, 1)
         assert.strictEqual((yield* read(preview.id)).sourceId, second.id)

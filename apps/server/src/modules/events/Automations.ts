@@ -12,6 +12,7 @@ import type { Call } from "@envoyos/identity/Contract"
 import { invoke } from "@envoyos/integrations/Executions"
 import { send } from "@envoyos/notifications/Inbox"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { submitIn } from "@envoyos/workflows/Installed"
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm"
@@ -54,6 +55,7 @@ const claim = Effect.fnUntraced(function*(now: number) {
       const values: Record<string, string> = { id: item.event.resourceId, revision: String(item.event.revision) }
       for (const [name, value] of Object.entries(item.fields ?? {})) values["event." + name] = value
       if (rule.topic === "storage.object.created") {
+        if (!Schema.is(ObjectId)(item.event.resourceId)) return yield* stop("filtered")
         const [file] = yield* tx.select({ mediaType: objects.mediaType, name: objects.name, source: objects.sourceId })
           .from(objects)
           .where(and(eq(objects.app, rule.source), eq(objects.id, item.event.resourceId)))

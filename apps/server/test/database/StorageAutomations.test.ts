@@ -6,7 +6,7 @@ import { outbox } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import * as Inbox from "@envoyos/notifications/Inbox"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, ObjectId } from "@envoyos/sdk/Identifiers"
 import { Command, make } from "@envoyos/sdk/Jobs"
 import { processingJobs } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -161,6 +161,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
             sharp({ create: { width: 80, height: 50, channels: 3, background: "red" } }).jpeg().toBuffer()
           )
           const id = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
+          const published = Schema.decodeUnknownEffect(Schema.Struct({ id: ObjectId }))
           const prepare = Effect.gen(function*() {
             const upload = yield* id(
               yield* invoke("objects.reserve", {
@@ -177,7 +178,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
             )
             const { file, trace } = yield* db.transaction((tx) => Effect.gen(function*() {
               const call = yield* context(tx, request, [])
-              const file = yield* id(
+              const file = yield* published(
                 yield* storageOperation({ ...call, actor }, installation, "storage.objects.publish", "entry", {
                   id: upload.id,
                   consent: false

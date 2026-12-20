@@ -6,7 +6,7 @@
 import { JsonSchema, Schema, SchemaRepresentation } from "effect"
 
 import { capability } from "./Capability.ts"
-import { InstallationId, PrincipalId, RunId, Uuid } from "./Identifiers.ts"
+import { InstallationId, ObjectId, PrincipalId, RunId, Uuid } from "./Identifiers.ts"
 
 const contract = Schema.JsonObject.check(Schema.makeFilter((schema) => {
   if (JSON.stringify(schema).length > 65536) return "Job schema too large"
@@ -377,6 +377,6 @@ export const TimerStatus = Schema.Struct({
  * @since 0.0.1
  */
 export const RestoreWork = Schema.Union([
-  Schema.TaggedStruct("Timer", { timer: Timer, files: Schema.Array(id) }),
-  Schema.TaggedStruct("Intent", { id, files: Schema.Array(id) })
+  Schema.TaggedStruct("Timer", { timer: Timer, files: Schema.Array(ObjectId) }),
+  Schema.TaggedStruct("Intent", { id, files: Schema.Array(ObjectId) })
 ])

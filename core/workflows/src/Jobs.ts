@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { ObjectId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
 /**
@@ -61,7 +61,7 @@ export const reportInput = Schema.Struct({ resourceId: Uuid, bindingId: Schema.o
  * @category schemas
  * @since 0.0.1
  */
-export const imageInput = Schema.Struct({ objectId: Uuid })
+export const imageInput = Schema.Struct({ objectId: ObjectId })
 
 /**
  * Input of `demo.echo`: bounded text and an optional wait for an owner signal.

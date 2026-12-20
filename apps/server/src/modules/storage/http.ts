@@ -7,6 +7,7 @@
 import { libraryGroup, shareStorage, storageGroup } from "@envoyos/api/Storage"
 import { Database } from "@envoyos/database/Database"
 import { Missing } from "@envoyos/sdk/Errors"
+import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
 import { download } from "@envoyos/storage/Downloads"
 import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
@@ -132,7 +133,7 @@ export const library = (app: string) => {
   const owner = <A, E, R>(work: (access: Access) => Effect.Effect<A, E, R>) =>
     ownerAccess([app], app).pipe(Effect.flatMap(work), declared)
 
-  const list = (target?: string, versions = false) =>
+  const list = (target?: ObjectId, versions = false) =>
     owner((access) =>
       Effect.gen(function*() {
         const db = yield* Database

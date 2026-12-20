@@ -10,10 +10,11 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { resolve } from "@envoyos/integrations/Bindings"
 import { bindings, grants } from "@envoyos/integrations/Schema"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { lookup } from "@envoyos/storage/Objects"
 import { and, desc, eq, gt, isNull } from "drizzle-orm"
-import { Clock, Effect } from "effect"
+import { Clock, Effect, Schema } from "effect"
 
 import { invalid, JobError } from "./Jobs.ts"
 import type { Run } from "./Schema.ts"
@@ -134,7 +135,7 @@ export const authorize = Effect.fnUntraced(function*(tx: Transaction, run: Scope
   }
 
   if (run.job === "image.checksum") {
-    if (!run.target) return yield* invalid
+    if (!Schema.is(ObjectId)(run.target)) return yield* invalid
 
     const now = yield* Clock.currentTimeMillis
     const file = yield* lookup(tx, { owner: run.principal, app: run.app }, run.target, now)

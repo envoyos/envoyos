@@ -4,7 +4,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { type RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
-import type { InstallationId } from "@envoyos/sdk/Identifiers"
+import { type InstallationId, ObjectId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease, Submission, Timer } from "@envoyos/sdk/Jobs"
 import { shares } from "@envoyos/sharing/Schema"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
@@ -275,7 +275,7 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   assert.containsSubset(yield* inspectJournal(account, queued.id), { status: "cancelled" })
 
   // Metadata survived, but the storage location is no longer configured.
-  const file = randomUUID()
+  const file = ObjectId.make(randomUUID())
   const content = { app, owner: account, createdAt: now, bytes: 1, sha256: "0".repeat(64) }
   yield* db.insert(blobs).values({ ...content, id: file, location: "disconnected", key: file })
   yield* db.insert(objects).values({

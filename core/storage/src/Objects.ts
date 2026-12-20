@@ -6,6 +6,7 @@
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { Missing } from "@envoyos/sdk/Errors"
+import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray, isNull, notExists, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -40,7 +41,7 @@ const metadata = {
  * @category getters
  * @since 0.0.1
  */
-export const lookup = Effect.fnUntraced(function*(tx: Transaction, scope: Scope, id: string, now: number) {
+export const lookup = Effect.fnUntraced(function*(tx: Transaction, scope: Scope, id: ObjectId, now: number) {
   const [row] = yield* tx.select({ ...metadata, key: blobs.key, location: blobs.location }).from(objects).innerJoin(
     blobs,
     eq(objects.blobId, blobs.id)
@@ -75,7 +76,7 @@ export const catalog = Effect.fnUntraced(
     tx: Transaction,
     scope: Scope,
     now: number,
-    filter?: { collectionId: string } | { rootId: string } | { sourceId: string }
+    filter?: { collectionId: string } | { rootId: ObjectId } | { sourceId: ObjectId }
   ) {
     return yield* tx.select(metadata).from(objects).where(
       and(
@@ -126,7 +127,7 @@ export const statistics = Effect.fnUntraced(function*(tx: Transaction, scope: Sc
 export const mutate = Effect.fnUntraced(
   function*(
     scope: Scope,
-    id: string,
+    id: ObjectId,
     change: { collectionId: string | null } | "delete",
     access?: Access,
     expiredOnly = false

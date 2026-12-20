@@ -6,6 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { Missing } from "@envoyos/sdk/Errors"
+import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import { Clock, Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
 
@@ -42,7 +43,7 @@ const safe =
  * @since 0.0.1
  */
 export const download = Effect.fn("Storage.download")(
-  function*(access: Access, id: string, mode: "direct" | "preview" | "download", header?: string) {
+  function*(access: Access, id: ObjectId, mode: "direct" | "preview" | "download", header?: string) {
     const db = yield* Database
     const provider = yield* StorageProvider
     const row = yield* db.transaction((tx) => Effect.gen(function*() {

@@ -13,6 +13,7 @@ import { ProviderError } from "@envoyos/integrations/providers/Operations"
 import { type LocalCall, LocalTools } from "@envoyos/integrations/providers/workspace/Provider"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { Unauthorized } from "@envoyos/sdk/Errors"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { search } from "@envoyos/search/Documents"
 import { readUncached } from "@envoyos/settings/Settings"
 import { UploadError } from "@envoyos/storage/Contract"
@@ -41,6 +42,7 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
 
     case "workspace.storage.move": {
       const objectId = String(input.id)
+      if (!Schema.is(ObjectId)(objectId)) return yield* new ProviderError({ reason: "Invalid" })
       const collectionId = input.collectionId === null ? null : String(input.collectionId)
 
       yield* Objects.mutate({ app, owner }, objectId, { collectionId })

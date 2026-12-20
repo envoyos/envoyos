@@ -9,6 +9,7 @@ import { checkpoint, inventory } from "@envoyos/recovery/objects/Checkpoint"
 import { describeProducts, listProducts } from "@envoyos/recovery/objects/Products"
 import { transfer } from "@envoyos/recovery/objects/Transfer"
 import { points } from "@envoyos/recovery/Schema"
+import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
 import { mutate } from "@envoyos/storage/Objects"
@@ -112,7 +113,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
 
           yield* db.insert(preferences).values({ owner, app: "alpha", category: "*", rule })
 
-          const upload = Effect.fnUntraced(function*(bytes: Uint8Array, previousId?: string) {
+          const upload = Effect.fnUntraced(function*(bytes: Uint8Array, previousId?: ObjectId) {
             const { id, partSize } = yield* start(access, {
               key: randomUUID(),
               name: "archive.bin",

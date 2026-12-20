@@ -10,6 +10,7 @@ import { operationErrors } from "@envoyos/api/Contract"
 import { shareStorage, storageGroup } from "@envoyos/api/Storage"
 import type { uploadAttempt } from "@envoyos/api/Transfers"
 import { Forbidden, QuotaExceeded, RateLimited, Unauthorized, UploadRejected } from "@envoyos/sdk/Errors"
+import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import * as Effect from "effect/Effect"
@@ -70,8 +71,8 @@ export interface UploadOptions {
  * @since 0.0.1
  */
 export interface Destination {
-  readonly previousId?: string
-  readonly sourceId?: string
+  readonly previousId?: ObjectId
+  readonly sourceId?: ObjectId
   readonly variant?: string
   readonly collectionId?: string
   readonly temporary?: boolean

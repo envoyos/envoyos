@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -18,6 +19,7 @@ import { installedContext } from "./InstalledStorage.ts"
 const settings = (values: Record<string, string>) => ConfigProvider.layer(ConfigProvider.fromUnknown(values))
 const worker = { PROCESSING_URL: "https://worker.example", PROCESSING_TOKEN: randomUUID() }
 const receipt = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
+const published = Schema.decodeUnknownEffect(Schema.Struct({ id: ObjectId }))
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
   it.effect("bounds retries, keeps objects on integrity failures and renders PDFs before OCR", () =>
@@ -38,7 +40,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
           )
           yield* invoke("objects.write", { id: upload.id, body: body.toString("base64") }, "draft")
 
-          return yield* receipt(yield* invoke("objects.publish", { id: upload.id, consent: false }, "draft"))
+          return yield* published(yield* invoke("objects.publish", { id: upload.id, consent: false }, "draft"))
         })
         const run = (id: string, kind: string, consent: boolean) =>
           invoke("processing.run", { id, kind, consent }, "draft")

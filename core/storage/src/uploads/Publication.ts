@@ -9,6 +9,7 @@ import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { capacity } from "@envoyos/limits/Policy"
 import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -98,7 +99,7 @@ export const publish = Effect.fnUntraced(
 
       return {
         path,
-        objectId: randomUUID(),
+        objectId: ObjectId.make(randomUUID()),
         bytes: body.length,
         sha256,
         name: row.name.slice(0, 240) + (preview ? ".preview.png" : ".ocr.txt"),

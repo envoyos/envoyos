@@ -8,7 +8,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import type { Call } from "@envoyos/identity/Contract"
 import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { ObjectId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Job } from "@envoyos/sdk/Processing"
 import { Grant } from "@envoyos/sdk/Sharing"
 import { Collection, Reservation } from "@envoyos/sdk/Storage"
@@ -69,6 +69,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
       return { storageFailure: "NotConfigured" } as const
     }
     const file = Effect.fnUntraced(function*(objectId: string) {
+      if (!Schema.is(ObjectId)(objectId)) return yield* new Missing()
       const row = yield* lookup(tx, access, objectId, now)
       if (!row || row.collectionId !== collection) return yield* new Missing()
       return row
@@ -179,8 +180,8 @@ export const storageOperation = Effect.fn("Installed.storage")(
       return { body: Buffer.from(bytes).toString("base64"), sha256: row.sha256 }
     }
     if (operation === "storage.objects.delete" && Schema.is(target)(payload)) {
-      yield* file(payload.id)
-      return yield* mutate(access, payload.id, "delete", access)
+      const row = yield* file(payload.id)
+      return yield* mutate(access, row.id, "delete", access)
     }
     if (operation === "storage.processing.run" && Schema.is(Job)(payload)) {
       if (!installation.grants.includes("storage.objects.read")) return yield* new Forbidden()

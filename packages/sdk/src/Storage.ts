@@ -25,8 +25,8 @@ const file = {
 export const Upload = Schema.Struct({
   ...file,
   key: Schema.NonEmptyString.check(Schema.isMaxLength(256)),
-  previousId: Schema.optionalKey(Uuid),
-  sourceId: Schema.optionalKey(Uuid),
+  previousId: Schema.optionalKey(ObjectId),
+  sourceId: Schema.optionalKey(ObjectId),
   variant: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w.-]{1,80}$/))),
   collectionId: Schema.optionalKey(Uuid),
   temporary: Schema.optionalKey(Schema.Boolean)
@@ -48,7 +48,7 @@ export const Reservation = Upload.mapFields(Struct.pick(["key", "name", "mediaTy
  */
 export const Transfer = Schema.Struct({
   id: Uuid,
-  objectId: Uuid,
+  objectId: ObjectId,
   partSize: Schema.Int.check(Schema.isGreaterThan(0)),
   bytes: Schema.Int,
   sha256: digest,

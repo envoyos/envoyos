@@ -9,6 +9,7 @@ import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { capacity } from "@envoyos/limits/Policy"
 import { Forbidden } from "@envoyos/sdk/Errors"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { Upload } from "@envoyos/sdk/Storage"
 import { and, eq, inArray } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
@@ -127,7 +128,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
       keyDigest,
       requestDigest,
       ...metadata,
-      objectId: randomUUID(),
+      objectId: ObjectId.make(randomUUID()),
       partSize,
       location,
       key: app + "/staging/" + id,

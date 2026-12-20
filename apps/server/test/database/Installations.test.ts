@@ -7,7 +7,7 @@ import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import type { Call } from "@envoyos/identity/Contract"
 import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, ObjectId } from "@envoyos/sdk/Identifiers"
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
 import { blobs, nativeObjects, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -399,7 +399,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         }).pipe(Effect.scoped)
 
         const file = Effect.fnUntraced(function*(app: string, owner: string) {
-          const id = randomUUID()
+          const id = ObjectId.make(randomUUID())
           const contents = { app, owner, bytes: 10, sha256: sha256Hex("test"), createdAt: 1 }
           const metadata = { ...contents, name: "note.txt", mediaType: "text/plain" }
 
@@ -429,7 +429,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           bytes: 5,
           sha256: sha256Hex("draft"),
           mediaType: "text/plain",
-          objectId: randomUUID(),
+          objectId: ObjectId.make(randomUUID()),
           keyDigest: randomUUID(),
           requestDigest: randomUUID(),
           temporary: false,

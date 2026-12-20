@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"
 import { FetchHttpClient } from "effect/http"
 
@@ -23,7 +24,7 @@ it.effect("starts a new reservation when the saved one is gone", () =>
     const file = new File(["release notes"], "notes.txt", { type: "text/plain" })
     const options: UploadOptions = { base, authorization: { share: "session" }, slot: crypto.randomUUID() }
     const saved = crypto.randomUUID()
-    const fresh = { id: crypto.randomUUID(), objectId: crypto.randomUUID() }
+    const fresh = { id: crypto.randomUUID(), objectId: ObjectId.make(crypto.randomUUID()) }
     const slot = "workspace:upload:" + base + ":" + options.slot
     stored.set(slot, saved)
     let checkpoint: string | undefined

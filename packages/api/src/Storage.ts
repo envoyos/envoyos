@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { QuotaExceeded, UploadRejected } from "@envoyos/sdk/Errors"
+import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { Upload } from "@envoyos/sdk/Storage"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
@@ -15,6 +16,7 @@ import { signedLink, uploadAttempt } from "./Transfers.ts"
 
 const error = [...operationErrors, UploadRejected, QuotaExceeded]
 const params = { id: uuid }
+const object = { id: ObjectId }
 const payload = Schema.Struct({})
 const ok = Schema.Struct({ ok: Schema.Boolean })
 
@@ -25,7 +27,7 @@ const ok = Schema.Struct({ ok: Schema.Boolean })
  * @category schemas
  * @since 0.0.1
  */
-export const completed = Schema.Struct({ id: uuid })
+export const completed = Schema.Struct({ id: ObjectId })
 
 /**
  * An upload was aborted, or was already closed.
@@ -37,15 +39,15 @@ export const completed = Schema.Struct({ id: uuid })
 export const aborted = Schema.Struct({ ok: Schema.Literal(true) })
 
 const file = Schema.Struct({
-  id: uuid,
+  id: ObjectId,
   name: Schema.String,
   mediaType: Schema.String,
   bytes: Schema.Int,
   sha256: Schema.String,
-  rootId: uuid,
+  rootId: ObjectId,
   version: Schema.Int,
-  previousId: Schema.NullOr(uuid),
-  sourceId: Schema.NullOr(uuid),
+  previousId: Schema.NullOr(ObjectId),
+  sourceId: Schema.NullOr(ObjectId),
   variant: Schema.NullOr(Schema.String),
   collectionId: Schema.NullOr(uuid),
   createdAt: Schema.Int,
@@ -78,7 +80,7 @@ const transfers = <const Id extends string>(id: Id) =>
       "Complete an upload and verify the object"
     ),
     HttpApiEndpoint.get("content", "/objects/:id/content", {
-      params,
+      params: object,
       error,
       success: HttpApiSchema.StreamUint8Array()
     }).annotate(OpenApi.Summary, "Stream one range or the full file. Use ?download=1 for attachments."),
@@ -138,25 +140,26 @@ export const libraryGroup = <const App extends string>(app: App) =>
         locations: Schema.Array(Schema.String)
       })
     }).annotate(OpenApi.Summary, "Read storage usage"),
-    HttpApiEndpoint.get("versions", "/objects/:id/versions", { params, error, success: files }).annotate(
+    HttpApiEndpoint.get("versions", "/objects/:id/versions", { params: object, error, success: files }).annotate(
       OpenApi.Summary,
       "List a file's versions"
     ),
-    HttpApiEndpoint.get("derivatives", "/objects/:id/derivatives", { params, error, success: files }).annotate(
+    HttpApiEndpoint.get("derivatives", "/objects/:id/derivatives", { params: object, error, success: files }).annotate(
       OpenApi.Summary,
       "List a file's derivatives"
     ),
-    HttpApiEndpoint.post("direct", "/objects/:id/download", { params, payload, error, success: signedLink }).annotate(
-      OpenApi.Summary,
-      "Issue an owner download URL valid for five minutes"
-    ),
+    HttpApiEndpoint.post("direct", "/objects/:id/download", { params: object, payload, error, success: signedLink })
+      .annotate(
+        OpenApi.Summary,
+        "Issue an owner download URL valid for five minutes"
+      ),
     HttpApiEndpoint.post("move", "/objects/:id/collection", {
-      params,
+      params: object,
       payload: Schema.Struct({ collectionId: Schema.NullOr(uuid) }),
       error,
       success: ok
     }).annotate(OpenApi.Summary, "Move a file to a collection"),
-    HttpApiEndpoint.post("remove", "/objects/:id/delete", { params, payload, error, success: ok }).annotate(
+    HttpApiEndpoint.post("remove", "/objects/:id/delete", { params: object, payload, error, success: ok }).annotate(
       OpenApi.Summary,
       "Delete a file"
     )

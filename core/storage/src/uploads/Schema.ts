@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { byteCount, epochMillis } from "@envoyos/database/Columns"
+import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import { boolean, foreignKey, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -26,8 +27,8 @@ const content = () => ({
 const descriptors = () => ({
   name: text().notNull(),
   mediaType: text("media_type").notNull(),
-  previousId: uuid("previous_id"),
-  sourceId: uuid("source_id"),
+  previousId: uuid("previous_id").$type<ObjectId>(),
+  sourceId: uuid("source_id").$type<ObjectId>(),
   variant: text(),
   collectionId: uuid("collection_id")
 })
@@ -73,12 +74,12 @@ export const blobs = storage.table("blobs", {
  * @since 0.0.1
  */
 export const objects = storage.table("objects", {
-  id: uuid().primaryKey(),
+  id: uuid().primaryKey().$type<ObjectId>(),
   ...scope(),
   ...content(),
   ...descriptors(),
   blobId: uuid("blob_id").notNull().references(() => blobs.id),
-  rootId: uuid("root_id").notNull(),
+  rootId: uuid("root_id").notNull().$type<ObjectId>(),
   version: integer().notNull(),
   createdAt: epochMillis("created_at").notNull(),
   expiresAt: epochMillis("expires_at"),
@@ -105,7 +106,7 @@ export const uploads = storage.table("uploads", {
   ...scope(),
   ...content(),
   ...descriptors(),
-  objectId: uuid("object_id").notNull().unique(),
+  objectId: uuid("object_id").notNull().unique().$type<ObjectId>(),
   principal: text().notNull(),
   dropId: uuid("drop_id"),
   keyDigest: text("key_digest").notNull(),
@@ -180,7 +181,7 @@ export const collections = storage.table("collections", {
 export const processingJobs = storage.table("processing_jobs", {
   ...scope(),
   id: uuid().defaultRandom().primaryKey(),
-  objectId: uuid("object_id").notNull(),
+  objectId: uuid("object_id").notNull().$type<ObjectId>(),
   version: integer().notNull(),
   kind: text().notNull(),
   implementation: text().notNull(),

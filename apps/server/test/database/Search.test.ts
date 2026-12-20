@@ -7,6 +7,7 @@ import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { search, upsert } from "@envoyos/search/Documents"
 import { externalStatus, pendingBatch, pendingRemoval } from "@envoyos/search/External"
+import { write } from "@envoyos/search/Indexing"
 import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
 import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import { documents, embeddings, models } from "@envoyos/search/Schema"
@@ -354,6 +355,69 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.isUndefined(batches.flat().find((item) => item.id === draft!.id))
         assert.deepStrictEqual(deletions, [[draft!.id]])
       }).pipe(Effect.provide(runtime))
+    }))
+
+  // A write locks only its document and its app's cache generation, so an open index transaction in one app,
+  // waiting on a source load, never holds back a write in another app.
+  it.effect("indexes one document while another app's transaction waits on a source load", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const waiting = provider("parallel-a", [])
+        const source = provider("parallel-b", [file("b", "Beta ledger")])
+        const loaded = yield* Deferred.make<void>()
+        const started = yield* Deferred.make<void>()
+
+        const pending = yield* Effect.forkChild(db.transaction((tx) =>
+          Effect.gen(function*() {
+            yield* write(tx, waiting, file("a", "Alpha ledger"))
+            yield* Deferred.succeed(started, undefined)
+            yield* Deferred.await(loaded)
+          })
+        ))
+
+        yield* Deferred.await(started)
+
+        assert.isTrue(yield* upsert(source, file("b", "Beta ledger")).pipe(Effect.timeout("5 seconds")))
+        assert.deepStrictEqual(
+          (yield* search([source], viewer, "ledger", { semantic: false })).items.map((item) => item.id),
+          ["b"]
+        )
+
+        yield* Deferred.succeed(loaded, undefined)
+        yield* Fiber.join(pending)
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
+  it.effect("keeps another app's cached search", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const cache = yield* ReadCache
+        const rows = [file("1", "Harbor map")]
+        const alpha = provider("cached-alpha", rows)
+        const beta = provider("cached-beta", [file("2", "Harbor chart")])
+        const find = search([alpha], viewer, "harbor", { semantic: false })
+
+        yield* upsert(alpha, file("1", "Harbor map"))
+
+        const before = (yield* cache.stats).loads
+        const first = yield* find
+        yield* upsert(beta, file("2", "Harbor chart"))
+        const second = yield* find
+
+        assert.deepStrictEqual(second, first)
+        assert.strictEqual((yield* cache.stats).loads - before, 1)
+
+        rows[0] = { ...rows[0], revision: 2 }
+        yield* upsert(alpha, rows[0])
+        yield* find
+
+        assert.strictEqual((yield* cache.stats).loads - before, 2)
+      }).pipe(Effect.provide([runtime, local]))
     }))
 
   it.effect("rejects a vector whose length differs from its model", () =>

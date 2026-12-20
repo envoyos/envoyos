@@ -15,7 +15,8 @@ import type { LiveUpdates } from "../live/LiveUpdates.ts"
 import { providers } from "../workspace/Providers.ts"
 
 /**
- * Reloads the source and writes it under a lock on its one document, so stale events cannot resurrect deleted rows.
+ * Loads the source before the delivery transaction opens, so no provider read runs inside it. The per-document lock
+ * and revision guard in `write` keep a row loaded before a concurrent delete from bringing the document back.
  *
  * @stability unstable
  * @category operations
@@ -23,24 +24,30 @@ import { providers } from "../workspace/Providers.ts"
  */
 export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["Service"], "publish">) {
   const sources = providers(apps)
-  const project: Consumer = (claim) =>
-    record(claim, (tx) => Effect.gen(function*() {
+  const project: Consumer = Effect.fnUntraced(
+    function*(claim) {
       const { app, resource, resourceId: id } = claim.event
       const provider = (yield* sources).find((source) => source.app === app && source.kind === resource)
       if (!provider?.load) return yield* Effect.fail("UnavailableProvider")
       const [current] = yield* provider.load(id)
-      const [stored] = yield* tx.select().from(documents).where(
-        and(eq(documents.app, app), eq(documents.kind, resource), eq(documents.id, id))
-      )
-      if (!current && (!stored || stored.deleted)) return
-      const row = current ?? { id, owner: stored.owner, title: "", text: "", revision: stored.revision, deleted: true }
-      // Retrying cannot repair an invalid key, so the delivery completes and the record stays out of the index.
-      yield* write(tx, provider, row).pipe(Effect.catchTag("SearchError", (error) => {
-        if (error.reason !== "InvalidRecord") return Effect.fail(error)
 
-        return Effect.logWarning("Skipped an invalid search record", { app, kind: resource, id })
+      yield* record(claim, (tx) => Effect.gen(function*() {
+        const [stored] = yield* tx.select().from(documents).where(
+          and(eq(documents.app, app), eq(documents.kind, resource), eq(documents.id, id))
+        )
+        if (!current && (!stored || stored.deleted)) return
+        const row = current ??
+          { id, owner: stored.owner, title: "", text: "", revision: stored.revision, deleted: true }
+        // Retrying cannot repair an invalid key, so the delivery completes and the record stays out of the index.
+        yield* write(tx, provider, row).pipe(Effect.catchTag("SearchError", (error) => {
+          if (error.reason !== "InvalidRecord") return Effect.fail(error)
+
+          return Effect.logWarning("Skipped an invalid search record", { app, kind: resource, id })
+        }))
       }))
-    })).pipe(Effect.as("completed" as const))
+    },
+    Effect.as("completed" as const)
+  )
 
   const notify: Consumer = ({ event }) =>
     live.publish({

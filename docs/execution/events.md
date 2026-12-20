@@ -12,7 +12,7 @@ Call a typed service directly when the caller needs a result. Use a [workflow](w
 
 The application transaction saves the change, an envelope and its initial deliveries together. The envelope carries a scoped resource reference, version, revision, time, trace and causal IDs. Lifecycle triggers cover writes from the API, workers and maintenance commands. At startup, scheduler roles record changes to the enabled app set. Only the first observation of each change emits an event.
 
-Delivery is at least once. Subscribers can finish in any order. Search reloads current state under the index lock and records a receipt with its write. If the process dies before acknowledgement, a replacement can reuse that receipt. A failed search does not block live refreshes. The [scheduled repair](scheduling.md) handles gaps.
+Delivery is at least once. Subscribers can finish in any order. Search loads the current source record before it opens its transaction, then writes it under a lock on that one document and records a receipt with the write. The revision guard keeps a record loaded before a concurrent delete from bringing the document back. If the process dies before acknowledgement, a replacement can reuse that receipt. A failed search does not block live refreshes. The [scheduled repair](scheduling.md) handles gaps.
 
 ## Inspect the installation
 

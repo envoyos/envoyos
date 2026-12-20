@@ -47,37 +47,11 @@ CREATE TABLE "core"."retention_runs" (
 	"failure" text
 );
 --> statement-breakpoint
-CREATE TABLE "core"."workload_attempts" (
-	"id" uuid PRIMARY KEY,
-	"app" text NOT NULL,
-	"name" text NOT NULL,
-	"kind" text NOT NULL,
-	"status" text NOT NULL,
-	"started_at" bigint NOT NULL,
-	"heartbeat" bigint NOT NULL,
-	"finished_at" bigint,
-	"trace" text,
-	CONSTRAINT "workload_attempts_kind" CHECK ("kind" IN ('schedule', 'workflow')),
-	CONSTRAINT "workload_attempts_status" CHECK ("status" IN ('running', 'completed', 'failed', 'interrupted'))
-);
---> statement-breakpoint
 CREATE TABLE "core"."blocked_capabilities" (
 	"app" text,
 	"capability" text,
 	CONSTRAINT "blocked_capabilities_pkey" PRIMARY KEY("app","capability"),
 	CONSTRAINT "blocked_capabilities_capability" CHECK ("capability" IN ('storage', 'mcp', 'search'))
-);
---> statement-breakpoint
-CREATE TABLE "core"."paused_schedules" (
-	"app" text,
-	"name" text,
-	CONSTRAINT "paused_schedules_pkey" PRIMARY KEY("app","name")
-);
---> statement-breakpoint
-CREATE TABLE "core"."demo_items" (
-	"id" uuid PRIMARY KEY,
-	"grant" uuid NOT NULL,
-	"message" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "core"."devices" (
@@ -111,7 +85,7 @@ CREATE TABLE "core"."invitations" (
 	"label" text NOT NULL,
 	"app" text NOT NULL,
 	"role" text NOT NULL,
-	"workspace" text DEFAULT 'demo' NOT NULL,
+	"workspace" text NOT NULL,
 	"actions" text[] DEFAULT '{}'::text[] NOT NULL,
 	"revision" integer DEFAULT 1 NOT NULL,
 	"digest" text UNIQUE,
@@ -301,6 +275,7 @@ CREATE TABLE "core"."installations" (
 	"restore_receipt" jsonb,
 	"restore_generation" integer DEFAULT 1 NOT NULL,
 	"healthy" boolean DEFAULT false NOT NULL,
+	"last_used" bigint,
 	CONSTRAINT "installations_status" CHECK ("status" IN ('provisioning', 'active', 'disabled', 'removed', 'failed'))
 );
 --> statement-breakpoint
@@ -335,6 +310,12 @@ CREATE TABLE "core"."setting_revisions" (
 	"key" text,
 	"revision" bigint NOT NULL,
 	CONSTRAINT "setting_revisions_pkey" PRIMARY KEY("owner","key")
+);
+--> statement-breakpoint
+CREATE TABLE "search"."delivery_lease" (
+	"id" integer PRIMARY KEY,
+	"holder" uuid NOT NULL,
+	"until" bigint NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "search"."documents" (
@@ -476,6 +457,14 @@ CREATE TABLE "events"."revisions" (
 	"resource_id" text,
 	"revision" bigint NOT NULL,
 	CONSTRAINT "revisions_pkey" PRIMARY KEY("app","resource","resource_id")
+);
+--> statement-breakpoint
+CREATE TABLE "events"."routes" (
+	"name" text PRIMARY KEY,
+	"resource" text NOT NULL,
+	"search" boolean NOT NULL,
+	"webhooks" boolean NOT NULL,
+	"inbox" boolean NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "events"."rules" (
@@ -924,6 +913,24 @@ CREATE TABLE "ai"."requests" (
 	CONSTRAINT "requests_state" CHECK ("state" IN ('running', 'completed', 'failed', 'cancelled', 'unresolved', 'reconciled'))
 );
 --> statement-breakpoint
+CREATE TABLE "ai"."usage_days" (
+	"owner" uuid,
+	"environment" text,
+	"day" bigint,
+	"app" text,
+	"agent" text DEFAULT '',
+	"provider" text,
+	"role" text DEFAULT '',
+	"model" text,
+	"settled" bigint DEFAULT 0 NOT NULL,
+	"held" bigint DEFAULT 0 NOT NULL,
+	"requests" integer DEFAULT 0 NOT NULL,
+	"tokens" bigint DEFAULT 0 NOT NULL,
+	CONSTRAINT "usage_days_pkey" PRIMARY KEY("owner","environment","day","app","agent","provider","role","model"),
+	CONSTRAINT "usage_days_environment" CHECK ("environment" IN ('development', 'staging', 'production')),
+	CONSTRAINT "usage_days_provider" CHECK ("provider" IN ('openai', 'anthropic', 'google', 'openrouter', 'cloudflare', 'ollama', 'compatible'))
+);
+--> statement-breakpoint
 CREATE TABLE "library"."instructions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"owner" uuid NOT NULL,
@@ -980,6 +987,8 @@ CREATE TABLE "agents"."pending_events" (
 	"revision" integer,
 	"occurred" bigint,
 	"event" uuid,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"retry_at" bigint,
 	CONSTRAINT "pending_events_pkey" PRIMARY KEY("agent","revision","occurred","event")
 );
 --> statement-breakpoint
@@ -1255,6 +1264,7 @@ CREATE TABLE "workflows"."worker_policies" (
 	"capacity" integer NOT NULL,
 	"start_minute" integer NOT NULL,
 	"end_minute" integer NOT NULL,
+	"timezone" text NOT NULL,
 	"revision" integer NOT NULL,
 	CONSTRAINT "worker_policies_state" CHECK ("state" IN ('active', 'paused', 'draining', 'stopped'))
 );
@@ -1421,7 +1431,10 @@ CREATE TABLE "storage"."native_objects" (
 	"owner" text,
 	"key" text,
 	"bytes" bigint NOT NULL,
-	CONSTRAINT "native_objects_pkey" PRIMARY KEY("app","owner","key")
+	"state" text DEFAULT 'live' NOT NULL,
+	"revision" uuid DEFAULT gen_random_uuid() NOT NULL,
+	CONSTRAINT "native_objects_pkey" PRIMARY KEY("app","owner","key"),
+	CONSTRAINT "native_objects_state" CHECK ("state" IN ('pending', 'live', 'deleting'))
 );
 --> statement-breakpoint
 CREATE TABLE "storage"."objects" (
@@ -1508,10 +1521,6 @@ CREATE TABLE "storage"."uploads" (
 );
 --> statement-breakpoint
 CREATE INDEX "idempotency_created" ON "core"."idempotency" ("created_at");--> statement-breakpoint
-CREATE INDEX "workload_recent" ON "core"."workload_attempts" ("app","started_at");--> statement-breakpoint
-CREATE INDEX "workload_expiry" ON "core"."workload_attempts" ("finished_at");--> statement-breakpoint
-CREATE INDEX "workload_running" ON "core"."workload_attempts" ("heartbeat") WHERE "status" = 'running';--> statement-breakpoint
-CREATE INDEX "demo_grant" ON "core"."demo_items" ("grant");--> statement-breakpoint
 CREATE INDEX "devices_pair_until" ON "core"."devices" ("pair_until");--> statement-breakpoint
 CREATE INDEX "invitations_recipient" ON "core"."invitations" ("guest_id","app");--> statement-breakpoint
 CREATE INDEX "workspace_recipient" ON "core"."workspace_grants" ("guest","installation","expires");--> statement-breakpoint
@@ -1600,6 +1609,8 @@ CREATE UNIQUE INDEX "model_revision" ON "ai"."profiles" ("owner","environment","
 CREATE UNIQUE INDEX "invocation_attempt" ON "ai"."requests" ("owner","environment","app","key","attempt");--> statement-breakpoint
 CREATE INDEX "usage_period" ON "ai"."requests" ("owner","environment","started");--> statement-breakpoint
 CREATE INDEX "requests_finished" ON "ai"."requests" ("finished");--> statement-breakpoint
+CREATE INDEX "requests_unsettled" ON "ai"."requests" ("owner","environment") WHERE ("cost" is null);--> statement-breakpoint
+CREATE INDEX "usage_days_day" ON "ai"."usage_days" ("day");--> statement-breakpoint
 CREATE UNIQUE INDEX "instruction_revision" ON "library"."instructions" ("owner","environment","kind","name","revision");--> statement-breakpoint
 CREATE INDEX "memory_scope" ON "library"."memories" ("owner","environment","app");--> statement-breakpoint
 CREATE INDEX "memories_reference" ON "library"."memories" ("reference");--> statement-breakpoint
@@ -1612,7 +1623,7 @@ CREATE INDEX "agent_runs_agent" ON "agents"."runs" ("agent","revision");--> stat
 CREATE INDEX "agent_runs_state" ON "agents"."runs" ("state");--> statement-breakpoint
 CREATE INDEX "agent_runs_receipt" ON "agents"."runs" ("receipt");--> statement-breakpoint
 CREATE INDEX "agent_history" ON "agents"."runs" ("owner","created");--> statement-breakpoint
-CREATE INDEX "agent_retention" ON "agents"."runs" ("expires");--> statement-breakpoint
+CREATE INDEX "agent_runs_sealed" ON "agents"."runs" ("expires") WHERE "state" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "recovery_latest" ON "recovery"."points" ("state","started");--> statement-breakpoint
 CREATE UNIQUE INDEX "incident_occurrence" ON "telemetry"."incidents" ("environment","fingerprint","started");--> statement-breakpoint
 CREATE INDEX "incident_recent" ON "telemetry"."incidents" ("environment","started","id");--> statement-breakpoint
@@ -1658,7 +1669,6 @@ CREATE INDEX "upload_expiry" ON "storage"."uploads" ("state","expires_at");--> s
 CREATE INDEX "upload_drop" ON "storage"."uploads" ("drop_id","state");--> statement-breakpoint
 CREATE UNIQUE INDEX "upload_location" ON "storage"."uploads" ("location","key");--> statement-breakpoint
 CREATE INDEX "upload_candidate" ON "storage"."uploads" ("candidate_key");--> statement-breakpoint
-ALTER TABLE "core"."demo_items" ADD CONSTRAINT "demo_items_grant_invitations_id_fkey" FOREIGN KEY ("grant") REFERENCES "core"."invitations"("id");--> statement-breakpoint
 ALTER TABLE "core"."invitations" ADD CONSTRAINT "invitations_guest_id_guests_id_fkey" FOREIGN KEY ("guest_id") REFERENCES "core"."guests"("id");--> statement-breakpoint
 ALTER TABLE "core"."workspace_grants" ADD CONSTRAINT "workspace_grants_id_invitations_id_fkey" FOREIGN KEY ("id") REFERENCES "core"."invitations"("id");--> statement-breakpoint
 ALTER TABLE "core"."workspace_grants" ADD CONSTRAINT "workspace_grants_guest_guests_id_fkey" FOREIGN KEY ("guest") REFERENCES "core"."guests"("id");--> statement-breakpoint
@@ -1747,7 +1757,7 @@ ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_blob_id_blobs_id_fkey" F
 ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_source_id_objects_id_fkey" FOREIGN KEY ("source_id") REFERENCES "storage"."objects"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_previous_id_objects_id_fkey" FOREIGN KEY ("previous_id") REFERENCES "storage"."objects"("id") ON DELETE SET NULL;--> statement-breakpoint
 ALTER TABLE "storage"."processing_jobs" ADD CONSTRAINT "processing_jobs_object_id_objects_id_fkey" FOREIGN KEY ("object_id") REFERENCES "storage"."objects"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "storage"."upload_parts" ADD CONSTRAINT "upload_parts_upload_id_uploads_id_fkey" FOREIGN KEY ("upload_id") REFERENCES "storage"."uploads"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "storage"."upload_parts" ADD CONSTRAINT "upload_parts_upload_id_uploads_id_fkey" FOREIGN KEY ("upload_id") REFERENCES "storage"."uploads"("id") ON DELETE CASCADE;
 -- Hand-written section. drizzle-kit does not generate anything below this line.
 --> statement-breakpoint
 -- core/identity cannot import core/applications, which depends on identity, so Drizzle cannot declare this key.
@@ -1755,6 +1765,67 @@ ALTER TABLE "core"."workspace_grants" ADD CONSTRAINT "workspace_grants_installat
 --> statement-breakpoint
 INSERT INTO events.subscribers (id,capacity,retries) VALUES ('live',16,3),('search',4,5),('search.rebuild',2,3);
 --> statement-breakpoint
+-- Phase 07 (B3, 07.17): one routing table for every event name, seeded from `lifecycle` in core/events/src/Lifecycle.ts.
+-- Records.test.ts keeps the seed and the catalogue equal.
+INSERT INTO events.routes (name, resource, search, webhooks, inbox) VALUES
+  ('agent.run.updated', 'agent', false, true, false),
+  ('notification.created', 'notification', false, false, false),
+  ('notification.updated', 'notification', false, false, false),
+  ('webhook.received', 'webhook', false, true, false),
+  ('connection.created', 'connection', false, true, false),
+  ('connection.updated', 'connection', false, true, false),
+  ('connection.disconnected', 'connection', false, true, false),
+  ('connection.health', 'connection', false, true, false),
+  ('binding.changed', 'binding', false, true, false),
+  ('integration.completed', 'integration', false, true, false),
+  ('integration.failed', 'integration', false, true, true),
+  ('integration.approval', 'integration', false, true, true),
+  ('sync.updated', 'sync', false, true, false),
+  ('widget.updated', 'widget', false, true, false),
+  ('application.enabled', 'application', false, true, false),
+  ('application.disabled', 'application', false, true, false),
+  ('identity.invitation.created', 'invitation', false, false, false),
+  ('identity.invitation.accepted', 'invitation', false, false, false),
+  ('identity.invitation.revoked', 'invitation', false, false, false),
+  ('identity.guest.granted', 'grant', false, false, false),
+  ('identity.guest.revoked', 'grant', false, false, false),
+  ('identity.device.paired', 'device', false, false, false),
+  ('identity.device.revoked', 'device', false, false, false),
+  ('sharing.link.created', 'share', false, true, false),
+  ('sharing.link.revoked', 'share', false, true, false),
+  ('sharing.publication.created', 'public-file', true, true, false),
+  ('sharing.publication.withdrawn', 'public-file', true, true, false),
+  ('storage.object.created', 'file', true, true, false),
+  ('storage.object.updated', 'file', true, true, false),
+  ('storage.object.deleted', 'file', true, true, false),
+  ('storage.upload.completed', 'upload', false, true, false),
+  ('storage.upload.failed', 'upload', false, true, false),
+  ('storage.upload.expired', 'upload', false, true, false),
+  ('storage.upload.aborted', 'upload', false, true, false),
+  ('workflow.run.created', 'run', false, true, false),
+  ('workflow.run.started', 'run', false, true, false),
+  ('workflow.run.updated', 'run', false, true, false),
+  ('workflow.run.completed', 'run', false, true, false),
+  ('workflow.run.failed', 'run', false, true, true),
+  ('workflow.run.cancelled', 'run', false, true, false),
+  ('workflow.run.timed_out', 'run', false, true, false),
+  ('workflow.approval.requested', 'approval', false, true, true),
+  ('workflow.approval.resolved', 'approval', false, true, false),
+  ('workflow.report.published', 'report', true, true, false),
+  ('workflow.report.withdrawn', 'report', true, true, false),
+  ('machine.paired', 'machine', false, true, false),
+  ('machine.online', 'machine', false, true, false),
+  ('machine.offline', 'machine', false, true, false),
+  ('machine.revoked', 'machine', false, true, false),
+  ('settings.updated', 'settings', false, true, false),
+  ('fixture.item.created', 'item', true, true, false),
+  ('fixture.item.updated', 'item', true, true, false),
+  ('fixture.item.deleted', 'item', true, true, false),
+  ('demo.resource.created', 'demo', true, false, false),
+  ('demo.resource.updated', 'demo', true, false, false),
+  ('demo.resource.deleted', 'demo', true, false, false);
+--> statement-breakpoint
+-- An unregistered name has no route. Publishing one without naming its subscribers is a bug, so it fails the write.
 CREATE FUNCTION events.publish(p_app text, p_name text, p_resource text, p_id text, p_revision bigint,
   p_trace text DEFAULT NULL, p_correlation uuid DEFAULT NULL, p_causation uuid DEFAULT NULL,
   p_version integer DEFAULT 1, p_subscribers jsonb DEFAULT NULL)
@@ -1764,6 +1835,13 @@ DECLARE
   instant bigint := floor(extract(epoch from clock_timestamp()) * 1000);
   next_revision bigint;
 BEGIN
+  IF p_subscribers IS NULL THEN
+    SELECT CASE WHEN search THEN '["live","search"]'::jsonb ELSE '["live"]'::jsonb END INTO p_subscribers
+      FROM events.routes WHERE name = p_name;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Event % has no route', p_name USING ERRCODE = 'foreign_key_violation';
+    END IF;
+  END IF;
   INSERT INTO events.revisions AS current (app,resource,resource_id,revision)
     VALUES (p_app,p_resource,p_id,coalesce(p_revision,1))
     ON CONFLICT (app,resource,resource_id) DO UPDATE SET revision =
@@ -1773,10 +1851,6 @@ BEGIN
     VALUES (event_id,p_app,p_name,p_resource,p_id,next_revision,p_version,instant,
       coalesce(p_trace,nullif(current_setting('workspace.trace',true),''),replace(event_id::text,'-','')),
       coalesce(p_correlation,event_id),p_causation,jsonb_build_object('id',p_id));
-  IF p_subscribers IS NULL THEN
-    p_subscribers := CASE WHEN p_resource IN ('item','demo','file','public-file','report')
-      THEN '["live","search"]'::jsonb ELSE '["live"]'::jsonb END;
-  END IF;
   INSERT INTO events.deliveries(event,subscriber,due)
     SELECT event_id, value, instant FROM jsonb_array_elements_text(p_subscribers);
   RETURN event_id;
@@ -1798,8 +1872,6 @@ BEGIN
     PERFORM events.publish(NEW.app, 'identity.invitation.revoked', 'invitation', NEW.id::text, NULL);
     IF OLD.confirmed THEN
       PERFORM events.publish(NEW.app, 'identity.guest.revoked', 'grant', NEW.id::text, NULL);
-      PERFORM events.publish(NEW.app, 'demo.resource.deleted', 'demo', item.id::text, 2)
-        FROM core.demo_items item WHERE item."grant" = NEW.id ORDER BY item.id;
     END IF;
   END IF;
   RETURN NULL;
@@ -1808,26 +1880,6 @@ $$;
 --> statement-breakpoint
 CREATE TRIGGER invitation_events AFTER INSERT OR UPDATE ON core.invitations
 FOR EACH ROW EXECUTE FUNCTION events.invitation_changed();
---> statement-breakpoint
-CREATE FUNCTION events.demo_changed() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE
-  invitation uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD."grant" ELSE NEW."grant" END;
-  application text;
-BEGIN
-  SELECT app INTO STRICT application FROM core.invitations WHERE id = invitation;
-  IF TG_OP = 'DELETE' THEN
-    PERFORM events.publish(application, 'demo.resource.deleted', 'demo', OLD.id::text, 2);
-  ELSIF TG_OP = 'INSERT' THEN
-    PERFORM events.publish(application, 'demo.resource.created', 'demo', NEW.id::text, NULL);
-  ELSIF NEW.message IS DISTINCT FROM OLD.message THEN
-    PERFORM events.publish(application, 'demo.resource.updated', 'demo', NEW.id::text, 2);
-  END IF;
-  RETURN NULL;
-END;
-$$;
---> statement-breakpoint
-CREATE TRIGGER demo_events AFTER INSERT OR UPDATE OR DELETE ON core.demo_items
-FOR EACH ROW EXECUTE FUNCTION events.demo_changed();
 --> statement-breakpoint
 CREATE FUNCTION events.device_changed() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -1976,11 +2028,14 @@ FOR EACH ROW EXECUTE FUNCTION events.report_changed();
 INSERT INTO events.subscribers (id,capacity,retries) VALUES ('webhooks',4,5),('inbox',4,5);
 --> statement-breakpoint
 CREATE FUNCTION events.integration_subscribers() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  route events.routes%ROWTYPE;
 BEGIN
-  IF NEW.name IN ('workflow.run.failed','workflow.approval.requested','integration.failed','integration.approval') THEN
+  SELECT * INTO route FROM events.routes WHERE name = NEW.name;
+  IF route.inbox THEN
     INSERT INTO events.deliveries(event,subscriber,due) VALUES (NEW.id,'inbox',NEW.occurred);
   END IF;
-  IF EXISTS (SELECT 1 FROM webhooks.endpoints WHERE enabled AND destination IS NOT NULL
+  IF route.webhooks AND EXISTS (SELECT 1 FROM webhooks.endpoints WHERE enabled AND destination IS NOT NULL
     AND app=NEW.app AND NEW.name=ANY(events) AND since<=NEW.occurred) THEN
     INSERT INTO events.deliveries(event,subscriber,due) VALUES (NEW.id,'webhooks',NEW.occurred);
   END IF;
@@ -2037,9 +2092,6 @@ BEGIN
   RETURN NULL;
 END
 $$;
---> statement-breakpoint
-CREATE TRIGGER wake_scheduler AFTER INSERT ON events.deliveries
-FOR EACH ROW EXECUTE FUNCTION events.wake_scheduler('events');
 --> statement-breakpoint
 CREATE TRIGGER wake_scheduler AFTER INSERT ON events.automations
 FOR EACH ROW EXECUTE FUNCTION events.wake_scheduler('automations');
@@ -2105,6 +2157,165 @@ FOR EACH ROW EXECUTE FUNCTION agents.plan_events();
 CREATE TRIGGER wake_scheduler AFTER INSERT ON agents.pending_events
 FOR EACH ROW EXECUTE FUNCTION events.wake_scheduler('agents');
 --> statement-breakpoint
+-- Phase 07 (A1): statement-level wake triggers, so a batch write sends one NOTIFY per key. A task whose work is not
+-- covered here waits for its own due time or the scheduler ceiling.
+CREATE FUNCTION events.wake_subscribers() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE
+  woken text;
+BEGIN
+  FOR woken IN SELECT DISTINCT subscriber FROM inserted LOOP
+    PERFORM pg_notify('envoyos_work', 'events:' || woken);
+  END LOOP;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_subscribers AFTER INSERT ON events.deliveries
+REFERENCING NEW TABLE AS inserted FOR EACH STATEMENT EXECUTE FUNCTION events.wake_subscribers();
+--> statement-breakpoint
+-- Wakes TG_ARGV[0] when the statement inserted at least one row.
+CREATE FUNCTION events.wake_inserted() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM inserted) THEN
+    PERFORM pg_notify('envoyos_work', TG_ARGV[0]);
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_toolflows_inserted AFTER INSERT ON workflows.tool_runs
+REFERENCING NEW TABLE AS inserted FOR EACH STATEMENT EXECUTE FUNCTION events.wake_inserted('toolflows');
+--> statement-breakpoint
+-- The runner rewrites a waiting run on every pass. Only a real change of status or step wakes it, or it would spin.
+CREATE FUNCTION workflows.tool_run_changed() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id
+    WHERE new_rows.status <> old_rows.status OR new_rows.step <> old_rows.step
+  ) THEN
+    PERFORM pg_notify('envoyos_work', 'toolflows');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_toolflows_changed AFTER UPDATE ON workflows.tool_runs
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION workflows.tool_run_changed();
+--> statement-breakpoint
+CREATE TRIGGER wake_toolflows AFTER INSERT OR UPDATE OF enabled, trigger, next_at ON workflows.tool_flows
+FOR EACH STATEMENT EXECUTE FUNCTION events.wake_scheduler('toolflows');
+--> statement-breakpoint
+CREATE FUNCTION workflows.tool_flow_events() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM inserted JOIN workflows.tool_flows f
+      ON f.enabled AND f.trigger->>'kind' = 'event' AND f.trigger->>'app' = inserted.app
+      AND f.trigger->>'event' = inserted.name
+  ) THEN
+    PERFORM pg_notify('envoyos_work', 'toolflows');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_toolflows AFTER INSERT ON events.outbox
+REFERENCING NEW TABLE AS inserted FOR EACH STATEMENT EXECUTE FUNCTION workflows.tool_flow_events();
+--> statement-breakpoint
+-- Agent runs waiting for approval and tool flow steps wait on an execution to settle.
+CREATE FUNCTION integrations.execution_changed() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id WHERE new_rows.state <> old_rows.state) THEN
+    PERFORM pg_notify('envoyos_work', 'agents');
+    PERFORM pg_notify('envoyos_work', 'toolflows');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_waiters AFTER UPDATE ON integrations.executions
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION integrations.execution_changed();
+--> statement-breakpoint
+CREATE FUNCTION workflows.cancel_requested() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id
+    WHERE new_rows.status = 'cancelling' AND old_rows.status <> 'cancelling'
+  ) THEN
+    PERFORM pg_notify('envoyos_work', 'workflows');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_cancelling AFTER UPDATE ON workflows.runs
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION workflows.cancel_requested();
+--> statement-breakpoint
+CREATE FUNCTION storage.move_requested() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id
+    WHERE new_rows.state = 'moving' AND (old_rows.state <> 'moving' OR new_rows.revision <> old_rows.revision)
+  ) THEN
+    PERFORM pg_notify('envoyos_work', 'storage.move');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_move AFTER UPDATE ON storage.placement
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION storage.move_requested();
+--> statement-breakpoint
+-- A document needs publishing when its delivery mark is cleared or it is withdrawn. The publisher's own marks never
+-- match, so it does not wake itself.
+CREATE FUNCTION search.publish_inserted() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM inserted WHERE delivered_to IS NULL) THEN
+    PERFORM pg_notify('envoyos_work', 'search.publish');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_publish_inserted AFTER INSERT ON search.documents
+REFERENCING NEW TABLE AS inserted FOR EACH STATEMENT EXECUTE FUNCTION search.publish_inserted();
+--> statement-breakpoint
+CREATE FUNCTION search.publish_changed() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM old_rows JOIN new_rows USING (app, kind, id)
+    WHERE (new_rows.delivered_to IS NULL AND old_rows.delivered_to IS NOT NULL)
+      OR (new_rows.local_path = 'withdrawn' AND old_rows.local_path IS DISTINCT FROM 'withdrawn')
+  ) THEN
+    PERFORM pg_notify('envoyos_work', 'search.publish');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_publish_changed AFTER UPDATE ON search.documents
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION search.publish_changed();
+--> statement-breakpoint
+CREATE FUNCTION integrations.wake_refresh_waiters() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM pg_notify('envoyos_work', 'connection:' || NEW.id::text);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_refresh_waiters AFTER UPDATE OF refresh_until ON integrations.connections
+FOR EACH ROW WHEN (OLD.refresh_until IS NOT NULL AND NEW.refresh_until IS NULL)
+EXECUTE FUNCTION integrations.wake_refresh_waiters();
+--> statement-breakpoint
 INSERT INTO storage.placement (id, destination, state, revision) VALUES ('files', 'local', 'ready', gen_random_uuid());
 --> statement-breakpoint
 -- The runtime cannot delete audit rows. This function, owned by the migrator, prunes them and refuses any cut inside
@@ -2142,7 +2353,7 @@ GRANT SELECT, INSERT, UPDATE ON agents.controls TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON agents.definitions TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, DELETE ON agents.pending_events TO runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON agents.pending_events TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON agents.runs TO runtime;
 --> statement-breakpoint
@@ -2156,6 +2367,8 @@ GRANT SELECT, INSERT, UPDATE ON ai.profiles TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON ai.requests TO runtime;
 --> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON ai.usage_days TO runtime;
+--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON core.app_sessions TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON core.authorization_codes TO runtime;
@@ -2163,8 +2376,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON core.authorization_codes TO runtime;
 GRANT SELECT, INSERT, DELETE ON core.blocked_capabilities TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON core.credentials TO runtime;
---> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON core.demo_items TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON core.devices TO runtime;
 --> statement-breakpoint
@@ -2188,8 +2399,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON core.passkey_challenges TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON core.passkeys TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, DELETE ON core.paused_schedules TO runtime;
---> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON core.recovery_codes TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON core.retention_runs TO runtime;
@@ -2207,8 +2416,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON core.share_sessions TO runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON core.share_uploads TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON core.shares TO runtime;
---> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON core.workload_attempts TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON core.workspace_grants TO runtime;
 --> statement-breakpoint
@@ -2229,6 +2436,8 @@ GRANT SELECT, INSERT ON events.publications TO runtime;
 GRANT SELECT, INSERT, DELETE ON events.receipts TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON events.revisions TO runtime;
+--> statement-breakpoint
+GRANT SELECT ON events.routes TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON events.rules TO runtime;
 --> statement-breakpoint
@@ -2305,6 +2514,8 @@ GRANT SELECT ON recovery.checks TO runtime;
 GRANT SELECT ON recovery.isolation TO runtime;
 --> statement-breakpoint
 GRANT SELECT ON recovery.points TO runtime;
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ON search.delivery_lease TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON search.documents TO runtime;
 --> statement-breakpoint

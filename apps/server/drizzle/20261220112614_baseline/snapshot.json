@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "e0a471e1-6113-48f4-a622-5114da429e52",
+  "id": "1e67d9c9-7038-480c-9664-71bd7218607f",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -230,25 +230,6 @@
       "statementTarget": [
         "table",
         "core",
-        "workload_attempts"
-      ],
-      "writes": [
-        "s|tbl|core.workload_attempts",
-        "n|tbl|core.workload_attempts",
-        "e|tbl|core.workload_attempts",
-        "n|rel|core.workload_attempts",
-        "n|type|core.workload_attempts",
-        "n|rel|core.workload_attempts_pkey"
-      ],
-      "reads": [
-        "n|sch|core"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "core",
         "blocked_capabilities"
       ],
       "writes": [
@@ -258,44 +239,6 @@
         "n|rel|core.blocked_capabilities",
         "n|type|core.blocked_capabilities",
         "n|rel|core.blocked_capabilities_pkey"
-      ],
-      "reads": [
-        "n|sch|core"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "core",
-        "paused_schedules"
-      ],
-      "writes": [
-        "s|tbl|core.paused_schedules",
-        "n|tbl|core.paused_schedules",
-        "e|tbl|core.paused_schedules",
-        "n|rel|core.paused_schedules",
-        "n|type|core.paused_schedules",
-        "n|rel|core.paused_schedules_pkey"
-      ],
-      "reads": [
-        "n|sch|core"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "core",
-        "demo_items"
-      ],
-      "writes": [
-        "s|tbl|core.demo_items",
-        "n|tbl|core.demo_items",
-        "e|tbl|core.demo_items",
-        "n|rel|core.demo_items",
-        "n|type|core.demo_items",
-        "n|rel|core.demo_items_pkey"
       ],
       "reads": [
         "n|sch|core"
@@ -715,6 +658,25 @@
       "statementTarget": [
         "table",
         "search",
+        "delivery_lease"
+      ],
+      "writes": [
+        "s|tbl|search.delivery_lease",
+        "n|tbl|search.delivery_lease",
+        "e|tbl|search.delivery_lease",
+        "n|rel|search.delivery_lease",
+        "n|type|search.delivery_lease",
+        "n|rel|search.delivery_lease_pkey"
+      ],
+      "reads": [
+        "n|sch|search"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "search",
         "documents"
       ],
       "writes": [
@@ -952,6 +914,25 @@
         "n|rel|events.revisions",
         "n|type|events.revisions",
         "n|rel|events.revisions_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "routes"
+      ],
+      "writes": [
+        "s|tbl|events.routes",
+        "n|tbl|events.routes",
+        "e|tbl|events.routes",
+        "n|rel|events.routes",
+        "n|type|events.routes",
+        "n|rel|events.routes_pkey"
       ],
       "reads": [
         "n|sch|events"
@@ -1602,6 +1583,25 @@
         "n|rel|ai.requests",
         "n|type|ai.requests",
         "n|rel|ai.requests_pkey"
+      ],
+      "reads": [
+        "n|sch|ai"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "ai",
+        "usage_days"
+      ],
+      "writes": [
+        "s|tbl|ai.usage_days",
+        "n|tbl|ai.usage_days",
+        "e|tbl|ai.usage_days",
+        "n|rel|ai.usage_days",
+        "n|type|ai.usage_days",
+        "n|rel|ai.usage_days_pkey"
       ],
       "reads": [
         "n|sch|ai"
@@ -2488,87 +2488,6 @@
         "n|tbl|core.idempotency",
         "n|sch|core",
         "n|col|core.idempotency.created_at"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "core",
-        "workload_attempts",
-        "workload_recent"
-      ],
-      "writes": [
-        "s|idx|core.workload_recent",
-        "n|idx|core.workload_recent",
-        "e|idx|core.workload_recent",
-        "n|rel|core.workload_recent"
-      ],
-      "reads": [
-        "n|tbl|core.workload_attempts",
-        "n|sch|core",
-        "n|col|core.workload_attempts.app",
-        "n|col|core.workload_attempts.started_at"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "core",
-        "workload_attempts",
-        "workload_expiry"
-      ],
-      "writes": [
-        "s|idx|core.workload_expiry",
-        "n|idx|core.workload_expiry",
-        "e|idx|core.workload_expiry",
-        "n|rel|core.workload_expiry"
-      ],
-      "reads": [
-        "n|tbl|core.workload_attempts",
-        "n|sch|core",
-        "n|col|core.workload_attempts.finished_at"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "core",
-        "workload_attempts",
-        "workload_running"
-      ],
-      "writes": [
-        "s|idx|core.workload_running",
-        "n|idx|core.workload_running",
-        "e|idx|core.workload_running",
-        "n|rel|core.workload_running"
-      ],
-      "reads": [
-        "n|tbl|core.workload_attempts",
-        "n|sch|core",
-        "n|col|core.workload_attempts.heartbeat"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "core",
-        "demo_items",
-        "demo_grant"
-      ],
-      "writes": [
-        "s|idx|core.demo_grant",
-        "n|idx|core.demo_grant",
-        "e|idx|core.demo_grant",
-        "n|rel|core.demo_grant"
-      ],
-      "reads": [
-        "n|tbl|core.demo_items",
-        "n|sch|core",
-        "n|col|core.demo_items.grant"
       ]
     },
     {
@@ -4406,6 +4325,47 @@
       "statementType": "create_index",
       "statementTarget": [
         "index",
+        "ai",
+        "requests",
+        "requests_unsettled"
+      ],
+      "writes": [
+        "s|idx|ai.requests_unsettled",
+        "n|idx|ai.requests_unsettled",
+        "e|idx|ai.requests_unsettled",
+        "n|rel|ai.requests_unsettled"
+      ],
+      "reads": [
+        "n|tbl|ai.requests",
+        "n|sch|ai",
+        "n|col|ai.requests.owner",
+        "n|col|ai.requests.environment"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "ai",
+        "usage_days",
+        "usage_days_day"
+      ],
+      "writes": [
+        "s|idx|ai.usage_days_day",
+        "n|idx|ai.usage_days_day",
+        "e|idx|ai.usage_days_day",
+        "n|rel|ai.usage_days_day"
+      ],
+      "reads": [
+        "n|tbl|ai.usage_days",
+        "n|sch|ai",
+        "n|col|ai.usage_days.day"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
         "library",
         "instructions",
         "instruction_revision"
@@ -4659,13 +4619,13 @@
         "index",
         "agents",
         "runs",
-        "agent_retention"
+        "agent_runs_sealed"
       ],
       "writes": [
-        "s|idx|agents.agent_retention",
-        "n|idx|agents.agent_retention",
-        "e|idx|agents.agent_retention",
-        "n|rel|agents.agent_retention"
+        "s|idx|agents.agent_runs_sealed",
+        "n|idx|agents.agent_runs_sealed",
+        "e|idx|agents.agent_runs_sealed",
+        "n|rel|agents.agent_runs_sealed"
       ],
       "reads": [
         "n|tbl|agents.runs",
@@ -5608,29 +5568,6 @@
         "n|tbl|storage.uploads",
         "n|sch|storage",
         "n|col|storage.uploads.candidate_key"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "core",
-        "demo_items"
-      ],
-      "writes": [
-        "s|fk|core.demo_items.demo_items_grant_invitations_id_fkey",
-        "n|fk|core.demo_items.demo_items_grant_invitations_id_fkey",
-        "e|fk|core.demo_items.demo_items_grant_invitations_id_fkey",
-        "n|con|core.demo_items.demo_items_grant_invitations_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|core.demo_items",
-        "n|sch|core",
-        "n|tbl|core.invitations",
-        "n|sch|core",
-        "n|col|core.demo_items.grant",
-        "n|col|core.invitations.id",
-        "e|uniqueness|core.invitations.id"
       ]
     },
     {
@@ -7764,25 +7701,7 @@
     },
     {
       "schema": "core",
-      "name": "workload_attempts",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "core",
       "name": "blocked_capabilities",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "core",
-      "name": "paused_schedules",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "core",
-      "name": "demo_items",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -7914,6 +7833,12 @@
     },
     {
       "schema": "search",
+      "name": "delivery_lease",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "search",
       "name": "documents",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -7987,6 +7912,12 @@
     {
       "schema": "events",
       "name": "revisions",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "events",
+      "name": "routes",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -8191,6 +8122,12 @@
     {
       "schema": "ai",
       "name": "requests",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "ai",
+      "name": "usage_days",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -8622,123 +8559,6 @@
     },
     {
       "schema": "core",
-      "table": "workload_attempts",
-      "name": "id",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "app",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "name",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "kind",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "status",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "started_at",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "heartbeat",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "finished_at",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "trace",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
       "table": "blocked_capabilities",
       "name": "app",
       "type": "text",
@@ -8754,71 +8574,6 @@
       "schema": "core",
       "table": "blocked_capabilities",
       "name": "capability",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "paused_schedules",
-      "name": "app",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "paused_schedules",
-      "name": "name",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "demo_items",
-      "name": "id",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "demo_items",
-      "name": "grant",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "core",
-      "table": "demo_items",
-      "name": "message",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -9135,7 +8890,7 @@
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "'demo'",
+      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -10910,6 +10665,19 @@
     },
     {
       "schema": "core",
+      "table": "installations",
+      "name": "last_used",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
       "table": "installation_operations",
       "name": "operation",
       "type": "uuid",
@@ -11172,6 +10940,45 @@
       "schema": "core",
       "table": "setting_revisions",
       "name": "revision",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "delivery_lease",
+      "name": "id",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "delivery_lease",
+      "name": "holder",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "delivery_lease",
+      "name": "until",
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -12356,6 +12163,71 @@
       "table": "revisions",
       "name": "revision",
       "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "routes",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "routes",
+      "name": "resource",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "routes",
+      "name": "search",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "routes",
+      "name": "webhooks",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "routes",
+      "name": "inbox",
+      "type": "boolean",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -16408,6 +16280,162 @@
       "entityType": "columns"
     },
     {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "owner",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "environment",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "day",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "app",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "agent",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "provider",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "role",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "model",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "settled",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "held",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "requests",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "tokens",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
       "schema": "library",
       "table": "instructions",
       "name": "id",
@@ -16895,6 +16923,32 @@
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "agents",
+      "table": "pending_events",
+      "name": "attempts",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "agents",
+      "table": "pending_events",
+      "name": "retry_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -19348,6 +19402,19 @@
     {
       "schema": "workflows",
       "table": "worker_policies",
+      "name": "timezone",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "worker_policies",
       "name": "revision",
       "type": "integer",
       "typeSchema": null,
@@ -20816,6 +20883,32 @@
     },
     {
       "schema": "storage",
+      "table": "native_objects",
+      "name": "state",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'live'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "native_objects",
+      "name": "revision",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
       "table": "objects",
       "name": "id",
       "type": "uuid",
@@ -21641,93 +21734,6 @@
       "columns": [
         {
           "value": "created_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "workload_recent",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "app",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "started_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "workload_expiry",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "finished_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "workload_running",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "heartbeat",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": "\"status\" = 'running'",
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "core",
-      "table": "demo_items",
-      "name": "demo_grant",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "grant",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -24012,6 +24018,53 @@
       "entityType": "indexes"
     },
     {
+      "schema": "ai",
+      "table": "requests",
+      "name": "requests_unsettled",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "owner",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "environment",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "(\"cost\" is null)",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "usage_days_day",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "day",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
       "schema": "library",
       "table": "instructions",
       "name": "instruction_revision",
@@ -24331,7 +24384,7 @@
     {
       "schema": "agents",
       "table": "runs",
-      "name": "agent_retention",
+      "name": "agent_runs_sealed",
       "nameExplicit": true,
       "columns": [
         {
@@ -24343,7 +24396,7 @@
         }
       ],
       "isUnique": false,
-      "where": null,
+      "where": "\"state\" IS NOT NULL",
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -25506,23 +25559,6 @@
       "with": "",
       "method": "btree",
       "entityType": "indexes"
-    },
-    {
-      "schema": "core",
-      "table": "demo_items",
-      "name": "demo_items_grant_invitations_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "grant"
-      ],
-      "schemaTo": "core",
-      "tableTo": "invitations",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "entityType": "fks"
     },
     {
       "schema": "core",
@@ -27071,17 +27107,6 @@
     },
     {
       "schema": "core",
-      "table": "paused_schedules",
-      "name": "paused_schedules_pkey",
-      "columns": [
-        "app",
-        "name"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "core",
       "table": "setting_overrides",
       "name": "setting_overrides_pkey",
       "columns": [
@@ -27234,6 +27259,23 @@
       "entityType": "pks"
     },
     {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "usage_days_pkey",
+      "columns": [
+        "owner",
+        "environment",
+        "day",
+        "app",
+        "agent",
+        "provider",
+        "role",
+        "model"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "schema": "agents",
       "table": "definitions",
       "name": "definitions_pkey",
@@ -27376,26 +27418,6 @@
       "name": "retention_runs_pkey",
       "columns": [
         "target"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "workload_attempts_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "core",
-      "table": "demo_items",
-      "name": "demo_items_pkey",
-      "columns": [
-        "id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -27592,6 +27614,16 @@
     },
     {
       "schema": "search",
+      "table": "delivery_lease",
+      "name": "delivery_lease_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "search",
       "table": "rebuilds",
       "name": "rebuilds_pkey",
       "columns": [
@@ -27646,6 +27678,16 @@
       "name": "outbox_pkey",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "events",
+      "table": "routes",
+      "name": "routes_pkey",
+      "columns": [
+        "name"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -28532,20 +28574,6 @@
     },
     {
       "schema": "core",
-      "table": "workload_attempts",
-      "name": "workload_attempts_kind",
-      "value": "\"kind\" IN ('schedule', 'workflow')",
-      "entityType": "checks"
-    },
-    {
-      "schema": "core",
-      "table": "workload_attempts",
-      "name": "workload_attempts_status",
-      "value": "\"status\" IN ('running', 'completed', 'failed', 'interrupted')",
-      "entityType": "checks"
-    },
-    {
-      "schema": "core",
       "table": "blocked_capabilities",
       "name": "blocked_capabilities_capability",
       "value": "\"capability\" IN ('storage', 'mcp', 'search')",
@@ -28846,6 +28874,20 @@
       "entityType": "checks"
     },
     {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "usage_days_environment",
+      "value": "\"environment\" IN ('development', 'staging', 'production')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "ai",
+      "table": "usage_days",
+      "name": "usage_days_provider",
+      "value": "\"provider\" IN ('openai', 'anthropic', 'google', 'openrouter', 'cloudflare', 'ollama', 'compatible')",
+      "entityType": "checks"
+    },
+    {
       "schema": "library",
       "table": "instructions",
       "name": "instructions_environment",
@@ -29032,6 +29074,13 @@
       "table": "placement",
       "name": "placement_state",
       "value": "\"state\" IN ('moving', 'failed', 'ready')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "storage",
+      "table": "native_objects",
+      "name": "native_objects_state",
+      "value": "\"state\" IN ('pending', 'live', 'deleting')",
       "entityType": "checks"
     },
     {

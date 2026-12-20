@@ -7,8 +7,8 @@ import type { Transaction } from "@envoyos/database/Database"
 import { and, eq, notInArray } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { runs } from "../Schema.ts"
-import { terminal, transition } from "../Transitions.ts"
+import { runs, terminal } from "../Schema.ts"
+import { transition } from "../Transitions.ts"
 import { occurrences } from "./Schema.ts"
 
 /** @internal */

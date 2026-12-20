@@ -12,6 +12,7 @@ import { bindings } from "@envoyos/integrations/Schema"
 import type { saveFlow } from "@envoyos/protocol/Integrations"
 import type { runStatus } from "@envoyos/protocol/Workflows"
 import type { BindingId, RunId } from "@envoyos/sdk/Identifiers"
+import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
   bigint,
@@ -34,6 +35,17 @@ import {
  * @since 0.0.1
  */
 export const workflowSchema = pgSchema("workflows")
+
+/**
+ * Final states that release capacity and prevent resumption.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const terminal: Array<typeof runStatus.Type> = ["completed", "failed", "cancelled", "timed_out"]
+
+const finished = sql.raw(terminal.map((status) => `'${status}'`).join(", "))
 
 /**
  * Run state and the unique replay key per application, principal and job.
@@ -87,7 +99,9 @@ export const runs = workflowSchema.table("runs", {
   index("runs_scope").on(r.app, r.created),
   index("runs_parent").on(r.parent),
   index("runs_binding").on(r.binding),
-  index("runs_credential").on(r.credential)
+  index("runs_credential").on(r.credential),
+  index("runs_active").on(r.app, r.status).where(sql`${r.status} NOT IN (${finished})`),
+  index("runs_finished").on(r.updated).where(sql`${r.status} IN (${finished})`)
 ])
 
 /**
@@ -114,7 +128,11 @@ export const attempts = workflowSchema.table("attempts", {
   finished: epochMillis(),
   outcome: text(),
   lease: epochMillis()
-}, (r) => [primaryKey({ columns: [r.run, r.generation] })])
+}, (r) => [
+  primaryKey({ columns: [r.run, r.generation] }),
+  index("attempts_open_lease").on(r.lease).where(sql`${r.finished} IS NULL`),
+  index("attempts_open_machine").on(r.machine).where(sql`${r.finished} IS NULL`)
+])
 
 /**
  * Decisions bound to an action digest and approver. `expires` is the decision deadline.

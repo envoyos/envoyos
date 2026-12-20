@@ -15,8 +15,8 @@ import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
 import { initialStatus } from "./DispatchPolicy.ts"
 import { submitIn, workload } from "./Installed.ts"
 import { conflict, definition, imageInput, invalid, JobError, reportInput, validate } from "./Jobs.ts"
-import { attempts as attemptRows, history, runs } from "./Schema.ts"
-import { locked, terminal, transition } from "./Transitions.ts"
+import { attempts as attemptRows, history, runs, terminal } from "./Schema.ts"
+import { locked, transition } from "./Transitions.ts"
 
 /**
  * An app and principal scoped command with a caller-supplied replay key.

@@ -10,16 +10,7 @@ import { and, eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { conflict, JobError } from "./Jobs.ts"
-import { history, reports, type Run, runs } from "./Schema.ts"
-
-/**
- * Final states that release capacity and prevent resumption.
- *
- * @stability unstable
- * @category constants
- * @since 0.0.1
- */
-export const terminal: Array<Run["status"]> = ["completed", "failed", "cancelled", "timed_out"]
+import { history, reports, type Run, runs, terminal } from "./Schema.ts"
 
 /**
  * Locks a run for a state change or reports that its ID is missing.

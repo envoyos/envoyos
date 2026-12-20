@@ -22,8 +22,8 @@ import { conflict, JobError } from "./Jobs.ts"
 import { pauseStep, unfinished } from "./Journal.ts"
 import { leaseMs } from "./machines/Access.ts"
 import { schedules } from "./scheduling/Schema.ts"
-import { attempts, type Run, runs, steps } from "./Schema.ts"
-import { locked, terminal, transition } from "./Transitions.ts"
+import { attempts, type Run, runs, steps, terminal } from "./Schema.ts"
+import { locked, transition } from "./Transitions.ts"
 import { openAt, policy } from "./WorkerPolicies.ts"
 
 const finish = Effect.fnUntraced(

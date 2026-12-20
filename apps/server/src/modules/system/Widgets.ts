@@ -10,7 +10,7 @@ import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { Snapshot, type WidgetInput } from "@envoyos/sdk/Widgets"
 import { submitIn } from "@envoyos/workflows/Installed"
 import { conflict, invalid } from "@envoyos/workflows/Jobs"
-import { terminal } from "@envoyos/workflows/Transitions"
+import { terminal } from "@envoyos/workflows/Schema"
 import { Effect, Schema } from "effect"
 
 interface Request {

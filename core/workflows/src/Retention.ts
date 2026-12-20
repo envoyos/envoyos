@@ -9,8 +9,7 @@ import { and, eq, exists, inArray, lt, notInArray } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { invalid } from "./Jobs.ts"
-import { attempts, history, runs, steps } from "./Schema.ts"
-import { terminal } from "./Transitions.ts"
+import { attempts, history, runs, steps, terminal } from "./Schema.ts"
 
 /**
  * Previews or prunes up to 100 old terminal histories. Keeps final outcomes,

@@ -11,8 +11,8 @@ import { Clock, Effect, Metric } from "effect"
 import { appCapacity, dispatchOrder } from "./DispatchPolicy.ts"
 import { dispatch } from "./Engine.ts"
 import { definition } from "./Jobs.ts"
-import { approvals, type Run, runs } from "./Schema.ts"
-import { terminal, transition } from "./Transitions.ts"
+import { approvals, type Run, runs, terminal } from "./Schema.ts"
+import { transition } from "./Transitions.ts"
 
 const claimed: Array<Run["status"]> = ["running", "dispatching", "cancelling"]
 

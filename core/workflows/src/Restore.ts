@@ -12,8 +12,8 @@ import { pauseStep, unfinished } from "./Journal.ts"
 import { due } from "./scheduling/Recurrence.ts"
 import { schedules } from "./scheduling/Schema.ts"
 import { timerOperation } from "./scheduling/Timers.ts"
-import { attempts, runs } from "./Schema.ts"
-import { terminal, transition } from "./Transitions.ts"
+import { attempts, runs, terminal } from "./Schema.ts"
+import { transition } from "./Transitions.ts"
 
 /**
  * The caller holds the installation write lock and sets its restore ticket in the same transaction.

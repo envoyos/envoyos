@@ -19,8 +19,7 @@ import { visible } from "./scheduling/History.ts"
 import { invalidate } from "./scheduling/Invalidate.ts"
 import { due, preview, type Rule, ScheduleError } from "./scheduling/Recurrence.ts"
 import { occurrences, schedules } from "./scheduling/Schema.ts"
-import { policies, runs } from "./Schema.ts"
-import { terminal } from "./Transitions.ts"
+import { policies, runs, terminal } from "./Schema.ts"
 import { policy } from "./WorkerPolicies.ts"
 
 type Schedule = typeof schedules.$inferSelect

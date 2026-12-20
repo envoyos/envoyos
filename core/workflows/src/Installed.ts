@@ -17,8 +17,8 @@ import { isDeepStrictEqual } from "node:util"
 
 import { request as approval } from "./Approvals.ts"
 import { conflict, invalid, JobError } from "./Jobs.ts"
-import { history, runs } from "./Schema.ts"
-import { locked, terminal, transition } from "./Transitions.ts"
+import { history, runs, terminal } from "./Schema.ts"
+import { locked, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
 
 /** @internal */

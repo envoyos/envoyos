@@ -1,0 +1,30 @@
+/**
+ * Registers the reference apps' share and search sources when fixtures are enabled.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { eq } from "drizzle-orm"
+import { Effect, Layer } from "effect"
+
+import { ShareSources, type TextSource } from "../identity/ShareSources.ts"
+import { SearchSources } from "../workspace/SearchSources.ts"
+import { alphaItems, betaItems } from "./Schema.ts"
+import { fixtureProviders } from "./Search.ts"
+
+const text = (table: typeof alphaItems | typeof betaItems): TextSource => (call, id) =>
+  call.tx.select({ message: table.message }).from(table).where(eq(table.id, id)).for("share").pipe(
+    Effect.map(([row]) => row?.message)
+  )
+
+/**
+ * Provides the alpha and beta entries of every fixture reference. Production never builds this layer.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const fixtureSources = Layer.mergeAll(
+  Layer.succeed(ShareSources, new Map([["alpha", text(alphaItems)], ["beta", text(betaItems)]])),
+  Layer.succeed(SearchSources, new Map([["alpha", fixtureProviders("alpha")], ["beta", fixtureProviders("beta")]]))
+)

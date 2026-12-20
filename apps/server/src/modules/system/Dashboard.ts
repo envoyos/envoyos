@@ -120,9 +120,7 @@ export function dashboardRoutes(config: ServerConfig) {
 
           return {
             apps: [
-              ...config.apps.filter((app) =>
-                app.capabilities?.includes("web") || config.fixtures && ["alpha", "beta"].includes(app.id)
-              ).map(({ id, name, host }) => ({ id, name, host: host + config.suffix })),
+              ...config.apps.map(({ id, name, host }) => ({ id, name, host: host + config.suffix })),
               ...yield* homeApps(call)
             ],
             inbox: messages.map(({ id, app, content, updated, read }) => ({

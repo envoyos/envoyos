@@ -9,7 +9,7 @@ import type { Call } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { shares } from "@envoyos/sharing/Schema"
-import { and, desc, eq, gt, type SQL, sql, type SQLWrapper, type Table } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, type SQL, sql, type SQLWrapper, type Table } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { credentialFields } from "../identity/CredentialInventory.ts"
@@ -93,7 +93,8 @@ export const accessInventory = Effect.fn("Access.inventory")(function*(
         id: invitations.id,
         name: invitations.label,
         app: sql<string>`coalesce(${installations.slug}, ${invitations.app})`,
-        demo: sql<boolean>`${invitations.app} in ('alpha', 'beta')`,
+        // Demo invitations target a registered app. Installed-app invitations hold the installation ID.
+        demo: sql<boolean>`${inArray(invitations.app, [...call.apps])}`,
         role: invitations.role,
         workspace: invitations.workspace,
         actions: invitations.actions,

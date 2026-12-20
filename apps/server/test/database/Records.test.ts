@@ -22,6 +22,7 @@ import { randomUUID } from "node:crypto"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
 import { alphaItems, betaItems } from "../../src/modules/fixtures/Schema.ts"
+import { fixtureSources } from "../../src/modules/fixtures/Sources.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { runOnce } from "../../src/platform/http/Idempotency.ts"
 import { domain } from "../fixtures/Applications.ts"
@@ -309,7 +310,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         } as const
         yield* db.insert(owner).values({ id: viewer.owner })
         yield* db.update(alphaItems).set({ message: "updated" }).where(eq(alphaItems.id, id))
-        const sources = providers(["alpha", "beta"]).filter((source) => source.kind === "item")
+        const sources = (yield* providers(["alpha", "beta"]).pipe(Effect.provide(fixtureSources))).filter((source) =>
+          source.kind === "item"
+        )
         const records = yield* Effect.forEach(sources, (source) => source.resolve(viewer, id))
         assert.include(records[0], { title: "updated", revision: 2 })
         assert.include(records[1], { title: "two", revision: 1 })

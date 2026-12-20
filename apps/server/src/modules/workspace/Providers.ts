@@ -1,5 +1,5 @@
 /**
- * Search providers for fixture items, demo notes, files and published reports.
+ * Search providers for files and published reports, plus the sources registered apps add.
  *
  * @stability unstable
  * @since 0.0.1
@@ -7,22 +7,23 @@
 import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
-import { demoItems, guests, invitations } from "@envoyos/identity/access/Schema"
-import { owner } from "@envoyos/identity/passkeys/Schema"
+import { invitations } from "@envoyos/identity/access/Schema"
 import { ObjectId, RunId } from "@envoyos/sdk/Identifiers"
 import { type Provider, type RecordInput, registered } from "@envoyos/search/Providers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { reports, runs } from "@envoyos/workflows/Schema"
-import { and, desc, eq, gt, isNotNull, isNull, sql, type SQLWrapper } from "drizzle-orm"
+import { and, eq, gt, isNotNull, isNull, sql, type SQLWrapper } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { publicFiles } from "./PublicFiles.ts"
+import { SearchSources } from "./SearchSources.ts"
 
 const isUuid = Schema.is(uuid)
 const isRunId = Schema.is(RunId)
 const isObjectId = Schema.is(ObjectId)
-const note = (row: { id: string; message: string; owner: string; revision: number | null }): RecordInput => ({
+
+/** @internal */
+export const note = (row: { id: string; message: string; owner: string; revision: number | null }): RecordInput => ({
   id: row.id,
   owner: row.owner,
   title: row.message,
@@ -30,13 +31,15 @@ const note = (row: { id: string; message: string; owner: string; revision: numbe
   revision: row.revision ?? 1
 })
 
-const revisionFor = (
+/** @internal */
+export const revisionFor = (
   app: string,
   kind: "item" | "demo" | "file",
   id: SQLWrapper
 ) => and(eq(revisions.app, app), eq(revisions.resource, kind), eq(revisions.resourceId, sql`${id}::text`))
 
-function ownerRecords(
+/** @internal */
+export function ownerRecords(
   rows: (after: string | undefined, limit: number, id?: string) => ReturnType<Provider["enumerate"]>
 ): Pick<Provider, "enumerate" | "load" | "resolve"> {
   return {
@@ -47,29 +50,6 @@ function ownerRecords(
       const [row] = yield* rows(undefined, 1, id)
       return row?.owner === viewer.owner && !row.deleted ? row : undefined
     })
-  }
-}
-
-function notes(app: string, table: typeof alphaItems | typeof betaItems): Provider {
-  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
-    const db = yield* Database
-    const result = yield* db.select({
-      id: table.id,
-      message: table.message,
-      owner: owner.id,
-      revision: revisions.revision
-    }).from(table).crossJoin(owner)
-      .leftJoin(revisions, revisionFor(app, "item", table.id)).where(
-        and(after ? gt(table.id, after) : undefined, id ? eq(table.id, id) : undefined)
-      ).orderBy(table.id).limit(limit)
-    return result.map(note)
-  })
-
-  return {
-    app,
-    kind: "item",
-    route: "/" + app + "/items",
-    ...ownerRecords(rows)
   }
 }
 
@@ -160,67 +140,6 @@ function publishedReports(app: string): Provider {
   }
 }
 
-function demos(app: string): Provider {
-  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
-    const db = yield* Database
-    const now = yield* Clock.currentTimeMillis
-    const result = yield* db.select({
-      id: demoItems.id,
-      message: demoItems.message,
-      owner: guests.id,
-      revision: revisions.revision
-    }).from(demoItems)
-      .innerJoin(invitations, eq(demoItems.grant, invitations.id)).innerJoin(
-        guests,
-        eq(guests.id, invitations.guestId)
-      ).leftJoin(revisions, revisionFor(app, "demo", demoItems.id)).where(
-        and(
-          eq(invitations.app, app),
-          eq(guests.disabled, false),
-          eq(invitations.confirmed, true),
-          eq(invitations.revoked, false),
-          gt(invitations.expires, now),
-          after ? gt(demoItems.id, after) : undefined,
-          id ? eq(demoItems.id, id) : undefined
-        )
-      ).orderBy(demoItems.id).limit(limit)
-    return result.map(note)
-  })
-
-  return {
-    app,
-    kind: "demo",
-    route: "/" + app + "/demo",
-    listOnly: true,
-    enumerate: rows,
-    load: (id) => rows(undefined, 1, id),
-    resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "guest" || !isUuid(id)) return
-      const db = yield* Database
-      const now = yield* Clock.currentTimeMillis
-      const active = db.select({ id: invitations.id }).from(invitations).innerJoin(
-        guests,
-        eq(guests.id, invitations.guestId)
-      ).where(and(currentGrant(app, viewer.owner, now), eq(guests.disabled, false))).orderBy(
-        desc(invitations.expires),
-        invitations.id
-      ).limit(1).as("active_grant")
-
-      const [item] = yield* db.select({
-        id: demoItems.id,
-        message: demoItems.message,
-        grant: demoItems.grant,
-        revision: revisions.revision
-      }).from(demoItems).innerJoin(active, eq(active.id, demoItems.grant)).leftJoin(
-        revisions,
-        revisionFor(app, "demo", demoItems.id)
-      )
-        .where(eq(demoItems.id, id))
-      if (item && item.grant === viewer.grantRevision) return note({ ...item, owner: viewer.owner })
-    })
-  }
-}
-
 /**
  * Builds the provider registry for enabled apps with separate public and private audiences.
  *
@@ -228,10 +147,12 @@ function demos(app: string): Provider {
  * @category operations
  * @since 0.0.1
  */
-export const providers = (apps: ReadonlyArray<string>) => apps.flatMap((app) => {
-  const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
-  const shared = [files(app), publicFiles(app), publishedReports(app)]
-  const sources = table ? [notes(app, table), demos(app), ...shared] : shared
-  if (!registered(sources)) throw new Error("Invalid search providers for " + app)
-  return sources
+export const providers = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
+  const extra = yield* SearchSources
+
+  return apps.flatMap((app) => {
+    const sources = [...extra.get(app) ?? [], files(app), publicFiles(app), publishedReports(app)]
+    if (!registered(sources)) throw new Error("Invalid search providers for " + app)
+    return sources
+  })
 })

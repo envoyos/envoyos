@@ -95,7 +95,9 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
       if (operation === "workspace.settings.search") return { enabled }
       if (!enabled) return yield* new ProviderError({ reason: "Denied" })
 
-      const sources = providers([app]).filter((source) => source.kind !== "demo" && source.kind !== "public-file")
+      const sources = (yield* providers([app])).filter((source) =>
+        source.kind !== "demo" && source.kind !== "public-file"
+      )
 
       return yield* search(
         sources,

@@ -401,7 +401,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
             currentTimeMillisUnsafe: () => time
           })
         )
-      const files = providers([actor.app]).find((source) => source.kind === "file")!
+      const files = (yield* providers([actor.app])).find((source) => source.kind === "file")!
       const [original] = yield* files.enumerate(undefined, 1)
       yield* mutate(actor, id, { collectionId: randomUUID() })
       const [moved] = yield* files.enumerate(undefined, 1)

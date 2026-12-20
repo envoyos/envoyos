@@ -26,7 +26,7 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
   const project: Consumer = (claim) =>
     record(claim, (tx) => Effect.gen(function*() {
       const { app, resource, resourceId: id } = claim.event
-      const provider = sources.find((source) => source.app === app && source.kind === resource)
+      const provider = (yield* sources).find((source) => source.app === app && source.kind === resource)
       if (!provider?.load) return yield* Effect.fail("UnavailableProvider")
       const { active, models } = yield* lockIndex(tx)
       const [current] = yield* provider.load(id)

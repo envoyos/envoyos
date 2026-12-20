@@ -15,6 +15,7 @@ import { Effect, Layer } from "effect"
 import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
 import { localTools } from "./modules/ai/LocalTools.ts"
+import { fixtureSources } from "./modules/fixtures/Sources.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { applicationStorage } from "./modules/processing/Uploads.ts"
 import { execute } from "./modules/workflows/Dispatcher.ts"
@@ -27,7 +28,8 @@ serverConfig.pipe(
       (storage) =>
         runtime(config, execute(config, storage)).pipe(
           Layer.provide(ErrorReporter.layer(config.revision)),
-          Layer.provide(telemetry(config))
+          Layer.provide(telemetry(config)),
+          Layer.provide(config.fixtures ? fixtureSources : Layer.empty)
         )
     )
   ),

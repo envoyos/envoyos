@@ -39,7 +39,9 @@ import { designWidget } from "./WidgetDesign.ts"
 const failed = Failure.declare((error) => Failure.ai(error) ?? Failure.integration(error))
 
 const sources = (app: string) =>
-  searchProviders([app]).filter((source) => source.kind !== "demo" && source.kind !== "public-file")
+  searchProviders([app]).pipe(
+    Effect.map((all) => all.filter((source) => source.kind !== "demo" && source.kind !== "public-file"))
+  )
 
 /**
  * Administrative controls are available only through the system cookie.
@@ -124,7 +126,7 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
 
             if (!policy.semanticApps.includes(params.app)) return yield* new Forbidden()
 
-            return yield* build(actor, params.app, sources(params.app), payload)
+            return yield* build(actor, params.app, yield* sources(params.app), payload)
           })),
 
         skills: ({ query }) =>
@@ -168,7 +170,7 @@ export const applicationIntelligence = (apps: ReadonlyArray<string>, app: string
     if (!before.enabled.includes(app) || before.viewer.owner !== actor.owner) return yield* new Forbidden()
 
     const strategy = before.semanticApps.includes(app) ? input.strategy : "lexical"
-    const result = yield* retrieve(actor, app, sources(app), { ...input, strategy }, privateOnly)
+    const result = yield* retrieve(actor, app, yield* sources(app), { ...input, strategy }, privateOnly)
     const after = yield* searchPolicy(apps, app)
 
     // Search settings changed while the request ran, so the citations may no longer be visible.

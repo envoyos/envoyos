@@ -94,7 +94,7 @@ const find = (apps: ReadonlyArray<string>, app: string) =>
 
     const before = yield* current
     const installed = before.installed.length ? yield* installedProviders : []
-    const sources = providers(before.enabled).filter((provider) =>
+    const sources = (yield* providers(before.enabled)).filter((provider) =>
       before.viewer.audience === "guest"
         ? provider.kind === "demo"
         : provider.kind !== "demo" && provider.kind !== "public-file"

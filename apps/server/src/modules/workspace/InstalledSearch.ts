@@ -108,4 +108,4 @@ export const installedProviders = Effect.gen(function*() {
 
 /** @internal */
 export const rebuildSources = (apps: ReadonlyArray<string>) =>
-  installedProviders.pipe(Effect.map((installed) => [...providers(apps), ...installed]))
+  Effect.zipWith(providers(apps), installedProviders, (registered, installed) => [...registered, ...installed])

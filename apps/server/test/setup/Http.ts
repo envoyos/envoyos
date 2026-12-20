@@ -9,6 +9,7 @@ import { createServer } from "node:http"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
 import { Items } from "../../src/modules/fixtures/Items.ts"
+import { fixtureSources } from "../../src/modules/fixtures/Sources.ts"
 import { LiveUpdates } from "../../src/modules/live/LiveUpdates.ts"
 import { routes } from "../../src/Platform.ts"
 
@@ -46,6 +47,7 @@ export const http = Effect.fnUntraced(
       .pipe(
         Layer.provide([
           environment,
+          config.fixtures ? fixtureSources : Layer.empty,
           Layer.succeed(Items, items),
           Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer)),
           LiveUpdates.layer.pipe(Layer.provide(NodeServices.layer)),

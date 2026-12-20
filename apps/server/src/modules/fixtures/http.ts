@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { sessionGroup } from "@envoyos/api/Api"
 import { CurrentActor } from "@envoyos/api/Security"
 import { exampleGroup } from "@envoyos/fixture-contract/Contract"
 import type { Application } from "@envoyos/protocol/Application"
@@ -18,23 +17,6 @@ import { fixtureRead } from "./Reads.ts"
 
 const currentSession = () =>
   Effect.map(CurrentActor, ({ id, kind, fresh, csrf }) => ({ actor: { id, kind, fresh }, csrf }))
-
-/**
- * Mount the shared session endpoint for independent products.
- * @stability unstable
- * @category layers
- * @since 0.0.1
- */
-export function productSession(id: string) {
-  const group = sessionGroup(id).prefix(`/${id}`)
-  const layer = HttpApiBuilder.group(
-    HttpApi.make("workspace").add(group),
-    id,
-    (handlers) => handlers.handle("session", currentSession)
-  )
-
-  return { group, layer }
-}
 
 /**
  * Builds fixture contracts and layers for enabled applications.

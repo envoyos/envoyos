@@ -13,7 +13,7 @@ import type { ServerConfig } from "../config/ServerConfig.ts"
 import { agentRoutes, applicationAgents } from "../modules/agents/Http.ts"
 import { applicationIntelligence, intelligenceRoutes } from "../modules/ai/Http.ts"
 import { eventRoutes } from "../modules/events/Http.ts"
-import { fixtureRoutes, productSession } from "../modules/fixtures/http.ts"
+import { fixtureRoutes } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
 import { accountRoutes, ceremonyRoutes, domainRoutes } from "../modules/identity/Ceremony.ts"
 import { deviceRoutes } from "../modules/identity/Devices.ts"
@@ -53,10 +53,9 @@ import * as Security from "../platform/http/Security.ts"
 export const apiContract = (config: ServerConfig) => {
   const { apps, revision } = config
   const ids = apps.map((a) => a.id)
-  const fixtures = apps.filter((app) => config.fixtures && (app.id === "alpha" || app.id === "beta"))
+  // Only FIXTURES registers static apps, so every registered app is a reference fixture.
   const modules = [
-    ...fixtureRoutes(fixtures, revision),
-    ...apps.filter((app) => !fixtures.includes(app)).map((app) => productSession(app.id)),
+    ...fixtureRoutes(apps, revision),
     ceremonyRoutes(config),
     domainRoutes,
     accountRoutes(config),
@@ -109,7 +108,7 @@ export const apiContract = (config: ServerConfig) => {
     })
   )
 
-  return { api, fixtures, modules }
+  return { api, modules }
 }
 
 /**
@@ -120,7 +119,7 @@ export const apiContract = (config: ServerConfig) => {
  * @since 0.0.1
  */
 export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof workerDispatch>) => {
-  const { api, fixtures, modules } = apiContract(config)
+  const { api, modules } = apiContract(config)
   const ids = config.apps.map((a) => a.id)
 
   // The reference lists every route, including operator and recovery routes, so only developers get it.
@@ -135,7 +134,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
     wallpaperTransfers(ids),
     installedRoutes(config),
     workerRoutes(config, workers),
-    ...fixtures.map((a) => reads(a.id)),
+    ...ids.map(reads),
     reference
       ? HttpApiScalar.layer(api, { path: "/docs", scalar: { withDefaultFonts: false, agent: { disabled: true } } })
       : Layer.empty

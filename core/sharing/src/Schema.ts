@@ -59,7 +59,7 @@ export const shareSessions = core.table("share_sessions", {
   digest: text().primaryKey(),
   shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }).$type<ShareId>(),
   expiresAt: epochMillis("expires_at").notNull()
-}, (row) => [index("share_sessions_expiry").on(row.expiresAt)])
+}, (row) => [index("share_sessions_expiry").on(row.expiresAt), index("share_sessions_share_id").on(row.shareId)])
 
 /**
  * Text submissions and document comments. Only the owner may read them.

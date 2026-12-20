@@ -81,6 +81,7 @@ export const embeddings = searchSchema.table("embeddings", {
   embedding: vector().notNull()
 }, (r) => [
   primaryKey({ columns: [r.model, r.app, r.kind, r.id] }),
+  index("embeddings_app_kind_id").on(r.app, r.kind, r.id),
   foreignKey({ columns: [r.app, r.kind, r.id], foreignColumns: [documents.app, documents.kind, documents.id] })
     .onDelete("cascade")
 ])

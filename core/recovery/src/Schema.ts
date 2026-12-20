@@ -54,6 +54,7 @@ export const checks = recovery.table("checks", {
   duration: durationMillis(),
   databaseLoss: durationMillis("database_loss"),
   objectLoss: durationMillis("object_loss"),
+  // One row per kind, so the foreign key needs no index.
   point: uuid().references(() => points.id, { onDelete: "set null" })
 })
 

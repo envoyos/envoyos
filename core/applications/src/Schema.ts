@@ -63,4 +63,4 @@ export const history = core.table("installation_history", {
   revision: integer().notNull(),
   digest: text().notNull(),
   grants: jsonb().$type<ReadonlyArray<string>>().notNull()
-}, (r) => [index("installation_history_lookup").on(r.installation, r.at)])
+}, (r) => [index("installation_history_lookup").on(r.installation, r.at), index("installation_history_at").on(r.at)])

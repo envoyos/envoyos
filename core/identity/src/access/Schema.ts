@@ -95,7 +95,10 @@ export const workspaceGrants = core.table("workspace_grants", {
   expires: epochMillis().notNull(),
   revision: integer().notNull(),
   revoked: boolean().notNull().default(false)
-}, (row) => [index("workspace_recipient").on(row.guest, row.installation, row.expires)])
+}, (row) => [
+  index("workspace_recipient").on(row.guest, row.installation, row.expires),
+  index("workspace_grants_installation").on(row.installation)
+])
 
 /**
  * Guest records attached to a single invitation.

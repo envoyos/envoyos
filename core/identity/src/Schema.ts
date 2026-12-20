@@ -40,7 +40,7 @@ export const sessions = core.table("app_sessions", {
   host: text().notNull(),
   workspaceGrant: uuid("workspace_grant").references(() => workspaceGrants.id, { onDelete: "cascade" }),
   app: text().notNull()
-}, (t) => [index("session_family").on(t.family)])
+}, (t) => [index("session_family").on(t.family), index("app_sessions_workspace_grant").on(t.workspaceGrant)])
 
 /**
  * Short-lived authorization requests and single-use codes bound to a callback.
@@ -58,7 +58,7 @@ export const flows = core.table("authorization_codes", {
   code: text(),
   family: uuid().references(() => families.id, { onDelete: "cascade" }),
   expires: epochMillis("expires_at").notNull()
-})
+}, (t) => [index("authorization_codes_family").on(t.family)])
 
 /**
  * Access decisions correlated with a request trace.

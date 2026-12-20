@@ -425,7 +425,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
           }).pipe(Effect.provide(NodeHttpClient.layerNodeHttp))
 
           assert.strictEqual((yield* client.budgets())[0].usage.remaining, 10000)
-          assert.strictEqual((yield* client.usage())[0].cost, 40000)
+          assert.strictEqual((yield* client.requests())[0].cost, 40000)
           assert.strictEqual((yield* client.costs({ query: {} }))[0].cost, 40000)
         }).pipe(Effect.provide(server))
 

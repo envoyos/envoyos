@@ -118,10 +118,6 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     success: AIBudgets.RequestRecord,
     error
   }).annotate(OpenApi.Summary, "Settle the verified cost of an AI request"),
-  HttpApiEndpoint.get("usage", "/system/ai/usage", { success: Schema.Array(AIBudgets.RequestRecord), error }).annotate(
-    OpenApi.Summary,
-    "List AI usage records"
-  ),
   HttpApiEndpoint.get("costs", "/system/ai/costs", {
     query: { from: Schema.optionalKey(Schema.NumberFromString), to: Schema.optionalKey(Schema.NumberFromString) },
     success: Schema.Array(AIBudgets.CostRow),

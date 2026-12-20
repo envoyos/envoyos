@@ -323,7 +323,6 @@ const ai = Command.make("ai").pipe(Command.withSubcommands([
   Command.make("budgets", {}, () => withPrincipal(Budgets.list)),
   Command.make("costs", {}, () => withPrincipal((actor) => Reports.costs(actor))),
   Command.make("evaluations", {}, () => withPrincipal(Compare.history)),
-  Command.make("usage", {}, () => withPrincipal(Budgets.usage)),
   Command.make("requests", {}, () => withPrincipal(Budgets.usage)),
   Command.make("inspect", { id }, ({ id }) => withPrincipal((actor) => Reports.inspect(actor, id)))
 ]))

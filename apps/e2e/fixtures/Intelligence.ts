@@ -17,7 +17,7 @@ export async function intelligenceJourney(
   const app = origins.api + "/alpha"
   const post = (path: string, data: unknown) => request.post(system + path, { headers: admin, data })
 
-  expect((await guest.request.get(system + "/ai/usage")).status()).toBe(403)
+  expect((await guest.request.get(system + "/ai/requests")).status()).toBe(403)
   expect((await request.get(system + "/ai/providers")).status()).toBe(200)
   expect((await request.get(app + "/agents")).status()).toBe(200)
   const setup = await request.get(system + "/agents/setup")

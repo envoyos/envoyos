@@ -23,7 +23,7 @@ const intelligenceBudgetsAtom = EnvoyosApiClient.query("intelligence", "budgets"
   reactivityKeys: queryKeys.intelligence.list
 })
 
-const intelligenceUsageAtom = EnvoyosApiClient.query("intelligence", "usage", {
+const intelligenceRequestsAtom = EnvoyosApiClient.query("intelligence", "requests", {
   reactivityKeys: queryKeys.intelligence.list
 })
 
@@ -98,7 +98,7 @@ export const intelligenceQueries = {
       )
     ),
   "usage": Effect.fnUntraced(function*(_view, get) {
-    const recent = yield* get.result(intelligenceUsageAtom)
+    const recent = yield* get.result(intelligenceRequestsAtom)
     const totals = yield* get.result(intelligenceCostsAtom)
 
     return [

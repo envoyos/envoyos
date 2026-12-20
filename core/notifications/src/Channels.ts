@@ -56,7 +56,9 @@ export const list = Effect.fn("Notifications.channels")(function*(owner: OwnerId
 
 /**
  * Adds a destination or restarts verification. Only a fresh owner session can change delivery targets: a stale one
- * fails `FreshSignInRequired`. Registering the same destination again within a minute fails `RateLimited`.
+ * fails `FreshSignInRequired`. Registering the same destination again within a minute fails `RateLimited`. Run it in a
+ * transaction and run the effect it returns after that transaction commits: the effect sends the verification code,
+ * so a rolled-back registration sends nothing. When the send fails, register the destination again after the minute.
  *
  * @stability unstable
  * @category operations
@@ -116,13 +118,15 @@ export const register = Effect.fn("Notifications.register")(
 
     yield* audit(call, "notification.register", id)
 
-    const verification = push
-      ? "verified"
-      : (yield* deliver(target, {
-        text: "Verify this EnvoyOS destination with code " + challenge + ". Expires in 10 minutes."
-      }, credential)).outcome
+    return Effect.gen(function*() {
+      if (push) return { id, verification: "verified" as const }
 
-    return { id, verification }
+      const { outcome } = yield* deliver(target, {
+        text: "Verify this EnvoyOS destination with code " + challenge + ". Expires in 10 minutes."
+      }, credential)
+
+      return { id, verification: outcome }
+    })
   }
 )
 

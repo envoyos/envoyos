@@ -6,7 +6,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import type { Transaction } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { invitationAppActive, invite as createInvitation } from "@envoyos/identity/access/Invitations"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { audit, type Call } from "@envoyos/identity/Contract"
@@ -16,15 +16,19 @@ import { VerifyInvite } from "@envoyos/protocol/IdentityInvitations"
 import { mailbox } from "@envoyos/protocol/Notifications"
 import { Conflict, Forbidden, Invalid, Missing, RateLimited } from "@envoyos/sdk/Errors"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, or } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { code } from "./Channels.ts"
-import { challenges } from "./Schema.ts"
+import { challenges, type transportOutcomes } from "./Schema.ts"
 import { deliver } from "./Transport.ts"
 
 /**
- * Registers an invitation with no usable guest digest until the mailbox challenge succeeds.
+ * Registers an invitation with no usable guest digest until the mailbox challenge succeeds. Run it in a transaction
+ * and run the effect it returns after that transaction commits: the effect mails the link and records the provider's
+ * answer, so a rolled-back invitation sends nothing. A failed send leaves the invitation unusable until it expires,
+ * and the owner invites again.
  *
  * @stability unstable
  * @category operations
@@ -42,25 +46,50 @@ export const invite = Effect.fn("Notifications.invite")(function*(call: Call, in
   const credentials = yield* Credentials
   const destination = yield* credentials.store(call, "notifications", "invite", Redacted.make(email))
   const link = opaqueToken()
-  const delivery = yield* deliver(
-    { kind: "email", address: email },
-    { text: "Verify your email to request guest access to EnvoyOS.", link: call.origin + "/auth#invite=" + link },
-    grant.id
-  )
+  const digest = sha256Base64Url(link)
 
   yield* call.tx.insert(challenges).values({
     invitation: grant.id,
     destination,
-    link: sha256Base64Url(link),
-    delivery: delivery.outcome,
+    link: digest,
+    delivery: "pending",
     expires: 0
   })
 
-  return { id: grant.id, expires: grant.expires, redeemUntil: grant.redeemUntil, delivery: delivery.outcome }
+  return Effect.gen(function*() {
+    const delivery = yield* deliver(
+      { kind: "email", address: email },
+      { text: "Verify your email to request guest access to EnvoyOS.", link: call.origin + "/auth#invite=" + link },
+      grant.id
+    )
+
+    const db = yield* Database
+    yield* db.update(challenges).set({ delivery: delivery.outcome }).where(and(
+      eq(challenges.invitation, grant.id),
+      eq(challenges.delivery, "pending"),
+      eq(challenges.link, digest)
+    ))
+
+    return { id: grant.id, expires: grant.expires, redeemUntil: grant.redeemUntil, delivery: delivery.outcome }
+  })
 })
 
+type Verification =
+  | { readonly delivery: typeof transportOutcomes[number] }
+  | { readonly verified: false }
+  | { readonly verified: true; readonly invitation: string }
+
+// An answer with nothing left to send once the transaction commits.
+const settled = (answer: Verification): Effect.Effect<Verification, EffectDrizzleQueryError, Database> =>
+  Effect.succeed(answer)
+
 /**
- * Only the original recipient receives the current code. Denied guesses commit their counters.
+ * Only the original recipient receives the current code. Denied guesses commit their counters. Run it in a
+ * transaction and run the effect it returns after that transaction commits.
+ *
+ * A code request claims the 60-second resend slot and stores the new code in the transaction. The returned effect
+ * mails the code and records the provider's answer. When the provider refuses it or no provider is configured,
+ * nothing reached the guest, so the effect releases the slot and the guest can ask again at once.
  *
  * @stability unstable
  * @category operations
@@ -93,31 +122,38 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
 
     const credentials = yield* Credentials
     const proof = code()
+    const digest = sha256Base64Url(input.link + proof)
     const recipient = { kind: "owner", id: grant.owner, fresh: false } as const
-    const delivery = yield* credentials.use(
+    const address = yield* credentials.use(
       { ...call, actor: recipient },
       destination,
       "notifications",
       "invite",
-      (address) =>
-        deliver(
-          { kind: "email", address: Redacted.value(address) },
-          {
-            text: "Your EnvoyOS invitation code is " + proof + ". It expires in 10 minutes. Do not share this code."
-          },
-          randomUUID()
-        )
+      Effect.succeed
     )
 
     yield* call.tx.update(challenges).set({
-      code: sha256Base64Url(input.link + proof),
+      code: digest,
       sent: call.now,
       expires: call.now + 600000,
       attempts: 0,
-      delivery: delivery.outcome
+      delivery: "pending"
     }).where(match)
 
-    return { delivery: delivery.outcome }
+    return Effect.gen(function*() {
+      const delivery = yield* deliver(
+        { kind: "email", address: Redacted.value(address) },
+        { text: "Your EnvoyOS invitation code is " + proof + ". It expires in 10 minutes. Do not share this code." },
+        randomUUID()
+      )
+      const undelivered = delivery.outcome === "rejected" || delivery.outcome === "failed"
+
+      const db = yield* Database
+      yield* db.update(challenges).set({ delivery: delivery.outcome, ...(undelivered && { sent: null }) })
+        .where(and(match, eq(challenges.delivery, "pending"), eq(challenges.code, digest)))
+
+      return { delivery: delivery.outcome }
+    }).pipe(Effect.map((answer): Verification => answer))
   }
 
   if (challenge.attempts >= 5) return yield* new Forbidden()
@@ -128,7 +164,7 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
   if (challenge.code !== sha256Base64Url(input.link + input.code)) {
     yield* call.tx.update(challenges).set({ attempts: challenge.attempts + 1 }).where(match)
 
-    return { verified: false as const }
+    return settled({ verified: false })
   }
 
   const invitation = opaqueToken()
@@ -143,7 +179,7 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
   yield* call.tx.delete(vault).where(eq(vault.id, destination))
   yield* audit(call, "invitation.email-verified", grant.id)
 
-  return { verified: true as const, invitation }
+  return settled({ verified: true, invitation })
 })
 
 /**

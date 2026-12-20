@@ -29,8 +29,8 @@ import { verifyBot } from "@envoyos/telegram/Verification"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
-import { eq } from "drizzle-orm"
-import { ConfigProvider, Deferred, Effect, FileSystem, Layer, Schema } from "effect"
+import { eq, sql } from "drizzle-orm"
+import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import * as Redacted from "effect/Redacted"
@@ -170,7 +170,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
             label: "Mail",
             destination: { kind: "email", address: "owner@example.com" }
           }, origin)
-        )
+        ).pipe(Effect.flatten)
 
         const invite = yield* Pairing.invite(owner).pipe(
           Effect.provideService(TelegramConfig, { token: Redacted.make("123:test"), username: "test_bot" })
@@ -204,7 +204,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
               }
             }
           }, origin)
-        )
+        ).pipe(Effect.flatten)
 
         assert.deepEqual(yield* db.transaction((tx) => Channels.verify(call(tx), email.id, proof(mail[0]))), {
           verified: true
@@ -601,10 +601,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         }
 
         const rejected = yield* db.transaction((tx) => invite(call(tx), { ...request, email: "bounce@example.com" }))
+          .pipe(Effect.flatten)
 
         assert.strictEqual(rejected.delivery, "rejected")
 
-        const invitation = yield* db.transaction((tx) => invite(call(tx), request))
+        const invitation = yield* db.transaction((tx) => invite(call(tx), request)).pipe(Effect.flatten)
         const link = mail[1].match(/\/auth#invite=([\w-]{43})/)?.[1] ?? ""
 
         assert.lengthOf(link, 43)
@@ -613,13 +614,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         const verify = (secret?: string) =>
           db.transaction((tx) =>
             verifyInvite({ ...call(tx), actor: undefined, now: now + (secret ? 62000 : 0) }, { link, code: secret })
-          )
+          ).pipe(Effect.flatten)
 
-        yield* db.transaction((tx) => verifyInvite({ ...call(tx), actor: undefined }, { link }))
+        yield* db.transaction((tx) => verifyInvite({ ...call(tx), actor: undefined }, { link })).pipe(Effect.flatten)
 
         const first = proof(mail[2])
 
-        yield* db.transaction((tx) => verifyInvite({ ...call(tx), actor: undefined, now: now + 61000 }, { link }))
+        yield* db.transaction((tx) => verifyInvite({ ...call(tx), actor: undefined, now: now + 61000 }, { link })).pipe(
+          Effect.flatten
+        )
 
         assert.deepEqual(yield* verify(first), { verified: false })
 
@@ -634,12 +637,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
 
         assert.isFalse(yield* db.transaction((tx) => invitationValid(call(tx), sha256Base64Url(result.invitation))))
 
-        const revoked = yield* db.transaction((tx) => invite(call(tx), request))
+        const revoked = yield* db.transaction((tx) => invite(call(tx), request)).pipe(Effect.flatten)
         const revokedLink = mail[4].match(/#invite=([\w-]{43})/)?.[1] ?? ""
 
         yield* db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: revoked.id }))
 
-        yield* db.transaction((tx) => verifyInvite(call(tx), { link: revokedLink })).pipe(
+        yield* db.transaction((tx) => verifyInvite(call(tx), { link: revokedLink })).pipe(Effect.flatten).pipe(
           expectFailure({ _tag: "Missing" })
         )
         assert.lengthOf(mail, 5)
@@ -650,6 +653,70 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         const pending = yield* db.select({ link: challenges.link, code: challenges.code }).from(challenges)
 
         assert.isTrue(pending.every((item) => item.link === null && item.code === null))
+      }).pipe(Effect.provide([services, runtime]))
+    }))
+
+  it.effect("sends verification messages only after their records commit and frees the slot after a refusal", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { forward, mail, services } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const registered = (tx: Transaction, address: string) =>
+          Channels.register(call(tx), { label: "Mail", destination: { kind: "email", address } }, origin)
+
+        yield* db.transaction((tx) =>
+          registered(tx, "rolled-back@example.com").pipe(Effect.andThen(Effect.fail({ _tag: "RolledBack" } as const)))
+        ).pipe(expectFailure({ _tag: "RolledBack" }))
+
+        assert.lengthOf(mail, 0)
+
+        let reached = () => {}
+        let release = () => {}
+        const arrived = new Promise<void>((resolve) => {
+          reached = resolve
+        })
+        const held = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        const gated: typeof fetch = (url, init) => {
+          reached()
+          return held.then(() => forward(url, init))
+        }
+
+        const sending = yield* db.transaction((tx) => registered(tx, "slow@example.com")).pipe(
+          Effect.flatten,
+          Effect.provideService(FetchHttpClient.Fetch, gated),
+          Effect.forkChild
+        )
+        yield* Effect.promise(() => arrived)
+        const idle = yield* db.select({ count: sql<number>`count(*)::int` }).from(sql`pg_stat_activity`).where(
+          sql`datname = current_database() and state like 'idle in transaction%'`
+        )
+        release()
+
+        assert.deepStrictEqual(idle, [{ count: 0 }])
+        assert.strictEqual((yield* Fiber.join(sending)).verification, "accepted")
+
+        const bounced = yield* db.transaction((tx) =>
+          invite(call(tx), {
+            email: "bounce@example.com",
+            app: "alpha",
+            role: "reader",
+            label: "Reader",
+            days: 1,
+            redeemHours: 1
+          })
+        ).pipe(Effect.flatten)
+        const link = mail.at(-1)?.match(/\/auth#invite=([\w-]{43})/)?.[1] ?? ""
+        const ask = db.transaction((tx) => verifyInvite({ ...call(tx), actor: undefined }, { link })).pipe(
+          Effect.flatten
+        )
+
+        assert.strictEqual(bounced.delivery, "rejected")
+        assert.deepStrictEqual(yield* ask, { delivery: "rejected" })
+        assert.deepStrictEqual(yield* ask, { delivery: "rejected" })
       }).pipe(Effect.provide([services, runtime]))
     }))
 

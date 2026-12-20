@@ -79,7 +79,8 @@ export const notifications = (apps: ReadonlyArray<string>) => {
             return link
           }).pipe(Effect.provide(TelegramConfig.layer))
         ),
-      register: ({ payload }) => write((call) => Channels.register(call, payload, call.origin)),
+      // The verification code goes out after the channel commits.
+      register: ({ payload }) => write((call) => Channels.register(call, payload, call.origin)).pipe(Effect.flatten),
       verify: ({ params, payload }) => write((call) => Channels.verify(call, params.id, payload.code)),
       disable: ({ params }) => write((call) => Channels.disable(call, params.id))
     })
@@ -116,7 +117,7 @@ export const pushRegistration = (apps: ReadonlyArray<string>, app: string) => {
 
               return yield* Channels.register(call, payload, origin)
             })
-          ).pipe(failure)
+          ).pipe(Effect.flatten, failure)
       })
   )
 

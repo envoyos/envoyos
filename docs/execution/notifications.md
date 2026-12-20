@@ -30,7 +30,7 @@ With a fresh owner session, post this email address to `/system/notifications/ch
 { "label": "Personal", "destination": { "kind": "email", "address": "owner@example.com" } }
 ```
 
-Post `{"code":"12345678"}` with the received eight digits to `/system/notifications/channels/:id/verify`. The code expires after ten minutes or five guesses. Repeat registration after one minute to replace the code. Use a label safe to display. The channel list omits addresses and secrets. Disable a target at `POST /system/notifications/channels/:id/disable`.
+Post `{"code":"12345678"}` with the received eight digits to `/system/notifications/channels/:id/verify`. The code expires after ten minutes or five guesses. The code is sent after the channel is saved. Repeat registration after one minute to replace the code or retry a failed send. Use a label safe to display. The channel list omits addresses and secrets. Disable a target at `POST /system/notifications/channels/:id/disable`.
 
 ### Telegram
 
@@ -93,7 +93,7 @@ From Home, use a fresh owner session to post to `/identity/email-invite`.
 { "label": "Preview", "email": "guest@example.com", "app": "alpha", "role": "reader", "days": 7, "redeemHours": 24 }
 ```
 
-The owner receives a delivery status and invitation ID. The link opens `/auth` on Home. Requesting a code sends it to the original mailbox. The recipient enters the code to begin passkey enrollment. The enrollment token is single use and expires within ten minutes. The owner must confirm the claimant before access starts. Revoking the invitation also invalidates its outstanding link and code.
+The owner receives a delivery status and invitation ID. Mail goes out only after the invitation is saved. If delivery fails, invite again. The link opens `/auth` on Home. Requesting a code sends it to the original mailbox. A new code can be requested once a minute. If the mail provider refuses the code or no provider is set, the recipient can ask again at once. The recipient enters the code to begin passkey enrollment. The enrollment token is single use and expires within ten minutes. The owner must confirm the claimant before access starts. Revoking the invitation also invalidates its outstanding link and code.
 
 ## Installed app receipts
 

@@ -412,11 +412,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
                 redeemHours: 1,
                 label: "Mailed guest"
               })
-            )
+            ).pipe(Effect.flatten)
             const link = mail[0]?.match(/#invite=([\w-]{43})/)?.[1] ?? ""
-            yield* installed((call) => verifyInvite({ ...call, actor: undefined }, { link }))
+            yield* installed((call) => verifyInvite({ ...call, actor: undefined }, { link })).pipe(Effect.flatten)
             const code = mail[1]?.match(/\b[0-9]{8}\b/)?.[0] ?? ""
-            return yield* installed((call) => verifyInvite({ ...call, actor: undefined }, { link, code }))
+            return yield* installed((call) => verifyInvite({ ...call, actor: undefined }, { link, code })).pipe(
+              Effect.flatten
+            )
           }).pipe(Effect.provide(services))
           assert.isTrue("verified" in verified && verified.verified)
           assert.isString("invitation" in verified ? verified.invitation : undefined)

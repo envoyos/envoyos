@@ -238,7 +238,9 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
         rotate: ({ payload }) => transact(apps, (call) => rotateDevice(call, payload)).pipe(freshDeclared),
         revoke: ({ payload }) => transact(apps, (call) => revokeDevice(call, payload)).pipe(freshDeclared),
         invite: ({ payload }) => installed((call) => invite(call, payload)).pipe(freshDeclared),
-        "email-invite": ({ payload }) => installed((call) => emailInvite(call, payload)).pipe(mailDeclared),
+        // The mail goes out after the invitation commits.
+        "email-invite": ({ payload }) =>
+          installed((call) => emailInvite(call, payload)).pipe(Effect.flatten, mailDeclared),
         confirm: ({ payload }) => installed((call) => settleInvitation(call, "confirm", payload)).pipe(freshDeclared),
         cancel: ({ payload }) =>
           transact(apps, (call) => settleInvitation(call, "cancel", payload)).pipe(freshDeclared),

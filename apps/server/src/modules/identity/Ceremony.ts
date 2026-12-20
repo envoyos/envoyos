@@ -188,6 +188,8 @@ export const ceremonyRoutes = (config: ServerConfig) => {
         ),
         "verify-invite": ({ payload }) =>
           homeTransaction(apps, (call) => Effect.flatMap(installed(call), (call) => verifyInvite(call, payload))).pipe(
+            // The code goes out after the challenge commits.
+            Effect.flatten,
             // The mail provider needs reconnecting, which the invited guest cannot do.
             Effect.catchIf((error) => error instanceof Reauthorize, () => Effect.fail(new Unavailable())),
             declared

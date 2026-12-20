@@ -49,7 +49,7 @@ Remote exporter settings apply only when exporting. Larger batches use more memo
 
 ## Set per-minute budgets
 
-Use `RATE_LIMIT_PROVIDER=memory`, `postgres` or `valkey`. Each budget accepts 1–1000000 requests per minute. Memory counters are per process. Shared counters coordinate replicas.
+Use `RATE_LIMIT_PROVIDER=memory`, `postgres` or `valkey`. Each budget accepts 1–1000000 requests per minute and applies per client. Each class also has an aggregate budget of ten times its limit. Memory counters are per process. Valkey shares both counters across replicas. Postgres shares the per-client counter and keeps the aggregate per process, so each request writes only its client's row. If the shared counter cannot be reached, including before Valkey's first connection, a request gets 503 `Unavailable` with `retry-after: 1`.
 
 ```dotenv
 RATE_LIMIT_READ_RPM=600

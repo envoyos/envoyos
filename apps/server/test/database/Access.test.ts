@@ -1,3 +1,4 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
@@ -8,12 +9,14 @@ import type { Actor } from "@envoyos/identity/Contract"
 import { events } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
-import { and, eq } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { and, eq, like } from "drizzle-orm"
+import { ConfigProvider, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { authorize } from "../../src/modules/fixtures/Authority.ts"
 import { demoRecords, resetDemo } from "../../src/modules/fixtures/Demo.ts"
+import { admissionLayer } from "../../src/platform/ratelimit/Admission.ts"
+import { limits } from "../../src/platform/ratelimit/Schema.ts"
 import { RateClient, retryAfter } from "../../src/platform/ratelimit/Sensitive.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -101,6 +104,32 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
         0
       )
       assert.strictEqual(yield* retryAfter("poll").pipe(Effect.provide(runtime)), 0)
+    }))
+
+  it.effect("writes only the client row for each postgres HTTP admission", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const admit = yield* admissionLayer(false).pipe(
+        Effect.provide([
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({ RATE_LIMIT_PROVIDER: "postgres", RATE_LIMIT_READ_RPM: "5" })
+          ),
+          NodeServices.layer
+        ])
+      )
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = randomUUID()
+        const delays = yield* Effect.forEach(
+          Array.from({ length: 10 }),
+          () => admit("GET", "/system/status", 0, client)
+        )
+        const buckets = yield* db.select({ bucket: limits.bucket }).from(limits).where(like(limits.bucket, "http:%"))
+
+        assert.lengthOf(delays.filter((seconds) => seconds === 0), 5)
+        assert.deepStrictEqual(buckets, [{ bucket: "http:read:" + client }])
+      }).pipe(Effect.provide(runtime))
     }))
 
   it.effect("issues an approved token only once and narrows each request to its grant", () => Effect.gen(function*() {

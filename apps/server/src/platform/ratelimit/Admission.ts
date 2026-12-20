@@ -66,8 +66,14 @@ export const clientKey = Config.Literals(["peer", "forwarded", "cloudflare"], "R
   })
 )
 
-/** @internal */
-export function admission(limits = defaults) {
+/**
+ * Counts requests per process. With `clients: false` only the aggregate per class is counted, for callers that keep the
+ * per-client counter in a shared store.
+ *
+ * @internal
+ */
+export function admission(limits = defaults, options?: { readonly clients?: boolean | undefined }) {
+  const clients = options?.clients ?? true
   const counts = new Map<string, number>()
   let reset = 0
 
@@ -80,22 +86,37 @@ export function admission(limits = defaults) {
     const key = bucket(method, path)
     const slot = key + ":" + client
     const total = counts.get(key) ?? 0
-    const decision = capacity({
-      scope: key,
-      unit: "requests",
-      limit: limits[key],
-      settled: counts.get(slot) ?? 0,
-      resetsAt: reset
-    }, 1)
-    if (decision.blocked || total >= limits[key] * 10) return Math.ceil((reset - now) / 1000)
-    counts.set(slot, decision.projected)
+    const decision = clients
+      ? capacity({
+        scope: key,
+        unit: "requests",
+        limit: limits[key],
+        settled: counts.get(slot) ?? 0,
+        resetsAt: reset
+      }, 1)
+      : undefined
+    if (decision?.blocked || total >= limits[key] * 10) return Math.ceil((reset - now) / 1000)
+
+    if (decision) counts.set(slot, decision.projected)
     counts.set(key, total + 1)
     return 0
   }
 }
 
 /**
- * Selects the counter at startup. Shared counters fail closed during outages.
+ * The shared admission store could not count a request. Ingress answers 503 with `retry-after: 1`.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class AdmissionUnavailable extends Schema.TaggedError<AdmissionUnavailable>()("AdmissionUnavailable", {
+  cause: Schema.Defect()
+}) {}
+
+/**
+ * Selects the counter at startup. Valkey keeps both counters. Postgres keeps only the per-client counter, so a request
+ * writes one row, and each process counts the aggregate in memory. A store failure fails with `AdmissionUnavailable`.
  *
  * @stability unstable
  * @category operations
@@ -117,11 +138,17 @@ export const admissionLayer = Effect.fnUntraced(function*(localDevelopment: bool
   }
   const local = admission(limits)
   const demo = admission(limits)
+  const totals = admission(limits, { clients: false })
+  const demoTotals = admission(limits, { clients: false })
   return Effect.fnUntraced(function*(method: string, path: string, now: number, client: string, fixture = false) {
     if (mode === "memory") return (fixture ? demo : local)(method, path, now, client)
     const name = bucket(method, path)
     const key = (fixture ? "http:demo:" : "http:") + name
-    if (!remote) return yield* charge(key, limits[name], client)
+    if (!remote) {
+      const delay = yield* charge(key, limits[name], client, { aggregate: false })
+      return delay || (fixture ? demoTotals : totals)(method, path, now)
+    }
+
     const result = yield* remote.send(
       "EVAL",
       `local limit = tonumber(ARGV[1])
@@ -138,5 +165,5 @@ export const admissionLayer = Effect.fnUntraced(function*(localDevelopment: bool
       String(limits[name])
     )
     return Math.ceil(Number(result) / 1000)
-  }, Effect.catch(() => Effect.succeed(1)))
+  }, Effect.mapError((cause) => new AdmissionUnavailable({ cause })))
 })

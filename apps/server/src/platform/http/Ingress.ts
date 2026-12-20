@@ -123,7 +123,13 @@ export const ingress = (config: ServerConfig) =>
             }
 
             const client = identify(request)
-            const retry = yield* admit(method, path, start, client, demos?.has(app))
+            const admitted = yield* Effect.result(admit(method, path, start, client, demos?.has(app)))
+            if (Result.isFailure(admitted)) {
+              yield* Effect.logWarning("admission-unavailable", admitted.failure.cause)
+              return HttpServerResponse.setHeader(reject(503, "Unavailable"), "retry-after", "1")
+            }
+
+            const retry = admitted.success
             if (retry) return HttpServerResponse.setHeader(reject(429, "RateLimited"), "retry-after", String(retry))
 
             if (method === "OPTIONS") {

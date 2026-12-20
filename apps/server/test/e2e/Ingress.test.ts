@@ -126,6 +126,17 @@ it.effect("enforces the configured read budget without consuming write capacity"
   assert.strictEqual((yield* client.post("/alpha/example", { headers, body })).status, 200)
 }))
 
+it.effect("answers Unavailable with a one-second retry when the admission store fails", () =>
+  Effect.gen(function*() {
+    // The test database points at a closed port, so every postgres charge fails.
+    const client = yield* http("", undefined, "all", { RATE_LIMIT_PROVIDER: "postgres" })
+    const result = yield* client.get("/alpha/example", { headers: { host: api, origin } })
+
+    assert.strictEqual(result.status, 503)
+    assert.strictEqual(result.headers["retry-after"], "1")
+    assert.strictEqual((yield* result.json as Effect.Effect<{ _tag: string }>)._tag, "Unavailable")
+  }))
+
 it.effect("separates trusted visitors and keeps webhook traffic out of sign-in and write budgets", () =>
   Effect.gen(function*() {
     const client = yield* http("", undefined, "all", {

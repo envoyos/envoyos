@@ -49,13 +49,20 @@ export const retryAfter = Effect.fn("Admission.sensitive")(function*(operation: 
 })
 
 /**
- * Charge a shared window using the database clock.
+ * Charges a shared window using the database clock: the per-client row, then the aggregate row at ten times the limit.
+ * With `aggregate: false` only the client row is written, and the caller counts the aggregate itself. Closed windows
+ * are cleared when an aggregate window opens and by retention.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const charge = Effect.fnUntraced(function*(scope: string, limit: number, client: string) {
+export const charge = Effect.fnUntraced(function*(
+  scope: string,
+  limit: number,
+  client: string,
+  options?: { readonly aggregate?: boolean | undefined }
+) {
   const db = yield* Database
   const now = sql`floor(extract(epoch from statement_timestamp()) * 1000)::bigint`
   const count = Effect.fnUntraced(function*(bucket: string, limit: number) {
@@ -74,5 +81,7 @@ export const charge = Effect.fnUntraced(function*(scope: string, limit: number, 
       : 0
   })
   const delay = yield* count(scope + ":" + client, limit)
-  return delay || (yield* count(scope, limit * 10))
+  if (delay || options?.aggregate === false) return delay
+
+  return yield* count(scope, limit * 10)
 })

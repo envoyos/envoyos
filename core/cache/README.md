@@ -18,7 +18,7 @@ Nothing clears an entry before it expires. Put every dependency of the result in
 
 [ReadCache.ts](src/ReadCache.ts) caches settings and search reads. Concurrent requests for one key share the load. The key includes the application, audience, revision, and request arguments. Each process keeps the decoded value. Valkey keeps the JSON encoding, and a remote hit is checked against the caller's schema.
 
-When a read depends on a permission or preference, include that dependency in its audience or revision. [Valkey.ts](src/Valkey.ts) owns the optional remote connection.
+When a read depends on a permission or preference, include that dependency in its audience or revision. [Valkey.ts](src/Valkey.ts) owns the optional remote connection. It retries a failed connection in the background, from 1 second up to every 30 seconds. Until it connects, commands fail with `CacheUnavailable` and reads fall back to the database. The `platform_cache_remote_connected` gauge reads 1 once the connection is open.
 
 ## Check the result
 

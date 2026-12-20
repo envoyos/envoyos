@@ -14,7 +14,9 @@ import { providerConfig, readOverlay } from "./config/ProviderOverlay.ts"
 
 Effect.gen(function*() {
   if (process.argv[2] === "cache") {
-    const pong = yield* Effect.scoped(Effect.flatMap(connect, (client) => client.send("PING"))).pipe(
+    const pong = yield* Effect.scoped(
+      Effect.flatMap(connect, (client) => Effect.andThen(client.ready, client.send("PING")))
+    ).pipe(
       Effect.provide(providerConfig),
       Effect.retry({ times: 3 }),
       Effect.timeout("3 seconds")

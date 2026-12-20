@@ -1,6 +1,8 @@
 import { assert, it } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { connectWith } from "@envoyos/cache/Valkey"
 import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
+import * as Redis from "effect/persistence/Redis"
 import { TestClock } from "effect/testing"
 
 const local = ReadCache.layer.pipe(
@@ -91,3 +93,29 @@ it.effect("bounds search entries and expires them independently of settings", ()
       "timezone"
     )
   }).pipe(Effect.provide(local)))
+
+it.effect("reconnects after a failed first connection", () =>
+  Effect.gen(function*() {
+    let attempts = 0
+    const send = <A>() => Effect.succeed("PONG" as A)
+    const layer = Layer.effect(
+      Redis.Redis,
+      Effect.suspend(() =>
+        attempts++ === 0
+          ? Effect.fail("refused")
+          : Redis.make({
+            send,
+            subscribe: () => Effect.succeed(Effect.void),
+            connect: Effect.succeed({ send, close: Effect.void })
+          })
+      )
+    )
+    const valkey = yield* connectWith(layer)
+
+    const failure = yield* Effect.flip(valkey.send("PING"))
+    assert.strictEqual(failure._tag, "CacheUnavailable")
+
+    yield* TestClock.adjust("1 second")
+    yield* valkey.ready
+    assert.strictEqual(yield* valkey.send("PING"), "PONG")
+  }).pipe(Effect.scoped))

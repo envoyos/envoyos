@@ -101,7 +101,7 @@ const configured = Effect.fnUntraced(function*(key: string) {
   return Option.isSome(value) && Redacted.value(value.value).length > 0
 })
 
-const ping = Effect.scoped(Effect.flatMap(connect, (client) => client.send("PING")))
+const ping = Effect.scoped(Effect.flatMap(connect, (client) => Effect.andThen(client.ready, client.send("PING"))))
 
 /** @internal */
 export const infrastructure = Effect.gen(function*() {

@@ -268,8 +268,12 @@ export const waterfall = (policy: Waterfall) => {
           )
         }
 
-        if (sql ? !owner?.request && !error && elapsed < policy.slowMs : !record && !(domain && error)) return
-        if (!span.sampled || parseInt(span.traceId.slice(-8), 16) / 4294967296 >= policy.sample) return
+        // A fast, successful query is noise. Its request span still carries the `db.query.*` totals.
+        const slow = sql && elapsed >= policy.slowMs
+        if (sql ? !error && !slow : !record && !(domain && error)) return
+        // Failed and slow spans are what an operator looks for, so head sampling never drops them.
+        const sampled = span.sampled && parseInt(span.traceId.slice(-8), 16) / 4294967296 < policy.sample
+        if (!error && !slow && !sampled) return
 
         const safe = fields(span.attributes)
         const ancestor = owner?.span

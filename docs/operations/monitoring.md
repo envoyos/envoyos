@@ -26,7 +26,7 @@ Both remote modes require `TELEMETRY_ENDPOINT`. Choose one matching Compose over
 4. For a manual Compose installation, append `-f infrastructure/telemetry/axiom.yaml` after the runtime file.
 5. Inspect ingestion in all three datasets. A read token for the operator's diagnostics is a separate credential. Keep it off the collector.
 
-The collector uses a 160 MiB memory limit and 0.35 CPU. The server samples 100% of traces by default. Use `TRACE_SAMPLE` between 0 and 1 and `SLOW_QUERY_MS` to tune collection. Check your [Axiom allowance](https://axiom.co/pricing) and actual ingest after a representative day. Sampling traces leaves log and metric volume unchanged.
+The collector uses a 160 MiB memory limit and 0.35 CPU. The server samples 25% of traces by default and keeps every failed span and slow query. Use `TRACE_SAMPLE` between 0 and 1 and `SLOW_QUERY_MS` to tune collection. Check your [Axiom allowance](https://axiom.co/pricing) and actual ingest after a representative day. Sampling traces leaves log and metric volume unchanged.
 
 Axiom owns retention, dashboards and notification rules in this mode. The local Grafana rules and host exporters below apply to the private stack. Configure independent availability checks in either mode.
 

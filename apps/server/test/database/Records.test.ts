@@ -258,7 +258,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
     assert.include(exported, "db.query.count")
     assert.notInclude(exported, "sql.transaction")
     assert.notInclude(exported, "db.query.text")
-    assert.include(exported, "PostgreSQL SELECT")
+    assert.notInclude(exported, "PostgreSQL SELECT")
     assert.notInclude(exported, headers.authorization)
     assert.notInclude(exported, id)
 

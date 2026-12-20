@@ -293,7 +293,8 @@ it.effect("serves correlated local logs and traces even with stale remote settin
         Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
           TELEMETRY_PROVIDER: "local",
           TELEMETRY_ENDPOINT: "invalid",
-          AXIOM_READ_TOKEN: randomUUID()
+          AXIOM_READ_TOKEN: randomUUID(),
+          TRACE_SAMPLE: "1"
         })))
       )
     )

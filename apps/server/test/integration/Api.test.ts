@@ -4,6 +4,7 @@ import { apiPolicy, referencePolicy } from "@envoyos/protocol/SecurityPolicy"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
 import { ConfigProvider, Effect, FileSystem, Tracer } from "effect"
 import { HttpBody } from "effect/http"
+import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { installationStatus, requestInstallationChange } from "../../src/modules/workspace/Installation.ts"
@@ -122,6 +123,33 @@ it.effect("exports typed failures without nested secrets or request payloads", (
   assert.include(exported, "Denied")
   assert.notInclude(exported, secret)
 }))
+
+it.effect("exports only slow or failed SQL spans, unsampled, and counts every query on the request", () =>
+  Effect.gen(function*() {
+    type Exported = { name: string; attributes: ReadonlyArray<{ key: string; value: object }> }
+    const query = (millis: number, failure = false) =>
+      TestClock.adjust(millis).pipe(
+        Effect.andThen(failure ? Effect.fail("Unavailable") : Effect.void),
+        Effect.withSpan("sql.execute", { attributes: { "db.query.text": "select 1" } }),
+        Effect.ignore
+      )
+    const request = Effect.all([query(1), query(2), query(3), query(4), query(5), query(150), query(1, true)], {
+      discard: true
+    }).pipe(Effect.withSpan("http.request", { kind: "server", root: true }))
+    const exported = Effect.fnUntraced(function*(sample: number) {
+      const spans: Array<Exported> = []
+      const tracer = waterfall({ sample, slowMs: 100, emit: (span) => spans.push(span as Exported) })
+      yield* request.pipe(Effect.provideService(Tracer.Tracer, tracer))
+      return spans
+    })
+
+    const sampled = yield* exported(1)
+    const unsampled = yield* exported(0)
+
+    assert.deepStrictEqual(sampled.map((span) => span.name), ["PostgreSQL SELECT", "PostgreSQL SELECT", "http.request"])
+    assert.deepInclude(sampled[2].attributes, { key: "db.query.count", value: { doubleValue: 7 } })
+    assert.deepStrictEqual(unsampled.map((span) => span.name), ["PostgreSQL SELECT", "PostgreSQL SELECT"])
+  }))
 
 it.effect("queues one reviewed release and refuses stale or competing installation requests", () =>
   Effect.gen(function*() {

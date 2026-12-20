@@ -17,12 +17,12 @@ LOG_LEVEL=INFO
 TELEMETRY_LOG_LEVEL=WARN
 HTTP_LOG_MODE=slow-or-failed
 HTTP_SLOW_MS=1000
-TRACE_SAMPLE=1
+TRACE_SAMPLE=0.25
 ```
 
 - `LOG_LEVEL` controls stdout. `TELEMETRY_LOG_LEVEL` controls local diagnostic history or remote log export and defaults to the stdout threshold. Both accept INFO, WARN, ERROR, FATAL or OFF. The default stdout level is INFO.
 - `HTTP_LOG_MODE` accepts all, slow-or-failed, failures or off. A 5xx summary is Error. A 4xx summary or slow success is Warn. Other successes are Info. The failures mode ignores slow successes. The off mode skips summaries. Exception reporting and separate operational logs still follow their own policies.
-- `HTTP_SLOW_MS` accepts 1–600000 milliseconds. The default is 1000. Sampling traces with `TRACE_SAMPLE` (0–1, default 1) does not sample the request counters or log entries. The default slow database query threshold is `SLOW_QUERY_MS=100`.
+- `HTTP_SLOW_MS` accepts 1–600000 milliseconds. The default is 1000. Sampling traces with `TRACE_SAMPLE` (0–1, default 0.25) does not sample the request counters or log entries, and it never drops a failed span or a slow query. The server keeps a query span only when it failed or took at least `SLOW_QUERY_MS`, default 100. Its request span still counts every query.
 
 For full Axiom windowed request totals use `HTTP_LOG_MODE=all` and `TELEMETRY_LOG_LEVEL=INFO` and preserve Info in the collector. With server filtering the Console uses process lifetime counters for those totals. The server cannot detect downstream filters. Always check the displayed scope. The collector may discard records after they leave the process.
 

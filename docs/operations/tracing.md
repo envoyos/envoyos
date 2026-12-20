@@ -32,7 +32,7 @@ This local request used PostgreSQL and a fixture model provider.
 
 Offsets start at the first returned span. Durations include child work. SQL summaries count only statements assigned directly to that operation. The seven calls in AI.reserve took 2.45 ms combined. Overlapping calls can sum to more than wall time.
 
-Routine transaction and driver spans stay out of the tree. Sampled HTTP traces include each statement by verb, grouped under its nearest operation. Outside requests a failed statement or one reaching `SLOW_QUERY_MS` (default 100) also appears by verb in sampled traces. It is already included in the summary. Query text, arguments and result rows stay private. The pool checkout probe measures a reservation every 30 seconds on the scheduler. It does not measure the wait of each statement.
+Routine transaction and driver spans stay out of the tree. A statement appears by verb, grouped under its nearest operation, only when it failed or reached `SLOW_QUERY_MS` (default 100). It is already included in the summary. Query text, arguments and result rows stay private. The pool checkout probe measures a reservation every 30 seconds on the scheduler. It does not measure the wait of each statement.
 
 Event deliveries and agent attempts resume the submitting trace when its identifiers are valid. In Console, select a span to copy its IDs or follow its logs. Use Up and Down to move, Left and Right to fold or expand, and Home and End to jump. A missing parent can reflect window limits, sampling or retention. Clocks on different machines can disagree. The waterfall preserves the recorded times.
 
@@ -44,6 +44,6 @@ Event deliveries and agent attempts resume the submitting trace when its identif
 
 The request totals come from HTTP metrics or Axiom's HTTP logs. Local counters start at process launch. Activity charts use bounded samples and UTC times. Gaps mean no records were returned. Installed jobs use the combined concurrency limit of active job-enabled apps. Paired worker utilization divides active leases by online slots, capped by the lower of advertised and approved capacity. No slots means no utilization ratio.
 
-`TRACE_SAMPLE` defaults to 1 (100%) on the server. Sampling applies to failed traces too. Metrics are collected independently. Each export queue holds up to 512 records. Check dropped records and freshness after an outage. A shutdown flush cannot restore lost records.
+`TRACE_SAMPLE` defaults to 0.25 (25%) on the server. Failed spans and slow queries skip sampling, so they are kept even when the rest of their trace is not. Query spans are kept only when they failed or took at least `SLOW_QUERY_MS`. Each request span still carries the SQL totals. Metrics are collected independently. Each export queue holds up to 512 records. Check dropped records and freshness after an outage. A shutdown flush cannot restore lost records.
 
 File processors receive a W3C `traceparent` header. The server records a `Processing.request` span without the signed URL, query parameters, credentials or file contents. Installed workers continue the submitting trace when the lease carries a valid trace ID and parent span ID. The worker needs its own exporter if you want its local spans in a remote collector.

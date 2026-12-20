@@ -177,7 +177,8 @@ it.effect("retains internal errors with a remote collector and accounts for thro
         const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
           TELEMETRY_PROVIDER: mode,
           TELEMETRY_ENDPOINT: origin,
-          ERROR_PROVIDER: "internal"
+          ERROR_PROVIDER: "internal",
+          TRACE_SAMPLE: "1"
         }))
         const before = yield* deliveryHealth("5m").pipe(Effect.provide(settings))
 

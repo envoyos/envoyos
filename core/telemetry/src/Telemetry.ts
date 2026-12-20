@@ -151,7 +151,7 @@ export const telemetry = (config: { revision: string; role: string }) =>
     const sample = yield* Config.schema(
       Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
       "TRACE_SAMPLE"
-    ).pipe(Config.withDefault(1))
+    ).pipe(Config.withDefault(0.25))
     const slowMs = yield* Config.schema(
       Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 60000 })),
       "SLOW_QUERY_MS"

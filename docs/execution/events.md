@@ -62,7 +62,7 @@ pnpm events drain search --reason "Replace worker"
 pnpm events resume search --capacity 4 --reason "Provider healthy"
 ```
 
-Run `pnpm events prune` to preview at most 100 completed events. The default window is 30 days. Set `EVENT_RETENTION_DAYS` or pass `--days`. Add `--apply` to delete the selected history and receipts. Keep the window at least as long as any provider deduplication period. Unresolved deliveries, revision counters and the audit log survive pruning.
+The hourly retention pass deletes an event once it is older than the owner's `activity` window, every delivery completed before that window and no automation run still names it. Its deliveries, attempts, receipts and publications go with it, so an app's publish key stops deduplicating after the window. Keep the window at least as long as any provider deduplication period. Automation runs follow the `runs` window, and the audit log follows `audit`. Revision counters survive. Run `pnpm retention run --dry-run` to count what the next pass would delete. See [Retention](../platform/database.md#retention).
 
 ## Connect a static app
 

@@ -39,6 +39,7 @@ import { tick as automations } from "./modules/events/Automations.ts"
 import { pump } from "./modules/events/Dispatch.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { alertRecovery } from "./modules/recovery/Alerts.ts"
+import { run as retention } from "./modules/retention/Retention.ts"
 import { workerDispatch } from "./modules/workflows/Availability.ts"
 import { idleTimeout, platform } from "./Platform.ts"
 import { schedulerHints } from "./platform/Polling.ts"
@@ -122,6 +123,7 @@ export const runtime = <TickError, ExecuteError>(
       if (yield* Config.String("STORAGE_DIRECTORY").pipe(Config.withDefault(""))) {
         yield* poll("Storage.move", moveBatch, 5000)
       }
+      yield* poll("Retention.run", retention, 3600000)
       yield* poll("Sharing.expire", expireShares, 3600000)
       yield* poll("Workflows.expire", expireSteps, 3600000)
       yield* poll("Workloads.expire", expireAttempts, settings.maintenancePollMs)

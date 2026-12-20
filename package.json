@@ -66,6 +66,7 @@
     "syncs": "node --conditions=workspace-source apps/server/src/Operator.ts syncs",
     "jobs": "node --conditions=workspace-source apps/server/src/Operator.ts jobs",
     "runs": "node --conditions=workspace-source apps/server/src/Operator.ts runs",
+    "retention": "node --conditions=workspace-source apps/server/src/Operator.ts retention",
     "machines": "node --conditions=workspace-source apps/server/src/Operator.ts machines",
     "schedules": "node --conditions=workspace-source apps/server/src/Operator.ts schedules",
     "approvals": "node --conditions=workspace-source apps/server/src/Operator.ts approvals",

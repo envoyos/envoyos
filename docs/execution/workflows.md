@@ -50,7 +50,7 @@ pnpm runs cancel "$run"
 pnpm runs retry "$run" --key "$new_key"
 ```
 
-Preview cleanup with `pnpm runs prune --days 90`. Add `--apply` to delete attempts and intermediate history for up to 100 old terminal runs per invocation. The run, final outcome, replay key and approval decisions remain.
+The hourly retention pass owns run cleanup. See [Retention](../platform/database.md#retention).
 
 ## Understand dispatch limits
 

@@ -1,12 +1,12 @@
 /**
- * Audited recovery, subscriber controls and retention of completed deliveries.
+ * Audited recovery and subscriber controls.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
 import { control, replay } from "@envoyos/protocol/Events"
-import { and, eq, inArray, lt, ne, notExists, or, sql } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Metric, Schema } from "effect"
 import { deliveryPolicy, EventError, supports } from "./Events.ts"
 import { audit, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
@@ -113,34 +113,3 @@ export const configure = Effect.fn("Events.configure")(
     }))
   }
 )
-
-/**
- * Prunes up to 100 events after the last delivery and the deduplication window. Unresolved records stay.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const prune = Effect.fn("Events.prune")(function*(days: number, apply: boolean) {
-  if (!Number.isInteger(days) || days < 1 || days > 3650) return yield* new EventError({ reason: "Invalid" })
-  const db = yield* Database
-  const before = (yield* Clock.currentTimeMillis) - days * 86400000
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const rows = yield* tx.select({ id: outbox.id }).from(outbox).where(
-      and(
-        lt(outbox.occurred, before),
-        notExists(
-          tx.select({ one: sql`1` }).from(deliveries).where(
-            and(
-              eq(deliveries.event, outbox.id),
-              or(ne(deliveries.state, "completed"), sql`${deliveries.due}>=${before}`)
-            )
-          )
-        )
-      )
-    ).orderBy(outbox.occurred).limit(100).for("update", { skipLocked: true })
-    const ids = rows.map((r) => r.id)
-    if (apply && ids.length) yield* tx.delete(outbox).where(inArray(outbox.id, ids))
-    return ids
-  }))
-})

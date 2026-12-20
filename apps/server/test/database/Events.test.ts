@@ -5,7 +5,8 @@ import { observeApplications } from "@envoyos/events/Applications"
 import { acknowledge, dispatch, record, reserve } from "@envoyos/events/Dispatch"
 import { decisions, deliveryHistory, history, inspect, list } from "@envoyos/events/History"
 import { publish } from "@envoyos/events/Outbox"
-import { configure, prune, recover } from "@envoyos/events/Replay"
+import { configure, recover } from "@envoyos/events/Replay"
+import { pruneEvents } from "@envoyos/events/Retention"
 import { deliveries, outbox, subscribers } from "@envoyos/events/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { documents } from "@envoyos/search/Schema"
@@ -13,7 +14,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { submit } from "@envoyos/workflows/Runs"
 import { reports } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Effect, Queue } from "effect"
+import { Clock, Effect, Queue } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -106,7 +107,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         yield* acknowledge(claim, "unknown")
         yield* db.update(outbox).set({ occurred: 1 }).where(eq(outbox.id, id))
         assert.isEmpty(yield* recover(id, actor, request))
-        assert.notInclude(yield* prune(30, true), id)
+        const before = (yield* Clock.currentTimeMillis) - 30 * 86400000
+        yield* pruneEvents(before, 500)
+        assert.lengthOf(yield* db.select().from(outbox).where(eq(outbox.id, id)), 1)
         yield* recover(id, actor, { ...request, action: "confirmed", subscriber: "live" })
         assert.strictEqual((yield* deliveryHistory(id))[0].state, "completed")
         const parent = yield* inspect(id)
@@ -121,8 +124,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         assert.strictEqual((yield* deliveryHistory(child))[0].state, "quarantined")
         assert.deepEqual((yield* inspect(child)).payload, { id: "timezone" })
         yield* db.update(deliveries).set({ due: 1 }).where(eq(deliveries.event, id))
-        assert.include(yield* prune(30, false), id)
-        assert.include(yield* prune(30, true), id)
+        yield* pruneEvents(before, 500)
+        assert.isEmpty(yield* db.select().from(outbox).where(eq(outbox.id, id)))
         assert.isEmpty(yield* deliveryHistory(id))
         assert.isNotEmpty(yield* decisions(id))
       }).pipe(Effect.provide(runtime))

@@ -45,12 +45,11 @@ import { retireStorage } from "@envoyos/storage/Objects"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { JobError, jobs } from "@envoyos/workflows/Jobs"
 import * as Machines from "@envoyos/workflows/Machines"
-import { prune } from "@envoyos/workflows/Retention"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Schedules from "@envoyos/workflows/Schedules"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { isNull } from "drizzle-orm"
-import { Clock, Config, Console, Effect, Option, Schema, Stdio, Stream } from "effect"
+import { Clock, Console, Effect, Option, Schema, Stdio, Stream } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
@@ -58,6 +57,8 @@ import { RestoreCommand } from "@envoyos/protocol/AppRestore"
 import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
 import { processing } from "./modules/processing/Command.ts"
+import { sweep } from "./modules/retention/Retention.ts"
+import { targets } from "./modules/retention/Targets.ts"
 import { restore } from "./modules/system/Restore.ts"
 import { passthrough } from "./platform/http/Failure.ts"
 import { telemetryCommands } from "./TelemetryOperator.ts"
@@ -118,11 +119,6 @@ const withCall = <A, E>(work: (call: Call) => Effect.Effect<A, E>) => asOwner((a
 
 const runs = Command.make("runs").pipe(Command.withSubcommands([
   Command.make("list", {}, () => print(Runs.list())),
-  Command.make(
-    "prune",
-    { days: Flag.Int("days").pipe(Flag.withDefault(90)), apply: Flag.Boolean("apply").pipe(Flag.withDefault(false)) },
-    ({ days, apply }) => asOwner(() => prune(days, apply))
-  ),
   Command.make("inspect", { id: run }, ({ id }) => print(Runs.inspect(id))),
   Command.make("cancel", { id: run }, ({ id }) => asOwner((actor) => Runs.cancel(id, actor))),
   Command.make("retry", { id: run, key }, ({ id, key }) => asOwner(() => Runs.retry(id, key))),
@@ -130,6 +126,14 @@ const runs = Command.make("runs").pipe(Command.withSubcommands([
     "signal",
     { id: run, generation: Flag.Int("generation") },
     ({ id, generation }) => asOwner((actor) => Approvals.signal(id, actor, generation, "continue"))
+  )
+]))
+
+const retention = Command.make("retention").pipe(Command.withSubcommands([
+  Command.make(
+    "run",
+    { dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)) },
+    ({ dryRun }) => print(sweep(targets, { dryRun }))
   )
 ]))
 
@@ -233,15 +237,6 @@ const events = Command.make("events").pipe(Command.withSubcommands([
           ...Option.isSome(target) && { subscriber: target.value }
         })
       )
-  ),
-  Command.make(
-    "prune",
-    { days: Flag.Int("days").pipe(Flag.optional), apply: Flag.Boolean("apply").pipe(Flag.withDefault(false)) },
-    ({ days, apply }) => asOwner(() => Effect.gen(function*() {
-      const retention = yield* Config.Int("EVENT_RETENTION_DAYS").pipe(Config.withDefault(30))
-
-      return yield* Replay.prune(Option.getOrElse(days, () => retention), apply)
-    }))
   ),
   ...(["pause", "resume", "drain"] as const).map((command) =>
     Command.make(
@@ -399,6 +394,7 @@ Command.make("operator").pipe(
       Command.withSubcommands([Command.make("list", {}, () => Console.log(JSON.stringify(jobs)))])
     ),
     runs,
+    retention,
     schedules,
     machines,
     events,

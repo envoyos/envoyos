@@ -31,6 +31,7 @@ const polls = [
   "Workloads.expire",
   "Search.publish",
   "Sharing.expire",
+  "Retention.run",
   "Storage.move",
   "Memory.expire",
   "Integrations.sync",

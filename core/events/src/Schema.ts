@@ -241,6 +241,15 @@ export const automationStates = [
   "unknown"
 ] as const
 
+/**
+ * Automation states that hold work or wait for the owner. Retention never removes a run in one of them, or its event.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const openAutomationStates = ["queued", "waiting", "running", "approval", "unknown"] as const
+
 /** @internal */
 export const executions = events.table("automations", {
   id: generatedId(),
@@ -261,5 +270,7 @@ export const executions = events.table("automations", {
 }, (t) => [
   uniqueIndex("automation_once").on(t.rule, t.event),
   index("automation_due").on(t.state, t.due),
+  // Retention checks and cascades look up automations by event.
+  index("automation_event").on(t.event),
   oneOf("automations_state", t.state, automationStates)
 ])

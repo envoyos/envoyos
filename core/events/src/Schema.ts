@@ -91,6 +91,7 @@ export const subscribers = events.table("subscribers", {
 
 const identity = () => ({
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),
+  // Unindexed: the subscribers are a fixed seed list that is never deleted.
   subscriber: text().notNull().references(() => subscribers.id)
 })
 
@@ -154,7 +155,7 @@ export const audit = events.table("audit", {
   reason: text().notNull(),
   action: text().notNull(),
   at: epochMillis().notNull()
-})
+}, (t) => [index("audit_at").on(t.at)])
 
 /**
  * Enabled application IDs observed at the last scheduler startup.

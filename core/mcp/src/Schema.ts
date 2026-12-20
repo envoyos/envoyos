@@ -60,7 +60,7 @@ export const clients = mcp.table("clients", {
  * @since 0.0.1
  */
 export const grants = mcp.table("grants", {
-  client: uuid().notNull().references(() => clients.id),
+  client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),
   app: text().notNull(),
   binding: uuid().notNull().references(() => bindings.id, { onDelete: "cascade" }).$type<BindingId>(),
   revision: integer().notNull(),
@@ -78,7 +78,7 @@ export const grants = mcp.table("grants", {
 export const sessions = mcp.table("sessions", {
   id: generatedId(),
   digest: text().notNull().unique(),
-  client: uuid().notNull().references(() => clients.id),
+  client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),
   started: epochMillis().notNull(),
   expires: epochMillis().notNull(),
   closed: boolean().notNull().default(false)
@@ -93,7 +93,7 @@ export const sessions = mcp.table("sessions", {
  */
 export const invocations = mcp.table("invocations", {
   id: generatedId(),
-  client: uuid().notNull().references(() => clients.id),
+  client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),
   operation: text().notNull(),
   binding: uuid().references(() => bindings.id, { onDelete: "set null" }).$type<BindingId>(),
   state: text().notNull(),
@@ -116,7 +116,7 @@ export const requests = mcp.table("requests", {
 /** @internal */
 export const refreshTokens = mcp.table("refresh_tokens", {
   digest: text().primaryKey(),
-  client: uuid().notNull().references(() => clients.id),
+  client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),
   spent: boolean().notNull().default(false)
 }, (t) => [index("mcp_refresh_client").on(t.client)])
 

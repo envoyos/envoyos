@@ -138,8 +138,8 @@ export const deliveries = notifications.table(
   "deliveries",
   {
     id: generatedId(),
-    occurrence: uuid().notNull().references(() => occurrences.id),
-    channel: uuid().notNull().references(() => channels.id),
+    occurrence: uuid().notNull().references(() => occurrences.id, { onDelete: "cascade" }),
+    channel: uuid().notNull().references(() => channels.id, { onDelete: "cascade" }),
     state: text().$type<"pending" | "sending" | "accepted" | "rejected" | "unknown" | "muted" | "failed">().default(
       "pending"
     ).notNull(),
@@ -151,7 +151,11 @@ export const deliveries = notifications.table(
     batch: uuid().references(() => receipts.batch, { onDelete: "set null" }),
     updated: epochMillis().notNull()
   },
-  (t) => [uniqueIndex("delivery_destination").on(t.occurrence, t.channel), index("notification_due").on(t.state, t.due)]
+  (t) => [
+    uniqueIndex("delivery_destination").on(t.occurrence, t.channel),
+    index("notification_due").on(t.state, t.due),
+    index("deliveries_channel").on(t.channel)
+  ]
 )
 
 /**
@@ -205,7 +209,7 @@ export const interactions = notifications.table("telegram_interactions", {
   command: text().notNull(),
   dedupe: text().notNull(),
   expires: epochMillis().notNull()
-}, (t) => [index("telegram_interaction_expiry").on(t.expires)])
+}, (t) => [index("telegram_interaction_expiry").on(t.expires), index("telegram_interactions_link").on(t.link)])
 
 /**
  * A provider update and its job commit together. Keep no chat text here.

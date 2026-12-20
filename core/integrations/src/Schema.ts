@@ -65,7 +65,10 @@ export const connections = integrations.table("connections", {
   revocation: text(),
   failures: integer().notNull().default(0),
   cooldown: epochMillis()
-}, (t) => [index("account_subject").on(t.owner, t.provider, t.origin, t.subject)])
+}, (t) => [
+  index("account_subject").on(t.owner, t.provider, t.origin, t.subject),
+  index("connections_credential").on(t.credential)
+])
 
 /**
  * Short-lived one-use OAuth states tied to an owner session and exact callback.
@@ -86,7 +89,7 @@ export const authorizations = integrations.table("authorizations", {
   reconnect: uuid().references(() => connections.id),
   revision: integer(),
   expires: epochMillis().notNull()
-})
+}, (t) => [index("authorizations_reconnect").on(t.reconnect)])
 
 /** @internal */
 export const apiClients = integrations.table("api_clients", {
@@ -96,7 +99,7 @@ export const apiClients = integrations.table("api_clients", {
   callback: text().notNull(),
   credential: uuid().notNull().references(() => vault.id),
   created: epochMillis().notNull()
-}, (t) => [index("api_client_owner").on(t.owner, t.callback)])
+}, (t) => [index("api_client_owner").on(t.owner, t.callback), index("api_clients_credential").on(t.credential)])
 
 /**
  * Targets verified by a provider, partitioned by account and resource kind.
@@ -136,7 +139,10 @@ export const bindings = integrations.table("bindings", {
   target: text().notNull(),
   revision: integer().notNull().default(1),
   active: boolean().notNull().default(true)
-}, (t) => [uniqueIndex("binding_slot").on(t.owner, t.app, t.environment, t.slot)])
+}, (t) => [
+  uniqueIndex("binding_slot").on(t.owner, t.app, t.environment, t.slot),
+  index("bindings_connection").on(t.connection)
+])
 
 /**
  * Per-slot usage survives grant edits and counts each admitted provider attempt once.
@@ -201,7 +207,8 @@ export const executions = integrations.table(
   (t) => [
     uniqueIndex("execution_key").on(t.owner, t.app, t.key),
     index("execution_budget").on(t.connection, t.updated),
-    index("execution_history").on(t.owner, t.started)
+    index("execution_history").on(t.owner, t.started),
+    index("executions_binding").on(t.binding)
   ]
 )
 

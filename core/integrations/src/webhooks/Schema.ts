@@ -50,7 +50,8 @@ export const endpoints = webhooks.table(
   (t) => [
     index("hook_owner").on(t.owner),
     index("hook_source").on(t.connection),
-    index("hook_app").on(t.app, t.enabled)
+    index("hook_app").on(t.app, t.enabled),
+    index("endpoints_credential").on(t.credential)
   ]
 )
 
@@ -65,7 +66,7 @@ export const receipts = webhooks.table(
   "receipts",
   {
     id: generatedId(),
-    endpoint: uuid().notNull().references(() => endpoints.id),
+    endpoint: uuid().notNull().references(() => endpoints.id, { onDelete: "cascade" }),
     provider: text().notNull(),
     connection: uuid().notNull().references(() => connections.id),
     delivery: text().notNull(),
@@ -75,7 +76,8 @@ export const receipts = webhooks.table(
   },
   (t) => [
     uniqueIndex("hook_receipt").on(t.provider, t.connection, t.delivery),
-    index("hook_received").on(t.endpoint, t.received)
+    index("hook_received").on(t.endpoint, t.received),
+    index("receipts_connection").on(t.connection)
   ]
 )
 
@@ -92,7 +94,7 @@ export const deliveries = webhooks.table(
     id: generatedId(),
     // No foreign key: a delivery keeps its identity after retention prunes the outbox event.
     event: uuid().notNull(),
-    endpoint: uuid().notNull().references(() => endpoints.id),
+    endpoint: uuid().notNull().references(() => endpoints.id, { onDelete: "cascade" }),
     body: text().notNull(),
     state: text().$type<"pending" | "sending" | "accepted" | "retry" | "failed" | "unknown">().notNull().default(
       "pending"
@@ -117,7 +119,7 @@ export const deliveries = webhooks.table(
  * @since 0.0.1
  */
 export const attempts = webhooks.table("attempts", {
-  delivery: uuid().notNull().references(() => deliveries.id),
+  delivery: uuid().notNull().references(() => deliveries.id, { onDelete: "cascade" }),
   generation: integer().notNull(),
   version: integer().notNull(),
   started: epochMillis().notNull(),

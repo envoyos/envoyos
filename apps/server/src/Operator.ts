@@ -39,7 +39,7 @@ import * as AI from "@envoyos/protocol/AI"
 import { HostAlert } from "@envoyos/protocol/DiagnosticsHost"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Missing } from "@envoyos/sdk/Errors"
-import { BindingId, DeviceId, RunId } from "@envoyos/sdk/Identifiers"
+import { AgentRunId, BindingId, DeviceId, RunId } from "@envoyos/sdk/Identifiers"
 import { pendingRemoval } from "@envoyos/search/External"
 import { retireStorage } from "@envoyos/storage/Objects"
 import * as Approvals from "@envoyos/workflows/Approvals"
@@ -65,6 +65,7 @@ import { telemetryCommands } from "./TelemetryOperator.ts"
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
 const run = Argument.String("id").pipe(Argument.withSchema(RunId))
 const device = Argument.String("id").pipe(Argument.withSchema(DeviceId))
+const agentRun = Argument.String("id").pipe(Argument.withSchema(AgentRunId))
 
 const key = Flag.String("key").pipe(Flag.withSchema(uuid))
 
@@ -335,8 +336,8 @@ const ai = Command.make("ai").pipe(Command.withSubcommands([
 const agents = Command.make("agents").pipe(Command.withSubcommands([
   Command.make("list", {}, () => withPrincipal((actor) => Agents.list(actor))),
   Command.make("runs", {}, () => withPrincipal((actor) => Agents.history(actor))),
-  Command.make("inspect", { id }, ({ id }) => withPrincipal((actor) => Agents.inspect(actor, id))),
-  Command.make("cancel", { id }, ({ id }) => withPrincipal((actor) => Agents.cancel(actor, id))),
+  Command.make("inspect", { id: agentRun }, ({ id }) => withPrincipal((actor) => Agents.inspect(actor, id))),
+  Command.make("cancel", { id: agentRun }, ({ id }) => withPrincipal((actor) => Agents.cancel(actor, id))),
   Command.make("stop", {}, () => withPrincipal((actor) => Agents.stop(actor, true))),
   Command.make("resume", {}, () => withPrincipal((actor) => Agents.stop(actor, false)))
 ]))

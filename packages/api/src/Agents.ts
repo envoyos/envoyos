@@ -7,7 +7,7 @@
 import * as Agents from "@envoyos/protocol/Agents"
 import { Template } from "@envoyos/sdk/Agents"
 import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { AgentRunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -18,14 +18,16 @@ const error = [...operationErrors, FreshSignInRequired, Reauthorize, Malformed]
 
 const params = { id: Uuid }
 
+const runParams = { id: AgentRunId }
+
 const reference = { id: Uuid, app: Schema.String, revision: Schema.Int, name: Schema.String }
 
 const summary = {
-  id: Uuid,
+  id: AgentRunId,
   app: Schema.String,
   agent: Uuid,
   revision: Schema.Int,
-  parent: Schema.NullOr(Uuid),
+  parent: Schema.NullOr(AgentRunId),
   status: Agents.status,
   turn: Schema.Int,
   calls: Schema.Int,
@@ -40,7 +42,7 @@ const summary = {
 }
 
 const step = Schema.Struct({
-  run: Uuid,
+  run: AgentRunId,
   generation: Schema.Int,
   kind: Schema.String,
   operation: Schema.NullOr(Schema.String),
@@ -52,7 +54,7 @@ const history = Schema.Array(Schema.Struct(summary))
 
 const detail = Schema.Struct({ ...summary, steps: Schema.Array(step), answer: Schema.NullOr(Schema.String) })
 
-const receipt = Schema.Struct({ id: Uuid, status: Agents.status })
+const receipt = Schema.Struct({ id: AgentRunId, status: Agents.status })
 
 const cancelled = Schema.Struct({ cancelled: Schema.Int })
 
@@ -115,14 +117,15 @@ export const agents = HttpApiGroup.make("agents").add(
     OpenApi.Summary,
     "List agent runs"
   ),
-  HttpApiEndpoint.get("inspect", "/system/agents/runs/:id", { error, params, success: detail }).annotate(
+  HttpApiEndpoint.get("inspect", "/system/agents/runs/:id", { error, params: runParams, success: detail }).annotate(
     OpenApi.Summary,
     "Read one agent run"
   ),
-  HttpApiEndpoint.post("cancel", "/system/agents/runs/:id/cancel", { error, params, success: cancelled }).annotate(
-    OpenApi.Summary,
-    "Cancel an agent run"
-  )
+  HttpApiEndpoint.post("cancel", "/system/agents/runs/:id/cancel", { error, params: runParams, success: cancelled })
+    .annotate(
+      OpenApi.Summary,
+      "Cancel an agent run"
+    )
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
 
 /**
@@ -145,14 +148,15 @@ export const forApplication = <const App extends string>(app: App) =>
       OpenApi.Summary,
       "List the app's agent runs"
     ),
-    HttpApiEndpoint.get("inspect", "/agents/runs/:id", { error, params, success: detail }).annotate(
+    HttpApiEndpoint.get("inspect", "/agents/runs/:id", { error, params: runParams, success: detail }).annotate(
       OpenApi.Summary,
       "Read one of the app's agent runs"
     ),
-    HttpApiEndpoint.post("cancel", "/agents/runs/:id/cancel", { error, params, success: cancelled }).annotate(
-      OpenApi.Summary,
-      "Cancel one of the app's agent runs"
-    )
+    HttpApiEndpoint.post("cancel", "/agents/runs/:id/cancel", { error, params: runParams, success: cancelled })
+      .annotate(
+        OpenApi.Summary,
+        "Cancel one of the app's agent runs"
+      )
   )
     .prefix(`/${app}`)
     .middleware(OwnerSession)

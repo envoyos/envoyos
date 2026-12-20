@@ -11,6 +11,7 @@ import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { submission } from "@envoyos/protocol/Agents"
+import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -70,12 +71,12 @@ export const enqueue = Effect.fnUntraced(function*(
   }
 
   const { selected, reserved } = yield* children(tx, principal, app, row.policy, grants)
-  const root = randomUUID()
+  const root = AgentRunId.make(randomUUID())
   const deadline = call.now + row.policy.timeout
 
   const insert = Effect.fnUntraced(function*(definition: Definition, task: string, position: number) {
     const child = position >= 0
-    const id = child ? randomUUID() : root
+    const id = child ? AgentRunId.make(randomUUID()) : root
     const { policy } = definition
     const permitted = child ? policy.grants : grants
 

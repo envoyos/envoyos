@@ -10,6 +10,7 @@ import { outbox } from "@envoyos/events/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { deployment } from "@envoyos/integrations/Authority"
 import { bindings } from "@envoyos/integrations/Schema"
+import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { due } from "@envoyos/workflows/scheduling/Recurrence"
 import { and, eq, exists, inArray, isNotNull, lte, notExists, or, sql, type SQLWrapper } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -143,7 +144,7 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
       if (!(yield* needsReview(tx, row, now))) return yield* trigger(tx, apps, row, now)
 
       const [failure] = yield* tx.insert(runs).values({
-        id: randomUUID(),
+        id: AgentRunId.make(randomUUID()),
         owner: row.owner,
         environment: row.environment,
         app: row.app,

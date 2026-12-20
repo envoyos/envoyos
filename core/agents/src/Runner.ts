@@ -10,6 +10,7 @@ import { Database } from "@envoyos/database/Database"
 import { type Polling, repeatPoll } from "@envoyos/database/Polling"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { deployment, type IntegrationError, type Principal } from "@envoyos/integrations/Authority"
+import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNotNull } from "drizzle-orm"
 import { type Cause, Clock, Effect, Layer, Schema } from "effect"
 import { Singleton } from "effect/cluster"
@@ -78,7 +79,7 @@ const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row:
 })
 
 const attempt = Workflow.make("workspace.agent.step.v1", {
-  payload: { run: Schema.String.check(Schema.isUUID()), generation: Schema.Int.check(Schema.isGreaterThan(0)) },
+  payload: { run: AgentRunId, generation: Schema.Int.check(Schema.isGreaterThan(0)) },
   error: Schema.Literal("AgentStepFailed"),
   idempotencyKey: ({ run, generation }) => run + ":" + generation
 })
@@ -97,7 +98,7 @@ const eligible = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
   ]
 })
 
-const execute = Effect.fn("Agents.execute")(function*(apps: ReadonlyArray<string>, id: string, generation: number) {
+const execute = Effect.fn("Agents.execute")(function*(apps: ReadonlyArray<string>, id: AgentRunId, generation: number) {
   const db = yield* Database
   const environment = yield* deployment
 

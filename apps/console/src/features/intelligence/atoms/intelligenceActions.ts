@@ -17,6 +17,7 @@ import {
 } from "@envoyos/protocol/AI"
 import { evaluation } from "@envoyos/protocol/Knowledge"
 import { mcpRegistration } from "@envoyos/protocol/Mcp"
+import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -73,10 +74,15 @@ export const intelligenceCommands = {
     return yield* get.setResult(settleAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
   }),
 
-  stop: ({ params }, get) => get.setResult(agentsCancelAtom, {
-    reactivityKeys: [...queryKeys.intelligence.changed(params.id), ...queryKeys.runs.invalidate],
-    params
-  }),
+  stop: ({ params }, get) =>
+    Effect.flatMap(
+      Schema.decodeUnknownEffect(Schema.Struct({ id: AgentRunId }))(params),
+      (params) =>
+        get.setResult(agentsCancelAtom, {
+          reactivityKeys: [...queryKeys.intelligence.changed(params.id), ...queryKeys.runs.invalidate],
+          params
+        })
+    ),
 
   assignRole: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(assignment)(row)

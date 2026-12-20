@@ -7,6 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { context, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import type { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -93,7 +94,7 @@ export const history = Effect.fn("Agents.history")(function*(principal: Principa
  * @category operations
  * @since 0.0.1
  */
-export const inspect = Effect.fn("Agents.inspect")(function*(principal: Principal, id: string, app?: string) {
+export const inspect = Effect.fn("Agents.inspect")(function*(principal: Principal, id: AgentRunId, app?: string) {
   const db = yield* Database
   const environment = yield* deployment
 
@@ -127,7 +128,7 @@ export const inspect = Effect.fn("Agents.inspect")(function*(principal: Principa
  * @category operations
  * @since 0.0.1
  */
-export const cancel = Effect.fn("Agents.cancel")(function*(principal: Principal, id: string, app?: string) {
+export const cancel = Effect.fn("Agents.cancel")(function*(principal: Principal, id: AgentRunId, app?: string) {
   const db = yield* Database
   const environment = yield* deployment
 

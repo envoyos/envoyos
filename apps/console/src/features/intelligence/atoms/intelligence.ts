@@ -5,7 +5,8 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect } from "effect"
+import { AgentRunId } from "@envoyos/sdk/Identifiers"
+import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import type { Projection } from "../../../atoms/context.ts"
@@ -159,7 +160,7 @@ export const intelligenceQueries = {
   })
 } satisfies Record<string, Projection>
 
-const agentsInspectAtom = Atom.family((id: string) =>
+const agentsInspectAtom = Atom.family((id: AgentRunId) =>
   EnvoyosApiClient.query("agents", "inspect", { params: { id }, reactivityKeys: queryKeys.intelligence.detail(id) })
 )
 
@@ -172,5 +173,9 @@ const agentsInspectAtom = Atom.family((id: string) =>
 export const intelligenceDetails = {
   "agents": (_view, get) => get.result(agentSetupAtom),
   "ai-access": (_view, get) => get.result(installedRolesAtom),
-  "agent-runs": ({ id }, get) => get.result(agentsInspectAtom(id)).pipe(Effect.map((run) => run.steps))
+  "agent-runs": ({ id }, get) =>
+    Schema.decodeUnknownEffect(AgentRunId)(id).pipe(
+      Effect.flatMap((id) => get.result(agentsInspectAtom(id))),
+      Effect.map((run) => run.steps)
+    )
 } satisfies Record<string, Projection>

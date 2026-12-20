@@ -8,6 +8,7 @@ import { epochMillis, microdollars } from "@envoyos/database/Columns"
 import { outbox } from "@envoyos/events/Schema"
 import type { definition, grant, status } from "@envoyos/protocol/Agents"
 import type { environment } from "@envoyos/protocol/Integrations"
+import type { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -84,7 +85,7 @@ export const pendingEvents = agents.table("pending_events", {
  */
 export const runs = agents.table("runs", {
   originatingSpan: text("originating_span"),
-  id: uuid().primaryKey(),
+  id: uuid().primaryKey().$type<AgentRunId>(),
   owner: uuid().notNull(),
   environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
@@ -93,7 +94,7 @@ export const runs = agents.table("runs", {
   grants: jsonb().$type<ReadonlyArray<typeof grant.Type>>().notNull(),
   pins: jsonb().$type<Record<string, number>>().notNull(),
   epoch: integer().notNull(),
-  parent: uuid(),
+  parent: uuid().$type<AgentRunId>(),
   position: integer().notNull().default(0),
   key: text().notNull(),
   digest: text().notNull(),
@@ -127,7 +128,7 @@ export const runs = agents.table("runs", {
  * @since 0.0.1
  */
 export const steps = agents.table("steps", {
-  run: uuid().notNull().references(() => runs.id),
+  run: uuid().notNull().$type<AgentRunId>().references(() => runs.id),
   generation: integer().notNull(),
   kind: text().notNull(),
   operation: text(),

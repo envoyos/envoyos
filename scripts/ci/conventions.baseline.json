@@ -303,7 +303,6 @@
     "apps/console/src/features/platform/components/MachineIdentity.tsx": 3,
     "apps/console/src/features/platform/screens/DeploymentsScreen.tsx": 1,
     "apps/console/src/features/platform/screens/InfrastructureScreen.tsx": 1,
-    "apps/console/src/features/platform/screens/MachinesScreen.tsx": 1,
     "apps/console/src/features/settings/screens/NotificationsScreen.tsx": 1,
     "apps/console/src/features/settings/screens/SettingsScreen.tsx": 1,
     "apps/console/src/features/shell/components/ScreenState.tsx": 2,

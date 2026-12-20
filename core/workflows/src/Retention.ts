@@ -6,7 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import type { Prune } from "@envoyos/database/Retention"
-import { and, eq, exists, inArray, lt, notExists, notInArray, sql } from "drizzle-orm"
+import { and, eq, exists, inArray, lt, notExists, sql } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { alias } from "drizzle-orm/pg-core"
 import { Effect } from "effect"
@@ -16,6 +16,10 @@ import { occurrences } from "./scheduling/Schema.ts"
 import { runs, steps, terminal, toolRuns } from "./Schema.ts"
 
 const child = alias(runs, "child")
+
+// Inline the terminal statuses as literals. As bound parameters, a cached generic plan cannot prove the runs_finished
+// predicate and scans the table instead.
+const statuses = sql.raw(terminal.map((status) => `'${status}'`).join(", "))
 
 /**
  * Deletes terminal runs last updated before `before`, oldest first. Attempts, history, steps, approvals, reports and
@@ -32,11 +36,11 @@ export const pruneRuns: Prune<EffectDrizzleQueryError> = Effect.fn("Workflows.pr
     const db = yield* Database
 
     const batch = db.select({ id: runs.id }).from(runs).where(and(
-      inArray(runs.status, terminal),
+      sql`${runs.status} IN (${statuses})`,
       lt(runs.updated, before),
       notExists(
         db.select({ id: child.id }).from(child).where(
-          and(eq(child.parent, runs.id), notInArray(child.status, terminal))
+          and(eq(child.parent, runs.id), sql`${child.status} NOT IN (${statuses})`)
         )
       )
     )).orderBy(runs.updated).limit(limit).for("update", { skipLocked: true })
@@ -59,7 +63,7 @@ export const pruneOccurrences: Prune<EffectDrizzleQueryError> = Effect.fn("Workf
 
     const batch = db.select({ schedule: occurrences.schedule, key: occurrences.key }).from(occurrences)
       .innerJoin(runs, eq(runs.id, occurrences.run))
-      .where(and(lt(occurrences.submittedAt, before), inArray(runs.status, terminal)))
+      .where(and(lt(occurrences.submittedAt, before), sql`${runs.status} IN (${statuses})`))
       .orderBy(occurrences.submittedAt).limit(limit).for("update", { of: occurrences, skipLocked: true })
 
     const deleted = yield* db.delete(occurrences).where(sql`(${occurrences.schedule}, ${occurrences.key}) in ${batch}`)
@@ -107,7 +111,7 @@ export const expireSteps: Prune<EffectDrizzleQueryError | SqlError> = Effect.fn(
       Effect.gen(function*() {
         const batch = yield* tx.select({ id: runs.id }).from(runs).where(and(
           eq(runs.journaled, true),
-          inArray(runs.status, terminal),
+          sql`${runs.status} IN (${statuses})`,
           lt(runs.updated, before),
           exists(tx.select({ run: steps.run }).from(steps).where(eq(steps.run, runs.id)))
         )).orderBy(runs.updated, runs.id).limit(limit).for("update", { skipLocked: true })

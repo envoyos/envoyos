@@ -12,7 +12,7 @@ import { Clock, Effect } from "effect"
 
 import type { Access } from "./Contract.ts"
 import { checkCollection } from "./uploads/Collections.ts"
-import { liveObject, lockQuota, usage } from "./uploads/Quota.ts"
+import { inventory, liveObject, lockQuota } from "./uploads/Quota.ts"
 import { blobs, collections, nativeObjects, objects, processingJobs, quotas, uploads } from "./uploads/Schema.ts"
 
 type Scope = { readonly app: string; readonly owner: PrincipalId }
@@ -94,7 +94,8 @@ export const catalog = Effect.fnUntraced(
 )
 
 /**
- * Reports the quota, reservations and physical bytes still eligible for reclamation.
+ * Reports the quota, reservations and physical bytes still eligible for reclamation. Takes no lock, so it never waits
+ * on an upload.
  *
  * @stability unstable
  * @category getters
@@ -102,14 +103,12 @@ export const catalog = Effect.fnUntraced(
  */
 export const statistics = Effect.fnUntraced(function*(tx: Transaction, scope: Scope) {
   const { app, owner } = scope
-  const limit = yield* lockQuota(tx, app, owner)
-  const totals = yield* usage(tx, app, owner)
+  const totals = (yield* inventory(tx, [app], owner))(app)
   const rows = yield* tx.select({ size: sum(blobs.bytes), deleted: blobs.deletedAt }).from(blobs).where(
     and(eq(blobs.app, app), eq(blobs.owner, owner), isNull(blobs.reclaimedAt))
   ).groupBy(blobs.deletedAt)
   return {
     ...totals,
-    limit,
     physical: Number(rows.find((r) => r.deleted === null)?.size ?? 0),
     reclaimable: rows.reduce((n, r) => r.deleted === null ? n : n + Number(r.size), 0)
   }
@@ -194,8 +193,9 @@ export const mutate = Effect.fnUntraced(
  * @since 0.0.1
  */
 export const retireStorage = Effect.fnUntraced(function*(tx: Transaction, { app }: { app: string }, now: number) {
-  // Acquire the same row locks as an upload before releasing the allocations.
-  yield* tx.delete(quotas).where(eq(quotas.app, app))
+  // Acquire the same row locks as an upload before releasing the allocations. The quota rows go last, because the
+  // usage triggers write them while the files below are retired.
+  yield* tx.select({ owner: quotas.owner }).from(quotas).where(eq(quotas.app, app)).for("update")
 
   yield* tx.update(uploads).set({ state: "aborted" }).where(and(eq(uploads.app, app), eq(uploads.state, "pending")))
   yield* tx.update(objects).set({ deletedAt: now }).where(and(eq(objects.app, app), isNull(objects.deletedAt)))
@@ -210,4 +210,5 @@ export const retireStorage = Effect.fnUntraced(function*(tx: Transaction, { app 
   yield* tx.delete(nativeObjects).where(eq(nativeObjects.app, app))
   yield* tx.delete(processingJobs).where(eq(processingJobs.app, app))
   yield* tx.delete(collections).where(eq(collections.app, app))
+  yield* tx.delete(quotas).where(eq(quotas.app, app))
 })

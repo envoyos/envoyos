@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { blocked } from "@envoyos/database/Capabilities"
-import type { Database } from "@envoyos/database/Database"
+import type { Database, Transaction } from "@envoyos/database/Database"
 import { capacity } from "@envoyos/limits/Policy"
 import { Conflict, Forbidden } from "@envoyos/sdk/Errors"
 import type { PrincipalId } from "@envoyos/sdk/Identifiers"
@@ -27,6 +27,14 @@ type Target = { readonly app: string; readonly owner: PrincipalId; readonly key:
 
 const keyed = ({ app, owner, key }: Target) =>
   and(eq(nativeObjects.app, app), eq(nativeObjects.owner, owner), eq(nativeObjects.key, key))
+
+// The usage trigger writes the quota row when a key's counted bytes change. Locking that row first keeps the order
+// `charge` uses, quota then key, so two writers of one key cannot deadlock.
+const underQuota = <A, E, R>(
+  db: Database["Service"],
+  { app, owner }: Target,
+  write: (tx: Transaction) => Effect.Effect<A, E, R>
+) => db.transaction((tx) => Effect.andThen(lockQuota(tx, app, owner), write(tx)))
 
 /**
  * Reserves `bytes` under the owner's quota lock, then runs `write` with no transaction open. The reservation counts
@@ -74,9 +82,10 @@ export const charge = Effect.fnUntraced(function*<A, E, R, E2, R2>(
   }))
 
   const fence = and(keyed(target), eq(nativeObjects.state, "pending"), eq(nativeObjects.revision, revision))
-  const release = previous
-    ? db.update(nativeObjects).set({ bytes: previous.bytes, state: "live", revision: randomUUID() }).where(fence)
-    : db.delete(nativeObjects).where(fence)
+  const release = underQuota(db, target, (tx) =>
+    previous
+      ? tx.update(nativeObjects).set({ bytes: previous.bytes, state: "live", revision: randomUUID() }).where(fence)
+      : tx.delete(nativeObjects).where(fence))
 
   const result = yield* write.pipe(
     Effect.onError(() =>
@@ -87,9 +96,11 @@ export const charge = Effect.fnUntraced(function*<A, E, R, E2, R2>(
     )
   )
 
-  const [settled] = yield* db.update(nativeObjects).set({ state: "live" }).where(fence).returning({
-    key: nativeObjects.key
-  })
+  const [settled] = yield* underQuota(
+    db,
+    target,
+    (tx) => tx.update(nativeObjects).set({ state: "live" }).where(fence).returning({ key: nativeObjects.key })
+  )
   if (!settled) {
     yield* undo
     return yield* new Conflict()
@@ -113,12 +124,17 @@ export const release = Effect.fnUntraced(function*<A, E, R>(
   remove: Effect.Effect<A, E, R>
 ) {
   const revision = randomUUID()
-  yield* db.update(nativeObjects).set({ state: "deleting", revision }).where(keyed(target))
+  yield* underQuota(
+    db,
+    target,
+    (tx) => tx.update(nativeObjects).set({ state: "deleting", revision }).where(keyed(target))
+  )
 
   const result = yield* remove
 
-  yield* db.delete(nativeObjects).where(
-    and(keyed(target), eq(nativeObjects.state, "deleting"), eq(nativeObjects.revision, revision))
-  )
+  yield* underQuota(db, target, (tx) =>
+    tx.delete(nativeObjects).where(
+      and(keyed(target), eq(nativeObjects.state, "deleting"), eq(nativeObjects.revision, revision))
+    ))
   return result
 })

@@ -18,6 +18,7 @@ import * as Notifications from "@envoyos/notifications/Retention"
 import type { RetentionCategory } from "@envoyos/protocol/Retention"
 import * as Sharing from "@envoyos/sharing/Retention"
 import * as Storage from "@envoyos/storage/maintenance/Retention"
+import { checkUsage } from "@envoyos/storage/uploads/Quota"
 import { pruneIncidents } from "@envoyos/telemetry/incidents/Retention"
 import * as Workflows from "@envoyos/workflows/Retention"
 
@@ -75,5 +76,7 @@ export const targets: ReadonlyArray<Target> = [
   { name: "notifications.expired", category: day, prune: Notifications.pruneExpired },
   { name: "notifications.telegram_updates", category: 2 * day, prune: Notifications.pruneUpdates },
   { name: "storage.uploads", category: 30 * day, prune: Storage.pruneUploads },
-  { name: "storage.moves", category: 30 * day, prune: Storage.pruneMoves }
+  { name: "storage.moves", category: 30 * day, prune: Storage.pruneMoves },
+  // Not a prune: recounts a sample of quota counters each pass and repairs drift.
+  { name: "storage.checkUsage", category: 0, prune: checkUsage }
 ]

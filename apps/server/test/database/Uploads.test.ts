@@ -15,12 +15,13 @@ import { moves } from "@envoyos/storage/maintenance/Schema"
 import { verifyFiles } from "@envoyos/storage/maintenance/Verification"
 import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { usage } from "@envoyos/storage/uploads/Quota"
+import { charge, release } from "@envoyos/storage/uploads/Native"
+import { checkUsage, usage } from "@envoyos/storage/uploads/Quota"
 import { reserve } from "@envoyos/storage/uploads/Reservation"
 import { blobs, collections, objects, quotas, uploads } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
@@ -451,6 +452,49 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       assert.strictEqual((yield* totals()).reclaimable, 0)
     }).pipe(Effect.provide(runtime))
   }))
+
+  it.effect("keeps quota usage equal to the stored bytes", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = { ...owner(), app: "counted" }
+        const upload = Effect.fnUntraced(function*(bytes: Uint8Array) {
+          const attempt = yield* start(actor, proposal(bytes))
+          yield* send((yield* sign(actor, attempt.id, 1)).url, bytes)
+          return (yield* complete(actor, attempt.id)).id
+        })
+        const counter = db.select({ stored: quotas.storedBytes }).from(quotas).where(
+          and(eq(quotas.app, actor.app), eq(quotas.owner, actor.owner))
+        ).pipe(Effect.map(([row]) => row.stored))
+        const native = { app: actor.app, owner: actor.owner, key: "notes/one.txt" }
+
+        const first = yield* upload(new Uint8Array([1, 2, 3]))
+        yield* upload(new Uint8Array([4, 5, 6, 7]))
+        yield* mutate(actor, first, "delete")
+        assert.strictEqual(yield* counter, 4)
+
+        yield* charge(db, native, 5, Effect.void, Effect.void)
+        assert.strictEqual(yield* counter, 9)
+        assert.deepStrictEqual(yield* db.transaction((tx) => usage(tx, actor.app, actor.owner)), {
+          stored: 9,
+          reserved: 0
+        })
+
+        yield* release(db, native, Effect.void)
+        assert.strictEqual(yield* counter, 4)
+
+        yield* db.update(quotas).set({ storedBytes: 100 }).where(
+          and(eq(quotas.app, actor.app), eq(quotas.owner, actor.owner))
+        )
+        // The check samples ten scopes at random, so it runs until it reaches this one.
+        const repaired = yield* Effect.andThen(checkUsage(0, 500), counter).pipe(
+          Effect.repeat({ until: (stored) => stored === 4, times: 200 })
+        )
+        assert.strictEqual(repaired, 4)
+      }).pipe(Effect.provide(runtime))
+    }))
 
   it.effect("checks the target collection's media types, byte limit and retention on move", () =>
     Effect.gen(function*() {

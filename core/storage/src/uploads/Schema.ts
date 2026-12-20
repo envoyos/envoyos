@@ -55,7 +55,9 @@ const descriptors = () => ({
 })
 
 /**
- * Byte limits per app and owner.
+ * Byte limit and stored bytes per app and owner. A `null` limit means the configured default, `STORAGE_QUOTA_BYTES`.
+ * The `storage.track_object_usage` and `storage.track_native_usage` triggers keep `storedBytes` equal to the bytes of
+ * objects not deleted plus native objects whose write finished, on every path that writes them, restore included.
  *
  * @stability unstable
  * @category schemas
@@ -63,7 +65,8 @@ const descriptors = () => ({
  */
 export const quotas = storage.table("quotas", {
   ...scope(),
-  limitBytes: byteCount("limit_bytes").notNull()
+  limitBytes: byteCount("limit_bytes"),
+  storedBytes: byteCount("stored_bytes").notNull().default(0)
 }, (r) => [primaryKey({ columns: [r.app, r.owner] })])
 
 /**
@@ -112,6 +115,8 @@ export const objects = storage.table("objects", {
   index("objects_previous_id").on(r.previousId),
   uniqueIndex("object_version").on(r.rootId, r.version),
   index("object_usage").on(r.app, r.owner, r.deletedAt),
+  // Serves expired temporaries: their deletion and their exclusion from quota usage.
+  index("object_expiry").on(r.expiresAt).where(sql`${r.deletedAt} is null and ${r.expiresAt} is not null`),
   index("object_blob").on(r.blobId),
   index("object_derivatives").on(r.sourceId, r.variant),
   index("object_collection").on(r.collectionId)
@@ -153,6 +158,8 @@ export const uploads = storage.table("uploads", {
     sql`${r.state} in ('pending', 'completed')`
   ),
   index("upload_expiry").on(r.state, r.expiresAt),
+  // Serves the reservation sum in quota usage, which reads only pending uploads.
+  index("upload_held").on(r.app, r.owner).where(sql`${r.state} = 'pending'`),
   index("upload_drop").on(r.dropId, r.state),
   uniqueIndex("upload_location").on(r.location, r.key),
   index("upload_candidate").on(r.candidateKey),

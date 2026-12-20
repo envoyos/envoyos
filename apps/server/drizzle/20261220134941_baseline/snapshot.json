@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "1e67d9c9-7038-480c-9664-71bd7218607f",
+  "id": "af6d84c3-a209-411f-8b52-785a284f40b7",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -696,6 +696,25 @@
       "statementTarget": [
         "table",
         "search",
+        "embedding_queue"
+      ],
+      "writes": [
+        "s|tbl|search.embedding_queue",
+        "n|tbl|search.embedding_queue",
+        "e|tbl|search.embedding_queue",
+        "n|rel|search.embedding_queue",
+        "n|type|search.embedding_queue",
+        "n|rel|search.embedding_queue_pkey"
+      ],
+      "reads": [
+        "n|sch|search"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "search",
         "embeddings"
       ],
       "writes": [
@@ -715,15 +734,15 @@
       "statementTarget": [
         "table",
         "search",
-        "rebuilds"
+        "generations"
       ],
       "writes": [
-        "s|tbl|search.rebuilds",
-        "n|tbl|search.rebuilds",
-        "e|tbl|search.rebuilds",
-        "n|rel|search.rebuilds",
-        "n|type|search.rebuilds",
-        "n|rel|search.rebuilds_pkey"
+        "s|tbl|search.generations",
+        "n|tbl|search.generations",
+        "e|tbl|search.generations",
+        "n|rel|search.generations",
+        "n|type|search.generations",
+        "n|rel|search.generations_pkey"
       ],
       "reads": [
         "n|sch|search"
@@ -734,15 +753,35 @@
       "statementTarget": [
         "table",
         "search",
-        "state"
+        "models"
       ],
       "writes": [
-        "s|tbl|search.state",
-        "n|tbl|search.state",
-        "e|tbl|search.state",
-        "n|rel|search.state",
-        "n|type|search.state",
-        "n|rel|search.state_pkey"
+        "s|tbl|search.models",
+        "n|tbl|search.models",
+        "e|tbl|search.models",
+        "n|rel|search.models",
+        "n|type|search.models",
+        "n|rel|search.models_pkey",
+        "n|rel|search.models_key_dimension"
+      ],
+      "reads": [
+        "n|sch|search"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "search",
+        "rebuilds"
+      ],
+      "writes": [
+        "s|tbl|search.rebuilds",
+        "n|tbl|search.rebuilds",
+        "e|tbl|search.rebuilds",
+        "n|rel|search.rebuilds",
+        "n|type|search.rebuilds",
+        "n|rel|search.rebuilds_pkey"
       ],
       "reads": [
         "n|sch|search"
@@ -2904,6 +2943,49 @@
       "statementTarget": [
         "index",
         "search",
+        "embedding_queue",
+        "embedding_queue_app_kind_id"
+      ],
+      "writes": [
+        "s|idx|search.embedding_queue_app_kind_id",
+        "n|idx|search.embedding_queue_app_kind_id",
+        "e|idx|search.embedding_queue_app_kind_id",
+        "n|rel|search.embedding_queue_app_kind_id"
+      ],
+      "reads": [
+        "n|tbl|search.embedding_queue",
+        "n|sch|search",
+        "n|col|search.embedding_queue.app",
+        "n|col|search.embedding_queue.kind",
+        "n|col|search.embedding_queue.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
+        "embedding_queue",
+        "embedding_queue_due"
+      ],
+      "writes": [
+        "s|idx|search.embedding_queue_due",
+        "n|idx|search.embedding_queue_due",
+        "e|idx|search.embedding_queue_due",
+        "n|rel|search.embedding_queue_due"
+      ],
+      "reads": [
+        "n|tbl|search.embedding_queue",
+        "n|sch|search",
+        "n|col|search.embedding_queue.model",
+        "n|col|search.embedding_queue.due"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
         "embeddings",
         "embeddings_app_kind_id"
       ],
@@ -2919,6 +3001,143 @@
         "n|col|search.embeddings.app",
         "n|col|search.embeddings.kind",
         "n|col|search.embeddings.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
+        "embeddings",
+        "embeddings_model_dimension"
+      ],
+      "writes": [
+        "s|idx|search.embeddings_model_dimension",
+        "n|idx|search.embeddings_model_dimension",
+        "e|idx|search.embeddings_model_dimension",
+        "n|rel|search.embeddings_model_dimension"
+      ],
+      "reads": [
+        "n|tbl|search.embeddings",
+        "n|sch|search",
+        "n|col|search.embeddings.model",
+        "n|col|search.embeddings.dimension"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
+        "embeddings",
+        "embeddings_hnsw_384"
+      ],
+      "writes": [
+        "s|idx|search.embeddings_hnsw_384",
+        "n|idx|search.embeddings_hnsw_384",
+        "e|idx|search.embeddings_hnsw_384",
+        "n|rel|search.embeddings_hnsw_384"
+      ],
+      "reads": [
+        "n|tbl|search.embeddings",
+        "n|sch|search"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
+        "embeddings",
+        "embeddings_hnsw_768"
+      ],
+      "writes": [
+        "s|idx|search.embeddings_hnsw_768",
+        "n|idx|search.embeddings_hnsw_768",
+        "e|idx|search.embeddings_hnsw_768",
+        "n|rel|search.embeddings_hnsw_768"
+      ],
+      "reads": [
+        "n|tbl|search.embeddings",
+        "n|sch|search"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
+        "embeddings",
+        "embeddings_hnsw_1024"
+      ],
+      "writes": [
+        "s|idx|search.embeddings_hnsw_1024",
+        "n|idx|search.embeddings_hnsw_1024",
+        "e|idx|search.embeddings_hnsw_1024",
+        "n|rel|search.embeddings_hnsw_1024"
+      ],
+      "reads": [
+        "n|tbl|search.embeddings",
+        "n|sch|search"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
+        "embeddings",
+        "embeddings_hnsw_1536"
+      ],
+      "writes": [
+        "s|idx|search.embeddings_hnsw_1536",
+        "n|idx|search.embeddings_hnsw_1536",
+        "e|idx|search.embeddings_hnsw_1536",
+        "n|rel|search.embeddings_hnsw_1536"
+      ],
+      "reads": [
+        "n|tbl|search.embeddings",
+        "n|sch|search"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
+        "models",
+        "models_one_active"
+      ],
+      "writes": [
+        "s|idx|search.models_one_active",
+        "n|idx|search.models_one_active",
+        "e|idx|search.models_one_active",
+        "n|rel|search.models_one_active"
+      ],
+      "reads": [
+        "n|tbl|search.models",
+        "n|sch|search",
+        "n|col|search.models.purpose"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "search",
+        "models",
+        "models_one_building"
+      ],
+      "writes": [
+        "s|idx|search.models_one_building",
+        "n|idx|search.models_one_building",
+        "e|idx|search.models_one_building",
+        "n|rel|search.models_one_building"
+      ],
+      "reads": [
+        "n|tbl|search.models",
+        "n|sch|search",
+        "n|col|search.models.purpose"
       ]
     },
     {
@@ -5782,6 +6001,56 @@
       "statementTarget": [
         "table",
         "search",
+        "embedding_queue"
+      ],
+      "writes": [
+        "s|fk|search.embedding_queue.embedding_queue_model_models_key_fkey",
+        "n|fk|search.embedding_queue.embedding_queue_model_models_key_fkey",
+        "e|fk|search.embedding_queue.embedding_queue_model_models_key_fkey",
+        "n|con|search.embedding_queue.embedding_queue_model_models_key_fkey"
+      ],
+      "reads": [
+        "n|tbl|search.embedding_queue",
+        "n|sch|search",
+        "n|tbl|search.models",
+        "n|sch|search",
+        "n|col|search.embedding_queue.model",
+        "n|col|search.models.key",
+        "e|uniqueness|search.models.key"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "search",
+        "embedding_queue"
+      ],
+      "writes": [
+        "s|fk|search.embedding_queue.embedding_queue_app_kind_id_documents_app_kind_id_fkey",
+        "n|fk|search.embedding_queue.embedding_queue_app_kind_id_documents_app_kind_id_fkey",
+        "e|fk|search.embedding_queue.embedding_queue_app_kind_id_documents_app_kind_id_fkey",
+        "n|con|search.embedding_queue.embedding_queue_app_kind_id_documents_app_kind_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|search.embedding_queue",
+        "n|sch|search",
+        "n|tbl|search.documents",
+        "n|sch|search",
+        "n|col|search.embedding_queue.app",
+        "n|col|search.embedding_queue.kind",
+        "n|col|search.embedding_queue.id",
+        "n|col|search.documents.app",
+        "n|col|search.documents.kind",
+        "n|col|search.documents.id",
+        "e|uniqueness|search.documents.app.id.kind"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "search",
         "embeddings"
       ],
       "writes": [
@@ -5802,6 +6071,31 @@
         "n|col|search.documents.kind",
         "n|col|search.documents.id",
         "e|uniqueness|search.documents.app.id.kind"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "search",
+        "embeddings"
+      ],
+      "writes": [
+        "s|fk|search.embeddings.embeddings_model",
+        "n|fk|search.embeddings.embeddings_model",
+        "e|fk|search.embeddings.embeddings_model",
+        "n|con|search.embeddings.embeddings_model"
+      ],
+      "reads": [
+        "n|tbl|search.embeddings",
+        "n|sch|search",
+        "n|tbl|search.models",
+        "n|sch|search",
+        "n|col|search.embeddings.model",
+        "n|col|search.embeddings.dimension",
+        "n|col|search.models.key",
+        "n|col|search.models.dimension",
+        "e|uniqueness|search.models.dimension.key"
       ]
     },
     {
@@ -7845,19 +8139,31 @@
     },
     {
       "schema": "search",
+      "name": "embedding_queue",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "search",
       "name": "embeddings",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "search",
-      "name": "rebuilds",
+      "name": "generations",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "search",
-      "name": "state",
+      "name": "models",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "search",
+      "name": "rebuilds",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -11159,6 +11465,110 @@
     },
     {
       "schema": "search",
+      "table": "embedding_queue",
+      "name": "model",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "embedding_queue",
+      "name": "app",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "embedding_queue",
+      "name": "kind",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "embedding_queue",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "embedding_queue",
+      "name": "digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "embedding_queue",
+      "name": "due",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "embedding_queue",
+      "name": "attempts",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "embedding_queue",
+      "name": "reason",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
       "table": "embeddings",
       "name": "app",
       "type": "text",
@@ -11250,9 +11660,165 @@
     },
     {
       "schema": "search",
-      "table": "rebuilds",
+      "table": "generations",
+      "name": "app",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "generations",
+      "name": "generation",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "purpose",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "profile",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "provider",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
       "name": "model",
       "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "dimension",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "privacy",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "state",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "created",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "activated",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "rebuilds",
+      "name": "id",
+      "type": "integer",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -11343,45 +11909,6 @@
       "schema": "search",
       "table": "rebuilds",
       "name": "updated_at",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "search",
-      "table": "state",
-      "name": "id",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "search",
-      "table": "state",
-      "name": "active",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "search",
-      "table": "state",
-      "name": "generation",
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -22225,6 +22752,67 @@
     },
     {
       "schema": "search",
+      "table": "embedding_queue",
+      "name": "embedding_queue_app_kind_id",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "kind",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
+      "table": "embedding_queue",
+      "name": "embedding_queue_due",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "model",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "due",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"attempts\" < 5",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
       "table": "embeddings",
       "name": "embeddings_app_kind_id",
       "nameExplicit": true,
@@ -22253,6 +22841,153 @@
       ],
       "isUnique": false,
       "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
+      "table": "embeddings",
+      "name": "embeddings_model_dimension",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "model",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "dimension",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
+      "table": "embeddings",
+      "name": "embeddings_hnsw_384",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "(embedding::vector(384)) vector_cosine_ops",
+          "isExpression": true,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "dimension = 384",
+      "with": "",
+      "method": "hnsw",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
+      "table": "embeddings",
+      "name": "embeddings_hnsw_768",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "(embedding::vector(768)) vector_cosine_ops",
+          "isExpression": true,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "dimension = 768",
+      "with": "",
+      "method": "hnsw",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
+      "table": "embeddings",
+      "name": "embeddings_hnsw_1024",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "(embedding::vector(1024)) vector_cosine_ops",
+          "isExpression": true,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "dimension = 1024",
+      "with": "",
+      "method": "hnsw",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
+      "table": "embeddings",
+      "name": "embeddings_hnsw_1536",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "(embedding::vector(1536)) vector_cosine_ops",
+          "isExpression": true,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "dimension = 1536",
+      "with": "",
+      "method": "hnsw",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "models_one_active",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "purpose",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"purpose\" = 'search' AND \"state\" = 'active'",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "models_one_building",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "purpose",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"purpose\" = 'search' AND \"state\" = 'building'",
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -25715,6 +26450,44 @@
     },
     {
       "schema": "search",
+      "table": "embedding_queue",
+      "name": "embedding_queue_model_models_key_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "model"
+      ],
+      "schemaTo": "search",
+      "tableTo": "models",
+      "columnsTo": [
+        "key"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "search",
+      "table": "embedding_queue",
+      "name": "embedding_queue_app_kind_id_documents_app_kind_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "app",
+        "kind",
+        "id"
+      ],
+      "schemaTo": "search",
+      "tableTo": "documents",
+      "columnsTo": [
+        "app",
+        "kind",
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "search",
       "table": "embeddings",
       "name": "embeddings_app_kind_id_documents_app_kind_id_fkey",
       "nameExplicit": false,
@@ -25729,6 +26502,25 @@
         "app",
         "kind",
         "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "search",
+      "table": "embeddings",
+      "name": "embeddings_model",
+      "nameExplicit": true,
+      "columns": [
+        "model",
+        "dimension"
+      ],
+      "schemaTo": "search",
+      "tableTo": "models",
+      "columnsTo": [
+        "key",
+        "dimension"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
@@ -27143,6 +27935,19 @@
     },
     {
       "schema": "search",
+      "table": "embedding_queue",
+      "name": "embedding_queue_pkey",
+      "columns": [
+        "model",
+        "app",
+        "kind",
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "search",
       "table": "embeddings",
       "name": "embeddings_pkey",
       "columns": [
@@ -27624,18 +28429,28 @@
     },
     {
       "schema": "search",
-      "table": "rebuilds",
-      "name": "rebuilds_pkey",
+      "table": "generations",
+      "name": "generations_pkey",
       "columns": [
-        "model"
+        "app"
       ],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "schema": "search",
-      "table": "state",
-      "name": "state_pkey",
+      "table": "models",
+      "name": "models_pkey",
+      "columns": [
+        "key"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "search",
+      "table": "rebuilds",
+      "name": "rebuilds_pkey",
       "columns": [
         "id"
       ],
@@ -28323,6 +29138,18 @@
       "entityType": "pks"
     },
     {
+      "schema": "search",
+      "table": "models",
+      "name": "models_key_dimension",
+      "nameExplicit": true,
+      "columns": [
+        "key",
+        "dimension"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
       "schema": "agents",
       "table": "runs",
       "name": "runs_owner_environment_app_key_unique",
@@ -28654,6 +29481,41 @@
       "table": "setting_overrides",
       "name": "setting_overrides_scope",
       "value": "\"scope\" IN ('device', 'application', 'owner')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "search",
+      "table": "embeddings",
+      "name": "embeddings_dimension",
+      "value": "vector_dims(\"embedding\") = \"dimension\"",
+      "entityType": "checks"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "models_purpose",
+      "value": "\"purpose\" IN ('search', 'knowledge')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "models_privacy",
+      "value": "\"privacy\" IN ('public', 'internal', 'confidential', 'private', 'restricted')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "models_state",
+      "value": "\"state\" IN ('building', 'active', 'retiring')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "search",
+      "table": "models",
+      "name": "models_dimension",
+      "value": "\"dimension\" IN (384, 768, 1024, 1536)",
       "entityType": "checks"
     },
     {

@@ -335,6 +335,18 @@ CREATE TABLE "search"."documents" (
 	CONSTRAINT "documents_pkey" PRIMARY KEY("app","kind","id")
 );
 --> statement-breakpoint
+CREATE TABLE "search"."embedding_queue" (
+	"model" text,
+	"app" text,
+	"kind" text,
+	"id" text,
+	"digest" text NOT NULL,
+	"due" bigint NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"reason" text,
+	CONSTRAINT "embedding_queue_pkey" PRIMARY KEY("model","app","kind","id")
+);
+--> statement-breakpoint
 CREATE TABLE "search"."embeddings" (
 	"app" text,
 	"kind" text,
@@ -343,11 +355,35 @@ CREATE TABLE "search"."embeddings" (
 	"dimension" integer NOT NULL,
 	"digest" text NOT NULL,
 	"embedding" vector NOT NULL,
-	CONSTRAINT "embeddings_pkey" PRIMARY KEY("model","app","kind","id")
+	CONSTRAINT "embeddings_pkey" PRIMARY KEY("model","app","kind","id"),
+	CONSTRAINT "embeddings_dimension" CHECK (vector_dims("embedding") = "dimension")
+);
+--> statement-breakpoint
+CREATE TABLE "search"."generations" (
+	"app" text PRIMARY KEY,
+	"generation" bigint DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "search"."models" (
+	"key" text PRIMARY KEY,
+	"purpose" text NOT NULL,
+	"profile" text NOT NULL,
+	"provider" text NOT NULL,
+	"model" text NOT NULL,
+	"dimension" integer NOT NULL,
+	"privacy" text NOT NULL,
+	"state" text NOT NULL,
+	"created" bigint NOT NULL,
+	"activated" bigint,
+	CONSTRAINT "models_key_dimension" UNIQUE("key","dimension"),
+	CONSTRAINT "models_purpose" CHECK ("purpose" IN ('search', 'knowledge')),
+	CONSTRAINT "models_privacy" CHECK ("privacy" IN ('public', 'internal', 'confidential', 'private', 'restricted')),
+	CONSTRAINT "models_state" CHECK ("state" IN ('building', 'active', 'retiring')),
+	CONSTRAINT "models_dimension" CHECK ("dimension" IN (384, 768, 1024, 1536))
 );
 --> statement-breakpoint
 CREATE TABLE "search"."rebuilds" (
-	"model" text PRIMARY KEY,
+	"id" integer PRIMARY KEY,
 	"registry" text NOT NULL,
 	"provider" integer NOT NULL,
 	"cursor" text,
@@ -356,12 +392,6 @@ CREATE TABLE "search"."rebuilds" (
 	"failed" integer NOT NULL,
 	"updated_at" bigint NOT NULL,
 	CONSTRAINT "rebuilds_phase" CHECK ("phase" IN ('running', 'failed', 'complete'))
-);
---> statement-breakpoint
-CREATE TABLE "search"."state" (
-	"id" integer PRIMARY KEY,
-	"active" text NOT NULL,
-	"generation" bigint NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "events"."attempts" (
@@ -1541,7 +1571,16 @@ CREATE INDEX "installation_history_at" ON "core"."installation_history" ("at");-
 CREATE INDEX "search_scope" ON "search"."documents" ("owner","app","kind");--> statement-breakpoint
 CREATE INDEX "search_terms" ON "search"."documents" USING gin (to_tsvector('english', "title" || ' ' || "body"));--> statement-breakpoint
 CREATE INDEX "search_title" ON "search"."documents" USING gin ("title" gin_trgm_ops);--> statement-breakpoint
+CREATE INDEX "embedding_queue_app_kind_id" ON "search"."embedding_queue" ("app","kind","id");--> statement-breakpoint
+CREATE INDEX "embedding_queue_due" ON "search"."embedding_queue" ("model","due") WHERE "attempts" < 5;--> statement-breakpoint
 CREATE INDEX "embeddings_app_kind_id" ON "search"."embeddings" ("app","kind","id");--> statement-breakpoint
+CREATE INDEX "embeddings_model_dimension" ON "search"."embeddings" ("model","dimension");--> statement-breakpoint
+CREATE INDEX "embeddings_hnsw_384" ON "search"."embeddings" USING hnsw ((embedding::vector(384)) vector_cosine_ops) WHERE dimension = 384;--> statement-breakpoint
+CREATE INDEX "embeddings_hnsw_768" ON "search"."embeddings" USING hnsw ((embedding::vector(768)) vector_cosine_ops) WHERE dimension = 768;--> statement-breakpoint
+CREATE INDEX "embeddings_hnsw_1024" ON "search"."embeddings" USING hnsw ((embedding::vector(1024)) vector_cosine_ops) WHERE dimension = 1024;--> statement-breakpoint
+CREATE INDEX "embeddings_hnsw_1536" ON "search"."embeddings" USING hnsw ((embedding::vector(1536)) vector_cosine_ops) WHERE dimension = 1536;--> statement-breakpoint
+CREATE UNIQUE INDEX "models_one_active" ON "search"."models" ("purpose") WHERE "purpose" = 'search' AND "state" = 'active';--> statement-breakpoint
+CREATE UNIQUE INDEX "models_one_building" ON "search"."models" ("purpose") WHERE "purpose" = 'search' AND "state" = 'building';--> statement-breakpoint
 CREATE INDEX "audit_at" ON "events"."audit" ("at");--> statement-breakpoint
 CREATE INDEX "delivery_due" ON "events"."deliveries" ("subscriber","state","due");--> statement-breakpoint
 CREATE UNIQUE INDEX "automation_once" ON "events"."automations" ("rule","event");--> statement-breakpoint
@@ -1678,7 +1717,10 @@ ALTER TABLE "core"."app_sessions" ADD CONSTRAINT "app_sessions_workspace_grant_w
 ALTER TABLE "core"."share_sessions" ADD CONSTRAINT "share_sessions_share_id_shares_id_fkey" FOREIGN KEY ("share_id") REFERENCES "core"."shares"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "core"."share_uploads" ADD CONSTRAINT "share_uploads_share_id_shares_id_fkey" FOREIGN KEY ("share_id") REFERENCES "core"."shares"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "core"."installation_operations" ADD CONSTRAINT "installation_operations_installation_installations_id_fkey" FOREIGN KEY ("installation") REFERENCES "core"."installations"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "search"."embedding_queue" ADD CONSTRAINT "embedding_queue_model_models_key_fkey" FOREIGN KEY ("model") REFERENCES "search"."models"("key") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "search"."embedding_queue" ADD CONSTRAINT "embedding_queue_app_kind_id_documents_app_kind_id_fkey" FOREIGN KEY ("app","kind","id") REFERENCES "search"."documents"("app","kind","id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "search"."embeddings" ADD CONSTRAINT "embeddings_app_kind_id_documents_app_kind_id_fkey" FOREIGN KEY ("app","kind","id") REFERENCES "search"."documents"("app","kind","id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "search"."embeddings" ADD CONSTRAINT "embeddings_model" FOREIGN KEY ("model","dimension") REFERENCES "search"."models"("key","dimension") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "events"."attempts" ADD CONSTRAINT "attempts_event_outbox_id_fkey" FOREIGN KEY ("event") REFERENCES "events"."outbox"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "events"."attempts" ADD CONSTRAINT "attempts_subscriber_subscribers_id_fkey" FOREIGN KEY ("subscriber") REFERENCES "events"."subscribers"("id");--> statement-breakpoint
 ALTER TABLE "events"."deliveries" ADD CONSTRAINT "deliveries_event_outbox_id_fkey" FOREIGN KEY ("event") REFERENCES "events"."outbox"("id") ON DELETE CASCADE;--> statement-breakpoint
@@ -2208,6 +2250,9 @@ REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECU
 CREATE TRIGGER wake_toolflows AFTER INSERT OR UPDATE OF enabled, trigger, next_at ON workflows.tool_flows
 FOR EACH STATEMENT EXECUTE FUNCTION events.wake_scheduler('toolflows');
 --> statement-breakpoint
+CREATE TRIGGER wake_scheduler AFTER INSERT ON search.embedding_queue
+FOR EACH STATEMENT EXECUTE FUNCTION events.wake_scheduler('search.embed');
+--> statement-breakpoint
 CREATE FUNCTION workflows.tool_flow_events() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
@@ -2523,11 +2568,15 @@ GRANT SELECT, INSERT, UPDATE ON search.delivery_lease TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON search.documents TO runtime;
 --> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON search.embedding_queue TO runtime;
+--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON search.embeddings TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON search.rebuilds TO runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON search.generations TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON search.state TO runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON search.models TO runtime;
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ON search.rebuilds TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON storage.blobs TO runtime;
 --> statement-breakpoint

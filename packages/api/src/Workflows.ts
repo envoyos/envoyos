@@ -130,7 +130,7 @@ export const applicationRuns = (app: string) =>
  * @category models
  * @since 0.0.1
  */
-export const operations = HttpApiGroup.make("execution").add(
+export const execution = HttpApiGroup.make("execution").add(
   HttpApiEndpoint.get("policies", "/system/worker-policies", {
     error,
     success: Schema.Array(Schema.Struct({ ...workerPolicy, app: uuid, name: Schema.String, dispatch: workerStatus }))

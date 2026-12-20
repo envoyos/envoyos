@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { CurrentActor } from "@envoyos/api/Security"
-import { applicationRuns, operations, submissions } from "@envoyos/api/Workflows"
+import { applicationRuns, execution, submissions } from "@envoyos/api/Workflows"
 import { Missing } from "@envoyos/sdk/Errors"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { jobs } from "@envoyos/workflows/Jobs"
@@ -85,7 +85,7 @@ export const management = () => {
   const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
     Effect.flatMap(CurrentActor, (actor) => work(actor.id)).pipe(typed)
 
-  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(operations), "execution", (h) =>
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(execution), "execution", (h) =>
     h.handleAll({
       policies: () => owner(() => Policies.inspect()),
       policy: ({ params, payload }) => owner((id) => Policies.change(id, params.id, payload)),
@@ -111,5 +111,5 @@ export const management = () => {
         owner((id) => Effect.flatMap(Approvals.decide(params.id, id, payload.digest, "reject"), run))
     }))
 
-  return { group: operations, layer }
+  return { group: execution, layer }
 }

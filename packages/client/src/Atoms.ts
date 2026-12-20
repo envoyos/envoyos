@@ -18,8 +18,8 @@ import { recovery } from "@envoyos/api/Recovery"
 import { schedules } from "@envoyos/api/Schedules"
 import { telemetry } from "@envoyos/api/Telemetry"
 import { webhooks } from "@envoyos/api/Webhooks"
-import { operations } from "@envoyos/api/Workflows"
-import { maintenance } from "@envoyos/api/Workspace"
+import { execution } from "@envoyos/api/Workflows"
+import { workspaceMaintenance } from "@envoyos/api/Workspace"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApi } from "effect/http-api"
@@ -30,7 +30,7 @@ import { authenticated, credentials } from "./Client.ts"
 const api = HttpApi.make("workspace").add(
   system,
   dashboard,
-  operations,
+  execution,
   events,
   schedules,
   machines,
@@ -40,7 +40,7 @@ const api = HttpApi.make("workspace").add(
   integrations,
   intelligence,
   mcp,
-  maintenance,
+  workspaceMaintenance,
   recovery,
   webhooks,
   telemetry

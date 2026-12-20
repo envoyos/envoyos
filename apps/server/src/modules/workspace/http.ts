@@ -5,7 +5,13 @@
  * @since 0.0.1
  */
 import { CurrentActor } from "@envoyos/api/Security"
-import { maintenance, publicSearch, systemSettings, workspaceGroup, workspaceSearch } from "@envoyos/api/Workspace"
+import {
+  publicSearch,
+  systemSettings,
+  workspaceGroup,
+  workspaceMaintenance,
+  workspaceSearch
+} from "@envoyos/api/Workspace"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
@@ -210,7 +216,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
   const declared = Failure.declare((error) => Failure.settings(error) ?? Failure.search(error))
 
   const layer = HttpApiBuilder.group(
-    HttpApi.make("workspace").add(maintenance),
+    HttpApi.make("workspace").add(workspaceMaintenance),
     "workspaceMaintenance",
     (handlers) =>
       handlers.handleAll({
@@ -244,7 +250,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
       })
   )
 
-  return { group: maintenance, layer }
+  return { group: workspaceMaintenance, layer }
 }
 
 /**

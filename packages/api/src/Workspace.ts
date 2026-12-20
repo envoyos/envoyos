@@ -146,7 +146,7 @@ const model = Schema.NonEmptyString.check(Schema.isMaxLength(128))
  * @category models
  * @since 0.0.1
  */
-export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
+export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").add(
   HttpApiEndpoint.get("installation", "/system/installation", { error, success: Schema.NullOr(installation) }),
   HttpApiEndpoint.post("requestChange", "/system/installation", {
     error: [...error, FreshSignInRequired],

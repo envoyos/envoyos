@@ -1,9 +1,11 @@
 import { assert, it } from "@effect/vitest"
 import { repeatPoll } from "@envoyos/database/Polling"
+import * as Scheduler from "@envoyos/database/Scheduler"
+import { Wakeups } from "@envoyos/database/Wakeups"
 import { searchBatchSize } from "@envoyos/search/External"
 import { enginePoolConfig } from "@envoyos/workflows/engine/Cluster"
 import { due, preview, type Rule } from "@envoyos/workflows/scheduling/Recurrence"
-import { Clock, ConfigProvider, Duration, Effect, Queue } from "effect"
+import { Clock, ConfigProvider, Deferred, Duration, Effect, Layer, Logger, Queue } from "effect"
 import { TestClock } from "effect/testing"
 
 import { executionSettings } from "../../src/config/ExecutionSettings.ts"
@@ -133,4 +135,202 @@ it.effect("backs off empty passes, wakes on new work and returns to normal pacin
     yield* Queue.offer(wake, undefined)
     yield* TestClock.adjust(100)
     assert.deepStrictEqual(passes, [0, 100, 300, 550, 600, 700])
+  }))
+
+const settings = { ceiling: Duration.seconds(300), fallback: Duration.seconds(5), concurrency: 4 }
+
+// Lets forked passes and wake forwarders finish in real time while the test clock stands still.
+const settle = TestClock.withLive(Effect.sleep("10 millis"))
+
+// Records when each task starts, and stands in for LISTEN with queues the test controls.
+const harness = Effect.gen(function*() {
+  const subscribers: Array<{ readonly key: string; readonly queue: Queue.Queue<string> }> = []
+  const reconnects = yield* Queue.unbounded<void>()
+  const runs = new Map<string, Array<number>>()
+  let listening = true
+
+  const wakeups = Layer.succeed(
+    Wakeups,
+    Wakeups.of({
+      subscribe: (key) =>
+        Effect.map(Queue.unbounded<string>(), (queue) => {
+          subscribers.push({ key, queue })
+          return queue
+        }),
+      await: () => Effect.succeed(false),
+      connected: Effect.succeed(reconnects),
+      listening: Effect.sync(() => listening)
+    })
+  )
+
+  const record = (name: string) =>
+    Effect.flatMap(Clock.currentTimeMillis, (now) =>
+      Effect.sync(() => {
+        runs.set(name, [...runs.get(name) ?? [], now])
+        return runs.get(name)!.length
+      }))
+
+  const start = (tasks: ReadonlyArray<Scheduler.Task<never>>) =>
+    Scheduler.run(tasks, settings).pipe(
+      Effect.provide([wakeups, Logger.layer([])]),
+      Effect.forkScoped,
+      Effect.andThen(settle)
+    )
+
+  const notify = (payload: string) =>
+    Effect.forEach(
+      subscribers.filter(({ key }) => payload === key || payload.startsWith(key + ":")),
+      ({ queue }) => Queue.offer(queue, payload),
+      { discard: true }
+    )
+
+  return {
+    runs: (name: string) => runs.get(name) ?? [],
+    record,
+    start,
+    notify,
+    reconnect: Queue.offer(reconnects, undefined),
+    disconnect: Effect.sync(() => {
+      listening = false
+    })
+  }
+})
+
+const idle: Scheduler.Outcome = Scheduler.Outcome.Idle({ next: undefined })
+
+it.effect("sleeps until the earliest next and runs cadence tasks on their period", () =>
+  Effect.gen(function*() {
+    const { runs, record, start } = yield* harness
+
+    yield* TestClock.setTime(0)
+    yield* start([
+      {
+        name: "A",
+        run: Effect.map(record("A"), (count) => Scheduler.Outcome.Idle({ next: count === 1 ? 30000 : undefined }))
+      },
+      { name: "B", run: Effect.as(record("B"), idle) },
+      { name: "C", run: Effect.as(record("C"), Scheduler.Outcome.Worked()), every: "60 seconds" }
+    ])
+    yield* TestClock.adjust("300 seconds")
+
+    assert.deepStrictEqual(runs("A"), [0, 30000])
+    assert.deepStrictEqual(runs("B"), [0, 300000])
+    assert.deepStrictEqual(runs("C"), [0, 60000, 120000, 180000, 240000, 300000])
+  }))
+
+it.effect("a wake runs only matching tasks", () =>
+  Effect.gen(function*() {
+    const { runs, record, start, notify } = yield* harness
+
+    yield* TestClock.setTime(0)
+    yield* start([
+      { name: "search", run: Effect.as(record("search"), idle), wake: ["events:search"] },
+      { name: "live", run: Effect.as(record("live"), idle), wake: ["events:live"] }
+    ])
+    yield* TestClock.adjust("1 second")
+    yield* notify("events:search")
+    yield* settle
+
+    assert.deepStrictEqual(runs("search"), [0, 1000])
+    assert.deepStrictEqual(runs("live"), [0])
+  }))
+
+it.effect("a wake during a pass reruns the task and never runs it twice at once", () =>
+  Effect.gen(function*() {
+    const { runs, record, start, notify } = yield* harness
+    const release = yield* Deferred.make<void>()
+    let active = 0
+    let most = 0
+
+    yield* TestClock.setTime(0)
+    yield* start([{
+      name: "A",
+      wake: ["workflows"],
+      run: Effect.gen(function*() {
+        active++
+        most = Math.max(most, active)
+
+        if ((yield* record("A")) === 1) yield* Deferred.await(release)
+
+        active--
+        return idle
+      })
+    }])
+    yield* notify("workflows")
+    yield* notify("workflows")
+    yield* TestClock.adjust("1 second")
+
+    assert.deepStrictEqual(runs("A"), [0])
+
+    yield* Deferred.succeed(release, undefined)
+    yield* settle
+
+    assert.deepStrictEqual(runs("A"), [0, 1000])
+    assert.strictEqual(most, 1)
+  }))
+
+it.effect("a failing task backs off, resets after a success and does not delay others", () =>
+  Effect.gen(function*() {
+    const { runs, record, start } = yield* harness
+    const gaps = (name: string) => runs(name).slice(1).map((at, index) => at - runs(name)[index])
+
+    yield* TestClock.setTime(0)
+    yield* start([
+      { name: "A", run: Effect.andThen(record("A"), Effect.fail("unavailable")) },
+      { name: "B", run: Effect.map(record("B"), (count) => count < 3 ? Scheduler.Outcome.Worked() : idle) },
+      {
+        name: "C",
+        run: Effect.flatMap(
+          record("C"),
+          (count): Effect.Effect<Scheduler.Outcome> =>
+            count === 2
+              ? Effect.succeed(Scheduler.Outcome.Worked())
+              : count < 4
+              ? Effect.die("defect")
+              : Effect.succeed(idle)
+        )
+      }
+    ])
+    yield* TestClock.adjust("8 seconds")
+
+    assert.deepStrictEqual(runs("B"), [0, 0, 0])
+
+    const [first, second, third] = gaps("A")
+    assert.isTrue(first >= 800 && first <= 1200, String(first))
+    assert.isTrue(second >= 1600 && second <= 2400, String(second))
+    assert.isTrue(third >= 3200 && third <= 4800, String(third))
+
+    const [failed, worked, again] = gaps("C")
+    assert.isTrue(failed >= 800 && failed <= 1200, String(failed))
+    assert.strictEqual(worked, 0)
+    assert.isTrue(again >= 800 && again <= 1200, String(again))
+  }))
+
+it.effect("a reconnect makes every task due", () =>
+  Effect.gen(function*() {
+    const { runs, record, start, reconnect } = yield* harness
+
+    yield* TestClock.setTime(0)
+    yield* start([
+      { name: "A", run: Effect.as(record("A"), idle) },
+      { name: "B", run: Effect.as(record("B"), Scheduler.Outcome.Idle({ next: 60000 })) }
+    ])
+    yield* TestClock.adjust("2 seconds")
+    yield* reconnect
+    yield* settle
+
+    assert.deepStrictEqual(runs("A"), [0, 2000])
+    assert.deepStrictEqual(runs("B"), [0, 2000])
+  }))
+
+it.effect("uses the fallback ceiling while disconnected", () =>
+  Effect.gen(function*() {
+    const { runs, record, start, disconnect } = yield* harness
+
+    yield* TestClock.setTime(0)
+    yield* disconnect
+    yield* start([{ name: "A", run: Effect.as(record("A"), idle) }])
+    yield* TestClock.adjust("12 seconds")
+
+    assert.deepStrictEqual(runs("A"), [0, 5000, 10000])
   }))

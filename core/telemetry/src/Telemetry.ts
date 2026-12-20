@@ -6,7 +6,7 @@
  */
 import { serviceDefaults, ServiceSettings } from "@envoyos/protocol/HostProviders"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Config, Console, Effect, Layer, Logger, Metric, References, Schema, Tracer } from "effect"
+import { Config, Console, Effect, Layer, Logger, Metric, Predicate, References, Schema, Tracer } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 import { attributes, failureCode, fields } from "./Attributes.ts"
@@ -18,12 +18,9 @@ import { waterfall } from "./tracing/Waterfall.ts"
 
 const enabledUrl = Schema.String.check(Schema.isPattern(/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/))
 
-const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== "object" || value === null) return false
-
-  const prototype = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
+// Errors and class instances can carry private text in their own fields. Only plain records pass.
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  Predicate.isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value))
 
 const severity = { Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21, All: 1, None: 0 }
 

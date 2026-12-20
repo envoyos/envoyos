@@ -28,10 +28,9 @@ const actor = OwnerId.make(randomUUID())
 const registered = consumers([app], { publish: () => Effect.void })
 
 // LISTEN completes on a real connection, so wait in real time while the test clock stays fixed.
-const eventually = (check: Effect.Effect<boolean>) =>
-  Effect.gen(function*() {
-    while (!(yield* check)) yield* TestClock.withLive(Effect.sleep("20 millis"))
-  })
+const eventually = Effect.fnUntraced(function*(check: Effect.Effect<boolean>) {
+  while (!(yield* check)) yield* TestClock.withLive(Effect.sleep("20 millis"))
+})
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
   it.effect("rolls back a report with its deliveries and recovers a committed projection after lease loss", () =>

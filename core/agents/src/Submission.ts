@@ -11,7 +11,7 @@ import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { submission } from "@envoyos/protocol/Agents"
-import { AgentRunId } from "@envoyos/sdk/Identifiers"
+import { type AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -33,7 +33,7 @@ export const enqueue = Effect.fnUntraced(function*(
   tx: Transaction,
   principal: Principal,
   app: string,
-  agent: string,
+  agent: AgentId,
   input: typeof submission.Type,
   source: "manual" | "event" | "schedule"
 ) {
@@ -138,7 +138,7 @@ export const enqueue = Effect.fnUntraced(function*(
  * @since 0.0.1
  */
 export const submit = Effect.fn("Agents.submit")(
-  function*(principal: Principal, app: string, agent: string, input: typeof submission.Type) {
+  function*(principal: Principal, app: string, agent: AgentId, input: typeof submission.Type) {
     const db = yield* Database
 
     return yield* db.transaction((tx) => enqueue(tx, principal, app, agent, input, "manual"))

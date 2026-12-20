@@ -17,7 +17,7 @@ import {
 } from "@envoyos/protocol/AI"
 import { evaluation } from "@envoyos/protocol/Knowledge"
 import { mcpRegistration } from "@envoyos/protocol/Mcp"
-import { AgentRunId } from "@envoyos/sdk/Identifiers"
+import { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -57,11 +57,16 @@ export const intelligenceCommands = {
 
     return yield* get.setResult(saveAgentAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
   }),
-  revokeAgent: ({ row, params }, get) => get.setResult(revokeAgentAtom, {
-    reactivityKeys: queryKeys.intelligence.invalidate,
-    params,
-    payload: { revision: Number(row.revision) }
-  }),
+  revokeAgent: ({ row, params }, get) =>
+    Effect.flatMap(
+      Schema.decodeUnknownEffect(Schema.Struct({ id: AgentId }))(params),
+      (params) =>
+        get.setResult(revokeAgentAtom, {
+          reactivityKeys: queryKeys.intelligence.invalidate,
+          params,
+          payload: { revision: Number(row.revision) }
+        })
+    ),
 
   pauseAgents: ({ row }, get) => get.setResult(pauseAgentsAtom, {
     reactivityKeys: queryKeys.intelligence.invalidate,

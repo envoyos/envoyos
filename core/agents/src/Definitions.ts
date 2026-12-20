@@ -9,6 +9,7 @@ import { definition as event } from "@envoyos/events/Events"
 import { audit } from "@envoyos/identity/Contract"
 import { context, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { configure, definition } from "@envoyos/protocol/Agents"
+import { AgentId } from "@envoyos/sdk/Identifiers"
 import { preview } from "@envoyos/workflows/scheduling/Recurrence"
 import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
@@ -25,7 +26,7 @@ import { authorize, covers, type Grant } from "./Tools.ts"
  * @since 0.0.1
  */
 export const current = Effect.fnUntraced(
-  function*(tx: Transaction, principal: Principal, app: string, id: string, revision: number) {
+  function*(tx: Transaction, principal: Principal, app: string, id: AgentId, revision: number) {
     const environment = yield* deployment
     const [row] = yield* tx.select().from(definitions).where(and(
       eq(definitions.id, id),
@@ -127,7 +128,7 @@ export const save = Effect.fn("Agents.save")(function*(principal: Principal, req
       environment,
       policy,
       active: true,
-      id: previous?.id ?? randomUUID(),
+      id: previous?.id ?? AgentId.make(randomUUID()),
       revision: (previous?.revision ?? 0) + 1,
       created: call.now,
       next,
@@ -147,7 +148,7 @@ export const save = Effect.fn("Agents.save")(function*(principal: Principal, req
  * @category operations
  * @since 0.0.1
  */
-export const revoke = Effect.fn("Agents.revoke")(function*(principal: Principal, id: string, revision: number) {
+export const revoke = Effect.fn("Agents.revoke")(function*(principal: Principal, id: AgentId, revision: number) {
   yield* fresh(principal)
 
   const db = yield* Database

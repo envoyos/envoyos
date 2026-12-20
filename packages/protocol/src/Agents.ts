@@ -5,14 +5,12 @@
  * @since 0.0.1
  */
 import { RunStatus, Submission, Template } from "@envoyos/sdk/Agents"
-import { modelName, Uuid } from "@envoyos/sdk/Identifiers"
+import { AgentId, modelName } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { privacy } from "./AI.ts"
 import { invocation } from "./Integrations.ts"
 import { scheduleRule } from "./Workflows.ts"
-
-const id = Uuid
 
 const name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/))
 
@@ -42,7 +40,7 @@ export const grant = Schema.Struct({
  * @since 0.0.1
  */
 export const delegation = Schema.Struct({
-  agent: id,
+  agent: AgentId,
   revision: invocation.fields.revision,
   task: text
 })
@@ -86,7 +84,7 @@ export const definition = Schema.Struct({
 export const configure = Schema.Struct({
   app: name,
   definition,
-  previous: Schema.optionalKey(Schema.Struct({ id, revision: invocation.fields.revision }))
+  previous: Schema.optionalKey(Schema.Struct({ id: AgentId, revision: invocation.fields.revision }))
 })
 
 /**

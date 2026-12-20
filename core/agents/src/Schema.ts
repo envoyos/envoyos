@@ -8,7 +8,7 @@ import { epochMillis, microdollars } from "@envoyos/database/Columns"
 import { outbox } from "@envoyos/events/Schema"
 import type { definition, grant, status } from "@envoyos/protocol/Agents"
 import type { environment } from "@envoyos/protocol/Integrations"
-import type { AgentRunId } from "@envoyos/sdk/Identifiers"
+import type { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -42,7 +42,7 @@ export const controls = agents.table("controls", {
  * @since 0.0.1
  */
 export const definitions = agents.table("definitions", {
-  id: uuid().notNull(),
+  id: uuid().notNull().$type<AgentId>(),
   owner: uuid().notNull(),
   environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
@@ -67,7 +67,7 @@ export const definitions = agents.table("definitions", {
  * @since 0.0.1
  */
 export const pendingEvents = agents.table("pending_events", {
-  agent: uuid().notNull(),
+  agent: uuid().notNull().$type<AgentId>(),
   revision: integer().notNull(),
   occurred: epochMillis().notNull(),
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" })
@@ -89,7 +89,7 @@ export const runs = agents.table("runs", {
   owner: uuid().notNull(),
   environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
-  agent: uuid().notNull(),
+  agent: uuid().notNull().$type<AgentId>(),
   revision: integer().notNull(),
   grants: jsonb().$type<ReadonlyArray<typeof grant.Type>>().notNull(),
   pins: jsonb().$type<Record<string, number>>().notNull(),

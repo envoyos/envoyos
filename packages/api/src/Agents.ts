@@ -7,7 +7,7 @@
 import * as Agents from "@envoyos/protocol/Agents"
 import { Template } from "@envoyos/sdk/Agents"
 import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
-import { AgentRunId, Uuid } from "@envoyos/sdk/Identifiers"
+import { AgentId, AgentRunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -16,16 +16,16 @@ import { OwnerSession, Surface } from "./Security.ts"
 
 const error = [...operationErrors, FreshSignInRequired, Reauthorize, Malformed]
 
-const params = { id: Uuid }
+const params = { id: AgentId }
 
 const runParams = { id: AgentRunId }
 
-const reference = { id: Uuid, app: Schema.String, revision: Schema.Int, name: Schema.String }
+const reference = { id: AgentId, app: Schema.String, revision: Schema.Int, name: Schema.String }
 
 const summary = {
   id: AgentRunId,
   app: Schema.String,
-  agent: Uuid,
+  agent: AgentId,
   revision: Schema.Int,
   parent: Schema.NullOr(AgentRunId),
   status: Agents.status,
@@ -107,7 +107,7 @@ export const agents = HttpApiGroup.make("agents").add(
     error,
     params,
     payload: Schema.Struct({ revision: Schema.Int }),
-    success: Schema.Struct({ id: Uuid, revision: Schema.Int, active: Schema.Boolean })
+    success: Schema.Struct({ id: AgentId, revision: Schema.Int, active: Schema.Boolean })
   }).annotate(OpenApi.Summary, "Revoke an agent"),
   HttpApiEndpoint.post("stop", "/system/agents/stop", { error, payload: stop, success: stop }).annotate(
     OpenApi.Summary,

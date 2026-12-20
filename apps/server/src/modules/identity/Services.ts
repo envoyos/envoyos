@@ -21,7 +21,7 @@ import { search } from "@envoyos/integrations/Catalogue"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import { submission } from "@envoyos/protocol/Agents"
 import { fromPrompt, request } from "@envoyos/protocol/AI"
-import { AgentRunId } from "@envoyos/sdk/Identifiers"
+import { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import type { Chunk, Failure } from "@envoyos/sdk/Intelligence"
 import { and, eq } from "drizzle-orm"
 import { Config, Effect, Schema, Stream } from "effect"
@@ -131,8 +131,10 @@ const agents = Effect.fnUntraced(function*(principal: Principal, app: string, re
     })
   }
 
-  if (!Schema.is(Schema.String.check(Schema.isUUID()))(resource)) return yield* new ServiceError({ reason: "Invalid" })
-  if (command.action === "submit") return yield* Runs.submit(principal, app, resource, command.input)
+  if (command.action === "submit") {
+    if (!Schema.is(AgentId)(resource)) return yield* new ServiceError({ reason: "Invalid" })
+    return yield* Runs.submit(principal, app, resource, command.input)
+  }
   if (!Schema.is(AgentRunId)(resource)) return yield* new ServiceError({ reason: "Invalid" })
   if (command.action === "cancel") {
     yield* Runs.cancel(principal, resource, app)

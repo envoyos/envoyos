@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { identityShare } from "@envoyos/api/Identity"
+import { identityShare } from "@envoyos/api/IdentityShare"
 import { CurrentGrant } from "@envoyos/api/Security"
 import { type Installation, listActive } from "@envoyos/applications/Registry"
 import { opaqueToken } from "@envoyos/crypto/Random"

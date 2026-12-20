@@ -57,13 +57,9 @@ import {
   VerifyInviteResult
 } from "@envoyos/protocol/IdentityInvitations"
 import {
-  ShareAccess,
-  ShareAccessResult,
   ShareCreated,
-  ShareGrant as Grant,
   ShareOptions,
   ShareRecord,
-  ShareRedeem,
   ShareRevoked,
   ShareTarget,
   ShareUploadRecord
@@ -73,16 +69,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors as error } from "./Contract.ts"
-import {
-  DeviceBearer,
-  FreshSignIn,
-  IdentityGate,
-  MemberSession,
-  OwnerSession,
-  Public,
-  ShareGrant,
-  Surface
-} from "./Security.ts"
+import { DeviceBearer, FreshSignIn, IdentityGate, MemberSession, OwnerSession, Public, Surface } from "./Security.ts"
 
 // The gate requires a JSON body, so an operation without input still sends an empty object.
 const empty = Schema.Struct({})
@@ -262,24 +249,4 @@ export const identityDevice = HttpApiGroup.make("identityDevice").add(
 ).middleware(IdentityGate).annotate(
   OpenApi.Description,
   "Pairing is public: the poll secret travels in the body. The terminal sends its paired bearer token."
-)
-
-/**
- * Redemption of share links and access to redeemed shares, on the share origin.
- *
- * @stability unstable
- * @category groups
- * @since 0.0.1
- */
-export const identityShare = HttpApiGroup.make("identityShare").add(
-  HttpApiEndpoint.post("share-redeem", "/identity/share-redeem", { payload: ShareRedeem, success: Grant, error })
-    .middleware(Public).annotate(OpenApi.Summary, "Redeem a share link"),
-  HttpApiEndpoint.post("share-access", "/identity/share-access", {
-    payload: ShareAccess,
-    success: ShareAccessResult,
-    error
-  }).middleware(ShareGrant).annotate(OpenApi.Summary, "Check, read or add to a redeemed share")
-).middleware(IdentityGate).annotate(
-  OpenApi.Description,
-  "Share origin only. Redemption sets `__Host-resource` or `__Host-uploader`. Send the share session in `x-share`."
 )

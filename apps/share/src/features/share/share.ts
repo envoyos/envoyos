@@ -6,7 +6,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { identityShare } from "@envoyos/api/Identity"
+import { identityShare } from "@envoyos/api/IdentityShare"
 import { DocumentView, type ShareAccess, SharedFile, type ShareRedeem } from "@envoyos/protocol/Sharing"
 import { identity } from "@envoyos/react-host/IdentityMark"
 import * as Clock from "effect/Clock"

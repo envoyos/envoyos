@@ -25,6 +25,20 @@ export const locked = Effect.fnUntraced(function*(tx: Transaction, id: RunId) {
   return row
 })
 
+/**
+ * Reads a run without a row lock, or reports that its ID is missing. Read-only inspections use it, so they never wait
+ * for, or block, a worker's renew or completion of the same run. A state change still needs {@link locked}.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const current = Effect.fnUntraced(function*(tx: Transaction, id: RunId) {
+  const [row] = yield* tx.select().from(runs).where(eq(runs.id, id))
+  if (!row) return yield* new JobError({ reason: "Missing" })
+  return row
+})
+
 type RunChange = Partial<
   Pick<
     Run,

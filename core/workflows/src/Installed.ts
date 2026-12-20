@@ -19,7 +19,7 @@ import { isDeepStrictEqual } from "node:util"
 import { request as approval } from "./Approvals.ts"
 import { conflict, invalid, JobError } from "./Jobs.ts"
 import { history, nonTerminal, runs, terminal } from "./Schema.ts"
-import { locked, transition } from "./Transitions.ts"
+import { current, locked, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
 
 /** @internal */
@@ -181,11 +181,17 @@ export const submit = Effect.fn("Jobs.submit")(
   }
 )
 
-/** @internal */
-export const inspectIn = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
+// A run is visible to the installation and owner that submitted it under the installation's current release.
+const owned = Effect.fnUntraced(function*(
+  tx: Transaction,
+  app: string,
+  principal: string,
+  id: string,
+  read: typeof current
+) {
   if (!Schema.is(RunId)(id)) return yield* invalid
 
-  const row = yield* locked(tx, id)
+  const row = yield* read(tx, id)
   if (row.app !== app || row.principal !== principal || row.installationRevision === null) {
     return yield* new JobError({ reason: "Missing" })
   }
@@ -195,6 +201,10 @@ export const inspectIn = Effect.fnUntraced(function*(tx: Transaction, app: strin
 
   return row
 })
+
+/** @internal Reads the run without a row lock, so an inspection never blocks the worker that holds it. */
+export const inspectIn = (tx: Transaction, app: string, principal: string, id: string) =>
+  owned(tx, app, principal, id, current)
 
 /**
  * Return only a run owned by this installation and submitting owner.
@@ -208,7 +218,7 @@ export const inspect = Effect.fn("Jobs.inspect")(function*(app: string, principa
 
 /** @internal */
 export const cancelIn = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
-  const row = yield* inspectIn(tx, app, principal, id)
+  const row = yield* owned(tx, app, principal, id, locked)
   if (row.status === "reconciling") return yield* conflict
   if (terminal.includes(row.status) || row.status === "cancelling") return
 

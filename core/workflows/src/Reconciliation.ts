@@ -12,9 +12,9 @@ import { Clock, Effect, Schema } from "effect"
 
 import { conflict, JobError } from "./Jobs.ts"
 import { policies, type Run, steps } from "./Schema.ts"
-import { locked, transition } from "./Transitions.ts"
+import { current, locked, transition } from "./Transitions.ts"
 
-const current = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
+const resumable = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
   if (row.installationRevision === null || row.deadline <= (yield* Clock.currentTimeMillis)) return false
   if (!Schema.is(InstallationId)(row.app)) return false
 
@@ -38,7 +38,7 @@ const current = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
 export const inspectJournal = Effect.fn("Journal.inspect")(function*(owner: string, id: RunId) {
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const row = yield* locked(tx, id)
+    const row = yield* current(tx, id)
     if (row.principal !== owner) return yield* new JobError({ reason: "Missing" })
 
     const records = yield* tx.select({
@@ -60,7 +60,7 @@ export const inspectJournal = Effect.fn("Journal.inspect")(function*(owner: stri
       nextRetry: row.status === "retrying" ? row.due : null,
       steps: records,
       canCancel,
-      canResume: canCancel && (yield* current(tx, row))
+      canResume: canCancel && (yield* resumable(tx, row))
     }
   }))
 })
@@ -93,7 +93,7 @@ export const resolveJournal = Effect.fn("Journal.resolve")(function*(
     const [step] = yield* tx.select().from(steps).where(match)
     if (!step || decision === "confirm" && step.mode !== "external") return yield* conflict
 
-    if (decision !== "cancel" && !(yield* current(tx, row))) return yield* new JobError({ reason: "Denied" })
+    if (decision !== "cancel" && !(yield* resumable(tx, row))) return yield* new JobError({ reason: "Denied" })
 
     const now = yield* Clock.currentTimeMillis
     yield* tx.update(steps).set({

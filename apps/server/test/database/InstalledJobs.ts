@@ -11,7 +11,7 @@ import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
 import * as Approvals from "@envoyos/workflows/Approvals"
-import { cancel, inspect, submit } from "@envoyos/workflows/Installed"
+import { cancel, inspect, inspectIn, submit } from "@envoyos/workflows/Installed"
 import { exchange, recoverInstalled } from "@envoyos/workflows/Leases"
 import { submitScheduled } from "@envoyos/workflows/Runs"
 import { change as revise, create, history, list, tick, trigger } from "@envoyos/workflows/Schedules"
@@ -340,7 +340,21 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
     yield* TestClock.adjust("30 seconds")
     assert.strictEqual(yield* poll({ _tag: "Renew", id: late.id, generation: 2 }), true)
   }
+
+  // An open inspection holds no row lock, so the worker's completion commits while it waits.
+  const inspected = yield* Deferred.make<void>()
+  const released = yield* Deferred.make<void>()
+  const inspection = yield* db.transaction((tx) =>
+    inspectIn(tx, app, account, late.id).pipe(
+      Effect.andThen(Deferred.succeed(inspected, undefined)),
+      Effect.andThen(Deferred.await(released))
+    )
+  ).pipe(Effect.forkChild)
+
+  yield* Deferred.await(inspected)
   assert.strictEqual(yield* poll({ ...complete, id: late.id }), true)
+  yield* Deferred.succeed(released, undefined)
+  yield* Fiber.join(inspection)
   assert.containsSubset(yield* inspect(app, account, late.id), { status: "completed", output: { id: row.id } })
 
   // A newer undecided request overrides the earlier approval.

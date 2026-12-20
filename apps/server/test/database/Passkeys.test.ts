@@ -115,7 +115,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       const change = { ...signIn, mode: "change", password: opaqueToken() }
       yield* access(change, { ...login, fresh: false }).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
       yield* access(change, { ...login, kind: "guest" }).pipe(expectFailure({ _tag: "Forbidden" }))
+
+      // A password checked before a change committed cannot sign in after it.
+      const outdated = yield* provePassword(signIn)
       yield* access(change, login)
+      yield* db.transaction((tx) => applyPassword(call(tx), outdated)).pipe(expectFailure({ _tag: "Conflict" }))
       yield* access(signIn).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* access({ ...change, mode: "login" })
       assert.lengthOf(yield* db.select().from(credentials), 1)

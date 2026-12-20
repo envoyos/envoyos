@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { installation, releaseAction } from "@envoyos/protocol/Installation"
+import { retentionCategories, RetentionPolicy } from "@envoyos/protocol/Retention"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -136,11 +137,50 @@ const scheduleControl = Schema.Struct({
   paused: Schema.Boolean
 })
 const storageQuota = Schema.Struct({ stored: bytes, reserved: bytes, limit: bytes })
+
+/**
+ * The owner's retention policy and the last pass. `revision` is the `retention` setting's revision, which a change
+ * must send back. `defaults` is the policy a new workspace starts with. `fixed` lists the protocol and security
+ * windows the owner cannot change, in days. `runs` has one row per target the pass has run: `category` is the
+ * policy field that sizes it, or `fixed`; `ranAt` is Unix milliseconds; `complete` is false when the target stopped
+ * at its time budget or failed; and `failure` is the error tag of a failed target.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RetentionStatus = Schema.Struct({
+  policy: RetentionPolicy,
+  revision: Schema.Int,
+  defaults: RetentionPolicy,
+  fixed: Schema.Array(Schema.Struct({ target: Schema.String, days: Schema.Number })),
+  runs: Schema.Array(Schema.Struct({
+    target: Schema.String,
+    category: Schema.Literals([...retentionCategories, "fixed"]),
+    ranAt: Schema.Int,
+    deleted: Schema.Int,
+    complete: Schema.Boolean,
+    failure: Schema.NullOr(Schema.String)
+  }))
+})
+
+/**
+ * A whole new policy with the last observed revision. A stale revision fails `Conflict`.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RetentionChange = Schema.Struct({
+  revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  policy: RetentionPolicy
+})
+
 // The search model registry validates the name, so a new model needs no contract change.
 const model = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 
 /**
- * Owner operations for cache diagnostics and search model activation.
+ * Owner operations for installation, workloads, cache diagnostics, search models and retention.
  *
  * @stability unstable
  * @category models
@@ -244,7 +284,16 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
     error,
     payload: Schema.Struct({ model }),
     success: diagnostics
-  }).annotate(OpenApi.Summary, "Activate a search model")
+  }).annotate(OpenApi.Summary, "Activate a search model"),
+  HttpApiEndpoint.get("retention", "/system/retention", { error, success: RetentionStatus }).annotate(
+    OpenApi.Summary,
+    "Read how long history is kept and the last retention pass"
+  ),
+  HttpApiEndpoint.post("changeRetention", "/system/retention", {
+    error,
+    payload: RetentionChange,
+    success: Schema.Struct({ revision: Schema.Int })
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Change how long history is kept")
 ).middleware(OwnerSession)
 
 /**

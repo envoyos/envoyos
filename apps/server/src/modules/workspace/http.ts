@@ -29,6 +29,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
+import { changeRetention, retentionStatus } from "../retention/Http.ts"
 import { infrastructure } from "./Infrastructure.ts"
 import { installationStatus, requestInstallationChange } from "./Installation.ts"
 import { installedProviders, rebuildSources, searchGrants } from "./InstalledSearch.ts"
@@ -245,7 +246,9 @@ export const operations = (apps: ReadonlyArray<string>) => {
             Effect.flatMap((sources) => rebuild(sources, payload.model, payload.batch, payload.steps, payload.restart)),
             declared
           ),
-        activate: ({ payload }) => activate(payload.model).pipe(declared)
+        activate: ({ payload }) => activate(payload.model).pipe(declared),
+        retention: () => owner(retentionStatus).pipe(declared),
+        changeRetention: ({ payload }) => owner((call) => changeRetention(call, payload)).pipe(declared)
       })
   )
 

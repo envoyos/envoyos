@@ -1,5 +1,9 @@
+import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { RetentionStatus, workspaceMaintenance } from "@envoyos/api/Workspace"
 import { history } from "@envoyos/applications/Schema"
+import { ReadCache } from "@envoyos/cache/ReadCache"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { databaseReason } from "@envoyos/database/DatabaseError"
 import { retentionRuns } from "@envoyos/database/schema/Retention"
@@ -8,22 +12,30 @@ import { pruneEvents } from "@envoyos/events/Retention"
 import { audit, deliveries, executions, outbox, receipts, rules } from "@envoyos/events/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { pruneAudit } from "@envoyos/identity/Retention"
-import { events as identityAudit } from "@envoyos/identity/Schema"
+import { events as identityAudit, families, sessions } from "@envoyos/identity/Schema"
+import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { defaultRetention, type RetentionPolicy } from "@envoyos/protocol/Retention"
 import { Missing } from "@envoyos/sdk/Errors"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { readUncached, write } from "@envoyos/settings/Settings"
 import { eq, sql } from "drizzle-orm"
-import { Cause, Clock, Effect, Exit, Schema } from "effect"
+import { Cause, Clock, ConfigProvider, Effect, Exit, Layer, Schema } from "effect"
+import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { sweep } from "../../src/modules/retention/Retention.ts"
 import { type Target, targets } from "../../src/modules/retention/Targets.ts"
+import { operations } from "../../src/modules/workspace/http.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const day = 86400000
 const actor = randomUUID()
+const local = ReadCache.layer.pipe(
+  Layer.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromUnknown({}))])
+)
 const ownerCall = (tx: Transaction, now: number) => ({
   tx,
   actor: { id: actor, kind: "owner" as const, fresh: true },
@@ -280,4 +292,75 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
         assert.isTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
       }).pipe(Effect.provide(runtime))
     }))
+
+  it.effect("changes the policy with the current revision and refuses a stale one", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* TestClock.setTime(Date.now())
+      const now = yield* Clock.currentTimeMillis
+      const maintenance = operations([])
+      const server = HttpRouter.serve(
+        HttpApiBuilder.layer(HttpApi.make("workspace").add(workspaceMaintenance)).pipe(
+          Layer.provide(maintenance.layer),
+          Layer.provide([ownerSession([]), freshSignIn])
+        ),
+        { disableListenLog: true, disableLogger: true }
+      ).pipe(Layer.provide(local), Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(runtime))
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* HttpClient.HttpClient
+        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+        yield* db.insert(owner).values({ id: actor }).onConflictDoNothing()
+
+        const signIn = Effect.fnUntraced(function*(verified: number) {
+          const token = randomUUID()
+          const [family] = yield* db.insert(families).values({
+            subject: actor,
+            digest: randomUUID(),
+            kind: "owner",
+            verified,
+            expires: now + 600000
+          }).returning()
+          yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
+
+          return {
+            host,
+            origin: "https://console.example.test",
+            cookie: appCookie("system") + "=" + token,
+            "x-csrf": proof(token, "system")
+          }
+        })
+        const fresh = yield* signIn(now)
+        const stale = yield* signIn(now - 3600000)
+        const change = (headers: Record<string, string>, body: object) =>
+          client.execute(
+            HttpClientRequest.post("/system/retention", { headers }).pipe(HttpClientRequest.bodyJsonUnsafe(body))
+          )
+
+        const read = yield* client.execute(HttpClientRequest.get("/system/retention", { headers: stale }))
+        assert.strictEqual(read.status, 200)
+        const status = yield* Schema.decodeUnknownEffect(RetentionStatus)(yield* read.json)
+        assert.deepInclude(status, { defaults: defaultRetention, fixed: [] })
+        const policy = { ...status.policy, activity: 14 }
+
+        const refused = yield* change(stale, { revision: status.revision, policy })
+        assert.strictEqual(refused.status, 403)
+        assert.deepStrictEqual(yield* refused.json, { _tag: "FreshSignInRequired" })
+
+        const invalid = yield* change(fresh, { revision: status.revision, policy: { ...policy, audit: 30 } })
+        assert.strictEqual(invalid.status, 400)
+
+        const changed = yield* change(fresh, { revision: status.revision, policy })
+        assert.strictEqual(changed.status, 200)
+        assert.deepStrictEqual(yield* changed.json, { revision: status.revision + 1 })
+
+        const conflict = yield* change(fresh, { revision: status.revision, policy })
+        assert.strictEqual(conflict.status, 409)
+        assert.deepInclude(yield* conflict.json, { _tag: "Conflict" })
+
+        const after = yield* client.execute(HttpClientRequest.get("/system/retention", { headers: fresh }))
+        assert.deepInclude(yield* after.json, { policy, revision: status.revision + 1 })
+      }).pipe(Effect.provide(server))
+    }).pipe(Effect.scoped))
 })

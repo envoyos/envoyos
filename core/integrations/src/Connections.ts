@@ -140,7 +140,7 @@ const save = Effect.fnUntraced(function*(
       cooldown: null,
       failures: 0,
       revocation: null
-    }
+    } satisfies Partial<typeof connections.$inferInsert>
 
     if (old) {
       const kept = old.scopes.every((scope) => account.scopes.includes(scope))

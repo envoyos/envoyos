@@ -7,7 +7,7 @@ import { generate } from "@envoyos/ai/Gateway"
 import { active } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
 import { attemptSpan } from "@envoyos/database/TraceContext"
-import { executions, outbox, publications, rules } from "@envoyos/events/Schema"
+import { type automationStates, executions, outbox, publications, rules } from "@envoyos/events/Schema"
 import type { Call } from "@envoyos/identity/Contract"
 import { invoke } from "@envoyos/integrations/Executions"
 import { send } from "@envoyos/notifications/Inbox"
@@ -40,7 +40,7 @@ const claim = Effect.fnUntraced(function*(now: number) {
     if (!item) return null
     const { run, rule } = item
     const generation = run.generation + 1
-    const stop = (state: string) =>
+    const stop = (state: typeof automationStates[number]) =>
       tx.update(executions).set({
         state,
         values: {},
@@ -130,7 +130,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
   let reference: string | undefined
   let cost = run.cost
   let due = now
-  let state = "queued"
+  let state: typeof automationStates[number] = "queued"
   let next = run.step + 1
 
   if (step?._tag === "approval") {

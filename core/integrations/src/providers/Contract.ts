@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { tokenProvider } from "@envoyos/protocol/Integrations"
+import { tokenProvider } from "@envoyos/protocol/Integrations"
 import { type Duration, type Redacted, Schema } from "effect"
 
 /**
@@ -56,6 +56,15 @@ export interface Request {
 }
 
 /**
+ * Every provider a connection can belong to.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const providers = ["openapi", "google", "posthog", "workspace", ...tokenProvider.literals] as const
+
+/**
  * A reviewed operation shared by the explorer, authorization layer and executor.
  *
  * @stability unstable
@@ -63,7 +72,7 @@ export interface Request {
  * @since 0.0.1
  */
 export interface Operation {
-  readonly provider: "openapi" | "google" | "posthog" | "workspace" | typeof tokenProvider.Type
+  readonly provider: typeof providers[number]
   readonly name: string
   readonly description: string
   readonly scopes: ReadonlyArray<string>

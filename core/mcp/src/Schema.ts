@@ -4,9 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { bindings } from "@envoyos/integrations/Schema"
-import type { mcpRegistration } from "@envoyos/protocol/Mcp"
+import { mcpRegistration } from "@envoyos/protocol/Mcp"
 import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
@@ -32,7 +32,7 @@ export const clients = mcp.table("clients", {
   owner: uuid().notNull(),
   name: text().notNull(),
   scopes: jsonb().$type<typeof mcpRegistration.Type.scopes>().notNull(),
-  discovery: text().$type<"direct" | "dynamic">().notNull(),
+  discovery: text({ enum: mcpRegistration.fields.discovery.literals }).notNull(),
   audience: text().notNull(),
   clientId: text().notNull(),
   redirect: text().notNull(),
@@ -50,7 +50,10 @@ export const clients = mcp.table("clients", {
   revoked: boolean().notNull().default(false),
   window: epochMillis().notNull(),
   requests: integer().notNull().default(0)
-}, (table) => [index("mcp_owner").on(table.owner)])
+}, (table) => [
+  index("mcp_owner").on(table.owner),
+  oneOf("clients_discovery", table.discovery, mcpRegistration.fields.discovery.literals)
+])
 
 /**
  * A binding revision fixes the connection, target and environment chosen by the owner.

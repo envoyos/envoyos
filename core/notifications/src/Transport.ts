@@ -12,6 +12,8 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { createTransport } from "nodemailer"
 import { generateRequestDetails } from "web-push"
 
+import type { transportOutcomes } from "./Schema.ts"
+
 /**
  * A status code is evidence of acceptance, never of human receipt.
  *
@@ -19,7 +21,7 @@ import { generateRequestDetails } from "web-push"
  * @category models
  * @since 0.0.1
  */
-export type Result = { outcome: "accepted" | "rejected" | "unknown" | "pending" | "failed"; status: number | null }
+export type Result = { outcome: typeof transportOutcomes[number]; status: number | null }
 
 type Message = { text: string; link?: string; buttons?: ReadonlyArray<{ label: string; token: string }> }
 

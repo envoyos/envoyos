@@ -13,7 +13,7 @@ import { and, eq } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 
 import { context, fresh, type Principal, reject } from "./Authority.ts"
-import { executions } from "./Schema.ts"
+import { executions, type executionSources } from "./Schema.ts"
 
 /**
  * Shows the exact request while the approval is current. Only dispatch, rejection or expiry destroys the sealed copy.
@@ -29,7 +29,11 @@ export const review = Effect.fn("Integrations.review")(function*(principal: Prin
 
 /** @internal */
 export const stored = Effect.fnUntraced(
-  function*(principal: Principal, id: string, match?: { app: string; binding: BindingId; source: string }) {
+  function*(
+    principal: Principal,
+    id: string,
+    match?: { app: string; binding: BindingId; source: typeof executionSources[number] }
+  ) {
     const db = yield* Database
     const credentials = yield* Credentials
 

@@ -4,10 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { durationMillis, epochMillis, generatedId } from "@envoyos/database/Columns"
+import { durationMillis, epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
 import { boolean, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
+import { providers } from "../providers/Contract.ts"
 import { connections } from "../Schema.ts"
 
 /**
@@ -33,7 +34,7 @@ export const endpoints = webhooks.table(
     // No foreign key: the singleton owner row is never deleted.
     owner: uuid().notNull(),
     label: text().notNull(),
-    provider: text(),
+    provider: text({ enum: providers }),
     connection: uuid().references(() => connections.id),
     connectionRevision: integer("connection_revision"),
     destination: text(),
@@ -51,7 +52,8 @@ export const endpoints = webhooks.table(
     index("hook_owner").on(t.owner),
     index("hook_source").on(t.connection),
     index("hook_app").on(t.app, t.enabled),
-    index("endpoints_credential").on(t.credential)
+    index("endpoints_credential").on(t.credential),
+    oneOf("endpoints_provider", t.provider, providers)
   ]
 )
 
@@ -67,7 +69,7 @@ export const receipts = webhooks.table(
   {
     id: generatedId(),
     endpoint: uuid().notNull().references(() => endpoints.id, { onDelete: "cascade" }),
-    provider: text().notNull(),
+    provider: text({ enum: providers }).notNull(),
     connection: uuid().notNull().references(() => connections.id),
     delivery: text().notNull(),
     kind: text().notNull(),
@@ -77,9 +79,28 @@ export const receipts = webhooks.table(
   (t) => [
     uniqueIndex("hook_receipt").on(t.provider, t.connection, t.delivery),
     index("hook_received").on(t.endpoint, t.received),
-    index("receipts_connection").on(t.connection)
+    index("receipts_connection").on(t.connection),
+    oneOf("receipts_provider", t.provider, providers)
   ]
 )
+
+/**
+ * Every state of an outgoing delivery. `accepted`, `failed` and `unknown` are final until the owner retries or confirms.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const deliveryStates = ["pending", "sending", "accepted", "retry", "failed", "unknown"] as const
+
+/**
+ * How one outgoing attempt ended. An attempt starts as `sending`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const attemptOutcomes = ["sending", "accepted", "retry", "failed", "unknown"] as const
 
 /**
  * Retry policy, immutable signed body and delivery identity independent of outbox retention.
@@ -96,9 +117,7 @@ export const deliveries = webhooks.table(
     event: uuid().notNull(),
     endpoint: uuid().notNull().references(() => endpoints.id, { onDelete: "cascade" }),
     body: text().notNull(),
-    state: text().$type<"pending" | "sending" | "accepted" | "retry" | "failed" | "unknown">().notNull().default(
-      "pending"
-    ),
+    state: text({ enum: deliveryStates }).notNull().default("pending"),
     generation: integer().notNull().default(0),
     failures: integer().notNull().default(0),
     created: epochMillis().notNull(),
@@ -107,7 +126,8 @@ export const deliveries = webhooks.table(
   (t) => [
     uniqueIndex("hook_delivery").on(t.endpoint, t.event),
     index("hook_due").on(t.state, t.due),
-    index("hook_history").on(t.endpoint, t.created)
+    index("hook_history").on(t.endpoint, t.created),
+    oneOf("deliveries_state", t.state, deliveryStates)
   ]
 )
 
@@ -125,6 +145,6 @@ export const attempts = webhooks.table("attempts", {
   started: epochMillis().notNull(),
   elapsed: durationMillis(),
   status: integer(),
-  outcome: text().notNull(),
+  outcome: text({ enum: attemptOutcomes }).notNull(),
   reason: text()
-}, (t) => [primaryKey({ columns: [t.delivery, t.generation] })])
+}, (t) => [primaryKey({ columns: [t.delivery, t.generation] }), oneOf("attempts_outcome", t.outcome, attemptOutcomes)])

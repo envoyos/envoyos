@@ -24,7 +24,7 @@ import { compileRoute } from "./providers/OpenApi.ts"
 import { execute, registered, validate } from "./providers/Operations.ts"
 import { LocalTools } from "./providers/workspace/Provider.ts"
 import { stored } from "./Review.ts"
-import { connections, executions } from "./Schema.ts"
+import { connections, executions, type executionSources } from "./Schema.ts"
 
 type Receipt = typeof executions.$inferSelect
 
@@ -97,7 +97,13 @@ export const preview = Effect.fn("Integrations.preview")(
 type Gate = (tx: Transaction) => Effect.Effect<void, IntegrationError>
 
 const reserve = Effect.fnUntraced(
-  function*(principal: Principal, app: string, request: Invocation, source: string, gate?: Gate) {
+  function*(
+    principal: Principal,
+    app: string,
+    request: Invocation,
+    source: typeof executionSources[number],
+    gate?: Gate
+  ) {
     const db = yield* Database
     const key = sha256Base64Url(JSON.stringify([source, request.key]))
 
@@ -256,7 +262,7 @@ export const invoke = Effect.fn("Integrations.invoke")(
     principal: Principal,
     app: string,
     request: Invocation,
-    source: "app" | "sync" | "owner" | "agent" | "mcp" | "workflow" | "program" = "app",
+    source: typeof executionSources[number] = "app",
     gate?: Gate
   ) {
     const { row, start, connectionRevision } = yield* reserve(principal, app, request, source, gate)

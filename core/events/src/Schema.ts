@@ -4,9 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import type { Rule } from "@envoyos/protocol/Automation"
-import type { DeliveryState } from "@envoyos/protocol/Events"
+import { control, deliveryState } from "@envoyos/protocol/Events"
 import { sql } from "drizzle-orm"
 import {
   bigint,
@@ -84,10 +84,10 @@ export const outbox = events.table(
  */
 export const subscribers = events.table("subscribers", {
   id: text().primaryKey(),
-  mode: text().$type<"active" | "paused" | "draining">().notNull().default("active"),
+  mode: text({ enum: control.fields.mode.literals }).notNull().default("active"),
   capacity: integer().notNull(),
   retries: integer().notNull()
-})
+}, (t) => [oneOf("subscribers_mode", t.mode, control.fields.mode.literals)])
 
 const identity = () => ({
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),
@@ -104,12 +104,34 @@ const identity = () => ({
  */
 export const deliveries = events.table("deliveries", {
   ...identity(),
-  state: text().$type<DeliveryState>().notNull().default("pending"),
+  state: text({ enum: deliveryState.literals }).notNull().default("pending"),
   generation: integer().notNull().default(0),
   failures: integer().notNull().default(0),
   due: epochMillis().notNull(),
   error: text()
-}, (t) => [primaryKey({ columns: [t.event, t.subscriber] }), index("delivery_due").on(t.subscriber, t.state, t.due)])
+}, (t) => [
+  primaryKey({ columns: [t.event, t.subscriber] }),
+  index("delivery_due").on(t.subscriber, t.state, t.due),
+  oneOf("deliveries_state", t.state, deliveryState.literals)
+])
+
+/**
+ * How one delivery lease ended. A claim starts as `claimed` and takes its delivery's final state, or `expired` when a
+ * later claim replaces it.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const attemptOutcomes = [
+  "claimed",
+  "expired",
+  "completed",
+  "unknown",
+  "retry",
+  "quarantined",
+  "failed"
+] as const
 
 /**
  * One entry per lease, including interrupted and rejected attempts.
@@ -122,9 +144,12 @@ export const attempts = events.table("attempts", {
   ...identity(),
   generation: integer().notNull(),
   started: epochMillis().notNull(),
-  outcome: text().notNull(),
+  outcome: text({ enum: attemptOutcomes }).notNull(),
   error: text()
-}, (t) => [primaryKey({ columns: [t.event, t.subscriber, t.generation] })])
+}, (t) => [
+  primaryKey({ columns: [t.event, t.subscriber, t.generation] }),
+  oneOf("attempts_outcome", t.outcome, attemptOutcomes)
+])
 
 /**
  * Durable evidence of a committed effect. Keep through the deduplication window.
@@ -192,13 +217,37 @@ export const rules = events.table("rules", {
   created: epochMillis().notNull()
 }, (t) => [index("rule_trigger").on(t.source, t.topic, t.version)])
 
+/**
+ * Every state an automation run can take. `queued`, `waiting`, `running` and `approval` are unfinished. Recovery holds
+ * a run as `unknown` until the owner reviews it.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const automationStates = [
+  "queued",
+  "waiting",
+  "running",
+  "approval",
+  "completed",
+  "failed",
+  "rejected",
+  "denied",
+  "superseded",
+  "expired",
+  "filtered",
+  "limited",
+  "unknown"
+] as const
+
 /** @internal */
 export const executions = events.table("automations", {
   id: generatedId(),
   rule: uuid().notNull().references(() => rules.id),
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),
   revision: integer().notNull(),
-  state: text().notNull().default("queued"),
+  state: text({ enum: automationStates }).notNull().default("queued"),
   step: integer().notNull().default(0),
   generation: integer().notNull().default(0),
   created: epochMillis().notNull(),
@@ -209,4 +258,8 @@ export const executions = events.table("automations", {
     .default([]),
   values: jsonb().$type<Record<string, string>>().notNull().default({}),
   cost: integer().notNull().default(0)
-}, (t) => [uniqueIndex("automation_once").on(t.rule, t.event), index("automation_due").on(t.state, t.due)])
+}, (t) => [
+  uniqueIndex("automation_once").on(t.rule, t.event),
+  index("automation_due").on(t.state, t.due),
+  oneOf("automations_state", t.state, automationStates)
+])

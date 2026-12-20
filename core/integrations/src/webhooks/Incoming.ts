@@ -12,6 +12,7 @@ import { relayEvent } from "@envoyos/protocol/Webhooks"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
+import { providers } from "../providers/Contract.ts"
 import { connections } from "../Schema.ts"
 import { endpoints, receipts } from "./Schema.ts"
 import { type Message, signingSecret, verifies } from "./Signature.ts"
@@ -26,8 +27,10 @@ const decode = Schema.decodeUnknownOption(Schema.fromJsonString(relayEvent))
  * @since 0.0.1
  */
 export const receive = Effect.fn("Webhooks.receive")(
-  function*(call: Call, provider: string, id: string, message: Message, signature: string) {
-    if (message.body.byteLength > 65536) return false
+  function*(call: Call, name: string, id: string, message: Message, signature: string) {
+    const provider = providers.find((item) => item === name)
+
+    if (!provider || message.body.byteLength > 65536) return false
 
     const { tx, now } = call
 

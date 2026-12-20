@@ -96,7 +96,7 @@ export const create = Effect.fn("Sync.create")(
         lastSuccess: null,
         reason: null,
         failures: 0
-      }
+      } satisfies Partial<typeof syncs.$inferInsert>
 
       const [row] = previous
         ? yield* tx.update(syncs).set(values).where(eq(syncs.id, id)).returning()

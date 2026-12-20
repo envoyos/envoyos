@@ -5,10 +5,10 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
-import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { vault } from "@envoyos/identity/Schema"
-import type { ChannelKind, Notification, Rule } from "@envoyos/protocol/Notifications"
+import { channelKind, type Notification, type Rule } from "@envoyos/protocol/Notifications"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -96,7 +96,7 @@ export const channels = notifications.table("channels", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull(),
-  kind: text().$type<ChannelKind>().notNull(),
+  kind: text({ enum: channelKind.literals }).notNull(),
   label: text().notNull(),
   // No foreign key: a Telegram channel points at its link and every other kind at a vault record. A disabled channel
   // keeps the reference after its secret is erased.
@@ -110,7 +110,11 @@ export const channels = notifications.table("channels", {
   code: text(),
   expires: epochMillis(),
   attempts: integer().notNull().default(0)
-}, (t) => [index("channel_owner").on(t.owner, t.kind), uniqueIndex("channel_address").on(t.owner, t.fingerprint)])
+}, (t) => [
+  index("channel_owner").on(t.owner, t.kind),
+  uniqueIndex("channel_address").on(t.owner, t.fingerprint),
+  oneOf("channels_kind", t.kind, channelKind.literals)
+])
 
 /**
  * A wildcard selects the owner default. App and category overrides take precedence.
@@ -128,6 +132,33 @@ export const preferences = notifications.table("preferences", {
 }, (t) => [primaryKey({ columns: [t.owner, t.app, t.category] })])
 
 /**
+ * Every state of a per-channel delivery. `muted` marks a delivery held back by the daily limit.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const deliveryStates = ["pending", "sending", "accepted", "rejected", "unknown", "muted", "failed"] as const
+
+/**
+ * What a channel provider reported for one send. `pending` asks for a later retry.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const transportOutcomes = ["accepted", "rejected", "unknown", "pending", "failed"] as const
+
+/**
+ * A batch outcome: `sending` until the provider answers, then its transport outcome.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const batchOutcomes = ["sending", ...transportOutcomes] as const
+
+/**
  * Per-channel lease and final result. Provider acceptance never marks the inbox item read.
  *
  * @stability unstable
@@ -140,9 +171,7 @@ export const deliveries = notifications.table(
     id: generatedId(),
     occurrence: uuid().notNull().references(() => occurrences.id, { onDelete: "cascade" }),
     channel: uuid().notNull().references(() => channels.id, { onDelete: "cascade" }),
-    state: text().$type<"pending" | "sending" | "accepted" | "rejected" | "unknown" | "muted" | "failed">().default(
-      "pending"
-    ).notNull(),
+    state: text({ enum: deliveryStates }).default("pending").notNull(),
     due: epochMillis().notNull(),
     attempts: integer().notNull().default(0),
     status: integer(),
@@ -154,7 +183,8 @@ export const deliveries = notifications.table(
   (t) => [
     uniqueIndex("delivery_destination").on(t.occurrence, t.channel),
     index("notification_due").on(t.state, t.due),
-    index("deliveries_channel").on(t.channel)
+    index("deliveries_channel").on(t.channel),
+    oneOf("deliveries_state", t.state, deliveryStates)
   ]
 )
 
@@ -170,10 +200,10 @@ export const receipts = notifications.table("receipts", {
   channel: uuid().notNull().references(() => channels.id, { onDelete: "cascade" }),
   started: epochMillis().notNull(),
   finished: epochMillis(),
-  outcome: text().notNull(),
+  outcome: text({ enum: batchOutcomes }).notNull(),
   status: integer(),
   total: integer().notNull()
-})
+}, (t) => [oneOf("receipts_outcome", t.outcome, batchOutcomes)])
 
 /**
  * The email link cannot be used as a guest invitation until the second challenge is verified.
@@ -192,8 +222,8 @@ export const challenges = notifications.table("challenges", {
   expires: epochMillis().notNull(),
   sent: epochMillis(),
   verified: boolean().notNull().default(false),
-  delivery: text().notNull()
-})
+  delivery: text({ enum: transportOutcomes }).notNull()
+}, (t) => [oneOf("challenges_delivery", t.delivery, transportOutcomes)])
 
 /**
  * A one-use Telegram reply belongs to one link and a specific installation revision.

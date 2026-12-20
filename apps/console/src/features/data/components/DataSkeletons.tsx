@@ -1,7 +1,10 @@
+import { defaultRetention } from "@envoyos/protocol/Retention"
+
 import { ScreenSkeleton } from "../../../components/ScreenSkeleton.tsx"
 import { BackupsScreen } from "../screens/BackupsScreen.tsx"
 import { CacheScreen } from "../screens/CacheScreen.tsx"
 import { DatabaseScreen } from "../screens/DatabaseScreen.tsx"
+import { RetentionScreen } from "../screens/RetentionScreen.tsx"
 import { SearchScreen } from "../screens/SearchScreen.tsx"
 import { StorageScreen } from "../screens/StorageScreen.tsx"
 import { UploadsScreen } from "../screens/UploadsScreen.tsx"
@@ -52,6 +55,14 @@ const checkpoints = [
     }
   })
 ]
+
+const retention = [{
+  policy: defaultRetention,
+  revision: 0,
+  defaults: defaultRetention,
+  fixed: [{ target: "core.idempotency", days: 7 }, { target: "identity.expired", days: 1 }],
+  runs: []
+}]
 
 const cache = Object.entries({
   hits: 2000,
@@ -149,6 +160,15 @@ export function UploadsSkeleton() {
   return (
     <ScreenSkeleton rows={uploads}>
       <UploadsScreen />
+    </ScreenSkeleton>
+  )
+}
+
+/** @internal */
+export function RetentionSkeleton() {
+  return (
+    <ScreenSkeleton rows={retention}>
+      <RetentionScreen />
     </ScreenSkeleton>
   )
 }

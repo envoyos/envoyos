@@ -54,6 +54,7 @@ const artwork: Record<Page, IllustrationName> = {
   cache: "Cache",
   search: "Search",
   backups: "Backups",
+  retention: "Audit",
   providers: "Compute",
   "ai-access": "Compute",
   models: "Compute",

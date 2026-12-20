@@ -3,6 +3,7 @@ import type { Page } from "../../features/shell/model/pages.ts"
 import { type Entry, pageSizes, type View } from "../../lib/records.ts"
 import { automationWorld } from "./automations.ts"
 import { previewInstallations } from "./installed.ts"
+import { retentionWorld } from "./retention.ts"
 import { tideContent, tideTools } from "./tideTools.ts"
 import { operations } from "./toolRuns.ts"
 import { traceSpans } from "./traceSpans.ts"
@@ -274,6 +275,7 @@ export function createWorld(scenario: string) {
         value: [{ model: "fixture-v2", phase: "running", processed: 832, failed: 0, updatedAt: now - 12000 }]
       }
     ],
+    retention: [retentionWorld(now)],
     backups: [
       ...Object.entries({
         backup_target_ms: now - 3 * 3600000,

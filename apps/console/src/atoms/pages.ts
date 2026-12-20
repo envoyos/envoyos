@@ -7,6 +7,7 @@ import { accessQueries } from "../features/access/atoms/access.ts"
 import { inboxQueries } from "../features/activity/atoms/inbox.ts"
 import { connectionsQueries } from "../features/connections/atoms/connections.ts"
 import { inventoryQueries } from "../features/data/atoms/inventory.ts"
+import { retentionQueries } from "../features/data/atoms/retention.ts"
 import { executionQueries } from "../features/execution/atoms/execution.ts"
 import { homeQueries } from "../features/home/atoms/overview.ts"
 import { intelligenceQueries } from "../features/intelligence/atoms/intelligence.ts"
@@ -28,6 +29,7 @@ export const queries: Record<Page, Projection> = {
   ...executionQueries,
   ...intelligenceQueries,
   ...inventoryQueries,
+  ...retentionQueries,
   ...accessQueries,
   ...inboxQueries,
   updates,

@@ -12,6 +12,7 @@ import {
   BackupsSkeleton,
   CacheSkeleton,
   DatabaseSkeleton,
+  RetentionSkeleton,
   SearchSkeleton,
   StorageSkeleton,
   UploadsSkeleton
@@ -44,6 +45,7 @@ const pages: Partial<Record<Page, ComponentType>> = {
   database: DatabaseSkeleton,
   storage: StorageSkeleton,
   backups: BackupsSkeleton,
+  retention: RetentionSkeleton,
   settings: SettingsSkeleton,
   services: ServicesSkeleton,
   automations: AutomationsSkeleton,

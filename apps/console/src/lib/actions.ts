@@ -22,6 +22,7 @@ export const labels = {
   setCapability: "Update access",
   setSchedule: "Update schedule",
   quota: "Edit storage limit",
+  changeRetention: "Save retention",
   retry: "Retry run",
   retryStep: "Retry step",
   confirmStep: "Mark delivered",

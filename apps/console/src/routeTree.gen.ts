@@ -45,6 +45,7 @@ import { Route as AppNotificationsRouteImport } from "./routes/_app/notification
 import { Route as AppOverviewRouteImport } from "./routes/_app/overview"
 import { Route as AppProvidersRouteImport } from "./routes/_app/providers"
 import { Route as AppQueuesRouteImport } from "./routes/_app/queues"
+import { Route as AppRetentionRouteImport } from "./routes/_app/retention"
 import { Route as AppSchedulesRouteImport } from "./routes/_app/schedules"
 import { Route as AppSearchRouteImport } from "./routes/_app/search"
 import { Route as AppServicesRouteImport } from "./routes/_app/services"
@@ -254,6 +255,11 @@ const AppQueuesRoute = AppQueuesRouteImport.update({
   path: "/queues",
   getParentRoute: () => AppRoute,
 } as any)
+const AppRetentionRoute = AppRetentionRouteImport.update({
+  id: "/retention",
+  path: "/retention",
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSchedulesRoute = AppSchedulesRouteImport.update({
   id: "/schedules",
   path: "/schedules",
@@ -437,6 +443,7 @@ export interface FileRoutesByFullPath {
   "/overview": typeof AppOverviewRoute
   "/providers": typeof AppProvidersRoute
   "/queues": typeof AppQueuesRoute
+  "/retention": typeof AppRetentionRoute
   "/schedules": typeof AppSchedulesRouteWithChildren
   "/search": typeof AppSearchRoute
   "/services": typeof AppServicesRoute
@@ -502,6 +509,7 @@ export interface FileRoutesByTo {
   "/overview": typeof AppOverviewRoute
   "/providers": typeof AppProvidersRoute
   "/queues": typeof AppQueuesRoute
+  "/retention": typeof AppRetentionRoute
   "/schedules": typeof AppSchedulesRouteWithChildren
   "/search": typeof AppSearchRoute
   "/services": typeof AppServicesRoute
@@ -570,6 +578,7 @@ export interface FileRoutesById {
   "/_app/overview": typeof AppOverviewRoute
   "/_app/providers": typeof AppProvidersRoute
   "/_app/queues": typeof AppQueuesRoute
+  "/_app/retention": typeof AppRetentionRoute
   "/_app/schedules": typeof AppSchedulesRouteWithChildren
   "/_app/search": typeof AppSearchRoute
   "/_app/services": typeof AppServicesRoute
@@ -639,6 +648,7 @@ export interface FileRouteTypes {
     | "/overview"
     | "/providers"
     | "/queues"
+    | "/retention"
     | "/schedules"
     | "/search"
     | "/services"
@@ -704,6 +714,7 @@ export interface FileRouteTypes {
     | "/overview"
     | "/providers"
     | "/queues"
+    | "/retention"
     | "/schedules"
     | "/search"
     | "/services"
@@ -771,6 +782,7 @@ export interface FileRouteTypes {
     | "/_app/overview"
     | "/_app/providers"
     | "/_app/queues"
+    | "/_app/retention"
     | "/_app/schedules"
     | "/_app/search"
     | "/_app/services"
@@ -1059,6 +1071,13 @@ declare module "@tanstack/react-router" {
       path: "/queues"
       fullPath: "/queues"
       preLoaderRoute: typeof AppQueuesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/retention": {
+      id: "/_app/retention"
+      path: "/retention"
+      fullPath: "/retention"
+      preLoaderRoute: typeof AppRetentionRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/schedules": {
@@ -1434,6 +1453,7 @@ interface AppRouteChildren {
   AppOverviewRoute: typeof AppOverviewRoute
   AppProvidersRoute: typeof AppProvidersRoute
   AppQueuesRoute: typeof AppQueuesRoute
+  AppRetentionRoute: typeof AppRetentionRoute
   AppSchedulesRoute: typeof AppSchedulesRouteWithChildren
   AppSearchRoute: typeof AppSearchRoute
   AppServicesRoute: typeof AppServicesRoute
@@ -1490,6 +1510,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOverviewRoute: AppOverviewRoute,
   AppProvidersRoute: AppProvidersRoute,
   AppQueuesRoute: AppQueuesRoute,
+  AppRetentionRoute: AppRetentionRoute,
   AppSchedulesRoute: AppSchedulesRouteWithChildren,
   AppSearchRoute: AppSearchRoute,
   AppServicesRoute: AppServicesRoute,

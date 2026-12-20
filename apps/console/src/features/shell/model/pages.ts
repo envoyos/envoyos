@@ -40,7 +40,8 @@ export const groups = [
     ["uploads", "Uploads", Icons.UploadIcon],
     ["cache", "Cache", Icons.LayersIcon],
     ["search", "Search index", Icons.Search],
-    ["backups", "Backups", Icons.ArchiveIcon]
+    ["backups", "Backups", Icons.ArchiveIcon],
+    ["retention", "Retention", Icons.HistoryIcon]
   ]],
   ["Intelligence", [
     ["usage", "Usage", Icons.ChartLineIcon],

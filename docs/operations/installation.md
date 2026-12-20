@@ -141,7 +141,7 @@ envoyos app list
 
 In Console, open **Updates**. Check the signed revision and migration count. Choose **Review update** or [schedule an update](host-health.md#schedule-the-platform-update). If the signed build changes, check again and review the new build. Console shows the current step while Core is reachable. Reload after downtime to see the result.
 
-For the CLI, use the exact version from the plan without a leading v. Apply stops writes, archives PostgreSQL, restores into a fresh volume, migrates the copy and waits for healthy services. Allow downtime for the full copy. A failed migration or startup attempts to restart the previous stack and prints the unused volume ID. Remove that volume after review. Keep the archive until the update succeeds. Verify public routes and sign-in after every change.
+For the CLI, use the exact version from the plan without a leading v. Apply stops writes, archives PostgreSQL, restores into a fresh volume, migrates the copy and waits for healthy services. Allow downtime for the full copy. A failed migration or startup attempts to restart the previous stack and keeps the unused volume for 7 days so you can review it. Keep the archive until the update succeeds. Verify public routes and sign-in after every change.
 
 Use [Console → Applications](applications.md#install-from-console) for signed apps. The agent has administrative access through the local Docker socket. Save a fresh kit and snapshot after app changes. Review the publisher, grants, DNS and TLS for each app.
 
@@ -155,7 +155,18 @@ Pause scheduled checks and apply notify mode before recovery. Back up each indep
 - Choose **Review rollback** in **Updates** or run `envoyos rollback`. Cancel any scheduled update first. Rollback keeps current records and requires identical migration histories and compatible apps. Automatic updates skip the version you rolled back. The host tags the previous Core images locally until the next update attempt. Avoid pruning unused images during that time.
 - `envoyos restore "$BACKUP_ID" --confirm` replaces the current database with the selected snapshot and its matching release. Later writes will be absent. Restore the corresponding object versions separately. Test this on an isolated host before relying on it.
 
-Check `envoyos doctor`, sign in and read representative files. Previous volumes consume disk until you remove them. Check volume IDs in `state.json` and verify off-host recovery before retiring any copy. After an interrupted Core update, restore or rollback, the next `envoyos service` run reclaims the dead process lock and restarts the release and volume in `state.json`. The lock records each owner's process start time, so a reused process ID does not hold it. If a command still reports "Host is busy" and no other `envoyos` command is running, run `envoyos unlock --force`. It prints what the lock held and removes it. It skips the interrupted migration. Check **Updates** and review the logs before retrying. If startup still fails, verify the recorded images and volume before attempting recovery.
+Check `envoyos doctor`, sign in and read representative files.
+
+Each update and restore moves PostgreSQL to a fresh volume. `state.json` names the current and previous volumes, and EnvoyOS never removes those two. A volume that drops out of `state.json` is recorded in `state/retired-volumes.json`. `envoyos service` removes it after the next successful backup, or after 7 days if no backup completes. A volume from a failed update or restore always stays 7 days so you can inspect it. Docker refuses to remove a volume that a container still uses. The error is printed and the volume stays on record.
+
+```sh
+envoyos volumes list
+envoyos volumes prune
+```
+
+`list` shows each Core database volume with its slot or retirement and its size. `prune` removes the volumes the rule allows now and prints each one.
+
+After an interrupted Core update, restore or rollback, the next `envoyos service` run reclaims the dead process lock and restarts the release and volume in `state.json`. The lock records each owner's process start time, so a reused process ID does not hold it. If a command still reports "Host is busy" and no other `envoyos` command is running, run `envoyos unlock --force`. It prints what the lock held and removes it. It skips the interrupted migration. Check **Updates** and review the logs before retrying. If startup still fails, verify the recorded images and volume before attempting recovery.
 
 ## Separate landing page
 

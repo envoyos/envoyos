@@ -14,6 +14,7 @@ import { operatorHost } from "./AppOperator.ts"
 import { reconcile } from "./AppReconcile.ts"
 import { type Host, installation, type State, upgradeProblem, write } from "./Installation.ts"
 import { runtime } from "./Runtime.ts"
+import { retire } from "./Volumes.ts"
 
 // A stopped server must not block update checks or turn a completed request into a failure.
 /** @internal */
@@ -156,8 +157,17 @@ const transition = Schema.Struct({
 /** @internal */
 export const beginTransition = (entry: typeof transition.Type) => write(journal, entry)
 
-/** @internal */
-export const commitSlot = (state: State) => write("state.json", state)
+/**
+ * Commit a cutover, then record the volumes the previous state referenced and the new one does not.
+ * @internal
+ */
+export const commitSlot = Effect.fnUntraced(function*(before: State, after: State) {
+  yield* write("state.json", after)
+
+  const kept = [after.current.volume, after.previous?.volume]
+  const dropped = [before.current.volume, before.previous?.volume].filter((volume) => volume !== undefined)
+  yield* retire(dropped.filter((volume) => !kept.includes(volume)), "displaced")
+})
 
 /** @internal */
 export const removeRequest = Effect.fnUntraced(function*(request: string) {

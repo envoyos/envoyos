@@ -24,10 +24,13 @@ const installationState = Schema.Struct({
   values: Schema.Record(Schema.String, Schema.String)
 })
 
-const slot = Schema.Struct({
-  signed: Schema.String,
-  volume: Schema.String.check(Schema.isPattern(/^os-[a-f0-9]{16}-[a-f0-9]{16}$/))
-})
+/**
+ * A Core database volume: the project name and a random suffix per slot.
+ * @internal
+ */
+export const volumeName = Schema.String.check(Schema.isPattern(/^os-[a-f0-9]{16}-[a-f0-9]{16}$/))
+
+const slot = Schema.Struct({ signed: Schema.String, volume: volumeName })
 
 /** @internal */
 export type Slot = typeof slot.Type

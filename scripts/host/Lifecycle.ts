@@ -29,6 +29,7 @@ import { inWindow } from "./Feed.ts"
 import { candidate, effectiveHome, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
 import { capacity, freshVolume, recoverArchive, restored, restorePoint, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
+import { pruneAfterBackup, retire } from "./Volumes.ts"
 
 type Request = typeof releaseAction.Type
 
@@ -106,10 +107,13 @@ const launch = Effect.fnUntraced(
 
       yield* publish("Checking service health on version " + release.version + ".", true)
       yield* copy.db.start
-      yield* commitSlot({ current: copy.current, previous: state.current })
+      yield* commitSlot(state, { current: copy.current, previous: state.current })
     }).pipe(
       Effect.tapError(() =>
-        Console.error("Check the active slot before removing database volume " + volume + ".").pipe(
+        Console.error(
+          "Kept database volume " + volume + " for review. envoyos volumes prune removes it after 7 days."
+        ).pipe(
+          Effect.andThen(retire([volume], "failed-update")),
           Effect.andThen(installation),
           Effect.flatMap(resumeCore)
         )
@@ -281,7 +285,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
         yield* db.compose("stop", "agent")
         yield* old.start
         yield* write("state/failed-update.json", { version: db.release.version, at: yield* Clock.currentTimeMillis })
-        yield* commitSlot({ current: target, previous: current })
+        yield* commitSlot(state, { current: target, previous: current })
       }).pipe(Effect.tapError(() => installation.pipe(Effect.flatMap(resumeCore))))
 
       yield* publish("Rolled back to " + prior.version + ".")
@@ -374,6 +378,7 @@ export const tick = Effect.gen(function*() {
   }
 
   yield* reconcileApplications(host)
+  yield* pruneAfterBackup(host)
   const now = yield* Clock.currentTimeMillis
   const plan = yield* scheduled
   if (plan) {

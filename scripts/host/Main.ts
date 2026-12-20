@@ -25,6 +25,7 @@ import { recoverOwner } from "./Recovery.ts"
 import { listPoints } from "./Replacement.ts"
 import { recoverBrowser } from "./ReplacementBrowser.ts"
 import { runtime } from "./Runtime.ts"
+import { listVolumes, pruneVolumes } from "./Volumes.ts"
 
 export { staticFiles } from "./StaticBundle.ts"
 
@@ -104,6 +105,19 @@ const restore = Command.make(
       ? execute({ action: "restore", id })
       : Effect.fail("Restore replaces all current database records. Pass --confirm.")
 )
+
+const volumes = Command.make("volumes").pipe(Command.withSubcommands([
+  Command.make("list", {}, () => Effect.flatMap(installation, listVolumes)).pipe(
+    Command.withDescription("Show each Core database volume with its slot or retirement and its size")
+  ),
+  Command.make("prune", {}, () =>
+    exclusive(Effect.gen(function*() {
+      const removed = yield* pruneVolumes(yield* installation)
+      if (!removed.length) yield* Console.log("No database volumes to remove.")
+    }))).pipe(
+      Command.withDescription("Remove retired database volumes after a later backup or 7 days")
+    )
+]))
 
 const service = Command.make(
   "service",
@@ -243,6 +257,7 @@ export const hostCommands = [
   simple("backup", "Create a cold PostgreSQL backup"),
   restore.pipe(Command.withDescription("Restore a backup into a new database volume")),
   simple("rollback", "Return to the previous schema-compatible release"),
+  volumes.pipe(Command.withDescription("List or remove retired Core database volumes")),
   service.pipe(Command.withDescription("Process Console requests and monitor the update channel")),
   Command.make(
     "unlock",

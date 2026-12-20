@@ -14,7 +14,7 @@ import { Job } from "@envoyos/sdk/Processing"
 import { Grant } from "@envoyos/sdk/Sharing"
 import { Collection, Reservation } from "@envoyos/sdk/Storage"
 import { shares } from "@envoyos/sharing/Schema"
-import { createShare, sharing } from "@envoyos/sharing/Shares"
+import { createShare, sharing, type Transact } from "@envoyos/sharing/Shares"
 import { type Access, UploadError } from "@envoyos/storage/Contract"
 import { lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -24,7 +24,9 @@ import { inventory, lockQuota } from "@envoyos/storage/uploads/Quota"
 import { collections, objects, processingJobs, uploads } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, sign, start } from "@envoyos/storage/uploads/Uploads"
 import { and, eq, isNull, sql } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, Effect, Schema } from "effect"
+import type { SqlError } from "effect/sql/SqlError"
 import { scanProvider } from "../processing/Files.ts"
 import { runJob } from "../processing/Jobs.ts"
 import { collect } from "../processing/Transport.ts"
@@ -263,19 +265,38 @@ export const storageOperation = Effect.fn("Installed.storage")(
       if (!Schema.is(grant)(payload)) return yield* new Invalid()
       yield* file(payload.id)
       const options = yield* Schema.decodeUnknownEffect(Grant)(payload.options, { onExcessProperty: "error" })
-      const result = yield* createShare(
-        (work) => work({ ...call, apps: [app] }, resolve),
-        {
-          ...options,
-          app,
-          resourceType: "file",
-          resourceId: payload.id,
-          audience: options.guestId ? "guest" : "link",
-          actions: options.actions ?? ["preview"]
-        },
-        { installationRevision: installation.revision, resourceName: resource }
-      )
-      return { id: result.id, token: result.fragment }
+      // A passphrase is hashed between the share's transactions, so each one checks the installation and file again.
+      const guard = (transaction: Transaction) =>
+        current.check(transaction, "use", 0).pipe(Effect.andThen(fileIn(transaction, payload.id)))
+      type Guard = ReturnType<typeof guard>
+      const transact: Transact<
+        Effect.Error<Guard> | EffectDrizzleQueryError | SqlError,
+        Effect.Services<Guard> | Database
+      > = (
+        work
+      ) =>
+        Effect.flatMap(Database, (db) =>
+          db.transaction((transaction) =>
+            guard(transaction).pipe(Effect.andThen(work(
+              { ...call, tx: transaction, apps: [app] },
+              (_app, id, _actions, type, live) => resourceVersion(transaction, app, id, type, now, live)
+            )))
+          ))
+      return Effect.gen(function*() {
+        const result = yield* createShare(
+          transact,
+          {
+            ...options,
+            app,
+            resourceType: "file",
+            resourceId: payload.id,
+            audience: options.guestId ? "guest" : "link",
+            actions: options.actions ?? ["preview"]
+          },
+          { installationRevision: installation.revision, resourceName: resource }
+        )
+        return { id: result.id, token: result.fragment }
+      })
     }
     return yield* new Invalid()
   }

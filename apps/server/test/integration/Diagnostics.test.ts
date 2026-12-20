@@ -433,3 +433,36 @@ it.effect("reports dropped exports locally when the collector refuses a bounded 
     assert.notInclude(received[0], "excess")
     assert.strictEqual((yield* snapshot("telemetry", [])).values.logs_dropped, before + 2)
   }))
+
+it.effect("exports the metrics heartbeat while a log storm spends the log budget", () =>
+  Effect.gen(function*() {
+    const metrics: Array<string> = []
+    const receiver = HttpRouter.serve(
+      Layer.merge(
+        HttpRouter.add("POST", "/v1/logs", Effect.succeed(HttpServerResponse.jsonUnsafe({}))),
+        HttpRouter.add(
+          "POST",
+          "/v1/metrics",
+          Effect.fnUntraced(function*(request) {
+            metrics.push(yield* request.text)
+            return HttpServerResponse.jsonUnsafe({})
+          })
+        )
+      ),
+      { disableLogger: true, disableListenLog: true }
+    ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
+
+    yield* HttpServer.addressFormattedWith((origin) => Effect.scoped(Effect.gen(function*() {
+      const queue = yield* delivery(origin, {})
+      for (let line = 0; line < 500; line++) queue.log({ body: { stringValue: "storm" } })
+    }))).pipe(
+      Effect.provide([
+        receiver,
+        FetchHttpClient.layer,
+        ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEMETRY_EXPORT_PER_MINUTE: "100" }))
+      ])
+    )
+
+    assert.lengthOf(metrics, 1)
+    assert.include(metrics[0], "platform_heartbeat_timestamp_seconds")
+  }))

@@ -31,7 +31,7 @@ For full Axiom windowed request totals use `HTTP_LOG_MODE=all` and `TELEMETRY_LO
 | Setting                     |  Default | Accepted range                                                                |
 | --------------------------- | -------: | ----------------------------------------------------------------------------- |
 | TELEMETRY_HISTORY_SIZE      |     2048 | 100–50000 entries per local history                                           |
-| TELEMETRY_EXPORT_PER_MINUTE |    60000 | 1–1000000 logs, spans and metric points combined per process per UTC minute   |
+| TELEMETRY_EXPORT_PER_MINUTE |    60000 | 1–1000000 records per process per UTC minute, split by signal (below)         |
 | TELEMETRY_BATCH_SIZE        |      512 | 1–4096 buffered logs or spans per signal                                      |
 | TELEMETRY_FLUSH_MS          |     1000 | 100–60000                                                                     |
 | TELEMETRY_METRICS_MS        |    15000 | 1000–600000                                                                   |
@@ -44,6 +44,8 @@ For full Axiom windowed request totals use `HTTP_LOG_MODE=all` and `TELEMETRY_LO
 | HTTP_READY_TIMEOUT_MS       |     1000 | 100–600000 for the database probe                                             |
 
 A route reads a large body only when the request carries its credential form, such as a bearer token, a session cookie or a signed grant. Other requests may send 64 KiB. A larger declared body gets 413 before it is read. An admitted body takes its declared size from `HTTP_BODY_BUDGET_BYTES`. A request that cannot get room within 1 second gets 503 with `retry-after: 1`.
+
+`TELEMETRY_EXPORT_PER_MINUTE` gives logs and traces 40% each and metric points 20%, with at least 1,000 metric points. A burst in one signal cannot spend another's share. The heartbeat point always exports.
 
 Remote exporter settings apply only when exporting. Larger batches use more memory. A full queue drops observations. Longer metric intervals can make dashboards stale. Keep the drain timeout below the container shutdown grace period and the probe timeout below the health check timeout.
 

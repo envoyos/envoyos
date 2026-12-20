@@ -9,13 +9,17 @@ import { Clock, Effect, Metric } from "effect"
 import { attributes, fields, references } from "../Attributes.ts"
 
 /**
- * Snapshot counters, gauges and histograms with bounded operational labels.
+ * Snapshot counters, gauges and histograms with bounded operational labels. `reserve` receives each data point's
+ * instrument name and returns how many of them may export.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const snapshot = Effect.fnUntraced(function*(startTimeUnixNano: string, reserve?: (count: number) => number) {
+export const snapshot = Effect.fnUntraced(function*(
+  startTimeUnixNano: string,
+  reserve?: (count: number, name: string) => number
+) {
   const timeUnixNano = String(yield* Clock.currentTimeNanos)
   const rows = yield* Metric.snapshot
   const metrics = new Map<string, { name: string; points: Array<object>; type: string; cumulative: boolean }>()
@@ -24,7 +28,7 @@ export const snapshot = Effect.fnUntraced(function*(startTimeUnixNano: string, r
     if (!/^platform_[a-z0-9_]{1,96}$/.test(row.id)) continue
     if (row.type !== "Counter" && row.type !== "Gauge" && row.type !== "Histogram") continue
 
-    if (reserve && !reserve(1)) continue
+    if (reserve && !reserve(1, row.id)) continue
 
     const labels = fields(Object.entries(row.attributes ?? {}))
 

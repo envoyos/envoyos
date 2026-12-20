@@ -112,19 +112,20 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
       )
     )
 
-  // Charge attempts before sending. A failing provider cannot spend the next minute's allowance.
+  // Charge attempts before sending. A failing provider cannot spend the next minute's allowance. Each signal has its
+  // own share, so a log storm cannot starve metrics or traces.
   const clock = yield* Clock.Clock
-  let minute = -1
-  let remaining = 0
-  const allowance = (signal: string) => {
+  const allowance = (signal: "logs" | "traces" | "metrics", share: number) => {
     const drops = Metric.withAttributes(Metric.counter("platform_telemetry_dropped_total", { incremental: true }), {
       signal
     })
+    let minute = -1
+    let remaining = 0
     return (count: number) => {
       const now = Math.floor(clock.currentTimeMillisUnsafe() / 60000)
       if (now !== minute) {
         minute = now
-        remaining = perMinute
+        remaining = share
       }
       const allowed = Math.min(remaining, count)
       remaining -= allowed
@@ -132,9 +133,14 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
       return allowed
     }
   }
+  const shares = {
+    logs: Math.ceil(perMinute * 0.4),
+    traces: Math.ceil(perMinute * 0.4),
+    metrics: Math.max(1000, Math.ceil(perMinute * 0.2))
+  }
 
   const channel = (signal: "traces" | "logs") => {
-    const reserve = allowance(signal)
+    const reserve = allowance(signal, shares[signal])
     const items: Array<object> = []
     const drops = Metric.withAttributes(Metric.counter("platform_telemetry_dropped_total", { incremental: true }), {
       signal
@@ -162,7 +168,10 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
 
   const logs = channel("logs")
   const spans = channel("traces")
-  const reserveMetric = allowance("metrics")
+  const chargeMetric = allowance("metrics", shares.metrics)
+  // The heartbeat proves the exporter is alive, so the budget never drops it.
+  const reserveMetric = (count: number, name: string) =>
+    name === "platform_heartbeat_timestamp_seconds" ? count : chargeMetric(count)
   const sampleHost = (yield* developmentHost) ? hostSampler() : Effect.void
   const metrics = Effect.gen(function*() {
     yield* sampleHost

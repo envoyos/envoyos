@@ -1,5 +1,5 @@
 /**
- * Registers the reference apps' share and search sources when fixtures are enabled.
+ * Registers the reference apps' share, search and demo record sources when fixtures are enabled.
  *
  * @stability unstable
  * @since 0.0.1
@@ -7,8 +7,10 @@
 import { eq } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 
+import { DemoRecords } from "../identity/DemoRecords.ts"
 import { ShareSources, type TextSource } from "../identity/ShareSources.ts"
 import { SearchSources } from "../workspace/SearchSources.ts"
+import { demoStore } from "./Demo.ts"
 import { alphaItems, betaItems } from "./Schema.ts"
 import { fixtureProviders } from "./Search.ts"
 
@@ -25,6 +27,7 @@ const text = (table: typeof alphaItems | typeof betaItems): TextSource => (call,
  * @since 0.0.1
  */
 export const fixtureSources = Layer.mergeAll(
+  Layer.succeed(DemoRecords, demoStore),
   Layer.succeed(ShareSources, new Map([["alpha", text(alphaItems)], ["beta", text(betaItems)]])),
   Layer.succeed(SearchSources, new Map([["alpha", fixtureProviders("alpha")], ["beta", fixtureProviders("beta")]]))
 )

@@ -6,7 +6,6 @@
  */
 import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
-import { access } from "@envoyos/identity/access/index"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { eq } from "drizzle-orm"
 import { Effect, Layer, Option, Schedule, Schema, Stream } from "effect"
@@ -16,6 +15,7 @@ import { passthrough, respond } from "../../platform/http/Failure.ts"
 import { RequestId } from "../../platform/http/RequestId.ts"
 import { appSession, context } from "../identity/BrowserSession.ts"
 import { authority } from "./Authority.ts"
+import { demoRecords } from "./Demo.ts"
 import { alphaItems, betaItems } from "./Schema.ts"
 
 const isUuid = Schema.is(uuid)
@@ -45,7 +45,7 @@ export const fixtureRead = (app: string) => {
         const input = yield* Schema.decodeUnknownEffect(Schema.Struct({ message: Schema.optionalKey(Schema.String) }), {
           onExcessProperty: "error"
         })(body).pipe(Effect.catch(() => Effect.fail(new Invalid())))
-        return yield* access({ ...call, actor }, "demo", { ...input, app })
+        return yield* demoRecords({ ...call, actor }, { ...input, app })
       }
 
       if (!isUuid(id)) return yield* new Missing()

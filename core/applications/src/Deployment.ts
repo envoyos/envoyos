@@ -13,7 +13,7 @@ import { and, eq, ne, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 import { change, Conflict, type Installation, record, validGrants, visible } from "./Registry.ts"
-import { fingerprint, SignedRelease, verify } from "./Release.ts"
+import { fingerprint, reservedNames, SignedRelease, verify } from "./Release.ts"
 import { history, installations, operations } from "./Schema.ts"
 
 const id = InstallationId
@@ -68,7 +68,7 @@ const propose = Effect.fn("Deployment.plan")(
     const { origin, grants } = input
     const label = origin.slice(8).split(".")[0]
     if (
-      !label || !Schema.is(applicationId)(label) || ["uikit", "alpha", "beta", "favicon"].includes(label) ||
+      !label || !Schema.is(applicationId)(label) || reservedNames.includes(label) ||
       origin !== "https://" + label + "." + domain || call.apps.includes(label) || call.apps.includes(slug) ||
       !validGrants(capabilities, grants)
     ) return yield* new Invalid()

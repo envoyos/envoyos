@@ -8,13 +8,7 @@
 import { identityOwner } from "@envoyos/api/Identity"
 import { listActive } from "@envoyos/applications/Registry"
 import { listDevices, reviewPairing, revokeDevice, rotateDevice } from "@envoyos/identity/access/Devices"
-import {
-  disableGuest,
-  invite,
-  listInvitations,
-  resetDemo,
-  settleInvitation
-} from "@envoyos/identity/access/Invitations"
+import { disableGuest, invite, listInvitations, settleInvitation } from "@envoyos/identity/access/Invitations"
 import { audit, type Call } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { replaceRecoveryCodes } from "@envoyos/identity/passkeys/index"
@@ -47,6 +41,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { credentialFields } from "./CredentialInventory.ts"
+import { DemoRecords } from "./DemoRecords.ts"
 import { declareOnly, setCookie } from "./HomeSession.ts"
 import { sharedResource } from "./SharedResources.ts"
 
@@ -241,7 +236,10 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
         confirm: ({ payload }) => installed((call) => settleInvitation(call, "confirm", payload)).pipe(freshDeclared),
         cancel: ({ payload }) =>
           transact(apps, (call) => settleInvitation(call, "cancel", payload)).pipe(freshDeclared),
-        reset: ({ payload }) => transact(apps, (call) => resetDemo(call, payload)).pipe(freshDeclared),
+        reset: ({ payload }) =>
+          Effect.flatMap(DemoRecords, (store) => transact(apps, (call) => store.reset(call, payload))).pipe(
+            freshDeclared
+          ),
         disable: ({ payload }) => transact(apps, (call) => disableGuest(call, payload)).pipe(freshDeclared)
       })
   )

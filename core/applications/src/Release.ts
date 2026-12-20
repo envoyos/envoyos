@@ -16,6 +16,15 @@ const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483
 // The job names the workflow registry in `@envoyos/workflows/Jobs` defines.
 const platformJobs = ["report.generate", "search.repair", "image.checksum", "demo.echo"]
 
+/**
+ * App IDs and host labels an installation may never take: the reference fixtures and the hosts the edge serves itself.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const reservedNames: ReadonlyArray<string> = ["alpha", "beta", "uikit", "favicon"]
+
 /** @internal */
 export const Release = Schema.Struct({
   manifest: Manifest,
@@ -47,7 +56,7 @@ export const Release = Schema.Struct({
       ? features.length === 1 && features[0] === "http" && schema.min === 1 && schema.max === 1
       : features.length === 3) &&
     schema.min <= schema.max && new Set(features).size === features.length &&
-    !["alpha", "beta", "uikit", "favicon"].includes(manifest.id)
+    !reservedNames.includes(manifest.id)
   ),
   // The host runs these jobs itself, so an app may not declare a job under the same name.
   Schema.makeFilter(({ manifest }) =>

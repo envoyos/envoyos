@@ -3,7 +3,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
-import { access, authorize } from "@envoyos/identity/access/index"
+import { access } from "@envoyos/identity/access/index"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, issueCode, login, resolve } from "@envoyos/identity/Sessions"
@@ -12,6 +12,8 @@ import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { authorize } from "../../src/modules/fixtures/Authority.ts"
+import { demoRecords, resetDemo } from "../../src/modules/fixtures/Demo.ts"
 import { RateClient, retryAfter } from "../../src/platform/ratelimit/Sensitive.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -28,7 +30,10 @@ const call = (tx: Transaction, actor: Actor | undefined, now: number) => ({
 
 const command = (db: Database["Service"]) => (actor: Actor | undefined, op: string, input: unknown, now = 0) =>
   db.transaction((tx) => Effect.gen(function*() {
-    return yield* access(call(tx, actor, now), op, input)
+    const current = call(tx, actor, now)
+    if (op === "demo") return yield* demoRecords(current, input)
+    if (op === "reset") return yield* resetDemo(current, input)
+    return yield* access(current, op, input)
   }))
 
 const paired = Schema.decodeUnknownEffect(

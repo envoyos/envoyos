@@ -6,14 +6,15 @@
  */
 import { liveGroup, type LiveMessage, systemLive } from "@envoyos/api/Live"
 import type { Database } from "@envoyos/database/Database"
-import { demoItems, invitations } from "@envoyos/identity/access/Schema"
+import { invitations } from "@envoyos/identity/access/Schema"
 import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
-import { desc, eq } from "drizzle-orm"
+import { desc } from "drizzle-orm"
 import { Effect, Stream } from "effect"
 import type { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { session } from "../identity/BrowserSession.ts"
+import { DemoRecords } from "../identity/DemoRecords.ts"
 import { currentGrant } from "../workspace/Providers.ts"
 import { LiveUpdates } from "./LiveUpdates.ts"
 
@@ -36,8 +37,7 @@ const audience = (apps: ReadonlyArray<string>, app: string, resource?: string, i
     ).orderBy(desc(invitations.expires), invitations.id).limit(1)
     if (!grant) return yield* new Forbidden()
 
-    const items = yield* call.tx.select({ id: demoItems.id }).from(demoItems).where(eq(demoItems.grant, grant.id))
-    const allowed = new Set(items.map((item) => item.id))
+    const allowed = yield* (yield* DemoRecords).visible(call, grant.id)
     if (id && !allowed.has(id)) return yield* new Missing()
     return { kind: "guest", principal: grant.id, allowed } as const
   })).pipe(Effect.withSpan("Live.authorize"))

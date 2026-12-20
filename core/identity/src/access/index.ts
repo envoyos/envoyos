@@ -13,16 +13,7 @@ import { devices, guests, invitations } from "./Schema.ts"
 import { revokeWorkspaces } from "./Workspaces.ts"
 
 /**
- * Checks app and resource access for an owner or paired client.
- *
- * @stability unstable
- * @category re-exports
- * @since 0.0.1
- */
-export { authorize } from "./Devices.ts"
-
-/**
- * Checks current guest and demo access.
+ * Checks current guest and registered-app access.
  *
  * @stability unstable
  * @category re-exports

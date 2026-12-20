@@ -1,7 +1,7 @@
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
-import { authorize, deviceAccess } from "@envoyos/identity/access/Devices"
+import { deviceAccess } from "@envoyos/identity/access/Devices"
 import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { DeviceId, ObjectId, OwnerId } from "@envoyos/sdk/Identifiers"
@@ -15,6 +15,7 @@ import { Clock, Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { createHash, randomUUID } from "node:crypto"
 
+import { authorize } from "../../src/modules/fixtures/Authority.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const paired = Schema.decodeUnknownEffect(

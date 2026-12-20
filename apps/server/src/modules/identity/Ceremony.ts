@@ -8,7 +8,7 @@
 import { domainHandoff, identityAccount, identityCeremony } from "@envoyos/api/Identity"
 import { listActive } from "@envoyos/applications/Registry"
 import { suspendAccess } from "@envoyos/identity/access/index"
-import { claim, demoRecords } from "@envoyos/identity/access/Invitations"
+import { claim } from "@envoyos/identity/access/Invitations"
 import { type Actor, audit, type Call } from "@envoyos/identity/Contract"
 import { beginCeremony, finishCeremony } from "@envoyos/identity/passkeys/index"
 import { applyPassword, PasswordBusy, provePassword } from "@envoyos/identity/passkeys/Password"
@@ -37,6 +37,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { transact } from "../../platform/http/Call.ts"
 import { domainAccess } from "../system/DomainAccess.ts"
+import { DemoRecords } from "./DemoRecords.ts"
 import { declareOnly, type HomeSession, homeTransaction, setCookie, setHeader } from "./HomeSession.ts"
 import { savePortrait } from "./PublicProfile.ts"
 
@@ -245,7 +246,8 @@ export const accountRoutes = (config: ServerConfig) => {
             apps,
             (call) => Effect.flatMap(listActive(call), (installed) => claim({ ...call, installed }, payload))
           ).pipe(declared),
-        demo: ({ payload }) => transact(apps, (call) => demoRecords(call, payload)).pipe(declared)
+        demo: ({ payload }) =>
+          Effect.flatMap(DemoRecords, (store) => transact(apps, (call) => store.read(call, payload))).pipe(declared)
       })
   )
 

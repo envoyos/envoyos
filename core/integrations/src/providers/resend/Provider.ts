@@ -6,6 +6,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { mailbox } from "@envoyos/protocol/Notifications"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Redacted, Schema } from "effect"
 
 import { type Credential, empty, type Operation, operation, ProviderError } from "../Contract.ts"
@@ -38,7 +39,7 @@ export const identity = "credential"
  */
 export const kinds = ["domain"] as const
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 
 const hostname = Schema.String.check(
   Schema.isMaxLength(253),

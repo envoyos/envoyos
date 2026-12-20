@@ -15,6 +15,7 @@ import { context, fresh, type Principal, reject } from "@envoyos/integrations/Au
 import { resolve } from "@envoyos/integrations/Bindings"
 import type { mcpRegistration } from "@envoyos/protocol/Mcp"
 import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -71,7 +72,7 @@ export const approve = Effect.fn("Mcp.approve")(
       const scopes = []
       for (const scope of input.scopes) {
         if (!principal.apps.includes(scope.app)) return yield* reject("Denied")
-        const installed = Schema.is(Schema.String.check(Schema.isUUID()))(scope.app)
+        const installed = Schema.is(Uuid)(scope.app)
           ? yield* active(call, scope.app)
           : undefined
         if (installed && scope.revision !== undefined && installed.revision !== scope.revision) {

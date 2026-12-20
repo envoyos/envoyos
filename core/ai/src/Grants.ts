@@ -6,7 +6,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import type { Transaction } from "@envoyos/database/Database"
 import * as AI from "@envoyos/protocol/AI"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
 import { Effect, Equal, Schema } from "effect"
 
@@ -15,7 +15,7 @@ import { reject } from "./Errors.ts"
 type Grant = NonNullable<typeof AI.profile.Type["roles"]>[number]
 
 /** @internal */
-export const installed = Schema.is(Schema.String.check(Schema.isUUID()))
+export const installed = Schema.is(Uuid)
 
 const validate = Effect.fnUntraced(function*(
   tx: Transaction,

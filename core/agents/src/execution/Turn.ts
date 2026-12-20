@@ -10,6 +10,7 @@ import { imported } from "@envoyos/integrations/Catalogue"
 import { registered, validate } from "@envoyos/integrations/providers/Operations"
 import { requestSetup } from "@envoyos/integrations/Setup"
 import { invocation } from "@envoyos/protocol/Integrations"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
 import type { Definition, Run } from "../Schema.ts"
@@ -94,7 +95,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
     {
       agent: row.agent,
       run: row.id,
-      requireRole: Schema.is(Schema.String.check(Schema.isUUID()))(row.app),
+      requireRole: Schema.is(Uuid)(row.app),
       ...(state.profile ? { pinnedProfile: state.profile } : {})
     }
   ))

@@ -6,6 +6,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import type { Database } from "@envoyos/database/Database"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Context, Effect, Redacted, Schema } from "effect"
 
 import type { Principal } from "../../Authority.ts"
@@ -69,7 +70,7 @@ export const discover = (_credential: Credential, kind: string, cursor?: string)
     Effect.succeed({ targets: [{ id: "self", kind, label: "Current application" }], next: null }) :
     Effect.fail(new ProviderError({ reason: "Invalid" }))
 
-const id = Schema.String.check(Schema.isUUID())
+const id = Uuid
 
 const text = Schema.NonEmptyString.check(Schema.isMaxLength(160))
 

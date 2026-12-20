@@ -13,6 +13,7 @@ import { requestSetup } from "@envoyos/integrations/Setup"
 import * as Packages from "@envoyos/integrations/ToolPackages"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer } from "effect/ai"
 
@@ -217,7 +218,7 @@ const invoke = Effect.fn("Mcp.invoke")(
   }
 )
 
-const reportId = Schema.String.check(Schema.isUUID()).annotate({ identifier: "id" })
+const reportId = Uuid.annotate({ identifier: "id" })
 
 /**
  * Exposes authenticated tool, resource and prompt handlers with native cancellation.

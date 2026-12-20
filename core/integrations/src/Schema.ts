@@ -145,7 +145,7 @@ export const targets = integrations.table("targets", {
   revision: integer().notNull(),
   kind: text().notNull(),
   target: text().notNull(),
-  appAuthorized: boolean().notNull().default(false),
+  appAuthorized: boolean("app_authorized").notNull().default(false),
   label: text().notNull()
 }, (t) => [primaryKey({ columns: [t.connection, t.kind, t.target] })])
 
@@ -268,7 +268,7 @@ export const executions = integrations.table(
     attempts: integer().notNull().default(0),
     reason: text(),
     // No foreign key: only the owner approves, and the singleton owner row is never deleted.
-    approvedBy: uuid()
+    approvedBy: uuid("approved_by")
   },
   (t) => [
     uniqueIndex("execution_key").on(t.owner, t.app, t.key),

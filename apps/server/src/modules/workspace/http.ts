@@ -118,13 +118,12 @@ const find = (apps: ReadonlyArray<string>, app: string) =>
 
 const settings = (apps: ReadonlyArray<string>, app: string) => {
   const change = Effect.fnUntraced(
-    function*<A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>, mutation = false) {
+    function*<A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>) {
       const request = yield* HttpServerRequest.HttpServerRequest
       const saved = request.cookies[deviceCookie]
       const device = saved ?? opaqueToken()
       const result = yield* transact(apps, (call) => work(call, device))
 
-      if (mutation) yield* Settings.invalidate(app)
       if (!saved) {
         yield* HttpEffect.appendPreResponseHandler((_, response) =>
           Effect.succeed(cookie(deviceCookie, device, "365 days")(response))
@@ -142,11 +141,11 @@ const settings = (apps: ReadonlyArray<string>, app: string) => {
     write: ({ params, payload }: {
       readonly params: { readonly key: string }
       readonly payload: Parameters<typeof Settings.write>[4]
-    }) => change((call, device) => Settings.write(call, app, device, params.key, payload), true),
+    }) => change((call, device) => Settings.write(call, app, device, params.key, payload)),
     reset: ({ params, payload }: {
       readonly params: { readonly key: string }
       readonly payload: Parameters<typeof Settings.reset>[4]
-    }) => change((call, device) => Settings.reset(call, app, device, params.key, payload), true)
+    }) => change((call, device) => Settings.reset(call, app, device, params.key, payload))
   }
 }
 

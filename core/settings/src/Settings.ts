@@ -156,7 +156,7 @@ const cached = Effect.fnUntraced(function*(call: Call, subject: Subject) {
       app,
       audience: id,
       revision,
-      args: { key, device, version }
+      args: [key, device ?? null, version]
     },
     result,
     load(call, subject).pipe(
@@ -280,18 +280,6 @@ export const write = (
  */
 export const reset = (call: Call, app: string, device: string, key: string, input: Change) =>
   mutate(call, app, device, key, { scope: input.scope, revision: input.revision })
-
-/**
- * Drops local preference entries for the app after a successful commit.
- *
- * @stability unstable
- * @category mutations
- * @since 0.0.1
- */
-export const invalidate = Effect.fnUntraced(function*(app: string) {
-  const cache = yield* ReadCache
-  yield* cache.invalidate("settings", app)
-})
 
 /**
  * Checks the installation owner's effective search policy for an enabled app.

@@ -28,11 +28,11 @@ export type ReadKey = {
   readonly app: string
   readonly audience: string
   readonly revision: string | number
-  readonly args: unknown
+  readonly args: ReadonlyArray<string | number | boolean | null>
 }
 
+// Valkey holds the encoded entry. The local cell keeps the decoded value, so a local hit decodes nothing.
 const entry = Schema.fromJsonString(Schema.Struct({ expiresAt: Schema.Int, value: Schema.String }))
-type Entry = typeof entry.Type
 
 const local = (policy: typeof policies[Operation]) => Cache.make({
   capacity: policy.capacity,
@@ -40,7 +40,7 @@ const local = (policy: typeof policies[Operation]) => Cache.make({
   lookup: (_key: string) => Effect.sync(() => ({
     lock: Semaphore.makeUnsafe(1),
     loading: false,
-    stored: undefined as Entry | undefined
+    stored: undefined as { readonly expiresAt: number; readonly value: unknown } | undefined
   }))
 })
 
@@ -61,14 +61,6 @@ const make = Effect.gen(function*() {
       settingsTtlMs: policies.settings.ttl,
       searchTtlMs: policies.search.ttl,
       capacity: policies.search.capacity + policies.settings.capacity
-    }
-  })
-
-  const invalidate = Effect.fnUntraced(function*(operation: Operation, app: string) {
-    const cache = caches[operation]
-    const start = prefix(operation, app)
-    for (const key of yield* Cache.keys(cache)) {
-      if (key.startsWith(start)) yield* Cache.invalidate(cache, key)
     }
   })
 
@@ -116,7 +108,7 @@ const make = Effect.gen(function*() {
             const decoded = decode(result.value.value)
             if (Option.isSome(decoded)) {
               counts.remoteHits++
-              cell.stored = result.value
+              cell.stored = { expiresAt: result.value.expiresAt, value: decoded.value }
 
               yield* record(operation, "valkey")
 
@@ -134,16 +126,19 @@ const make = Effect.gen(function*() {
             counts.errors++
           })
         ))
+        // Encoding checks the value against the schema even without Valkey, so a mismatched load is never kept.
         const encoded = Schema.encodeOption(codec)(value)
         if (Option.isNone(encoded)) {
           counts.errors++
           return value
         }
 
-        const result = { expiresAt: (yield* Clock.currentTimeMillis) + policy.ttl, value: encoded.value }
-        cell.stored = result
+        const expiresAt = (yield* Clock.currentTimeMillis) + policy.ttl
+        cell.stored = { expiresAt, value }
         if (remote && raw !== undefined && Option.getOrUndefined(yield* Cache.getSuccess(cache, key)) === cell) {
-          yield* remote.put(key, Schema.encodeSync(entry)(result), policy.ttl).pipe(Effect.catch(remoteFailure))
+          yield* remote.put(key, Schema.encodeSync(entry)({ expiresAt, value: encoded.value }), policy.ttl).pipe(
+            Effect.catch(remoteFailure)
+          )
         }
         return value
       }).pipe(Effect.ensuring(Effect.sync(() => {
@@ -152,25 +147,24 @@ const make = Effect.gen(function*() {
 
       return yield* cell.lock.withPermits(1)(Effect.gen(function*() {
         if (cell.stored && cell.stored.expiresAt > (yield* Clock.currentTimeMillis)) {
-          const value = decode(cell.stored.value)
-          if (Option.isSome(value)) {
-            counts.hits++
-            yield* record(operation, "local")
+          counts.hits++
+          yield* record(operation, "local")
 
-            return value.value
-          }
+          // The key covers the operation and arguments, so every reader of this cell passes the same schema.
+          return cell.stored.value as A
         }
         return yield* fill
       }))
     }
   )
 
-  return { read, stats, invalidate }
+  return { read, stats }
 })
 
 /**
- * Service that shares concurrent reads and checks the encoded result against the caller's schema. Callers
- * must still check current access.
+ * Service that shares concurrent reads and checks each loaded or remote result against the caller's schema. Nothing
+ * clears an entry before it expires, so every dependency of a result belongs in its key's `audience` or `revision`.
+ * Callers must still check current access.
  *
  * @stability unstable
  * @category services

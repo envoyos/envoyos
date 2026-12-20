@@ -165,7 +165,7 @@ export const search = Effect.fn("Search.query")(
                 viewer.targetId
               ]),
               revision: current?.generation ?? 0,
-              args: [provider.kind, model, query, size]
+              args: [provider.kind, model ?? null, query, size]
             },
             candidates,
             rank

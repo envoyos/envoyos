@@ -10,11 +10,13 @@ Pass a key, the result schema and the load effect to the cache. For example, a t
 const key = { operation: "settings", app: "alpha", audience, revision, args: ["timezone"] } as const
 ```
 
-Resolve the caller's access first. Change the revision when the effective settings change so another process cannot reuse an old value.
+`args` is a list of strings, numbers, booleans and `null`. Resolve the caller's access first.
+
+Nothing clears an entry before it expires. Put every dependency of the result in `audience` or `revision`, and change the revision when the effective value changes. A write then misses in every process.
 
 ## Where to make changes
 
-[ReadCache.ts](src/ReadCache.ts) caches settings and search reads. Concurrent requests for one key share the load. The key includes the application, audience, revision, and request arguments.
+[ReadCache.ts](src/ReadCache.ts) caches settings and search reads. Concurrent requests for one key share the load. The key includes the application, audience, revision, and request arguments. Each process keeps the decoded value. Valkey keeps the JSON encoding, and a remote hit is checked against the caller's schema.
 
 When a read depends on a permission or preference, include that dependency in its audience or revision. [Valkey.ts](src/Valkey.ts) owns the optional remote connection.
 

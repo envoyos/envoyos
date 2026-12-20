@@ -101,13 +101,12 @@ export const switchLocation = Effect.fn("Storage.switchLocation")(
       return yield* new MigrationError({ reason: "Expired", blob: blob.id })
     }
     if (!apply) return
-    if (!rollback) {
-      const exists = yield* provider.head(location, key).pipe(
-        Effect.catch((e) => e.reason === "Missing" ? Effect.succeed(undefined) : Effect.fail(e))
-      )
-      if (!exists) yield* provider.copy(move.source, move.sourceKey, location, key, blob.bytes)
-    }
-    const verified = yield* provider.verify(location, key)
+    const exists = rollback || (yield* provider.head(location, key).pipe(
+      Effect.catch((e) => e.reason === "Missing" ? Effect.succeed(undefined) : Effect.fail(e))
+    ))
+    // A cross-location copy reports the digest of the bytes it streamed. A server-side copy reports none.
+    const copied = exists ? undefined : yield* provider.copy(move.source, move.sourceKey, location, key, blob.bytes)
+    const verified = copied ?? (yield* provider.verify(location, key))
     if (verified.size !== blob.bytes || verified.sha256 !== blob.sha256) {
       return yield* new MigrationError({ reason: "Integrity", blob: blob.id })
     }

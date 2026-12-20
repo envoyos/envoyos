@@ -5,10 +5,12 @@
  * @since 0.0.1
  */
 import { Effect, type FileSystem, Stream } from "effect"
+import { createHash } from "node:crypto"
 
 /**
  * Writes a stream to a new file and flushes it to disk. Publish it under its final name afterwards, then call
- * `syncDirectory` on the target directory.
+ * `syncDirectory` on the target directory. Returns the size and SHA-256 of the bytes written, so a caller can check
+ * the content without reading the file again.
  *
  * @stability unstable
  * @category mutations
@@ -17,9 +19,18 @@ import { Effect, type FileSystem, Stream } from "effect"
 export const writeSynced = Effect.fnUntraced(
   function*<E>(fs: FileSystem.FileSystem, path: string, source: Stream.Stream<Uint8Array, E>, mode?: number) {
     const handle = yield* fs.open(path, { flag: "w", mode })
+    const hash = createHash("sha256")
+    let size = 0
 
-    yield* Stream.runForEach(source, (bytes) => handle.writeAll(bytes))
+    yield* Stream.runForEach(source, (bytes) => {
+      size += bytes.byteLength
+      hash.update(bytes)
+
+      return handle.writeAll(bytes)
+    })
     yield* handle.sync
+
+    return { size, sha256: hash.digest("hex") }
   },
   Effect.scoped
 )

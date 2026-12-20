@@ -31,19 +31,23 @@ export const filesystemArchive = Effect.gen(function*() {
   const publish = Effect.fnUntraced(function*(key: string, source: Stream.Stream<Uint8Array, ProviderError>) {
     const temporary = yield* fs.makeTempFileScoped({ directory: root }).pipe(Effect.mapError(failure))
 
-    yield* writeSynced(fs, temporary, source).pipe(
+    const written = yield* writeSynced(fs, temporary, source).pipe(
       Effect.mapError((error) => error instanceof ProviderError ? error : failure(error))
     )
 
     // The link is exclusive, so a second publication of the same key fails `Exists`.
     yield* fs.link(temporary, path(key)).pipe(Effect.mapError(failure))
     yield* syncDirectory(fs, root).pipe(Effect.mapError(failure))
+
+    return written
   }, Effect.scoped)
 
   return {
     publish,
     head: (key: string) =>
       fs.stat(path(key)).pipe(Effect.map((info) => ({ size: Number(info.size) })), Effect.mapError(failure)),
+    // Only the sampled check removes a key, to replace bytes that no longer match the recorded digest.
+    remove: (key: string) => fs.remove(path(key), { force: true }).pipe(Effect.mapError(failure)),
     read: (key: string, range?: { readonly start: number; readonly end: number }) =>
       fs.stream(path(key), range ? { offset: range.start, bytesToRead: range.end - range.start + 1 } : {}).pipe(
         Stream.mapError(failure)

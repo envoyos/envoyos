@@ -327,9 +327,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         const read = () => db.transaction((tx) => lookup(tx, actor, objectId, 0))
         const source = yield* read()
         assert.lengthOf(yield* migrate(actor.app, "archive", 0, false), 1)
+        // The copy lands, then the switch stops before it is recorded.
         const interrupted = migrate(actor.app, "archive", 0, true).pipe(Effect.provideService(StorageProvider, {
           ...provider,
-          verify: () => Effect.fail(new ProviderError({ reason: "Unavailable" }))
+          copy: (...input) => provider.copy(...input).pipe(Effect.andThen(new ProviderError({ reason: "Unavailable" })))
         }))
         yield* interrupted.pipe(expectFailure({ _tag: "ProviderError", reason: "Unavailable" }))
         assert.deepStrictEqual(yield* read(), source)

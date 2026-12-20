@@ -92,7 +92,7 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
         yield* fs.makeDirectory(dirname(target), { recursive: true, mode: 0o750 }).pipe(Effect.mapError(failure))
       }
       const temp = join(yield* fs.makeTempDirectoryScoped({ directory: root }).pipe(Effect.mapError(failure)), "upload")
-      yield* writeSynced(fs, temp, body, 0o640).pipe(
+      const written = yield* writeSynced(fs, temp, body, 0o640).pipe(
         Effect.mapError((error) => error instanceof ProviderError ? error : failure(error))
       )
       if (key.startsWith("products/")) {
@@ -102,6 +102,8 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
       }
       yield* fs.rename(temp, target).pipe(Effect.mapError(failure))
       yield* syncDirectory(fs, dirname(target)).pipe(Effect.mapError(failure))
+
+      return written
     },
     Effect.scoped
   )

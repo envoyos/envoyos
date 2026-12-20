@@ -71,8 +71,15 @@ const make = Effect.gen(function*() {
   const uploads = multipart(resolve)
 
   const put = Effect.fn("Storage.put")(function*(id: string, key: string, bytes: Uint8Array, contentType?: string) {
-    if (local && id === "local") return yield* local.publish(key, Stream.succeed(bytes), contentType)
-    if (archive && id === "recovery") return yield* archive.publish(key, Stream.succeed(bytes))
+    if (local && id === "local") {
+      yield* local.publish(key, Stream.succeed(bytes), contentType)
+      return
+    }
+
+    if (archive && id === "recovery") {
+      yield* archive.publish(key, Stream.succeed(bytes))
+      return
+    }
 
     const { s3, bucket, prefix } = yield* resolve(id, key)
     const command = new PutObjectCommand({
@@ -167,6 +174,8 @@ const make = Effect.gen(function*() {
     outside("storage.verify")
   )
 
+  // Returns the size and SHA-256 of the bytes streamed, so a caller checks the copy without reading it back. A copy
+  // within one S3 location runs on the server, reads nothing and returns `undefined`.
   const copy = Effect.fn("Storage.copy")(
     function*(from: string, key: string, to: string, target: string, size: number, contentType?: string) {
       if (local && to === "local") return yield* local.publish(target, stream(from, key), contentType)
@@ -185,18 +194,21 @@ const make = Effect.gen(function*() {
         })
 
         yield* send((abortSignal) => s3.send(command, { abortSignal }))
-        return
+        return undefined
       }
 
       if (size === 0) {
         yield* head(from, key)
-        return yield* put(to, target, new Uint8Array(), contentType)
+        yield* put(to, target, new Uint8Array(), contentType)
+
+        return { size: 0, sha256: createHash("sha256").digest("hex") }
       }
 
       // A location can use unrelated credentials. Ferry one bounded part at a time.
       const chunk = Math.max(8 * 1024 ** 2, Math.ceil(size / 10000))
+      const hash = createHash("sha256")
 
-      yield* Effect.acquireUseRelease(
+      return yield* Effect.acquireUseRelease(
         uploads.initiate(to, target, contentType),
         Effect.fnUntraced(function*(uploadId) {
           const parts: Array<{ number: number; etag: string }> = []
@@ -206,6 +218,8 @@ const make = Effect.gen(function*() {
             const bytes = Buffer.concat(yield* Stream.runCollect(stream(from, key, { start, end })))
 
             if (bytes.byteLength !== end - start + 1) return yield* invalid
+
+            hash.update(bytes)
 
             const number = parts.length + 1
             const command = new UploadPartCommand({
@@ -221,6 +235,8 @@ const make = Effect.gen(function*() {
           }
 
           yield* uploads.complete(to, target, uploadId, parts)
+
+          return { size, sha256: hash.digest("hex") }
         }),
         (uploadId, exit) =>
           Exit.isSuccess(exit) ? Effect.void : uploads.abort(to, target, uploadId).pipe(
@@ -233,6 +249,7 @@ const make = Effect.gen(function*() {
 
   const remove = Effect.fn("Storage.remove")(function*(id: string, key: string) {
     if (local && id === "local") return yield* local.remove(key)
+    if (archive && id === "recovery") return yield* archive.remove(key)
     const { s3, bucket, prefix } = yield* resolve(id, key)
     const command = new DeleteObjectCommand({ Bucket: bucket, Key: prefix + key })
 

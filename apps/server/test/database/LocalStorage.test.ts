@@ -95,7 +95,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         yield* moveBatch.pipe(
           Effect.provideService(StorageProvider, {
             ...provider,
-            verify: () => Effect.fail(new ProviderError({ reason: "Unavailable" }))
+            copy: (...input) =>
+              provider.copy(...input).pipe(Effect.andThen(new ProviderError({ reason: "Unavailable" })))
           })
         )
         assert.strictEqual((yield* report).state, "failed")

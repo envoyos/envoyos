@@ -12,7 +12,8 @@ import { bigint, integer, jsonb, primaryKey, text, uuid } from "drizzle-orm/pg-c
 import { scopes } from "./Definitions.ts"
 
 const identity = () => ({
-  // The singleton owner row is never deleted, so no foreign key.
+  // The owner or a guest, whose own preferences such as the home layout live here. Neither row is ever deleted, so
+  // no foreign key.
   owner: uuid().notNull().$type<PrincipalId>(),
   key: text().notNull()
 })

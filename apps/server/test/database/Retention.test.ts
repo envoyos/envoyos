@@ -1,16 +1,20 @@
 import { assert, layer } from "@effect/vitest"
+import { history } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { databaseReason } from "@envoyos/database/DatabaseError"
 import { retentionRuns } from "@envoyos/database/schema/Retention"
 import { publish } from "@envoyos/events/Outbox"
 import { pruneEvents } from "@envoyos/events/Retention"
-import { deliveries, executions, outbox, receipts, rules } from "@envoyos/events/Schema"
+import { audit, deliveries, executions, outbox, receipts, rules } from "@envoyos/events/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { pruneAudit } from "@envoyos/identity/Retention"
+import { events as identityAudit } from "@envoyos/identity/Schema"
 import { defaultRetention, type RetentionPolicy } from "@envoyos/protocol/Retention"
 import { Missing } from "@envoyos/sdk/Errors"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { readUncached, write } from "@envoyos/settings/Settings"
-import { eq } from "drizzle-orm"
-import { Clock, Effect, Schema } from "effect"
+import { eq, sql } from "drizzle-orm"
+import { Cause, Clock, Effect, Exit, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -18,6 +22,7 @@ import { sweep } from "../../src/modules/retention/Retention.ts"
 import { type Target, targets } from "../../src/modules/retention/Targets.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
+const day = 86400000
 const actor = randomUUID()
 const ownerCall = (tx: Transaction, now: number) => ({
   tx,
@@ -95,8 +100,8 @@ const exists = Effect.fnUntraced(function*(event: string) {
   return (yield* db.select({ id: outbox.id }).from(outbox).where(eq(outbox.id, event))).length > 0
 })
 
-// Each case starts the test clock at the wall clock, as publish stamps events with the database's clock. It moves
-// before the runtime layer starts, so the pool's own timers never jump.
+// The audit floor runs on the database's clock, so each case starts the test clock at the wall clock. It moves before
+// the runtime layer starts, so the pool's own timers never jump.
 layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
   it.effect("prunes completed events older than the activity window", () =>
     Effect.gen(function*() {
@@ -201,6 +206,78 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
         assert.isFalse(yield* exists(id))
         assert.deepInclude(outcomes, { target: "events.outbox", deleted: 1, complete: true, failure: null })
         yield* setPolicy({})
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("prunes audit records only past the floor", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.now())
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        yield* start
+        const db = yield* Database
+        const now = yield* Clock.currentTimeMillis
+        const at = { old: now - 400 * day, recent: now - 200 * day }
+        const trace = randomUUID()
+        const installation = Schema.decodeUnknownSync(InstallationId)(randomUUID())
+
+        for (const time of [at.old, at.recent]) {
+          yield* db.insert(identityAudit).values({
+            actor,
+            action: "retention.test",
+            target: trace,
+            decision: "allow",
+            at: time,
+            trace
+          })
+          yield* db.insert(history).values({
+            installation,
+            at: time,
+            actor,
+            action: "plan",
+            target: trace,
+            reason: "Retention test",
+            outcome: "allow",
+            requestId: trace,
+            previousRevision: 0,
+            revision: 1,
+            digest: trace,
+            grants: []
+          })
+          yield* db.insert(audit).values({ subscriber: "live", actor, reason: trace, action: "retry", at: time })
+        }
+        yield* setPolicy({ audit: 365 })
+
+        yield* sweep(targets)
+
+        const kept = [
+          ...yield* db.select({ at: identityAudit.at }).from(identityAudit).where(eq(identityAudit.target, trace)),
+          ...yield* db.select({ at: history.at }).from(history).where(eq(history.installation, installation)),
+          ...yield* db.select({ at: audit.at }).from(audit).where(eq(audit.reason, trace))
+        ]
+        assert.deepStrictEqual(kept.map((row) => row.at), [at.recent, at.recent, at.recent])
+
+        yield* setPolicy({ audit: null })
+        assert.notInclude((yield* sweep(targets)).map((outcome) => outcome.target), "audit")
+        yield* setPolicy({})
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("refuses an audit cut inside 365 days", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.now())
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        yield* start
+        const db = yield* Database
+        const before = (yield* Clock.currentTimeMillis) - 30 * day
+
+        const refused = yield* Effect.flip(db.execute(sql`select core.prune_audit(${before}, 10)`))
+        assert.strictEqual(databaseReason(refused), "ConstraintError")
+        assert.include(String(refused.cause), "kept for at least 365 days")
+
+        const exit = yield* Effect.exit(pruneAudit(before, 10))
+        assert.isTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
       }).pipe(Effect.provide(runtime))
     }))
 })

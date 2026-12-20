@@ -7,6 +7,7 @@
  */
 import type { Prune } from "@envoyos/database/Retention"
 import { pruneAutomations, pruneEvents } from "@envoyos/events/Retention"
+import { pruneAudit } from "@envoyos/identity/Retention"
 import type { RetentionCategory } from "@envoyos/protocol/Retention"
 
 /**
@@ -32,5 +33,6 @@ export interface Target {
  */
 export const targets: ReadonlyArray<Target> = [
   { name: "events.outbox", category: "activity", prune: pruneEvents },
-  { name: "events.automations", category: "runs", prune: pruneAutomations }
+  { name: "events.automations", category: "runs", prune: pruneAutomations },
+  { name: "audit", category: "audit", prune: pruneAudit }
 ]

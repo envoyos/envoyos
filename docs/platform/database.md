@@ -56,6 +56,42 @@ Migration and offline recovery commands allow 10 seconds for connection and chec
 
 Readiness performs a database read with a one-second deadline. It returns 503 when the database is blocked or unavailable. Liveness stays independent. A later successful read restores readiness.
 
+## Retention
+
+The scheduler runs one retention pass every hour. It reads the owner's `retention` setting, prunes each registered target in batches of 500 rows for at most 20 seconds per target and records the result in `core.retention_runs`. A target that fails records its error tag and leaves the other targets running. `platform_retention_deleted_total` counts deleted rows per `target`, and `platform_retention_incomplete` counts the targets that failed or hit their budget in the last pass. Run `pnpm retention run --dry-run` to count what a pass would delete without deleting anything. A dry run holds its row locks until each target finishes, so use it from the operator shell only.
+
+The owner sets the windows in days. `GET /system/retention` reads them with the last pass, and `POST /system/retention` changes them with the last observed revision and a fresh sign-in.
+
+| Category    | What it covers                                                                                                                                                           | Default | Range                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | --------------------- |
+| `activity`  | Event and delivery history: events with their deliveries, attempts, receipts and publications, webhook and notification history, integration executions, MCP invocations | 30      | 7 to 365              |
+| `runs`      | Workflow, automation and agent runs                                                                                                                                      | 90      | 7 to 730              |
+| `usage`     | AI usage records                                                                                                                                                         | 400     | 62 to 3650            |
+| `incidents` | Resolved incidents                                                                                                                                                       | 180     | 30 to 3650            |
+| `audit`     | `core.identity_audit`, `core.installation_history` and `events.audit`                                                                                                    | 730     | 365 to 3650, or never |
+
+`usage` keeps at least 62 days so a monthly budget always has its history. `audit` keeps at least 365 days. The runtime has no `DELETE` on audit tables. It calls `core.prune_audit`, which refuses a cut inside 365 days by the database's clock. Changing that floor takes a migration.
+
+An event stays while any delivery is unfinished or completed inside the window, and while an automation run still names it. A finished automation run follows `runs`, then its event goes on a later pass. When an event goes, its publish key stops deduplicating.
+
+Fixed windows are protocol and security lifetimes the owner cannot change. Each is a registry row whose category is a window in milliseconds, and the API lists them read-only.
+
+| Target                                                                        | Window             |
+| ----------------------------------------------------------------------------- | ------------------ |
+| `core.idempotency`                                                            | 7 days             |
+| Expired credentials, codes, challenges and sessions                           | 1 day after expiry |
+| `notifications.telegram_updates`                                              | 2 days             |
+| Workflow step content                                                         | 30 days            |
+| `storage.events` published, `storage.uploads` cleaned, `storage.moves` closed | 7, 30 and 30 days  |
+
+To add a growing table:
+
+1. Export a prune from its owning package with the `Prune` type in `@envoyos/database/Retention`. It deletes at most `limit` rows whose clock is older than `before` in one short transaction, takes them in clock order with `FOR UPDATE SKIP LOCKED`, lets cascades remove children and never calls a provider. Keep the table's safety rule: never delete pending or in-flight work, or a row another live row still needs.
+2. Index the clock column, filtered by the deletable states when the table also holds live rows.
+3. Grant the runtime `DELETE` on the table, and record it in the grant matrix.
+4. Add one row to `apps/server/src/modules/retention/Targets.ts` with a stable `name`, the category or fixed window and the prune.
+5. Cover the safety rule in `apps/server/test/database/Retention.test.ts`.
+
 ## Retry a local write
 
 Send `POST /alpha/items` or `POST /beta/items` to the central API with a UUID `id`, a nonblank `message` up to 256 characters and an `Idempotency-Key` header. Use a random UUID for each new key. Use an authorized bearer token or an [owner app session and CSRF proof](identity.md). These endpoints persist test records. Keep private content out of them.

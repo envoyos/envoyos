@@ -4,8 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Transaction } from "@envoyos/database/Database"
 import { BindingId, ObjectId, Uuid } from "@envoyos/sdk/Identifiers"
+import { eq } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Schema } from "effect"
+
+import { reports, type Run } from "./Schema.ts"
 
 /**
  * A submission or transition rejected before an unsafe action could run.
@@ -75,10 +80,40 @@ export const echoInput = Schema.Struct({
   wait: Schema.optionalKey(Schema.Boolean)
 })
 
+/**
+ * Compensation a job runs in the same transaction when its run ends in any terminal status but `completed`. It
+ * returns the history details of what it undid, one entry each, in order.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type OnTerminal = (
+  tx: Transaction,
+  run: Run,
+  now: number
+) => Effect.Effect<ReadonlyArray<string>, EffectDrizzleQueryError>
+
+// A report that reached approval uploaded a draft. Any other ending than publication withdraws it.
+const withdrawDraft: OnTerminal = Effect.fnUntraced(function*(tx, run, now) {
+  if (!run.checkpoint) return []
+
+  yield* tx.update(reports).set({ compensated: now }).where(eq(reports.run, run.id))
+  return ["draft withdrawn"]
+})
+
 const base = { version: 1, attempts: 3, timeout: 3600000, priority: 2 }
 const definitions = [
   { ...base, name: "search.repair", scope: "system", group: "search", concurrency: 1, priority: 0, input: repairInput },
-  { ...base, name: "report.generate", scope: "app", group: "reports", concurrency: 2, input: reportInput },
+  {
+    ...base,
+    name: "report.generate",
+    scope: "app",
+    group: "reports",
+    concurrency: 2,
+    input: reportInput,
+    onTerminal: withdrawDraft
+  },
   {
     ...base,
     name: "image.checksum",

@@ -9,8 +9,8 @@ import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { conflict, JobError } from "./Jobs.ts"
-import { attempts, history, reports, type Run, runs, terminal } from "./Schema.ts"
+import { conflict, definition, JobError } from "./Jobs.ts"
+import { attempts, history, type Run, runs, terminal } from "./Schema.ts"
 
 /**
  * Locks a run for a state change or reports that its ID is missing.
@@ -47,7 +47,9 @@ type RunChange = Partial<
 >
 
 /**
- * Updates a locked run and appends the corresponding history entry under a sequence guard.
+ * Updates a locked run and appends the corresponding history entry under a sequence guard. A run that ends in a
+ * terminal status other than `completed` runs its job's `onTerminal` compensation, and each step it reports becomes one
+ * more history entry.
  *
  * @stability unstable
  * @category operations
@@ -63,22 +65,20 @@ export const transition = Effect.fnUntraced(
   ) {
     const now = yield* Clock.currentTimeMillis
     const status = patch.status ?? run.status
-    const withdrawn = run.job === "report.generate" && terminal.includes(status) && status !== "completed" &&
-      !!run.checkpoint
+    const job = terminal.includes(status) && status !== "completed" ? definition(run.job, run.version) : undefined
+    // The caller holds the row lock, so the compensation runs before the update that the guard below fences.
+    const undone = job && "onTerminal" in job ? yield* job.onTerminal(tx, run, now) : []
     const sequence = run.sequence + 1
-    const [row] = yield* tx.update(runs).set({ ...patch, sequence: withdrawn ? sequence + 1 : sequence, updated: now })
-      .where(
-        and(eq(runs.id, run.id), eq(runs.sequence, run.sequence))
-      ).returning()
+    const [row] = yield* tx.update(runs).set({ ...patch, sequence: sequence + undone.length, updated: now })
+      .where(and(eq(runs.id, run.id), eq(runs.sequence, run.sequence))).returning()
     if (!row) return yield* conflict
 
     const event = { run: row.id, at: now, actor, state: row.status, progress: row.progress }
-    const changes = [{ ...event, sequence, detail }]
-    if (withdrawn) {
-      yield* tx.update(reports).set({ compensated: now }).where(eq(reports.run, row.id))
-      changes.push({ ...event, sequence: row.sequence, detail: "draft withdrawn" })
-    }
-    yield* tx.insert(history).values(changes)
+
+    yield* tx.insert(history).values([
+      { ...event, sequence, detail },
+      ...undone.map((step, index) => ({ ...event, sequence: sequence + index + 1, detail: step }))
+    ])
     return row
   }
 )

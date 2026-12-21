@@ -11,14 +11,14 @@ import { shareStorage, storageGroup } from "@envoyos/api/Storage"
 import type { uploadAttempt } from "@envoyos/api/Transfers"
 import { Forbidden, QuotaExceeded, RateLimited, Unauthorized, UploadRejected } from "@envoyos/sdk/Errors"
 import type { ObjectId } from "@envoyos/sdk/Identifiers"
-import { sha256 } from "@noble/hashes/sha2.js"
-import { bytesToHex } from "@noble/hashes/utils.js"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
+
+import { digest } from "./UploadDigest.ts"
 
 /**
  * Transfer failure with an optional response status and a safe reason. `code` is the server's error tag when the
@@ -173,20 +173,34 @@ const retry = (signedPart = false) => <A, R>(effect: Effect.Effect<A, UploadErro
     || (signedPart && status === 403)
 })
 
-const checksum = Effect.fnUntraced(function*(file: File) {
-  const hash = sha256.create()
-  const chunk = 1024 * 1024
-
-  for (let start = 0; start < file.size; start += chunk) {
-    const bytes = yield* Effect.tryPromise({
-      try: () => file.slice(start, start + chunk).arrayBuffer(),
+// Vite bundles the worker from this exact `new Worker(new URL(...))` form and resolves `.js` to the `.ts` source. The
+// compiled package finds `UploadDigest.worker.js` beside this file.
+const hashInWorker = (file: File) =>
+  Effect.acquireUseRelease(
+    Effect.try({
+      try: () => new Worker(new URL("./UploadDigest.worker.js", import.meta.url), { type: "module" }),
       catch: () => new UploadError({ reason: "file" })
-    })
-    hash.update(new Uint8Array(bytes))
-  }
+    }),
+    (worker) =>
+      Effect.callback<string, UploadError>((resume) => {
+        const failed = () => resume(Effect.fail(new UploadError({ reason: "file" })))
 
-  return bytesToHex(hash.digest())
-})
+        worker.onmessage = ({ data }: MessageEvent<unknown>) =>
+          typeof data === "string" ? resume(Effect.succeed(data)) : failed()
+        worker.onerror = failed
+        worker.onmessageerror = failed
+        worker.postMessage(file)
+      }),
+    (worker) => Effect.sync(() => worker.terminate())
+  )
+
+// Hashing a large file on the page blocks it for seconds. When the browser or the page's policy refuses the worker,
+// or the worker fails, the page hashes inline.
+const checksum = (file: File) =>
+  hashInWorker(file).pipe(
+    Effect.catch(() => digest(file)),
+    Effect.mapError(() => new UploadError({ reason: "file" }))
+  )
 
 const checkpoint = <A>(options: UploadOptions, access: (key: string) => A) =>
   Effect.try({

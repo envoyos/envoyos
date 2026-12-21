@@ -45,14 +45,23 @@ it.effect("binds the release feed to the installed publisher, app, tag and signe
     )
   }))
 
-it("keeps automatic releases within the selected channel and maintenance hour", () => {
-  for (const mode of ["manual", "pinned", "stable", "patch", "beta"] as const) {
-    assert.isFalse(permits(mode, "1.2.0", "1.2.0"))
-    assert.isFalse(permits(mode, "1.2.0", "1.1.0"))
-    assert.strictEqual(permits(mode, "1.2.0", "1.2.1"), !["manual", "pinned"].includes(mode))
-    assert.strictEqual(permits(mode, "1.2.0", "1.3.0"), mode === "stable" || mode === "beta")
-    assert.strictEqual(permits(mode, "1.2.0", "1.3.0-beta.0"), mode === "beta")
-  }
+it.each(
+  [
+    { mode: "manual", patch: false, minor: false, beta: false },
+    { mode: "pinned", patch: false, minor: false, beta: false },
+    { mode: "stable", patch: true, minor: true, beta: false },
+    { mode: "patch", patch: true, minor: false, beta: false },
+    { mode: "beta", patch: true, minor: true, beta: true }
+  ] as const
+)("keeps automatic releases within the $mode channel", ({ mode, patch, minor, beta }) => {
+  assert.isFalse(permits(mode, "1.2.0", "1.2.0"))
+  assert.isFalse(permits(mode, "1.2.0", "1.1.0"))
+  assert.strictEqual(permits(mode, "1.2.0", "1.2.1"), patch)
+  assert.strictEqual(permits(mode, "1.2.0", "1.3.0"), minor)
+  assert.strictEqual(permits(mode, "1.2.0", "1.3.0-beta.0"), beta)
+})
+
+it("keeps automatic releases within the maintenance hour", () => {
   const zone = "America/New_York"
   assert.isFalse(inWindow({ zone, hour: 2 }, Date.parse("2026-03-08T07:00Z")))
   assert.isTrue(inWindow({ zone, hour: 3 }, Date.parse("2026-03-08T07:00Z")))

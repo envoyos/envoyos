@@ -23,8 +23,9 @@ const statuses = [
 ] as const
 
 describe("Errors", () => {
-  it("answers each error with its own HTTP status", () => {
-    for (const [error, status] of statuses) {
+  it.each(statuses.map(([error, status]) => ({ name: error.identifier, error, status })))(
+    "answers $name with its own HTTP status",
+    ({ error, status }) => {
       const schema: Schema.Top = error
       const endpoint = HttpApiEndpoint.get("read", "/", { error: schema })
       const declared: Array<number> = []
@@ -34,9 +35,9 @@ describe("Errors", () => {
         onEndpoint: ({ errors }) => declared.push(...errors.keys())
       })
 
-      assert.deepStrictEqual(declared, [status], error.identifier)
+      assert.deepStrictEqual(declared, [status])
     }
-  })
+  )
 
   it.effect("decodes Unavailable with and without a request ID", () =>
     Effect.gen(function*() {

@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { gateway } from "@envoyos/host/AppRoutes"
 import { Effect, FileSystem, Path, Redacted } from "effect"
 
-import { gateway } from "../host/AppRoutes.ts"
 import { databaseUrl, type LocalApp } from "./Applications.ts"
 
 /** @internal The stop command needs the same network names even after the app directories are gone. */

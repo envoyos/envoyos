@@ -7,10 +7,10 @@ import { ConfigProvider, Effect, FileSystem } from "effect"
 import { randomUUID } from "node:crypto"
 import process from "node:process"
 
-import type { OperatorHost } from "../host/AppOperator.ts"
-import { addressIssue, type DnsEdit, reconcileDns, reviewDns } from "../host/DomainDns.ts"
-import { listener } from "../host/DomainProxy.ts"
-import { runDomain } from "../host/Domains.ts"
+import type { OperatorHost } from "../src/AppOperator.ts"
+import { addressIssue, type DnsEdit, reconcileDns, reviewDns } from "../src/DomainDns.ts"
+import { listener } from "../src/DomainProxy.ts"
+import { runDomain } from "../src/Domains.ts"
 
 const before = {
   domain: "workspace.localhost",

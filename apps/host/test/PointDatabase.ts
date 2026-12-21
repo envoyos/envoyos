@@ -10,8 +10,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 
-import { checkUnused, databaseName, docker, dropDatabase, provision, updateConnections } from "../host/AppOperator.ts"
-import { previewSpace, replace, snapshot, storedPoints } from "../host/PointDatabase.ts"
+import { checkUnused, databaseName, docker, dropDatabase, provision, updateConnections } from "../src/AppOperator.ts"
+import { previewSpace, replace, snapshot, storedPoints } from "../src/PointDatabase.ts"
 import { postgresImage } from "./fixtures/Images.ts"
 
 const drill = Effect.gen(function*() {
@@ -113,7 +113,7 @@ case "$query" in *"$INTERRUPT"*) kill -KILL "$PPID";; esac
   const crash = Effect.fnUntraced(function*(mode: string, trigger: string) {
     const child = yield* spawner.spawn(ChildProcess.make("node", [
       "--conditions=workspace-source",
-      "scripts/test/PointDatabase.ts",
+      "apps/host/test/PointDatabase.ts",
       mode,
       pg,
       id,

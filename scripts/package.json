@@ -3,19 +3,13 @@
   "version": "0.1.0-beta.2",
   "private": true,
   "type": "module",
-  "exports": {
-    "./host": {
-      "workspace-source": "./host/Main.ts",
-      "types": "./dist/host/Main.d.ts",
-      "default": "./dist/host/Main.js"
-    }
-  },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@envoyos/applications": "workspace:*",
     "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/fixture-contract": "workspace:*",
+    "@envoyos/host": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@envoyos/integrations": "workspace:*",
     "@envoyos/protocol": "workspace:*",

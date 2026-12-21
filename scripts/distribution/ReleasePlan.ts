@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { compareVersions, Version } from "@envoyos/host/Manifest"
 import { Schema } from "effect"
-
-import { compareVersions, Version } from "./Manifest.ts"
 
 /**
  * Minimal GitHub release fields required to rebuild the published changelog.

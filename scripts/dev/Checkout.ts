@@ -5,9 +5,8 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { developmentPassword, secretHex } from "@envoyos/crypto/Random"
+import { docker } from "@envoyos/host/AppOperator"
 import { Config, ConfigProvider, Effect, FileSystem, Path, Schema } from "effect"
-
-import { docker } from "../host/AppOperator.ts"
 
 const appsConfig = ".env.dev.apps.local"
 

@@ -3,12 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { docker } from "@envoyos/host/AppOperator"
 import { Config, Console, Effect, Redacted, Schedule, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createServer, isIPv4 } from "node:net"
 import { networkInterfaces } from "node:os"
 
-import { docker } from "../host/AppOperator.ts"
 import type { Checkout } from "./Checkout.ts"
 
 type Environment = Record<string, string | Redacted.Redacted<string>>

@@ -7,10 +7,10 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Config, Console, Effect } from "effect"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
-import { Deployment } from "../host/AppCompose.ts"
-import { docker, type OperatorHost } from "../host/AppOperator.ts"
-import { route } from "../host/AppRoutes.ts"
-import { start } from "../host/AppStartup.ts"
+import { Deployment } from "../src/AppCompose.ts"
+import { docker, type OperatorHost } from "../src/AppOperator.ts"
+import { route } from "../src/AppRoutes.ts"
+import { start } from "../src/AppStartup.ts"
 
 Effect.gen(function*() {
   const image = yield* Config.NonEmptyString("STATIC_IMAGE")

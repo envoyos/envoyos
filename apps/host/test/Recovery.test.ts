@@ -7,11 +7,11 @@ import { TestClock } from "effect/testing"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
 import process from "node:process"
 
-import { signRelease } from "../host/AppRelease.ts"
-import type { State } from "../host/Installation.ts"
-import { verifyRecoveredApp } from "../host/RecoveredApp.ts"
-import { snapshot } from "../host/Recovery.ts"
-import type { Runtime } from "../host/Runtime.ts"
+import { signRelease } from "../src/AppRelease.ts"
+import type { State } from "../src/Installation.ts"
+import { verifyRecoveredApp } from "../src/RecoveredApp.ts"
+import { snapshot } from "../src/Recovery.ts"
+import type { Runtime } from "../src/Runtime.ts"
 
 const now = 1_800_000_000_000
 

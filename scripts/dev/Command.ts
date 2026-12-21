@@ -5,12 +5,12 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { docker } from "@envoyos/host/AppOperator"
 import { Console, Effect, FileSystem, Stream } from "effect"
 import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { buildFixtures } from "../fixtures/Build.ts"
-import { docker } from "../host/AppOperator.ts"
 import { buildKit, buildSystem } from "../web/System.ts"
 import { buildImage, checkStartup, discover, prepare, register } from "./Applications.ts"
 import { configure, localDocker } from "./Checkout.ts"

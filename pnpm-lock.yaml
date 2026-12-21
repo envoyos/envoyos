@@ -266,12 +266,12 @@ importers:
       '@envoyos/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@envoyos/host':
+        specifier: workspace:*
+        version: link:../host
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
-      '@envoyos/scripts':
-        specifier: workspace:*
-        version: link:../../scripts
       '@envoyos/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -442,6 +442,43 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.2(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
+
+  apps/host:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../../core/applications
+      '@envoyos/crypto':
+        specifier: workspace:*
+        version: link:../../core/crypto
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../../core/database
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@envoyos/storage':
+        specifier: workspace:*
+        version: link:../../core/storage
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@envoyos/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+      '@envoyos/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
 
   apps/server:
     dependencies:
@@ -1624,6 +1661,9 @@ importers:
       '@envoyos/fixture-contract':
         specifier: workspace:*
         version: link:../fixtures/contract
+      '@envoyos/host':
+        specifier: workspace:*
+        version: link:../apps/host
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../core/identity

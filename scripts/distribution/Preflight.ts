@@ -5,9 +5,9 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { compareVersions, releaseHistory } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Path } from "effect"
 
-import { compareVersions, releaseHistory } from "./Manifest.ts"
 import { publisher } from "./Publisher.ts"
 
 Effect.gen(function*() {

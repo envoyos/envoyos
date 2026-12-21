@@ -26,6 +26,7 @@ export default defineConfig({
         project("server-" + lane, ["apps/server/test/" + lane + "/**/*.test.ts"])
       ),
       project("packages", ["{packages,core}/**/test/**/*.test.{ts,tsx}"]),
+      project("host", ["apps/host/test/**/*.test.ts"]),
       project("worker", ["apps/worker/test/**/*.test.ts"]),
       project("console", ["apps/console/test/**/*.test.ts"])
     ]

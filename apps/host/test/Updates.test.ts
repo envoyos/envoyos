@@ -2,9 +2,9 @@ import { assert, it } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect } from "effect"
 import { generateKeyPairSync } from "node:crypto"
-import { signRelease } from "../host/AppRelease.ts"
-import { authenticate, compatible, inWindow, permits } from "../host/Feed.ts"
-import { permissionChanges } from "../host/Updates.ts"
+import { signRelease } from "../src/AppRelease.ts"
+import { authenticate, compatible, inWindow, permits } from "../src/Feed.ts"
+import { permissionChanges } from "../src/Updates.ts"
 
 it.effect("binds the release feed to the installed publisher, app, tag and signed platform limits", () =>
   Effect.gen(function*() {

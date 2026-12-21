@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Version } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Schema } from "effect"
 import { createPublicKey } from "node:crypto"
-
-import { Version } from "./Manifest.ts"
 
 /** @internal */
 export const publisher = Effect.gen(function*() {

@@ -4,6 +4,7 @@ WORKDIR /workspace
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
 COPY scripts/package.json scripts/
+COPY apps/host/package.json apps/host/
 COPY packages packages
 COPY scripts/web scripts/web
 COPY apps/uikit apps/uikit

@@ -4,12 +4,12 @@
  * @since 0.0.1
  */
 import { Clock, Config, Effect, FileSystem, Schema } from "effect"
-import { Version } from "../distribution/Manifest.ts"
 import { admitPool, Deployment } from "./AppCompose.ts"
 import { readSigned } from "./AppRelease.ts"
 import { active } from "./AppState.ts"
 import { compatible } from "./Feed.ts"
 import { writeText } from "./Installation.ts"
+import { Version } from "./Manifest.ts"
 
 const hold = "platform-hold"
 const busy = "agent-busy"

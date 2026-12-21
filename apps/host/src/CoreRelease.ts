@@ -9,10 +9,10 @@ import { Clock, Console, Effect, FileSystem, Option, Schema } from "effect"
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { constants, open } from "node:fs/promises"
 
-import { compareVersions, type Release } from "../distribution/Manifest.ts"
 import { operatorHost } from "./AppOperator.ts"
 import { reconcile } from "./AppReconcile.ts"
 import { type Host, installation, type State, upgradeProblem, write } from "./Installation.ts"
+import { compareVersions, type Release } from "./Manifest.ts"
 import { runtime } from "./Runtime.ts"
 import { retire } from "./Volumes.ts"
 

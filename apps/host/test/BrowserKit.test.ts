@@ -4,7 +4,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { openKit, protectKit } from "../host/BrowserKit.ts"
+import { openKit, protectKit } from "../src/BrowserKit.ts"
 
 it.effect("opens Console kits offline and rejects altered bytes, wrong passphrases and reused confirmation proofs", () =>
   Effect.gen(function*() {

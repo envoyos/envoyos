@@ -5,8 +5,8 @@
  * @since 0.0.1
  */
 import { NodeHttpClient, NodeRuntime, NodeServices } from "@effect/platform-node"
+import { hostCommands, operator } from "@envoyos/host/Main"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { hostCommands, operator } from "@envoyos/scripts/host"
 import { worker } from "@envoyos/worker/Command"
 import { ConfigProvider, Effect } from "effect"
 import { Command } from "effect/cli"

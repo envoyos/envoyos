@@ -3,10 +3,11 @@ WORKDIR /workspace
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
 COPY scripts/package.json scripts/
+COPY apps/host/package.json apps/host/
 COPY packages packages
 COPY core core
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
-COPY scripts/host scripts/host
+COPY apps/host apps/host
 COPY scripts/distribution scripts/distribution
 RUN node scripts/distribution/BundleAgent.ts --archive
 

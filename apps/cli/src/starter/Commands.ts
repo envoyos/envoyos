@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { applicationCommands, staticFiles } from "@envoyos/scripts/host"
+import { applicationCommands, staticFiles } from "@envoyos/host/Main"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Manifest } from "@envoyos/sdk/Manifest"
 import { Console, Effect, FileSystem, Path, Schema } from "effect"

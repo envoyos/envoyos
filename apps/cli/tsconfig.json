@@ -19,7 +19,7 @@
       "path": "../../packages/sdk"
     },
     {
-      "path": "../../scripts"
+      "path": "../host"
     },
     {
       "path": "../worker"

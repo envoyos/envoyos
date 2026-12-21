@@ -17,7 +17,7 @@ await build({
     outDir: "scripts/dist",
     emptyOutDir: false,
     lib: {
-      entry: archive ? "scripts/host/ArchiveInventory.ts" : "scripts/host/Agent.ts",
+      entry: archive ? "apps/host/src/ArchiveInventory.ts" : "apps/host/src/Agent.ts",
       formats: ["es"],
       fileName: () => archive ? "archive.mjs" : "agent.mjs"
     },

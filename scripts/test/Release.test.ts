@@ -11,21 +11,26 @@ import { createHash, createHmac, generateKeyPairSync, randomBytes } from "node:c
 import { createServer } from "node:http"
 import process from "node:process"
 
+import { composeFile, Deployment } from "../../apps/host/src/AppCompose.ts"
+import { previousVersion, retainVersion } from "../../apps/host/src/AppImages.ts"
+import { readSigned, signRelease } from "../../apps/host/src/AppRelease.ts"
+import { environment, saved, tidePublisher } from "../../apps/host/src/AppSettings.ts"
+import {
+  composeEnvironment,
+  readEnvironment,
+  resolveEnvironment,
+  validateEnvironment
+} from "../../apps/host/src/Environment.ts"
+import { recoverProviders } from "../../apps/host/src/HostProviders.ts"
+import { upgradeProblem } from "../../apps/host/src/Installation.ts"
+import { compareVersions, decodeRelease, encodeRelease, type Release } from "../../apps/host/src/Manifest.ts"
+import { authorizeRecovery } from "../../apps/host/src/Replacement.ts"
+import { recoverySession } from "../../apps/host/src/ReplacementBrowser.ts"
+import { managedLabel } from "../../apps/host/src/RouteProof.ts"
+import { addresses } from "../../apps/host/src/Setup.ts"
 import { HostDirectories } from "../../apps/server/src/config/HostDirectories.ts"
 import { requestInstallationChange } from "../../apps/server/src/modules/workspace/Installation.ts"
-import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
-import { composeFile, Deployment } from "../host/AppCompose.ts"
-import { previousVersion, retainVersion } from "../host/AppImages.ts"
-import { readSigned, signRelease } from "../host/AppRelease.ts"
-import { environment, saved, tidePublisher } from "../host/AppSettings.ts"
-import { composeEnvironment, readEnvironment, resolveEnvironment, validateEnvironment } from "../host/Environment.ts"
-import { recoverProviders } from "../host/HostProviders.ts"
-import { upgradeProblem } from "../host/Installation.ts"
-import { authorizeRecovery } from "../host/Replacement.ts"
-import { recoverySession } from "../host/ReplacementBrowser.ts"
-import { managedLabel } from "../host/RouteProof.ts"
-import { addresses } from "../host/Setup.ts"
 import { Cli } from "./fixtures/Cli.ts"
 
 layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release", (it) => {

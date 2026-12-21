@@ -10,7 +10,7 @@ export CLI="$root/apps/cli/src/Main.ts"
 cli() { node --conditions=workspace-source "$CLI" "$@"; }
 tar -czf "$work/installer.tgz" infrastructure/portable
 node --conditions=workspace-source --input-type=module - "$work" <<'JS' &
-import { encodeRelease } from "./scripts/distribution/Manifest.ts"
+import { encodeRelease } from "./apps/host/src/Manifest.ts"
 import { generateKeyPairSync, createHash } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"

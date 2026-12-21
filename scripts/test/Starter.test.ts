@@ -3,9 +3,9 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, FileSystem, Layer, Path, Redacted } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
+import { staticFiles } from "../../apps/host/src/StaticBundle.ts"
 import { localApplication } from "../dev/Applications.ts"
 import { overlay } from "../dev/Live.ts"
-import { staticFiles } from "../host/StaticBundle.ts"
 import { Cli } from "./fixtures/Cli.ts"
 
 const fixture = Effect.gen(function*() {

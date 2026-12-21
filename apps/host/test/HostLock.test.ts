@@ -5,7 +5,7 @@ import { Effect, FileSystem } from "effect"
 import { randomUUID } from "node:crypto"
 import process from "node:process"
 
-import { exclusive, processStart } from "../host/HostLock.ts"
+import { exclusive, processStart } from "../src/HostLock.ts"
 
 // A marker naming this test process stands in for a lock whose PID is alive.
 const lockedBy = Effect.fnUntraced(function*(start: string) {

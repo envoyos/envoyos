@@ -12,7 +12,7 @@ import { migration as outboxMigration } from "@envoyos/runtime/Outbox"
 import { Config, Console, Effect, FileSystem, Schema } from "effect"
 import assert from "node:assert/strict"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
-import { attach, Deployment, detach, migrate, render } from "../host/AppCompose.ts"
+import { attach, Deployment, detach, migrate, render } from "../src/AppCompose.ts"
 import {
   databaseName,
   docker,
@@ -20,15 +20,15 @@ import {
   type OperatorHost,
   provision,
   updateConnections
-} from "../host/AppOperator.ts"
-import { beforeUpdate, points, purgePoints, rollbackUpdate, runPoint } from "../host/AppPoints.ts"
-import { readSigned, signRelease } from "../host/AppRelease.ts"
-import { environment } from "../host/AppSettings.ts"
-import { recover } from "../host/AppState.ts"
-import { write, writeText } from "../host/Installation.ts"
-import { replace, storedPoints } from "../host/PointDatabase.ts"
-import { readRestore } from "../host/RestoreState.ts"
-import { releaseWork, settleWork } from "../host/RestoreWork.ts"
+} from "../src/AppOperator.ts"
+import { beforeUpdate, points, purgePoints, rollbackUpdate, runPoint } from "../src/AppPoints.ts"
+import { readSigned, signRelease } from "../src/AppRelease.ts"
+import { environment } from "../src/AppSettings.ts"
+import { recover } from "../src/AppState.ts"
+import { write, writeText } from "../src/Installation.ts"
+import { replace, storedPoints } from "../src/PointDatabase.ts"
+import { readRestore } from "../src/RestoreState.ts"
+import { releaseWork, settleWork } from "../src/RestoreWork.ts"
 import { postgresImage } from "./fixtures/Images.ts"
 
 Effect.gen(function*() {

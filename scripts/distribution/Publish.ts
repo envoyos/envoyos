@@ -5,10 +5,9 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { encodeRelease, type Release } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Path, Redacted, Schema } from "effect"
 import { createPublicKey } from "node:crypto"
-
-import { encodeRelease, type Release } from "./Manifest.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem

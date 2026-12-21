@@ -9,7 +9,6 @@ import { Address, hostsFor } from "@envoyos/protocol/Domains"
 import { Effect, FileSystem, Path, Redacted, Schema } from "effect"
 import { createPublicKey, randomBytes, randomUUID } from "node:crypto"
 
-import { compareVersions, decodeRelease, type Release } from "../distribution/Manifest.ts"
 import {
   initialEnvironment,
   readEnvironment,
@@ -18,6 +17,7 @@ import {
   settings,
   validateEnvironment
 } from "./Environment.ts"
+import { compareVersions, decodeRelease, type Release } from "./Manifest.ts"
 
 const installationState = Schema.Struct({
   project: settings.fields.project,

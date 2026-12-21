@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 
-import { removable, type Retired } from "../host/Volumes.ts"
+import { removable, type Retired } from "../src/Volumes.ts"
 
 const current = "os-0123456789abcdef-1111111111111111"
 const previous = "os-0123456789abcdef-2222222222222222"

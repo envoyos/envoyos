@@ -4,12 +4,11 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Version } from "@envoyos/host/Manifest"
 import { Effect, FileSystem, Schema } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { relative } from "node:path"
 import { argv, cwd } from "node:process"
-
-import { Version } from "./Manifest.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem

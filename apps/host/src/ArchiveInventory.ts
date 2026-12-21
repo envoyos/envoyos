@@ -383,14 +383,15 @@ const program = Effect.gen(function*() {
 
 program.pipe(
   Effect.scoped,
-  Effect.catch((error) => Effect.sync(() => {
-    process.exitCode = 1
-    console.error(
+  Effect.catch((error) =>
+    Console.error(
       typeof error === "string"
         ? error
         : error._tag + " during recovery inventory. Check keys, database, free space and object access."
-    )
-  })),
+    ).pipe(Effect.andThen(Effect.sync(() => {
+      process.exitCode = 1
+    })))
+  ),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
   NodeRuntime.runMain
 )

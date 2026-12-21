@@ -1,0 +1,45 @@
+{
+  "name": "@envoyos/host",
+  "version": "0.1.0-beta.2",
+  "private": true,
+  "description": "Server-only host agent and operator commands for a portable EnvoyOS installation",
+  "type": "module",
+  "exports": {
+    "./Main": {
+      "workspace-source": "./src/Main.ts",
+      "types": "./dist/Main.d.ts",
+      "default": "./dist/Main.js"
+    },
+    "./AppOperator": {
+      "workspace-source": "./src/AppOperator.ts",
+      "types": "./dist/AppOperator.d.ts",
+      "default": "./dist/AppOperator.js"
+    },
+    "./AppRoutes": {
+      "workspace-source": "./src/AppRoutes.ts",
+      "types": "./dist/AppRoutes.d.ts",
+      "default": "./dist/AppRoutes.js"
+    },
+    "./Manifest": {
+      "workspace-source": "./src/Manifest.ts",
+      "types": "./dist/Manifest.d.ts",
+      "default": "./dist/Manifest.js"
+    },
+    "./internal/*": null
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@envoyos/applications": "workspace:*",
+    "@envoyos/crypto": "workspace:*",
+    "@envoyos/database": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
+    "@envoyos/storage": "workspace:*",
+    "@types/node": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@envoyos/runtime": "workspace:*",
+    "@envoyos/testing": "workspace:*"
+  }
+}

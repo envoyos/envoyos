@@ -272,8 +272,8 @@
         "apps/uikit/src/pages/components/*.tsx", // phase 14
         "apps/uikit/src/docs/sidebar-demo.tsx", // phase 14
         "packages/ui/src/form.tsx", // phase 14
-        "scripts/host/AppCompose.ts", // phase 10
-        "scripts/host/RouteProof.ts", // phase 16
+        "apps/host/src/AppCompose.ts", // phase 10
+        "apps/host/src/RouteProof.ts", // phase 16
         "apps/cli/src/Remote.ts" // phase 16
       ],
       "rules": {

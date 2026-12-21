@@ -2,9 +2,9 @@ import { assert, it } from "@effect/vitest"
 import { AppSample, diagnosis, presets, ResourceRequest } from "@envoyos/protocol/DiagnosticsHost"
 import { Schema } from "effect"
 
-import { composeFile, Deployment, poolProblem } from "../host/AppCompose.ts"
-import { redactLogs } from "../host/AppLogs.ts"
-import { connectionPressure, deploymentSpace, shortage, updateIncidents } from "../host/DiagnosticsHost.ts"
+import { composeFile, Deployment, poolProblem } from "../src/AppCompose.ts"
+import { redactLogs } from "../src/AppLogs.ts"
+import { connectionPressure, deploymentSpace, shortage, updateIncidents } from "../src/DiagnosticsHost.ts"
 
 const capacity = { cores: 2, memoryMiB: 2048, availableMiB: 768, freeDiskMiB: 1024, diskMiB: 4096, load: 0 }
 const id = Deployment.fields.id.make("dbbe8ce8-9461-42cd-8001-829de5f6c01e")

@@ -5,11 +5,10 @@
  */
 import { Release } from "@envoyos/applications/Release"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
+import { databaseName, docker, provision } from "@envoyos/host/AppOperator"
 import { Effect, FileSystem, Redacted, Schema } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHmac } from "node:crypto"
-
-import { databaseName, docker, provision } from "../host/AppOperator.ts"
 
 const readDeclaration = `
 import { readFileSync, existsSync } from "node:fs"

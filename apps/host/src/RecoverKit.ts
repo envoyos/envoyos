@@ -6,9 +6,9 @@
 import { secretHex } from "@envoyos/crypto/Random"
 import { Console, Effect, FileSystem, Path, Redacted, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { decodeRelease } from "../distribution/Manifest.ts"
 import { docker } from "./AppOperator.ts"
 import { download, installation, write, writeText } from "./Installation.ts"
+import { decodeRelease } from "./Manifest.ts"
 import { enrollRecovery, freshVolume, recoverArchive } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
 

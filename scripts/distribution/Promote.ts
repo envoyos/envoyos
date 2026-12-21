@@ -5,10 +5,10 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { decodeRelease } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Path, Schema } from "effect"
 import { verify } from "node:crypto"
 
-import { decodeRelease } from "./Manifest.ts"
 import { History, planRelease } from "./ReleasePlan.ts"
 
 Effect.gen(function*() {

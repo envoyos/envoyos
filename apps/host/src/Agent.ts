@@ -11,7 +11,18 @@ import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { pendingDomain } from "@envoyos/protocol/Domains"
 import { UpdateRequest } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Clock, Config, ConfigProvider, Effect, FileSystem, type Path, Schedule, Schema, Semaphore } from "effect"
+import {
+  Clock,
+  Config,
+  ConfigProvider,
+  Console,
+  Effect,
+  FileSystem,
+  type Path,
+  Schedule,
+  Schema,
+  Semaphore
+} from "effect"
 
 import { docker, operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
@@ -119,7 +130,7 @@ const initial = Effect.gen(function*() {
     }
     const info = yield* fs.lstat(inbox)
     const decoded = yield* Effect.gen(function*() {
-      if (info.type !== "File" || info.size > 500000n) return yield* Effect.fail("Invalid file.")
+      if (info.type !== "File" || Number(info.size) > 500_000) return yield* Effect.fail("Invalid file.")
       const encrypted = yield* fs.readFileString(inbox)
       const text = yield* Effect.try(() => unseal(key, encrypted))
       return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Ticket))(text, { onExcessProperty: "error" })
@@ -274,10 +285,12 @@ const program = process.argv[2] === "test-recovery" ?
   invalidateKit :
   process.argv[2] === "setup" || process.argv[2] === "bootstrap" ?
   verifySetup(process.argv[2] === "bootstrap", process.argv[3] === "--reopen").pipe(
-    Effect.catch((error) => Effect.sync(() => {
-      process.exitCode = 1
-      console.error(typeof error === "string" ? error : "Check project configuration and the running edge and server.")
-    }))
+    Effect.catch((error) =>
+      Console.error(typeof error === "string" ? error : "Check project configuration and the running edge and server.")
+        .pipe(Effect.andThen(Effect.sync(() => {
+          process.exitCode = 1
+        })))
+    )
   ) :
   process.argv[2] === "check-platform"
   ? checkPlatform(process.argv[3], process.argv[4] === "freeze")

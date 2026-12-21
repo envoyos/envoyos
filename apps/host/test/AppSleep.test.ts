@@ -7,10 +7,10 @@ import { TestClock } from "effect/testing"
 import { generateKeyPairSync } from "node:crypto"
 import process from "node:process"
 
-import type { Deployment } from "../host/AppCompose.ts"
-import { operatorHost } from "../host/AppOperator.ts"
-import { readSigned, signRelease } from "../host/AppRelease.ts"
-import { settle, wakeSleeping } from "../host/AppSleep.ts"
+import type { Deployment } from "../src/AppCompose.ts"
+import { operatorHost } from "../src/AppOperator.ts"
+import { readSigned, signRelease } from "../src/AppRelease.ts"
+import { settle, wakeSleeping } from "../src/AppSleep.ts"
 
 const project = "os-0123456789abcdef"
 const id = InstallationId.make("0c63f4d7-f189-4cb1-a25c-11d1e7cee90e")

@@ -7,7 +7,7 @@ import { type Release, SignedRelease, verify } from "@envoyos/applications/Relea
 import type { UpdatePolicy } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect, Schema } from "effect"
-import { compareVersions, Version } from "../distribution/Manifest.ts"
+import { compareVersions, Version } from "./Manifest.ts"
 
 type Mode = typeof UpdatePolicy.Type["mode"]
 

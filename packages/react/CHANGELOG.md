@@ -1,10 +1,5 @@
 # @envoyos/react
 
-## Unreleased: live refreshes and the sync replica
-
-- `subscribe` no longer forces a refresh every 30 seconds. The server still sends one after registration, reconnects and delivery gaps.
-- The sync replica moves to IndexedDB `envoyos.sync` version 2, with one record per document and queued edit. The upgrade drops replicas stored by earlier betas, including unsent edits. `queue` now returns the queued mutation, `resolve` returns nothing, and the `synchronize` transport's `pull` receives `page` and must return `next`.
-
 ## 0.1.0-beta.2
 
 ### Patch Changes

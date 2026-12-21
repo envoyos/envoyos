@@ -23,8 +23,8 @@ export interface LocalWidget {
 }
 
 const inspect = Effect.fnUntraced(function*(file: File) {
-  const { unpackWidgetAsync, widgetBytes } = yield* Effect.tryPromise({
-    try: () => import("@envoyos/protocol/WidgetArchive"),
+  const [{ unpackWidgetAsync }, { widgetBytes }] = yield* Effect.tryPromise({
+    try: () => Promise.all([import("@envoyos/protocol/AsyncArchive"), import("@envoyos/protocol/WidgetArchive")]),
     catch: () => "Couldn’t open the widget reader. Reload and try again."
   })
 

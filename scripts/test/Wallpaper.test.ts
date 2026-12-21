@@ -1,7 +1,8 @@
 import { assert, it } from "@effect/vitest"
+import { unpackAsync, unpackWidgetAsync } from "@envoyos/protocol/AsyncArchive"
 import type { PackageError } from "@envoyos/protocol/Wallpaper"
-import { encodePackage, pack, unpack, unpackAsync } from "@envoyos/protocol/WallpaperArchive"
-import { unpackWidget, unpackWidgetAsync, widgetBytes } from "@envoyos/protocol/WidgetArchive"
+import { encodePackage, pack, unpack } from "@envoyos/protocol/WallpaperArchive"
+import { unpackWidget, widgetBytes } from "@envoyos/protocol/WidgetArchive"
 import { Effect, Result } from "effect"
 
 const encode = (text: string) => new TextEncoder().encode(text)

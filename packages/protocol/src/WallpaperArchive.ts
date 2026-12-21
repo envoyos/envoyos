@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Cause, Effect, Result, Schema } from "effect"
+import { Result, Schema } from "effect"
 import { strFromU8, strToU8, type UnzipFileInfo, unzipSync, zipSync } from "fflate"
 
 import { type Manifest, PackageError, validateManifest } from "./Wallpaper.ts"
@@ -61,7 +61,8 @@ export function checkPath(path: string): Result.Result<void, PackageError> {
 
 const decodeMetadata = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
 
-function checked(files: Record<string, Uint8Array>, name: string) {
+/** @internal */
+export function checkWallpaper(files: Record<string, Uint8Array>, name: string) {
   return Result.gen(function*() {
     const metadata = files["wallpaper.json"]
     if (metadata && metadata.length > 65536) return yield* reject("ManifestSize")
@@ -111,7 +112,7 @@ export function pack(files: Record<string, Uint8Array>, name: string): Result.Re
       if (bytes > maxBytes) return yield* reject("ExtractedSize")
     }
 
-    const { manifest } = yield* checked(files, name)
+    const { manifest } = yield* checkWallpaper(files, name)
     // A release built on another machine must have the same digest, including the local ZIP timestamp.
     const zip = zipSync(
       { ...files, "wallpaper.json": strToU8(JSON.stringify(manifest, null, 2)) },
@@ -131,19 +132,7 @@ export function pack(files: Record<string, Uint8Array>, name: string): Result.Re
  * @since 0.0.1
  */
 export function unpack(bytes: Uint8Array, name: string) {
-  return readArchive(bytes, maxBytes, maxEntries).pipe(Result.flatMap((files) => checked(files, name)))
-}
-
-/**
- * Read one ZIP like `unpack` without blocking the page. Fails with the same `PackageError`.
- * @stability unstable
- * @category decoding
- * @since 0.0.1
- */
-export function unpackAsync(bytes: Uint8Array, name: string) {
-  return readArchiveAsync(bytes, maxBytes, maxEntries).pipe(
-    Effect.flatMap((files) => Effect.fromResult(checked(files, name)))
-  )
+  return readArchive(bytes, maxBytes, maxEntries).pipe(Result.flatMap((files) => checkWallpaper(files, name)))
 }
 
 /** @internal */
@@ -211,64 +200,6 @@ export function readArchive(
 
   return Result.succeed(files)
 }
-
-const archiveWorker = () =>
-  // Vite bundles the worker from this exact `new Worker(new URL(...))` form and resolves `.js` to the `.ts` source.
-  // The compiled package finds `WallpaperArchive.worker.js` beside this file.
-  Effect.try({
-    try: () => new Worker(new URL("./WallpaperArchive.worker.js", import.meta.url), { type: "module" }),
-    catch: (cause) => new Cause.UnknownError(cause, "The archive worker could not start.")
-  })
-
-/**
- * `readArchive` in a module worker, with the same limits and failures. A module worker keeps unzipping off the page
- * and needs only `worker-src 'self'`; fflate's own async API starts `blob:` workers, which Home's policy refuses.
- * Without `Worker` (Node), or when the worker cannot start or crashes, it reads inline.
- * @internal
- */
-export function readArchiveAsync(
-  bytes: Uint8Array,
-  limit: number,
-  entriesLimit: number
-): Effect.Effect<Record<string, Uint8Array>, PackageError> {
-  const inWorker = Effect.acquireUseRelease(
-    archiveWorker(),
-    (worker) =>
-      Effect.callback<Result.Result<Record<string, Uint8Array>, PackageError>, Cause.UnknownError>((resume) => {
-        const failed = (event: Event) =>
-          resume(Effect.fail(new Cause.UnknownError(event, "The archive worker stopped.")))
-
-        worker.onmessage = ({ data }: MessageEvent<ArchiveAnswer>) => {
-          if ("files" in data) {
-            return resume(Effect.succeed(Result.succeed(Object.assign(Object.create(null), data.files))))
-          }
-
-          resume(Effect.succeed(Result.fail(new PackageError(data))))
-        }
-        worker.onerror = failed
-        worker.onmessageerror = failed
-        worker.postMessage({ bytes, limit, entriesLimit } satisfies ArchiveRequest)
-      }),
-    (worker) => Effect.sync(() => worker.terminate())
-  )
-
-  return inWorker.pipe(
-    Effect.catch(() => Effect.sync(() => readArchive(bytes, limit, entriesLimit))),
-    Effect.flatMap(Effect.fromResult)
-  )
-}
-
-/** @internal */
-export interface ArchiveRequest {
-  readonly bytes: Uint8Array
-  readonly limit: number
-  readonly entriesLimit: number
-}
-
-/** @internal */
-export type ArchiveAnswer =
-  | { readonly files: Record<string, Uint8Array> }
-  | { readonly reason: PackageError["reason"]; readonly detail?: string }
 
 /**
  * Encode a validated package with canonical metadata. Fails with `PackageError` like `pack`.

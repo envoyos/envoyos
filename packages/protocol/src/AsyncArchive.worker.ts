@@ -6,7 +6,8 @@
  */
 import { Result } from "effect"
 
-import { type ArchiveAnswer, type ArchiveRequest, readArchive } from "./WallpaperArchive.ts"
+import type { ArchiveAnswer, ArchiveRequest } from "./AsyncArchive.ts"
+import { readArchive } from "./WallpaperArchive.ts"
 
 addEventListener("message", ({ data }: MessageEvent<ArchiveRequest>) => {
   const read = readArchive(data.bytes, data.limit, data.entriesLimit)

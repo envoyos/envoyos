@@ -3,8 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { unpackAsync } from "@envoyos/protocol/AsyncArchive"
 import { entryFormats, type Manifest } from "@envoyos/protocol/Wallpaper"
-import { encodePackage, maxBytes, unpackAsync } from "@envoyos/protocol/WallpaperArchive"
+import { encodePackage, maxBytes } from "@envoyos/protocol/WallpaperArchive"
 import { decodeScene } from "@envoyos/protocol/WallpaperScene"
 import { Effect, Result } from "effect"
 

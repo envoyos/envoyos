@@ -1,5 +1,5 @@
 import "./styles.css"
-import { initializeTheme } from "@envoyos/ui/theme"
+import { initializeTheme } from "@envoyos/ui/theme-preference"
 import { RouterProvider } from "@tanstack/react-router"
 import { createRoot } from "react-dom/client"
 import { router } from "./router.tsx"

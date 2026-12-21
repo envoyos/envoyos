@@ -143,6 +143,7 @@
 @source "../../../packages/ui/src/status.tsx";
 @source "../../../packages/ui/src/switch.tsx";
 @source "../../../packages/ui/src/textarea.tsx";
+@source "../../../packages/ui/src/theme-preference.ts";
 @source "../../../packages/ui/src/theme.tsx";
 @source "../../../packages/ui/src/time-picker.tsx";
 @source "../../../packages/ui/src/tooltip.tsx";

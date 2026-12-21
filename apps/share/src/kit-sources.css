@@ -32,5 +32,6 @@
 @source "../../../packages/ui/src/sheet.tsx";
 @source "../../../packages/ui/src/spinner.tsx";
 @source "../../../packages/ui/src/textarea.tsx";
+@source "../../../packages/ui/src/theme-preference.ts";
 @source "../../../packages/ui/src/theme.tsx";
 @source "../../../packages/ui/src/tooltip.tsx";

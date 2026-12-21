@@ -443,6 +443,11 @@
       "types": "./dist/theme.d.ts",
       "default": "./dist/theme.js"
     },
+    "./theme-preference": {
+      "workspace-source": "./src/theme-preference.ts",
+      "types": "./dist/theme-preference.d.ts",
+      "default": "./dist/theme-preference.js"
+    },
     "./time-picker": {
       "workspace-source": "./src/time-picker.tsx",
       "types": "./dist/time-picker.d.ts",

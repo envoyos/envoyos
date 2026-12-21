@@ -816,8 +816,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         assert.strictEqual((yield* Indexing.active(actor, "alpha")).model, index.model)
 
-        // Retention ranks configurations by activation time, so each activation happens a minute after the last.
-        yield* TestClock.adjust("1 minute")
+        // Retention ranks configurations by activation time, so each activation happens after the last.
+        yield* TestClock.adjust("1 millis")
         yield* Indexing.build(actor, "alpha", [source], replacement)
 
         assert.notStrictEqual((yield* Indexing.active(actor, "alpha")).model, index.model)
@@ -844,7 +844,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         const second = (yield* Indexing.active(actor, "alpha")).model
         yield* Models.configure(actor, { ...profile, name: "third", aliases: [] })
         const third = { ...candidate, profile: "third" }
-        yield* TestClock.adjust("1 minute")
+        yield* TestClock.adjust("1 millis")
         yield* Indexing.build(actor, "alpha", [source], third)
         const latest = yield* Indexing.build(actor, "alpha", [source], third)
 
@@ -853,7 +853,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.isFalse((yield* Indexing.build(actor, "alpha", [source], candidate)).complete)
         assert.strictEqual(yield* pruneKnowledgeModels(Number.MAX_SAFE_INTEGER, 10), 0)
 
-        yield* TestClock.adjust("1 minute")
+        yield* TestClock.adjust("1 millis")
         assert.isTrue((yield* Indexing.build(actor, "alpha", [source], candidate)).complete)
         assert.strictEqual(yield* pruneKnowledgeModels(Number.MAX_SAFE_INTEGER, 10), 1)
 

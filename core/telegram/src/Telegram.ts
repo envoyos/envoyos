@@ -21,7 +21,11 @@ const adapterOf = (token: Redacted.Redacted<string>) =>
  * @category operations
  * @since 0.0.1
  */
-export const TelegramChatLive: Layer.Layer<Chat.Chat | ChatAdapter.Registry, never, HttpClient.HttpClient> = Layer
+export const TelegramChatLive: Layer.Layer<
+  Chat.Chat | ChatAdapter.Registry,
+  never,
+  HttpClient.HttpClient | TelegramConfig
+> = Layer
   .unwrap(Effect.gen(function*() {
     const config = yield* TelegramConfig
     if (config.token === undefined) return Layer.empty
@@ -29,9 +33,7 @@ export const TelegramChatLive: Layer.Layer<Chat.Chat | ChatAdapter.Registry, nev
       Layer.catch(() => Layer.effectDiscard(Effect.logError("Telegram adapter unavailable")))
     )
   })).pipe(
-    Layer.provideMerge(Chat.layer),
-    Layer.provide(TelegramConfig.layer),
-    Layer.orDie
+    Layer.provideMerge(Chat.layer)
   )
 
 const environment = Config.Literals(["development", "production"], "ENVIRONMENT").pipe(
@@ -62,7 +64,7 @@ export const telegramWebhook = <D extends ChatInteraction.Definition>(
       .pipe(
         Layer.provide(adapterOf(config.token))
       )
-  })).pipe(Layer.provide(TelegramConfig.layer))
+  }))
 
 /** @internal */
 export const telegramPolling = <D extends ChatInteraction.Definition>(commands: ChatInteraction.Group<D>) =>
@@ -82,4 +84,4 @@ export const telegramPolling = <D extends ChatInteraction.Definition>(commands: 
       }).pipe(Effect.catch(() => Effect.logError("Telegram polling unavailable"))),
       { shardGroup: "scheduler" }
     ).pipe(Layer.provide(adapterOf(config.token)))
-  })).pipe(Layer.provide(TelegramConfig.layer))
+  }))

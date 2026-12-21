@@ -6,7 +6,8 @@
  */
 import * as TelegramBotApi from "@effect/chat-telegram/TelegramBotApi"
 import { Config, Effect, Schema, Stream } from "effect"
-import { FetchHttpClient } from "effect/http"
+
+import { TelegramError } from "./TelegramError.ts"
 
 const file = Schema.Struct({
   file_path: Schema.NonEmptyString,
@@ -23,11 +24,10 @@ export const readPhoto = Effect.fnUntraced(
     const chunks = yield* api.file(info.file_path, { maxBytes: 5_000_000 }).pipe(Stream.runCollect)
     const body = Buffer.concat(chunks)
     if (!body.length || (info.file_size !== undefined && body.length !== info.file_size)) {
-      return yield* Effect.fail("MissingPhoto" as const)
+      return yield* new TelegramError({ reason: "PhotoUnavailable" })
     }
     return body.toString("base64")
   },
-  Effect.provide(FetchHttpClient.layer),
   Effect.timeout("10 seconds"),
-  Effect.mapError(() => "PhotoUnavailable" as const)
+  Effect.mapError(() => new TelegramError({ reason: "PhotoUnavailable" }))
 )

@@ -5,7 +5,6 @@
  */
 import * as TelegramBotApi from "@effect/chat-telegram/TelegramBotApi"
 import { Config, Effect, Schema } from "effect"
-import { FetchHttpClient } from "effect/http"
 
 import { TelegramConfig } from "./TelegramConfig.ts"
 
@@ -37,7 +36,6 @@ export const verifyBot = Effect.fn("Telegram.verifyBot")(
     if (!Schema.is(chat)(current) || String(current.id) !== id || id !== target.telegramUserId) return "chat" as const
     return "ready" as const
   },
-  Effect.provide(FetchHttpClient.layer),
   Effect.timeout("8 seconds"),
   Effect.catch(() => Effect.succeed("unavailable" as const))
 )

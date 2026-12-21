@@ -9,7 +9,7 @@ import { Effect, Layer } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
-import { verifiedAssets } from "./Assets.ts"
+import { sidecars, verifiedAssets } from "./Assets.ts"
 import * as RuntimeConfig from "./RuntimeConfig.ts"
 export { assetDelivery, AssetError, verifiedAssets } from "./Assets.ts"
 export { type BuildAsset, type BuildChunk, type LandingGraph, landingGraph } from "./Landing.ts"
@@ -28,9 +28,20 @@ export const server = Layer.unwrap(Effect.gen(function*() {
 
 export { health } from "./Readiness.ts"
 
+// Codings an `Accept-Encoding` header allows. A coding with `q=0` is refused.
+const acceptedEncodings = (header: string | undefined) =>
+  new Set(
+    (header ?? "").split(",").flatMap((part) => {
+      const [name, ...parameters] = part.trim().toLowerCase().split(";")
+      const quality = parameters.map((parameter) => parameter.trim()).find((parameter) => parameter.startsWith("q="))
+      return name && Number(quality?.slice(2) ?? 1) > 0 ? [name] : []
+    })
+  )
+
 /**
  * Serve a built Vite entry and its flat assets directory alongside same-origin API routes. Building the layer fails with
- * `AssetError` when `dist/web` does not match its asset manifest.
+ * `AssetError` when `dist/web` does not match its asset manifest. A fingerprinted file is served from its brotli or gzip
+ * sidecar when `Accept-Encoding` allows one and the request has no `Range`.
  * @stability unstable
  * @category routes
  * @since 0.0.1
@@ -47,13 +58,19 @@ export const web = (
       (!path.includes(".") && options?.history?.some((root) => path === root || path.startsWith(root + "/")))
     const target = navigation ? "/index.html" : path
     const file = files.get(target)
-    if (!file || (!navigation && path !== icon && !/^\/assets\/[\w.-]+$/.test(path))) {
+    const direct = !navigation && path !== icon && !/^\/assets\/[\w.-]+$/.test(path)
+    if (!file || direct || sidecars.some(({ suffix }) => path.endsWith(suffix))) {
       return HttpServerResponse.empty({ status: 404, headers: { "cache-control": "no-store" } })
     }
 
-    const etag = "\"" + file.sha256 + "\""
+    // A sidecar never answers a range request, because a range counts bytes of the original file.
+    const accepted = acceptedEncodings(request.headers["accept-encoding"])
+    const available = file.immutable ? sidecars.filter(({ suffix }) => files.has(target + suffix)) : []
+    const sidecar = request.headers.range ? undefined : available.find(({ encoding }) => accepted.has(encoding))
+    const etag = "\"" + file.sha256 + (sidecar ? "-" + sidecar.encoding : "") + "\""
     const headers = {
       etag,
+      ...available.length ? { vary: "accept-encoding" } : {},
       "accept-ranges": "bytes",
       "x-asset-release": release,
       "x-content-type-options": "nosniff",
@@ -81,12 +98,13 @@ export const web = (
       return HttpServerResponse.empty({ status: 416, headers: { "content-range": "bytes */" + file.bytes } })
     }
 
-    return yield* HttpServerResponse.file("dist/web" + target, {
+    return yield* HttpServerResponse.file("dist/web" + target + (sidecar?.suffix ?? ""), {
       contentType: file.type,
       ...partial ? { status: 206, offset: start, bytesToRead: end - start } : {}
     }).pipe(
       Effect.map((response) => HttpServerResponse.setHeaders(response, {
         ...headers,
+        ...sidecar ? { "content-encoding": sidecar.encoding } : {},
         ...partial ? { "content-range": "bytes " + start + "-" + (end - 1) + "/" + file.bytes } : {}
       })),
       Effect.catch(() =>

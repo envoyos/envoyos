@@ -6,6 +6,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { Effect, FileSystem, Path, Schema, type Types } from "effect"
 import { createHash } from "node:crypto"
+import { brotliCompressSync, constants, gzipSync } from "node:zlib"
 
 import { recovery as recoveryProgram } from "./inline/Recovery.ts"
 import { type BuildAsset, type BuildChunk, type LandingGraph, landingGraph } from "./Landing.ts"
@@ -58,6 +59,11 @@ export class AssetError extends Schema.TaggedError<AssetError>()("AssetError", {
   cause: Schema.optional(Schema.Defect())
 }) {}
 
+const fingerprinted = /^assets\/[\w.-]+-[\w-]{8,64}\.[\w]+$/
+
+/** @internal Precompressed copies of a fingerprinted file, in order of preference, with their `Content-Encoding`. */
+export const sidecars = [{ suffix: ".br", encoding: "br" }, { suffix: ".gz", encoding: "gzip" }] as const
+
 const inventory = Effect.fnUntraced(function*(root: string, emitted: ReadonlySet<string>) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -66,19 +72,49 @@ const inventory = Effect.fnUntraced(function*(root: string, emitted: ReadonlySet
 
   for (const entry of entries) {
     const relative = entry.split(path.sep).join("/")
-    const extension = relative.split(".").at(-1)!
+    const sidecar = sidecars.find(({ suffix }) => relative.endsWith(suffix))
+    const original = sidecar ? relative.slice(0, -sidecar.suffix.length) : relative
+    const extension = original.split(".").at(-1)!
     const type = Object.hasOwn(types, extension) ? types[extension] : undefined
     if (!type || relative === "asset-manifest.json" || !/^[\w./-]+$/.test(relative)) continue
+
+    // A sidecar takes its original's type and immutability, and exists only beside an emitted fingerprinted file.
+    const immutable = emitted.has(original) && fingerprinted.test(original)
+    if (sidecar && !immutable) continue
 
     const file = path.join(root, entry)
     if ((yield* fs.stat(file)).type !== "File") continue
 
     const bytes = yield* fs.readFile(file)
-    const immutable = emitted.has(relative) && /^assets\/[\w.-]+-[\w-]{8,64}\.[\w]+$/.test(relative)
     files.push({ path: relative, type, immutable, bytes: bytes.length, sha256: digest(bytes) })
   }
 
   return files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+})
+
+// HTML and web manifests are rewritten when the edge renders them, so only fingerprinted text assets ship precompressed.
+const precompress = Effect.fnUntraced(function*(root: string, emitted: ReadonlySet<string>) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+
+  for (const file of emitted) {
+    if (!fingerprinted.test(file) || !/\.(js|css|svg|json)$/.test(file)) continue
+
+    const bytes = yield* fs.readFile(path.join(root, file))
+    if (bytes.length <= 1024) continue
+
+    const encoded = {
+      ".br": brotliCompressSync(bytes, {
+        params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length }
+      }),
+      ".gz": gzipSync(bytes, { level: 9 })
+    }
+    for (const { suffix } of sidecars) {
+      if (encoded[suffix].length <= bytes.length * 0.9) {
+        yield* fs.writeFile(path.join(root, file + suffix), encoded[suffix])
+      }
+    }
+  }
 })
 
 const deliver = Effect.fnUntraced(function*(root: string, bundle: object) {
@@ -90,6 +126,8 @@ const deliver = Effect.fnUntraced(function*(root: string, bundle: object) {
   yield* fs.writeFileString(path.join(root, guard), recovery)
 
   const emitted = new Set([...Object.keys(bundle), guard])
+  yield* precompress(root, emitted)
+
   const release = digest(JSON.stringify(yield* inventory(root, emitted))).slice(0, 24)
   const documents = new Set(["index.html", ...[...emitted].filter((file) => /^[\w-]+\.html$/.test(file))])
 
@@ -125,6 +163,8 @@ const preloadLinks = (graph: LandingGraph) =>
  * document to the source modules, relative to the Vite root, that its route needs at once. The plugin links every
  * chunk of that landing outside the entry's static closure with `modulepreload`, so the route loads in one request
  * wave. A document other than `index.html` is written as a copy of `index.html` with its own links.
+ * Each fingerprinted JavaScript, CSS, SVG or JSON file over 1 KiB gains `.br` (brotli quality 11) and `.gz` (gzip level 9)
+ * sidecars when they save at least 10%. The asset manifest records every sidecar, so `verifiedAssets` checks them too.
  * @category building
  * @stability unstable
  * @since 0.0.1

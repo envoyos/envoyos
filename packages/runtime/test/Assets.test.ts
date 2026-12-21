@@ -1,9 +1,12 @@
-import { NodeServices } from "@effect/platform-node"
+import { NodeHttpPlatform, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Effect, FileSystem } from "effect"
+import { Effect, FileSystem, Layer } from "effect"
+import { HttpRouter } from "effect/http"
+import { brotliDecompressSync } from "node:zlib"
 
 import { assetDelivery, verifiedAssets } from "../src/Assets.ts"
+import { web } from "../src/Server.ts"
 
 it.effect("only freezes emitted assets and refuses a mixed deployment", () =>
   Effect.gen(function*() {
@@ -76,4 +79,57 @@ it.effect("writes each landing document with preload links for its own route onl
     ])
     assert.isTrue(files.has("/auth.html"))
     assert.notInclude(yield* fs.readFileString(dir + "/index.html"), "modulepreload")
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("ships verified brotli sidecars for fingerprinted assets and serves them only without a range", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "assets-" })
+    const dir = root + "/dist/web"
+    const script = "export const message = \"hello\";\n".repeat(128)
+
+    yield* fs.makeDirectory(dir + "/assets", { recursive: true })
+    yield* fs.writeFileString(dir + "/index.html", "<head></head>")
+    yield* fs.writeFileString(dir + "/assets/main-12345678.js", script)
+    yield* fs.writeFileString(dir + "/assets/small-12345678.js", script.slice(0, 500))
+    yield* Effect.promise(() =>
+      assetDelivery().writeBundle({ dir }, { "assets/main-12345678.js": {}, "assets/small-12345678.js": {} })
+    )
+
+    assert.strictEqual(
+      brotliDecompressSync(yield* fs.readFile(dir + "/assets/main-12345678.js.br")).toString(),
+      script
+    )
+    assert.isFalse(yield* fs.exists(dir + "/assets/small-12345678.js.br"))
+
+    const cwd = process.cwd()
+    yield* Effect.acquireRelease(Effect.sync(() => process.chdir(root)), () => Effect.sync(() => process.chdir(cwd)))
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      web({ icon: "/assets/icon.svg" } as Parameters<typeof web>[0]).pipe(
+        Layer.provideMerge([NodeServices.layer, NodeHttpPlatform.layer])
+      ),
+      { disableLogger: true }
+    )
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
+    const encoded = yield* Effect.promise(() =>
+      handler(
+        new Request("http://local/assets/main-12345678.js", { headers: { "accept-encoding": "gzip, br" } })
+      )
+    )
+    const ranged = yield* Effect.promise(() =>
+      handler(
+        new Request("http://local/assets/main-12345678.js", {
+          headers: { "accept-encoding": "br", range: "bytes=0-9" }
+        })
+      )
+    )
+
+    assert.strictEqual(encoded.headers.get("content-encoding"), "br")
+    assert.strictEqual(encoded.headers.get("vary"), "accept-encoding")
+    assert.isNull(ranged.headers.get("content-encoding"))
+    assert.strictEqual(yield* Effect.promise(() => ranged.text()), script.slice(0, 10))
+
+    yield* fs.writeFileString(dir + "/assets/main-12345678.js.br", "tampered")
+    yield* verifiedAssets(dir).pipe(expectFailure({ _tag: "AssetError", reason: "Mismatch" }))
   }).pipe(Effect.provide(NodeServices.layer)))

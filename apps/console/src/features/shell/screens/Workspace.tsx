@@ -46,6 +46,17 @@ const Inspector = lazy(() =>
 )
 const Confirm = lazy(() => import("../../../components/Confirm.tsx").then(({ Confirm }) => ({ default: Confirm })))
 
+// Same-origin links the shell routes itself. Hash links, new tabs and downloads stay with the browser.
+function internalAnchor(target: EventTarget | null) {
+  const anchor = target instanceof Element ? target.closest("a") : null
+  if (
+    !anchor || anchor.getAttribute("href")?.startsWith("#") || anchor.target ||
+    anchor.hasAttribute("download") || anchor.origin !== location.origin
+  ) return null
+
+  return anchor
+}
+
 /**
  * Only live mounts subscribe to the operator stream.
  * @stability unstable
@@ -94,6 +105,7 @@ export function Workspace(
   const [change, setChange] = useState<Change | null>(null)
   const [message, setMessage] = useState("")
   const launcher = useRef<LauncherHandle>(null)
+  const intent = useRef<{ anchor: HTMLAnchorElement; timer: ReturnType<typeof setTimeout> }>(undefined)
   const navigation = useRef<HTMLButtonElement>(null)
   const prior = useRef<HTMLElement | null>(null)
 
@@ -110,6 +122,14 @@ export function Workspace(
     router.history.push(href(page))
     requestAnimationFrame(() => prior.current?.focus({ preventScroll: true }))
   }
+
+  // Navigation happens in the click handler, so `<Link>` intent preloading never runs. Hover and focus start it here.
+  // A click after a failed preload loads the route again and shows its own failure, so this only reports it.
+  function preload(anchor: HTMLAnchorElement) {
+    router.preloadRoute({ to: anchor.pathname, search: router.options.parseSearch(anchor.search) }).catch(reportError)
+  }
+
+  useEffect(() => () => clearTimeout(intent.current?.timer), [])
 
   function act(action: Change["action"], row: Entry) {
     setChange({ action, row, key: crypto.randomUUID(), value: "" })
@@ -215,12 +235,28 @@ export function Workspace(
               else if (id) close()
             }
           }}
+          onPointerOver={(event) => {
+            const anchor = internalAnchor(event.target)
+            if (!anchor || intent.current?.anchor === anchor) return
+
+            clearTimeout(intent.current?.timer)
+            intent.current = { anchor, timer: setTimeout(() => preload(anchor), 50) }
+          }}
+          onPointerOut={(event) => {
+            const anchor = intent.current?.anchor
+            if (!anchor || (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget))) return
+
+            clearTimeout(intent.current?.timer)
+            intent.current = undefined
+          }}
+          onFocus={(event) => {
+            const anchor = internalAnchor(event.target)
+            if (anchor) preload(anchor)
+          }}
           onClick={(event) => {
-            const anchor = event.target instanceof Element ? event.target.closest("a") : null
+            const anchor = internalAnchor(event.target)
             if (
-              !anchor || anchor.getAttribute("href")?.startsWith("#") || anchor.target ||
-              anchor.hasAttribute("download") || anchor.origin !== location.origin ||
-              event.defaultPrevented || event.metaKey || event.ctrlKey ||
+              !anchor || event.defaultPrevented || event.metaKey || event.ctrlKey ||
               event.shiftKey || event.altKey
             ) return
             event.preventDefault()

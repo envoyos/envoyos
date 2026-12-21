@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
 for (
@@ -79,4 +80,20 @@ test("Scalar renders the central contract", async ({ page }) => {
 
   await page.getByRole("link", { name: "alpha", exact: true }).click()
   await expect(page.locator("body")).toContainText("/alpha/example")
+})
+
+previewTest("Console loads a sidebar destination while the pointer rests on it", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/?preview")
+  const data = page.getByRole("navigation", { name: "Console", exact: true }).getByRole("link", {
+    name: "Data",
+    exact: true
+  })
+  await expect(data).toBeVisible()
+
+  // Vite serves the split route module in development and a hashed chunk in a build.
+  const chunk = page.waitForRequest((request) => /\/database(\.tsx\?tsr-split|-[\w-]+\.js$)/.test(request.url()))
+  await data.hover()
+  await chunk
+
+  await expect(data).not.toHaveAttribute("aria-current", "page")
 })

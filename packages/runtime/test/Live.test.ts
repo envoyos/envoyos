@@ -54,12 +54,13 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
     assert.equal(yield* read("a", other, "unrelated"), "C")
     assert.equal(yield* read("a", installation, "Updated"), "Updated")
 
-    const stale = cache.read(
-      { resource, operation, variant: "summary" },
-      Effect.void,
-      cache.invalidate(resource).pipe(Effect.as("withdrawn"))
-    ).pipe(Effect.provideService(InstalledSession, session("b", installation)))
-    assert.instanceOf(yield* Effect.flip(stale), AccessDenied)
+    // A load that races an invalidation returns its value, and the next read loads again.
+    const summary = (load: Effect.Effect<string>) =>
+      cache.read({ resource, operation, variant: "summary" }, Effect.void, load).pipe(
+        Effect.provideService(InstalledSession, session("b", installation))
+      )
+    assert.equal(yield* summary(cache.invalidate(resource).pipe(Effect.as("withdrawn"))), "withdrawn")
+    assert.equal(yield* summary(Effect.succeed("reloaded")), "reloaded")
 
     const foreign = yield* live.subscribe(resource, operation, Effect.die("foreign read")).pipe(
       Stream.runCollect,

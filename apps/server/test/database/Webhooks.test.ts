@@ -24,6 +24,7 @@ import { webhookRelayRoutes, webhookRoutes } from "../../src/modules/webhooks/Ht
 import { ownerSession, signedRelay } from "../../src/platform/http/Security.ts"
 import { eventually } from "../fixtures/Eventually.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { asMigrator } from "../fixtures/Migrator.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -75,6 +76,15 @@ const server = HttpRouter.serve(
   Layer.provideMerge(NodeHttpServer.layerTest)
 )
 
+// An event fans out to every enabled endpoint, and a delivery pass sends the oldest due delivery of any of them, so
+// each outgoing case disables the endpoints and drops the deliveries another case left.
+const undelivered = asMigrator(Effect.gen(function*() {
+  const db = yield* Database
+
+  yield* db.delete(outgoing)
+  yield* db.update(hooks).set({ enabled: false })
+}))
+
 layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
   it.effect("commits one signed relay event per account and rejects changed bytes and disconnected senders", () =>
     Effect.gen(function*() {
@@ -116,6 +126,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
           }))
         })
 
+        // Other cases commit relay events of their own, so count only the ones this case adds.
+        const earlier = new Set((yield* list({ name: "webhook.received" })).map((fact) => fact.id))
         const first = yield* register()
         const second = yield* register()
         const id = randomUUID()
@@ -162,7 +174,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         assert.strictEqual((yield* post(second, body, randomUUID())).status, 401)
 
-        const facts = yield* list({ name: "webhook.received" })
+        const facts = (yield* list({ name: "webhook.received" })).filter((fact) => !earlier.has(fact.id))
 
         assert.lengthOf(facts, 2)
 
@@ -175,6 +187,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
   it.effect("accepts relays for an endpoint after its account reconnects", () =>
     Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2026, 0, 1))
+
       const { runtime } = yield* Postgres
       const { owner, key: token, origin, services } = yield* providerReceiver("https://api.os.localhost/callback")
 
@@ -227,6 +241,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
       const { runtime } = yield* Postgres
 
+      yield* undelivered
       yield* Effect.gen(function*() {
         const db = yield* Database
         const first = key()
@@ -349,6 +364,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
       const { runtime } = yield* Postgres
 
+      yield* undelivered
       yield* Effect.gen(function*() {
         const db = yield* Database
         const endpoint = yield* db.transaction((tx) =>

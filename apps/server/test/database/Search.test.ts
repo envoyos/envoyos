@@ -31,6 +31,7 @@ import { createServer } from "node:http"
 import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { asMigrator } from "../fixtures/Migrator.ts"
 import { fixtureVector, receiver } from "../fixtures/Model.ts"
 import { configured, serverServices } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -231,6 +232,15 @@ const drain = Effect.gen(function*() {
   return yield* Effect.die("The embed task never went idle")
 })
 
+// Searches, rebuilds and external deliveries read every document and model, and rebuild runs are never deleted at
+// runtime, so a case that reads them starts from an empty index cleared by the migrator.
+const emptyIndex = asMigrator(Effect.gen(function*() {
+  const db = yield* Database
+  yield* db.execute(sql`delete from search.models`)
+  yield* db.execute(sql`delete from search.documents`)
+  yield* db.execute(sql`delete from search.rebuilds`)
+}))
+
 layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
   it.effect("resumes a failed projection rebuild and excludes unrelated documents", () =>
     Effect.gen(function*() {
@@ -318,6 +328,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
 
   it.effect("checks each grant on cache hits and keeps deleted IDs isolated by app", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
+    yield* emptyIndex
     yield* Effect.gen(function*() {
       let granted = true
       const rows = [file("same", "Private receipt"), file("visitor", "Visitor receipt", "guest")]
@@ -350,13 +361,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
 
   it.effect("cuts oversized content and skips records with invalid keys during a rebuild", () =>
     Effect.gen(function*() {
-      const { backup, runtime } = yield* Postgres
-      // Rebuild runs are never deleted at runtime, so the migrator clears earlier ones.
-      yield* Effect.gen(function*() {
-        const db = yield* Database
-        yield* db.execute(sql`delete from search.documents`)
-        yield* db.execute(sql`delete from search.rebuilds`)
-      }).pipe(Effect.provide(Layer.fresh(backup)))
+      const { runtime } = yield* Postgres
+      yield* emptyIndex
 
       yield* Effect.gen(function*() {
         const db = yield* Database
@@ -380,6 +386,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
   it.effect("replaces an externally delivered document when its app loses search grants", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
+      yield* emptyIndex
       const { batches, deletions, hold, settings } = yield* meilisearch
       yield* Effect.gen(function*() {
         const db = yield* Database

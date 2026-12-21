@@ -11,18 +11,26 @@ import { Clock, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { asMigrator } from "../fixtures/Migrator.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
   it.effect("resumes a paused schedule once across two concurrent runners and preserves manual run history", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const id = OwnerId.make(randomUUID())
       const rule = { kind: "interval", everyMs: 60000 } as const
       const times = yield* preview(rule, yield* Clock.currentTimeMillis)
-      const schedule = yield* Effect.gen(function*() {
+      const id = OwnerId.make(randomUUID())
+
+      // The case lists the owner's schedules and counts every run, and the owner row is a singleton, so it starts with
+      // its own owner and without the runs other cases left.
+      yield* asMigrator(Effect.gen(function*() {
         const db = yield* Database
-        yield* db.insert(owner).values({ id })
+        yield* db.delete(runs)
+        yield* db.delete(owner)
+      }))
+      const schedule = yield* Effect.gen(function*() {
+        yield* (yield* Database).insert(owner).values({ id })
         const added = yield* create(id, { app: "alpha", job: "demo.echo", input: { message: "daily" }, rule })
         assert.strictEqual(added.nextAt, times[0])
         return yield* change(id, added.id, added.revision, "pause")

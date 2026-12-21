@@ -29,7 +29,7 @@ import { Command } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
-import { eq, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -506,7 +506,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
 
       yield* Pairing.unlink(account)
       assert.strictEqual(yield* route({ ...message, token: button(telegram[1]), raw: { update_id: 7 } }), "unlinked")
-      const jobs = yield* db.select({ app: runs.app, input: runs.input }).from(runs).where(eq(runs.principal, account))
+      // Other cases start jobs for the same owner, so read back only this case's apps.
+      const jobs = yield* db.select({ app: runs.app, input: runs.input }).from(runs).where(
+        and(eq(runs.principal, account), inArray(runs.app, [journal.id, tasks.id]))
+      )
       assert.sameDeepMembers(jobs, [
         { app: journal.id, input: { command: "create", text: "One" } },
         { app: journal.id, input: { command: "create", text: "", interaction: "opaque.action" } },

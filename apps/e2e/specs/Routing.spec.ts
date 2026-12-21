@@ -42,7 +42,11 @@ test("Home serves one entry and protects the sign-in route", async ({ request })
   const consoleSite = await request.get(origins.api.replace("api.", "console.") + "/")
   expect(consoleSite.headers()["content-security-policy"]).toMatch(/script-src 'self'( 'sha256-[\w+/=]+')*;/)
   expect(consoleSite.headers()["content-security-policy"]).toContain("frame-ancestors 'none'")
-  expect(await response.text()).toBe(await desktop.text())
+  // `/auth` has its own document so it can preload the sign-in chunks. It differs from `/` only in those links.
+  const preloads = /<link rel="modulepreload"[^>]*>/g
+  const signIn = await response.text()
+  expect(signIn.replace(preloads, "")).toBe((await desktop.text()).replace(preloads, ""))
+  expect(signIn).toMatch(/<link rel="modulepreload" crossorigin href="\/assets\/auth-[\w-]+\.js">/)
   const script = (await desktop.text()).match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
   expect(script).toBeTruthy()
   const asset = await request.get(home + script!)

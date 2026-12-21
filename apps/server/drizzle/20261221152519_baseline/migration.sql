@@ -2718,3 +2718,159 @@ GRANT SELECT, INSERT, UPDATE ON workflows.worker_policies TO runtime;
 REVOKE ALL ON FUNCTION core.prune_audit(bigint, integer) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION core.prune_audit(bigint, integer) TO runtime;
+--> statement-breakpoint
+-- Phase 10 agent A: push access revocations to installed apps (plan 189-10, D3).
+-- Every payload goes to the existing envoyos_work channel, so Core opens no new LISTEN connection.
+-- PostgreSQL folds identical notifications inside one transaction, so a bulk change sends one message per installation.
+CREATE FUNCTION core.notify_access() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM pg_notify('envoyos_work', 'access:' || COALESCE(NEW.id, OLD.id)::text);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER notify_access AFTER UPDATE OF revision, status, grants, release, healthy, restoring, credential OR DELETE
+ON core.installations FOR EACH ROW EXECUTE FUNCTION core.notify_access();
+--> statement-breakpoint
+CREATE FUNCTION core.notify_grant_access() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM pg_notify('envoyos_work', 'access:' || COALESCE(NEW.installation, OLD.installation)::text);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER notify_access AFTER INSERT OR UPDATE OR DELETE ON core.workspace_grants
+FOR EACH ROW EXECUTE FUNCTION core.notify_grant_access();
+--> statement-breakpoint
+-- Installed-app sessions use the key 'installed:<installation>:<revision>'. Other keys name Core surfaces.
+-- The trigger also fires when a session family is deleted, through the cascade.
+CREATE FUNCTION core.notify_app_session_access() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM pg_notify('envoyos_work', 'access:' || split_part(OLD.app, ':', 2));
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER notify_access AFTER DELETE ON core.app_sessions
+FOR EACH ROW WHEN (OLD.app LIKE 'installed:%') EXECUTE FUNCTION core.notify_app_session_access();
+--> statement-breakpoint
+CREATE FUNCTION core.notify_guest_access() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM pg_notify('envoyos_work', 'access:' || installation::text)
+  FROM core.workspace_grants WHERE guest = NEW.id;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER notify_access AFTER UPDATE OF disabled ON core.guests
+FOR EACH ROW WHEN (OLD.disabled IS DISTINCT FROM NEW.disabled) EXECUTE FUNCTION core.notify_guest_access();
+--> statement-breakpoint
+-- Core live streams check every session again on this hint, so the payload names no session.
+CREATE FUNCTION core.notify_session() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM pg_notify('envoyos_work', 'session');
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER notify_session AFTER DELETE ON core.session_families
+FOR EACH ROW EXECUTE FUNCTION core.notify_session();
+
+--> statement-breakpoint
+-- Phase 10 (E): wake-ups for changes that make parked work runnable without inserting a row.
+-- Automations.tick skips executions of paused rules, so an unpaused rule's due executions need a pass.
+CREATE FUNCTION events.rule_resumed() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id WHERE old_rows.paused AND NOT new_rows.paused
+  ) THEN
+    PERFORM pg_notify('envoyos_work', 'automations');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_automations AFTER UPDATE ON events.rules
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION events.rule_resumed();
+--> statement-breakpoint
+-- A paused subscriber has no due time and a draining one only waits for claims, so a mode change moves its next pass.
+CREATE FUNCTION events.subscriber_changed() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE
+  woken text;
+BEGIN
+  FOR woken IN
+    SELECT DISTINCT new_rows.id FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id
+    WHERE new_rows.mode <> old_rows.mode
+  LOOP
+    PERFORM pg_notify('envoyos_work', 'events:' || woken);
+  END LOOP;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_subscribers AFTER UPDATE ON events.subscribers
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION events.subscriber_changed();
+--> statement-breakpoint
+-- A resumed, unblocked or refreshed sync becomes ready sooner than the task planned. The task's own moves out of
+-- running are excluded, because it computes its next due time after the pass.
+CREATE FUNCTION integrations.sync_ready() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id
+    WHERE new_rows.state = 'ready'
+      AND (old_rows.state NOT IN ('ready', 'running') OR (old_rows.state = 'ready' AND new_rows.due < old_rows.due))
+  ) THEN
+    PERFORM pg_notify('envoyos_work', 'sync');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_sync AFTER UPDATE ON integrations.syncs
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION integrations.sync_ready();
+--> statement-breakpoint
+-- Notifications.poll scrubs the link and code of a revoked invitation. Its next due time covers only expiry.
+CREATE FUNCTION core.invitation_revoked() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id WHERE new_rows.revoked AND NOT old_rows.revoked
+  ) THEN
+    PERFORM pg_notify('envoyos_work', 'notifications');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_notifications AFTER UPDATE ON core.invitations
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION core.invitation_revoked();
+--> statement-breakpoint
+-- A parked worker claim filters jobs by the installation's grants, so a grant change can release held work.
+CREATE FUNCTION workflows.grants_changed() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE
+  woken text;
+BEGIN
+  FOR woken IN
+    SELECT DISTINCT new_rows.id::text FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id
+    WHERE new_rows.grants IS DISTINCT FROM old_rows.grants
+  LOOP
+    PERFORM pg_notify('envoyos_work', 'worker:' || woken);
+  END LOOP;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_worker_grants AFTER UPDATE ON core.installations
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION workflows.grants_changed();
+--> statement-breakpoint
+-- Retention deletes knowledge configurations beyond the two newest of each index.
+GRANT DELETE ON knowledge.indexes TO runtime;

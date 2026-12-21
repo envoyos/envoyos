@@ -61,6 +61,7 @@ export const Exchange = Schema.Union([
   Schema.TaggedStruct("Begin", { ...request, challenge: token }),
   Schema.TaggedStruct("Exchange", { ...request, state: token, code: token, verifier: token }),
   Schema.TaggedStruct("Session", { ...request, token }),
+  Schema.TaggedStruct("Authorize", { ...request, token }),
   Schema.TaggedStruct("Data", {
     ...request,
     token: Schema.Union([
@@ -102,6 +103,32 @@ export const BrowserSession = Schema.Struct({
 })
 
 /**
+ * Domain separation for decision proofs. Document proofs use `envoyos:document:1:`.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const decisionDomain = "envoyos:decision:1:"
+
+/**
+ * What one browser session may do in one installed app right now. `token` is the SHA-256 of the app token in base64url,
+ * so the decision binds to one session without carrying it. `operations` lists every declared and granted operation
+ * this actor may perform, sorted and unique. `ttl` is in milliseconds and counts from the moment the app receives the
+ * decision, so clock skew cannot extend it.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Decision = Schema.Struct({
+  ...BrowserSession.fields,
+  ...binding,
+  token: Schema.String.check(Schema.isPattern(/^[\w-]{43}$/)),
+  operations: Schema.Array(capability).check(Schema.isMaxLength(256)),
+  issued: Schema.Int,
+  ttl: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 15000 }))
+})
+
+/**
  * The issuer echoes the installation and origin so the client can reject a response for another app. `Unsupported`
  * carries no binding: the host could not read the request.
  * @stability unstable
@@ -115,6 +142,13 @@ export const Reply = Schema.Union([
   Schema.TaggedStruct("Begin", { ...binding, state: token, home: Schema.NonEmptyString }),
   Schema.TaggedStruct("Exchange", { ...binding, token }),
   Schema.TaggedStruct("Session", { ...binding, ...BrowserSession.fields }),
+  // `body` is the exact JSON of a `Decision`. `proof` is HMAC-SHA256 over `decisionDomain + body`, keyed with the
+  // SHA-256 of the app credential in base64url. Both sides use the string as sent, so neither canonicalizes JSON.
+  Schema.TaggedStruct("Authorize", {
+    ...binding,
+    body: Schema.String.check(Schema.isMaxLength(65536)),
+    proof: Schema.String.check(Schema.isPattern(/^[\w-]{43}$/))
+  }),
   Schema.TaggedStruct("Check", {
     ...binding,
     decision: Schema.Literals(["allow", "deny", "approval", "limit"]),

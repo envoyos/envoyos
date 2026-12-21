@@ -4,7 +4,15 @@
  * @since 0.0.1
  */
 import { Exchange, Reply } from "@envoyos/api/Installed"
-import { decide, guestGrant, record, requireCredential, touch, visible } from "@envoyos/applications/Registry"
+import {
+  decide,
+  decideWith,
+  guestGrant,
+  record,
+  requireCredential,
+  touch,
+  visible
+} from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
@@ -12,7 +20,7 @@ import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
-import { Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
+import { Decision, Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import * as ByteSize from "effect/ByteSize"
@@ -23,6 +31,7 @@ import { answer, tooLarge } from "../../platform/http/Failure.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 import { project } from "../workspace/InstalledSearch.ts"
 import { context } from "./BrowserSession.ts"
+import { sign } from "./Decision.ts"
 import { availability } from "./Discovery.ts"
 import { documentOperation } from "./Documents.ts"
 import { serve } from "./Services.ts"
@@ -116,6 +125,39 @@ const authorize = Effect.fnUntraced(
       // A session bound to an earlier grant is stale, so the app signs the guest in again.
       if (!("workspaceGrant" in session) || grant.id !== session.workspaceGrant) return yield* new Unauthorized()
     }
+    if (request._tag === "Authorize") {
+      if (!("verified" in session)) return yield* new Unauthorized()
+
+      // A decision never outlives 15 s, the guest grant, the session or the five-minute fresh window.
+      const ttl = Math.min(
+        15000,
+        session.expires - call.now,
+        ...(grant ? [grant.expires - call.now] : []),
+        ...(session.actor.fresh ? [session.verified + 300000 - call.now] : [])
+      )
+      if (ttl <= 0) return yield* new Unauthorized()
+
+      const { required, optional } = client.release.manifest.capabilities
+      const operations = [...new Set([...required, ...optional])].sort().filter((operation) =>
+        decideWith(client, session.actor, grant, { operation, resource: "session" }, call.now).decision === "allow"
+      )
+      const decision = yield* Schema.decodeUnknownEffect(Decision)({
+        ...binding,
+        token: sha256Base64Url(request.token),
+        actor: session.actor,
+        ...(grant ? { grant } : {}),
+        csrf: proof(request.token, key),
+        revision: client.revision,
+        name: visible(client).name,
+        ...(client.release.manifest.icon ? { icon: client.release.manifest.icon } : {}),
+        operations,
+        issued: call.now,
+        ttl
+      })
+
+      return { ...binding, _tag: request._tag, ...sign(client.credential, decision) }
+    }
+
     if (request._tag === "Session") {
       return {
         ...binding,

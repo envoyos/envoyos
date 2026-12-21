@@ -67,7 +67,7 @@ export const login = Effect.fn("Sessions.login")(function*(call: Call, actor: Ac
 })
 
 /**
- * Resolves a live session and its verification age. Supply both app and host for an application token. The read takes
+ * Resolves a live session, when it was last verified and when it expires, in Unix milliseconds. Supply both app and host for an application token. The read takes
  * no row lock: a request that races a revocation finishes as if it came a moment earlier, and later inserts that
  * reference the deleted family fail on its foreign key.
  *
@@ -106,7 +106,13 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
   const actor: Actor = family.kind === "owner"
     ? { kind: "owner", id: OwnerId.make(family.subject), fresh }
     : { kind: "guest", id: PrincipalId.make(family.subject), fresh }
-  return { id: family.id, ...(workspaceGrant ? { workspaceGrant } : {}), actor }
+  return {
+    id: family.id,
+    ...(workspaceGrant ? { workspaceGrant } : {}),
+    actor,
+    verified: family.verified,
+    expires: family.expires
+  }
 })
 
 /**

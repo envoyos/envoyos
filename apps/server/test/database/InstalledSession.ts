@@ -14,6 +14,7 @@ import { issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import { resolveBranding } from "@envoyos/protocol/Branding"
 import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
+import { Decision } from "@envoyos/sdk/Installation"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -21,7 +22,7 @@ import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
-import { randomUUID } from "node:crypto"
+import { createHmac, randomUUID } from "node:crypto"
 import { installedProviders } from "../../src/modules/workspace/InstalledSearch.ts"
 import { agentPass } from "../fixtures/AgentStages.ts"
 import { receiver } from "../fixtures/Model.ts"
@@ -63,6 +64,19 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     return yield* Schema.decodeUnknownEffect(Reply)(yield* Effect.promise(() => response.json()))
   })
 
+  // Each decision must verify with the key the app derives from its own credential.
+  const authorize = Effect.fnUntraced(function*(token: string) {
+    const reply = yield* post({ _tag: "Authorize", token })
+    if (reply._tag !== "Authorize") return assert.fail("Expected a signed decision")
+    const expected = createHmac("sha256", sha256Base64Url(journal.credential))
+      .update("envoyos:decision:1:" + reply.body)
+      .digest("base64url")
+    assert.strictEqual(reply.proof, expected)
+    const decision = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Decision))(reply.body)
+    assert.strictEqual(decision.token, sha256Base64Url(token))
+    return decision
+  })
+
   const verifier = opaqueToken()
   const begin = { _tag: "Begin", challenge: sha256Base64Url(verifier) }
   assert.strictEqual((yield* send(begin, tasks.credential)).status, 401)
@@ -96,6 +110,21 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   const session = yield* post({ _tag: "Session", token: result.token })
   if (session._tag !== "Session") return assert.fail("Expected an app session")
   assert.strictEqual(session.actor.id, actor.id)
+  const owned = yield* authorize(result.token)
+  assert.containsSubset(owned, { ...binding, actor, revision: session.revision })
+  assert.deepStrictEqual(owned.operations, [
+    "agents.run",
+    "connections.execute",
+    "connections.list",
+    "entries.read",
+    "intelligence.use",
+    "notifications.send",
+    "search.index",
+    "services.background",
+    "sharing.documents"
+  ])
+  assert.isAtMost(owned.ttl, 15000)
+  assert.isAbove(owned.ttl, 0)
   const read = { _tag: "Check", token: result.token, operation: "entries.read", resource: "entry" }
   const discovery = { ...read, _tag: "Discover" }
   assert.containsSubset(yield* post(discovery), { availability: { _tag: "Available" } })
@@ -350,6 +379,10 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     grant: { workspace: "family", actions: ["entries.read"], tester: false }
   })
   assert.containsSubset(yield* post({ ...read, token: opened.token }), { decision: "allow" })
+  const guestDecision = yield* authorize(opened.token)
+  assert.deepStrictEqual(guestDecision.operations, ["entries.read"])
+  assert.isDefined(guestDecision.grant)
+  assert.isAtMost(guestDecision.ttl, guestDecision.grant!.expires - guestDecision.issued)
   for (const operation of [
     "entries.write",
     "intelligence.use",
@@ -376,11 +409,13 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     yield* invitationAccess(owner, "confirm", { id: next.id, guestId: claimed.actor.id })
   }))
   assert.strictEqual((yield* send(guestToken)).status, 401)
+  assert.strictEqual((yield* send({ _tag: "Authorize", token: opened.token })).status, 401)
   assert.strictEqual((yield* send({ ...read, token: opened.token })).status, 401)
   assert.strictEqual((yield* send({ _tag: "Session", token: result.token })).status, 200)
   return {
     disabled: Effect.gen(function*() {
       assert.strictEqual((yield* send(background)).status, 401)
+      assert.strictEqual((yield* send({ _tag: "Authorize", token: result.token })).status, 401)
     }),
     reenabled: Effect.gen(function*() {
       assert.strictEqual((yield* send({ _tag: "Session", token: result.token })).status, 401)

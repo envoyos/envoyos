@@ -234,6 +234,47 @@ export const touch = (call: Call, row: Installation) =>
   ))
 
 /**
+ * Evaluates one access request from facts already read: the installation row, the actor and the actor's guest grant
+ * (`undefined` for the owner, or for a guest without one). Pure, so a caller may evaluate many operations against one
+ * read.
+ *
+ * @internal
+ */
+export const decideWith = (
+  row: Installation,
+  actor: Call["actor"],
+  guest: ReturnType<typeof effective>,
+  input: { operation: string; resource: string },
+  now: number
+) => {
+  const { required, optional } = row.release.manifest.capabilities
+
+  return evaluate({
+    installation: row.id,
+    subject: actor?.kind ?? "installation",
+    principal: actor?.id ?? "",
+    now,
+    active: !row.restoring && row.status === "active" && row.healthy,
+    ...input,
+    declared: [...required, ...optional],
+    granted: row.grants,
+    accessible: actor?.kind === "owner" || Boolean(guest?.actions.includes(input.operation)),
+    ...(guest && actor
+      ? {
+        delegation: {
+          installation: row.id,
+          subject: "guest",
+          principal: actor.id,
+          ...input,
+          expires: guest.expires,
+          revoked: false
+        }
+      }
+      : {})
+  })
+}
+
+/**
  * Evaluates one access request. Allowed decisions update `last_used` only. Denials, limits and approvals write a
  * history and an audit row. A simulation writes nothing.
  *
@@ -241,33 +282,7 @@ export const touch = (call: Call, row: Installation) =>
  */
 export const decide = Effect.fn("Registry.decide")(
   function*(call: Call, row: Installation, input: { operation: string; resource: string }, simulation = false) {
-    const actor = call.actor
-    const guest = yield* guestGrant(call, row)
-    const { required, optional } = row.release.manifest.capabilities
-
-    const decision = evaluate({
-      installation: row.id,
-      subject: actor?.kind ?? "installation",
-      principal: actor?.id ?? "",
-      now: call.now,
-      active: !row.restoring && row.status === "active" && row.healthy,
-      ...input,
-      declared: [...required, ...optional],
-      granted: row.grants,
-      accessible: actor?.kind === "owner" || Boolean(guest?.actions.includes(input.operation)),
-      ...(guest && actor
-        ? {
-          delegation: {
-            installation: row.id,
-            subject: "guest",
-            principal: actor.id,
-            ...input,
-            expires: guest.expires,
-            revoked: false
-          }
-        }
-        : {})
-    })
+    const decision = decideWith(row, call.actor, yield* guestGrant(call, row), input, call.now)
     if (simulation) return decision
 
     if (decision.decision === "allow") {

@@ -37,3 +37,12 @@ export const Measurement = Schema.Struct({
   durationMs: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 86400000 })),
   outcome: Schema.Literals(["Success", "Failed", "Cancelled"])
 })
+
+/**
+ * One completed operation and its timing, as an installed app reports it in a batch. The issuer supplies the
+ * application and timestamp.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Measured = Schema.Struct({ operation: Operation, ...Measurement.fields })

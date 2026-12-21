@@ -3,7 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { describe, search } from "@envoyos/integrations/Catalogue"
 import { discover, execute, registered, validate } from "@envoyos/integrations/providers/Operations"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
 const google = { token: Redacted.make("office-only"), origin: "https://www.googleapis.com" }
@@ -195,7 +195,7 @@ layer(receiver)("Provider adapters", (it) => {
       assert.strictEqual((yield* Effect.flip(run("missing"))).reason, "Unknown")
       assert.strictEqual((yield* Effect.flip(run("../other"))).reason, "Invalid")
       assert.strictEqual((yield* Effect.flip(validate(update, { ...input, spreadsheetId: "other" }))).reason, "Invalid")
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("follows organization cursors and extracts offsets without following external URLs", () =>
     Effect.gen(function*() {
@@ -226,5 +226,5 @@ layer(receiver)("Provider adapters", (it) => {
         assert.strictEqual((yield* Effect.flip(list("10"))).reason, "Rejected")
         assert.strictEqual((yield* Effect.flip(list("7", "1&project=8"))).reason, "Invalid")
       }).pipe(Effect.provide(account.environment))
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 })

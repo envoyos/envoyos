@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { inject } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
+import { RelyingParty } from "@envoyos/identity/passkeys/WebAuthn"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Config, ConfigProvider, Context, Effect, FileSystem, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -42,7 +43,7 @@ ${provision}`
   }
   // The runtime services a server role provides once: the database, storage, process services and outbound HTTP.
   const runtime = Layer.merge(Items.layer, StorageProvider.layer).pipe(
-    Layer.provideMerge(Database.layer),
+    Layer.provideMerge([Database.layer, RelyingParty.layer]),
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(connection))),
     Layer.provideMerge([NodeServices.layer, FetchHttpClient.layer])
   )

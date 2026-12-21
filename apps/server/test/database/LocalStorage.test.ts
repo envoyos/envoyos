@@ -14,7 +14,7 @@ import { complete, sign, start, status } from "@envoyos/storage/uploads/Uploads"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, FileSystem, Layer, PlatformError } from "effect"
-import { HttpBody, HttpClient, HttpRouter } from "effect/http"
+import { FetchHttpClient, HttpBody, HttpClient, HttpRouter } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import { sweep } from "../../src/modules/retention/Retention.ts"
@@ -156,7 +156,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         yield* guard
         yield* move("primary").pipe(expectFailure({ _tag: "StorageMigrationError", reason: "Conflict" }))
       }).pipe(Effect.provide(services))
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)).pipe(Effect.provide(FetchHttpClient.layer)))
 })
 
 const day = 86_400_000

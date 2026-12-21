@@ -2,6 +2,7 @@ import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-n
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { RelyingParty } from "@envoyos/identity/passkeys/WebAuthn"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { ConfigProvider, Effect, Layer } from "effect"
@@ -54,14 +55,14 @@ export const http = Effect.fnUntraced(
           environment,
           config.fixtures ? fixtureSources : Layer.empty,
           Layer.succeed(Items, items),
-          Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer)),
+          Credentials.optionalLayer.pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer])),
           LiveUpdates.layer.pipe(Layer.provide(NodeServices.layer)),
           AccessRevocations.layer,
           ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
-          StorageProvider.layer.pipe(Layer.provide(NodeServices.layer)),
+          StorageProvider.layer.pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer])),
           NodeServices.layer,
           FetchHttpClient.layer,
-          TelegramConfig.layer,
+          Layer.merge(RelyingParty.layer, TelegramConfig.layer).pipe(Layer.provide(environment)),
           Database.layer.pipe(
             Layer.provide([
               NodeServices.layer,

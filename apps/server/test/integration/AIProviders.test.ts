@@ -168,7 +168,7 @@ layer(receiver)("Model adapters", (it) => {
         discover("openrouter", Redacted.make(token)).pipe(Effect.provideService(FetchHttpClient.Fetch, forward))
       )
       assert.strictEqual(denied.reason, "Unavailable")
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("uses provider-specific paths and credentials, including private inference without an API key", () =>
     Effect.gen(function*() {
@@ -180,38 +180,41 @@ layer(receiver)("Model adapters", (it) => {
         assert.strictEqual(result.payload.text, "ok")
         assert.strictEqual(result.counts?.input, 5)
       }
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
-  it.effect("rejects a truncated Anthropic reply even when it contains text", () => Effect.gen(function*() {
-    const error = yield* Effect.flip(run("anthropic", { maxTokens: 1 }))
+  it.effect("rejects a truncated Anthropic reply even when it contains text", () =>
+    Effect.gen(function*() {
+      const error = yield* Effect.flip(run("anthropic", { maxTokens: 1 }))
 
-    assert.strictEqual(error.reason, "Malformed")
-  }))
+      assert.strictEqual(error.reason, "Malformed")
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
-  it.effect("encodes audio as multipart and separates images and vectors from text", () => Effect.gen(function*() {
-    const audio = yield* run("openai", { mode: "transcription", media: { mime: "audio/wav", base64: "Ynl0ZXM=" } })
-    const image = yield* run("openai", { mode: "image" })
-    const embedding = yield* run("openai", {
-      mode: "embedding",
-      batch: { inputs: ["one", "two"], dimension: undefined }
-    })
+  it.effect("encodes audio as multipart and separates images and vectors from text", () =>
+    Effect.gen(function*() {
+      const audio = yield* run("openai", { mode: "transcription", media: { mime: "audio/wav", base64: "Ynl0ZXM=" } })
+      const image = yield* run("openai", { mode: "image" })
+      const embedding = yield* run("openai", {
+        mode: "embedding",
+        batch: { inputs: ["one", "two"], dimension: undefined }
+      })
 
-    assert.strictEqual(audio.payload.text, "heard")
-    assert.strictEqual(image.payload.image, "Ynl0ZXM=")
-    assert.deepEqual(embedding.payload.vectors, [[0.3, 0.2], [0.1, 0.4]])
-    assert.strictEqual(embedding.counts?.input, 2)
-  }))
+      assert.strictEqual(audio.payload.text, "heard")
+      assert.strictEqual(image.payload.image, "Ynl0ZXM=")
+      assert.deepEqual(embedding.payload.vectors, [[0.3, 0.2], [0.1, 0.4]])
+      assert.strictEqual(embedding.counts?.input, 2)
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
-  it.effect("checks reassembled tool arguments before releasing proposals", () => Effect.gen(function*() {
-    const call = (type: string) => run("openai", {
-      tools: [{
-        name: "suggest",
-        description: "Propose a number",
-        input: { type: "object", properties: { id: { type } }, required: ["id"] }
-      }]
-    })
+  it.effect("checks reassembled tool arguments before releasing proposals", () =>
+    Effect.gen(function*() {
+      const call = (type: string) => run("openai", {
+        tools: [{
+          name: "suggest",
+          description: "Propose a number",
+          input: { type: "object", properties: { id: { type } }, required: ["id"] }
+        }]
+      })
 
-    assert.deepEqual((yield* call("integer")).payload.tools[0]?.input, { id: 2 })
-    assert.strictEqual((yield* Effect.flip(call("string"))).reason, "Malformed")
-  }))
+      assert.deepEqual((yield* call("integer")).payload.tools[0]?.input, { id: 2 })
+      assert.strictEqual((yield* Effect.flip(call("string"))).reason, "Malformed")
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 })

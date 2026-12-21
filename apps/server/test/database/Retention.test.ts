@@ -21,7 +21,7 @@ import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { readUncached, write } from "@envoyos/settings/Settings"
 import { eq, sql } from "drizzle-orm"
 import { Cause, Clock, ConfigProvider, Effect, Exit, Layer, Schema } from "effect"
-import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -309,7 +309,10 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
         { disableListenLog: true, disableLogger: true }
       ).pipe(
         Layer.provide(searchEmbedder),
-        Layer.provide([local, Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer))]),
+        Layer.provide([
+          local,
+          Credentials.optionalLayer.pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer]))
+        ]),
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(runtime)
       )

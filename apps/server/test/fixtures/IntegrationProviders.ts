@@ -9,6 +9,7 @@ import { secretHex } from "@envoyos/crypto/Random"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
@@ -262,7 +263,10 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
     PROVIDER_FIXTURE_ORIGIN: origin,
     ENVIRONMENT: "development"
   }))
-  const services = Credentials.optionalLayer.pipe(Layer.provideMerge(settings), Layer.provide(FileSystem.layerNoop({})))
+  const services = Credentials.optionalLayer.pipe(
+    Layer.provideMerge(settings),
+    Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer])
+  )
 
   return {
     owner,

@@ -7,7 +7,7 @@ import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
-import { ConfigProvider, Effect, Schema } from "effect"
+import { ConfigProvider, Effect, Layer, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -118,6 +118,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
 
         assert.deepStrictEqual(recognized, ["PNG"])
         assert.strictEqual(Buffer.from(text.body, "base64").toString(), "page text")
-      }).pipe(Effect.provide([runtime, Credentials.optionalLayer]), Effect.provide(NodeServices.layer))
+      }).pipe(
+        Effect.provide([runtime, Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer))]),
+        Effect.provide(NodeServices.layer)
+      )
     }))
 })

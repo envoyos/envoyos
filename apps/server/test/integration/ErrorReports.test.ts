@@ -86,7 +86,7 @@ it.effect("sends grouped defects and private mapped coordinates without credenti
     assert.deepStrictEqual(events[2].exception.values[0].stacktrace.frames, [
       { filename: "Source.ts", lineno: 1, colno: 1, in_app: true }
     ])
-  }).pipe(Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.provide(NodeServices.layer)).pipe(Effect.provide(FetchHttpClient.layer)))
 
 it.effect("sends only sanitized fault fields to the Axiom error dataset and honors internal mode", () =>
   Effect.gen(function*() {
@@ -149,7 +149,7 @@ it.effect("sends only sanitized fault fields to the Axiom error dataset and hono
 
       assert.match(unknown.message, /at \["ERROR_PROVIDER"\]/)
     }).pipe(Effect.provide(receiver))
-  }).pipe(Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.provide(NodeServices.layer)).pipe(Effect.provide(FetchHttpClient.layer)))
 
 it.effect("retains internal errors with a remote collector and accounts for throttled and rejected signals", () =>
   Effect.gen(function*() {
@@ -206,4 +206,4 @@ it.effect("retains internal errors with a remote collector and accounts for thro
     }).pipe(Effect.provide(receiver))
     assert.include(bodies.join(""), "Telegram.send")
     assert.notInclude(bodies.join(""), marker)
-  }).pipe(Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.provide(NodeServices.layer)).pipe(Effect.provide(FetchHttpClient.layer)))

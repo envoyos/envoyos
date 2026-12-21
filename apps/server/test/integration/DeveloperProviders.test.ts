@@ -2,7 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { discover, execute, identify, registered, validate } from "@envoyos/integrations/providers/Operations"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
 const zone = "a".repeat(32)
@@ -95,25 +95,26 @@ function operation(name: string) {
 }
 
 layer(receiver)("Developer accounts", (it) => {
-  it.effect("keeps a GitHub merge scoped to the repository ID and reviewed commit", () => Effect.gen(function*() {
-    const credential = { origin: "https://api.github.com", token: Redacted.make("github-test") }
-    const services = yield* environment
+  it.effect("keeps a GitHub merge scoped to the repository ID and reviewed commit", () =>
+    Effect.gen(function*() {
+      const credential = { origin: "https://api.github.com", token: Redacted.make("github-test") }
+      const services = yield* environment
 
-    yield* Effect.gen(function*() {
-      const profile = yield* identify("github", credential)
-      const { targets } = yield* discover("github", credential, "repository")
+      yield* Effect.gen(function*() {
+        const profile = yield* identify("github", credential)
+        const { targets } = yield* discover("github", credential, "repository")
 
-      assert.strictEqual(profile.subject, "9")
-      assert.deepEqual(targets, [{ kind: "repository", label: "team/backend", id: "23" }])
+        assert.strictEqual(profile.subject, "9")
+        assert.deepEqual(targets, [{ kind: "repository", label: "team/backend", id: "23" }])
 
-      const merge = operation("github.pulls.merge")
-      const input = { number: 7, sha: "a".repeat(40), merge_method: "squash" }
-      const result = yield* execute(merge, { ...credential, target: targets[0].id, input })
+        const merge = operation("github.pulls.merge")
+        const input = { number: 7, sha: "a".repeat(40), merge_method: "squash" }
+        const result = yield* execute(merge, { ...credential, target: targets[0].id, input })
 
-      assert.deepEqual(result.data, { merged: true, body: { sha: input.sha, merge_method: "squash" } })
-      assert.strictEqual((yield* Effect.flip(validate(merge, { ...input, repository: 5 }))).reason, "Invalid")
-    }).pipe(Effect.provide(services))
-  }))
+        assert.deepEqual(result.data, { merged: true, body: { sha: input.sha, merge_method: "squash" } })
+        assert.strictEqual((yield* Effect.flip(validate(merge, { ...input, repository: 5 }))).reason, "Invalid")
+      }).pipe(Effect.provide(services))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("separates Cloudflare user token identity from zone access and rejects error envelopes", () =>
     Effect.gen(function*() {
@@ -133,7 +134,7 @@ layer(receiver)("Developer accounts", (it) => {
         assert.deepEqual(result.data, { success: true, result: { purge_everything: true } })
         assert.strictEqual((yield* Effect.flip(execute(operation("cloudflare.dns.list"), choice))).reason, "Rejected")
       }).pipe(Effect.provide(services))
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("keeps Vercel team and project selection across team pages and lists personal projects last", () =>
     Effect.gen(function*() {
@@ -158,5 +159,5 @@ layer(receiver)("Developer accounts", (it) => {
         assert.deepEqual(result.data, { query: { branch: "dev", projectId: "prj_App", teamId: "team_B" } })
         assert.strictEqual((yield* Effect.flip(validate(list, { teamId: "team_A" }))).reason, "Invalid")
       }).pipe(Effect.provide(services))
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 })

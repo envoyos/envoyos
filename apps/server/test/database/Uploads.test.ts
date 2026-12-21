@@ -88,7 +88,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* installedStorageIsolation.pipe(
-        Effect.provide([runtime, Credentials.optionalLayer]),
+        Effect.provide([runtime, Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer))]),
         Effect.provide(NodeServices.layer)
       )
     }))
@@ -96,7 +96,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* TestClock.withLive(installedStoragePool).pipe(
-        Effect.provide([runtime, Credentials.optionalLayer]),
+        Effect.provide([runtime, Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer))]),
         Effect.provide(NodeServices.layer)
       )
     }))
@@ -714,7 +714,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         const conflict = yield* Effect.flip(client.start({ payload: { ...held, name: "other.bin" } }))
         assert.strictEqual(conflict._tag, "Conflict")
       }).pipe(Effect.provide(server))
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("keeps the verified copy through a failed commit and signed staging replays", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres

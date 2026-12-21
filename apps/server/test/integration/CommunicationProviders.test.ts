@@ -2,7 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { discover, execute, identify, registered, validate } from "@envoyos/integrations/providers/Operations"
 import { ConfigProvider, Deferred, Effect, Fiber, Layer, Redacted } from "effect"
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { createServer } from "node:http"
 
@@ -106,7 +106,7 @@ layer(receiver)("Email and model bindings", (it) => {
           text: "A test"
         }
       })
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("pins paid requests to the model and cap shown for approval", () =>
     Effect.gen(function*() {
@@ -128,7 +128,7 @@ layer(receiver)("Email and model bindings", (it) => {
         usage: { input_tokens: 8, output_tokens: 5 },
         received: { model: "model-id", max_tokens: 20, messages: input.messages }
       })
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("waits for a long Claude reply instead of timing out the paid request", () =>
     Effect.gen(function*() {
@@ -152,5 +152,5 @@ layer(receiver)("Email and model bindings", (it) => {
       hold = undefined
 
       assert.include(result.data, { id: "message-id" })
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 })

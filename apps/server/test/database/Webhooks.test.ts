@@ -15,7 +15,7 @@ import type { Dispatch, Response } from "@envoyos/integrations/webhooks/Transpor
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { ByteSize, Clock, ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Redacted } from "effect"
-import { HttpBody, HttpClient, HttpIncomingMessage, HttpRouter } from "effect/http"
+import { FetchHttpClient, HttpBody, HttpClient, HttpIncomingMessage, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { createHmac, randomBytes, randomUUID } from "node:crypto"
@@ -30,6 +30,7 @@ const actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as 
 const target = "https://relay.example.test/notify"
 
 const secrets = Credentials.layer.pipe(Layer.provide([
+  FetchHttpClient.layer,
   ConfigProvider.layer(ConfigProvider.fromUnknown({ VAULT_FILE: "key" })),
   FileSystem.layerNoop({
     readFileString: () => Effect.succeed(JSON.stringify({

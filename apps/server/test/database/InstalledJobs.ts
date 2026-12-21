@@ -209,7 +209,7 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
   yield* poll({ ...service, capability: "events.publish" }).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
 
   const routes = workerRoutes({ domain: "example.org", suffix: "" }).pipe(
-    Layer.provideMerge(Credentials.optionalLayer.pipe(Layer.provide(FileSystem.layerNoop({}))))
+    Layer.provideMerge(Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer])))
   )
   const api = HttpRouter.toWebHandler(routes, { disableLogger: true })
   yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))

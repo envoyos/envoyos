@@ -12,7 +12,7 @@ import { processingJobs } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { exchange } from "@envoyos/workflows/Leases"
 import { eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Schema } from "effect"
+import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpServerRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -254,7 +254,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
           assert.equal((yield* delayed.state).state, "expired")
           assert.lengthOf(yield* Inbox.list(actor.id, {}), 1)
         }).pipe(
-          Effect.provide([runtime, Credentials.optionalLayer, FetchHttpClient.layer]),
+          Effect.provide([runtime, Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer))]),
           Effect.provide(NodeServices.layer)
         )
       }),

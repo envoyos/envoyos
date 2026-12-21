@@ -5,6 +5,7 @@ import { localFiles } from "@envoyos/storage/provider/LocalFiles"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { ConfigProvider, Effect, FileSystem, Layer, Stream } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { randomBytes, randomUUID } from "node:crypto"
 
 const endpoint = "https://test.r2.cloudflarestorage.com"
@@ -42,7 +43,9 @@ it.effect("signs R2 requests for the configured bucket and isolates locations by
 
     assert.strictEqual(yield* download(86400), "300")
     assert.strictEqual(yield* download(0.5), "1")
-  }).pipe(Effect.provide(configured([location, { ...location, id: "archive" }]))))
+  }).pipe(Effect.provide(configured([location, { ...location, id: "archive" }]))).pipe(
+    Effect.provide(FetchHttpClient.layer)
+  ))
 
 it.effect("rejects ambiguous or insecure storage configuration without printing credentials", () =>
   Effect.gen(function*() {
@@ -53,7 +56,7 @@ it.effect("rejects ambiguous or insecure storage configuration without printing 
     const insecure = yield* load([{ ...location, endpoint: "http://public.example" }])
     assert.strictEqual(insecure._tag, "ProviderError")
     assert.isFalse(JSON.stringify(insecure).includes(location.secretAccessKey))
-  }))
+  }).pipe(Effect.provide(FetchHttpClient.layer)))
 
 it.effect("selects S3 virtual hosts and MinIO or R2 path signing separately from backup storage", () =>
   Effect.gen(function*() {
@@ -91,7 +94,7 @@ it.effect("selects S3 virtual hosts and MinIO or R2 path signing separately from
         )
       )
     }
-  }))
+  }).pipe(Effect.provide(FetchHttpClient.layer)))
 
 it.effect("reports a second publication of an archived key as Exists", () =>
   Effect.gen(function*() {
@@ -121,4 +124,4 @@ it.effect("verifies a local transfer grant in another process built from the sam
 
     const grant = yield* verifier.authorize(url.searchParams.get("grant")!, "PUT")
     assert.deepInclude(grant, { method: "PUT", key: "alpha/staging/upload", size: 7 })
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)).pipe(Effect.provide(FetchHttpClient.layer)))

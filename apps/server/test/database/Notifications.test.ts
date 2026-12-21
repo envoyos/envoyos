@@ -58,35 +58,36 @@ const call = (tx: Transaction) => ({ tx, actor, apps: ["alpha"], origin, now, tr
 const proof = (message: string) => message.match(/\b[0-9]{8}\b/)?.[0] ?? "missing"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) => {
-  it.effect("routes email and verified phone destinations through separate transports", () => Effect.gen(function*() {
-    const { forward, token, calls, mail } = yield* receiver
-    const provider = ConfigProvider.fromUnknown({
-      EMAIL_PROVIDER: "postmark",
-      POSTMARK_TOKEN: token,
-      EMAIL_FROM: "owner@example.com",
-      SMS_PROVIDER: "twilio",
-      TWILIO_SID: "AC123",
-      TWILIO_TOKEN: token,
-      TWILIO_FROM: "+15555550101"
-    })
-    const sent = yield* Effect.all([
-      deliver({ kind: "email", address: "guest@example.com" }, { text: "notice" }, "1"),
-      deliver({ kind: "sms", phone: "+15555550102" }, { text: "notice" }, "2")
-    ]).pipe(Effect.provideService(FetchHttpClient.Fetch, forward), Effect.provide(ConfigProvider.layer(provider)))
-    assert.deepStrictEqual(sent.map((s) => s.outcome), ["accepted", "accepted"])
-    const disabled = yield* deliver({ kind: "email", address: "guest@example.com" }, { text: "notice" }, "3").pipe(
-      Effect.provideService(FetchHttpClient.Fetch, forward),
-      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
-        EMAIL_PROVIDER: "off",
+  it.effect("routes email and verified phone destinations through separate transports", () =>
+    Effect.gen(function*() {
+      const { forward, token, calls, mail } = yield* receiver
+      const provider = ConfigProvider.fromUnknown({
+        EMAIL_PROVIDER: "postmark",
+        POSTMARK_TOKEN: token,
         EMAIL_FROM: "owner@example.com",
-        RESEND_API_KEY: token
-      })))
-    )
-    assert.strictEqual(disabled.outcome, "failed")
-    assert.lengthOf(mail, 1)
-    assert.include(mail[0], "\"To\":\"guest@example.com\"")
-    assert.strictEqual(new URLSearchParams(calls[0]).get("To"), "+15555550102")
-  }))
+        SMS_PROVIDER: "twilio",
+        TWILIO_SID: "AC123",
+        TWILIO_TOKEN: token,
+        TWILIO_FROM: "+15555550101"
+      })
+      const sent = yield* Effect.all([
+        deliver({ kind: "email", address: "guest@example.com" }, { text: "notice" }, "1"),
+        deliver({ kind: "sms", phone: "+15555550102" }, { text: "notice" }, "2")
+      ]).pipe(Effect.provideService(FetchHttpClient.Fetch, forward), Effect.provide(ConfigProvider.layer(provider)))
+      assert.deepStrictEqual(sent.map((s) => s.outcome), ["accepted", "accepted"])
+      const disabled = yield* deliver({ kind: "email", address: "guest@example.com" }, { text: "notice" }, "3").pipe(
+        Effect.provideService(FetchHttpClient.Fetch, forward),
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+          EMAIL_PROVIDER: "off",
+          EMAIL_FROM: "owner@example.com",
+          RESEND_API_KEY: token
+        })))
+      )
+      assert.strictEqual(disabled.outcome, "failed")
+      assert.lengthOf(mail, 1)
+      assert.include(mail[0], "\"To\":\"guest@example.com\"")
+      assert.strictEqual(new URLSearchParams(calls[0]).get("To"), "+15555550102")
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
   it.effect("verifies the current Telegram callback and intended private chat without sending a message", () =>
     Effect.gen(function*() {
       const chat = { chatId: "617", telegramUserId: "617" }
@@ -110,7 +111,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       assert.strictEqual(yield* check(url, 617, true), "unavailable")
       assert.strictEqual(yield* check(url + "-old", 617), "callback")
       assert.strictEqual(yield* check(url, 618), "chat")
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("only production registers the authenticated Telegram endpoint", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
@@ -582,8 +583,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
           })
         )
       assert.strictEqual(yield* fetchPhoto(3), "AAAA")
-      assert.strictEqual(yield* Effect.flip(fetchPhoto(5000001)), "PhotoUnavailable")
-    }))
+      assert.deepInclude(yield* Effect.flip(fetchPhoto(5000001)), { _tag: "TelegramError", reason: "PhotoUnavailable" })
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("requires mailbox control even with a forwarded link and invalidates old codes on resend", () =>
     Effect.gen(function*() {
@@ -754,7 +755,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         ),
         { disableListenLog: true, disableLogger: true }
       ).pipe(
-        Layer.provide([TelegramConfig.layer, Credentials.optionalLayer.pipe(Layer.provide(FileSystem.layerNoop({})))]),
+        Layer.provide([
+          TelegramConfig.layer,
+          Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer]))
+        ]),
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(runtime)
       )

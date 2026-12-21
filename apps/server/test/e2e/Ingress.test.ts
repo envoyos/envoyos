@@ -3,7 +3,7 @@ import { assert, it } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Effect, FileSystem, Layer, Stream } from "effect"
-import { HttpBody, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { FetchHttpClient, HttpBody, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
@@ -233,7 +233,7 @@ it.effect("refuses a local upload whose declared size differs from its grant wit
         )
       })).pipe(Layer.provide(NodeServices.layer))
     )
-  ))
+  ).pipe(Effect.provide(FetchHttpClient.layer)))
 
 // Guard for E05-20: not reproduced, because Ingress marks every API response, local downloads included.
 it.effect("serves a local storage download with nosniff", () =>
@@ -279,4 +279,4 @@ it.effect("serves a local storage download with nosniff", () =>
     assert.strictEqual(download.status, 200)
     assert.strictEqual(download.headers["x-content-type-options"], "nosniff")
     assert.strictEqual(yield* download.text, "one")
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)).pipe(Effect.provide(FetchHttpClient.layer)))

@@ -22,7 +22,7 @@ import { documents, embeddingQueue, embeddings, models } from "@envoyos/search/S
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq, sql } from "drizzle-orm"
 import { Cause, Clock, ConfigProvider, Deferred, Effect, Fiber, Layer, Option, Predicate } from "effect"
-import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { isSqlError } from "effect/sql/SqlError"
 import { randomUUID } from "node:crypto"
@@ -279,7 +279,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         { disableListenLog: true, disableLogger: true }
       ).pipe(
         Layer.provide(searchEmbedder),
-        Layer.provide(Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer))),
+        Layer.provide(Credentials.optionalLayer.pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer]))),
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(Layer.merge(runtime, local))
       )

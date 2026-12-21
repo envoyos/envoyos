@@ -33,6 +33,7 @@ import { get, submit } from "@envoyos/workflows/Runs"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, ConfigProvider, Effect, Redacted, Schema } from "effect"
+import { FetchHttpClient } from "effect/http"
 import type { SqlError } from "effect/sql/SqlError"
 import { randomBytes, randomUUID } from "node:crypto"
 
@@ -383,5 +384,5 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           expectFailure({ _tag: "Unauthorized" })
         )
       }).pipe(Effect.provideService(StorageProvider, storage), Effect.provide([backup, provider.services]))
-    }))
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
 })

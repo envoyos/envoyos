@@ -1,7 +1,7 @@
 import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { ConfigProvider, Effect, Layer } from "effect"
-import { HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { FetchHttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiMiddleware } from "effect/http-api"
 import { createServer } from "node:http"
 
@@ -31,7 +31,10 @@ export const identityEndpoints = Effect.fnUntraced(function*(settings: Readonly<
   ).pipe(
     Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
     Layer.provideMerge(runtime),
-    Layer.provide([environment, Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer))])
+    Layer.provide([
+      environment,
+      Credentials.optionalLayer.pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer]))
+    ])
   )
   // The Node client sends the Home host header that the identity gate checks. The fetch client replaces it.
   const context = yield* Layer.build(Layer.merge(server, NodeHttpClient.layerNodeHttp))

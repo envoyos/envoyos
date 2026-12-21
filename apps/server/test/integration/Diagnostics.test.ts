@@ -127,7 +127,7 @@ it.effect("reads only projected Axiom fields for a trace", () =>
       assert.include(tree, "+1ms    Runs.submit")
       assert.include(tree, "SQL ×3 total 1.25ms")
     }).pipe(Effect.provide(receiver))
-  }))
+  }).pipe(Effect.provide(FetchHttpClient.layer)))
 
 it.effect("serves correlated local logs and traces even with stale remote settings", () =>
   Effect.gen(function*() {
@@ -225,7 +225,7 @@ it.effect("serves correlated local logs and traces even with stale remote settin
         })))
       )
     )
-  ))
+  ).pipe(Effect.provide(FetchHttpClient.layer)))
 
 it.effect("keeps production failures and slow requests without logging ordinary traffic", () =>
   Effect.gen(function*() {
@@ -266,7 +266,7 @@ it.effect("keeps production failures and slow requests without logging ordinary 
         })))
       )
     )
-  ))
+  ).pipe(Effect.provide(FetchHttpClient.layer)))
 
 it.effect("exports one heartbeat role and only approved operational messages over OTLP", () =>
   Effect.gen(function*() {

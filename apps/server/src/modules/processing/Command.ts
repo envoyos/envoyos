@@ -9,6 +9,7 @@ import type { Credentials } from "@envoyos/identity/Credentials"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Console, Effect, FileSystem } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
+import type { HttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import type { OperatorError } from "../system/OperatorError.ts"
@@ -27,7 +28,11 @@ const read = Effect.fnUntraced(function*(path: string) {
 
 type AsPrincipal = <A, E, R>(
   work: (actor: Principal) => Effect.Effect<A, E, R>
-) => Effect.Effect<void, OperatorError, Exclude<R, Database | Credentials> | FileSystem.FileSystem>
+) => Effect.Effect<
+  void,
+  OperatorError,
+  Exclude<R, Database | Credentials> | FileSystem.FileSystem | HttpClient.HttpClient
+>
 
 /**
  * Commands operate only on explicit local files and never replace existing output.

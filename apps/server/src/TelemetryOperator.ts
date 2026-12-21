@@ -15,6 +15,7 @@ import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
 import * as Summaries from "@envoyos/telemetry/operations/Summaries"
 import { Config, Console, Effect, type FileSystem, Option } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
+import type { HttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import type { OperatorError } from "./modules/system/OperatorError.ts"
@@ -23,7 +24,11 @@ import { traceTree } from "./modules/telemetry/TraceTree.ts"
 type Owner = <A, E, R>(
   work: (id: OwnerId, apps: ReadonlyArray<string>) => Effect.Effect<A, E, R>,
   format?: (value: A) => string
-) => Effect.Effect<void, OperatorError, Exclude<R, Database | Credentials> | FileSystem.FileSystem>
+) => Effect.Effect<
+  void,
+  OperatorError,
+  Exclude<R, Database | Credentials> | FileSystem.FileSystem | HttpClient.HttpClient
+>
 
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
 

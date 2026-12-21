@@ -80,7 +80,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* installedStorage.pipe(
-        Effect.provide([runtime, Credentials.optionalLayer, FetchHttpClient.layer]),
+        Effect.provide([
+          runtime,
+          Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer)),
+          FetchHttpClient.layer
+        ]),
         Effect.provide(NodeServices.layer)
       )
     }))

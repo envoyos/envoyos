@@ -13,6 +13,7 @@ import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Effect, Layer, Queue } from "effect"
 
 import { executionSettings } from "./config/ExecutionSettings.ts"
+import { HttpSettings } from "./config/HttpSettings.ts"
 import type { ServerConfig } from "./config/ServerConfig.ts"
 import { AccessRevocations } from "./modules/identity/AccessRevocations.ts"
 import { workerDispatch } from "./modules/workflows/Availability.ts"
@@ -42,14 +43,14 @@ export const runtime = (config: ServerConfig, storage: StorageProvider["Service"
     const wakeups = settings.schedulerNotifications ? Wakeups.layer : Wakeups.disabled
 
     const serving = Effect.gen(function*() {
-      const { idleTimeout, platform } = yield* Effect.promise(() => import("./Platform.ts"))
+      const { platform } = yield* Effect.promise(() => import("./Platform.ts"))
       const { wakeInstallation } = yield* Effect.promise(() => import("./modules/system/Agent.ts"))
       const webhook = platformWebhook("https://api." + config.domain + config.suffix)
 
       // A parked claim pulses well inside the socket idle timeout, so neither the server nor a proxy closes it.
       const workers = workerDispatch({
         hold: settings.workerClaimHoldMs,
-        keepalive: Math.min(20000, Math.floor((yield* idleTimeout) / 2))
+        keepalive: Math.min(20000, Math.floor((yield* HttpSettings).idleTimeout / 2))
       })
 
       // Parked worker claims wake on `worker:<app>`. The database stays the source of truth for every claim. With no

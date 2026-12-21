@@ -9,11 +9,12 @@ import { apiPolicy, referencePolicy } from "@envoyos/protocol/SecurityPolicy"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { httpLog } from "@envoyos/telemetry/LogPolicy"
 import { observeHttp } from "@envoyos/telemetry/Telemetry"
-import { ByteSize, Cause, Clock, Config, Effect, Option, Ref, Result, Schema, Semaphore } from "effect"
+import { ByteSize, Cause, Clock, Effect, Option, Ref, Result, Semaphore } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiError } from "effect/http-api"
 import { randomUUID } from "node:crypto"
 
+import { HttpSettings } from "../../config/HttpSettings.ts"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { admissionLayer, clientKey } from "../ratelimit/Admission.ts"
 import { RateClient } from "../ratelimit/Sensitive.ts"
@@ -34,17 +35,10 @@ export const ingress = (config: ServerConfig) =>
       const allowed = origins(config)
       const home = new URL(config.branding.origins.home).host
       const summary = yield* httpLog
-      const concurrency = yield* Config.schema(
-        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4096 })),
-        "HTTP_MAX_CONCURRENCY"
-      ).pipe(Config.withDefault(64))
-      const bodyBudget = yield* Config.schema(
-        Schema.Int.check(Schema.isBetween({ minimum: 1024 * 1024, maximum: 1024 * 1024 * 1024 })),
-        "HTTP_BODY_BUDGET_BYTES"
-      ).pipe(Config.withDefault(64 * 1024 * 1024))
+      const { maxConcurrency, bodyBudget } = yield* HttpSettings
       // Parked installed workers cannot consume the owner's interactive admission budget.
       const workers = yield* Semaphore.make(128)
-      const permits = yield* Semaphore.make(concurrency)
+      const permits = yield* Semaphore.make(maxConcurrency)
       // Bytes that admitted request bodies may occupy at once, across every route.
       const bodies = yield* Semaphore.make(bodyBudget)
       const identify = yield* clientKey

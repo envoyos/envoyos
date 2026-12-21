@@ -51,7 +51,7 @@ export const operatorHost = Effect.fn("Applications.operatorHost")(
     const server = yield* service("server")
     const request = Effect.fnUntraced(function*(body: object) {
       const output = yield* docker(
-        ["exec", "-i", server, "node", "apps/server/dist/Operator.js", "applications"],
+        ["exec", "-i", server, "node", "apps/server/bundle/Operator.js", "applications"],
         JSON.stringify(body) + "\n"
       )
       return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(output.split("\n").at(-1)).pipe(

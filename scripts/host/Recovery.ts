@@ -214,7 +214,7 @@ export const enrollRecovery = Effect.fnUntraced(function*(
   yield* verifyRecoveredApp(db.project, snapshot)
   const request = Redacted.make(JSON.stringify({ snapshot, username, password: Redacted.value(password) }))
   const code = yield* spawner.exitCode(db.composeCommand(
-    ["run", "--rm", "--no-deps", "-T", "migrate", "node", "apps/server/dist/RecoverOwner.js"],
+    ["run", "--rm", "--no-deps", "-T", "migrate", "node", "apps/server/bundle/RecoverOwner.js"],
     true,
     request
   ))

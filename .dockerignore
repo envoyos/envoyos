@@ -14,3 +14,4 @@
 apps/home/src/wallpapers/*.png
 apps/home/src/wallpapers/*.mp3
 apps/home/src/wallpapers/*.webp
+**/bundle

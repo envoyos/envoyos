@@ -30,7 +30,7 @@ usage() { docker exec "$sampler" sh /Sampler.sh usage "$core"; }
 millis() { node -p "Date.now()"; }
 before=$(millis)
 first=$(usage)
-for _ in $(seq 20); do docker exec "$project-server-1" node apps/server/dist/Healthcheck.js; done
+for _ in $(seq 20); do docker exec "$project-server-1" node apps/server/bundle/Healthcheck.js; done
 probed=$(usage)
 sleep "$(awk -v ms="$(($(millis) - before))" 'BEGIN {printf "%.3f", ms / 1000}')"
 quiet=$(usage)

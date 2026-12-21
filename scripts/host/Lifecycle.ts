@@ -337,7 +337,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
     case "doctor": {
       yield* db.compose("config", "--quiet")
       yield* db.compose("ps")
-      yield* db.compose("exec", "-T", "server", "node", "apps/server/dist/Healthcheck.js")
+      yield* db.compose("exec", "-T", "server", "node", "apps/server/bundle/Healthcheck.js")
       // Exercise the real loopback mapping, including older releases with a different edge image.
       const status = yield* Effect.callback<number, string>((resume, signal) => {
         const request = get({

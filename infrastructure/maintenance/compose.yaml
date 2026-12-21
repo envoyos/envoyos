@@ -45,7 +45,7 @@ services:
   migrate:
     <<: *private
     image: &server ${SERVER_IMAGE:?Use the signed release template}
-    command: [node, apps/server/dist/Migrate.js]
+    command: [node, apps/server/bundle/Migrate.js]
     networks: [private]
     depends_on: {provision: {condition: service_completed_successfully}}
     environment: {MIGRATOR_PASSWORD_FILE: /keys/migrate/migrator_password}
@@ -88,7 +88,7 @@ services:
       AXIOM_TRACES:
       AXIOM_METRICS:
     healthcheck:
-      test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
+      test: ["CMD", "node", "apps/server/bundle/Healthcheck.js"]
       interval: 60s
       start_period: 60s
       start_interval: 1s

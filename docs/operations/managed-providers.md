@@ -32,7 +32,7 @@ Choose Cloudflare R2 and enter the account ID, or choose Amazon S3 and enter the
 Restore the provider credentials and the matching bucket contents. Leave public routes, application writes and workers paused. Once PostgreSQL is available, run the following command in the **server** container on the restored portable or Dokploy installation. A recovery clone should use a separate copy of the bucket.
 
 ```sh
-node apps/server/dist/Storage.js verify
+node apps/server/bundle/Storage.js verify
 ```
 
 The command reads the current provider settings, checks the file catalog and streams each live managed blob once. It compares the byte count and SHA-256 with PostgreSQL. It makes no changes. Allow for the cost of reading the entire collection. To check one installed app, append `--app <installation-uuid>`.

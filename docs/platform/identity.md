@@ -14,7 +14,7 @@ Use the private link from the [Linux installer](../operations/quick-install.md) 
 
 Owner setup defaults to protected mode. In browser mode (`OWNER_SETUP_MODE=browser`, or `--browser-setup` at install) the first visitor can claim an empty workspace during the first 10 minutes after API startup. A restart preserves the original deadline. Only an administrator can reopen setup with `envoyos setup --reopen`, `pnpm dev setup` for a local app stack or `pnpm dev setup --fixtures` for fixtures. Issuing a new window or secret invalidates earlier challenges. Enrollment closes setup permanently. A quarantined restore always requires private enrollment.
 
-In protected mode, run `envoyos bootstrap` privately and enter the 15-minute secret at `/auth?setup`. For a manual deployment use `node apps/server/dist/Bootstrap.js` inside the server. Never send the secret in a query parameter, CI output or a support ticket.
+In protected mode, run `envoyos bootstrap` privately and enter the 15-minute secret at `/auth?setup`. For a manual deployment use `node apps/server/bundle/Bootstrap.js` inside the server. Never send the secret in a query parameter, CI output or a support ticket.
 
 Home and Console expose the workspace name and logo through `/public/owner.json` and `/public/owner.png`. The uncached JSON includes `setup` (`browser`, `expired`, `protected`, `recovery` or `complete`) and remaining milliseconds for open browser setup. The browser crops JPEG, PNG or WebP up to 10 MB. The server stores a 256 px PNG. Explicit brand icons and SEO images take precedence.
 

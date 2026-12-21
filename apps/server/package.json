@@ -3,6 +3,9 @@
   "version": "0.1.0-beta.2",
   "private": true,
   "type": "module",
+  "scripts": {
+    "bundle": "node scripts/Bundle.ts"
+  },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/sql-pg": "catalog:",

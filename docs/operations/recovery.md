@@ -128,7 +128,7 @@ recovery_compose run --rm --no-deps -T operator recovery report
 
 ```sh
 recovery_compose up -d --no-deps enrollment enrollment_proxy
-recovery_compose exec enrollment node apps/server/dist/Bootstrap.js
+recovery_compose exec enrollment node apps/server/bundle/Bootstrap.js
 ```
 
 6. Set a new owner username and password. Store the new recovery codes offline. Sign in again with a clean browser session. Confirm `ownerEnrolled` and the remaining held workflow count in the report. Stop enrollment. Release closes offline review. Held work stays fenced.

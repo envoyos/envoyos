@@ -9,6 +9,8 @@ The server hosts the platform API and authorizes installed application calls. [m
 | Change a public endpoint      | [API contracts](../../packages/api/README.md) and the matching [module](src/modules)                                              |
 | Change a table                | [Database guide](../../docs/platform/database.md) and [migrations](drizzle)                                                       |
 
+The image runs a bundle, not `tsc` output. [Bundle.ts](scripts/Bundle.ts) builds one file per entry point into `bundle/`, with shared code and on-demand providers as chunks and `sharp` copied into `bundle/node_modules`. Run `pnpm --filter @envoyos/server bundle` and start with `node apps/server/bundle/main.js`.
+
 Run `pnpm dev` at the repository root for local HTTPS and dependencies. Choose a [test suite](test/README.md) that exercises the behavior you changed.
 
 ## Follow a request

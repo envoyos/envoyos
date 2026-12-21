@@ -30,7 +30,7 @@ Use an owner session on the API host. Scalar at `/docs` lists the event routes a
 | `POST /subscribers/:subscriber`               | Set `mode`, `reason` and optionally `capacity` from 1 to 64                                                            |
 | `POST /:id/replay`                            | Select one event with an action, reason, preview flag and optional subscriber                                          |
 
-The local CLI uses trusted database access. Load the server environment in a private shell. In Compose use `docker exec "$project-server-1" node apps/server/dist/Operator.js events subscribers` with your Compose project in `project`.
+The local CLI uses trusted database access. Load the server environment in a private shell. In Compose use `docker exec "$project-server-1" node apps/server/bundle/Operator.js events subscribers` with your Compose project in `project`.
 
 ```sh
 pnpm events catalogue

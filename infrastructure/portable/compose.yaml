@@ -53,7 +53,7 @@ services:
     <<: *app
     image: ${SERVER_IMAGE:?provide the verified server image}
     profiles: [migrate]
-    command: ["node", "apps/server/dist/Migrate.js"]
+    command: ["node", "apps/server/bundle/Migrate.js"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -110,7 +110,7 @@ services:
     secrets: [runtime_password, engine_password, vault, archive_key, control_key]
     stop_grace_period: 30s
     healthcheck:
-      test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
+      test: ["CMD", "node", "apps/server/bundle/Healthcheck.js"]
       interval: 60s
       start_period: 60s
       start_interval: 1s

@@ -69,7 +69,7 @@ Use [share-create](identity.md) at `/auth` on Home. Choose a guest, an unlisted 
 Run the commands against the intended stack. For local development use the server container with its existing environment. Replace the example container name with the name from `docker ps`.
 
 ```sh
-docker exec <server-container> node apps/server/dist/Storage.js reconcile --app alpha
+docker exec <server-container> node apps/server/bundle/Storage.js reconcile --app alpha
 ```
 
 With the runtime database and provider settings exported, the equivalent workspace commands are below. Migration and rollback write only with `--apply`.

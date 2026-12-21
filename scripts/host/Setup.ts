@@ -63,13 +63,13 @@ export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean, reope
     yield* Console.log(yield* docker(["exec", yield* host.https, "cat", "/data/caddy/pki/authorities/local/root.crt"]))
   }
   if (bootstrap) {
-    const secret = yield* docker(["exec", host.server, "node", "apps/server/dist/Bootstrap.js"]).pipe(
+    const secret = yield* docker(["exec", host.server, "node", "apps/server/bundle/Bootstrap.js"]).pipe(
       Effect.mapError(() => "Enrollment unavailable. Check whether the owner is already enrolled.")
     )
     return yield* Console.log(secret)
   }
   if (reopen) {
-    yield* docker(["exec", host.server, "node", "apps/server/dist/Bootstrap.js", "--reopen"]).pipe(
+    yield* docker(["exec", host.server, "node", "apps/server/bundle/Bootstrap.js", "--reopen"]).pipe(
       Effect.mapError(() => "Cannot reopen setup. Check owner status and protected setup mode.")
     )
     yield* Console.log("Setup is open for 10 minutes. The first visitor can claim the workspace.")

@@ -41,7 +41,7 @@ export const operator = (args: ReadonlyArray<string>) => exclusive(Effect.gen(fu
 
   const db = yield* runtime(host, host.state.current)
 
-  return yield* db.compose("exec", "-T", "server", "node", "apps/server/dist/Operator.js", ...args)
+  return yield* db.compose("exec", "-T", "server", "node", "apps/server/bundle/Operator.js", ...args)
 }))
 
 const withConsoleKit = Effect.fnUntraced(function*<A, E, R>(

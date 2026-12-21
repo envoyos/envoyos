@@ -45,7 +45,7 @@ On the share host, POST to `/search` for public file names. Listing requires a s
 
 ## Build and inspect the index
 
-The [event dispatcher](../execution/events.md) indexes committed changes automatically. The [scheduler](../execution/scheduling.md) runs a repair at 03:00 UTC by default. Rebuild manually to repair a gap. If a provider changed during a rebuild, restart with `--restart`. Use the same runtime database, fixture and disabled-app settings as the server. In Docker, run `docker exec "$project-server-1" node apps/server/dist/Search.js status` with the Compose project name in `project`. Substitute the commands below after `Search.js` or run them from the repository with the server environment.
+The [event dispatcher](../execution/events.md) indexes committed changes automatically. The [scheduler](../execution/scheduling.md) runs a repair at 03:00 UTC by default. Rebuild manually to repair a gap. If a provider changed during a rebuild, restart with `--restart`. Use the same runtime database, fixture and disabled-app settings as the server. In Docker, run `docker exec "$project-server-1" node apps/server/bundle/Search.js status` with the Compose project name in `project`. Substitute the commands below after `Search.js` or run them from the repository with the server environment.
 
 ```sh
 pnpm run search rebuild

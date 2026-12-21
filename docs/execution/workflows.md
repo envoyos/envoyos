@@ -37,7 +37,7 @@ Use an owner session for the system routes. Start at `GET /system/runs`. Inspect
 
 ## Use the operator CLI
 
-Run these commands only from a trusted shell. The CLI uses local owner authority. Use the server's runtime database URL and the same app and fixture settings. In Compose, run `docker exec "$project-server-1" node apps/server/dist/Operator.js runs list` with the Compose project name in `project`.
+Run these commands only from a trusted shell. The CLI uses local owner authority. Use the server's runtime database URL and the same app and fixture settings. In Compose, run `docker exec "$project-server-1" node apps/server/bundle/Operator.js runs list` with the Compose project name in `project`.
 
 ```sh
 pnpm jobs list

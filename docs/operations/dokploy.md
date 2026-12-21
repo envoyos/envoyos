@@ -86,7 +86,7 @@ docker compose run --rm -T --no-deps -v "${project}_database:/restore" -v "${pro
   -e RECOVERY_REMOTE="$remote" -e RECOVERY_LOCAL=1 backup backup recover "$SNAPSHOT"
 docker compose up -d --wait postgres
 docker compose run --rm -T --no-deps agent test-recovery "$SNAPSHOT"
-docker compose run --rm --no-deps migrate node apps/server/dist/RecoverOwner.js --interactive "$SNAPSHOT"
+docker compose run --rm --no-deps migrate node apps/server/bundle/RecoverOwner.js --interactive "$SNAPSHOT"
 docker compose run --rm -T --no-deps -v "${project}_socket:/var/run/postgresql:ro" \
   -v "${project}_files:/restore-files" keys finish-recovery
 docker compose up -d --wait

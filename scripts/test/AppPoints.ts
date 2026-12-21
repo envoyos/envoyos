@@ -122,7 +122,7 @@ Effect.gen(function*() {
     ]),
     (key) => docker(["rm", "-f", key]).pipe(Effect.orDie)
   )
-  yield* docker(["exec", server, "node", "apps/server/dist/Migrate.js"])
+  yield* docker(["exec", server, "node", "apps/server/bundle/Migrate.js"])
   const owner = randomUUID()
   const id = Deployment.fields.id.make(randomUUID())
   const other = randomUUID()
@@ -168,7 +168,7 @@ Effect.gen(function*() {
     postgres: Effect.succeed(pg),
     request: Effect.fnUntraced(function*(body: object) {
       const output = yield* docker(
-        ["exec", "-i", server, "node", "apps/server/dist/Operator.js", "applications"],
+        ["exec", "-i", server, "node", "apps/server/bundle/Operator.js", "applications"],
         JSON.stringify(body) + "\n"
       )
       if ("action" in body && body.action === "activateRestore" && loseActivation) {

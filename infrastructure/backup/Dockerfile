@@ -4,4 +4,4 @@ RUN CGO_ENABLED=0 go install filippo.io/age/cmd/age@v1.4.0
 
 FROM ${IMAGE}
 COPY --from=encryption /go/bin/age /usr/local/bin/age
-ENTRYPOINT ["node","apps/server/dist/RecoveryOperator.js"]
+ENTRYPOINT ["node","apps/server/bundle/RecoveryOperator.js"]

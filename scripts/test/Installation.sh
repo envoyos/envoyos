@@ -34,9 +34,9 @@ if docker run --rm --network none --tmpfs /keys -v "${project}_database:/databas
 fi
 compose run -T --rm --no-deps provision
 compose run -T --rm --no-deps migrate
-compose exec -T server node apps/server/dist/Healthcheck.js
+compose exec -T server node apps/server/bundle/Healthcheck.js
 compose stop backup server
 compose run -T --rm --no-deps -v "${project}_socket:/var/run/postgresql:ro" keys rotate
 compose up -d --wait --wait-timeout 120 server
-compose exec -T server node apps/server/dist/Healthcheck.js
+compose exec -T server node apps/server/bundle/Healthcheck.js
 compose run --rm -T --no-deps backup backup list | grep -Eq '"id":"[a-f0-9]{64}"'

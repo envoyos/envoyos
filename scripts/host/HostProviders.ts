@@ -83,7 +83,7 @@ const edgeOrigin = Effect.fnUntraced(
 /** @internal */
 export const restart = Effect.fnUntraced(function*(server: string) {
   yield* docker(["restart", server])
-  yield* docker(["exec", server, "node", "apps/server/dist/Healthcheck.js"]).pipe(
+  yield* docker(["exec", server, "node", "apps/server/bundle/Healthcheck.js"]).pipe(
     Effect.retry({ schedule: Schedule.spaced("2 seconds"), times: 14 })
   )
 })
@@ -159,7 +159,7 @@ export const providers = Effect.fnUntraced(function*(host: OperatorHost) {
   if (settings) return settings.status
 
   if (baseline?.server !== host.server) {
-    const value = yield* docker(["exec", host.server, "node", "apps/server/dist/ProviderProbe.js", "status"])
+    const value = yield* docker(["exec", host.server, "node", "apps/server/bundle/ProviderProbe.js", "status"])
     baseline = {
       server: host.server,
       status: yield* Schema.decodeUnknownEffect(Schema.fromJsonString(HostProviders))(value)
@@ -221,7 +221,7 @@ export const runConfiguration = Effect.fnUntraced(
 
     yield* progress("Validating settings")
     const ciphertext = yield* docker(
-      ["exec", "-i", host.server, "node", "apps/server/dist/ProviderProbe.js"],
+      ["exec", "-i", host.server, "node", "apps/server/bundle/ProviderProbe.js"],
       JSON.stringify(request)
     ).pipe(
       Effect.mapError(() => "Validation failed. Check the settings, credentials and provider permissions.")

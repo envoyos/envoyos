@@ -83,7 +83,7 @@ export const provisionCache = Effect.fnUntraced(function*(project: string, serve
 
 /** @internal */
 export const verifyCache = Effect.fnUntraced(function*(server: string) {
-  yield* docker(["exec", server, "node", "apps/server/dist/ProviderProbe.js", "cache"]).pipe(
+  yield* docker(["exec", server, "node", "apps/server/bundle/ProviderProbe.js", "cache"]).pipe(
     Effect.retry({ schedule: Schedule.spaced("500 millis"), times: 3 }),
     Effect.timeout("15 seconds")
   )

@@ -7,7 +7,7 @@ Copy the response's `X-Trace-Id`. Open **Traces** in Console or run one command 
 pnpm traces inspect TRACE_ID --tree
 
 # Inside the server container
-node apps/server/dist/Operator.js traces inspect TRACE_ID --tree
+node apps/server/bundle/Operator.js traces inspect TRACE_ID --tree
 ```
 
 ## Investigate a slow request

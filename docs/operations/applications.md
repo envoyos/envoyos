@@ -126,7 +126,7 @@ The host sets `ENVOYOS_TRANSPORT=private` in generated Compose. Install the matc
 The agent attaches the edge to the installation's internal Docker bridge before starting the app. Docker resolves `<installation UUID>.issuer.invalid` on that bridge. The edge accepts plain HTTP on unpublished port 8081 from that bridge for three requests only.
 
 - `GET /health/ready` checks Core readiness.
-- `POST /installed/session` handles login exchange, session checks, service calls and model streams.
+- `POST /installed/session` handles login exchange, signed access decisions, the revocation watch, telemetry batches, service calls and model streams.
 - `POST /installed/worker` handles claims, renewals, results and job services.
 
 Keep port 8081 private. Both containers must run on the same trusted host. The edge sets the upstream Host to the public API host. Core still checks the credential and installation. The browser uses public HTTPS for Home authorization, callbacks and app traffic. External models, presigned object transfers, remote storage, integrations and telemetry exports can still need outbound access.

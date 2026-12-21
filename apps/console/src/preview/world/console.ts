@@ -472,10 +472,16 @@ export function createWorld(scenario: string) {
       name: "Summarize weekly activity",
       app: "tide",
       status: "running",
-      id: "agent-13",
+      id: "6f1d2a4e-8c3b-4f7a-9e21-5b0c7d9a1301",
+      parent: null,
+      reason: null,
+      receipt: null,
       revision: 3,
       turn: 7,
+      created: now - 5 * minute,
+      updated: now - minute,
       deadline: now + minute,
+      expires: now + 86400000,
       calls: 6,
       cost: 325,
       budget: 1000
@@ -483,7 +489,27 @@ export function createWorld(scenario: string) {
     mcp: [
       ...tideTools,
       ...tideContent,
-      { name: "Local editor", id: "editor", section: "Sessions", status: "Connected" }
+      {
+        section: "Clients",
+        id: "0d4c6b2e-7a1f-4e8b-9c35-2f6a8d1b4e70",
+        name: "Local editor",
+        clientId: "envoyos-desktop",
+        lastUsed: now - minute,
+        scopes: [{ app: "tide", resources: true, prompts: true }],
+        discovery: "dynamic",
+        audience: "https://mcp.example.invalid/mcp",
+        created: now - 86400000,
+        expires: now + 30 * 86400000,
+        revoked: false
+      },
+      {
+        section: "Sessions",
+        id: "5a9e3c1d-2b7f-4d6a-8e40-1c3f5b7d9a20",
+        client: "0d4c6b2e-7a1f-4e8b-9c35-2f6a8d1b4e70",
+        started: now - 10 * minute,
+        expires: now + 50 * minute,
+        closed: false
+      }
     ],
     usage: [
       ...Array.from({ length: 90 }, (_, i) => ["tide", "tide", "drive", "photos"].map((app, j) => {
@@ -507,7 +533,7 @@ export function createWorld(scenario: string) {
         }
       })).flat(),
       {
-        id: "request-1",
+        id: "9b2e4d6f-1a3c-4e5b-8d7f-0a2c4e6b8d11",
         title: "tide",
         app: "tide",
         role: "drafting",
@@ -538,7 +564,7 @@ export function createWorld(scenario: string) {
         outstanding: 18000
       }
     ],
-    budgets: [{ id: "monthly-limit", name: "Monthly limit", limit: 25000000, period: "month" }],
+    budgets: [{ id: "3e7a9c1b-5d2f-4a6e-8b0c-9d1f3a5c7e90", name: "Monthly limit", limit: 25000000, period: "month" }],
     accounts: providers.map((provider, i) => ({
       provider: provider.toLowerCase(),
       id: "cbd25218-28e0-496d-9ba2-f532a8afc25" + i,

@@ -50,7 +50,8 @@ export const addConnection = previewWrite(
   ),
   (payload, preview, get) =>
     preview.write("addConnection")({ row: payload, params: { id: "" }, key: "", value: "" }, get).pipe(
-      Effect.flatMap(decodeIdentified)
+      Effect.flatMap(decodeIdentified),
+      Effect.tap(() => Effect.sync(() => get.refresh(providersAtom)))
     )
 ).pipe(Atom.setIdleTTL(0))
 
@@ -73,7 +74,8 @@ export const updateConnection = Atom.family((id: typeof Uuid.Type) =>
     ),
     (payload, preview, get) =>
       preview.write("updateConnection")({ row: { ...payload, id }, params: { id }, key: "", value: "" }, get).pipe(
-        Effect.flatMap(decodeIdentified)
+        Effect.flatMap(decodeIdentified),
+        Effect.tap(() => Effect.sync(() => get.refresh(providersAtom)))
       )
   ).pipe(Atom.setIdleTTL(0))
 )

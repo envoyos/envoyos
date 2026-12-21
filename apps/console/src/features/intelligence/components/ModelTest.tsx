@@ -4,8 +4,6 @@
  * @since 0.0.1
  */
 import type { profile } from "@envoyos/protocol/ai/Profiles"
-import { Evaluation } from "@envoyos/protocol/Knowledge"
-import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import {
@@ -17,13 +15,21 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
-import { Schema } from "effect"
-import { Atom } from "effect/reactivity"
-import { useState } from "react"
+import { useForm } from "@tanstack/react-form"
+import { Option, Schema } from "effect"
+import { useMemo, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { microdollars, money, usd } from "../model/spend.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureTag } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
+import { testModel } from "../atoms/roles.ts"
+import { examplePrompts, modelTestForm, type TestMode } from "../model/modelTestForm.ts"
+import { usd } from "../model/spend.ts"
+
+const testModes: ReadonlyArray<TestMode> = ["text", "structured", "embedding"]
 
 function failure(reason: string | undefined, size: number | undefined) {
   switch (reason) {
@@ -55,61 +61,14 @@ export function ModelTest({ app, role, model, modes, capped }: {
   modes: ReadonlyArray<string>
   capped: boolean
 }) {
-  const { operator, href } = useScreen()
+  const { href } = useScreen()
   const [open, setOpen] = useState(false)
-  const [amount, setAmount] = useState("")
-  const [consent, setConsent] = useState(false)
-  const command = operator.command("testModel")
-  const { result, submit } = useMutation(command)
   const remote = model.provider !== "ollama"
-  const mode = ["text", "structured", "embedding"].find((candidate) =>
+  const mode = testModes.find((candidate) =>
     modes.includes(candidate) && model.modes.some((value) => value === candidate)
   )
   if (!mode) return null
 
-  const maxCost = remote ? microdollars(amount) : 0
-  const valid = !remote || (capped && consent && Schema.is(money)(amount) && maxCost > 0 && maxCost <= 1_000_000_000)
-  const outcome = result._tag === "Success" && Schema.is(Evaluation)(result.value) ? result.value.report[0] : undefined
-  const prompt = mode === "structured"
-    ? "Return the number 1 as count."
-    : mode === "embedding"
-    ? "Search test"
-    : "Reply with OK."
-  function send() {
-    if (!valid || result.waiting) return
-    const key = crypto.randomUUID()
-    const input = {
-      key,
-      profile: role,
-      mode,
-      prompt,
-      privacy: model.privacy[0],
-      revision: model.revision,
-      maxTokens: Math.min(model.maxTokens, 32),
-      ...(mode === "structured" &&
-        {
-          schema: {
-            type: "object",
-            properties: { count: { type: "integer" } },
-            required: ["count"],
-            additionalProperties: false
-          }
-        })
-    }
-    submit({
-      key,
-      value: "",
-      row: {
-        app,
-        profiles: [role],
-        pinnedProfile: model.name,
-        consent: true,
-        maxCost,
-        cases: [{ name: "Console role test", input, expected: [], citations: [] }]
-      }
-    })
-    setConsent(false)
-  }
   return (
     <div className="min-w-0 text-right text-xs text-fg-muted">
       {remote && !capped
@@ -118,94 +77,142 @@ export function ModelTest({ app, role, model, modes, capped }: {
             Set a test budget
           </a>
         )
-        : (
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={result.waiting}
-            onClick={() => {
-              command.registry.set(command.atom, Atom.Reset)
-              setOpen(true)
-            }}
-          >
-            Test model
-          </Button>
-        )}
-      {open && (
-        <Dialog
-          open
-          onOpenChange={(next) => {
-            if (!next && !result.waiting) {
-              command.registry.set(command.atom, Atom.Reset)
-              setOpen(false)
-              setConsent(false)
-            }
+        : <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Test model</Button>}
+      {open && <ModelTestDialog app={app} role={role} model={model} mode={mode} close={() => setOpen(false)} />}
+    </div>
+  )
+}
+
+function ModelTestDialog({ app, role, model, mode, close }: {
+  app: string
+  role: string
+  model: typeof profile.Type
+  mode: TestMode
+  close: () => void
+}) {
+  const { operator } = useScreen()
+  const test = useWrite(testModel)
+  const remote = model.provider !== "ollama"
+  const schema = useMemo(() => modelTestForm({ app, role, model, mode }), [app, role, model, mode])
+  const form = useForm({
+    defaultValues: { prompt: examplePrompts[mode], amount: "", consent: false },
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value, formApi }) =>
+      test.submit(Schema.decodeSync(schema)(value)).then(() => {
+        // Each paid test needs its own authorization.
+        formApi.setFieldValue("consent", false)
+      })
+  })
+  const outcome = test.result._tag === "Success" ? test.result.value.report[0] : undefined
+  const failed = !test.pending && test.result._tag !== "Initial" && !outcome?.success
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next && !test.pending) close()
+      }}
+    >
+      <DialogContent showClose={!test.pending}>
+        <DialogHeader>
+          <DialogTitle>Test {role}</DialogTitle>
+          <DialogDescription>
+            {mode === "embedding" ? "Embed" : "Send"} a prompt once to {model.provider} /{" "}
+            {model.model}. No app data or fallback models are used.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void form.handleSubmit()
           }}
         >
-          <DialogContent showClose={!result.waiting}>
-            <DialogHeader>
-              <DialogTitle>Test {role}</DialogTitle>
-              <DialogDescription>
-                {mode === "embedding" ? "Embed" : "Send"} “{prompt}” once to {model.provider} /{" "}
-                {model.model}. No app data or fallback models are used.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogBody className="grid gap-3">
-              {remote && (
-                <>
-                  <label className="grid gap-1.5">
-                    Maximum charge (USD)
-                    <Input
-                      value={amount}
-                      disabled={result.waiting}
-                      inputMode="decimal"
-                      placeholder="0.50"
-                      onChange={(event) => {
-                        setAmount(event.target.value)
-                        setConsent(false)
-                      }}
-                    />
-                  </label>
-                  <p className="text-xs text-fg-muted">
-                    The gateway reserves the full context window at the profile’s rates. Actual usage is settled after
-                    the response.
-                  </p>
-                  <label className="flex items-start gap-2">
-                    <Checkbox
-                      checked={consent}
-                      disabled={result.waiting}
-                      onCheckedChange={(value) => setConsent(value === true)}
-                    />I authorize one paid test within this limit.
-                  </label>
-                </>
+          <DialogBody className="grid gap-3">
+            <form.Field name="prompt">
+              {(field) => (
+                <Field invalid={!!fieldError(field.state.meta)}>
+                  <FieldLabel>Prompt</FieldLabel>
+                  <Input
+                    value={field.state.value}
+                    disabled={test.pending}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                  />
+                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                </Field>
               )}
-              {!result.waiting && outcome?.success && (
-                <p role="status" className="flex flex-wrap justify-between gap-2">
-                  <span>
-                    {operator.preview ? "Simulated test" : "Model responded"}
-                    {outcome.dimension !== undefined &&
-                      " with " + outcome.dimension.toLocaleString() + "-dimension vectors"}
-                  </span>
-                  <span className="tabular-nums">{usd(outcome.cost ?? 0)}</span>
-                </p>
-              )}
-              {!result.waiting && result._tag !== "Initial" && !outcome?.success && (
-                <p role="alert">
-                  {failure(
-                    outcome && !outcome.success ? outcome.reason : undefined,
-                    mode === "embedding" ? model.dimension : undefined
+            </form.Field>
+            {remote && (
+              <>
+                <form.Field name="amount">
+                  {(field) => (
+                    <Field invalid={!!fieldError(field.state.meta)}>
+                      <FieldLabel>Maximum charge (USD)</FieldLabel>
+                      <Input
+                        value={field.state.value}
+                        disabled={test.pending}
+                        inputMode="decimal"
+                        placeholder="0.50"
+                        onChange={(event) => {
+                          field.handleChange(event.target.value)
+                          form.setFieldValue("consent", false)
+                        }}
+                      />
+                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    </Field>
                   )}
+                </form.Field>
+                <p className="text-xs text-fg-muted">
+                  The gateway reserves the full context window at the profile’s rates. Actual usage is settled after the
+                  response.
                 </p>
+                <form.Field name="consent">
+                  {(field) => (
+                    <label className="flex items-start gap-2">
+                      <Checkbox
+                        checked={field.state.value}
+                        disabled={test.pending}
+                        onCheckedChange={(value) => field.handleChange(value === true)}
+                      />I authorize one paid test within this limit.
+                    </label>
+                  )}
+                </form.Field>
+              </>
+            )}
+            {!test.pending && outcome?.success && (
+              <p role="status" className="flex flex-wrap justify-between gap-2">
+                <span>
+                  {operator.preview ? "Simulated test" : "Model responded"}
+                  {outcome.dimension !== undefined &&
+                    " with " + outcome.dimension.toLocaleString() + "-dimension vectors"}
+                </span>
+                <span className="tabular-nums">{usd(outcome.cost ?? 0)}</span>
+              </p>
+            )}
+            {failed && (
+              <p role="alert">
+                {failure(
+                  outcome && !outcome.success ? outcome.reason : failureTag(test.result),
+                  mode === "embedding" ? model.dimension : undefined
+                )}
+              </p>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <form.Subscribe selector={(state) => state.values}>
+              {(values) => (
+                <Button
+                  type="submit"
+                  loading={test.pending}
+                  disabled={test.pending || !Schema.decodeUnknownOption(schema)(values).pipe(Option.isSome)}
+                >
+                  Run test
+                </Button>
               )}
-            </DialogBody>
-            <DialogFooter>
-              <Button loading={result.waiting} disabled={!valid || result.waiting} onClick={send}>
-                Run test
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
-    </div>
+            </form.Subscribe>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -3,20 +3,17 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { mode } from "@envoyos/protocol/ai/Profiles"
-import { Schema } from "effect"
+import type { DeclaredRole as Declared } from "@envoyos/api/Intelligence"
 
 import { humanize } from "../../../lib/records.ts"
 
-/** @internal */
-export const declaredRole = Schema.Struct({
-  app: Schema.String,
-  title: Schema.String,
-  role: Schema.String,
-  modes: Schema.Array(mode),
-  streaming: Schema.Boolean,
-  tools: Schema.Boolean
-})
+/**
+ * A role an installed app declares, with the modes and features its model must support.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type DeclaredRole = typeof Declared.Type
 
 const titles = new Map([["search-embedding", "Search embeddings"]])
 

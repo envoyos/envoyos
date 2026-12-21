@@ -1,17 +1,27 @@
-import { assignment, type profile, supports, workloads } from "@envoyos/protocol/ai/Profiles"
-import { useMutation } from "@envoyos/react/Requests"
+/**
+ * One role's model profile, fallback and processing permissions.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { budget } from "@envoyos/protocol/ai/Budgets"
+import { type profile, supports, workloads } from "@envoyos/protocol/ai/Profiles"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { Schema } from "effect"
-import { useEffect, useState } from "react"
+import { useForm, useStore } from "@tanstack/react-form"
+import { Exit, Option, Schema } from "effect"
+import { useState } from "react"
 
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type Entry, humanize } from "../../../lib/records.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
+import { humanize } from "../../../lib/records.ts"
+import { assignRole } from "../atoms/profiles.ts"
 import { providerName } from "../model/providerName.ts"
-import { type declaredRole, roleTitle } from "../model/roles.ts"
+import { roleAssignmentForm, roleNeeds } from "../model/roleAssignmentForm.ts"
+import { type DeclaredRole, roleTitle } from "../model/roles.ts"
 import { usd } from "../model/spend.ts"
 import { ModelTest } from "./ModelTest.tsx"
 import { Choice } from "./RoleSetup.tsx"
@@ -21,50 +31,61 @@ export function Assignment(
   { app, role, profiles, draft, declaration, budgets }: {
     app: string
     role: string
-    declaration?: typeof declaredRole.Type | undefined
-    budgets?: ReadonlyArray<Entry> | undefined
+    declaration?: DeclaredRole | undefined
+    budgets?: ReadonlyArray<typeof budget.Type> | undefined
     profiles: ReadonlyArray<typeof profile.Type>
-    draft?: { change: (name: string) => void; duplicate: boolean; cancel: () => void }
+    draft?: { taken: ReadonlySet<string>; cancel: () => void }
   }
 ) {
-  const { operator } = useScreen()
+  const { notify } = useScreen()
   const current = draft
     ? undefined
     : profiles.find((item) => item.roles?.some((grant) => grant.app === app && grant.role === role))
   const grant = current?.roles?.find((item) => item.app === app && item.role === role)
-  const [fallback, setFallback] = useState(grant?.fallback ?? "")
-  const [external, setExternal] = useState(!!grant?.allowExternal)
-  const [cross, setCross] = useState(!!grant?.allowCrossProvider)
-  const [name, setName] = useState(current?.name ?? "")
-  const { result, submit } = useMutation(operator.command("assignRole"))
-  const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const required = declaration ?? workloads.find((item) => item.app === app && item.role === role)
-  const options = profiles.filter((item) =>
-    item.enabled && supports(item, app, role) &&
-    (!declaration || (declaration.modes.every((mode) => item.modes.includes(mode)) &&
-      (!declaration.tools || item.tools) && (!declaration.streaming || item.streaming)))
-  ).map((item) => item.name)
-  const primary = profiles.find((item) => item.name === name)
-  const alternate = profiles.find((item) => item.name === fallback)
+  const assign = useWrite(assignRole)
+  const optionsFor = (name: string) =>
+    profiles.filter((item) =>
+      item.enabled && supports(item, app, name) &&
+      (!declaration || (declaration.modes.every((mode) => item.modes.includes(mode)) &&
+        (!declaration.tools || item.tools) && (!declaration.streaming || item.streaming)))
+    ).map((item) => item.name)
+  const schema = roleAssignmentForm({
+    app,
+    previous: current?.name,
+    profiles,
+    options: optionsFor,
+    taken: draft?.taken
+  })
+  const initial = {
+    role,
+    profile: current?.name ?? "",
+    fallback: grant?.fallback ?? "",
+    external: !!grant?.allowExternal,
+    cross: !!grant?.allowCrossProvider
+  }
+  const form = useForm({
+    defaultValues: initial,
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value }) =>
+      assign.submit(Schema.decodeSync(schema)(value)).then((exit) => {
+        if (Exit.isFailure(exit)) return
+        notify(value.profile ? "Role assigned" : "Access revoked")
+        draft?.cancel()
+      })
+  })
+  const values = useStore(form.store, (state) => state.values)
+  const name = values.profile
+  const fallback = values.fallback
+  const required = declaration ?? workloads.find((item) => item.app === app && item.role === values.role)
+  const options = optionsFor(values.role)
+  const valid = Option.isSome(Schema.decodeUnknownOption(schema)(values))
+  const { primary, alternate, remote, crosses } = roleNeeds(profiles, name, fallback)
   const privacy = primary?.privacy.map(humanize).join(", ")
   const fallbackPrivacy = alternate?.privacy.map(humanize).join(", ")
-  const remote = !!primary && (primary.provider !== "ollama" || !!alternate && alternate.provider !== "ollama")
-  const crosses = !!primary && !!alternate && alternate.provider !== primary?.provider
-  const row = {
-    app,
-    role,
-    previous: current?.name ?? null,
-    profile: name || null,
-    ...(name && fallback && { fallback }),
-    ...(remote && external && { allowExternal: true }),
-    ...(crosses && cross && { allowCrossProvider: true })
-  }
-  const valid = Schema.is(assignment)(row)
-  const unchanged = row.profile === row.previous && row.fallback === grant?.fallback &&
-    !!row.allowExternal === !!grant?.allowExternal && !!row.allowCrossProvider === !!grant?.allowCrossProvider
+  const unchanged = !draft && name === initial.profile && fallback === initial.fallback &&
+    values.external === initial.external && values.cross === initial.cross
   const restricted = !!name && (!options.includes(name) || !!fallback && !options.includes(fallback) ||
-    (remote && !external) || (crosses && !cross))
+    (remote && !values.external) || (crosses && !values.cross))
   const limits = budgets?.filter((item) =>
     (!item.app || item.app === app) && (!item.role || item.role === role) &&
     !item.agent && (!item.model || item.model === primary?.model || item.model === alternate?.model) &&
@@ -77,41 +98,39 @@ export function Assignment(
 
   function cancel() {
     if (draft) return draft.cancel()
-    setName(current?.name ?? "")
-    setFallback(grant?.fallback ?? "")
-    setExternal(!!grant?.allowExternal)
-    setCross(!!grant?.allowCrossProvider)
-    setFailed(false)
+    form.reset()
     setExpanded(false)
   }
 
-  useSavedChange(saving && !result.waiting && result._tag === "Success", name ? "Role assigned" : "Access revoked")
-  useEffect(() => {
-    if (!saving || result.waiting || result._tag === "Initial") return
-    setFailed(result._tag === "Failure")
-    setSaving(false)
-  }, [result, saving])
+  function choose(profile: string, fallback: string) {
+    form.setFieldValue("profile", profile)
+    form.setFieldValue("fallback", fallback)
+    form.setFieldValue("external", false)
+    form.setFieldValue("cross", false)
+  }
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 @min-[680px]:grid-cols-[minmax(0,1fr)_44%_9rem] @min-[680px]:gap-4">
       <div className="min-w-0">
         {draft ?
           (
-            <>
-              <Input
-                aria-label="Add a role"
-                className="h-8"
-                value={role}
-                disabled={result.waiting}
-                placeholder="Role name"
-                onChange={(event) => draft.change(event.target.value)}
-              />
-              {role && (!valid || draft.duplicate) && (
-                <p className="mt-1 text-xs text-danger" role="alert">
-                  {draft.duplicate ? "Role already assigned or declared." : "Use a short role name without spaces."}
-                </p>
+            <form.Field name="role">
+              {(field) => (
+                <>
+                  <Input
+                    aria-label="Add a role"
+                    className="h-8"
+                    value={field.state.value}
+                    disabled={assign.pending}
+                    placeholder="Role name"
+                    onChange={(event) => field.handleChange(event.target.value)}
+                  />
+                  {field.state.value && fieldError(field.state.meta) && (
+                    <p className="mt-1 text-xs text-danger" role="alert">{fieldError(field.state.meta)}</p>
+                  )}
+                </>
               )}
-            </>
+            </form.Field>
           ) :
           (
             <>
@@ -133,37 +152,30 @@ export function Assignment(
       </div>
       <div className="col-span-full min-w-0 @min-[680px]:col-span-1">
         <Choice
-          disabled={result.waiting}
+          disabled={assign.pending}
           label={draft ? "New role profile" : role + " profile"}
           value={name}
           profiles={profiles}
           options={["", ...options]}
           change={(value) => {
-            if (value === name) {
-              return
-            }
-            setName(value)
-            setFallback("")
-            setCross(false)
-            setExternal(false)
+            if (value !== name) choose(value, "")
           }}
         />
         {name && <p className="mt-1 truncate text-xs text-fg-muted @min-[850px]:hidden">{primary?.model}</p>}
         {!options.length && <p className="mt-1 text-xs text-fg-muted">No compatible profiles enabled</p>}
-        {failed && !result.waiting && <p role="alert">Couldn’t save access. Refresh and try again.</p>}
+        {assign.failure && (
+          <p role="alert">{failureMessage(assign.result) ?? "Couldn’t save access. Refresh and try again."}</p>
+        )}
       </div>
       <div className="col-start-2 row-start-1 flex max-w-36 flex-wrap items-center justify-end gap-2 @min-[680px]:col-start-3">
         {editing && (
           <>
-            <Button size="sm" variant="ghost" disabled={result.waiting} onClick={cancel}>Cancel</Button>
+            <Button size="sm" variant="ghost" disabled={assign.pending} onClick={cancel}>Cancel</Button>
             <Button
               size="sm"
-              loading={saving && result.waiting}
-              disabled={result.waiting || restricted || unchanged || !valid || !!draft?.duplicate}
-              onClick={() => {
-                setSaving(true)
-                submit({ row, key: crypto.randomUUID(), value: "" })
-              }}
+              loading={assign.pending}
+              disabled={assign.pending || restricted || unchanged || !valid}
+              onClick={() => void form.handleSubmit()}
             >
               {action}
             </Button>
@@ -176,7 +188,7 @@ export function Assignment(
             model={current}
             modes={required?.modes ?? current.modes}
             capped={!!limits?.some((limit) =>
-              !limit.notifyOnly && !limit.paused && Number(limit.limit) > 0 &&
+              !limit.notifyOnly && !limit.paused && limit.limit > 0 &&
               (!limit.model || limit.model === current.model) &&
               (!limit.provider || limit.provider === current.provider)
             )}
@@ -199,16 +211,14 @@ export function Assignment(
           <div className="grid min-w-0 gap-1.5 @min-[680px]:col-start-2 @min-[680px]:row-start-1">
             <span className="text-fg-muted">Fallback profile</span>
             <Choice
-              disabled={result.waiting}
+              disabled={assign.pending}
               label={(role || "New role") + " fallback"}
               value={fallback}
               profiles={profiles}
               options={["", ...options.filter((option) => option !== name)]}
               change={(value) => {
                 if (value === fallback) return
-                setFallback(value)
-                setCross(false)
-                setExternal(false)
+                choose(name, value)
               }}
             />
             {alternate && <span className="truncate text-fg-muted @min-[850px]:hidden">{alternate.model}</span>}
@@ -222,9 +232,9 @@ export function Assignment(
             {remote && (
               <label className="flex cursor-pointer items-start gap-2">
                 <Checkbox
-                  disabled={result.waiting}
-                  checked={external}
-                  onCheckedChange={(value) => setExternal(value === true)}
+                  disabled={assign.pending}
+                  checked={values.external}
+                  onCheckedChange={(value) => form.setFieldValue("external", value === true)}
                 />
                 Allow external processing by {[...new Set(
                   [primary, alternate].flatMap((item) =>
@@ -236,9 +246,9 @@ export function Assignment(
             {crosses && (
               <label className="flex cursor-pointer items-start gap-2">
                 <Checkbox
-                  disabled={result.waiting}
-                  checked={cross}
-                  onCheckedChange={(value) => setCross(value === true)}
+                  disabled={assign.pending}
+                  checked={values.cross}
+                  onCheckedChange={(value) => form.setFieldValue("cross", value === true)}
                 />
                 Allow fallback to a different provider
               </label>
@@ -249,7 +259,7 @@ export function Assignment(
             <p className="tabular-nums">
               {limits ?
                 limits.map((item) =>
-                  usd(Number(item.limit)) + "/" + String(item.period) +
+                  usd(item.limit) + "/" + item.period +
                   (item.paused ? " paused" : item.notifyOnly ? " alert only" : "")
                 ).join(", ") || "No limit" :
                 "Unavailable"}

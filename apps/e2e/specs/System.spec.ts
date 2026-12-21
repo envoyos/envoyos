@@ -709,7 +709,8 @@ previewTest("Console manages agents and MCP sessions from their rows", async ({ 
   await page.goto(origin + "/agents?preview")
   await page.getByRole("button", { name: "Actions for Research assistant" }).click()
   await page.getByRole("menuitem", { name: "Recent runs" }).click()
-  await expect(page.getByRole("dialog").locator("a[href*=\"agent-runs/agent-13\"]")).toBeVisible()
+  await expect(page.getByRole("dialog").locator("a[href*=\"agent-runs/6f1d2a4e-8c3b-4f7a-9e21-5b0c7d9a1301\"]"))
+    .toBeVisible()
   await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "New agent" }).click()
   await page.getByRole("button", { name: /Summarize unread mail/ }).click()
@@ -735,10 +736,10 @@ previewTest("Console manages agents and MCP sessions from their rows", async ({ 
   await expect(updated).toHaveCount(0)
 
   await page.goto(origin + "/mcp?preview")
-  await page.getByRole("button", { name: "Actions for Local editor" }).click()
+  await page.getByRole("button", { name: "Actions for Local editor session" }).click()
   await page.getByRole("menuitem", { name: "Close session" }).click()
   await page.getByRole("button", { name: "Close session", exact: true }).click()
-  await expect(page.getByRole("row").filter({ hasText: "Local editor" })).toContainText("Closed")
+  await expect(page.getByRole("row").filter({ hasText: "Closed" })).toContainText("Local editor")
 })
 
 previewTest("Console accepts decimal USD budgets and preserves precision", async ({ page }) => {

@@ -45,6 +45,7 @@ export const saveProfile = Atom.family((name: string) =>
     ),
     (payload, preview, get) =>
       preview.write("saveProfile")({ row: payload, params: { id: name }, key: "", value: "" }, get).pipe(
+        Effect.tap(() => Effect.sync(() => get.refresh(profilesAtom))),
         Effect.as(payload)
       )
   ).pipe(Atom.setIdleTTL(0))
@@ -65,5 +66,8 @@ export const assignRole = previewWrite(
     })
   ),
   (payload, preview, get) =>
-    preview.write("assignRole")({ row: payload, params: { id: "" }, key: "", value: "" }, get).pipe(Effect.as(payload))
+    preview.write("assignRole")({ row: payload, params: { id: "" }, key: "", value: "" }, get).pipe(
+      Effect.tap(() => Effect.sync(() => get.refresh(profilesAtom))),
+      Effect.as(payload)
+    )
 )

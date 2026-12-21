@@ -145,7 +145,7 @@ function Sessions() {
           <RowActionsContext
             value={(row) => {
               const item = byId.get(String(row.id))
-              return item && <SessionActions session={item} label={item.name} />
+              return item && <SessionActions session={item} label={item.name + " session"} />
             }}
           >
             <Collection {...screen} rows={rows} />

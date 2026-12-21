@@ -1,18 +1,30 @@
-import { profile, workloads } from "@envoyos/protocol/ai/Profiles"
-import { useQuery } from "@envoyos/react/Requests"
+/**
+ * Map application tasks to compatible model revisions.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { budget } from "@envoyos/protocol/ai/Budgets"
+import { type profile, workloads } from "@envoyos/protocol/ai/Profiles"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { PlusIcon } from "@envoyos/ui/icons"
 import { useRouter, useRouterState } from "@tanstack/react-router"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { QueryState } from "../../../components/QueryState.tsx"
+import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import type { Entry } from "../../../lib/records.ts"
 import { serviceApp } from "../../platform/model/serviceApp.ts"
+import { budgetsAtom } from "../atoms/budgets.ts"
+import { profilesAtom } from "../atoms/profiles.ts"
+import { rolesAtom } from "../atoms/roles.ts"
 import { Assignment } from "../components/Assignment.tsx"
 import { AssignmentSkeleton, RoleAccessSkeleton } from "../components/RoleAccessSkeleton.tsx"
 import { Choice, RoleSetup } from "../components/RoleSetup.tsx"
-import { declaredRole } from "../model/roles.ts"
+
+const roleNames = Schema.decodeUnknownOption(Schema.Array(Schema.String))
 
 /**
  * Map application tasks to compatible model revisions.
@@ -21,12 +33,21 @@ import { declaredRole } from "../model/roles.ts"
  * @since 0.0.1
  */
 export function RoleAccessScreen() {
-  const { rows, view, operator, href } = useScreen()
+  return (
+    <QueryState atom={profilesAtom} name="model profiles" pending={<RoleAccessSkeleton />}>
+      {(profiles) => <RoleAccess profiles={profiles} />}
+    </QueryState>
+  )
+}
+
+function RoleAccess({ profiles }: { profiles: ReadonlyArray<typeof profile.Type> }) {
+  const { operator, href } = useScreen()
   const router = useRouter()
-  const { result, refresh } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
+  const { applications: result, refresh } = useInstalledApps(operator)
   const requested = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("app") })
-  const { result: discovered, refresh: refreshRoles } = useQuery(operator.detail(view))
-  const { result: budgets } = useQuery(operator.list({ ...view, page: "budgets", id: "", before: "" }))
+  const discovered = useAtomValue(rolesAtom)
+  const refreshRoles = useAtomRefresh(rolesAtom)
+  const budgets = useAtomValue(budgetsAtom)
   const applications = result._tag === "Success" ? result.value.map(serviceApp) : []
   const apps = [...new Set([...applications.map((item) => item.id), "system"])]
   const app = applications.find((item) => item.id === requested || item.slug === requested)?.id ?? requested ?? apps[0]!
@@ -53,12 +74,11 @@ export function RoleAccessScreen() {
     )
   }
 
-  const loadingRoles = discovered._tag === "Initial" || budgets._tag === "Initial"
-  const declarations = discovered._tag === "Success"
-    ? discovered.value.filter(Schema.is(declaredRole)).filter((item) => item.app === app)
-    : []
-  const policies = budgets._tag === "Success" ? budgets.value : undefined
-  const profiles = rows.filter(Schema.is(profile))
+  const loadingRoles = AsyncResult.isInitial(discovered) || AsyncResult.isInitial(budgets)
+  const declarations = AsyncResult.isSuccess(discovered) ? discovered.value.filter((item) => item.app === app) : []
+  const policies = Option.getOrUndefined(
+    Option.map(AsyncResult.value(budgets), (items) => items.map(({ config }) => config))
+  )
   const assignments = new Map(
     profiles.flatMap((item) =>
       (item.roles ?? []).filter((grant) => grant.app === app).map((grant) => [grant.role, item.name] as const)
@@ -67,7 +87,7 @@ export function RoleAccessScreen() {
 
   const declared = result.value.find((item) => serviceApp(item).id === app)?.modelRoles
   const roles = new Set([
-    ...Schema.is(Schema.Array(Schema.String))(declared) ? declared : [],
+    ...Option.getOrElse(roleNames(declared), () => []),
     ...workloads.filter((item) => item.app === app).map((item) => item.role),
     ...declarations.map((item) => item.role),
     ...assignments.keys()
@@ -90,14 +110,14 @@ export function RoleAccessScreen() {
         </div>
         <RoleSetup app={app} profiles={profiles} />
       </div>
-      {discovered._tag === "Failure" && (
+      {AsyncResult.isFailure(discovered) && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
           Couldn’t load the app’s roles.
           <Button size="sm" onClick={refreshRoles}>Retry</Button>
         </div>
       )}
       {loadingRoles && <AssignmentSkeleton count={roles.size || 1} />}
-      {!loadingRoles && selectedApp?.installation && !roles.size && discovered._tag === "Success" && (
+      {!loadingRoles && selectedApp?.installation && !roles.size && AsyncResult.isSuccess(discovered) && (
         <p className="text-fg-muted">No roles available. Check that the app is active and has Intelligence access.</p>
       )}
       {!loadingRoles && (!!roles.size || selectedApp && !selectedApp.installation) && (
@@ -133,13 +153,12 @@ export function RoleAccessScreen() {
 
 function NewRole(
   { app, profiles, roles, budgets }: {
-    budgets: ReadonlyArray<Entry> | undefined
+    budgets: ReadonlyArray<typeof budget.Type> | undefined
     app: string
     profiles: ReadonlyArray<typeof profile.Type>
     roles: ReadonlySet<string>
   }
 ) {
-  const [custom, setCustom] = useState("")
   const [adding, setAdding] = useState(false)
 
   if (!adding) {
@@ -155,17 +174,10 @@ function NewRole(
   return (
     <Assignment
       app={app}
-      role={custom}
+      role=""
       budgets={budgets}
       profiles={profiles}
-      draft={{
-        change: setCustom,
-        duplicate: roles.has(custom),
-        cancel: () => {
-          setCustom("")
-          setAdding(false)
-        }
-      }}
+      draft={{ taken: roles, cancel: () => setAdding(false) }}
     />
   )
 }

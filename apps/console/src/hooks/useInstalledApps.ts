@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useAtomValue } from "@envoyos/react/Runtime"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
@@ -18,6 +18,7 @@ import { applicationsAtom } from "../features/platform/atoms/applications.ts"
  */
 export function useInstalledApps() {
   const applications = useAtomValue(applicationsAtom)
+  const refresh = useAtomRefresh(applicationsAtom)
   const installed = Option.getOrElse(AsyncResult.value(applications), () => []).flatMap((row) =>
     row.installation ? [row.installation] : []
   )
@@ -36,5 +37,5 @@ export function useInstalledApps() {
       return [[app.slug, identity] as const, [app.id, identity] as const]
     })
   )
-  return { applications, available, identities }
+  return { applications, available, identities, refresh }
 }

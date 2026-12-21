@@ -22,6 +22,13 @@ const decodeRuns = Schema.decodeUnknownEffect(Schema.Array(AgentRun))
 
 const runId = Schema.decodeUnknownOption(AgentRunId)
 
+// Preview writes change fixtures in memory and invalidate no keys, so each one rereads the lists it changed.
+const refreshAgents = (get: Atom.FnContext) => () =>
+  Effect.sync(() => {
+    get.refresh(agentsAtom)
+    get.refresh(agentRunsAtom)
+  })
+
 /**
  * Every agent with its pause state.
  * @stability unstable
@@ -154,7 +161,8 @@ export const saveAgent = Atom.family((id: string) =>
     (payload, preview, get) =>
       preview.write("saveAgent")({ row: payload, params: { id }, key: "", value: "" }, get).pipe(
         Effect.andThen(Schema.decodeUnknownEffect(AgentId)(payload.previous?.id ?? crypto.randomUUID())),
-        Effect.map((agent) => ({ id: agent, app: payload.app, revision: 1, name: payload.definition.name }))
+        Effect.map((agent) => ({ id: agent, app: payload.app, revision: 1, name: payload.definition.name })),
+        Effect.tap(refreshAgents(get))
       )
   ).pipe(Atom.setIdleTTL(0))
 )
@@ -178,6 +186,7 @@ export const revokeAgent = Atom.family((id: AgentId) =>
     ),
     ({ revision }, preview, get) =>
       preview.write("revokeAgent")({ row: { id }, params: { id }, key: "", value: "" }, get).pipe(
+        Effect.tap(refreshAgents(get)),
         Effect.as({ id, revision, active: false })
       )
   ).pipe(Atom.setIdleTTL(0))
@@ -198,7 +207,10 @@ export const pauseAgents = previewWrite(
     })
   ),
   (payload, preview, get) =>
-    preview.write("pauseAgents")({ row: payload, params: { id: "" }, key: "", value: "" }, get).pipe(Effect.as(payload))
+    preview.write("pauseAgents")({ row: payload, params: { id: "" }, key: "", value: "" }, get).pipe(
+      Effect.tap(refreshAgents(get)),
+      Effect.as(payload)
+    )
 )
 
 /**
@@ -219,7 +231,9 @@ export const stopAgentRun = Atom.family((id: AgentRunId) =>
       })
     ),
     (_, preview, get) =>
-      preview.write("stop")({ row: { id }, params: { id }, key: "", value: "" }, get).pipe(
+      preview.write("cancel")({ row: { id }, params: { id }, key: "", value: "" }, get).pipe(
+        Effect.tap(() => Effect.sync(() => get.refresh(agentRunAtom(id)))),
+        Effect.tap(refreshAgents(get)),
         Effect.as({ cancelled: 1 })
       )
   ).pipe(Atom.setIdleTTL(0))

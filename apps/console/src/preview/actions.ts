@@ -373,6 +373,10 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
           id: crypto.randomUUID(),
           name: "Weekly review",
           section: "Clients",
+          clientId: "envoyos-desktop",
+          lastUsed: null,
+          created: Date.now(),
+          expires: Date.now() + 30 * 86400000,
           audience: "https://mcp.example.invalid/mcp",
           revoked: false
         }

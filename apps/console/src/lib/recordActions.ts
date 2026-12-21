@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Page } from "../features/shell/model/pages.ts"
-import { type Entry, state } from "./records.ts"
+import type { Entry } from "./records.ts"
 
 /**
  * Control labels double as confirmation titles.

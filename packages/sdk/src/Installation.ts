@@ -61,6 +61,8 @@ export const Exchange = Schema.Union([
   Schema.TaggedStruct("Begin", { ...request, challenge: token }),
   Schema.TaggedStruct("Exchange", { ...request, state: token, code: token, verifier: token }),
   Schema.TaggedStruct("Authorize", { ...request, token }),
+  // The issuer answers with an NDJSON stream of `Alive` and `Revoked` frames until either side closes it.
+  Schema.TaggedStruct("Watch", request),
   Schema.TaggedStruct("Data", {
     ...request,
     token: Schema.Union([
@@ -140,5 +142,9 @@ export const Reply = Schema.Union([
     ...binding,
     body: Schema.String.check(Schema.isMaxLength(65536)),
     proof: Schema.String.check(Schema.isPattern(/^[\w-]{43}$/))
-  })
+  }),
+  // Watch frames. Each revocation for the installation raises `generation`. Frames are unsigned: a forged `Revoked`
+  // only causes another `Authorize`, and a suppressed one only delays revocation to the decision TTL.
+  Schema.TaggedStruct("Revoked", { ...binding, generation: Schema.Int }),
+  Schema.TaggedStruct("Alive", { ...binding, generation: Schema.Int })
 ])

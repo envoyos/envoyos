@@ -17,6 +17,7 @@ import { serverConfig } from "./config/ServerConfig.ts"
 import { localTools } from "./modules/ai/LocalTools.ts"
 import { searchEmbedder } from "./modules/ai/SearchEmbedder.ts"
 import { fixtureSources } from "./modules/fixtures/Sources.ts"
+import { AccessRevocations } from "./modules/identity/AccessRevocations.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { applicationStorage } from "./modules/processing/Uploads.ts"
 import { runtime } from "./Runtime.ts"
@@ -36,6 +37,7 @@ serverConfig.pipe(
   Layer.unwrap,
   Layer.provide(searchEmbedder),
   Layer.provide([localTools, Database.layer, Credentials.optionalLayer, applicationStorage, LiveUpdates.layer]),
+  Layer.provide(AccessRevocations.layer),
   Layer.launch,
   Effect.provide([
     NodeServices.layer,

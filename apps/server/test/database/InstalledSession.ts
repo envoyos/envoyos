@@ -28,6 +28,7 @@ import { agentPass } from "../fixtures/AgentStages.ts"
 import { receiver } from "../fixtures/Model.ts"
 import { verifyInbox } from "./InstalledInbox.ts"
 
+import { AccessRevocations } from "../../src/modules/identity/AccessRevocations.ts"
 import { installedRoutes } from "../../src/modules/identity/Installed.ts"
 
 type Client = { id: string; credential: string }
@@ -46,6 +47,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     Layer.provideMerge([
       Layer.succeed(Database, db),
       Layer.succeed(StorageProvider, yield* StorageProvider),
+      AccessRevocations.layer,
       services
     ])
   )
@@ -123,6 +125,15 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   assert.isAtMost(session.ttl, 15000)
   assert.isAbove(session.ttl, 0)
   const authorizeOwner = { _tag: "Authorize", token: result.token }
+
+  // The watch answers after the credential check commits and starts with an Alive frame.
+  const watch = yield* send({ _tag: "Watch" })
+  assert.strictEqual(watch.headers.get("content-type"), "application/x-ndjson")
+  const signals = watch.body!.getReader()
+  const first = new TextDecoder().decode((yield* Effect.promise(() => signals.read())).value)
+  assert.deepStrictEqual(JSON.parse(first), { ...binding, _tag: "Alive", generation: 0 })
+  yield* Effect.promise(() => signals.cancel())
+  assert.strictEqual((yield* send({ _tag: "Watch" }, tasks.credential)).status, 401)
   const read = { _tag: "Discover", token: result.token, operation: "entries.read", resource: "entry" }
   const discovery = read
   assert.containsSubset(yield* post(discovery), { availability: { _tag: "Available" } })

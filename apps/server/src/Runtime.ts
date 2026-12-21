@@ -15,6 +15,7 @@ import { FetchHttpClient } from "effect/http"
 
 import { executionSettings } from "./config/ExecutionSettings.ts"
 import type { ServerConfig } from "./config/ServerConfig.ts"
+import { AccessRevocations } from "./modules/identity/AccessRevocations.ts"
 import { workerDispatch } from "./modules/workflows/Availability.ts"
 import { poolMetrics } from "./platform/PoolMetrics.ts"
 
@@ -64,7 +65,7 @@ export const runtime = (config: ServerConfig, storage: StorageProvider["Service"
         )
       }))
 
-      return Layer.merge(platform(config, webhook, workers), claims)
+      return Layer.mergeAll(platform(config, webhook, workers), claims, AccessRevocations.listen)
     })
 
     if (config.role === "api") return Layer.mergeAll(yield* serving, poolMetrics).pipe(Layer.provide(wakeups))

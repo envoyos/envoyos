@@ -22,7 +22,7 @@ import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { Decision, Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
 import { eq } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Effect, Schema, Stream } from "effect"
 import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
@@ -30,6 +30,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { answer, tooLarge } from "../../platform/http/Failure.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 import { project } from "../workspace/InstalledSearch.ts"
+import { AccessRevocations } from "./AccessRevocations.ts"
 import { context } from "./BrowserSession.ts"
 import { sign } from "./Decision.ts"
 import { availability } from "./Discovery.ts"
@@ -47,6 +48,34 @@ export const readVersioned =
       ? Schema.decodeUnknownEffect(schema, { onExcessProperty: "error" })(body)
       : Effect.succeed(Unsupported.make({ supported: [protocol] }))
 
+interface Binding {
+  readonly installation: string
+  readonly application: string
+  readonly issuer: string
+  readonly origin: string
+}
+
+// Runs after the credential transaction commits, so the open stream never holds a transaction. `Alive` arrives well
+// inside the 30 s socket idle timeout and tells the app the watch still stands.
+const watch = Effect.fnUntraced(function*(binding: Binding) {
+  const revocations = yield* AccessRevocations
+  let generation = 0
+
+  const frames = Stream.unwrap(Effect.map(revocations.installation(binding.installation), (changes) =>
+    Stream.merge(
+      Stream.tick("20 seconds").pipe(Stream.map(() => ({ ...binding, _tag: "Alive" as const, generation }))),
+      Stream.fromQueue(changes).pipe(Stream.map((next) => {
+        generation = next
+        return { ...binding, _tag: "Revoked" as const, generation }
+      }))
+    )))
+
+  return HttpServerResponse.stream(
+    frames.pipe(Stream.map((frame) => JSON.stringify(frame) + "\n"), Stream.encodeText),
+    { headers: { "cache-control": "no-store", "content-type": "application/x-ndjson" } }
+  )
+})
+
 const authorize = Effect.fnUntraced(
   function*(call: Call, request: typeof Exchange.Type, secret: string, origins: ServerConfig["branding"]["origins"]) {
     const client = yield* requireCredential(call, request.installation, secret)
@@ -58,6 +87,8 @@ const authorize = Effect.fnUntraced(
     const binding = { installation: client.id, application: client.slug, issuer: request.issuer, origin: client.origin }
     const key = "installed:" + client.id + ":" + client.revision
     const callback = client.origin + "/auth/callback"
+
+    if (request._tag === "Watch") return watch(binding)
 
     if (request._tag === "Begin") {
       const { state } = yield* beginFlow(call, key, callback, request.challenge)

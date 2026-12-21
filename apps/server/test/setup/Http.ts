@@ -11,6 +11,7 @@ import { serverConfig } from "../../src/config/ServerConfig.ts"
 import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { Items } from "../../src/modules/fixtures/Items.ts"
 import { fixtureSources } from "../../src/modules/fixtures/Sources.ts"
+import { AccessRevocations } from "../../src/modules/identity/AccessRevocations.ts"
 import { LiveUpdates } from "../../src/modules/live/LiveUpdates.ts"
 import { routes } from "../../src/Platform.ts"
 
@@ -54,6 +55,7 @@ export const http = Effect.fnUntraced(
           Layer.succeed(Items, items),
           Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer)),
           LiveUpdates.layer.pipe(Layer.provide(NodeServices.layer)),
+          AccessRevocations.layer,
           ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
           StorageProvider.layer.pipe(Layer.provide(NodeServices.layer)),
           NodeServices.layer,

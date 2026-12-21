@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { outside } from "@envoyos/database/Isolation"
-import { platformVersion } from "@envoyos/protocol/Version"
 import { Config, type Duration, Effect, Option, Redacted, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
@@ -101,7 +100,6 @@ export const send = Effect.fn("Provider.send")(function*(
         "anthropic-version": "2023-06-01"
       })
       : HttpClientRequest.bearerToken(credential.token),
-    HttpClientRequest.setHeader("user-agent", "EnvoyOS/" + platformVersion),
     HttpClientRequest.setHeader("accept", "application/json")
   )
   const outgoing = request.body === undefined
@@ -192,7 +190,6 @@ export const send = Effect.fn("Provider.send")(function*(
     Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
     Effect.provideService(HttpClient.TracerPropagationEnabled, false),
     Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-    Effect.provide(FetchHttpClient.layer),
     Effect.timeout(timeout),
     Effect.mapError((error) => error instanceof ProviderError ? error : new ProviderError({ reason: failureReason }))
   )

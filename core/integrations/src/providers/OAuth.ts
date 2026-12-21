@@ -95,7 +95,6 @@ const post = Effect.fnUntraced(
           "https://api.github.com/applications/" + encodeURIComponent(fields.client_id) + "/token"
         )
           .pipe(
-            HttpClientRequest.setHeader("user-agent", "EnvoyOS"),
             HttpClientRequest.basicAuth(fields.client_id, fields.client_secret),
             HttpClientRequest.bodyJsonUnsafe({ access_token: fields.token })
           ) :
@@ -131,7 +130,6 @@ const post = Effect.fnUntraced(
   Effect.provideService(HttpClient.TracerPropagationEnabled, false),
   Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(65536)),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-  Effect.provide(FetchHttpClient.layer),
   Effect.timeout("10 seconds"),
   Effect.mapError((error) => error._tag === "IntegrationError" ? error : reject("Unavailable")),
   (effect, _provider, path) => outside("oauth." + path)(effect)

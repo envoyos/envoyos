@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { telemetry } from "@envoyos/api/Telemetry"
+import { currentTraceId } from "@envoyos/database/TraceContext"
 import type { Principal } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
 import * as Registry from "@envoyos/telemetry/incidents/Registry"
@@ -30,9 +31,9 @@ export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
   // The span joins the request trace when one exists, so the audit row always carries a trace ID.
   const principal = Effect.gen(function*() {
     const actor = yield* currentOwner
-    const { traceId } = yield* Effect.orDie(Effect.currentSpan)
+    const trace = yield* currentTraceId
 
-    return { owner: actor.id, apps, fresh: actor.fresh, trace: traceId } satisfies Principal
+    return { owner: actor.id, apps, fresh: actor.fresh, trace } satisfies Principal
   }).pipe(Effect.withSpan("Telemetry.principal"))
 
   const owner = <A, E, R>(work: (actor: Principal) => Effect.Effect<A, E, R>) =>

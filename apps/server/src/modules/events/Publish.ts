@@ -7,6 +7,7 @@ import type { Installation } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { submissionTrace } from "@envoyos/database/TraceContext"
 import { publications } from "@envoyos/events/Schema"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Publication } from "@envoyos/sdk/Events"
@@ -53,8 +54,8 @@ export const publishInstalled = Effect.fn("Installed.publish")(
         return prior.event
       }
 
-      const span = yield* Effect.orDie(Effect.currentSpan)
-      yield* tx.execute(sql`select set_config('workspace.originating_span',${span.traceId + ":" + span.spanId},true)`)
+      const origin = yield* submissionTrace
+      yield* tx.execute(sql`select set_config('workspace.originating_span',${origin ?? ""},true)`)
       const { rows: [{ id }] } = yield* tx.execute<{ id: string }>(
         sql`select events.publish(${app},${
           client.slug + "." + input.name

@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { processingLimit } from "@envoyos/storage/Contract"
-import { Config, Effect, Schema, Stream } from "effect"
+import { Config, Effect, Option, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
@@ -84,12 +84,12 @@ export const request = Effect.fnUntraced(
     }
 
     // Forward trace context without recording the signed URL, headers or query parameters.
-    const span = yield* Effect.orDie(Effect.currentSpan)
-    const traced = HttpClientRequest.setHeader(
-      req,
-      "traceparent",
-      "00-" + span.traceId + "-" + span.spanId + (span.sampled ? "-01" : "-00")
-    )
+    const span = yield* Effect.currentSpan.pipe(Effect.option)
+    const traced = Option.match(span, {
+      onNone: () => req,
+      onSome: ({ traceId, spanId, sampled }) =>
+        HttpClientRequest.setHeader(req, "traceparent", "00-" + traceId + "-" + spanId + (sampled ? "-01" : "-00"))
+    })
     const response = yield* HttpClient.execute(traced).pipe(Effect.flatMap(HttpClientResponse.filterStatusOk))
 
     return yield* collect(response.stream)

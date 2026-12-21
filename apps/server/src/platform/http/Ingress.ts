@@ -82,15 +82,15 @@ export const ingress = (config: ServerConfig) =>
 
           const start = yield* Clock.currentTimeMillis
           const requestId = randomUUID()
-          const span = yield* Effect.orDie(Effect.currentSpan)
-          const { traceId } = span
+          const span = Option.getOrUndefined(yield* Effect.currentSpan.pipe(Effect.option))
+          const traceId = span?.traceId ?? randomUUID()
           const prefix = path.split("/")[1]
           const app = config.apps.find(({ id }) => id === prefix)?.id ?? "system"
           const { host, origin } = request.headers
           const method = request.method
 
-          span.attribute("app", app)
-          span.attribute("requestId", requestId)
+          span?.attribute("app", app)
+          span?.attribute("requestId", requestId)
 
           const fallback = known.has(path)
             ? path
@@ -211,7 +211,7 @@ export const ingress = (config: ServerConfig) =>
           )
 
           const durationMs = (yield* Clock.currentTimeMillis) - start
-          const routeTemplate = span.attributes.get("http.route")
+          const routeTemplate = span?.attributes.get("http.route")
           const operation = typeof routeTemplate === "string" ? routeTemplate : fallback
 
           yield* Effect.annotateCurrentSpan({ method, operation, status: response.status })

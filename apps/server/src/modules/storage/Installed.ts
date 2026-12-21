@@ -25,7 +25,7 @@ import { collections, objects, processingJobs, uploads } from "@envoyos/storage/
 import { abort, complete, sign, start } from "@envoyos/storage/uploads/Uploads"
 import { and, eq, isNull, sql } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Clock, Effect, Schema } from "effect"
+import { Clock, Effect, Option, Schema } from "effect"
 import type { SqlError } from "effect/sql/SqlError"
 import { scanProvider } from "../processing/Files.ts"
 import { runJob } from "../processing/Jobs.ts"
@@ -75,9 +75,10 @@ export const storageOperation = Effect.fn("Installed.storage")(
     const current: Access = {
       ...access,
       check: Effect.fnUntraced(function*(transaction, mode, bytes) {
-        const { spanId } = yield* Effect.orDie(Effect.currentSpan)
+        const span = yield* Effect.currentSpan.pipe(Effect.option)
+        const origin = Option.match(span, { onNone: () => "", onSome: ({ spanId }) => call.traceId + ":" + spanId })
         yield* transaction.execute(sql`select set_config('workspace.trace',${call.traceId},true),
-          set_config('workspace.originating_span',${call.traceId + ":" + spanId},true)`)
+          set_config('workspace.originating_span',${origin},true)`)
         yield* access.check(transaction, mode, bytes)
         const live = yield* active({ ...call, tx: transaction }, app)
         if (live.revision !== installation.revision) return yield* new Conflict()

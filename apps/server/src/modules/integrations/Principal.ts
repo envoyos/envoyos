@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { currentTraceId } from "@envoyos/database/TraceContext"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Effect } from "effect"
 
@@ -38,7 +39,7 @@ export const ownerPrincipal = Effect.fnUntraced(function*(apps: ReadonlyArray<st
  */
 export const scopedPrincipal = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
   const { id, fresh } = yield* currentOwner
-  const { traceId } = yield* Effect.orDie(Effect.currentSpan)
+  const trace = yield* currentTraceId
 
-  return { owner: id, fresh, apps, trace: traceId } satisfies Principal
+  return { owner: id, fresh, apps, trace } satisfies Principal
 })

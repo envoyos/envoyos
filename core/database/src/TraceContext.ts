@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Effect, Option, Tracer } from "effect"
+import { randomUUID } from "node:crypto"
 
 /**
  * Captures the submitting span in a transaction. Migrations and CLI work may have no parent.
@@ -18,6 +19,22 @@ export const submissionTrace = Effect.currentSpan.pipe(
   Effect.map(Option.match({
     onNone: () => null,
     onSome: (span) => span.traceId + ":" + span.spanId
+  }))
+)
+
+/**
+ * The trace ID of the current span. Work that runs without a span, such as a test or a CLI call, gets a fresh ID, so
+ * audit rows always carry one.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const currentTraceId = Effect.currentSpan.pipe(
+  Effect.option,
+  Effect.map(Option.match({
+    onNone: () => randomUUID(),
+    onSome: (span) => span.traceId
   }))
 )
 

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { forApplication, integrationCallbacks, integrations } from "@envoyos/api/Integrations"
+import { currentTraceId } from "@envoyos/database/TraceContext"
 import { deployment, type Principal } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
@@ -66,7 +67,7 @@ export const integrationRoutes = (config: ServerConfig) => {
   })
 
   // Callbacks carry no session. The stored OAuth state names the owner, so they need only the trace.
-  const callbackScope = Effect.map(Effect.orDie(Effect.currentSpan), ({ traceId }) => ({ apps, trace: traceId }))
+  const callbackScope = Effect.map(currentTraceId, (trace) => ({ apps, trace }))
 
   const callbacks = HttpApiBuilder.group(
     HttpApi.make("workspace").add(integrationCallbacks),

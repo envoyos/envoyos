@@ -7,6 +7,7 @@
 import { active, allowsLogin } from "@envoyos/applications/Registry"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { currentTraceId, submissionTrace } from "@envoyos/database/TraceContext"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
 import type { Call } from "@envoyos/identity/Contract"
 import { appCookie, beginFlow, exchange, familyCookie, issueCode, proof, resolve } from "@envoyos/identity/Sessions"
@@ -53,11 +54,13 @@ export const cookie = (name: string, value: string, age: Duration.Input = "7 day
  */
 export const context = Effect.fnUntraced(function*(tx: Transaction, request: Request, apps: ReadonlyArray<string>) {
   const now = yield* Clock.currentTimeMillis
-  const { traceId, spanId } = yield* Effect.orDie(Effect.currentSpan)
+  const traceId = yield* currentTraceId
 
   if (request.method !== "GET") {
+    const origin = yield* submissionTrace
+
     yield* tx.execute(sql`select set_config('workspace.trace',${traceId},true),
-      set_config('workspace.originating_span',${traceId + ":" + spanId},true)`)
+      set_config('workspace.originating_span',${origin ?? ""},true)`)
   }
 
   return { tx, now, traceId, actor: undefined, apps, origin: "https://" + request.headers.host } satisfies Call

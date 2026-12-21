@@ -57,14 +57,14 @@ const observe = Effect.fnUntraced(function*(app: string, event: typeof observati
 
   if (Option.isNone(reporter)) return
 
-  const span = yield* Effect.orDie(Effect.currentSpan)
+  const span = yield* Effect.currentSpan.pipe(Effect.option)
 
   yield* reporter.value.capture({
     app,
     platform: "browser",
     type: event.type,
     frame: event.location,
-    trace: { traceId: span.traceId, spanId: span.spanId }
+    trace: Option.isSome(span) ? { traceId: span.value.traceId, spanId: span.value.spanId } : undefined
   })
 })
 

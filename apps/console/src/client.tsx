@@ -6,20 +6,15 @@
 import "./styles.css"
 import { Launch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
-import { Preferences } from "@envoyos/react-host/Preferences"
 import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { origins } from "@envoyos/react/Branding"
-import { SkeletonProvider } from "@envoyos/ui/skeleton"
-import { bindTheme, initializeTheme } from "@envoyos/ui/theme"
-import { RouterProvider, useRouterState } from "@tanstack/react-router"
+import { initializeTheme } from "@envoyos/ui/theme"
 import { Effect } from "effect"
-import { lazy, type ReactNode, Suspense, useEffect, useState } from "react"
+import { lazy, type ReactNode, Suspense, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
 import { rememberSetup, setupReturn } from "./features/connections/model/setupReturn.ts"
 import { OpeningWorkspace } from "./features/shell/components/ScreenState.tsx"
-import type { bind } from "./lib/atomRegistry.ts"
-import { getRouter } from "./router.tsx"
 
 initializeTheme("account")
 const root = createRoot(document.getElementById("root")!)
@@ -73,30 +68,6 @@ function Denied() {
   )
 }
 
-function Console({ create }: { create: () => ReturnType<typeof bind> }) {
-  const [operator] = useState(create)
-  const [router] = useState(() => getRouter({ operator, scenario, origin }))
-  const review = useRouterState({
-    router,
-    select: ({ location }) => location.pathname === "/mcp" && new URLSearchParams(location.searchStr).has("authorize")
-  })
-  const { Boundary, revoke } = operator.runtime
-  useEffect(() => revoke, [revoke])
-
-  return (
-    <>
-      <Boundary denied={<Denied />}>
-        <Preferences theme={bindTheme} surface="console" preview={!!scenario}>
-          <SkeletonProvider>
-            <RouterProvider router={router} />
-          </SkeletonProvider>
-        </Preferences>
-      </Boundary>
-      {!review && controls}
-    </>
-  )
-}
-
 const start = Effect.gen(function*() {
   if (scenario === "denied" || (!scenario && location.hostname === "localhost")) {
     root.render(
@@ -109,9 +80,12 @@ const start = Effect.gen(function*() {
   }
   if (scenario) {
     root.render(opening)
-    const { preview } = yield* Effect.tryPromise(() => import("./preview/install.ts"))
+    const { Console, loadPreview } = yield* Effect.tryPromise(() => import("./App.tsx"))
+    const { preview } = yield* Effect.tryPromise(loadPreview)
     const operator = preview(scenario)
-    root.render(<Console create={() => operator} />)
+    root.render(
+      <Console create={() => operator} scenario={scenario} origin={origin} denied={<Denied />} controls={controls} />
+    )
     return
   }
 
@@ -137,7 +111,8 @@ const start = Effect.gen(function*() {
   }
 
   root.render(opening)
-  const { connect } = yield* Effect.tryPromise(() => import("./lib/atomRegistry.ts"))
+  // The document already started the bootstrap read, so the signed-in app downloads while it runs.
+  const { connect, Console } = yield* Effect.tryPromise(() => import("./App.tsx"))
 
   root.render(
     <Launch
@@ -146,7 +121,15 @@ const start = Effect.gen(function*() {
       signedOut={<ConsoleEntry />}
       unavailable={(fallback) => <ConsoleEntry fallback={fallback} />}
     >
-      {(session) => <Console create={() => connect(origin, session)} />}
+      {(session) => (
+        <Console
+          create={() => connect(origin, session)}
+          scenario={scenario}
+          origin={origin}
+          denied={<Denied />}
+          controls={controls}
+        />
+      )}
     </Launch>
   )
 })

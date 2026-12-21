@@ -1,0 +1,43 @@
+/**
+ * Startup state for Home and Console, kept apart from the endpoint contracts so the first download carries only
+ * this schema.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { bootstrapSchema } from "@envoyos/sdk/Session"
+import { Schema, Struct } from "effect"
+
+/**
+ * A snapshot of recent activity for the owner. Counts stop at the most recent 12 inbox items.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const SystemBootstrap = Schema.Struct({
+  ...Struct.omit(
+    bootstrapSchema(Schema.Struct({
+      sampledAt: Schema.Int,
+      latestAt: Schema.NullOr(Schema.Int),
+      recent: Schema.Int,
+      unread: Schema.Int
+    })).fields,
+    ["installation"]
+  ),
+  // Home and Console are not installations. The bootstrap names the platform API origin instead.
+  origin: Schema.NonEmptyString,
+  guestApps: Schema.optionalKey(Schema.Array(Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    href: Schema.String,
+    tester: Schema.Boolean,
+    expires: Schema.NullOr(Schema.Int)
+  })))
+})
+
+/**
+ * Verified startup state for Home and Console.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type SystemBootstrap = typeof SystemBootstrap.Type

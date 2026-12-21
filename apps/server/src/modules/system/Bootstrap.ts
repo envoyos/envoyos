@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { SystemBootstrap } from "@envoyos/api/Dashboard"
+import { SystemBootstrap } from "@envoyos/api/Bootstrap"
 import { SessionActor } from "@envoyos/api/Security"
 import { guestLauncher } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"

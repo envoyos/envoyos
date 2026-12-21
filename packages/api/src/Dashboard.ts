@@ -6,48 +6,13 @@
 import { capability } from "@envoyos/sdk/Capability"
 import { Desktop } from "@envoyos/sdk/Desktop"
 import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
-import { bootstrapSchema } from "@envoyos/sdk/Session"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
-import { Schema, Struct } from "effect"
+import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
+import { SystemBootstrap } from "./Bootstrap.ts"
 import { operationErrors, uuid } from "./Contract.ts"
 import { FreshSignIn, MemberSession, OwnerSession } from "./Security.ts"
-
-/**
- * A snapshot of recent activity for the owner. Counts stop at the most recent 12 inbox items.
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const SystemBootstrap = Schema.Struct({
-  ...Struct.omit(
-    bootstrapSchema(Schema.Struct({
-      sampledAt: Schema.Int,
-      latestAt: Schema.NullOr(Schema.Int),
-      recent: Schema.Int,
-      unread: Schema.Int
-    })).fields,
-    ["installation"]
-  ),
-  // Home and Console are not installations. The bootstrap names the platform API origin instead.
-  origin: Schema.NonEmptyString,
-  guestApps: Schema.optionalKey(Schema.Array(Schema.Struct({
-    id: Schema.String,
-    name: Schema.String,
-    href: Schema.String,
-    tester: Schema.Boolean,
-    expires: Schema.NullOr(Schema.Int)
-  })))
-})
-
-/**
- * Verified startup state for Home and Console.
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export type SystemBootstrap = typeof SystemBootstrap.Type
 
 /**
  * An owner change to a share or guest access, checked against the current revision where it narrows access.

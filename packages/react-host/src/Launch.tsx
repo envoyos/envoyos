@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
-import { SystemBootstrap } from "@envoyos/api/Dashboard"
+import { SystemBootstrap } from "@envoyos/api/Bootstrap"
 import { origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { bootstrap, httpRuntime, launchMark } from "@envoyos/react/Runtime"

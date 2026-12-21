@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { SystemBootstrap } from "@envoyos/api/Dashboard"
+import type { SystemBootstrap } from "@envoyos/api/Bootstrap"
 import { apiConnectionAtom, EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import type { Agent } from "@envoyos/protocol/Agent"

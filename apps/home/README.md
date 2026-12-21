@@ -10,7 +10,7 @@ Open **Applications** in the dock to browse apps and their quick links. Press Ct
 
 Sign in to sync shortcuts, folders, dock order, widgets and wallpaper choices across devices. Home keeps unsent edits in this browser until the server confirms them. Photos, icons and window sizes stay on this device, separate for each owner. With no session, edits stay on a separate desktop shared by anyone using this browser profile. Signing in opens your saved desktop without merging local changes.
 
-Open Home or Console to set up the workspace at Home’s `/auth?setup`. The first visitor can claim a fresh workspace within 10 minutes. [Protected setup](../../docs/platform/identity.md#enroll-the-owner) requires a private secret. Choose a username and password and save the recovery codes offline. Passkeys are optional for the owner.
+Open Home or Console to set up the workspace at Home’s `/auth?setup`. The first visitor can claim a fresh workspace within 10 minutes. Protected setup requires a private secret. Choose a username and password and save the recovery codes offline. Passkeys are optional for the owner.
 
 The desktop summary shows unread messages, pending approvals and recent runs. Installed apps open on their own origins. They can contribute [shortcuts, commands and widgets](../../packages/sdk/README.md#desktop-links-and-widgets) through the application SDK.
 
@@ -30,13 +30,13 @@ Sign-in uses the last built-in wallpaper shown in this browser. Preview choices 
 
 Run `pnpm preview:home` at the repository root. Open the [sample desktop](http://localhost:4001/?preview) or [sign-in preview](http://localhost:4001/auth?preview). Run `pnpm --filter @envoyos/home build` for the static output in `dist/web`. The standalone preview has no installation settings, so the Console and UI kit launchers point at `console.` and `ui.` hosts beside the preview, which nothing serves. Open those previews from their own commands.
 
-The edge forwards `/auth/authorize` and `/identity/*` to the [server](../server/README.md). Keep the [passkey origin](../../docs/platform/identity.md) stable across upgrades.
+The edge forwards `/auth/authorize` and `/identity/*` to the [server](../server/README.md). Keep the passkey origin stable across upgrades.
 
 ## Check the launcher and sign-in
 
 1. Check [no installed apps](http://localhost:4001/?preview=empty), [loading](http://localhost:4001/?preview=loading) and [offline](http://localhost:4001/?preview=offline). Open the [launcher](http://localhost:4001/?preview=launcher). Change themes with the preview panel and check the app grid at phone width.
 2. Open [owner setup](http://localhost:4001/auth?preview=setup) in a new tab. Reload it directly to verify the static host serves the same entry at both paths.
-3. For real enrollment, start [local HTTPS](../../docs/development/README.md) and open the printed Home address. Preview never creates a passkey.
+3. For real enrollment, start local HTTPS and open the printed Home address. Preview never creates a passkey.
 
 ## Change a route
 

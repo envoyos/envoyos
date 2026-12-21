@@ -2,7 +2,7 @@
 
 Alpha calls the API host directly. Beta sends requests through its own `/api` proxy. Both exercise the same contracts so [routing tests](../../apps/e2e/specs/Routing.spec.ts) catch differences in origin checks and path rewrites.
 
-Run `pnpm build:fixtures` at the repository root to rebuild the test sites. Use the [development stack](../../docs/development/README.md) to exercise them over HTTPS. Keep fixture routes and migrations out of production.
+Run `pnpm build:fixtures` at the repository root to rebuild the test sites. Use the development stack to exercise them over HTTPS. Keep fixture routes and migrations out of production.
 
 ## Compare the two paths
 

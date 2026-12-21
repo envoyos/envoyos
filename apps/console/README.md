@@ -15,8 +15,6 @@ Press Ctrl+B or Cmd+B to toggle navigation. Ctrl+K or Cmd+K opens search. In **S
 3. Use [preview fixtures](src/preview) to check empty results, failures, and narrow screens. Confirm the action works against a disposable installation with the [browser tests](../e2e/README.md).
 4. After changing a provider operation, run `node --conditions=workspace-source scripts/fixtures/PreviewOperations.ts` at the repository root. It rewrites `src/preview/world/operations.snap` from the live catalogue. Include that file in the change.
 
-The [Console guide](../../docs/operations/console.md) covers the signed-in workspace.
-
 ## Investigate a slow request
 
 1. Open [Traces](http://localhost:4004/traces?preview=workspace) and select a request. Expand its child spans. Compare each start offset and duration with the parent.
@@ -43,7 +41,7 @@ A link at its limit can still have open sessions. Choose **Revoke share** to sto
 
 ## Give an app model access
 
-In a signed-in workspace, connect a provider, create a model profile, then choose the application in **Model access**. Assign a compatible profile to each role and set a budget. Check **Usage** after the first request. The [AI guide](../../docs/intelligence/ai.md) explains how limits apply across roles.
+In a signed-in workspace, connect a provider, create a model profile, then choose the application in **Model access**. Assign a compatible profile to each role and set a budget. Check **Usage** after the first request.
 
 In [Activity](http://localhost:4004/activity?preview=workspace), select a row or a point to see its details. Press W, M, Q or Y to switch between week, month, quarter and year. Choose **Today** to return to the current date.
 

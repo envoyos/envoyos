@@ -26,7 +26,7 @@ Keep generated SQL in [the server migration history](../../apps/server/drizzle).
 
 ## Keep transactions short
 
-Never call storage, a provider, email, search or AI, and never run Argon2 or sharp, while a transaction is open. Read and decide in one short transaction, do the work, then write conditionally in a second. Provider entry points wrap their work in `outside` from [Isolation.ts](src/Isolation.ts), which dies with `TransactionHeld` inside a transaction. See [keep transactions short](../../docs/platform/database.md#keep-transactions-short).
+Never call storage, a provider, email, search or AI, and never run Argon2 or sharp, while a transaction is open. Read and decide in one short transaction, do the work, then write conditionally in a second. Provider entry points wrap their work in `outside` from [Isolation.ts](src/Isolation.ts), which dies with `TransactionHeld` inside a transaction.
 
 ## Wake the scheduler
 
@@ -36,4 +36,4 @@ The scheduler sleeps until a task's next due time or a NOTIFY on `envoyos_work`.
 
 Check the rehearsal output for the expected migration. If startup reports a schema mismatch, compare the database status with the migration history for that build before retrying.
 
-See [database changes](../../docs/platform/database.md) and the [behavior checks](../../apps/server/test/database/Records.test.ts).
+See the [behavior checks](../../apps/server/test/database/Records.test.ts).

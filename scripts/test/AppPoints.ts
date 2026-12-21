@@ -1,5 +1,5 @@
 /**
- * Disposable Docker rehearsal against a signed Tide release. See docs/operations/application-recovery.md.
+ * Disposable Docker rehearsal against a signed Tide release.
  * @stability unstable
  * @since 0.0.1
  */

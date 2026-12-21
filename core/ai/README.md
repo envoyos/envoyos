@@ -28,4 +28,4 @@ Make one request from Studio and check Usage for the application, request count 
 
 The gateway reports `Malformed` if Anthropic stops at the token limit, even when the response contains text. Check the reservation before submitting a new request.
 
-See [model access and budgets](../../docs/intelligence/ai.md) and the [behavior checks](../../apps/server/test/database/AI.test.ts).
+See the [behavior checks](../../apps/server/test/database/AI.test.ts).

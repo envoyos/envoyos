@@ -18,4 +18,4 @@ A connection identifies a provider account. A [binding](src/Bindings.ts) lets an
 
 Try a permitted read and inspect its receipt. Disable the binding and retry with a fresh request. If discovery works but the operation fails, compare its target and environment with the grant.
 
-See [connections and grants](../../docs/connections/integrations.md) and the [behavior checks](../../apps/server/test/database/Integrations.test.ts).
+See the [behavior checks](../../apps/server/test/database/Integrations.test.ts).

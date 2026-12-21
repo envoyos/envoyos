@@ -2,13 +2,13 @@
 
 Run the repository commands at the workspace root. [bin.ts](bin.ts) dispatches local commands. The release build produces a separate installer for the target host.
 
-| Task                                              | Code                               | Guide                                               |
-| ------------------------------------------------- | ---------------------------------- | --------------------------------------------------- |
-| Start a local stack                               | [dev](dev)                         | [Development](../docs/development/README.md)        |
-| Add a product                                     | [starter](../apps/cli/src/starter) | [Applications](../docs/development/applications.md) |
-| Build static sites and render deployment metadata | [web](web)                         | [Console](../docs/operations/console.md)            |
-| Sign and verify releases                          | [distribution](distribution)       | [Publishing](../docs/operations/publishing.md)      |
-| Configure a host                                  | [host](host)                       | [envoyos](../docs/operations/installation.md)       |
+| Task                                              | Code                               |
+| ------------------------------------------------- | ---------------------------------- |
+| Start a local stack                               | [dev](dev)                         |
+| Add a product                                     | [starter](../apps/cli/src/starter) |
+| Build static sites and render deployment metadata | [web](web)                         |
+| Sign and verify releases                          | [distribution](distribution)       |
+| Configure a host                                  | [host](host)                       |
 
 Run `pnpm test --project scripts` for [script tests](test). Use `pnpm circular` to check workspace import boundaries.
 

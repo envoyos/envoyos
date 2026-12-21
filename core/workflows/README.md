@@ -4,7 +4,7 @@ The workflow engine accepts durable jobs, routes them to workers and records eac
 
 ## Try a local job
 
-Run `pnpm dev` from the repository root. The default `ROLE=all` runs the API, scheduler and workers together. Use the [submission examples](../../docs/execution/workflows.md) with an authenticated fixture session.
+Run `pnpm dev` from the repository root. The default `ROLE=all` runs the API, scheduler and workers together. Use the submission examples with an authenticated fixture session.
 
 Start with `demo.echo` and `{"message":"hello"}`. Then try `report.generate` with a resource UUID that the application can read. A machine job such as `image.checksum` also needs a paired worker.
 
@@ -18,4 +18,4 @@ Use [Approvals.ts](src/Approvals.ts) for decisions tied to specific inputs. [Mac
 
 Follow the run in Console and compare its attempts. If the job remains queued, check for a worker that accepts that job type. If the input changed after approval, review the new input before approving it again.
 
-See [workflow execution](../../docs/execution/workflows.md) and the [behavior checks](../../apps/server/test/database/Workflows.test.ts).
+See the [behavior checks](../../apps/server/test/database/Workflows.test.ts).

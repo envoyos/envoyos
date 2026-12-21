@@ -22,4 +22,4 @@ Check the live grant on each protected operation. A recipient can leave the [Sha
 
 Redeem a single-use link in two independent browser sessions. Only one should succeed. Revoke the grant, then try another download from the winning session. An upload-only link should never allow a download.
 
-See [identity and sharing](../../docs/platform/identity.md) and the [behavior checks](../../apps/server/test/database/Sharing.test.ts).
+See the [behavior checks](../../apps/server/test/database/Sharing.test.ts).

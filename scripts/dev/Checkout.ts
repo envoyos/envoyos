@@ -65,7 +65,7 @@ export const configure = Effect.fn("Dev.configure")(function*(connected: boolean
 
   const provider = yield* ConfigProvider.fromDotEnv({ path: config })
   const settings = yield* services.parse(provider).pipe(
-    Effect.mapError(() => `Invalid ports or credentials in ${config}. See docs/development/README.md.`)
+    Effect.mapError(() => `Invalid ports or credentials in ${config}.`)
   )
 
   const https = yield* Config.String("HTTPS_PORT").pipe(

@@ -20,4 +20,4 @@ Keep bucket access in [provider](src/provider). Review [maintenance](src/mainten
 
 If a completed transfer has no published version, check the reservation and confirmation state before uploading again. The local SeaweedFS prefixes share a bucket. Use a separate [recovery target](../recovery/README.md) to test data loss.
 
-See [object storage](../../docs/platform/storage.md) and the [behavior checks](../../apps/server/test/database/Uploads.test.ts).
+See the [behavior checks](../../apps/server/test/database/Uploads.test.ts).

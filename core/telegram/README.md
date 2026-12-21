@@ -18,4 +18,4 @@ The [notifications package](../notifications/README.md) owns chat linking and de
 
 Trigger a test alert and confirm delivery in the paired chat. If pairing stalls, check for a webhook on a bot intended for development polling. Sending `/unlink` disconnects the channel for every app.
 
-See [Telegram setup](../../docs/execution/notifications.md) and the [behavior checks](../../apps/server/test/database/Notifications.test.ts).
+See the [behavior checks](../../apps/server/test/database/Notifications.test.ts).

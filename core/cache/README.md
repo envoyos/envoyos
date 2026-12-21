@@ -24,4 +24,4 @@ When a read depends on a permission or preference, include that dependency in it
 
 Repeat a read before it expires. The second request should hit the cache. Run two concurrent reads for a fresh key and check that only one load runs. Change the revision and verify that the loader runs again.
 
-See [cache configuration](../../docs/platform/infrastructure.md) and the [behavior checks](../../apps/server/test/unit/Cache.test.ts).
+See the [behavior checks](../../apps/server/test/unit/Cache.test.ts).

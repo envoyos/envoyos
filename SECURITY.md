@@ -10,12 +10,12 @@ Include the affected release or commit, deployment method, affected app, require
 
 ## Respond to an exposed credential
 
-Revoke or rotate the affected credential at its issuer. End affected sessions, restrict access to exposed artifacts and review the audit log. Preserve relevant evidence privately. If owner access or stored keys may be compromised, follow the [recovery guide](docs/operations/recovery.md) before replacing any key material.
+Revoke or rotate the affected credential at its issuer. End affected sessions, restrict access to exposed artifacts and review the audit log. Preserve relevant evidence privately.
 
 ## Assess an independent application
 
-Verify the image digest and publisher fingerprint before granting access. A signed image can still read the data and use the network available to its process. Keep publisher keys, installation credentials and database logins separate. If you suspect an app is compromised, disable it in Console, stop any manually managed replicas and preserve its history. Review the [access and removal procedure](docs/operations/applications.md#review-access) before deleting records.
+Verify the image digest and publisher fingerprint before granting access. A signed image can still read the data and use the network available to its process. Keep publisher keys, installation credentials and database logins separate. If you suspect an app is compromised, disable it in Console, stop any manually managed replicas and preserve its history. Review its access in Console before deleting records.
 
 ## Check releases
 
-Verify the publisher key and [installer](docs/operations/publishing.md) before first use. Keep the database, cache and Docker socket private. Back up secrets separately from public artwork. Rehearse a restore before relying on a backup. The project has no published maintenance schedule for older versions.
+Verify the publisher key and installer before first use. Keep the database, cache and Docker socket private. Back up secrets separately from public artwork. Rehearse a restore before relying on a backup. The project has no published maintenance schedule for older versions.

@@ -25,7 +25,7 @@ const app = Application.make({
 const generation = discover(app, "intelligence.use", "summary")
 ```
 
-Installed route middleware supplies `Discovery` from `@envoyos/sdk/Capability`. Use the testing layer for local examples. Keep editing available when generation is disabled, unconfigured, denied, expired, unavailable or over quota. Enforce grants on the server for each operation. See the [service matrix](../../docs/platform/application-services.md).
+Installed route middleware supplies `Discovery` from `@envoyos/sdk/Capability`. Use the testing layer for local examples. Keep editing available when generation is disabled, unconfigured, denied, expired, unavailable or over quota. Enforce grants on the server for each operation.
 
 Use `Client.session(baseUrl)` from `@envoyos/sdk/Client` with FetchHttpClient.layer and a trusted app API prefix. It sends cookies. Keep the returned CSRF proof in memory. The Session, Branding and Live modules define shared wire formats. Errors holds the typed HTTP failures every endpoint declares, each with its status. Identifiers validates application and model names.
 
@@ -137,7 +137,7 @@ Call `make` from `@envoyos/sdk/Jobs` for each manifest job. Supply a namespaced 
 
 ## Installed integrations
 
-Declare [event fields](../../docs/execution/events.md#publish-from-an-app), [MCP tools](../../docs/intelligence/mcp.md#expose-an-installed-tool), [notification categories and Telegram commands](../../docs/execution/notifications.md) in the signed manifest. Request the matching capabilities. Each command and tool selects a declared job. Keep the authorization for each entry point in that job’s capability list.
+Declare event fields, MCP tools, notification categories and Telegram commands in the signed manifest. Request the matching capabilities. Each command and tool selects a declared job. Keep the authorization for each entry point in that job’s capability list.
 
 ## Open a signed-in app
 

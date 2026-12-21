@@ -4,7 +4,7 @@ The protocol gives every process the same application IDs, hostnames and public 
 
 ## Application identity
 
-The [app release](../../docs/operations/applications.md) supplies an identifier and display name. Use the identifier in authorization rules and persisted references.
+The app release supplies an identifier and display name. Use the identifier in authorization rules and persisted references.
 
 [Identifiers.ts](src/Identifiers.ts) lists reserved platform names, including `home` and `os`. Product IDs start with a lowercase letter, contain up to 63 lowercase letters, digits or hyphens, and end in a letter or digit. A custom host cannot override a reserved ID. Model roles start with a letter or digit.
 

@@ -5,7 +5,7 @@ An agent run combines model calls and tool calls under an approved policy. A wor
 ## Run an agent with a tool
 
 1. Configure a profile that supports structured output. Give the agent access to the required tools and unlock the credential vault for tools that use connected accounts.
-2. Submit the example in [agent policies](../../docs/intelligence/agents.md) to `POST /system/agents` with an owner session and CSRF header.
+2. Submit the example in agent policies to `POST /system/agents` with an owner session and CSRF header.
 3. Using the app session, send a unique `key`, the returned `revision` and a `task` to `POST /<app>/agents/:id/run`. Reuse the key only when retrying the same request.
 4. Follow the run in Console under Agent runs. If it pauses for approval, review the tool arguments before allowing it to continue.
 
@@ -19,4 +19,4 @@ Change shared agent and MCP tool permissions in [Tools.ts](src/Tools.ts). Use [R
 
 If a run stops after approval, check the current grant and model assignment. Approval records a decision about a specific call. A later revocation still prevents that call.
 
-See [agent policies](../../docs/intelligence/agents.md) and the [behavior checks](../../apps/server/test/database/Agents.test.ts).
+See the [behavior checks](../../apps/server/test/database/Agents.test.ts).

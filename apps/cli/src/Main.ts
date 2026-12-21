@@ -31,7 +31,7 @@ const upgrade = Command.make("upgrade", {}, () => Effect.gen(function*() {
   // Previews are not marked as the latest GitHub release, so the stable download link cannot serve them.
   if (version.includes("-")) {
     return yield* Effect.fail(
-      "Preview builds do not upgrade in place. Verify and install the next versioned download from GitHub Releases. See docs/operations/publishing.md#verify-the-first-download."
+      "Preview builds do not upgrade in place. Verify and install the next versioned download from GitHub Releases."
     )
   }
 

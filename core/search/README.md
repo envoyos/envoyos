@@ -22,4 +22,4 @@ Search for a distinctive term, then revoke access and repeat the same query. The
 
 For semantic search, add the model, wait until every document is embedded or failed, activate it and search for a synonym. If the embedding call fails, the search answers lexically and its result carries `semantic: "unavailable"`.
 
-See [workspace services](../../docs/platform/workspace.md) and the [behavior checks](../../apps/server/test/database/Search.test.ts).
+See the [behavior checks](../../apps/server/test/database/Search.test.ts).

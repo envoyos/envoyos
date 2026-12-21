@@ -2,7 +2,7 @@
 
 Playwright checks the HTTPS edge, browser sessions, app routes, and Console interactions. [Routing.spec.ts](specs/Routing.spec.ts) also checks the static Auth and Share documents.
 
-Run `pnpm test:browser` at the repository root against a [disposable development stack](../../docs/development/README.md). The tests use the ports in [Origins.ts](fixtures/Origins.ts) and expect fixture apps. The owner journey needs a fresh `TEST_BOOTSTRAP` and changes credentials. Never point it at a personal installation.
+Run `pnpm test:browser` at the repository root against a disposable development stack. The tests use the ports in [Origins.ts](fixtures/Origins.ts) and expect fixture apps. The owner journey needs a fresh `TEST_BOOTSTRAP` and changes credentials. Never point it at a personal installation.
 
 [Playwright](playwright.config.ts) keeps failed traces in `research/scratchpad/playwright`. Review traces locally. They can contain session details.
 

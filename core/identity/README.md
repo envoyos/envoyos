@@ -4,7 +4,7 @@ Home handles owner enrollment, password and passkey sign-in. Each application re
 
 ## Enroll the first owner
 
-1. Open Home within 10 minutes of first startup. Use [protected setup](../../docs/platform/identity.md#enroll-the-owner) before exposing an unclaimed workspace publicly.
+1. Open Home within 10 minutes of first startup. Use protected setup before exposing an unclaimed workspace publicly.
 2. Choose a username and password and save the recovery codes somewhere you can reach without the installation.
 3. Optionally add a passkey on the permanent domain. Open Console and complete the redirect through `/auth`.
 
@@ -18,4 +18,4 @@ The [Home app](../../apps/home/README.md) owns the sign-in page. Request routing
 
 Sign out of Console and sign in again. A failed callback often points to a mismatch between the configured origin and the public hostname. For rejected writes, check the browser origin and the session's `X-CSRF` header.
 
-See [sign-in and recovery](../../docs/platform/identity.md) and the [behavior checks](../../apps/server/test/database/Passkeys.test.ts).
+See the [behavior checks](../../apps/server/test/database/Passkeys.test.ts).

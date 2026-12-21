@@ -11,6 +11,6 @@ This private package verifies signed releases and stores the host's installation
 
 ## Operate an installation
 
-Follow the [operator guide](../../docs/operations/applications.md). Only the local operator can apply plans or change health. The registry stores credential hashes. Store the private deployment directory separately from app backups.
+Only the local operator can apply plans or change health. The registry stores credential hashes. Store the private deployment directory separately from app backups.
 
 Console exports the newest 1,000 events for an installation. The database keeps history across purge. It records permission snapshots, actors, decisions, revisions and request IDs. It excludes credentials, invitation codes and resource contents.

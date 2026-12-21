@@ -18,4 +18,4 @@ An application can put an alert in the owner inbox even when no delivery provide
 
 If the entry appears in the inbox but no message arrives, check the destination, quiet hours and digest schedule. A suppressed delivery and a provider rejection need different fixes.
 
-See [notification delivery](../../docs/execution/notifications.md) and the [behavior checks](../../apps/server/test/database/Notifications.test.ts).
+See the [behavior checks](../../apps/server/test/database/Notifications.test.ts).

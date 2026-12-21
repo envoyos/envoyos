@@ -12,7 +12,7 @@ Install once at startup. Closing the scope removes the listeners. The collector 
 
 [BrowserTelemetry.ts](src/BrowserTelemetry.ts) reports browser measurements through the app's API client. [Performance.ts](src/Performance.ts) collects web vitals. [Errors.ts](src/Errors.ts) reduces exceptions to categories and same-origin asset locations.
 
-Keep page contents and raw exceptions out of reports. For source maps, set `REVISION` and a private `ERROR_MAPS` destination before running `pnpm --filter @envoyos/telemetry-browser upload-maps` at the repository root. The [publisher](../../scripts/fixtures/PublishMaps.ts) reads `dist/telemetry-maps/<revision>`. See [error reporting](../../docs/operations/errors.md).
+Keep page contents and raw exceptions out of reports. For source maps, set `REVISION` and a private `ERROR_MAPS` destination before running `pnpm --filter @envoyos/telemetry-browser upload-maps` at the repository root. The [publisher](../../scripts/fixtures/PublishMaps.ts) reads `dist/telemetry-maps/<revision>`.
 
 ## Check the result
 

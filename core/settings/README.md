@@ -18,4 +18,4 @@ Each owner has one revision per preference key across all applications and devic
 
 Open two readers at the same revision. Save a change in one and submit the older value from the other. The stale write should fail. Reload the current value before deciding whether to resubmit.
 
-See [workspace preferences](../../docs/platform/workspace.md) and the [behavior checks](../../apps/server/test/database/Settings.test.ts).
+See the [behavior checks](../../apps/server/test/database/Settings.test.ts).

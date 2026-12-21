@@ -20,4 +20,4 @@ Declare application tools and content in the [release manifest](../../packages/s
 
 Revoke the client and confirm the session can no longer call the tool. If a tool is absent before revocation, check the client's grant and the current binding revision.
 
-See [client setup](../../docs/intelligence/mcp.md) and the [behavior checks](../../apps/server/test/database/Mcp.test.ts).
+See the [behavior checks](../../apps/server/test/database/Mcp.test.ts).

@@ -8,7 +8,7 @@ Run approved workloads on a paired machine. Set `OS_DOMAIN` to the installation 
 2. Approve the pairing and run `pnpm worker status`.
 3. Run `pnpm worker start` to accept work.
 
-[Pairing.ts](src/Pairing.ts) handles enrollment. [Execution.ts](src/Execution.ts) runs supported jobs. Follow the [worker guide](../../docs/execution/workers.md) to revoke a machine.
+[Pairing.ts](src/Pairing.ts) handles enrollment. [Execution.ts](src/Execution.ts) runs supported jobs.
 
 ## Pair a development machine
 

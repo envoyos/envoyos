@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3"
-import { Config, Effect, FileSystem, Stream } from "effect"
+import { Effect, FileSystem, Stream } from "effect"
 import { createReadStream } from "node:fs"
 import { Readable } from "node:stream"
 
@@ -13,10 +13,7 @@ import { recoveryLocation } from "./Locations.ts"
 
 /** @internal */
 export const recoveryBucket = Effect.fnUntraced(function*(write: boolean) {
-  const { s3, bucket } = yield* recoveryLocation(write)
-  const archive = yield* Config.String("BACKUP_BUCKET").pipe(Config.withDefault(""))
-  const live = yield* Config.String("STORAGE_BUCKET").pipe(Config.withDefault(""))
-  const reader = yield* Config.String("BACKUP_OBJECT_BUCKET").pipe(Config.withDefault(""))
+  const { s3, bucket, archive, live, reader } = yield* recoveryLocation(write)
 
   if (bucket === archive || (write ? bucket === live || bucket === reader : live && bucket !== live)) {
     return yield* invalid

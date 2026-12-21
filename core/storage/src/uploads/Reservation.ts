@@ -12,22 +12,18 @@ import { Forbidden } from "@envoyos/sdk/Errors"
 import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { Upload } from "@envoyos/sdk/Storage"
 import { and, eq, inArray } from "drizzle-orm"
-import { Clock, Config, Effect, Schema } from "effect"
+import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { type Access, UploadError } from "../Contract.ts"
 import { placement } from "../maintenance/Schema.ts"
 import { ProviderError, StorageProvider } from "../provider/StorageProvider.ts"
+import { StorageConfig } from "../StorageConfig.ts"
 import { checkCollection } from "./Collections.ts"
 import { cleanup } from "./Lifecycle.ts"
 import { ancestry } from "./Publication.ts"
 import { lockQuota, usage } from "./Quota.ts"
 import { type Upload as UploadRow, uploads } from "./Schema.ts"
-
-const ttl = Config.schema(
-  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 * 86_400_000 })),
-  "STORAGE_UPLOAD_TTL_MS"
-).pipe(Config.withDefault(86_400_000))
 
 const partSize = 5 * 1024 ** 2
 
@@ -62,7 +58,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
   const provider = yield* StorageProvider
   if (!provider.locations.includes(provider.primary)) return yield* new ProviderError({ reason: "Unavailable" })
 
-  const lifetime = yield* ttl
+  const lifetime = (yield* StorageConfig).uploadTtlMs
   const { bytes, name, sha256, mediaType } = input
   const metadata = {
     name,

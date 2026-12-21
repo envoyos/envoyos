@@ -11,19 +11,15 @@ import { capacity } from "@envoyos/limits/Policy"
 import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull } from "drizzle-orm"
-import { Clock, Config, Effect, Schema } from "effect"
+import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { type Access, UploadError } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
+import { StorageConfig } from "../StorageConfig.ts"
 import { checkCollection } from "./Collections.ts"
 import { lockQuota, usage } from "./Quota.ts"
 import { blobs, objects, type Upload, uploads } from "./Schema.ts"
-
-const temporaryTtl = Config.schema(
-  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 * 86_400_000 })),
-  "STORAGE_TEMPORARY_TTL_MS"
-).pipe(Config.withDefault(86_400_000))
 
 /**
  * Validates the previous object and determines the root and next version. A missing or expired parent answers
@@ -133,7 +129,7 @@ export const publish = Effect.fnUntraced(
       }
 
       const retention = yield* checkCollection(tx, row, row.mediaType, 0)
-      const lifetime = Math.min(row.temporary ? yield* temporaryTtl : Infinity, retention || Infinity)
+      const lifetime = Math.min(row.temporary ? (yield* StorageConfig).temporaryTtlMs : Infinity, retention || Infinity)
       const expiresAt = Number.isFinite(lifetime) ? now + lifetime : null
       const insert = Effect.fnUntraced(function*(file: File, path: string, version: typeof lineage) {
         const { bytes, sha256, objectId, name, mediaType, sourceId, previousId, variant, collectionId } = file

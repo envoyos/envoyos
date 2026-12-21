@@ -6,7 +6,7 @@
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { derivedKey } from "@envoyos/identity/Credentials"
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Clock, Config, Effect, FileSystem, Option, type PlatformError, Redacted, Schema, Stream } from "effect"
+import { Clock, Effect, FileSystem, Option, type PlatformError, Redacted, Schema, Stream } from "effect"
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
 import { dirname, isAbsolute, join } from "node:path"
 
@@ -33,7 +33,7 @@ export const localFileKey = (key: string) =>
 const directory = Schema.is(Uuid)
 
 /** @internal */
-export const localFiles = Effect.fnUntraced(function*(root: string) {
+export const localFiles = Effect.fnUntraced(function*(root: string, origin: string) {
   const fs = yield* FileSystem.FileSystem
   if (!isAbsolute(root) || root === "/") return yield* invalid
   const files = join(root, "objects")
@@ -43,12 +43,6 @@ export const localFiles = Effect.fnUntraced(function*(root: string) {
       Effect.mapError(failure)
     )
   }
-  const domain = yield* Config.String("OS_DOMAIN").pipe(
-    Config.orElse(() => Config.String("DOMAIN")),
-    Config.withDefault("os.localhost")
-  )
-  const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
-  const origin = "https://api." + domain + (port === 443 ? "" : ":" + port)
   // Every role derives the same grant key from the vault, so a grant signed by one role verifies in another.
   // Without a vault, grants are signed with a per-process key and expire on restart.
   const derived = yield* derivedKey("envoyos/storage/local-grant/v1").pipe(

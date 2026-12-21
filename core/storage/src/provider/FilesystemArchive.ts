@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Config, Effect, FileSystem, Stream } from "effect"
+import { Effect, FileSystem, Stream } from "effect"
 import { isAbsolute, join } from "node:path"
 
 import { syncDirectory, writeSynced } from "./DurableFiles.ts"
@@ -18,8 +18,7 @@ import { fileError as failure, invalid, ProviderError } from "./Errors.ts"
  * @category constructors
  * @since 0.0.1
  */
-export const filesystemArchive = Effect.gen(function*() {
-  const root = yield* Config.NonEmptyString("BACKUP_DIRECTORY")
+export const filesystemArchive = Effect.fnUntraced(function*(root: string) {
   const fs = yield* FileSystem.FileSystem
 
   if (!isAbsolute(root) || (yield* fs.stat(root).pipe(Effect.mapError(failure))).type !== "Directory") {

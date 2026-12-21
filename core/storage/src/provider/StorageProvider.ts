@@ -15,12 +15,13 @@ import {
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 import { outside } from "@envoyos/database/Isolation"
-import { Config, Context, Effect, Exit, Layer, Option, Stream } from "effect"
+import { Context, Effect, Exit, Layer, Option, Stream } from "effect"
 import { createHash } from "node:crypto"
 import { Readable } from "node:stream"
 
 import { contentDisposition } from "../ContentDisposition.ts"
 import { processingLimit } from "../Contract.ts"
+import { StorageConfig } from "../StorageConfig.ts"
 import { invalid, ProviderError, providerError, removed, send } from "./Errors.ts"
 import { filesystemArchive } from "./FilesystemArchive.ts"
 import { localFiles } from "./LocalFiles.ts"
@@ -40,19 +41,20 @@ export { ProviderError } from "./Errors.ts"
 type Range = { readonly start: number; readonly end: number }
 
 const make = Effect.gen(function*() {
-  const { clients: entries, filesystem } = yield* locations
+  const config = yield* StorageConfig
+  const { clients: entries, backupDirectory } = yield* locations
   // Unset, empty and `off` disable scanning. Any other value fails closed without a scanner service.
-  const scanner = yield* Config.String("SCAN_PROVIDER").pipe(Config.withDefault(""))
+  const scanner = config.scanner
   const scan = scanner !== "" && scanner !== "off"
     ? Option.getOrElse(
       yield* Effect.serviceOption(UploadScanner),
       () => () => Effect.fail(new ProviderError({ reason: "Unavailable" }))
     )
     : undefined
-  const archive = filesystem ? yield* filesystemArchive : undefined
+  const archive = backupDirectory === undefined ? undefined : yield* filesystemArchive(backupDirectory)
   const live = entries.filter((entry) => entry.id !== "recovery")
-  const root = yield* Config.String("STORAGE_DIRECTORY").pipe(Config.withDefault(""))
-  const local = root ? yield* localFiles(root) : undefined
+  const root = config.directory
+  const local = root ? yield* localFiles(root, config.apiOrigin) : undefined
   if (local && live.some((entry) => entry.id === "local")) return yield* invalid
   const primary = local ? "local" : live[0]?.id ?? "primary"
 
@@ -358,7 +360,8 @@ const make = Effect.gen(function*() {
 })
 
 /**
- * Service that scopes object operations and presigned URLs to configured buckets and prefixes.
+ * Service that scopes object operations and presigned URLs to configured buckets and prefixes. Its layer also
+ * provides the `StorageConfig` it read.
  *
  * @stability unstable
  * @category services
@@ -367,5 +370,5 @@ const make = Effect.gen(function*() {
 export class StorageProvider extends Context.Service<StorageProvider, Effect.Success<typeof make>>()(
   "@envoyos/storage/provider/StorageProvider"
 ) {
-  static readonly layer = Layer.effect(StorageProvider, make)
+  static readonly layer = Layer.effect(StorageProvider, make).pipe(Layer.provideMerge(StorageConfig.layer))
 }

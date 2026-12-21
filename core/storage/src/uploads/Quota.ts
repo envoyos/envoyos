@@ -10,15 +10,11 @@ import type { Prune } from "@envoyos/database/Retention"
 import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, isNull, lte, ne, or, sql, sum } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Clock, Config, Effect, Metric, Schema } from "effect"
+import { Clock, Effect, Metric } from "effect"
 import type { SqlError } from "effect/sql/SqlError"
 
+import { StorageConfig } from "../StorageConfig.ts"
 import { nativeObjects, objects, quotas, uploads } from "./Schema.ts"
-
-const defaultQuota = Config.schema(
-  Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  "STORAGE_QUOTA_BYTES"
-).pipe(Config.withDefault(10 * 1024 ** 3))
 
 /**
  * Matches reservations that still hold quota. An expired reservation stops counting at its deadline,
@@ -60,7 +56,7 @@ export const lockQuota = Effect.fnUntraced(function*(tx: Transaction, app: strin
     eq(quotas.owner, owner)
   )).for("update")
 
-  return quota.limitBytes ?? (yield* defaultQuota)
+  return quota.limitBytes ?? (yield* StorageConfig).quotaBytes
 })
 
 /**
@@ -109,7 +105,7 @@ export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, o
  * @since 0.0.1
  */
 export const inventory = Effect.fnUntraced(function*(tx: Transaction, apps: ReadonlyArray<string>, owner: PrincipalId) {
-  const fallback = yield* defaultQuota
+  const fallback = (yield* StorageConfig).quotaBytes
   const now = yield* Clock.currentTimeMillis
 
   const rows = yield* tx.select({ app: quotas.app, limit: quotas.limitBytes, stored: quotas.storedBytes })

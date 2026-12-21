@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "d00551d7-6d27-4448-bf1f-6d54b95aced6",
+  "id": "e08749fa-f446-4597-b7a3-55cc4cea78d9",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -1785,25 +1785,6 @@
       "statementTarget": [
         "table",
         "recovery",
-        "archived"
-      ],
-      "writes": [
-        "s|tbl|recovery.archived",
-        "n|tbl|recovery.archived",
-        "e|tbl|recovery.archived",
-        "n|rel|recovery.archived",
-        "n|type|recovery.archived",
-        "n|rel|recovery.archived_pkey"
-      ],
-      "reads": [
-        "n|sch|recovery"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "recovery",
         "checks"
       ],
       "writes": [
@@ -1851,25 +1832,6 @@
         "n|rel|recovery.points",
         "n|type|recovery.points",
         "n|rel|recovery.points_pkey"
-      ],
-      "reads": [
-        "n|sch|recovery"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "recovery",
-        "product_digests"
-      ],
-      "writes": [
-        "s|tbl|recovery.product_digests",
-        "n|tbl|recovery.product_digests",
-        "e|tbl|recovery.product_digests",
-        "n|rel|recovery.product_digests",
-        "n|type|recovery.product_digests",
-        "n|rel|recovery.product_digests_pkey"
       ],
       "reads": [
         "n|sch|recovery"
@@ -4850,26 +4812,6 @@
         "n|tbl|agents.runs",
         "n|sch|agents",
         "n|col|agents.runs.expires"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "recovery",
-        "archived",
-        "archived_verified"
-      ],
-      "writes": [
-        "s|idx|recovery.archived_verified",
-        "n|idx|recovery.archived_verified",
-        "e|idx|recovery.archived_verified",
-        "n|rel|recovery.archived_verified"
-      ],
-      "reads": [
-        "n|tbl|recovery.archived",
-        "n|sch|recovery",
-        "n|col|recovery.archived.verified_at"
       ]
     },
     {
@@ -8599,12 +8541,6 @@
     },
     {
       "schema": "recovery",
-      "name": "archived",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "recovery",
       "name": "checks",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -8618,12 +8554,6 @@
     {
       "schema": "recovery",
       "name": "points",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "recovery",
-      "name": "product_digests",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -18044,71 +17974,6 @@
     },
     {
       "schema": "recovery",
-      "table": "archived",
-      "name": "key",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "recovery",
-      "table": "archived",
-      "name": "sha256",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "recovery",
-      "table": "archived",
-      "name": "bytes",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "recovery",
-      "table": "archived",
-      "name": "copied_at",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "recovery",
-      "table": "archived",
-      "name": "verified_at",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "recovery",
       "table": "checks",
       "name": "kind",
       "type": "text",
@@ -18426,58 +18291,6 @@
       "type": "text",
       "typeSchema": null,
       "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "recovery",
-      "table": "product_digests",
-      "name": "key",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "recovery",
-      "table": "product_digests",
-      "name": "etag",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "recovery",
-      "table": "product_digests",
-      "name": "bytes",
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "recovery",
-      "table": "product_digests",
-      "name": "sha256",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -25256,26 +25069,6 @@
     },
     {
       "schema": "recovery",
-      "table": "archived",
-      "name": "archived_verified",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "verified_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "recovery",
       "table": "points",
       "name": "recovery_latest",
       "nameExplicit": true,
@@ -29086,16 +28879,6 @@
     },
     {
       "schema": "recovery",
-      "table": "archived",
-      "name": "archived_pkey",
-      "columns": [
-        "key"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "recovery",
       "table": "checks",
       "name": "checks_pkey",
       "columns": [
@@ -29120,16 +28903,6 @@
       "name": "points_pkey",
       "columns": [
         "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "recovery",
-      "table": "product_digests",
-      "name": "product_digests_pkey",
-      "columns": [
-        "key"
       ],
       "nameExplicit": false,
       "entityType": "pks"

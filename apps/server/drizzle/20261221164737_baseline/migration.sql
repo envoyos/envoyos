@@ -1067,14 +1067,6 @@ CREATE TABLE "agents"."steps" (
 	CONSTRAINT "steps_kind" CHECK ("kind" IN ('model', 'tool', 'approval', 'retry', 'failure'))
 );
 --> statement-breakpoint
-CREATE TABLE "recovery"."archived" (
-	"key" text PRIMARY KEY,
-	"sha256" text NOT NULL,
-	"bytes" bigint NOT NULL,
-	"copied_at" bigint NOT NULL,
-	"verified_at" bigint NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "recovery"."checks" (
 	"kind" text PRIMARY KEY,
 	"at" bigint NOT NULL,
@@ -1110,13 +1102,6 @@ CREATE TABLE "recovery"."points" (
 	"bytes" bigint,
 	"digest" text,
 	CONSTRAINT "points_state" CHECK ("state" IN ('Pending', 'Verified', 'Unusable'))
-);
---> statement-breakpoint
-CREATE TABLE "recovery"."product_digests" (
-	"key" text PRIMARY KEY,
-	"etag" text NOT NULL,
-	"bytes" bigint NOT NULL,
-	"sha256" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "telemetry"."incidents" (
@@ -1662,7 +1647,6 @@ CREATE INDEX "agent_runs_state" ON "agents"."runs" ("state");--> statement-break
 CREATE INDEX "agent_runs_receipt" ON "agents"."runs" ("receipt");--> statement-breakpoint
 CREATE INDEX "agent_history" ON "agents"."runs" ("owner","created");--> statement-breakpoint
 CREATE INDEX "agent_runs_sealed" ON "agents"."runs" ("expires") WHERE "state" IS NOT NULL;--> statement-breakpoint
-CREATE INDEX "archived_verified" ON "recovery"."archived" ("verified_at");--> statement-breakpoint
 CREATE INDEX "recovery_latest" ON "recovery"."points" ("state","started");--> statement-breakpoint
 CREATE UNIQUE INDEX "incident_occurrence" ON "telemetry"."incidents" ("environment","fingerprint","started");--> statement-breakpoint
 CREATE INDEX "incident_recent" ON "telemetry"."incidents" ("environment","started","id");--> statement-breakpoint
@@ -2633,15 +2617,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON notifications.telegram_links TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON notifications.telegram_updates TO runtime;
 --> statement-breakpoint
-GRANT SELECT ON recovery.archived TO runtime;
---> statement-breakpoint
 GRANT SELECT ON recovery.checks TO runtime;
 --> statement-breakpoint
 GRANT SELECT ON recovery.isolation TO runtime;
 --> statement-breakpoint
 GRANT SELECT ON recovery.points TO runtime;
---> statement-breakpoint
-GRANT SELECT ON recovery.product_digests TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON search.delivery_lease TO runtime;
 --> statement-breakpoint

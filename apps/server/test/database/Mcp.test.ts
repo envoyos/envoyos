@@ -10,7 +10,8 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
-import * as Connections from "@envoyos/integrations/Connections"
+import { discoverTargets } from "@envoyos/integrations/connections/Discovery"
+import { connectToken } from "@envoyos/integrations/connections/Token"
 import { decide } from "@envoyos/integrations/executions/Approvals"
 import { history } from "@envoyos/integrations/executions/History"
 import { review } from "@envoyos/integrations/Review"
@@ -66,9 +67,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
       const url = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address + "/mcp"))
       const app = InstallationId.make(randomUUID())
       const { connect, post, tokens } = yield* oauthClient(url, audience, owner, app)
-      const account = yield* Connections.connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
+      const account = yield* connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
 
-      yield* Connections.discoverTargets(owner, account.id, "project")
+      yield* discoverTargets(owner, account.id, "project")
 
       const bind = (target: string, app = "alpha") => Bindings.assign(owner, {
         app,

@@ -6,9 +6,15 @@ import { outbox } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { owner as passkeyOwner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
+import { credential } from "@envoyos/integrations/Access"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
-import * as Connections from "@envoyos/integrations/Connections"
+import { disconnect as disconnectConnection } from "@envoyos/integrations/connections/Disconnect"
+import { discoverTargets } from "@envoyos/integrations/connections/Discovery"
+import { list as listConnections } from "@envoyos/integrations/connections/Metadata"
+import { connectOAuth } from "@envoyos/integrations/connections/OAuth"
+import { finishImport, importOpenApi } from "@envoyos/integrations/connections/OpenApi"
+import { connectToken } from "@envoyos/integrations/connections/Token"
 import * as Approvals from "@envoyos/integrations/executions/Approvals"
 import * as Invoke from "@envoyos/integrations/executions/Invoke"
 import * as Sweep from "@envoyos/integrations/executions/Sweep"
@@ -92,27 +98,27 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
             .url
         )
         challenges.set("github", consent.searchParams.get("code_challenge") ?? "")
-        const github = yield* Connections.connectOAuth(
+        const github = yield* connectOAuth(
           owner,
           callback,
           consent.searchParams.get("state") ?? "",
           "github",
           "github"
         )
-        const repositories = yield* Connections.discoverTargets(owner, github.id, "repository")
+        const repositories = yield* discoverTargets(owner, github.id, "repository")
         assert.strictEqual(repositories.targets[0]?.id, "123")
-        yield* Connections.disconnect(owner, github.id)
+        yield* disconnectConnection(owner, github.id)
 
         const expired = yield* authorize("expired")
 
         yield* TestClock.adjust("5 minutes")
 
-        const late = Connections.connectOAuth(owner, callback, expired, "expired")
+        const late = connectOAuth(owner, callback, expired, "expired")
 
         yield* late.pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
 
         const state = yield* authorize("work")
-        const connect = (redirect: string) => Connections.connectOAuth(owner, redirect, state, "work")
+        const connect = (redirect: string) => connectOAuth(owner, redirect, state, "work")
 
         yield* connect(callback.replace("google", "github")).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
@@ -123,11 +129,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* connect(callback).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
 
         const replace = yield* authorize("personal", work.id)
-        const wrong = Connections.connectOAuth(owner, callback, replace, "personal")
+        const wrong = connectOAuth(owner, callback, replace, "personal")
 
         yield* wrong.pipe(expectFailure({ _tag: "IntegrationError", reason: "IdentityChanged" }))
 
-        const personal = yield* Connections.connectOAuth(
+        const personal = yield* connectOAuth(
           owner,
           callback,
           yield* authorize("personal"),
@@ -137,8 +143,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual(work.label, personal.label)
         assert.notStrictEqual(work.id, personal.id)
 
-        yield* Connections.discoverTargets(owner, work.id, "calendar")
-        yield* Connections.discoverTargets(owner, personal.id, "calendar")
+        yield* discoverTargets(owner, work.id, "calendar")
+        yield* discoverTargets(owner, personal.id, "calendar")
 
         const bind = (app: string, connection: string, slot: string) => Bindings.assign(owner, {
           app,
@@ -303,7 +309,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual(after.nextAt, (yield* Clock.currentTimeMillis) + 60000)
         yield* Flows.control(owner, { action: "delete", id: schedule.id, key: randomUUID() })
 
-        yield* Connections.discoverTargets(owner, work.id, "account")
+        yield* discoverTargets(owner, work.id, "account")
 
         const email = yield* Bindings.assign(owner, {
           app: "alpha",
@@ -330,7 +336,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual((yield* Invoke.invoke(owner, "alpha", message)).receipt.state, "pending")
 
         const waiting = yield* Invoke.invoke(owner, "alpha", { ...request, key: randomUUID() })
-        const disconnected = yield* Connections.disconnect(owner, work.id)
+        const disconnected = yield* disconnectConnection(owner, work.id)
         const stale = Approvals.decide(owner, waiting.receipt.id, {
           action: "approve",
           digest: waiting.receipt.digest
@@ -383,7 +389,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
           challenges.set("work", consent.searchParams.get("code_challenge") ?? "")
 
-          return yield* Connections.connectOAuth(
+          return yield* connectOAuth(
             owner,
             callback,
             consent.searchParams.get("state") ?? "",
@@ -393,7 +399,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         const account = yield* connect()
         const connected = yield* Clock.currentTimeMillis
 
-        yield* Connections.discoverTargets(owner, account.id, "calendar")
+        yield* discoverTargets(owner, account.id, "calendar")
 
         const slot = yield* Bindings.assign(owner, {
           app: "alpha",
@@ -404,7 +410,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           kind: "calendar",
           operations: [list, get]
         })
-        const current = Connections.list(owner.owner, account.id).pipe(Effect.map((rows) => rows[0]))
+        const current = listConnections(owner.owner, account.id).pipe(Effect.map((rows) => rows[0]))
 
         for (let attempt = 0; attempt < 3; attempt++) {
           const missing = yield* Invoke.invoke(owner, "alpha", {
@@ -511,7 +517,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         challenges.set("work", consent.searchParams.get("code_challenge") ?? "")
 
-        const account = yield* Connections.connectOAuth(
+        const account = yield* connectOAuth(
           owner,
           callback,
           consent.searchParams.get("state") ?? "",
@@ -548,14 +554,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* lease({ refreshUntil: now + 15000, expires: now + 30000 })
 
-        const valid = yield* Connections.credential(owner, account.id).pipe(Effect.provide(wakeups))
+        const valid = yield* credential(owner, account.id).pipe(Effect.provide(wakeups))
 
         assert.strictEqual(waits, 0)
         assert.strictEqual(refreshes.length, issued)
 
         yield* lease({ refreshUntil: now + 15000, expires: now - 1 })
 
-        const waiter = yield* Connections.credential(owner, account.id).pipe(
+        const waiter = yield* credential(owner, account.id).pipe(
           Effect.provide(wakeups),
           Effect.forkChild
         )
@@ -577,12 +583,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       const { owner, services } = yield* providerReceiver(callback)
 
       yield* Effect.gen(function*() {
-        const first = yield* Connections.connectToken(owner, {
+        const first = yield* connectToken(owner, {
           provider: "anthropic",
           label: "Claude",
           key: Redacted.make("sk-ant-first")
         })
-        const rotated = yield* Connections.connectToken(owner, {
+        const rotated = yield* connectToken(owner, {
           provider: "anthropic",
           label: "Claude",
           key: Redacted.make("sk-ant-second"),
@@ -593,7 +599,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.include(rotated, { state: "active", revision: 2 })
         assert.notStrictEqual(rotated.subject, first.subject)
 
-        yield* Connections.discoverTargets(owner, first.id, "model")
+        yield* discoverTargets(owner, first.id, "model")
 
         const slot = yield* Bindings.assign(owner, {
           app: "alpha",
@@ -669,26 +675,26 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       }
     }
     yield* Effect.gen(function*() {
-      yield* Connections.importOpenApi({ ...owner, fresh: false }, input).pipe(
+      yield* importOpenApi({ ...owner, fresh: false }, input).pipe(
         expectFailure({ _tag: "FreshSignInRequired" })
       )
-      yield* Connections.importOpenApi(owner, { ...input, server: "https://127.0.0.1" }).pipe(
+      yield* importOpenApi(owner, { ...input, server: "https://127.0.0.1" }).pipe(
         expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
       )
-      yield* Connections.importOpenApi(owner, { ...input, selected: ["missing"] }).pipe(
+      yield* importOpenApi(owner, { ...input, selected: ["missing"] }).pipe(
         expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
       )
-      const account = yield* Connections.importOpenApi(owner, input)
-      yield* Connections.importOpenApi(owner, input).pipe(
+      const account = yield* importOpenApi(owner, input)
+      yield* importOpenApi(owner, input).pipe(
         expectFailure({ _tag: "IntegrationError", reason: "Conflict" })
       )
       const operations = ["openapi.library.book", "openapi.library.edit"]
       const catalogue = yield* Catalogue.imported(owner.owner)
       assert.lengthOf(catalogue, 2)
       assert.isEmpty(yield* Catalogue.imported(OwnerId.make(randomUUID())))
-      assert.notInclude(JSON.stringify(yield* Connections.list(owner.owner)), key)
+      assert.notInclude(JSON.stringify(yield* listConnections(owner.owner)), key)
       assert.include(JSON.stringify(yield* Catalogue.describe(operations[0], undefined, catalogue)), "properties")
-      const page = yield* Connections.discoverTargets(owner, account.id, "server")
+      const page = yield* discoverTargets(owner, account.id, "server")
       assert.sameMembers(page.targets[0].allowedOperations!, operations)
       const grant = {
         app: "alpha",
@@ -751,7 +757,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       )
 
       assert.strictEqual(swept.state, "failed")
-      yield* Connections.disconnect(owner, account.id)
+      yield* disconnectConnection(owner, account.id)
       assert.isEmpty(yield* Catalogue.imported(owner.owner))
       yield* read("42", "").pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
     }).pipe(Effect.provide([runtime, services]))
@@ -809,7 +815,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* ApiAuthorization.start(owner, api, { ...args, callback }).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Conflict" })
         )
-        yield* Connections.importOpenApi(owner, source).pipe(
+        yield* importOpenApi(owner, source).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
         )
 
@@ -821,7 +827,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           assert.equal(url.searchParams.get("code_challenge_method"), "S256")
           const redirect = url.searchParams.get("redirect_uri")!
           assert.equal(url.searchParams.get("resource"), redirect === setup.callback ? origin : null)
-          const finish = (target: string) => Connections.finishImport(owner, target, state, code, origin)
+          const finish = (target: string) => finishImport(owner, target, state, code, origin)
           yield* finish(redirect + "/other").pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
           const account = yield* finish(redirect)
           yield* finish(redirect).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
@@ -839,13 +845,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         challenges.set(unsignedCode, unsigned.searchParams.get("code_challenge")!)
 
-        yield* Connections.finishImport(
+        yield* finishImport(
           owner,
           unsigned.searchParams.get("redirect_uri")!,
           unsigned.searchParams.get("state")!,
           unsignedCode
         ).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
-        yield* Connections.discoverTargets(owner, account.id, "server")
+        yield* discoverTargets(owner, account.id, "server")
         const operation = "openapi.books.list"
         const grant = yield* Bindings.assign(owner, {
           app: "alpha",
@@ -860,9 +866,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.deepStrictEqual((yield* call()).data, { title: "Ocean" })
         yield* TestClock.adjust("3541 seconds")
         yield* probe(owner.apps, 8)
-        assert.include((yield* Connections.list(owner.owner, account.id))[0], { health: "healthy" })
+        assert.include((yield* listConnections(owner.owner, account.id))[0], { health: "healthy" })
         assert.lengthOf(refreshes, 1)
-        yield* Connections.credential(owner, account.id)
+        yield* credential(owner, account.id)
         assert.lengthOf(refreshes, 1)
         assert.isTrue((yield* ApiClients.setup(owner, api, discovery)).saved)
         const other = yield* connect({ ...args, source: { ...source, namespace: "second" }, mode: "saved" })
@@ -910,22 +916,22 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           clientSecret: Redacted.make(secret)
         })
         assert.include(clientAuth, "Basic " + Buffer.from("manual:" + secret).toString("base64"))
-        assert.notInclude(JSON.stringify(yield* Connections.list(owner.owner)), secret)
+        assert.notInclude(JSON.stringify(yield* listConnections(owner.owner)), secret)
         failures.expireRead = true
         assert.deepStrictEqual((yield* call()).data, { title: "Ocean" })
         assert.lengthOf(refreshes, 2)
         yield* TestClock.adjust("59 minutes")
         failures.reducedScope = true
-        yield* Connections.credential(owner, account.id).pipe(
+        yield* credential(owner, account.id).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Reauthorize" })
         )
-        assert.equal((yield* Connections.list(owner.owner, account.id))[0].state, "reauthorize")
+        assert.equal((yield* listConnections(owner.owner, account.id))[0].state, "reauthorize")
         failures.reducedScope = false
         const renewed = yield* connect({ reconnect: account.id })
         assert.equal(renewed.id, account.id)
         assert.deepStrictEqual((yield* call()).data, { title: "Ocean" })
-        assert.equal((yield* Connections.disconnect(owner, account.id)).revocation, "confirmed")
-        assert.equal((yield* Connections.list(owner.owner, other.id))[0].state, "active")
+        assert.equal((yield* disconnectConnection(owner, account.id)).revocation, "confirmed")
+        assert.equal((yield* listConnections(owner.owner, other.id))[0].state, "active")
       }).pipe(Effect.provide([runtime, services]))
     }))
 
@@ -947,9 +953,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           assert.notInclude(params.get("scope")?.split(" ") ?? [], "https://www.googleapis.com/auth/drive")
           challenges.set(code, params.get("code_challenge") ?? "")
 
-          const account = yield* Connections.connectOAuth(owner, callback, params.get("state") ?? "", code)
+          const account = yield* connectOAuth(owner, callback, params.get("state") ?? "", code)
 
-          const { targets } = yield* Connections.discoverTargets(owner, account.id, "file")
+          const { targets } = yield* discoverTargets(owner, account.id, "file")
 
           assert.include(targets[0].allowedOperations ?? [], rename)
           assert.include(targets[1].allowedOperations ?? [], metadata)
@@ -977,7 +983,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* Invoke.preview(owner, "alpha", edit)
 
         drive.authorized = false
-        yield* Connections.discoverTargets(owner, connection, "file")
+        yield* discoverTargets(owner, connection, "file")
         yield* Invoke.preview(owner, "alpha", edit).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "UnsupportedScope" })
         )
@@ -995,12 +1001,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       const { owner, key, origin, services, reports } = yield* providerReceiver(callback)
 
       yield* Effect.gen(function*() {
-        const account = yield* Connections.connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
+        const account = yield* connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
 
-        yield* Connections.connectToken(owner, { origin, key: Redacted.make(key), label: "Again" }).pipe(
+        yield* connectToken(owner, { origin, key: Redacted.make(key), label: "Again" }).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Conflict" })
         )
-        yield* Connections.discoverTargets(owner, account.id, "project")
+        yield* discoverTargets(owner, account.id, "project")
 
         const slot = yield* Bindings.assign(owner, {
           app: "alpha",
@@ -1054,9 +1060,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       const { owner, key, origin, services, reports, failures } = yield* providerReceiver(callback)
 
       yield* Effect.gen(function*() {
-        const account = yield* Connections.connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
+        const account = yield* connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
 
-        yield* Connections.discoverTargets(owner, account.id, "project")
+        yield* discoverTargets(owner, account.id, "project")
 
         const bind = (target: string) => Bindings.assign(owner, {
           app: "alpha",
@@ -1103,17 +1109,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         assert.strictEqual((yield* report(second)).receipt.reason, "Unauthorized")
         assert.strictEqual((yield* report(second)).receipt.reason, "Unauthorized")
-        assert.strictEqual((yield* Connections.list(owner.owner, account.id))[0].state, "active")
+        assert.strictEqual((yield* listConnections(owner.owner, account.id))[0].state, "active")
 
         yield* probe(owner.apps)
 
-        assert.strictEqual((yield* Connections.list(owner.owner, account.id))[0].state, "reauthorize")
+        assert.strictEqual((yield* listConnections(owner.owner, account.id))[0].state, "reauthorize")
         yield* report(first).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
         assert.deepStrictEqual(reports, ["11", "22", "11", "22", "22"])
 
         failures.reportStatus = 200
 
-        const reconnect = Connections.connectToken(owner, {
+        const reconnect = connectToken(owner, {
           origin,
           label: "Metrics",
           key: Redacted.make(key),
@@ -1124,13 +1130,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         reply(new Response(null, { status: 401 }))
 
         assert.strictEqual((yield* Fiber.join(delayed)).receipt.reason, "Unauthorized")
-        assert.deepStrictEqual((yield* Connections.list(owner.owner, account.id))[0], replacement)
+        assert.deepStrictEqual((yield* listConnections(owner.owner, account.id))[0], replacement)
 
         const stale = yield* pause(reconnect)
         const latest = yield* reconnect
         stale.reply(Response.json({ uuid: owner.owner, organization: { id: "org" } }))
         yield* Fiber.join(stale.delayed).pipe(expectFailure({ _tag: "IntegrationError", reason: "Conflict" }))
-        assert.deepStrictEqual((yield* Connections.list(owner.owner, account.id))[0], latest)
+        assert.deepStrictEqual((yield* listConnections(owner.owner, account.id))[0], latest)
 
         // Each binding failed twice. Repeats share an item and page the owner once.
         const db = yield* Database

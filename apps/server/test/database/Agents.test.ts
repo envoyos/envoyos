@@ -13,7 +13,8 @@ import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { outbox } from "@envoyos/events/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
-import * as Connections from "@envoyos/integrations/Connections"
+import { discoverTargets } from "@envoyos/integrations/connections/Discovery"
+import { connectOAuth } from "@envoyos/integrations/connections/OAuth"
 import { decide } from "@envoyos/integrations/executions/Approvals"
 import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
@@ -163,14 +164,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
 
       challenges.set("work", parameters.get("code_challenge") ?? "")
 
-      const connection = yield* Connections.connectOAuth(
+      const connection = yield* connectOAuth(
         owner,
         callback,
         parameters.get("state") ?? "",
         "work"
       )
 
-      yield* Connections.discoverTargets(owner, connection.id, "calendar")
+      yield* discoverTargets(owner, connection.id, "calendar")
 
       const slot = yield* Bindings.assign(owner, {
         app: "alpha",

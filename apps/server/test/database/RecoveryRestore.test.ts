@@ -11,7 +11,9 @@ import { applyPassword, provePassword } from "@envoyos/identity/passkeys/Passwor
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { login, resolve } from "@envoyos/identity/Sessions"
-import * as Connections from "@envoyos/integrations/Connections"
+import { disconnect } from "@envoyos/integrations/connections/Disconnect"
+import { discoverTargets } from "@envoyos/integrations/connections/Discovery"
+import { connectToken } from "@envoyos/integrations/connections/Token"
 import { create } from "@envoyos/integrations/webhooks/Endpoints"
 import { deliver } from "@envoyos/integrations/webhooks/Outgoing"
 import { deliveries } from "@envoyos/integrations/webhooks/Schema"
@@ -149,7 +151,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
 
         assert.isTrue(yield* Effect.isSuccess(redeem))
 
-        const connect = (label: string, key: string) => Connections.connectToken(provider.owner, {
+        const connect = (label: string, key: string) => connectToken(provider.owner, {
           origin: provider.origin,
           key: Redacted.make(key),
           label
@@ -229,7 +231,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           yield* send
           yield* finish(sent.id, sent.generation, { kind: "complete", output: {} }, apps)
           yield* tx.update(shares).set({ revokedAt: now }).where(eq(shares.id, link))
-          yield* Connections.disconnect(provider.owner, personal.id)
+          yield* disconnect(provider.owner, personal.id)
 
           return yield* Effect.fail("restore")
         })))
@@ -328,9 +330,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         assert.notInclude(JSON.stringify(report), provider.key)
 
         yield* reviewConnection(work.id)
-        yield* Connections.discoverTargets(provider.owner, work.id, "project")
+        yield* discoverTargets(provider.owner, work.id, "project")
 
-        yield* Connections.discoverTargets(provider.owner, personal.id, "project").pipe(
+        yield* discoverTargets(provider.owner, personal.id, "project").pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
         )
 

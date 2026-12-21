@@ -6,7 +6,7 @@ import { inspect, list } from "@envoyos/events/History"
 import { publish } from "@envoyos/events/Outbox"
 import { deliveries } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
-import * as Connections from "@envoyos/integrations/Connections"
+import { connectToken } from "@envoyos/integrations/connections/Token"
 import { connections } from "@envoyos/integrations/Schema"
 import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { deliver, enqueue } from "@envoyos/integrations/webhooks/Outgoing"
@@ -183,8 +183,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         const secret = key()
         const account = { origin, label: "Metrics", key: Redacted.make(token) }
         // The test server's client only reaches the routes. The provider fixture needs a plain one.
-        const connect = (input: Parameters<typeof Connections.connectToken>[1]) =>
-          Connections.connectToken(owner, input).pipe(Effect.provide(FetchHttpClient.layer))
+        const connect = (input: Parameters<typeof connectToken>[1]) =>
+          connectToken(owner, input).pipe(Effect.provide(FetchHttpClient.layer))
         const connection = yield* connect(account)
         const endpoint = yield* db.transaction((tx) =>
           Effect.gen(function*() {

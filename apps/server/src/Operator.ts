@@ -28,7 +28,8 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
-import * as Connections from "@envoyos/integrations/Connections"
+import { disconnect as disconnectConnection } from "@envoyos/integrations/connections/Disconnect"
+import { list as listConnections } from "@envoyos/integrations/connections/Metadata"
 import { history } from "@envoyos/integrations/executions/History"
 import * as Health from "@envoyos/integrations/Health"
 import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
@@ -293,10 +294,10 @@ const integrations = Command.make("integrations").pipe(Command.withSubcommands([
 ]))
 
 const connections = Command.make("connections").pipe(Command.withSubcommands([
-  Command.make("list", {}, () => asOwner((owner) => Connections.list(owner))),
-  Command.make("inspect", { id }, ({ id }) => asOwner((owner) => Connections.list(owner, id))),
+  Command.make("list", {}, () => asOwner((owner) => listConnections(owner))),
+  Command.make("inspect", { id }, ({ id }) => asOwner((owner) => listConnections(owner, id))),
   Command.make("test", { id }, ({ id }) => withPrincipal((actor) => Health.test(actor, id))),
-  Command.make("disconnect", { id }, ({ id }) => withPrincipal((actor) => Connections.disconnect(actor, id)))
+  Command.make("disconnect", { id }, ({ id }) => withPrincipal((actor) => disconnectConnection(actor, id)))
 ]))
 
 const bindings = Command.make("bindings").pipe(Command.withSubcommands([

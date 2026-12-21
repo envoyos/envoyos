@@ -9,7 +9,12 @@ import { currentTraceId } from "@envoyos/database/TraceContext"
 import { deployment, type Principal } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
-import * as Connections from "@envoyos/integrations/Connections"
+import { disconnect } from "@envoyos/integrations/connections/Disconnect"
+import { discoverTargets } from "@envoyos/integrations/connections/Discovery"
+import { label, list } from "@envoyos/integrations/connections/Metadata"
+import { connectOAuth } from "@envoyos/integrations/connections/OAuth"
+import { finishImport, importOpenApi } from "@envoyos/integrations/connections/OpenApi"
+import { connectToken, workspace } from "@envoyos/integrations/connections/Token"
 import { decide, resume } from "@envoyos/integrations/executions/Approvals"
 import { history } from "@envoyos/integrations/executions/History"
 import { invoke, preview } from "@envoyos/integrations/executions/Invoke"
@@ -65,7 +70,7 @@ export const integrationRoutes = (config: ServerConfig) => {
 
   const listAccounts = Effect.fnUntraced(function*(owner: OwnerId, id?: string) {
     const environment = yield* deployment
-    const items = yield* Connections.list(owner, id)
+    const items = yield* list(owner, id)
 
     return items.map((item) => ({ ...item, environment }))
   })
@@ -81,7 +86,7 @@ export const integrationRoutes = (config: ServerConfig) => {
       apiCallback: Effect.fnUntraced(function*({ params, query }) {
         const state = query.state
         const scope = yield* callbackScope
-        const outcome = !state ? "expired" : yield* Connections.finishImport(
+        const outcome = !state ? "expired" : yield* finishImport(
           scope,
           callback("openapi/" + params.key),
           state,
@@ -97,7 +102,7 @@ export const integrationRoutes = (config: ServerConfig) => {
       callback: Effect.fnUntraced(function*({ query, params }) {
         const state = query.state
         const scope = yield* callbackScope
-        const outcome = !state ? "expired" : yield* Connections.connectOAuth(
+        const outcome = !state ? "expired" : yield* connectOAuth(
           scope,
           callback(params.provider),
           state,
@@ -137,19 +142,19 @@ export const integrationRoutes = (config: ServerConfig) => {
 
       discoverApi: ({ payload }) => owner((actor) => ApiClients.setup(actor, api, payload)),
       authorizeApi: ({ payload }) => owner((actor) => ApiAuthorization.start(actor, api, payload)),
-      importOpenApi: ({ payload }) => owner((actor) => Connections.importOpenApi(actor, payload)),
+      importOpenApi: ({ payload }) => owner((actor) => importOpenApi(actor, payload)),
       connections: () => owner((actor) => listAccounts(actor.owner)),
       connection: ({ params }) => owner((actor) => listAccounts(actor.owner, params.id).pipe(Effect.flatMap(first))),
       registrations: () => owner(() => OAuth.inventory(api)),
       oauth: ({ payload }) => owner((actor) => OAuth.start(actor, callback(payload.provider ?? "google"), payload)),
-      workspace: () => owner(Connections.workspace),
-      token: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
-      posthog: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
-      label: ({ params, payload }) => owner((actor) => Connections.label(actor, params.id, payload)),
+      workspace: () => owner(workspace),
+      token: ({ payload }) => owner((actor) => connectToken(actor, payload)),
+      posthog: ({ payload }) => owner((actor) => connectToken(actor, payload)),
+      label: ({ params, payload }) => owner((actor) => label(actor, params.id, payload)),
       targets: ({ params, payload }) =>
-        owner((actor) => Connections.discoverTargets(actor, params.id, payload.kind, payload.cursor)),
+        owner((actor) => discoverTargets(actor, params.id, payload.kind, payload.cursor)),
       test: ({ params }) => owner((actor) => Health.test(actor, params.id)),
-      disconnect: ({ params }) => owner((actor) => Connections.disconnect(actor, params.id)),
+      disconnect: ({ params }) => owner((actor) => disconnect(actor, params.id)),
 
       bindings: () => owner((actor) => Bindings.list(actor)),
       setupAccount: ({ payload }) => owner((actor) => requestSetup(actor, payload.app, payload.request)),

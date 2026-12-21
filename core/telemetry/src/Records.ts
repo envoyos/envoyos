@@ -89,3 +89,13 @@ export type Selection =
   }
   | { kind: "trace"; id: string }
   | { kind: "search"; app?: string | undefined; mode: typeof Telemetry.search.Type }
+
+/**
+ * The most rows one read returns: 500 spans of one trace, otherwise 100 logs or traces. A provider reads one more
+ * row to tell a full window from a capped one.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const limit = (selection: Selection) => selection.kind === "trace" ? 500 : 100

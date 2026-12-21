@@ -114,6 +114,9 @@ export const application = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-
 /**
  * Error class, operation and span identifiers are safe for display. Raw bodies stay in the provider.
  *
+ * Providers cap each read (100 logs or traces, 500 spans of one trace). `truncated` is true when the window held more,
+ * so a screen can say it shows the newest rows instead of a total.
+ *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -122,6 +125,7 @@ export const records = Schema.Struct({
   source: Schema.Literals(["axiom", "local"]),
   from: time,
   to: time,
+  truncated: Schema.Boolean,
   rows: Schema.Array(Schema.Struct({
     at: Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)),
     app: Schema.NullOr(application),

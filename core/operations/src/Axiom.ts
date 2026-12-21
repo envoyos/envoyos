@@ -7,7 +7,7 @@
 import { reject } from "@envoyos/integrations/Authority"
 import { references } from "@envoyos/telemetry/Attributes"
 import * as Monitoring from "@envoyos/telemetry/Monitoring"
-import { record, type Selection } from "@envoyos/telemetry/Records"
+import { limit, record, type Selection } from "@envoyos/telemetry/Records"
 import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { DateTime, Effect, Option, type Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -48,7 +48,7 @@ const projection = (selection: Selection) => {
         "outcome=column_ifexists(\"severity_text\", \"\")"
       ].join(", "),
       "order by _time desc",
-      "take 100"
+      "take " + (limit(selection) + 1)
     ]
   }
 
@@ -85,7 +85,7 @@ const projection = (selection: Selection) => {
     ].join(", "),
     ...(selection.kind === "search" && selection.app ? [`where app == "${selection.app}"`] : []),
     selection.kind === "trace" ? "order by _time asc" : "order by _time desc",
-    selection.kind === "trace" ? "take 500" : "take 100"
+    "take " + (limit(selection) + 1)
   ]
 }
 
@@ -120,7 +120,7 @@ const query = Effect.fnUntraced(function*(
 
   if (!result || result.columns.length !== result.fields.length) return yield* reject("Unavailable")
 
-  return (result.columns[0] ?? []).slice(0, 500).map((_, index) => {
+  return (result.columns[0] ?? []).slice(0, 501).map((_, index) => {
     const row = Object.fromEntries(
       result.fields.map((field, position) => [field.name, result.columns[position][index]])
     )
@@ -145,7 +145,10 @@ export const read = Effect.fnUntraced(function*(
 ) {
   const rows = yield* query(selection.kind === "logs" ? "logs" : "traces", projection(selection), from, to, token)
 
-  return rows.map(({ row, at }) => record({ ...row, at }))
+  return {
+    rows: rows.slice(0, limit(selection)).map(({ row, at }) => record({ ...row, at })),
+    truncated: rows.length > limit(selection)
+  }
 })
 
 /**

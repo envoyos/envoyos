@@ -46,18 +46,19 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
       source: "local",
       from,
       to,
-      rows: history.value.read(selection, from, to)
+      ...history.value.read(selection, from, to)
     } satisfies typeof Telemetry.records.Type
   }
 
   const token = config.axiom.readToken
   if (token === undefined) return yield* reject("Unavailable")
-  const rows = yield* Axiom.read(selection, from, to, token)
+  const { rows, truncated } = yield* Axiom.read(selection, from, to, token)
 
   return {
     source: "axiom",
     from,
     to,
+    truncated,
     rows: rows.filter((row) => row.at >= from && row.at <= to)
   } satisfies typeof Telemetry.records.Type
 }, outside("telemetry.diagnostics"))

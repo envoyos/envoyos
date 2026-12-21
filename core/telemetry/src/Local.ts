@@ -6,7 +6,7 @@
  */
 import { Context } from "effect"
 
-import { record, type Selection } from "./Records.ts"
+import { limit, record, type Selection } from "./Records.ts"
 
 type Row = ReturnType<typeof record>
 
@@ -45,22 +45,28 @@ export const createHistory = (capacity = 2048) => {
       reports.rows().reverse().filter((row) => row.at >= from && row.at <= to).slice(0, 100),
     log: (entry: Record<string, unknown>, severity: number) => logs.add({ row: record(entry), severity }),
     span: (entry: Record<string, unknown>, failed: boolean) => spans.add({ row: record(entry), failed }),
-    read(selection: Selection, from: number, to: number) {
+    read(selection: Selection, from: number, to: number): { readonly rows: Array<Row>; readonly truncated: boolean } {
       const inWindow = (row: Row) => row.at >= from && row.at <= to
+      const capped = (rows: Array<Row>) => ({
+        rows: rows.slice(0, limit(selection)),
+        truncated: rows.length > limit(selection)
+      })
 
       if (selection.kind === "logs") {
         const minimum = selection.level ? { info: 9, warning: 13, error: 17 }[selection.level] : 0
 
-        return logs.rows().reverse().filter(({ row, severity }) =>
-          inWindow(row) && (!selection.trace || row.trace === selection.trace) &&
-          (!selection.app || row.app === selection.app) && severity >= minimum
-        ).slice(0, 100).map(({ row }) => row)
+        return capped(
+          logs.rows().reverse().filter(({ row, severity }) =>
+            inWindow(row) && (!selection.trace || row.trace === selection.trace) &&
+            (!selection.app || row.app === selection.app) && severity >= minimum
+          ).map(({ row }) => row)
+        )
       }
 
       const rows = spans.rows().filter(({ row }) => inWindow(row)).sort((a, b) => a.row.at - b.row.at)
 
       if (selection.kind === "trace") {
-        return rows.filter(({ row }) => row.trace === selection.id).slice(0, 500).map(({ row }) => row)
+        return capped(rows.filter(({ row }) => row.trace === selection.id).map(({ row }) => row))
       }
 
       const traces = new Map<string, Row>()
@@ -73,7 +79,7 @@ export const createHistory = (capacity = 2048) => {
         if (!traces.has(row.trace)) traces.set(row.trace, row)
       }
 
-      return Array.from(traces.values()).reverse().slice(0, 100)
+      return capped(Array.from(traces.values()).reverse())
     }
   }
 }

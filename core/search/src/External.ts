@@ -34,7 +34,6 @@ const settings = Effect.gen(function*() {
         : HttpClientRequest.setHeader("X-TYPESENSE-API-KEY", Redacted.value(key)),
       HttpClient.execute,
       Effect.flatMap(HttpClientResponse.filterStatusOk),
-      Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
       outside("search.request")
@@ -282,7 +281,11 @@ const deliver = Effect.fnUntraced(
         )
       }).pipe(
         // The batch's own failure is the one to report. An unreleased lease expires on its own.
-        Effect.onError(() => db.update(deliveryLease).set({ until: 0 }).where(lease).pipe(Effect.ignore))
+        Effect.onError(() =>
+          db.update(deliveryLease).set({ until: 0 }).where(lease).pipe(
+            Effect.catchCause((cause) => Effect.logWarning("Could not release the search delivery lease", cause))
+          )
+        )
       )
       count += size
       if (!replay || size < batchSize) return { submitted: count }

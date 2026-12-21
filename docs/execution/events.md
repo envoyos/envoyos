@@ -2,7 +2,7 @@
 
 Use an event to record a change for delivery after commit. Use a live update to tell a browser when to read again.
 
-Run `pnpm dev` for one server. Processes with the `all` or `scheduler` role poll the application database and claim batches. PostgreSQL enforces subscriber limits across processes. The engine database holds no events.
+Run `pnpm dev` for one server. Processes with the `all` or `scheduler` role poll the application database and claim deliveries. PostgreSQL enforces subscriber limits across processes. Each subscriber keeps up to its `capacity` deliveries in flight and claims the next one as soon as a slot frees, so one slow delivery does not hold back the others. The engine database holds no events.
 
 For separate scheduler and API processes, use the same enabled applications, [Valkey profile and environment](../platform/workspace.md#choose-a-cache-profile) on every instance. Without Valkey, live hints stay in the publishing process. During an outage, PostgreSQL delivery continues. Connected browsers periodically refresh and the transport requests a refresh after recovery.
 

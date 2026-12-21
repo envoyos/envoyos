@@ -8,7 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { and, count, eq, gt, inArray, lte, min, sql } from "drizzle-orm"
-import { Cause, Clock, Effect, Metric, Random } from "effect"
+import { Cause, Clock, Effect, Exit, Metric, Queue, Random } from "effect"
 import { type Envelope, supports } from "./Events.ts"
 import { attempts, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
@@ -50,7 +50,8 @@ export const reserve = Effect.fn("Events.reserve")(function*(subscriber: string)
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const now = yield* Clock.currentTimeMillis
-    const [policy] = yield* tx.select().from(subscribers).where(eq(subscribers.id, subscriber)).for("update", {
+    // A key-share lock from a concurrent receipt or attempt insert must not hide the policy, so take a no-key lock.
+    const [policy] = yield* tx.select().from(subscribers).where(eq(subscribers.id, subscriber)).for("no key update", {
       skipLocked: true
     })
     const claims: Array<Claim> = []
@@ -200,19 +201,23 @@ export const record = Effect.fn("Events.record")(
  */
 export type Consumer = (claim: Claim, idempotencyKey: string) => Effect.Effect<Result, unknown, Database>
 
+// Claims one pass may take before it yields its scheduler permit to other tasks.
+const passClaims = 256
+
 /**
- * Drains one bounded batch for `subscriber`. Each claim runs on its own, so a failure or defect retries only that
- * claim. Returns `Worked` after any claim, or the earliest due delivery the subscriber may take next. A paused
- * subscriber has no due time.
+ * Drains up to 256 claims for `subscriber`, keeping up to its `capacity` in flight: each finished claim frees a slot
+ * that the next reservation fills, so one slow consumer call never holds back the claims behind it. Each claim runs on
+ * its own, so a failure or defect retries only that claim. Returns `Worked` after any claim, or the earliest due
+ * delivery the subscriber may take next. A paused subscriber has no due time.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const deliver = Effect.fnUntraced(function*(subscriber: string, consume: Consumer) {
-  const claims = yield* reserve(subscriber)
+  const finished = yield* Queue.unbounded<Exit.Exit<boolean, unknown>>()
 
-  yield* Effect.forEach(claims, (claim) =>
+  const run = (claim: Claim) =>
     Effect.gen(function*() {
       const result = supports(claim.event, subscriber)
         ? yield* consume(claim, subscriber + ":" + claim.event.id).pipe(
@@ -226,17 +231,39 @@ export const deliver = Effect.fnUntraced(function*(subscriber: string, consume: 
         )
         : "quarantined"
       yield* Effect.annotateCurrentSpan({ subscriber, outcome: result })
-      yield* acknowledge(claim, result)
+      return yield* acknowledge(claim, result)
     }).pipe(
       attemptSpan("Events.deliver", claim.event.originatingSpan, claim.event.app, claim.generation, {
         eventId: claim.event.id
-      })
-    ), {
-    concurrency: Math.min(64, Math.max(1, claims.length)),
-    discard: true
-  })
+      }),
+      Effect.exit,
+      Effect.flatMap((exit) => Queue.offer(finished, exit)),
+      Effect.forkChild
+    )
 
-  if (claims.length) return Scheduler.Outcome.Worked()
+  let claimed = 0
+  let running = 0
+
+  // The database counts claims in flight, so a reservation after a finished claim takes only the freed slots.
+  for (;;) {
+    if (claimed < passClaims) {
+      const claims = yield* reserve(subscriber)
+
+      for (const claim of claims) yield* run(claim)
+
+      claimed += claims.length
+      running += claims.length
+    }
+
+    if (!running) break
+
+    for (const exit of yield* Queue.takeAll(finished)) {
+      running--
+      if (Exit.isFailure(exit)) return yield* Effect.failCause(exit.cause)
+    }
+  }
+
+  if (claimed) return Scheduler.Outcome.Worked()
 
   const db = yield* Database
   const [policy] = yield* db.select({ mode: subscribers.mode }).from(subscribers).where(eq(subscribers.id, subscriber))

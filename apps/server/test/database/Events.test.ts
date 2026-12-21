@@ -230,6 +230,37 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
       }).pipe(Effect.scoped, Effect.provide([runtime, Wakeups.disabled]))
     }))
 
+  it.effect("refills a free slot while another delivery of the same subscriber is slow", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2100, 0, 6))
+      const { runtime } = yield* Postgres
+      const release = yield* Deferred.make<void>()
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const created = () =>
+          db.transaction((tx) => publish(tx, { app, name: "storage.object.created", id: randomUUID() }))
+        const state = (id: string) =>
+          deliveryHistory(id).pipe(Effect.map((rows) => rows.find((row) => row.subscriber === "search")?.state))
+
+        yield* db.update(subscribers).set({ capacity: 2 }).where(eq(subscribers.id, "search"))
+        const slow = yield* created()
+        yield* TestClock.adjust("1 second")
+        const rest = [yield* created(), yield* created()]
+        const consume: Consumer = (claim) =>
+          claim.event.id === slow ? Effect.as(Deferred.await(release), "completed") : Effect.succeed("completed")
+
+        const pass = yield* Effect.forkChild(deliver("search", consume))
+        yield* eventually(Effect.map(Effect.forEach(rest, state), (states) => states.every((s) => s === "completed")))
+        assert.strictEqual(yield* state(slow), "claimed")
+
+        yield* Deferred.succeed(release, undefined)
+        assert.strictEqual((yield* Fiber.join(pass))._tag, "Worked")
+        assert.strictEqual(yield* state(slow), "completed")
+        yield* db.update(subscribers).set({ capacity: 4 }).where(eq(subscribers.id, "search"))
+      }).pipe(Effect.scoped, Effect.provide(runtime))
+    }))
+
   it.effect("delivers a payload to prefix subscribers only", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

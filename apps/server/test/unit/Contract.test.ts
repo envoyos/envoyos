@@ -136,7 +136,7 @@ const allowed = new Set(
       "execution.inspect success.output",
       "execution.reject success.output",
       "execution.retry success.output",
-      "execution.runs success[].output",
+      "execution.runs success.items[].output",
       "execution.signal success.output",
       "runs:<app>.inspect success.output",
       "runs:<app>.list success[].output",

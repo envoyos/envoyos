@@ -10,23 +10,12 @@ import { Database } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import { and, asc, eq, min, sql } from "drizzle-orm"
-import { Clock, Config, Effect, Schema } from "effect"
+import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { Embedder, EmbeddingError } from "./Embedder.ts"
 import { documents, embeddingQueue, models } from "./Schema.ts"
-
-/**
- * Queued documents claimed per pass, and so the inputs of one embedding call. `SEARCH_EMBED_BATCH`, 1 to 128.
- *
- * @stability unstable
- * @category configuration
- * @since 0.0.1
- */
-export const embedBatch = Config.schema(
-  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 128 })),
-  "SEARCH_EMBED_BATCH"
-).pipe(Config.withDefault(32))
+import { SearchConfig } from "./SearchConfig.ts"
 
 // A claim pushes `due` past the call, so a crashed pass releases its rows after 5 minutes.
 const lease = 300000
@@ -100,7 +89,7 @@ const claimedRows = (
 export const embedPass = Effect.gen(function*() {
   const db = yield* Database
   const embedder = yield* Embedder
-  const batch = yield* embedBatch
+  const batch = (yield* SearchConfig).embedBatch
   const claimedAt = yield* Clock.currentTimeMillis
 
   const claim = yield* db.transaction((tx) =>

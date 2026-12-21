@@ -8,22 +8,19 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm"
-import { Clock, Config, Effect, Redacted, Schema } from "effect"
+import { Clock, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import { digest, type Provider, RecordInput, SearchError, type Viewer } from "./Providers.ts"
 import { deliveryLease, documents } from "./Schema.ts"
+import { SearchConfig } from "./SearchConfig.ts"
 
 const failure = () => new SearchError({ reason: "Incomplete" })
 const settings = Effect.gen(function*() {
-  const provider = yield* Config.Literals(["postgres", "meilisearch", "typesense"], "SEARCH_PROVIDER").pipe(
-    Config.withDefault("postgres")
-  )
-  if (provider === "postgres") return
-  const base = yield* Config.NonEmptyString("SEARCH_URL")
-  const key = yield* Config.Redacted("SEARCH_KEY")
-  const index = yield* Config.NonEmptyString("SEARCH_INDEX")
+  const external = (yield* SearchConfig).external
+  if (!external) return
+  const { provider, url: base, key, index } = external
   if (!/^[\w-]+$/.test(index) || URL.parse(base)?.origin !== base) return yield* failure()
   const meili = provider === "meilisearch"
   const url = base + (meili ? "/indexes/" : "/collections/") + index
@@ -89,12 +86,6 @@ export const externalCandidates = Effect.fnUntraced(
   Effect.tapCause((cause) => Effect.logWarning("External search query failed", cause)),
   Effect.mapError(failure)
 )
-
-/** @internal */
-export const searchBatchSize = Config.schema(
-  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })),
-  "SEARCH_BATCH_SIZE"
-).pipe(Config.withDefault(50))
 
 // Withdrawal blanks a row and marks it deleted but keeps its earlier delivery marker. A separate marker
 // records that the external copy was replaced by a deletion.
@@ -297,7 +288,7 @@ const deliver = Effect.fnUntraced(
 
 /** @internal */
 export const pendingBatch = Effect.gen(function*() {
-  const size = yield* searchBatchSize
+  const size = (yield* SearchConfig).batchSize
   if (!(yield* settings)) return
 
   return deliver(false, size)
@@ -310,7 +301,7 @@ export const pendingBatch = Effect.gen(function*() {
  * @category operations
  * @since 0.0.1
  */
-export const syncExternal = () => Effect.flatMap(searchBatchSize, (size) => deliver(true, size))
+export const syncExternal = () => SearchConfig.use(({ batchSize }) => deliver(true, batchSize))
 
 /** @internal */
 export const externalStatus = Effect.gen(function*() {

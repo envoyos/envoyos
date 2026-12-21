@@ -29,6 +29,7 @@
 @source "../../../packages/protocol/src/Application.ts";
 @source "../../../packages/protocol/src/Automation.ts";
 @source "../../../packages/protocol/src/BrowserTelemetry.ts";
+@source "../../../packages/protocol/src/CommaList.ts";
 @source "../../../packages/protocol/src/DiagnosticsHost.ts";
 @source "../../../packages/protocol/src/Domains.ts";
 @source "../../../packages/protocol/src/Events.ts";

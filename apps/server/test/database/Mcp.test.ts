@@ -11,7 +11,8 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
-import * as Executions from "@envoyos/integrations/Executions"
+import { decide } from "@envoyos/integrations/executions/Approvals"
+import { history } from "@envoyos/integrations/executions/History"
 import { review } from "@envoyos/integrations/Review"
 import { bindings, connections } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
@@ -440,26 +441,24 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         })
         const pending = yield* run
         assert.include(JSON.stringify(pending), "pending")
-        const item = (yield* Executions.history(owner.owner)).find((e) =>
-          e.source === "program" && e.state === "pending"
-        )
+        const item = (yield* history(owner.owner)).find((e) => e.source === "program" && e.state === "pending")
         if (!item) return yield* Effect.die("No program receipt")
-        yield* Executions.decide(owner, item.id, { digest: item.digest, action: "approve" })
+        yield* decide(owner, item.id, { digest: item.digest, action: "approve" })
         const resumed = yield* run
         assert.include(JSON.stringify(resumed), item.id)
         assert.include(JSON.stringify(resumed), "\"id\":42")
         assert.deepEqual(yield* run, resumed)
         assert.lengthOf(writes, 1)
-        assert.strictEqual((yield* Executions.history(owner.owner, item.id))[0].attempts, 1)
+        assert.strictEqual((yield* history(owner.owner, item.id))[0].attempts, 1)
         const approval = yield* review(owner, receipt.id)
 
-        yield* Executions.decide(owner, receipt.id, { digest: approval.receipt.digest, action: "approve" })
+        yield* decide(owner, receipt.id, { digest: approval.receipt.digest, action: "approve" })
         yield* Clients.revoke(owner, author.client.id, "client")
 
         const revokedCall = yield* client.callTool(request).pipe(expectFailure({ _tag: "McpClientError" }))
 
         assert.containsSubset(revokedCall.reason, { _tag: "HttpError", status: 401 })
-        assert.strictEqual((yield* Executions.history(owner.owner, receipt.id))[0]?.attempts, 0)
+        assert.strictEqual((yield* history(owner.owner, receipt.id))[0]?.attempts, 0)
       }).pipe(Effect.provide(modern))
     }).pipe(Effect.provide(api))
   }))

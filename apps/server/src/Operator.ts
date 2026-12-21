@@ -29,7 +29,7 @@ import { IntegrationError, type Principal } from "@envoyos/integrations/Authorit
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
-import * as Executions from "@envoyos/integrations/Executions"
+import { history } from "@envoyos/integrations/executions/History"
 import * as Health from "@envoyos/integrations/Health"
 import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import * as OutboundHttp from "@envoyos/integrations/OutboundHttp"
@@ -289,7 +289,7 @@ const integrations = Command.make("integrations").pipe(Command.withSubcommands([
     { name: Argument.String("name") },
     ({ name }) => Catalogue.describe(name).pipe(Effect.flatMap((value) => Console.log(JSON.stringify(value))))
   ),
-  Command.make("history", {}, () => asOwner((owner) => Executions.history(owner)))
+  Command.make("history", {}, () => asOwner((owner) => history(owner)))
 ]))
 
 const connections = Command.make("connections").pipe(Command.withSubcommands([

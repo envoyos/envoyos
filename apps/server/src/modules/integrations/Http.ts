@@ -10,7 +10,9 @@ import { deployment, type Principal } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
-import * as Executions from "@envoyos/integrations/Executions"
+import { decide, resume } from "@envoyos/integrations/executions/Approvals"
+import { history } from "@envoyos/integrations/executions/History"
+import { invoke, preview } from "@envoyos/integrations/executions/Invoke"
 import * as Health from "@envoyos/integrations/Health"
 import * as ApiAuthorization from "@envoyos/integrations/providers/ApiAuthorization"
 import * as ApiClients from "@envoyos/integrations/providers/ApiClients"
@@ -128,10 +130,10 @@ export const integrationRoutes = (config: ServerConfig) => {
             Effect.flatMap((extra) => Catalogue.describe(params.name, undefined, extra))
           )
         ),
-      previewOperation: ({ params, payload }) => owner((actor) => Executions.preview(actor, params.app, payload)),
+      previewOperation: ({ params, payload }) => owner((actor) => preview(actor, params.app, payload)),
       resumeOperation: ({ params, payload }) =>
-        owner((actor) => Executions.resume(actor, params.app, payload.binding, payload.receipt, "owner")),
-      testOperation: ({ params, payload }) => owner((actor) => Executions.invoke(actor, params.app, payload, "owner")),
+        owner((actor) => resume(actor, params.app, payload.binding, payload.receipt, "owner")),
+      testOperation: ({ params, payload }) => owner((actor) => invoke(actor, params.app, payload, "owner")),
 
       discoverApi: ({ payload }) => owner((actor) => ApiClients.setup(actor, api, payload)),
       authorizeApi: ({ payload }) => owner((actor) => ApiAuthorization.start(actor, api, payload)),
@@ -163,11 +165,10 @@ export const integrationRoutes = (config: ServerConfig) => {
       flowInput: ({ params }) => owner((actor) => Flows.inspect(actor, params.id)),
       saveFlow: ({ payload }) => owner((actor) => Flows.save(actor, payload)),
       controlFlow: ({ payload }) => owner((actor) => Flows.control(actor, payload)),
-      history: () => owner((actor) => Executions.history(actor.owner)),
-      execution: ({ params }) =>
-        owner((actor) => Executions.history(actor.owner, params.id).pipe(Effect.flatMap(first))),
+      history: () => owner((actor) => history(actor.owner)),
+      execution: ({ params }) => owner((actor) => history(actor.owner, params.id).pipe(Effect.flatMap(first))),
       review: ({ params }) => owner((actor) => review(actor, params.id)),
-      decide: ({ params, payload }) => owner((actor) => Executions.decide(actor, params.id, payload)),
+      decide: ({ params, payload }) => owner((actor) => decide(actor, params.id, payload)),
 
       syncs: () => owner((actor) => Sync.list(actor.owner)),
       schedule: ({ params, payload }) => owner((actor) => Sync.create(actor, params.app, payload)),
@@ -222,7 +223,7 @@ export const applicationIntegrations = (app: string) => {
             )
           )
         ),
-      execute: ({ payload }) => authorized((actor) => Executions.invoke(actor, app, payload)),
+      execute: ({ payload }) => authorized((actor) => invoke(actor, app, payload)),
       snapshot: ({ params }) => authorized((actor) => Sync.snapshot(actor, app, params.id))
     })
   )

@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto"
 
 import { authority, fresh, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
-import { invoke } from "./Executions.ts"
+import { invoke } from "./executions/Invoke.ts"
 import { authorized, background, permittedInput } from "./Policy.ts"
 import { bindings, syncs } from "./Schema.ts"
 

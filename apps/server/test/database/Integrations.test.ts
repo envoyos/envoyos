@@ -9,7 +9,9 @@ import { vault } from "@envoyos/identity/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
-import * as Executions from "@envoyos/integrations/Executions"
+import * as Approvals from "@envoyos/integrations/executions/Approvals"
+import * as Invoke from "@envoyos/integrations/executions/Invoke"
+import * as Sweep from "@envoyos/integrations/executions/Sweep"
 import { probe } from "@envoyos/integrations/Health"
 import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import * as ApiAuthorization from "@envoyos/integrations/providers/ApiAuthorization"
@@ -155,8 +157,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* TestClock.adjust("1 hour")
 
         const results = yield* TestClock.withLive(Effect.all([
-          Executions.invoke(owner, "alpha", invocation(first)),
-          Executions.invoke(owner, "beta", invocation(shared))
+          Invoke.invoke(owner, "alpha", invocation(first)),
+          Invoke.invoke(owner, "beta", invocation(shared))
         ], { concurrency: 2 }))
 
         assert.deepStrictEqual(refreshes, ["work"])
@@ -167,23 +169,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* Bindings.revoke(owner, shared.id, shared.revision)
 
-        yield* Executions.invoke(owner, "beta", invocation(shared)).pipe(
+        yield* Invoke.invoke(owner, "beta", invocation(shared)).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
         )
-        yield* Executions.invoke(owner, "beta", invocation(first)).pipe(
+        yield* Invoke.invoke(owner, "beta", invocation(first)).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
         )
 
         const input = { summary: "Planning", start: "2027-01-02T08:00:00Z", end: "2027-01-02T09:00:00Z" }
         const request = { ...invocation(first, create), input }
-        const pending = yield* Executions.invoke(owner, "alpha", request)
+        const pending = yield* Invoke.invoke(owner, "alpha", request)
         const { id, digest } = pending.receipt
 
         assert.strictEqual(pending.receipt.state, "pending")
         assert.deepStrictEqual(writes, [])
         assert.deepStrictEqual((yield* review(owner, id)).request, request)
 
-        const approve = Executions.decide(owner, id, { action: "approve", digest })
+        const approve = Approvals.decide(owner, id, { action: "approve", digest })
 
         yield* approve
 
@@ -192,25 +194,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         const changed = { ...request, input: { ...input, summary: "Different" } }
 
-        yield* Executions.invoke(owner, "alpha", changed).pipe(
+        yield* Invoke.invoke(owner, "alpha", changed).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Conflict" })
         )
 
-        const resume = Executions.invoke(owner, "alpha", request)
-        yield* Executions.resume(owner, "beta", first.id, id, "app").pipe(
+        const resume = Invoke.invoke(owner, "alpha", request)
+        yield* Approvals.resume(owner, "beta", first.id, id, "app").pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Missing" })
         )
-        yield* Executions.resume(owner, "alpha", first.id, id, "mcp").pipe(
+        yield* Approvals.resume(owner, "alpha", first.id, id, "mcp").pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Missing" })
         )
-        const completed = yield* Executions.resume(owner, "alpha", first.id, id, "app")
+        const completed = yield* Approvals.resume(owner, "alpha", first.id, id, "app")
         const replay = yield* resume
 
         assert.strictEqual(completed.receipt.id, id)
         assert.strictEqual(replay.receipt.state, "completed")
         assert.deepStrictEqual(writes, ["work"])
 
-        const call = yield* Executions.invoke(owner, "alpha", invocation(first), "owner")
+        const call = yield* Invoke.invoke(owner, "alpha", invocation(first), "owner")
         const source = call.receipt.id
         assert.strictEqual((yield* Flows.inspect(owner, source)).request.binding, first.id)
         yield* Flows.inspect({ ...owner, fresh: false }, source).pipe(
@@ -317,19 +319,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           ...invocation(email, "google.gmail.messages.send"),
           input: { to: "owner@example.test", subject: "Planning", text: "Sensitive message" }
         }
-        const inspection = yield* Executions.preview(owner, "alpha", message)
+        const inspection = yield* Invoke.preview(owner, "alpha", message)
         assert.isTrue(inspection.approval)
         assert.notInclude(JSON.stringify(inspection), message.input.text)
 
         const redirected = { ...message, input: { ...message.input, to: "other@example.test" } }
-        yield* Executions.invoke(owner, "alpha", redirected).pipe(
+        yield* Invoke.invoke(owner, "alpha", redirected).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
         )
-        assert.strictEqual((yield* Executions.invoke(owner, "alpha", message)).receipt.state, "pending")
+        assert.strictEqual((yield* Invoke.invoke(owner, "alpha", message)).receipt.state, "pending")
 
-        const waiting = yield* Executions.invoke(owner, "alpha", { ...request, key: randomUUID() })
+        const waiting = yield* Invoke.invoke(owner, "alpha", { ...request, key: randomUUID() })
         const disconnected = yield* Connections.disconnect(owner, work.id)
-        const stale = Executions.decide(owner, waiting.receipt.id, {
+        const stale = Approvals.decide(owner, waiting.receipt.id, {
           action: "approve",
           digest: waiting.receipt.digest
         })
@@ -342,11 +344,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual(disconnected.revocation, "confirmed")
         yield* stale.pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
         yield* snapshot.pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
-        yield* Executions.invoke(owner, "alpha", invocation(first)).pipe(
+        yield* Invoke.invoke(owner, "alpha", invocation(first)).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
         )
 
-        const other = yield* Executions.invoke(owner, "alpha", invocation(second))
+        const other = yield* Invoke.invoke(owner, "alpha", invocation(second))
 
         assert.deepStrictEqual(other.data, { items: [{ id: "personal" }] })
 
@@ -354,10 +356,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* TestClock.adjust("1 hour")
 
-        const reduced = yield* Executions.invoke(owner, "alpha", invocation(second))
+        const reduced = yield* Invoke.invoke(owner, "alpha", invocation(second))
 
         assert.strictEqual(reduced.receipt.reason, "Reauthorize")
-        yield* Executions.invoke(owner, "alpha", invocation(second)).pipe(
+        yield* Invoke.invoke(owner, "alpha", invocation(second)).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
         )
         assert.deepStrictEqual(writes, ["work"])
@@ -405,7 +407,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         const current = Connections.list(owner.owner, account.id).pipe(Effect.map((rows) => rows[0]))
 
         for (let attempt = 0; attempt < 3; attempt++) {
-          const missing = yield* Executions.invoke(owner, "alpha", {
+          const missing = yield* Invoke.invoke(owner, "alpha", {
             ...invocation(slot, get),
             input: { id: "deleted" }
           })
@@ -449,13 +451,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* TestClock.setTime(connected + 3550000)
 
-        assert.deepStrictEqual((yield* Executions.invoke(owner, "alpha", invocation(slot))).data, {
+        assert.deepStrictEqual((yield* Invoke.invoke(owner, "alpha", invocation(slot))).data, {
           items: [{ id: "work" }]
         })
 
         yield* TestClock.adjust("60 seconds")
 
-        const limited = yield* Executions.invoke(owner, "alpha", invocation(slot))
+        const limited = yield* Invoke.invoke(owner, "alpha", invocation(slot))
 
         assert.strictEqual(limited.receipt.reason, "Limited")
         assert.include(yield* current, {
@@ -470,7 +472,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* TestClock.adjust("121 seconds")
 
-        const revoked = yield* Executions.invoke(owner, "alpha", invocation(slot))
+        const revoked = yield* Invoke.invoke(owner, "alpha", invocation(slot))
 
         assert.strictEqual(revoked.receipt.reason, "Reauthorize")
         assert.include(yield* current, { state: "reauthorize", health: "consent", revision: 2 })
@@ -479,7 +481,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         failures.tokenError = undefined
 
         assert.strictEqual((yield* connect(account.id)).id, account.id)
-        assert.deepStrictEqual((yield* Executions.invoke(owner, "alpha", invocation(slot))).data, {
+        assert.deepStrictEqual((yield* Invoke.invoke(owner, "alpha", invocation(slot))).data, {
           items: [{ id: "work" }]
         })
 
@@ -487,7 +489,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* connect(account.id)
 
-        yield* Executions.invoke(owner, "alpha", invocation(slot)).pipe(
+        yield* Invoke.invoke(owner, "alpha", invocation(slot)).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
         )
         const [stored] = yield* (yield* Database).select().from(bindings).where(eq(bindings.id, slot.id))
@@ -624,12 +626,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         const state = db.select({ state: executions.state }).from(executions).where(eq(executions.id, running.id))
 
         yield* TestClock.adjust("5 minutes")
-        yield* Executions.sweep
+        yield* Sweep.sweep
 
         assert.deepStrictEqual(yield* state, [{ state: "running" }])
 
         yield* TestClock.adjust("6 minutes")
-        yield* Executions.sweep
+        yield* Sweep.sweep
 
         assert.deepStrictEqual(yield* state, [{ state: "unknown" }])
       }).pipe(Effect.provide([runtime, services]))
@@ -702,23 +704,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       )
       const binding = yield* Bindings.assign(owner, grant)
       const read = (id: string, q: string) =>
-        Executions.invoke(owner, "alpha", { ...invocation(binding, operations[0]), input: { id, q } })
+        Invoke.invoke(owner, "alpha", { ...invocation(binding, operations[0]), input: { id, q } })
       yield* read("..", "").pipe(expectFailure({ _tag: "ProviderError", reason: "Invalid" }))
       yield* read("42/../admin", "").pipe(expectFailure({ _tag: "ProviderError", reason: "Invalid" }))
       assert.deepStrictEqual((yield* read("42", "author & title")).data, { book: "Dune", query: "author & title" })
       assert.strictEqual((yield* read("42", "redirect")).receipt.state, "failed")
       const write = invocation(binding, operations[1])
-      yield* Executions.invoke(owner, "alpha", { ...write, input: { id: "42", body: {} } }).pipe(
+      yield* Invoke.invoke(owner, "alpha", { ...write, input: { id: "42", body: {} } }).pipe(
         expectFailure({ _tag: "ProviderError", reason: "Invalid" })
       )
-      const { receipt } = yield* Executions.invoke(owner, "alpha", {
+      const { receipt } = yield* Invoke.invoke(owner, "alpha", {
         ...write,
         input: { id: "42", body: { title: "New title" } }
       })
       assert.strictEqual(receipt.state, "pending")
       assert.isEmpty(writes)
-      yield* Executions.decide(owner, receipt.id, { digest: receipt.digest, action: "approve" })
-      yield* Executions.resume(owner, "alpha", binding.id, receipt.id, "app")
+      yield* Approvals.decide(owner, receipt.id, { digest: receipt.digest, action: "approve" })
+      yield* Approvals.resume(owner, "alpha", binding.id, receipt.id, "app")
       assert.deepStrictEqual(writes, [JSON.stringify({ title: "New title" })])
 
       const db = yield* Database
@@ -742,7 +744,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       }).returning()
 
       yield* TestClock.adjust("121 seconds")
-      yield* Executions.sweep
+      yield* Sweep.sweep
 
       const [swept] = yield* db.select({ state: executions.state }).from(executions).where(
         eq(executions.id, interrupted.id)
@@ -854,7 +856,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           target: origin,
           operations: [operation]
         })
-        const call = () => Executions.invoke(owner, "alpha", { ...invocation(grant, operation), input: {} })
+        const call = () => Invoke.invoke(owner, "alpha", { ...invocation(grant, operation), input: {} })
         assert.deepStrictEqual((yield* call()).data, { title: "Ocean" })
         yield* TestClock.adjust("3541 seconds")
         yield* probe(owner.apps, 8)
@@ -972,11 +974,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* grant(connection, "other", metadata)
         const file = yield* grant(connection, "opened")
         const edit = { ...invocation(file, rename), input: { name: "New name" } }
-        yield* Executions.preview(owner, "alpha", edit)
+        yield* Invoke.preview(owner, "alpha", edit)
 
         drive.authorized = false
         yield* Connections.discoverTargets(owner, connection, "file")
-        yield* Executions.preview(owner, "alpha", edit).pipe(
+        yield* Invoke.preview(owner, "alpha", edit).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "UnsupportedScope" })
         )
         assert.deepStrictEqual((yield* Bindings.list(owner, "alpha")).map((row) => row.operations), [[metadata]])
@@ -1019,10 +1021,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           ...invocation(slot, "posthog.flags.create"),
           input: { key: "feature", name: "Experiment", rollout: 10 }
         }
-        const preview = Executions.preview(owner, "alpha", invocation(slot, summary))
-        const report = () => Executions.invoke(owner, "alpha", invocation(slot, summary))
+        const preview = Invoke.preview(owner, "alpha", invocation(slot, summary))
+        const report = () => Invoke.invoke(owner, "alpha", invocation(slot, summary))
 
-        yield* Executions.invoke(owner, "alpha", rejected).pipe(
+        yield* Invoke.invoke(owner, "alpha", rejected).pipe(
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
         )
         assert.strictEqual((yield* preview).dailyRemaining, 1)
@@ -1069,8 +1071,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         const first = yield* bind("11")
         const second = yield* bind("22")
 
-        const report = (slot: Slot) => Executions.invoke(owner, "alpha", invocation(slot, summary))
-        const override = Executions.invoke(owner, "alpha", { ...invocation(first, summary), input: { project: "22" } })
+        const report = (slot: Slot) => Invoke.invoke(owner, "alpha", invocation(slot, summary))
+        const override = Invoke.invoke(owner, "alpha", { ...invocation(first, summary), input: { project: "22" } })
 
         yield* bind("33").pipe(expectFailure({ _tag: "IntegrationError", reason: "Missing" }))
         yield* override.pipe(expectFailure({ _tag: "ProviderError", reason: "Invalid" }))

@@ -10,7 +10,7 @@
     "test:consumer": "bash scripts/test/Consumer.sh",
     "build": "tsc -b && pnpm --filter @envoyos/ui build && pnpm --filter @envoyos/server bundle && node scripts/distribution/Bundle.ts && node scripts/web/Build.ts",
     "typecheck": "effect-tsgo tsrs -b tsconfig.json",
-    "check": "pnpm release:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm conventions && pnpm test",
+    "check": "node --conditions=workspace-source scripts/bin.ts check",
     "circular": "node --conditions=workspace-source scripts/bin.ts circular",
     "conventions": "node --conditions=workspace-source scripts/bin.ts conventions",
     "format": "dprint fmt",

@@ -12,6 +12,7 @@ import { storage } from "@envoyos/storage/maintenance/Command"
 import { ConfigProvider, Effect } from "effect"
 import { Command } from "effect/cli"
 
+import { check } from "./ci/Check.ts"
 import { conventions } from "./ci/Conventions.ts"
 import { timings } from "./ci/Timings.ts"
 import { rehearsal } from "./database/upgrade/Rehearsal.ts"
@@ -28,6 +29,7 @@ Command.make("workspace").pipe(
   Command.withSubcommands([
     storage,
     bootstrap,
+    check,
     circular,
     conventions,
     timings,

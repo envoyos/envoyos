@@ -16,6 +16,13 @@ commit-msg:
       run: pnpm exec commitlint --edit {1}
 
 pre-push:
+  parallel: true
   jobs:
-    - name: check
-      run: pnpm format:check && pnpm lint && pnpm typecheck && pnpm conventions
+    - name: format
+      run: pnpm format:check
+    - name: lint
+      run: pnpm lint
+    - name: typecheck
+      run: pnpm typecheck
+    - name: conventions
+      run: pnpm conventions

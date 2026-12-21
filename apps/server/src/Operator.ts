@@ -56,8 +56,10 @@ import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
 import { RestoreCommand } from "@envoyos/protocol/AppRestore"
+import { ProcessingSettings } from "./config/ProcessingSettings.ts"
 import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
+import { TelemetrySettings } from "./config/TelemetrySettings.ts"
 import { processing } from "./modules/processing/Command.ts"
 import { sweep } from "./modules/retention/Retention.ts"
 import { targets } from "./modules/retention/Targets.ts"
@@ -437,6 +439,10 @@ Command.make("operator").pipe(
     mcp
   ]),
   Command.run({ version: platformVersion }),
-  Effect.provide([NodeServices.layer, OutboundHttp.layer, providerConfig]),
+  Effect.provide([
+    NodeServices.layer,
+    OutboundHttp.layer,
+    Layer.merge(TelemetrySettings.layer, ProcessingSettings.layer).pipe(Layer.provideMerge(providerConfig))
+  ]),
   NodeRuntime.runMain
 )

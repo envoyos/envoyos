@@ -10,10 +10,11 @@ import * as Telemetry from "@envoyos/protocol/Telemetry"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
 import * as Summaries from "@envoyos/telemetry/operations/Summaries"
-import { Config, Console, Effect, type FileSystem, Option } from "effect"
+import { Console, Effect, type FileSystem, Option } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import type { HttpClient } from "effect/http"
 
+import { TelemetrySettings } from "./config/TelemetrySettings.ts"
 import type { OperatorError } from "./modules/system/OperatorError.ts"
 import { traceTree } from "./modules/telemetry/TraceTree.ts"
 
@@ -89,9 +90,9 @@ export const telemetryCommands = (asOwner: Owner) => {
     summary("health", "health"),
     summary("storage", "storage"),
     Command.make("retention", {}, () => asOwner(() => Effect.gen(function*() {
-      const hosted = yield* Config.option(Config.String("AXIOM_DOMAIN"))
+      const { hosted } = yield* TelemetrySettings
 
-      return Option.isSome(hosted)
+      return hosted
         ? { source: "axiom", retention: "See dataset settings" }
         : { source: "bundled defaults", logsDays: 7, tracesDays: 7, metricsDays: 14 }
     }))),

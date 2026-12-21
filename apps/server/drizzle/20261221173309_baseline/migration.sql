@@ -20,8 +20,6 @@ CREATE SCHEMA "agents";
 --> statement-breakpoint
 CREATE SCHEMA "recovery";
 --> statement-breakpoint
-CREATE SCHEMA "telemetry";
---> statement-breakpoint
 CREATE SCHEMA "mcp";
 --> statement-breakpoint
 CREATE SCHEMA "workflows";
@@ -1067,64 +1065,12 @@ CREATE TABLE "agents"."steps" (
 	CONSTRAINT "steps_kind" CHECK ("kind" IN ('model', 'tool', 'approval', 'retry', 'failure'))
 );
 --> statement-breakpoint
-CREATE TABLE "recovery"."checks" (
-	"kind" text PRIMARY KEY,
-	"at" bigint NOT NULL,
-	"healthy" boolean NOT NULL,
-	"archived" bigint,
-	"oldest" bigint,
-	"pending" integer,
-	"free" bigint,
-	"failures" integer,
-	"duration" bigint,
-	"database_loss" bigint,
-	"object_loss" bigint,
-	"point" uuid,
-	CONSTRAINT "checks_kind" CHECK ("kind" IN ('archive', 'drill', 'last-success'))
-);
---> statement-breakpoint
 CREATE TABLE "recovery"."isolation" (
 	"id" text PRIMARY KEY,
 	"point" uuid NOT NULL,
 	"phase" text NOT NULL,
 	"changed" bigint NOT NULL,
 	CONSTRAINT "isolation_phase" CHECK ("phase" IN ('sealed', 'quarantined', 'restored', 'released'))
-);
---> statement-breakpoint
-CREATE TABLE "recovery"."points" (
-	"id" uuid PRIMARY KEY,
-	"started" bigint NOT NULL,
-	"state" text NOT NULL,
-	"target" bigint,
-	"verified" bigint,
-	"backup" text,
-	"count" integer,
-	"bytes" bigint,
-	"digest" text,
-	CONSTRAINT "points_state" CHECK ("state" IN ('Pending', 'Verified', 'Unusable'))
-);
---> statement-breakpoint
-CREATE TABLE "telemetry"."incidents" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-	"environment" text NOT NULL,
-	"fingerprint" text NOT NULL,
-	"rule" text NOT NULL,
-	"app" text,
-	"severity" text NOT NULL,
-	"started" bigint NOT NULL,
-	"detected" bigint NOT NULL,
-	"acknowledged" bigint,
-	"resolved" bigint,
-	"silenced_until" bigint,
-	CONSTRAINT "incidents_environment" CHECK ("environment" IN ('development', 'staging', 'production')),
-	CONSTRAINT "incidents_severity" CHECK ("severity" IN ('critical', 'high', 'warning', 'info'))
-);
---> statement-breakpoint
-CREATE TABLE "telemetry"."notes" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-	"incident" uuid NOT NULL,
-	"at" bigint NOT NULL,
-	"body" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "mcp"."clients" (
@@ -1647,11 +1593,6 @@ CREATE INDEX "agent_runs_state" ON "agents"."runs" ("state");--> statement-break
 CREATE INDEX "agent_runs_receipt" ON "agents"."runs" ("receipt");--> statement-breakpoint
 CREATE INDEX "agent_history" ON "agents"."runs" ("owner","created");--> statement-breakpoint
 CREATE INDEX "agent_runs_sealed" ON "agents"."runs" ("expires") WHERE "state" IS NOT NULL;--> statement-breakpoint
-CREATE INDEX "recovery_latest" ON "recovery"."points" ("state","started");--> statement-breakpoint
-CREATE UNIQUE INDEX "incident_occurrence" ON "telemetry"."incidents" ("environment","fingerprint","started");--> statement-breakpoint
-CREATE INDEX "incident_recent" ON "telemetry"."incidents" ("environment","started","id");--> statement-breakpoint
-CREATE INDEX "incidents_resolved" ON "telemetry"."incidents" ("resolved");--> statement-breakpoint
-CREATE INDEX "incident_notes" ON "telemetry"."notes" ("incident","at");--> statement-breakpoint
 CREATE INDEX "mcp_owner" ON "mcp"."clients" ("owner");--> statement-breakpoint
 CREATE INDEX "grants_binding" ON "mcp"."grants" ("binding");--> statement-breakpoint
 CREATE INDEX "mcp_activity_client" ON "mcp"."invocations" ("client","started");--> statement-breakpoint
@@ -1761,8 +1702,6 @@ ALTER TABLE "agents"."runs" ADD CONSTRAINT "runs_state_credentials_id_fkey" FORE
 ALTER TABLE "agents"."runs" ADD CONSTRAINT "runs_receipt_executions_id_fkey" FOREIGN KEY ("receipt") REFERENCES "integrations"."executions"("id") ON DELETE SET NULL;--> statement-breakpoint
 ALTER TABLE "agents"."runs" ADD CONSTRAINT "runs_agent_revision_definitions_id_revision_fkey" FOREIGN KEY ("agent","revision") REFERENCES "agents"."definitions"("id","revision");--> statement-breakpoint
 ALTER TABLE "agents"."steps" ADD CONSTRAINT "steps_run_runs_id_fkey" FOREIGN KEY ("run") REFERENCES "agents"."runs"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "recovery"."checks" ADD CONSTRAINT "checks_point_points_id_fkey" FOREIGN KEY ("point") REFERENCES "recovery"."points"("id") ON DELETE SET NULL;--> statement-breakpoint
-ALTER TABLE "telemetry"."notes" ADD CONSTRAINT "notes_incident_incidents_id_fkey" FOREIGN KEY ("incident") REFERENCES "telemetry"."incidents"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "mcp"."grants" ADD CONSTRAINT "grants_client_clients_id_fkey" FOREIGN KEY ("client") REFERENCES "mcp"."clients"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "mcp"."grants" ADD CONSTRAINT "grants_binding_bindings_id_fkey" FOREIGN KEY ("binding") REFERENCES "integrations"."bindings"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "mcp"."invocations" ADD CONSTRAINT "invocations_client_clients_id_fkey" FOREIGN KEY ("client") REFERENCES "mcp"."clients"("id") ON DELETE CASCADE;--> statement-breakpoint
@@ -2455,7 +2394,7 @@ $$;
 CREATE TRIGGER revisions_purge AFTER DELETE ON storage.objects
 FOR EACH ROW EXECUTE FUNCTION storage.purge_revisions();
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA agents, ai, core, events, integrations, knowledge, library, mcp, notifications, recovery, search, storage, telemetry, webhooks, workflows TO runtime;
+GRANT USAGE ON SCHEMA agents, ai, core, events, integrations, knowledge, library, mcp, notifications, recovery, search, storage, webhooks, workflows TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON agents.controls TO runtime;
 --> statement-breakpoint
@@ -2617,11 +2556,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON notifications.telegram_links TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON notifications.telegram_updates TO runtime;
 --> statement-breakpoint
-GRANT SELECT ON recovery.checks TO runtime;
---> statement-breakpoint
 GRANT SELECT ON recovery.isolation TO runtime;
---> statement-breakpoint
-GRANT SELECT ON recovery.points TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON search.delivery_lease TO runtime;
 --> statement-breakpoint
@@ -2656,10 +2591,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON storage.quotas TO runtime;
 GRANT SELECT ON storage.recovery_pins TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON storage.uploads TO runtime;
---> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON telemetry.incidents TO runtime;
---> statement-breakpoint
-GRANT SELECT, INSERT ON telemetry.notes TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE (elapsed, outcome, reason, status) ON webhooks.attempts TO runtime;
 --> statement-breakpoint

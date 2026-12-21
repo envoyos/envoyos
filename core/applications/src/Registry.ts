@@ -7,13 +7,13 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { guests, workspaceGrants } from "@envoyos/identity/access/Schema"
 import { type Actor, audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
-import { evaluate } from "@envoyos/policy/Decision"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { displayName, InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, getTableColumns, gt, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { timingSafeEqual } from "node:crypto"
 
+import { evaluate } from "./Decision.ts"
 import { history, type historyOutcomes, installations, operations } from "./Schema.ts"
 
 /** @internal */

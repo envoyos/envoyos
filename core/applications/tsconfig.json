@@ -19,9 +19,6 @@
       "path": "../identity"
     },
     {
-      "path": "../policy"
-    },
-    {
       "path": "../../packages/sdk"
     }
   ],

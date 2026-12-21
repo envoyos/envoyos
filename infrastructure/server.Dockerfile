@@ -15,7 +15,6 @@ COPY core/crypto/package.json core/crypto/
 COPY core/cache/package.json core/cache/
 COPY core/settings/package.json core/settings/
 COPY core/applications/package.json core/applications/
-COPY core/policy/package.json core/policy/
 COPY core/search/package.json core/search/
 COPY core/events/package.json core/events/
 COPY core/integrations/package.json core/integrations/
@@ -47,7 +46,6 @@ COPY core/crypto core/crypto
 COPY core/cache core/cache
 COPY core/settings core/settings
 COPY core/applications core/applications
-COPY core/policy core/policy
 COPY core/search core/search
 COPY core/events core/events
 COPY core/integrations core/integrations

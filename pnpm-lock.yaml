@@ -815,9 +815,6 @@ importers:
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../identity
-      '@envoyos/policy':
-        specifier: workspace:*
-        version: link:../policy
       '@envoyos/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -1106,12 +1103,6 @@ importers:
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.1
-
-  core/policy:
-    dependencies:
       effect:
         specifier: 'catalog:'
         version: 4.2.1

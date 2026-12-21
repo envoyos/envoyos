@@ -116,9 +116,6 @@
       "path": "packages/testing"
     },
     {
-      "path": "core/policy"
-    },
-    {
       "path": "core/applications"
     },
     {

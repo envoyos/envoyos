@@ -115,6 +115,8 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type 
           ]
         },
         environment: {
+          // Leave a quarter of the container limit for native memory, so V8 collects before the kernel kills it.
+          NODE_OPTIONS: "--max-semi-space-size=1 --max-old-space-size=" + Math.floor(limits.memoryMiB * 0.75),
           DATABASE_POOL_MAX: String(limits.connections),
           ENVOYOS_PROBE_FILE: "true",
           PORT: "4100",

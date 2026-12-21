@@ -51,6 +51,7 @@ it("enforces approved limits and leaves managed restarts to the host", () => {
   assert.equal(app.cpus, 0.5)
   assert.equal(app.mem_limit, "256m")
   assert.equal(app.environment.DATABASE_POOL_MAX, "2")
+  assert.equal(app.environment.NODE_OPTIONS, "--max-semi-space-size=1 --max-old-space-size=192")
 })
 
 it("groups repeated failures, queues one recovery and reopens a later incident separately", () => {

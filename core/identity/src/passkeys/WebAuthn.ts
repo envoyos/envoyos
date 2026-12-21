@@ -12,7 +12,7 @@ import {
   verifyRegistrationResponse
 } from "@simplewebauthn/server"
 import { eq } from "drizzle-orm"
-import { Config, Effect, Schema } from "effect"
+import { Config, Context, Effect, Layer, Option, Schema } from "effect"
 
 import type { Call } from "../Contract.ts"
 import { credentials } from "./Schema.ts"
@@ -50,6 +50,40 @@ const verification = (origin: string, challenge: string) => ({
 })
 
 /**
+ * The relying-party name shown in passkey prompts: `AUTH_PASSKEY_NAME`, then `OS_NAME`. Without either, the prompt
+ * shows the request's host name.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class RelyingParty extends Context.Service<RelyingParty, { readonly name: Option.Option<string> }>()(
+  "@envoyos/identity/passkeys/RelyingParty"
+) {
+  static readonly layer = Layer.effect(
+    RelyingParty,
+    Effect.gen(function*() {
+      const passkey = yield* Config.option(Config.NonEmptyString("AUTH_PASSKEY_NAME"))
+      const installation = yield* Config.option(Config.NonEmptyString("OS_NAME"))
+
+      return { name: Option.orElse(passkey, () => installation) }
+    })
+  )
+}
+
+/**
+ * A WebAuthn options builder rejected the options this module assembled.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class PasskeyOptionsError extends Schema.TaggedError<PasskeyOptionsError>()("PasskeyOptionsError", {
+  reason: Schema.Literals(["Authentication", "Registration"]),
+  cause: Schema.Defect()
+}) {}
+
+/**
  * Creates WebAuthn options for the requested subject and ceremony.
  *
  * @stability unstable
@@ -59,31 +93,32 @@ const verification = (origin: string, challenge: string) => ({
 export const optionsFor = Effect.fnUntraced(
   function*(call: Call, subject: string | null, guest: boolean, name: string) {
     const rpID = new URL(call.origin).hostname
+
+    // The builders only reject a malformed relying party or user, which this module derives itself: a defect.
     if (!subject) {
-      return yield* Effect.tryPromise(() => generateAuthenticationOptions({ rpID, userVerification: "required" })).pipe(
-        Effect.orDie
-      )
+      return yield* Effect.tryPromise({
+        try: () => generateAuthenticationOptions({ rpID, userVerification: "required" }),
+        catch: (cause) => new PasskeyOptionsError({ reason: "Authentication", cause })
+      }).pipe(Effect.orDie)
     }
 
-    const installation = yield* Config.NonEmptyString("OS_NAME").pipe(Config.withDefault(rpID), Effect.orDie)
-    const rpName = yield* Config.NonEmptyString("AUTH_PASSKEY_NAME").pipe(
-      Config.withDefault(installation),
-      Effect.orDie
-    )
+    const relyingParty = yield* RelyingParty
     const excludeCredentials = yield* call.tx.select({ id: credentials.id }).from(credentials)
       .where(eq(credentials.subject, subject))
 
-    return yield* Effect.tryPromise(() =>
-      generateRegistrationOptions({
-        rpID,
-        rpName,
-        userName: guest ? "Guest " + subject.slice(0, 8) : name,
-        userID: new TextEncoder().encode(subject),
-        authenticatorSelection: { residentKey: "required", userVerification: "required" },
-        attestationType: "none",
-        excludeCredentials
-      })
-    ).pipe(Effect.orDie)
+    return yield* Effect.tryPromise({
+      try: () =>
+        generateRegistrationOptions({
+          rpID,
+          rpName: Option.getOrElse(relyingParty.name, () => rpID),
+          userName: guest ? "Guest " + subject.slice(0, 8) : name,
+          userID: new TextEncoder().encode(subject),
+          authenticatorSelection: { residentKey: "required", userVerification: "required" },
+          attestationType: "none",
+          excludeCredentials
+        }),
+      catch: (cause) => new PasskeyOptionsError({ reason: "Registration", cause })
+    }).pipe(Effect.orDie)
   }
 )
 
@@ -97,12 +132,14 @@ export const optionsFor = Effect.fnUntraced(
 export const registration = Effect.fnUntraced(function*(call: Call, challenge: string, input: unknown) {
   const credential = yield* Schema.decodeUnknownEffect(Registration)(input).pipe(Effect.mapError(() => new Invalid()))
 
-  const result = yield* Effect.tryPromise(() =>
-    verifyRegistrationResponse({
-      ...verification(call.origin, challenge),
-      response: { ...credential, clientExtensionResults: {} }
-    })
-  ).pipe(Effect.mapError(() => new Unauthorized()))
+  const result = yield* Effect.tryPromise({
+    try: () =>
+      verifyRegistrationResponse({
+        ...verification(call.origin, challenge),
+        response: { ...credential, clientExtensionResults: {} }
+      }),
+    catch: () => new Unauthorized()
+  })
 
   if (!result.verified || result.registrationInfo.credential.id !== credential.id) return yield* new Unauthorized()
   const { counter, id, publicKey } = result.registrationInfo.credential
@@ -125,13 +162,15 @@ export const authenticate = Effect.fnUntraced(function*(call: Call, challenge: s
     return yield* new Unauthorized()
   }
 
-  const result = yield* Effect.tryPromise(() =>
-    verifyAuthenticationResponse({
-      ...verification(call.origin, challenge),
-      response: { ...credential, clientExtensionResults: {} },
-      credential: { id: key.id, publicKey: Buffer.from(key.publicKey, "base64url"), counter: key.counter }
-    })
-  ).pipe(Effect.mapError(() => new Unauthorized()))
+  const result = yield* Effect.tryPromise({
+    try: () =>
+      verifyAuthenticationResponse({
+        ...verification(call.origin, challenge),
+        response: { ...credential, clientExtensionResults: {} },
+        credential: { id: key.id, publicKey: Buffer.from(key.publicKey, "base64url"), counter: key.counter }
+      }),
+    catch: () => new Unauthorized()
+  })
 
   if (!result.verified) return yield* new Unauthorized()
 

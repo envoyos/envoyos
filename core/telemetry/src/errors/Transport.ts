@@ -4,12 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { deployment } from "@envoyos/integrations/Authority"
 import { Effect, Option, Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
-import { LocalHistory } from "../operations/Local.ts"
-import { execute } from "../operations/Query.ts"
+import { LocalHistory } from "../Local.ts"
+import { execute } from "../Monitoring.ts"
 import { TelemetryConfig } from "../TelemetryConfig.ts"
 import { destination, type Fault, send } from "./Envelope.ts"
 
@@ -23,7 +22,8 @@ const accepted = Schema.is(Schema.Struct({ ingested: Schema.Literal(1), failed: 
  * @since 0.0.1
  */
 export const transport = Effect.fnUntraced(function*(revision: string) {
-  const settings = (yield* TelemetryConfig).errors
+  const config = yield* TelemetryConfig
+  const settings = config.errors
 
   if (settings.provider === "internal") {
     const history = yield* Effect.serviceOption(LocalHistory)
@@ -44,7 +44,7 @@ export const transport = Effect.fnUntraced(function*(revision: string) {
     })
   }
 
-  const environment = yield* deployment
+  const environment = config.environment
   // The reporter outlives the request that reports a defect, so it keeps the client of the runtime that built it.
   const client = yield* HttpClient.HttpClient
 

@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest"
-import { record } from "@envoyos/telemetry/operations/Records"
+import { record } from "@envoyos/telemetry/Records"
 
 import { logPage } from "../../src/TelemetryOperator.ts"
 

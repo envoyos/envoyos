@@ -5,10 +5,10 @@
  * @since 0.0.1
  */
 import { telemetry } from "@envoyos/api/Telemetry"
+import * as Diagnostics from "@envoyos/operations/Diagnostics"
+import { deliveryHealth } from "@envoyos/operations/Health"
+import * as Summaries from "@envoyos/operations/Summaries"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
-import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
-import { deliveryHealth } from "@envoyos/telemetry/operations/Health"
-import * as Summaries from "@envoyos/telemetry/operations/Summaries"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"

@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { LocalHistory } from "@envoyos/telemetry/Local"
+import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { Effect, Option } from "effect"
 
-import { TelemetryConfig } from "../TelemetryConfig.ts"
-import { LocalHistory } from "./Local.ts"
 import { snapshot } from "./Process.ts"
 import { interval } from "./Query.ts"
 

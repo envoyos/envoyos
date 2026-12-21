@@ -23,6 +23,7 @@
     "@envoyos/limits": "workspace:*",
     "@envoyos/mcp": "workspace:*",
     "@envoyos/notifications": "workspace:*",
+    "@envoyos/operations": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/recovery": "workspace:*",
     "@envoyos/sdk": "workspace:*",

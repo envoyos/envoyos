@@ -10,40 +10,7 @@
   ],
   "references": [
     {
-      "path": "../../core/database"
-    },
-    {
       "path": "../../packages/protocol"
-    },
-    {
-      "path": "../../core/identity"
-    },
-    {
-      "path": "../../core/events"
-    },
-    {
-      "path": "../../core/ai"
-    },
-    {
-      "path": "../../core/integrations"
-    },
-    {
-      "path": "../../core/workflows"
-    },
-    {
-      "path": "../../core/notifications"
-    },
-    {
-      "path": "../../core/storage"
-    },
-    {
-      "path": "../../core/agents"
-    },
-    {
-      "path": "../../core/mcp"
-    },
-    {
-      "path": "../crypto"
     },
     {
       "path": "../../packages/sdk"

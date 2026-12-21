@@ -1,0 +1,30 @@
+{
+  "name": "@envoyos/operations",
+  "version": "0.1.0-beta.2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": {
+      "workspace-source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "@envoyos/agents": "workspace:*",
+    "@envoyos/ai": "workspace:*",
+    "@envoyos/database": "workspace:*",
+    "@envoyos/events": "workspace:*",
+    "@envoyos/identity": "workspace:*",
+    "@envoyos/integrations": "workspace:*",
+    "@envoyos/mcp": "workspace:*",
+    "@envoyos/notifications": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
+    "@envoyos/storage": "workspace:*",
+    "@envoyos/telemetry": "workspace:*",
+    "@envoyos/workflows": "workspace:*",
+    "@types/node": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:"
+  }
+}

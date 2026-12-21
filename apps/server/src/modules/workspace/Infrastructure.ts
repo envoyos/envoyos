@@ -4,10 +4,10 @@
  * @since 0.0.1
  */
 import { connectValkey } from "@envoyos/cache/CacheConfig"
+import { read } from "@envoyos/operations/Diagnostics"
 import { externalReports } from "@envoyos/recovery/External"
 import { externalStatus } from "@envoyos/search/External"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { read } from "@envoyos/telemetry/operations/Diagnostics"
 import { Clock, Context, Effect, FileSystem, Layer, Option, Path, Ref } from "effect"
 
 import { InfrastructureSettings, providerOptions } from "../../config/InfrastructureSettings.ts"

@@ -1,31 +1,27 @@
 /**
- * Fixed monitoring destinations with response size, timeout and redirect limits.
+ * Requests to fixed monitoring destinations, with response size, timeout and redirect limits.
  *
  * @stability unstable
  * @since 0.0.1
  */
-import { reject } from "@envoyos/integrations/Authority"
-import type * as Telemetry from "@envoyos/protocol/Telemetry"
-import { Clock, Effect, Schema, Stream } from "effect"
+import { Effect, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, type HttpClientRequest } from "effect/http"
 
 /**
- * Clamp all diagnostic reads to named windows ending at the local clock.
+ * A monitoring destination answered without a usable body. `Missing` means it returned 404, and `Unavailable` that it
+ * returned another non-200 status or a body over 2 MiB.
  *
  * @stability unstable
- * @category operations
+ * @category errors
  * @since 0.0.1
  */
-export const interval = Effect.fnUntraced(function*(window: typeof Telemetry.window.Type = "15m") {
-  const to = yield* Clock.currentTimeMillis
-  const duration = { "5m": 300000, "15m": 900000, "1h": 3600000, "6h": 21600000, "24h": 86400000 }[window]
-  const from = Math.max(0, to - duration)
-
-  return { from, to }
-})
+export class MonitoringError extends Schema.TaggedError<MonitoringError>()("MonitoringError", {
+  reason: Schema.Literals(["Missing", "Unavailable"])
+}) {}
 
 /**
- * No redirect may carry a monitoring credential to a different host.
+ * Sends one request and decodes its JSON body. Redirects are not followed, so no redirect can carry a monitoring
+ * credential to a different host. The request is untraced and times out after 3 seconds.
  *
  * @stability unstable
  * @category operations
@@ -36,7 +32,9 @@ export const execute = Effect.fnUntraced(
     const client = HttpClient.withScope(yield* HttpClient.HttpClient)
     const response = yield* client.execute(request)
 
-    if (response.status !== 200) return yield* reject(response.status === 404 ? "Missing" : "Unavailable")
+    if (response.status !== 200) {
+      return yield* new MonitoringError({ reason: response.status === 404 ? "Missing" : "Unavailable" })
+    }
 
     const chunks: Array<Uint8Array> = []
     let size = 0
@@ -44,7 +42,7 @@ export const execute = Effect.fnUntraced(
     yield* Stream.runForEach(response.stream, (chunk) => {
       size += chunk.length
 
-      if (size > 2 * 1024 * 1024) return Effect.fail(reject("Unavailable"))
+      if (size > 2 * 1024 * 1024) return Effect.fail(new MonitoringError({ reason: "Unavailable" }))
 
       chunks.push(chunk)
 

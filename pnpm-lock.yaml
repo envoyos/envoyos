@@ -530,6 +530,9 @@ importers:
       '@envoyos/notifications':
         specifier: workspace:*
         version: link:../../core/notifications
+      '@envoyos/operations':
+        specifier: workspace:*
+        version: link:../../core/operations
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -1062,6 +1065,54 @@ importers:
         specifier: 8.0.2
         version: 8.0.2
 
+  core/operations:
+    dependencies:
+      '@envoyos/agents':
+        specifier: workspace:*
+        version: link:../agents
+      '@envoyos/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../database
+      '@envoyos/events':
+        specifier: workspace:*
+        version: link:../events
+      '@envoyos/identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@envoyos/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@envoyos/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+      '@envoyos/notifications':
+        specifier: workspace:*
+        version: link:../notifications
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@envoyos/storage':
+        specifier: workspace:*
+        version: link:../storage
+      '@envoyos/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
+      '@envoyos/workflows':
+        specifier: workspace:*
+        version: link:../workflows
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
   core/policy:
     dependencies:
       effect:
@@ -1259,51 +1310,15 @@ importers:
 
   core/telemetry:
     dependencies:
-      '@envoyos/agents':
-        specifier: workspace:*
-        version: link:../agents
-      '@envoyos/ai':
-        specifier: workspace:*
-        version: link:../ai
-      '@envoyos/crypto':
-        specifier: workspace:*
-        version: link:../crypto
-      '@envoyos/database':
-        specifier: workspace:*
-        version: link:../database
-      '@envoyos/events':
-        specifier: workspace:*
-        version: link:../events
-      '@envoyos/identity':
-        specifier: workspace:*
-        version: link:../identity
-      '@envoyos/integrations':
-        specifier: workspace:*
-        version: link:../integrations
-      '@envoyos/mcp':
-        specifier: workspace:*
-        version: link:../mcp
-      '@envoyos/notifications':
-        specifier: workspace:*
-        version: link:../notifications
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       '@envoyos/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
-      '@envoyos/storage':
-        specifier: workspace:*
-        version: link:../storage
-      '@envoyos/workflows':
-        specifier: workspace:*
-        version: link:../workflows
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
-      drizzle-orm:
-        specifier: 'catalog:'
-        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
       effect:
         specifier: 'catalog:'
         version: 4.2.1

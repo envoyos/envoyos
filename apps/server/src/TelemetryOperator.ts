@@ -6,10 +6,10 @@
  */
 import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
+import * as Diagnostics from "@envoyos/operations/Diagnostics"
+import * as Summaries from "@envoyos/operations/Summaries"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
-import * as Summaries from "@envoyos/telemetry/operations/Summaries"
 import { Console, Effect, type FileSystem, Option } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import type { HttpClient } from "effect/http"

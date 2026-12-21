@@ -7,9 +7,9 @@
 import { outside } from "@envoyos/database/Isolation"
 import { reject } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
+import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { Effect } from "effect"
 
-import { TelemetryConfig } from "../TelemetryConfig.ts"
 import * as Axiom from "./Axiom.ts"
 import { panels } from "./Gauges.ts"
 import { snapshot } from "./Process.ts"

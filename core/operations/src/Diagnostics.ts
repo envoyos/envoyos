@@ -7,13 +7,13 @@
 import { outside } from "@envoyos/database/Isolation"
 import { reject } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
+import { LocalHistory } from "@envoyos/telemetry/Local"
+import type { Selection } from "@envoyos/telemetry/Records"
+import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { Effect, Option, Schema } from "effect"
 
-import { TelemetryConfig } from "../TelemetryConfig.ts"
 import * as Axiom from "./Axiom.ts"
-import { LocalHistory } from "./Local.ts"
 import { interval } from "./Query.ts"
-import type { Selection } from "./Records.ts"
 
 /**
  * Use the hosted read path only when a separate read credential is configured.

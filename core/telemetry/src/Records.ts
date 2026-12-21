@@ -7,7 +7,7 @@
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Schema } from "effect"
 
-import { fields, references } from "../Attributes.ts"
+import { fields, references } from "./Attributes.ts"
 
 type Row = typeof Telemetry.records.Type["rows"][number]
 

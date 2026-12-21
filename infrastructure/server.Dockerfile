@@ -24,6 +24,7 @@ COPY core/ai/package.json core/ai/
 COPY core/agents/package.json core/agents/
 COPY core/recovery/package.json core/recovery/
 COPY core/telemetry/package.json core/telemetry/
+COPY core/operations/package.json core/operations/
 COPY core/mcp/package.json core/mcp/
 COPY core/notifications/package.json core/notifications/
 COPY core/telegram/package.json core/telegram/
@@ -56,6 +57,7 @@ COPY core/ai core/ai
 COPY core/agents core/agents
 COPY core/recovery core/recovery
 COPY core/telemetry core/telemetry
+COPY core/operations core/operations
 COPY core/mcp core/mcp
 COPY core/notifications core/notifications
 COPY core/telegram core/telegram

@@ -10,7 +10,7 @@ import { FetchHttpClient } from "effect/http"
 
 import { attributes, failureCode, fields } from "./Attributes.ts"
 import { delivery } from "./export/Delivery.ts"
-import { createHistory, LocalHistory } from "./operations/Local.ts"
+import { createHistory, LocalHistory } from "./Local.ts"
 import { TelemetryConfig } from "./TelemetryConfig.ts"
 import { waterfall } from "./tracing/Waterfall.ts"
 

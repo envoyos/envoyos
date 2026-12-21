@@ -83,6 +83,9 @@
       "path": "./core/telemetry"
     },
     {
+      "path": "./core/operations"
+    },
+    {
       "path": "./packages/telemetry-browser"
     },
     {

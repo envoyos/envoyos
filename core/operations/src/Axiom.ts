@@ -5,13 +5,12 @@
  * @since 0.0.1
  */
 import { reject } from "@envoyos/integrations/Authority"
+import { references } from "@envoyos/telemetry/Attributes"
+import * as Monitoring from "@envoyos/telemetry/Monitoring"
+import { record, type Selection } from "@envoyos/telemetry/Records"
+import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { DateTime, Effect, Option, type Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
-
-import { references } from "../Attributes.ts"
-import { TelemetryConfig } from "../TelemetryConfig.ts"
-import { execute } from "./Query.ts"
-import { record, type Selection } from "./Records.ts"
 
 const table = Schema.Struct({
   tables: Schema.Array(Schema.Struct({
@@ -112,7 +111,11 @@ const query = Effect.fnUntraced(function*(
       endTime: new Date(to).toISOString()
     })
   )
-  const { tables } = yield* Schema.decodeUnknownEffect(table)(yield* execute(request))
+  const { tables } = yield* Schema.decodeUnknownEffect(table)(
+    yield* Monitoring.execute(request).pipe(
+      Effect.catchTag("MonitoringError", (error) => Effect.fail(reject(error.reason)))
+    )
+  )
   const result = tables[0]
 
   if (!result || result.columns.length !== result.fields.length) return yield* reject("Unavailable")

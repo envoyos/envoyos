@@ -7,15 +7,16 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { SystemBootstrap } from "@envoyos/api/Dashboard"
 import { origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
-import { bootstrap, launchMark } from "@envoyos/react/Runtime"
+import { bootstrap, httpRuntime, launchMark } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Cause, Clock, Effect, Option, Predicate } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http"
+import { HttpClient, HttpClientError } from "effect/http"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useState } from "react"
 import { IdentityMark } from "./IdentityMark.tsx"
 
 type Surface = "home" | "console"
+
 type Verified = { session: SystemBootstrap; refresh: () => void; refreshing: boolean; offline: boolean }
 const context = createContext<Verified | undefined>(undefined)
 
@@ -62,7 +63,6 @@ function launch(surface: Surface) {
       origin + "/system/bootstrap/" + surface,
       pending && Effect.promise(() => pending)
     ).pipe(
-      Effect.provide(FetchHttpClient.layer),
       // The retry button counts down to an absolute time, so it survives a re-render.
       Effect.catchTag("RateLimited", ({ retryAfter }) =>
         Effect.flatMap(Clock.currentTimeMillis, (now) =>
@@ -86,7 +86,7 @@ function launch(surface: Surface) {
     return { session, generation }
   })
 
-  return Atom.make(read).pipe(Atom.refreshOnWindowFocus, retainOnOutage, Atom.setIdleTTL(0))
+  return httpRuntime.atom(read).pipe(Atom.refreshOnWindowFocus, retainOnOutage, Atom.setIdleTTL(0))
 }
 
 function RetryAfter({ until, retry }: { until: number; retry: () => void }) {

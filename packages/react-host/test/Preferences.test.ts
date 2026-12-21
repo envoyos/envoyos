@@ -62,7 +62,10 @@ it.effect("a sidebar change preserves a concurrent appearance update after a rev
       { origin: "https://api.example.org", csrf: "proof" },
       { "sidebar.pins": ["runs"] },
       { revision: 0, values: { theme: "light" } }
-    ).pipe(Effect.provideService(FetchHttpClient.Fetch, (url, init) => serve(new Request(url, init))))
+    ).pipe(
+      Effect.provide(FetchHttpClient.layer),
+      Effect.provideService(FetchHttpClient.Fetch, (url, init) => serve(new Request(url, init)))
+    )
     assert.deepStrictEqual(proofs, ["proof", "proof"])
     assert.deepStrictEqual(bodies[1], { revision: 1, scope: "owner", value: { version: 1, values } })
     assert.deepStrictEqual(values, { theme: "dark", "sidebar.pins": ["runs"] })
@@ -109,6 +112,7 @@ it.effect("writes Home settings with a system session and reads the desktop back
     const desktop = { "home.v2.layout": { dock: ["console"], cells: { console: 4 } }, "home.widgets.order": ["clock"] }
     const home = (patch?: typeof desktop) =>
       preferenceRequest("home", { origin: "https://api.example.org", csrf: patch ? "proof-1" : "proof-2" }, patch).pipe(
+        Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.Fetch, (url, init) => server(new Request(url, init)))
       )
     yield* home(desktop)
@@ -120,6 +124,7 @@ it.effect("Home retains a desktop on 502 but cannot restore it after a revoked s
     let status = 200
     const desktop = { "home.background": "Orbital Dawn" }
     const read = preferenceRequest("home", { origin: "https://api.example.org", csrf: "proof" }).pipe(
+      Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.Fetch, async () => {
         if (status === 502) return new Response("Bad gateway", { status })
         if (status === 401) return Response.json({ _tag: "Unauthorized" }, { status })

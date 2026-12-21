@@ -5,6 +5,7 @@
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { abortUpload, upload, type UploadOptions, type UploadProgress } from "@envoyos/client/Uploads"
+import { httpRuntime } from "@envoyos/react/Runtime"
 import { Effect, Semaphore } from "effect"
 import { Atom } from "effect/reactivity"
 import { useMemo } from "react"
@@ -23,7 +24,7 @@ function transferSlot() {
   const lock = Semaphore.makeUnsafe(1)
   let file: File | null = null
 
-  const command = Atom.fn<{ action: "start" | "pause" | "cancel"; options: UploadOptions }>()(
+  const command = httpRuntime.fn<{ action: "start" | "pause" | "cancel"; options: UploadOptions }>()(
     ({ action, options }, context) =>
       Effect.gen(function*() {
         const update = (value: Transfer) => context.set(progress, value)

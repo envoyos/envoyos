@@ -8,11 +8,11 @@ import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import { workspaceClient } from "@envoyos/client/Client"
 import { installation } from "@envoyos/react/Branding"
 import { PreferenceContext as Context, usePreference } from "@envoyos/react/Preferences"
+import { httpRuntime } from "@envoyos/react/Runtime"
 import { Conflict } from "@envoyos/sdk/Errors"
 import { Button } from "@envoyos/ui/button"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
-import { FetchHttpClient } from "effect/http"
-import { Atom } from "effect/reactivity"
+import type { Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react"
 import { useSessionStorage } from "usehooks-ts"
 
@@ -26,8 +26,11 @@ const documentSchema = Schema.Struct({
   values: Schema.Record(Schema.String, Schema.Json)
 })
 
-/** Re-read and reapply just the changed keys when another device wins a revision.
+/**
+ * Re-read and reapply just the changed keys when another device wins a revision. Requires an `HttpClient`.
  * @stability unstable
+ * @category operations
+ * @since 0.0.1
  */
 export const preferenceRequest = Effect.fnUntraced(
   function*(
@@ -67,8 +70,7 @@ export const preferenceRequest = Effect.fnUntraced(
       times: 3,
       while: (error) => error instanceof Conflict
     }))
-  },
-  Effect.provide(FetchHttpClient.layer)
+  }
 )
 
 export { retainOnOutage } from "./Launch.tsx"
@@ -137,7 +139,7 @@ function Editor({ children, surface, theme, launch }: Props & {
 }) {
   const { session, refresh, refreshing, offline: error } = launch
   const [write] = useState(() =>
-    Atom.fn<{ patch: Values; base: Display }>()(({ patch, base }, get) =>
+    httpRuntime.fn<{ patch: Values; base: Display }>()(({ patch, base }, get) =>
       preferenceRequest(surface, get(apiConnectionAtom), patch, base)
     )
   )

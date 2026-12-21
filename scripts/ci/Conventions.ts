@@ -1,6 +1,6 @@
 /**
- * Counts AGENTS.md conventions that lint cannot see: module and export TSDoc and import groups. Current offenders
- * sit in a per-file baseline that may only shrink.
+ * Counts AGENTS.md conventions that lint cannot see: module and export TSDoc, import groups and self-contained
+ * inline programs. Current offenders sit in a per-file baseline that may only shrink.
  * @stability unstable
  * @since 0.0.1
  */
@@ -15,7 +15,7 @@ import { parseSync } from "oxc-parser"
  * @since 0.0.1
  */
 export interface Violation {
-  readonly rule: "tsdoc-module" | "tsdoc-export" | "import-groups"
+  readonly rule: "tsdoc-module" | "tsdoc-export" | "import-groups" | "inline-program"
   readonly file: string
   readonly line: number
 }
@@ -49,6 +49,7 @@ interface Span {
 interface Statement extends Span {
   readonly type: string
   readonly source?: unknown
+  readonly importKind?: string
   readonly declaration?: Declaration | null
   readonly specifiers?: ReadonlyArray<{ readonly local: { readonly name?: string } }>
 }
@@ -140,6 +141,20 @@ function inspectFile(file: string, text: string): Array<Violation> {
   const last = imports.at(-1)
   if (last !== undefined && last !== body.at(-1) && !/^[^\n]*\n[ \t]*\n/.test(text.slice(last.end))) {
     report("import-groups", last.end)
+  }
+
+  // Callers serialize each function of an inline program with its source text, so the module may hold nothing
+  // else a function could reference: only type imports, types and exported functions.
+  if (/\/inline\//.test(file)) {
+    for (const statement of body) {
+      const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement
+      const allowed = statement.type === "ImportDeclaration"
+        ? statement.importKind === "type"
+        : declaration !== null && declaration !== undefined &&
+          (/^TS(Interface|TypeAlias)Declaration$/.test(declaration.type) ||
+            statement.type === "ExportNamedDeclaration" && declaration.type === "FunctionDeclaration")
+      if (!allowed) report("inline-program", statement.start)
+    }
   }
 
   return violations

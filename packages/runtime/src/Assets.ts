@@ -7,6 +7,8 @@ import { NodeServices } from "@effect/platform-node"
 import { Effect, FileSystem, Path, Schema } from "effect"
 import { createHash } from "node:crypto"
 
+import { recovery as recoveryProgram } from "./inline/Recovery.ts"
+
 const types: Record<string, string> = {
   html: "text/html; charset=utf-8",
   js: "text/javascript",
@@ -28,57 +30,8 @@ const types: Record<string, string> = {
 }
 const digest = (input: Uint8Array | string) => createHash("sha256").update(input).digest("hex")
 
-// Never move drafts to storage. Only a confirmed release change can trigger an unattended reload.
-const recovery = `(() => {
-  const release = document.querySelector('meta[name="asset-release"]').content
-  const logo = document.querySelector("[data-launch] img")
-  if (logo) {
-    const reveal = () => { if (logo.naturalWidth) logo.dataset.ready = "" }
-    logo.addEventListener("load", reveal, {once:true})
-    reveal()
-  }
-  let edited = false
-  let pending = false
-  const mark = () => { edited = true }
-  addEventListener("input", mark, true)
-  addEventListener("change", mark, true)
-  addEventListener("vite:preloadError", async event => {
-    event.preventDefault()
-    if (pending) return
-    pending = true
-    try {
-      const response = await fetch("/", {method:"HEAD", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(5000)})
-      const next = response.headers.get("X-Asset-Release")
-      if (response.ok && next && next !== release && !edited && Date.now() - Number(sessionStorage.getItem("asset-reload")) > 60000) {
-        sessionStorage.setItem("asset-reload", String(Date.now()))
-        location.reload()
-        return
-      }
-    } catch {
-      // Offline or storage unavailable. Leave the current document in place.
-    }
-    const notice = document.createElement("aside")
-    notice.role = "alert"
-    notice.style.cssText = "position:fixed;bottom:12px;left:12px;right:12px;z-index:2147483647;background:#19191c;color:white;padding:16px;border-radius:12px;font:14px system-ui"
-    notice.textContent = "This view could not load. Check your connection and save any edits before refreshing. "
-    const retry = document.createElement("button")
-    retry.textContent = "Refresh"
-    retry.onclick = async () => {
-      retry.disabled = true
-      try {
-        const response = await fetch("/", {method:"HEAD", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(5000)})
-        if (!response.ok) throw new Error()
-        if (!edited || confirm("Refresh and discard unsaved edits?")) location.reload()
-      } catch {
-        retry.textContent = "Offline. Try again"
-      } finally {
-        retry.disabled = false
-      }
-    }
-    notice.append(retry)
-    document.body.append(notice)
-  })
-})()`
+// The program is a self-contained function, so its source text runs on its own as the page's recovery script.
+const recovery = "(" + String(recoveryProgram) + ")()"
 
 const AssetFile = Schema.Struct({
   path: Schema.String,

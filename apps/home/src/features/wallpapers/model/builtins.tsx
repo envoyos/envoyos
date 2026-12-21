@@ -8,6 +8,7 @@ import { Effect } from "effect"
 import type { Wallpaper } from "../../home/model/gallery.ts"
 import { soundtrack } from "../../home/model/soundtrack.ts"
 import { illustration } from "../../home/paint/illustration.ts"
+import { canvasScene } from "../inline/canvasScene.ts"
 import type { Artwork } from "./storage.ts"
 
 // Ship the same browser modules that the worker runs, without a second renderer.
@@ -15,90 +16,22 @@ const sources = import.meta.glob<string>("../../../wallpapers/*.mjs", { eager: t
 
 function canvasPage(scene: Wallpaper, { renderer, modules, images }: NonNullable<ReturnType<typeof illustration>>) {
   const anchor = scene.id === "horizon" ? "35.65%" : "50%"
+  const options = JSON.stringify({
+    gpu: scene.id === "horizon" || scene.id === "orbit",
+    renderer,
+    images,
+    layers: scene.layers.length
+  }).replaceAll("<", "\\u003c")
 
-  const setup = scene.id === "horizon" || scene.id === "orbit" ?
-    `
-let draw
-function poster() {
-  draw = null
-  if (!canvas.isConnected) return
-
-  const image = new Image()
-  image.src = wallpaper.asset("preview.webp")
-  image.className = "still"
-  canvas.replaceWith(image)
-}
-
-try {
-  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "low-power" })
-  const device = await adapter?.requestDevice({ requiredLimits: { maxTextureDimension2D: adapter.limits.maxTextureDimension2D } })
-
-  if (device) {
-    device.lost.then(poster)
-    device.addEventListener("uncapturederror", poster)
-    const resize = () => {
-      canvas.width = Math.min(15360, device.limits.maxTextureDimension2D, Math.round(canvas.clientWidth * devicePixelRatio))
-      canvas.height = Math.round(canvas.width * 9 / 16)
-    }
-    resize()
-    const images = await decode(${JSON.stringify(images)})
-    const bitmaps = await Promise.all(images.map(image => createImageBitmap(image)))
-    draw = ${renderer}(canvas, device, bitmaps)
-    for (const bitmap of bitmaps) bitmap.close()
-    window.addEventListener("resize", () => {
-      if (!draw) return
-      resize()
-      update()
-    })
-  } else poster()
-} catch {
-  poster()
-}
-` :
-    `
-const images = await decode(${JSON.stringify(images)})
-const context = canvas.getContext("2d", { alpha: false })
-context.scale(1.2,1.2)
-const paint = ${renderer}(images)
-const draw = (t, disabled) => paint(context, t, disabled)
-`
-
+  // The player is a self-contained function, so its source text runs on its own in the exported page. The imports
+  // stay in the page, where the wallpaper loader rewrites the relative one.
   return `<!doctype html>
 <style>canvas,.still{position:absolute;top:${anchor};left:${scene.focus}%;translate:-${scene.focus}% -${anchor};width:max(100vw,177.778vh);aspect-ratio:16/9}</style>
 <canvas width="1920" height="1080"></canvas>
 <script type="module">
 import { wallpaper } from "@envoyos/wallpaper"
-import { ${renderer} } from "./${modules[0]}"
-const canvas = document.querySelector("canvas")
-async function decode(paths) {
-  return Promise.all(paths.map(async path => {
-    const img = new Image()
-    img.src = wallpaper.asset(path)
-    await img.decode()
-    return img
-  }))
-}
-${setup}
-let disabled
-let elapsed = 0
-
-function update() {
-  disabled = new Set(Object.keys(wallpaper.settings).filter(key => !wallpaper.settings[key]))
-  draw?.(elapsed,disabled,wallpaper.fps)
-}
-
-function animate(time) {
-  if (!draw) return
-  elapsed = time / 1000
-  if (disabled.size < ${scene.layers.length}) draw(elapsed,disabled,wallpaper.fps)
-  requestAnimationFrame(animate)
-}
-
-if (draw) {
-  update()
-  wallpaper.onSettingsChange(update)
-  requestAnimationFrame(animate)
-}
+import * as renderers from "./${modules[0]}"
+await (${String(canvasScene)})(wallpaper, renderers, ${options})
 </script>`
 }
 

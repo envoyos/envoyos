@@ -10,8 +10,10 @@ import { Console, Effect, FileSystem } from "effect"
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
+import { wallpaperPreview } from "../inline/WallpaperPreview.ts"
 import { project, revision } from "./Project.ts"
 
+// The program is a self-contained function, so its source text runs on its own in the page.
 const html = `<!doctype html>
 <meta charset="utf-8">
 <title>Wallpaper preview</title>
@@ -20,45 +22,7 @@ aside{position:fixed;bottom:16px;left:16px;background:#111c;border-radius:12px;p
 button,select{color:inherit;background:#333;border:0;padding:6px 12px;border-radius:6px}</style>
 <iframe inert sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
 <aside><span id="status">Loading…</span><button>Pause</button><button>Theme</button><select><option>15</option><option selected>30</option><option>60</option></select> FPS</aside>
-<script type="module">
-const frame=document.querySelector("iframe")
-const status=document.querySelector("#status")
-const [pause,theme]=document.querySelectorAll("button")
-const rate=document.querySelector("select")
-const reduced=matchMedia("(prefers-reduced-motion: reduce)")
-let paused=false, dark=matchMedia("(prefers-color-scheme: dark)").matches
-const bridge=new MessageChannel()
-const load=async url=>{
-  const result=await fetch(url)
-  if(!result.ok)throw new Error(await result.text())
-  return result.json()
-}
-const version=await load("/version")
-async function check(){
-  try{
-    if(version!==await load("/version")) location.reload()
-  }catch{status.textContent="Waiting for project files"}
-  setTimeout(check,1200)
-}
-check()
-try{
-  const {manifest,assets}=await load("/project")
-  const files=new Map(assets.map(([path,content])=>[path,new Blob([Uint8Array.fromBase64(content)])]))
-  const fields=Object.entries(manifest.settings||{})
-  const settings=Object.fromEntries(fields.map(([key,field])=>[key,field.default]))
-  const images=fields.filter(([,field])=>field.type==="image").map(([key])=>key)
-  const options=()=>({paused:paused||document.hidden||reduced.matches,dark,fps:Number(rate.value),speed:100,settings,images})
-  const update=()=>bridge.port1.postMessage(options())
-  bridge.port1.onmessage=({data})=>status.textContent=data==="ready"?manifest.name:"Wallpaper failed to load"
-  frame.onload=()=>frame.contentWindow.postMessage({files,entry:manifest.entry,options:options()},"*",[bridge.port2])
-  frame.src="/frame"
-  pause.onclick=()=>{paused=!paused;pause.textContent=paused?"Resume":"Pause";update()}
-  theme.onclick=()=>{dark=!dark;update()}
-  rate.onchange=update
-  document.addEventListener("visibilitychange",update)
-  reduced.addEventListener("change",update)
-}catch(error){status.textContent=error.message}
-</script>`
+<script type="module">(${String(wallpaperPreview)})()</script>`
 
 /** @internal */
 export const preview = Effect.fnUntraced(function*(directory: string, port: number) {

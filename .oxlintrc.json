@@ -175,6 +175,19 @@
       }
     },
     {
+      // Inline programs run on their own in a browser frame or page, where Effect is not loaded. Their callers
+      // serialize each one with `Function.prototype.toString`.
+      "files": [
+        "**/src/**/inline/**"
+      ],
+      "rules": {
+        "envoyos/no-async-function": "off",
+        "envoyos/no-bare-try": "off",
+        "envoyos/no-string-failure": "off",
+        "envoyos/no-module-state": "off"
+      }
+    },
+    {
       // Entry points, roles and runtimes provide each layer once.
       "files": [
         "apps/server/src/*.ts",

@@ -5,6 +5,7 @@
  */
 import { brandImageAt } from "@envoyos/sdk/Branding"
 import type { Brand, Branding } from "./Branding.ts"
+import { launch } from "./inline/Launch.ts"
 
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("\"", "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -95,16 +96,10 @@ export function documentFor(source: string, installation: Branding, id: string) 
     "<script type=\"application/json\" id=\"os-installation\">" + json(installation) + "</script>"
   const scheme = installation.theme === "system" ? "light dark" : installation.theme
   // Loopback supports session-persisted previews. Let the preview boundary choose whether to connect.
-  const early = id === "home" || id === "console" ?
-    `<script>
-    if (!location.hostname.endsWith("localhost") && ${id === "console" ? "true" : "location.pathname === \"/\""}) {
-      const url = ${json(installation.origins.api + "/system/bootstrap/" + id)}
-      window.envoyosLaunch = fetch(url, {
-        credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000)
-      }).catch(() => null)
-    }
-  </script>` :
-    ""
+  const early = id === "home" || id === "console"
+    ? "<script>(" + String(launch) + ")(" +
+      json({ url: installation.origins.api + "/system/bootstrap/" + id, everyPath: id === "console" }) + ")</script>"
+    : ""
   const frame = id === "home" ?
     "[data-launch]::after{inset:auto 0 14px;margin:auto;width:min(78vw,360px);height:64px;border-radius:22px}" :
     id === "console" ?

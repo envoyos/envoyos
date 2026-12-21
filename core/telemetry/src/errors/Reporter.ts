@@ -23,6 +23,7 @@ import {
 
 import type { Fault } from "./Envelope.ts"
 import { resolveFrame, serverFrame } from "./Location.ts"
+import { ReportError } from "./ReportError.ts"
 import { transport } from "./Transport.ts"
 
 const record = (status: "reported" | "rejected" | "dropped" | "unmapped", count = 1) =>
@@ -126,10 +127,13 @@ export const reportCause = Effect.fnUntraced(function*(cause: Cause.Cause<unknow
   const error = defect.success
 
   // A thrown value can itself have a throwing getter. Keep error handling total.
-  const details = yield* Effect.try(() => ({
-    type: error instanceof Error && isKnown(error.name) ? error.name : "Error" as const,
-    frame: serverFrame(error)
-  })).pipe(Effect.orElseSucceed(() => ({ type: "Error" as const })))
+  const details = yield* Effect.try({
+    try: () => ({
+      type: error instanceof Error && isKnown(error.name) ? error.name : "Error" as const,
+      frame: serverFrame(error)
+    }),
+    catch: () => new ReportError({ reason: "Inspection" })
+  }).pipe(Effect.orElseSucceed(() => ({ type: "Error" as const })))
 
   yield* reporter.value.capture({
     ...details,

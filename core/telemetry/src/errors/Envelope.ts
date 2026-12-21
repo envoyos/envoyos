@@ -10,6 +10,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import type { Frame } from "./Location.ts"
+import { ReportError } from "./ReportError.ts"
 
 /**
  * Only allowlisted attributes enter the reporting queue.
@@ -33,25 +34,22 @@ export interface Fault {
  * @category constructors
  * @since 0.0.1
  */
-export const destination = (value: Redacted.Redacted<string>) => Effect.try({
-  try: () => {
-    const url = new URL(Redacted.value(value))
-    const project = url.pathname.split("/").pop()
-    const local = url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname)
+export const destination = Effect.fnUntraced(function*(value: Redacted.Redacted<string>) {
+  const url = URL.parse(Redacted.value(value))
+  const project = url?.pathname.split("/").pop()
 
-    if (
-      !(local || url.protocol === "https:") || !project || !/^\d+$/.test(project) ||
-      !/^[A-Za-z0-9_-]{8,128}$/.test(url.username) || url.password || url.search || url.hash
-    ) throw new Error()
+  if (
+    !url || !project || !/^\d+$/.test(project) ||
+    !(url.protocol === "https:" || url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname)) ||
+    !/^[A-Za-z0-9_-]{8,128}$/.test(url.username) || url.password || url.search || url.hash
+  ) return yield* new ReportError({ reason: "Destination" })
 
-    const key = Redacted.make(url.username)
+  const key = Redacted.make(url.username)
 
-    url.username = ""
-    url.pathname = url.pathname.slice(0, -project.length) + "api/" + project + "/envelope/"
+  url.username = ""
+  url.pathname = url.pathname.slice(0, -project.length) + "api/" + project + "/envelope/"
 
-    return { key, url: url.href }
-  },
-  catch: () => "Invalid ERROR_DSN"
+  return { key, url: url.href }
 })
 
 /**
@@ -110,6 +108,5 @@ export const send = Effect.fnUntraced(
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.provideService(HttpClient.TracerPropagationEnabled, false),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-  Effect.provide(FetchHttpClient.layer),
   Effect.match({ onSuccess: (ok) => ok, onFailure: () => false })
 )

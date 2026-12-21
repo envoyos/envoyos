@@ -8,6 +8,8 @@ import type { location } from "@envoyos/protocol/BrowserTelemetry"
 import { Effect, FileSystem, Path } from "effect"
 import { SourceMap } from "node:module"
 
+import { ReportError } from "./ReportError.ts"
+
 /**
  * One source coordinate in a release artifact. Lines and columns start at one.
  *
@@ -64,15 +66,19 @@ export const resolveFrame = Effect.fnUntraced(function*(
 
   const text = yield* fs.readFileString(path)
 
-  return yield* Effect.try(() => {
-    const mapping = new SourceMap(JSON.parse(text)).findEntry(frame.line - 1, frame.column - 1)
+  // `SourceMap` throws on a payload that is not a version 3 source map.
+  return yield* Effect.try({
+    try: () => {
+      const mapping = new SourceMap(JSON.parse(text)).findEntry(frame.line - 1, frame.column - 1)
 
-    if (!("originalSource" in mapping)) return undefined
+      if (!("originalSource" in mapping)) return undefined
 
-    const file = mapping.originalSource.split("/").at(-1)
+      const file = mapping.originalSource.split("/").at(-1)
 
-    if (!file || !/^[\w.-]{1,128}\.[jt]sx?$/.test(file)) return undefined
+      if (!file || !/^[\w.-]{1,128}\.[jt]sx?$/.test(file)) return undefined
 
-    return { file, line: mapping.originalLine + 1, column: mapping.originalColumn + 1 }
+      return { file, line: mapping.originalLine + 1, column: mapping.originalColumn + 1 }
+    },
+    catch: () => new ReportError({ reason: "SourceMap" })
   })
 })

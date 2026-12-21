@@ -28,7 +28,7 @@ import {
   type Scope,
   Stream
 } from "effect"
-import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpBody, type HttpClientError, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHash, randomBytes } from "node:crypto"
 
 import { verify } from "./Decision.ts"
@@ -258,7 +258,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       const measurements = [...first, ...rest]
 
       yield* post("session", { ...binding, _tag: "Telemetry", measurements }).pipe(
-        Effect.flatMap((response): Effect.Effect<unknown, unknown> =>
+        Effect.flatMap((response): Effect.Effect<string, HttpClientError.HttpClientError | IssuerUnavailable> =>
           response.status === 200 ? response.text : Effect.fail(new IssuerUnavailable())
         ),
         Effect.timeout("5 seconds"),

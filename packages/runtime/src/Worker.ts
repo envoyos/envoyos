@@ -105,7 +105,7 @@ export const service = Effect.fn("Worker.service")(
  * @category models
  * @since 0.0.1
  */
-export type Work<R = never> = (assignment: typeof Assignment.Type) => Effect.Effect<Schema.Json, unknown, R>
+export type Work<E = never, R = never> = (assignment: typeof Assignment.Type) => Effect.Effect<Schema.Json, E, R>
 
 /**
  * Claim jobs over outbound HTTPS with one cancellable wait per worker. Interrupt the effect to shut down. An outage or a
@@ -115,9 +115,9 @@ export type Work<R = never> = (assignment: typeof Assignment.Type) => Effect.Eff
  * @category operations
  * @since 0.0.1
  */
-export const run = Effect.fn("Worker.run")(function*<R>(
+export const run = Effect.fn("Worker.run")(function*<E, R>(
   manifest: Manifest,
-  handlers: Readonly<Record<string, Work<R>>>,
+  handlers: Readonly<Record<string, Work<E, R>>>,
   requested = 2
 ) {
   const issuer = yield* Config.schema(Schema.NonEmptyString, "ENVOYOS_ISSUER")

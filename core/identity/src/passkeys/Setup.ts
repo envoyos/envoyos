@@ -8,14 +8,12 @@ import { Database } from "@envoyos/database/Database"
 import { Conflict, Forbidden } from "@envoyos/sdk/Errors"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNotNull, ne } from "drizzle-orm"
-import { Clock, Config, Effect } from "effect"
+import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { ownerSetupConfig } from "../IdentityConfig.ts"
 import { owner } from "./Schema.ts"
 
-const mode = Config.Literals(["browser", "protected"], "OWNER_SETUP_MODE").pipe(
-  Config.withDefault("protected" as const)
-)
 const duration = 10 * 60_000
 
 /**
@@ -26,7 +24,7 @@ const duration = 10 * 60_000
  */
 export const initializeSetup = Effect.gen(function*() {
   const db = yield* Database
-  const setupMode = yield* mode
+  const setupMode = (yield* ownerSetupConfig).mode
   const now = yield* Clock.currentTimeMillis
   const expiresAt = setupMode === "browser" ? now + duration : 0
 
@@ -52,7 +50,8 @@ export const initializeSetup = Effect.gen(function*() {
  * @since 0.0.1
  */
 export const reopenSetup = Effect.gen(function*() {
-  if ((yield* mode) !== "browser" || (yield* Config.String("ROLE").pipe(Config.withDefault("all"))) === "recovery") {
+  const { mode, role } = yield* ownerSetupConfig
+  if (mode !== "browser" || role === "recovery") {
     return yield* new Forbidden()
   }
 

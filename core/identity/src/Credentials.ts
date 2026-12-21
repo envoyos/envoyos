@@ -8,11 +8,12 @@ import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
 import { outside } from "@envoyos/database/Isolation"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Reauthorize, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, ne, sql } from "drizzle-orm"
-import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
+import { Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } from "node:crypto"
 
 import { audit, type Call } from "./Contract.ts"
+import { vaultConfig } from "./IdentityConfig.ts"
 import { events, vault } from "./Schema.ts"
 
 /**
@@ -103,15 +104,10 @@ export class VaultError extends Schema.TaggedError<VaultError>()("VaultError", {
   cause: Schema.optional(Schema.Defect())
 }) {}
 
-const provider = Config.Literals(["database", "vault", "kms"], "SECRETS_PROVIDER").pipe(
-  Config.withDefault("database")
-)
-
 const fileSource = Effect.gen(function*() {
-  const mode = yield* provider
-  if (mode === "vault") {
-    const url = yield* Config.NonEmptyString("VAULT_KV_URL")
-    const token = yield* Config.Redacted("VAULT_TOKEN")
+  const config = yield* vaultConfig
+  if (config.provider === "vault") {
+    const { url, token } = config
     if (!url.startsWith("https://")) return yield* new VaultError()
     const response = yield* HttpClientRequest.get(url).pipe(
       HttpClientRequest.setHeader("X-Vault-Token", Redacted.value(token)),
@@ -129,10 +125,8 @@ const fileSource = Effect.gen(function*() {
     )
     return Redacted.make(response.data.data.ring)
   }
-  if (mode === "kms") {
-    const KeyId = yield* Config.NonEmptyString("KMS_KEY_ID")
-    const region = yield* Config.NonEmptyString("KMS_REGION")
-    const encrypted = yield* Config.Redacted("KMS_RING")
+  if (config.provider === "kms") {
+    const { keyId: KeyId, region, ring: encrypted } = config
     const result = yield* Effect.acquireUseRelease(
       Effect.sync(() => new KMSClient({ region })),
       (client) =>
@@ -149,7 +143,8 @@ const fileSource = Effect.gen(function*() {
     if (!result.Plaintext) return yield* new VaultError()
     return Redacted.make(Buffer.from(result.Plaintext).toString("utf8"))
   }
-  const file = yield* Config.String("VAULT_FILE")
+  const file = config.file
+  if (file === undefined) return yield* new VaultError()
   const fs = yield* FileSystem.FileSystem
 
   return Redacted.make(yield* fs.readFileString(file))
@@ -157,15 +152,14 @@ const fileSource = Effect.gen(function*() {
 
 // The key ring when one is configured: an external secrets provider, `VAULT_FILE` or the development fixture key.
 const optionalSource = Effect.gen(function*() {
-  const file = yield* Config.option(Config.String("VAULT_FILE"))
+  const config = yield* vaultConfig
 
-  if ((yield* provider) !== "database" || Option.isSome(file)) return Option.some(yield* fileSource)
+  if (config.provider !== "database" || config.file !== undefined) return Option.some(yield* fileSource)
 
-  const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
-  const key = fixtures ? yield* Config.option(Config.Redacted("DEV_VAULT_KEY")) : Option.none()
+  const key = config.fixtureKey
 
-  if (Option.isSome(key) && Redacted.value(key.value)) {
-    return Option.some(Redacted.make(JSON.stringify({ current: "dev", keys: { dev: Redacted.value(key.value) } })))
+  if (key !== undefined && Redacted.value(key)) {
+    return Option.some(Redacted.make(JSON.stringify({ current: "dev", keys: { dev: Redacted.value(key) } })))
   }
 
   return Option.none<Redacted.Redacted<string>>()

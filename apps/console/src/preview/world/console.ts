@@ -1,4 +1,5 @@
 import { Installed } from "@envoyos/api/Installations"
+import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Schema } from "effect"
 
@@ -685,7 +686,7 @@ export function createWorld(scenario: string) {
       revision: 1,
       confirmed: true,
       createdAt: now - 100 * 86400000,
-      expires: 253402300799999,
+      expires: ongoingAccess,
       actions: ["notes.read", "notes.write"]
     }],
     shares: [{

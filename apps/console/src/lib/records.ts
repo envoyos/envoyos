@@ -3,6 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
+
 import type { Page } from "../features/shell/model/pages.ts"
 
 /**
@@ -254,7 +256,7 @@ export function display(key: string, value: unknown): string {
   if (value === null || value === undefined) return "—"
   if (typeof value === "boolean") return value ? "Yes" : "No"
   if (typeof value === "number") {
-    if (key === "expires" && value === 253402300799999) return "Ongoing"
+    if (key === "expires" && value === ongoingAccess) return "Ongoing"
     if (
       value > 1e11 && value <= 8.64e15 &&
       /at$|redeemUntil|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|revoked|occurred|detected|acknowledged|resolved|cooldown|^target$|^to$|^from$/i

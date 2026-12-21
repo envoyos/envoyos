@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { Claim } from "@envoyos/protocol/Identity"
-import { Disable, InvitationTarget, Invite } from "@envoyos/protocol/IdentityInvitations"
+import { Disable, InvitationTarget, Invite, ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm"
@@ -181,7 +181,7 @@ export const invite = Effect.fn("Invitations.create")(function*(input: unknown) 
   if (!Schema.is(Schema.Literals(invitationRoles))(role)) return yield* new Invalid({ field: "role" })
 
   const invitation = opaqueToken()
-  const expires = input.days ? request.now + input.days * 86_400_000 : 253402300799999
+  const expires = input.days ? request.now + input.days * 86_400_000 : ongoingAccess
   const redeemUntil = Math.min(expires, request.now + input.redeemHours * 3_600_000)
 
   yield* tx.insert(invitations).values({

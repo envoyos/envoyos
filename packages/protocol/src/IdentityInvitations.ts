@@ -11,6 +11,16 @@ import { Schema } from "effect"
 import { mailbox, verificationCode } from "./Notifications.ts"
 
 /**
+ * The expiry stored for access that never ends, in Unix milliseconds (the last millisecond of year 9999). An
+ * invitation with `days` of 0 expires at this time, and screens show it as ongoing.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const ongoingAccess = 253402300799999
+
+/**
  * An invitation for one app and role. `days` of 0 never expires. `workspace` and `actions` apply to installed apps.
  *
  * @stability unstable

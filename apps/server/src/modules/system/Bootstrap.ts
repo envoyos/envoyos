@@ -10,6 +10,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
+import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { readUncached } from "@envoyos/settings/Settings"
 import { desc } from "drizzle-orm"
@@ -49,7 +50,7 @@ const launcher = Effect.fnUntraced(function*(config: ServerConfig) {
 
   for (const { version, expires, ...entry } of yield* guestLauncher()) {
     versions.push(version)
-    guestApps.push({ ...entry, expires: expires === 253402300799999 ? null : expires })
+    guestApps.push({ ...entry, expires: expires === ongoingAccess ? null : expires })
   }
 
   return { guestApps, revision: sha256Base64Url(JSON.stringify([config.revision, versions])) }

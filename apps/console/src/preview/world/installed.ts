@@ -1,5 +1,6 @@
 import { Change, History, Installed, Invite, Simulation } from "@envoyos/api/Installations"
 import { type HostProviders, runtimeDefaults } from "@envoyos/protocol/HostProviders"
+import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import type { Dashboard } from "../../features/observability/model/dashboard.ts"
@@ -136,7 +137,7 @@ export function previewInstallationAction(
   if (action === "inviteGuest") {
     const { label, days, role, actions, workspace } = Schema.decodeUnknownSync(Invite)(row)
     const id = crypto.randomUUID()
-    const expires = days ? Date.now() + days * 86400000 : 253402300799999
+    const expires = days ? Date.now() + days * 86400000 : ongoingAccess
     fixtures.guests.unshift({
       id,
       app: app.slug,

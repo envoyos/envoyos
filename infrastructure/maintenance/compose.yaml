@@ -30,8 +30,10 @@ services:
     shm_size: 256m
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "workspace"]
-      interval: 3s
-      retries: 30
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
+      retries: 3
   provision:
     <<: *private
     image: *tools
@@ -87,8 +89,10 @@ services:
       AXIOM_METRICS:
     healthcheck:
       test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
-      interval: 5s
-      retries: 18
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
+      retries: 3
   edge:
     volumes: [provider_origin:/provider-origin:ro]
     <<: *private
@@ -170,6 +174,7 @@ services:
       test: ["CMD", "sh", "/maintenance/backup.sh", "health"]
       interval: 1m
       start_period: 15m
+      start_interval: 1m
 
 secrets:
   axiom_token: {environment: AXIOM_TOKEN}

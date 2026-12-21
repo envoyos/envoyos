@@ -24,9 +24,11 @@ services:
         EOF
     healthcheck:
       test: ["CMD-SHELL", 'VALKEYCLI_AUTH="$$(cat /run/secrets/valkey_password)" valkey-cli ping | grep -qx PONG']
-      interval: 5s
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
       timeout: 2s
-      retries: 6
+      retries: 3
 
   server:
     depends_on:

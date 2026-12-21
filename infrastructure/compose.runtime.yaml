@@ -56,10 +56,11 @@ services:
     stop_grace_period: 10s
     healthcheck:
       test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
-      interval: 15s
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
       timeout: 4s
       retries: 3
-      start_period: 5s
   edge:
     env_file:
       - path: /run/envoyos/appearance.env
@@ -87,9 +88,11 @@ services:
         - >-
           node -e "require('node:http').get('http://127.0.0.1:8080/index.html',
           {headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})" "$${OS_HOME_SUBDOMAIN:+home.}$$DOMAIN"
-      interval: 5s
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
       timeout: 3s
-      retries: 6
+      retries: 3
 
 secrets:
   vault:

@@ -43,7 +43,9 @@ const vite = Effect.fnUntraced(function*(
     volumes,
     healthcheck: {
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/@vite/client').then(r=>process.exit(r.ok?0:1))"],
-      interval: "3s",
+      interval: "30s",
+      start_period: "60s",
+      start_interval: "1s",
       timeout: "3s",
       retries: 25
     }
@@ -110,7 +112,9 @@ export const overlay = Effect.fn("Dev.overlay")(
         },
         healthcheck: {
           test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.ok?0:1))"],
-          interval: "3s",
+          interval: "30s",
+          start_period: "60s",
+          start_interval: "1s",
           timeout: "4s",
           retries: 20
         }

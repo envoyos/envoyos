@@ -7,6 +7,7 @@ In Console, open the application host and check the sample time. The host agent 
 The issuer time measures a readiness request to Core on the displayed route. It includes network delay. It does not measure login or model generation. If the route is missing, check that the app image includes the current runtime. See [managed issuer routing](applications.md#how-managed-apps-reach-core).
 
 - The host reports Linux memory, one-minute load, logical CPU count and free space on the PostgreSQL data volume. Load includes tasks waiting for I/O. A load above the core count can point to storage delays.
+- Docker probes each service every second while it starts, then once a minute (every 30 seconds in development). A hung service shows as unhealthy after three failed probes, about three minutes. Docker restarts a crashed process at once, whatever its health.
 - Container CPU uses Docker's scale. 100% means one full core. The service list covers this Compose project and managed apps. Other projects may contribute to host load.
 - Database totals include indexes. Slow queries have run for over 30 seconds. Dead rows are estimates and deadlocks are cumulative since the last statistics reset. The agent publishes counts without SQL text or row contents.
 

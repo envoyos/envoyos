@@ -83,7 +83,9 @@ CMD ["node", "dist/server/Main.js"]
       - notes:/var/lib/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "app", "-d", "app"]
-      interval: 2s
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
       timeout: 3s
       retries: 30
 volumes:

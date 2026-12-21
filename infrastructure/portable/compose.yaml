@@ -28,9 +28,11 @@ services:
     stop_grace_period: 60s
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "workspace"]
-      interval: 3s
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
       timeout: 3s
-      retries: 20
+      retries: 3
 
   provision:
     <<: *app
@@ -109,10 +111,11 @@ services:
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
-      interval: 5s
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
       timeout: 4s
-      retries: 12
-      start_period: 10s
+      retries: 3
 
   edge:
     volumes: [./state/provider-origin:/provider-origin:ro]
@@ -137,9 +140,11 @@ services:
         - >-
           node -e "require('node:http').get('http://127.0.0.1:8080/index.html',
           {headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})" "$$(cat /tmp/home-host)"
-      interval: 5s
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
       timeout: 3s
-      retries: 6
+      retries: 3
 
   https:
     <<: *app
@@ -204,6 +209,7 @@ services:
       test: ["CMD", "sh", "/maintenance/backup.sh", "health"]
       interval: 1m
       start_period: 15m
+      start_interval: 1m
     user: postgres
     group_add: ["1000"]
     restart: unless-stopped

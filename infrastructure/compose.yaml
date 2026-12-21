@@ -18,9 +18,11 @@ services:
     stop_grace_period: 60s
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "workspace"]
-      interval: 5s
+      interval: 60s
+      start_period: 60s
+      start_interval: 1s
       timeout: 3s
-      retries: 12
+      retries: 3
     logging:
       options:
         max-size: "${OS_LOG_MAX_SIZE_MB:-10}m"

@@ -87,10 +87,9 @@ export const start = Effect.fn("OpenApi.signIn")(
     }
 
     const source = args.source
-    const { routes, origin } = yield* Effect.try({
-      try: () => selectRoutes(source, true),
-      catch: () => reject("Invalid")
-    })
+    const { routes, origin } = yield* Effect.fromResult(selectRoutes(source, true)).pipe(
+      Effect.mapError(() => reject("Invalid"))
+    )
     const scopes = [...new Set(args.scopes)]
 
     if (origin !== args.discovery.origin || routes.some((r) => r.oauth?.required.some((s) => !scopes.includes(s)))) {

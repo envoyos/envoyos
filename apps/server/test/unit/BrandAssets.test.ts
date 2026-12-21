@@ -1,12 +1,14 @@
 import { assert, it } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"
-import { ByteSize, Cause, Effect, FileSystem, Layer, Logger, PlatformError } from "effect"
+import { ByteSize, Cause, Effect, FileSystem, Layer, Logger, PlatformError, Result } from "effect"
 import { HttpRouter } from "effect/http"
 import sharp from "sharp"
 
 import { brandAssets } from "../../src/modules/identity/BrandAssets.ts"
 
-const branding = resolveBranding({ OS_ICON: "/branding/logo.png", HOME_LOGO: "/branding/broken.png" })
+const branding = Result.getOrThrow(
+  resolveBranding({ OS_ICON: "/branding/logo.png", HOME_LOGO: "/branding/broken.png" })
+)
 
 const serve = Effect.fnUntraced(function*(files: Layer.Layer<FileSystem.FileSystem>) {
   const failures: Array<string> = []

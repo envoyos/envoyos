@@ -184,7 +184,9 @@ const save = Effect.fnUntraced(function*(
 export const importOpenApi = Effect.fn("Accounts.importOpenApi")(
   function*(principal: Principal, input: typeof importApi.Type) {
     yield* fresh(principal)
-    const { origin, routes } = yield* Effect.try({ try: () => selectRoutes(input), catch: () => reject("Invalid") })
+    const { origin, routes } = yield* Effect.fromResult(selectRoutes(input)).pipe(
+      Effect.mapError(() => reject("Invalid"))
+    )
     const saved = yield* save(principal, {
       provider: "openapi",
       origin,

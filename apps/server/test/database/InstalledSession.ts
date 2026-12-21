@@ -19,7 +19,7 @@ import { Decision } from "@envoyos/sdk/Installation"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Clock, Effect, Layer, Schema } from "effect"
+import { Clock, Effect, Layer, Result, Schema } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
@@ -43,7 +43,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     issuer: "https://" + host
   }
   const { services, calls } = yield* receiver
-  const branding = resolveBranding({ OS_HOME_SUBDOMAIN: "home" })
+  const branding = Result.getOrThrow(resolveBranding({ OS_HOME_SUBDOMAIN: "home" }))
   const routes = installedRoutes({ branding }).pipe(
     Layer.provideMerge([
       Layer.succeed(Database, db),

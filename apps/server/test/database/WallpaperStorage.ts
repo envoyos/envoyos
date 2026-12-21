@@ -17,7 +17,7 @@ import { charge, release } from "@envoyos/storage/uploads/Native"
 import { usage } from "@envoyos/storage/uploads/Quota"
 import { quotas } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Clock, Deferred, Effect, Fiber, Layer } from "effect"
+import { Clock, Deferred, Effect, Fiber, Layer, Result } from "effect"
 import { HttpBody, HttpClient, HttpRouter, HttpServer } from "effect/http"
 import { randomUUID } from "node:crypto"
 
@@ -61,7 +61,7 @@ export const wallpaperStorage = Effect.gen(function*() {
     const owner = OwnerId.make(randomUUID())
     const headers = yield* identify(owner)
     const other = yield* identify(randomUUID())
-    const bytes = pack({ "index.html": new TextEncoder().encode("Hello") }, "Sample")
+    const bytes = Result.getOrThrow(pack({ "index.html": new TextEncoder().encode("Hello") }, "Sample"))
     const body = HttpBody.uint8Array(bytes, "application/zip")
     const path = "/system/wallpapers"
     const totals = db.transaction((tx) => usage(tx, "system", owner))

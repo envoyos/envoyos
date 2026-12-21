@@ -16,6 +16,12 @@ import { bodyAdmission } from "../../src/platform/http/Body.ts"
 
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
 
+const rejectedKey = (values: Record<string, string>) => {
+  const branding = resolveBranding(values)
+
+  return Result.isFailure(branding) ? branding.failure.key : undefined
+}
+
 it("requires agent capabilities without letting a template grant a binding", () => {
   const agent = { name: "digest", description: "Digest", instructions: "Summarize", operations: ["gmail.list"] }
   const manifest = {
@@ -76,7 +82,7 @@ it("rejects conflicting ownership even if one app is disabled", () => {
   assert.strictEqual(refusal(domain, [{ ...alpha, host: "*." + domain }]), "InvalidHost")
   for (const id of ["home", "os", "alpha-"]) {
     assert.isDefined(refusal(domain, [{ ...alpha, id }]))
-    assert.throws(() => resolveBranding({ HOME_DEFAULT_APP: id }))
+    assert.strictEqual(rejectedKey({ HOME_DEFAULT_APP: id }), "HOME_DEFAULT_APP")
   }
 
   assert.strictEqual(refusal(domain, [{ ...alpha, modelRoles: ["_draft"] }]), "Malformed")
@@ -91,15 +97,15 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
     HOME_DEFAULT_APP: "studio",
     STUDIO_AUDIT_IP_SALT: "private-value"
   }
-  const installation = resolveBranding(
+  const installation = Result.getOrThrow(resolveBranding(
     { ...values, AUTH_SEO_TITLE: "</script>Sign in", OS_ICON: "/branding/logo.png", OS_ASSET_REVISION: "first" }
-  )
-  const scoped = resolveBranding({ ...values, OS_HOME_SUBDOMAIN: "home" }, ":8443")
+  ))
+  const scoped = Result.getOrThrow(resolveBranding({ ...values, OS_HOME_SUBDOMAIN: "home" }, ":8443"))
   assert.strictEqual(scoped.origins.home, "https://home.example.org:8443")
   assert.strictEqual(scoped.apps.auth!.origin, "https://home.example.org:8443/auth")
   assert.strictEqual(scoped.origins.api, "https://api.example.org:8443")
   assert.strictEqual(scoped.origins.uikit, "https://ui.example.org:8443")
-  assert.throws(() => resolveBranding({ OS_HOME_SUBDOMAIN: "console" }))
+  assert.strictEqual(rejectedKey({ OS_HOME_SUBDOMAIN: "console" }), "OS_HOME_SUBDOMAIN")
   assert.strictEqual(installation.defaultApp, "studio")
   assert.isUndefined(installation.apps.studio)
   const html = documentFor(
@@ -107,11 +113,11 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
     installation,
     "auth"
   )
-  const icons = resolveBranding({
+  const icons = Result.getOrThrow(resolveBranding({
     OS_ICON: "/branding/a.png",
     HOME_LOGO: "/branding/b.png",
     OS_ASSET_REVISION: "/branding/a.png:first,/branding/b.png:second"
-  })
+  }))
   assert.strictEqual(icons.apps.home!.icon, "/public/branding/a.png?v=first")
   assert.strictEqual(icons.apps.home!.logo, "/public/branding/b.png?v=second")
   assert.include(html, "<svg aria-hidden")
@@ -127,14 +133,14 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
 })
 
 it("reads passkey availability from installation settings", () => {
-  assert.isTrue(resolveBranding({}).passkeys)
-  assert.isFalse(resolveBranding({ OS_PASSKEYS: "off" }).passkeys)
-  assert.throws(() => resolveBranding({ OS_PASSKEYS: "false" }), "Invalid OS_PASSKEYS")
+  assert.isTrue(Result.getOrThrow(resolveBranding({})).passkeys)
+  assert.isFalse(Result.getOrThrow(resolveBranding({ OS_PASSKEYS: "off" })).passkeys)
+  assert.strictEqual(rejectedKey({ OS_PASSKEYS: "false" }), "OS_PASSKEYS")
 })
 
 it.effect("delivers validated display defaults through the public installation document", () =>
   Effect.gen(function*() {
-    assert.isUndefined(resolveBranding({}).defaults)
+    assert.isUndefined(Result.getOrThrow(resolveBranding({})).defaults)
     const installation = yield* installationConfig.pipe(
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
         HOME_DEFAULT_WALLPAPER: "garden",
@@ -167,7 +173,7 @@ it.effect("delivers validated display defaults through the public installation d
       SHARE_TEXT_PREVIEW_BYTES: "1048577",
       SHARE_PREVIEW_TIMEOUT_MS: "999",
       SHARE_REQUEST_TIMEOUT_MS: "120001"
-    })) assert.throws(() => resolveBranding({ [key]: value }), "Invalid " + key)
+    })) assert.strictEqual(rejectedKey({ [key]: value }), key)
   }))
 
 it("admits large bodies only on installed service endpoints that present a bearer token", () => {

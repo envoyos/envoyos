@@ -21,6 +21,7 @@
 @source "../../../packages/api/src/Workspace.ts";
 @source "../../../packages/client/src/Atoms.ts";
 @source "../../../packages/client/src/Client.ts";
+@source "../../../packages/client/src/Endpoint.ts";
 @source "../../../packages/client/src/QueryKeys.ts";
 @source "../../../packages/protocol/src/AIBudgets.ts";
 @source "../../../packages/protocol/src/Agent.ts";
@@ -82,6 +83,7 @@
 @source "../../../packages/react/src/Preferences.tsx";
 @source "../../../packages/react/src/Runtime.tsx";
 @source "../../../packages/sdk/src/Agents.ts";
+@source "../../../packages/sdk/src/Bootstrap.ts";
 @source "../../../packages/sdk/src/Branding.ts";
 @source "../../../packages/sdk/src/Capability.ts";
 @source "../../../packages/sdk/src/Client.ts";

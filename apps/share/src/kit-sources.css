@@ -4,6 +4,7 @@
 @source "../../../packages/api/src/Security.ts";
 @source "../../../packages/api/src/Storage.ts";
 @source "../../../packages/api/src/Transfers.ts";
+@source "../../../packages/client/src/Endpoint.ts";
 @source "../../../packages/client/src/UploadDigest.ts";
 @source "../../../packages/client/src/Uploads.ts";
 @source "../../../packages/protocol/src/Sharing.ts";
@@ -15,7 +16,6 @@
 @source "../../../packages/sdk/src/Branding.ts";
 @source "../../../packages/sdk/src/Errors.ts";
 @source "../../../packages/sdk/src/Identifiers.ts";
-@source "../../../packages/sdk/src/Intelligence.ts";
 @source "../../../packages/sdk/src/Sharing.ts";
 @source "../../../packages/sdk/src/Storage.ts";
 @source "../../../packages/ui/src/button.tsx";

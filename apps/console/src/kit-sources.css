@@ -76,6 +76,7 @@
 @source "../../../packages/react/src/Requests.tsx";
 @source "../../../packages/react/src/Runtime.tsx";
 @source "../../../packages/sdk/src/Agents.ts";
+@source "../../../packages/sdk/src/Bootstrap.ts";
 @source "../../../packages/sdk/src/Branding.ts";
 @source "../../../packages/sdk/src/Capability.ts";
 @source "../../../packages/sdk/src/Client.ts";

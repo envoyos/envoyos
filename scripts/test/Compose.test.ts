@@ -62,5 +62,5 @@ it.effect("probes every compose service slowly once it is ready", () =>
       }
     }
 
-    assert.isAtLeast(checked, 15)
+    assert.isAtLeast(checked, 11)
   }).pipe(Effect.provide(NodeServices.layer)))

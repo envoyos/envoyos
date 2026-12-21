@@ -192,3 +192,17 @@ export const Agent = Schema.Struct({
     })
   )
 })
+
+/**
+ * The host agent state as the server reads it. `offline` is true when the host has not rewritten its state for 90
+ * seconds by the server clock. `checkedAt` is that server time, in Unix milliseconds, so the browser never compares
+ * `at` with its own clock.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const HostStatus = Schema.Struct({
+  ...Agent.fields,
+  offline: Schema.Boolean,
+  checkedAt: Schema.Int
+})

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Agent, Request } from "@envoyos/protocol/Agent"
+import { HostStatus, Request } from "@envoyos/protocol/Agent"
 import { ConfigurationEdit, ConfigurationPlan } from "@envoyos/protocol/HostProviders"
 import { capability } from "@envoyos/sdk/Capability"
 import { Requirement } from "@envoyos/sdk/Connections"
@@ -163,7 +163,7 @@ export const installations = HttpApiGroup.make("installations").add(
   }).annotate(OpenApi.Summary, "Download a prepared recovery kit"),
   HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error: freshErrors, success: file })
     .annotate(OpenApi.Summary, "Export an installation's data"),
-  HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(Agent) }).annotate(
+  HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(HostStatus) }).annotate(
     OpenApi.Summary,
     "Read the host agent state"
   ),

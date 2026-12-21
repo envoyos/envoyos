@@ -19,6 +19,9 @@ import { HostDirectories } from "../../config/HostDirectories.ts"
 
 const directory = HostDirectories.useSync(({ agent }) => agent)
 
+// The host rewrites its state every two seconds. Silence for this long means it stopped.
+const hostSilence = 90000
+
 /** @internal */
 export const readAgent = Effect.gen(function*() {
   const root = yield* directory
@@ -27,6 +30,19 @@ export const readAgent = Effect.gen(function*() {
   const file = root.value + "/out/status.json"
   if (!(yield* fs.exists(file))) return null
   return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Agent))(yield* fs.readFileString(file))
+})
+
+/**
+ * The host state with its liveness judged by the server clock. `null` when this server has no host agent.
+ * @internal
+ */
+export const readHostStatus = Effect.gen(function*() {
+  const state = yield* readAgent
+  if (!state) return null
+
+  const checkedAt = yield* Clock.currentTimeMillis
+
+  return { ...state, offline: checkedAt - state.at > hostSilence, checkedAt }
 })
 
 /**
@@ -48,7 +64,7 @@ export const wakeInstallation = Effect.fnUntraced(function*(installation: string
 /** @internal */
 export const reviewConfiguration = Effect.fnUntraced(function*(edit: typeof ConfigurationEdit.Type) {
   const state = yield* readAgent
-  if (!state?.providers || (yield* Clock.currentTimeMillis) - state.at > 90000) return yield* new Conflict()
+  if (!state?.providers || (yield* Clock.currentTimeMillis) - state.at > hostSilence) return yield* new Conflict()
 
   const plan = configurationPlan(state.providers, edit)
   if (!plan) return yield* new Conflict()
@@ -73,7 +89,7 @@ export const queue = Effect.fnUntraced(function*(request: typeof Request.Type) {
   const root = yield* directory
   const at = yield* Clock.currentTimeMillis
   const status = yield* readAgent
-  if (Option.isNone(root) || !status || at - status.at > 90000 || !actor?.fresh || actor.kind !== "owner") {
+  if (Option.isNone(root) || !status || at - status.at > hostSilence || !actor?.fresh || actor.kind !== "owner") {
     return yield* new Conflict()
   }
   const fs = yield* FileSystem.FileSystem

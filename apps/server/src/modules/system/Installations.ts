@@ -17,7 +17,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
 import { transact } from "../../platform/http/Request.ts"
-import { download, queue, readAgent, reviewConfiguration } from "./Agent.ts"
+import { download, queue, readHostStatus, reviewConfiguration } from "./Agent.ts"
 import { authorizeDomain, domainLink } from "./DomainAccess.ts"
 import * as SystemFailure from "./Failure.ts"
 import { downloadKit } from "./KitDownload.ts"
@@ -42,7 +42,7 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
         SessionActor,
         ({ csrf: _csrf, ...actor }) => download(params.id).pipe(Effect.provideService(CurrentActor, actor))
       ).pipe(failure),
-    agent: () => readAgent.pipe(failure),
+    agent: () => readHostStatus.pipe(failure),
     domainLink: ({ payload }) => transact(apps, domainLink(payload.operation)).pipe(failure),
     planConfiguration: ({ payload }) => reviewConfiguration(payload).pipe(failure),
     submit: ({ payload }) =>

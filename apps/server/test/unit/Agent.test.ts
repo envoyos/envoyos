@@ -7,10 +7,11 @@ import { Ticket } from "@envoyos/protocol/Agent"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Effect, FileSystem, Layer, Option, Schema } from "effect"
+import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { HostDirectories } from "../../src/config/HostDirectories.ts"
-import { queue, reviewConfiguration } from "../../src/modules/system/Agent.ts"
+import { queue, readHostStatus, reviewConfiguration } from "../../src/modules/system/Agent.ts"
 
 const agent = (root: string) => Layer.succeed(HostDirectories, { agent: Option.some(root), control: Option.none() })
 
@@ -90,4 +91,26 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
       yield* reviewConfiguration(edit).pipe(expectFailure({ _tag: "Conflict" }))
     }).pipe(Effect.provide(agent(root)))
     assert.throws(() => unseal(key, envelope.slice(0, 30) + (envelope[30] === "a" ? "b" : "a") + envelope.slice(31)))
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+
+it.effect("reports the host offline after 90 seconds without a status write, by the server clock", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    yield* fs.makeDirectory(root + "/out")
+    yield* TestClock.setTime(1_000_000)
+    const write = (at: number) =>
+      fs.writeFileString(
+        root + "/out/status.json",
+        JSON.stringify({ at, domain: "test.example", managed: [], catalog: [], capacity: 1, review: null, history: [] })
+      )
+
+    yield* write(1_000_000 - 120_000)
+    const stale = yield* readHostStatus.pipe(Effect.provide(agent(root)))
+
+    yield* write(1_000_000 - 2_000)
+    const fresh = yield* readHostStatus.pipe(Effect.provide(agent(root)))
+
+    assert.deepStrictEqual([stale?.offline, stale?.checkedAt], [true, 1_000_000])
+    assert.strictEqual(fresh?.offline, false)
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

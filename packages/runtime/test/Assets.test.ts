@@ -45,7 +45,7 @@ it.effect("writes each landing document with preload links for its own route onl
       ...fields
     })
     const index = { type: "asset" as const, fileName: "index.html", source: "<head></head>" }
-    const bundle: Record<string, Parameters<typeof plugin.generateBundle.handler>[2][string]> = {
+    const bundle: Record<string, Parameters<typeof plugin.generateBundle.handler>[1][string]> = {
       "index.html": index,
       "assets/index-a1b2c3d4.js": chunk("assets/index-a1b2c3d4.js", ["/app/src/client.tsx"], { isEntry: true }),
       "assets/auth-e5f6a7b8.js": chunk("assets/auth-e5f6a7b8.js", ["/app/src/routes/auth.tsx?tsr-split=component"]),

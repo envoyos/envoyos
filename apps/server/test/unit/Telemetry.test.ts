@@ -3,6 +3,7 @@ import * as Diagnostics from "@envoyos/operations/Diagnostics"
 import { createHistory, LocalHistory } from "@envoyos/telemetry/Local"
 import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { ConfigProvider, Effect, Layer } from "effect"
+import { FetchHttpClient } from "effect/http"
 
 const local = (logs: number) => {
   const history = createHistory()
@@ -13,7 +14,8 @@ const local = (logs: number) => {
     TelemetryConfig.layer.pipe(
       Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEMETRY_PROVIDER: "local" })))
     ),
-    Layer.succeed(LocalHistory, history)
+    Layer.succeed(LocalHistory, history),
+    FetchHttpClient.layer
   )
 }
 

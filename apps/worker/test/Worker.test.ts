@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -16,11 +16,7 @@ const settings = (values: Record<string, string>) =>
 
 it.effect("runs at most WORKER_CAPACITY attempts when the server hands out more", () =>
   Effect.gen(function*() {
-    // The fetch boundary is a Promise, so the downloads wait on one too.
-    let release = () => {}
-    const released = new Promise<void>((resolve) => {
-      release = resolve
-    })
+    const released = yield* Deferred.make<void>()
     let claims = 0
     let running = 0
     let most = 0
@@ -42,20 +38,21 @@ it.effect("runs at most WORKER_CAPACITY attempts when the server hands out more"
       return Schema.decodeUnknownEffect(schema as Schema.Codec<unknown>)(reply).pipe(Effect.orDie)
     }) as Send
 
-    const download = (() => {
-      running++
-      most = Math.max(most, running)
-      if (running === 2) Deferred.doneUnsafe(full, Effect.void)
+    const download = HttpClient.make((request) =>
+      Effect.gen(function*() {
+        running++
+        most = Math.max(most, running)
+        if (running === 2) yield* Deferred.succeed(full, undefined)
 
-      return released.then(() => {
+        yield* Deferred.await(released)
         running--
-        return new Response("x")
+
+        return HttpClientResponse.fromWeb(request, new Response("x"))
       })
-    }) as unknown as typeof globalThis.fetch
+    )
 
     const worker = yield* start(send).pipe(
-      Effect.provide(FetchHttpClient.layer),
-      Effect.provideService(FetchHttpClient.Fetch, download),
+      Effect.provideService(HttpClient.HttpClient, download),
       Effect.provide(settings({ WORKER_CAPACITY: "2", WORKER_FILE: "/worker.json" })),
       Effect.forkChild
     )
@@ -63,7 +60,7 @@ it.effect("runs at most WORKER_CAPACITY attempts when the server hands out more"
 
     assert.strictEqual(claims, 2)
 
-    release()
+    yield* Deferred.succeed(released, undefined)
     yield* Deferred.await(exhausted)
     yield* Fiber.interrupt(worker)
 
@@ -77,15 +74,26 @@ it.effect("pairs after a poll fails once in transport", () =>
     const written: Array<string> = []
     let polls = 0
 
-    const identity = ((input: RequestInfo | URL) => {
-      const path = new URL(input instanceof Request ? input.url : String(input)).pathname
-      if (path === "/identity/pair") {
-        return Promise.resolve(Response.json({ id, code: "ABCD-ABCD-ABCD-ABCD", poll: "secret", pairUntil: 600000 }))
+    const identity = HttpClient.make((request, url) => {
+      if (url.pathname === "/identity/pair") {
+        return Effect.succeed(HttpClientResponse.fromWeb(
+          request,
+          Response.json({ id, code: "ABCD-ABCD-ABCD-ABCD", poll: "secret", pairUntil: 600000 })
+        ))
       }
-      if (++polls === 1) return Promise.reject(new TypeError("connection reset"))
+      if (++polls === 1) {
+        return Effect.fail(
+          new HttpClientError.HttpClientError({
+            reason: new HttpClientError.TransportError({ request, description: "connection reset" })
+          })
+        )
+      }
 
-      return Promise.resolve(Response.json({ status: "approved", id, token: "t".repeat(43), expires: 900000 }))
-    }) as typeof globalThis.fetch
+      return Effect.succeed(HttpClientResponse.fromWeb(
+        request,
+        Response.json({ status: "approved", id, token: "t".repeat(43), expires: 900000 })
+      ))
+    })
 
     const files = FileSystem.layerNoop({
       exists: () => Effect.succeed(false),
@@ -96,14 +104,13 @@ it.effect("pairs after a poll fails once in transport", () =>
     })
 
     const pairing = yield* pair("photos", "studio").pipe(
-      Effect.provide(Layer.mergeAll(FetchHttpClient.layer, files)),
-      Effect.provideService(FetchHttpClient.Fetch, identity),
+      Effect.provide(files),
+      Effect.provideService(HttpClient.HttpClient, identity),
       Effect.provide(settings({ WORKER_FILE: "/worker.json" })),
       Effect.forkChild
     )
     while (pairing.pollUnsafe() === undefined) {
       yield* TestClock.adjust("1 second")
-      yield* TestClock.withLive(Effect.sleep("1 millis"))
     }
     yield* Fiber.join(pairing)
 

@@ -56,7 +56,6 @@ it.effect("keeps a machine attempt through one missed progress update while the 
 
     while (!(yield* Deferred.isDone(completed)) && !actions.includes("fail")) {
       yield* TestClock.adjust("1 second")
-      yield* TestClock.withLive(Effect.sleep("1 millis"))
     }
     yield* Fiber.interrupt(worker)
 

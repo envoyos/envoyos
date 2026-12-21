@@ -5,9 +5,9 @@
  */
 import { Schema } from "effect"
 
-import { displayName, Manifest } from "./Application.ts"
 import { Availability, capability } from "./Capability.ts"
-import { applicationId, InstallationId, Uuid } from "./Identifiers.ts"
+import { applicationId, displayName, InstallationId, Uuid } from "./Identifiers.ts"
+import { Manifest } from "./Manifest.ts"
 import { Session } from "./Session.ts"
 import { Measured } from "./Telemetry.ts"
 

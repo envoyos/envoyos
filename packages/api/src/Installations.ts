@@ -5,11 +5,11 @@
  */
 import { Agent, Request } from "@envoyos/protocol/Agent"
 import { ConfigurationEdit, ConfigurationPlan } from "@envoyos/protocol/HostProviders"
-import { Dashboard, displayName } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
 import { Requirement } from "@envoyos/sdk/Connections"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
-import { applicationId, InstallationId } from "@envoyos/sdk/Identifiers"
+import { applicationId, displayName, InstallationId } from "@envoyos/sdk/Identifiers"
+import { Dashboard } from "@envoyos/sdk/Manifest"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 

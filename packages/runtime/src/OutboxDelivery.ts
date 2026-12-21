@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Manifest } from "@envoyos/sdk/Application"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { protocol } from "@envoyos/sdk/Installation"
+import type { Manifest } from "@envoyos/sdk/Manifest"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 

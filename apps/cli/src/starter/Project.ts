@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Manifest } from "@envoyos/sdk/Application"
+import { Manifest } from "@envoyos/sdk/Manifest"
 import { Schema } from "effect"
 
 import { automationFiles, automationManifest } from "./Automation.ts"

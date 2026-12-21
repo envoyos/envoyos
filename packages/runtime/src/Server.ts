@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { NodeHttpServer } from "@effect/platform-node"
-import type { Manifest } from "@envoyos/sdk/Application"
+import type { Manifest } from "@envoyos/sdk/Manifest"
 import { Effect, Layer } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"

@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { AccessDenied, Authority } from "@envoyos/sdk/Access"
-import type { Manifest } from "@envoyos/sdk/Application"
+import type { Manifest } from "@envoyos/sdk/Manifest"
 import { Effect } from "effect"
 
 import { authorize } from "./Access.ts"

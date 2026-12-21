@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { DatabaseProfile } from "@envoyos/sdk/Application"
 import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
+import { DatabaseProfile } from "@envoyos/sdk/Manifest"
 import { Schema } from "effect"
 
 /**

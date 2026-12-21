@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Desktop } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
+import { Desktop } from "@envoyos/sdk/Desktop"
 import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { bootstrapSchema } from "@envoyos/sdk/Session"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"

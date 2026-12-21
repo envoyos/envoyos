@@ -25,6 +25,16 @@
       "types": "./dist/Application.d.ts",
       "default": "./dist/Application.js"
     },
+    "./Desktop": {
+      "workspace-source": "./src/Desktop.ts",
+      "types": "./dist/Desktop.d.ts",
+      "default": "./dist/Desktop.js"
+    },
+    "./Manifest": {
+      "workspace-source": "./src/Manifest.ts",
+      "types": "./dist/Manifest.d.ts",
+      "default": "./dist/Manifest.js"
+    },
     "./Branding": {
       "workspace-source": "./src/Branding.ts",
       "types": "./dist/Branding.d.ts",

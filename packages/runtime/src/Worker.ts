@@ -5,10 +5,10 @@
  */
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { AccessDenied } from "@envoyos/sdk/Access"
-import type { Manifest } from "@envoyos/sdk/Application"
 import { protocol } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { type Assignment, type Availability, Batch, Command, type Lease, leaseMs } from "@envoyos/sdk/Jobs"
+import type { Manifest } from "@envoyos/sdk/Manifest"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { Cause, Clock, Context, Effect, Exit, Option, Queue, Random, Redacted, Schema, Stream, Tracer } from "effect"
 import { randomUUID } from "node:crypto"

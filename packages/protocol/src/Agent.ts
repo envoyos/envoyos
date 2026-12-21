@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Setting } from "@envoyos/sdk/Application"
 import { applicationId, InstallationId, OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
+import { Setting } from "@envoyos/sdk/Manifest"
 import { Schema } from "effect"
 import { PointRequest, Points, RestoreReceipt } from "./AppPoints.ts"
 import { DiagnosticsHost, ResourceRequest } from "./DiagnosticsHost.ts"

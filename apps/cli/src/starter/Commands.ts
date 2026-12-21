@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { applicationCommands, staticFiles } from "@envoyos/scripts/host"
-import { Manifest } from "@envoyos/sdk/Application"
 import { applicationId } from "@envoyos/sdk/Identifiers"
+import { Manifest } from "@envoyos/sdk/Manifest"
 import { Console, Effect, FileSystem, Path, Schema } from "effect"
 import { Command, Flag, Prompt } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"

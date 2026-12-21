@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import * as PgClient from "@effect/sql-pg/PgClient"
-import type { Manifest } from "@envoyos/sdk/Application"
+import type { Manifest } from "@envoyos/sdk/Manifest"
 import { Clock, Context, Duration, Effect, FileSystem, Layer, Option, Ref, Schedule } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import type { MigrationError } from "./Database.ts"

@@ -5,9 +5,9 @@
  * @since 0.0.1
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
-import type { Manifest } from "@envoyos/sdk/Application"
 import { Discovery } from "@envoyos/sdk/Capability"
 import { type BrowserSession, type Decision, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
+import type { Manifest } from "@envoyos/sdk/Manifest"
 import type { Measured } from "@envoyos/sdk/Telemetry"
 import {
   Cache,

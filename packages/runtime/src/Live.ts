@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
-import type { Manifest } from "@envoyos/sdk/Application"
 import type { LiveMessage } from "@envoyos/sdk/Live"
+import type { Manifest } from "@envoyos/sdk/Manifest"
 import type { Reference } from "@envoyos/sdk/Resource"
 import { Effect, Option, PubSub, Queue, Stream } from "effect"
 

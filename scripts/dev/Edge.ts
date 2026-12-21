@@ -76,7 +76,7 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
     sites.push(...liveRoutes(installed))
   } else {
     for (const id of ["home", "console", "share"]) {
-      const { release, files } = verifiedAssets("apps/" + id + "/dist/web")
+      const { release, files } = yield* verifiedAssets("apps/" + id + "/dist/web")
       const paths = [...files.values()].filter((file) => file.immutable).map((file) => "/" + file.path)
       sites.unshift(`(${id}-assets) {
   header X-Asset-Release ${release}

@@ -2117,9 +2117,12 @@ CREATE TRIGGER withdraw_projection AFTER UPDATE OR DELETE ON core.installations
 --> statement-breakpoint
 CREATE FUNCTION events.plan_automations() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.name = 'storage.object.created' AND EXISTS (
-    SELECT 1 FROM storage.objects WHERE id::text = NEW.resource_id AND app = NEW.app AND source_id IS NOT NULL
-  ) THEN RETURN NULL; END IF;
+  -- Compare as uuid so the lookup uses the primary key. A text comparison scanned storage.objects on every event.
+  IF NEW.name = 'storage.object.created' THEN
+    IF EXISTS (
+      SELECT 1 FROM storage.objects WHERE id = NEW.resource_id::uuid AND app = NEW.app AND source_id IS NOT NULL
+    ) THEN RETURN NULL; END IF;
+  END IF;
 
   INSERT INTO events.automations (rule,event,revision,created,due)
     SELECT id, NEW.id, revision, NEW.occurred, NEW.occurred FROM events.rules

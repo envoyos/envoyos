@@ -10,11 +10,14 @@ import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
+import { settings as serverSettings } from "../../src/config/Settings.ts"
 import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { Items } from "../../src/modules/fixtures/Items.ts"
 import { fixtureSources } from "../../src/modules/fixtures/Sources.ts"
 import { AccessRevocations } from "../../src/modules/identity/AccessRevocations.ts"
 import { LiveUpdates } from "../../src/modules/live/LiveUpdates.ts"
+import { InstalledWindows } from "../../src/modules/telemetry/Installed.ts"
+import { ProviderSuccesses } from "../../src/modules/workspace/Infrastructure.ts"
 import { routes } from "../../src/Platform.ts"
 
 import { domain } from "../fixtures/Applications.ts"
@@ -72,6 +75,12 @@ export const http = Effect.fnUntraced(
             ])
           )
         ]),
+        // Fresh, so each call reads its own settings instead of a memoized earlier build.
+        Layer.provide(
+          Layer.fresh(Layer.mergeAll(serverSettings, InstalledWindows.layer, ProviderSuccesses.layer)).pipe(
+            Layer.provide(environment)
+          )
+        ),
         Layer.provideMerge(server)
       )
 

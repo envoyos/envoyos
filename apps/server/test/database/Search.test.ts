@@ -32,6 +32,7 @@ import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { fixtureVector, receiver } from "../fixtures/Model.ts"
+import { serverServices } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 // The SQLSTATE PostgreSQL raised under a failed Drizzle query.
@@ -279,6 +280,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         { disableListenLog: true, disableLogger: true }
       ).pipe(
         Layer.provide(searchEmbedder),
+        Layer.provide(serverServices),
         Layer.provide(Credentials.optionalLayer.pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer]))),
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(Layer.merge(runtime, local))

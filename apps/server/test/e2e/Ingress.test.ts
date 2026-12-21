@@ -11,6 +11,7 @@ import { localTransfers } from "../../src/modules/storage/LocalTransfers.ts"
 import { ingress } from "../../src/platform/http/Ingress.ts"
 
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
+import { serverServices } from "../fixtures/ServerServices.ts"
 import { http } from "../setup/Http.ts"
 
 const api = "api." + domain
@@ -255,7 +256,7 @@ it.effect("serves a local storage download with nosniff", () =>
       disableListenLog: true,
       disableLogger: true
     }).pipe(
-      Layer.provide([database, environment]),
+      Layer.provide([database, environment, serverServices.pipe(Layer.provide(environment))]),
       Layer.provideMerge(storage),
       Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" }))
     )

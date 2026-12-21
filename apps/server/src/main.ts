@@ -18,12 +18,15 @@ import { Effect, Layer } from "effect"
 
 import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
+import { settings } from "./config/Settings.ts"
 import { localTools } from "./modules/ai/LocalTools.ts"
 import { searchEmbedder } from "./modules/ai/SearchEmbedder.ts"
 import { fixtureSources } from "./modules/fixtures/Sources.ts"
 import { AccessRevocations } from "./modules/identity/AccessRevocations.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { applicationStorage } from "./modules/processing/Uploads.ts"
+import { InstalledWindows } from "./modules/telemetry/Installed.ts"
+import { ProviderSuccesses } from "./modules/workspace/Infrastructure.ts"
 import { runtime } from "./Runtime.ts"
 
 serverConfig.pipe(
@@ -44,6 +47,7 @@ serverConfig.pipe(
   Layer.provide(ReadCache.layer),
   // Every outbound request of this process goes through the one policy client.
   Layer.provide([AccessRevocations.layer, OutboundHttp.layer, RelyingParty.layer, TelegramConfig.layer]),
+  Layer.provide([settings, InstalledWindows.layer, ProviderSuccesses.layer]),
   Layer.launch,
   Effect.provide([
     NodeServices.layer,

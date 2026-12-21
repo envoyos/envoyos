@@ -2,12 +2,13 @@ import { assert, layer } from "@effect/vitest"
 import { execute } from "@envoyos/applications/Deployment"
 import { change, decide, guestGrant, inventory, listActive, requireCredential } from "@envoyos/applications/Registry"
 import { signingBytes } from "@envoyos/applications/Release"
-import { history } from "@envoyos/applications/Schema"
+import { history, installations } from "@envoyos/applications/Schema"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
+import { owner as ownerTable } from "@envoyos/identity/passkeys/Schema"
 import { events, families, sessions as appSessions } from "@envoyos/identity/Schema"
 import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { InstallationId, ObjectId, OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
@@ -25,6 +26,7 @@ import { setup } from "../../src/modules/agents/Http.ts"
 import { homeApps } from "../../src/modules/system/Dashboard.ts"
 import { serviceUsage } from "../../src/modules/workspace/ServiceUsage.ts"
 import { changeQuota, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
+import { asMigrator } from "../fixtures/Migrator.ts"
 import { receiver } from "../fixtures/NotificationReceiver.ts"
 import { asRequest, inRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -162,6 +164,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
   it.effect("isolates releases and preserves the running version through a failed update", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
+
+      // The case reads the whole catalog and enrolls its own owner, so it starts without the apps and the owner other
+      // cases left.
+      yield* asMigrator(Effect.gen(function*() {
+        const db = yield* Database
+
+        yield* db.delete(installations)
+        yield* db.delete(ownerTable)
+      }))
       yield* Effect.gen(function*() {
         const db = yield* Database
         const actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const

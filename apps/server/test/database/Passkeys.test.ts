@@ -24,7 +24,7 @@ const challenge = Schema.decodeUnknownEffect(Schema.Struct({ result: Schema.Stru
 const issued = Schema.decodeUnknownEffect(Schema.Struct({ challenge: Schema.String }))
 const origin = "https://os.localhost"
 
-// The runtime never deletes the owner row, so the migrator clears it before each fresh enrollment.
+// The runtime never deletes the owner row, so the migrator clears it before each case that starts a fresh setup.
 const clearOwner = Effect.gen(function*() {
   const { backup } = yield* Postgres
 
@@ -37,6 +37,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
   it.effect("requires private proof for owner setup when no mode is set", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
 
+    yield* clearOwner
     yield* Effect.gen(function*() {
       const db = yield* Database
       yield* initializeSetup.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))))
@@ -44,13 +45,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       assert.strictEqual(setup.setupMode, "protected")
       assert.strictEqual(setup.expiresAt, 0)
     }).pipe(Effect.provide(runtime))
-
-    yield* clearOwner
   }))
 
   it.effect("accepts one owner under concurrent enrollment and invalidates bootstrap", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
 
+    yield* clearOwner
     yield* Effect.gen(function*() {
       const db = yield* Database
       yield* initializeSetup

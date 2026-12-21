@@ -23,6 +23,7 @@ import { randomUUID } from "node:crypto"
 
 import { consumers } from "../../src/modules/events/Dispatch.ts"
 import { eventually } from "../fixtures/Eventually.ts"
+import { asMigrator } from "../fixtures/Migrator.ts"
 import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -34,6 +35,9 @@ const registered = consumers([app], { publish: () => Effect.void })
 const dispatch = (subscribers: ReadonlyMap<string, Consumer>) =>
   Effect.forEach(subscribers, ([subscriber, consume]) => deliver(subscriber, consume), { discard: true })
 
+// Subscribers reserve the oldest due deliveries of every event, so each case starts with none left by another.
+const undelivered = asMigrator(Effect.flatMap(Database, (db) => db.delete(deliveries)))
+
 layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
   it.effect("rolls back a report with its deliveries and recovers a committed projection after lease loss", () =>
     Effect.gen(function*() {
@@ -41,6 +45,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         const db = yield* Database
+        yield* undelivered
         yield* db.insert(owner).values({ id: actor })
         const resource = randomUUID()
         const run = yield* submit({
@@ -97,6 +102,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         const db = yield* Database
+        yield* undelivered
         const id = yield* db.transaction((tx) => publish(tx, { app, name: "settings.updated", id: "timezone" }))
         assert.strictEqual((yield* inspect(id)).resourceId, "timezone")
         const reason = "Repair the live subscriber"
@@ -151,6 +157,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         const db = yield* Database
+        yield* undelivered
         const id = yield* db.transaction((tx) => publish(tx, { app, name: "storage.object.created", id: randomUUID() }))
 
         const claim = (yield* reserve("live")).find((item) => item.event.id === id)
@@ -178,6 +185,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
 
       yield* Effect.gen(function*() {
         const db = yield* Database
+        yield* undelivered
         yield* db.update(subscribers).set({ retries: 3 }).where(eq(subscribers.id, "live"))
 
         const failing = yield* db.transaction((tx) => publish(tx, { app, name: "settings.updated", id: "timezone" }))
@@ -205,6 +213,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
 
       yield* Effect.gen(function*() {
         const db = yield* Database
+        yield* undelivered
         const id = yield* db.transaction((tx) => publish(tx, { app, name: "storage.object.created", id: randomUUID() }))
         const slow: Consumer = () => Effect.as(Deferred.await(release), "completed")
         const fast: Consumer = () => Effect.succeed("completed")
@@ -234,6 +243,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
 
       yield* Effect.gen(function*() {
         const db = yield* Database
+        yield* undelivered
         const created = () =>
           db.transaction((tx) => publish(tx, { app, name: "storage.object.created", id: randomUUID() }))
         const state = (id: string) =>
@@ -306,6 +316,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         const db = yield* Database
+        yield* undelivered
         const id = yield* db.transaction((tx) => publish(tx, { app, name: "storage.object.created", id: randomUUID() }))
         const request = { action: "rebuild", preview: false, reason: "Refresh the projection" } as const
 

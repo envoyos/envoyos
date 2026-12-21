@@ -31,6 +31,7 @@ import { createServer } from "node:http"
 import { agentPass } from "../fixtures/AgentStages.ts"
 import { eventually } from "../fixtures/Eventually.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { asMigrator } from "../fixtures/Migrator.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -130,7 +131,9 @@ const policy: typeof definition.Type = {
   retention: 60000
 }
 
+// Each case configures the model, and a pass runs every queued agent run, so each case starts with no run of another.
 const profile = Effect.fnUntraced(function*(owner: Parameters<typeof configure>[0], timeoutMs?: number) {
+  yield* asMigrator(Effect.flatMap(Database, (db) => db.delete(runs)))
   yield* configure(owner, {
     ...timeoutMs !== undefined && { timeoutMs },
     name: "private",
@@ -362,7 +365,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
           name: "parent",
           parallelism: 2,
           automaticTask: "Summarize",
-          schedule: { kind: "once" as const, at: 1000 }
+          schedule: { kind: "once" as const, at: (yield* Clock.currentTimeMillis) + 1000 }
         }
 
         yield* Definitions.save(owner, { app: "alpha", definition: parent }).pipe(

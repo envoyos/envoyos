@@ -21,7 +21,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, Deferred, Effect, Exit, Fiber, Ref, Schema, Stream } from "effect"
-import { FetchHttpClient, type HttpClient } from "effect/http"
+import { FetchHttpClient, HttpClient } from "effect/http"
 import type { ChildProcessSpawner } from "effect/process"
 import type { SqlError } from "effect/sql/SqlError"
 import { TestClock } from "effect/testing"
@@ -196,7 +196,7 @@ export const installedStorage = Effect.gen(function*() {
   const link = yield* invoke("objects.read", { ...read, download: true }).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ url: Schema.String })))
   )
-  const fetched = yield* Effect.tryPromise(async () => Buffer.from(await (await fetch(link.url)).arrayBuffer()))
+  const fetched = Buffer.from(yield* Effect.flatMap(HttpClient.get(link.url), (response) => response.arrayBuffer))
   assert.deepStrictEqual(fetched, body)
   yield* invoke("objects.read", { ...read, download: true }, "draft").pipe(expectFailure({ _tag: "Missing" }))
   yield* db.transaction((tx) =>
@@ -208,7 +208,10 @@ export const installedStorage = Effect.gen(function*() {
     db.transaction((tx) => storageAvailability(installation, "entry", operation).pipe(asRequest({ ...request, tx })))
   assert.strictEqual((yield* availability("storage.objects.read"))._tag, "Available")
   const rows = yield* db.transaction((tx) => storageInventory("storage").pipe(asRequest({ ...request, tx })))
-  assert.containsSubset(rows[0], { principals: [{ principal: "Owner", used: 6, reserved: 0 }] })
+  // Other cases install apps of their own into the same database, so read this installation's row.
+  assert.containsSubset(rows.find((row) => row.app === installation.slug), {
+    principals: [{ principal: "Owner", used: 6, reserved: 0 }]
+  })
   assert.strictEqual((yield* availability("storage.objects.reserve"))._tag, "QuotaExceeded")
   const ctx = yield* Effect.context<
     | Database
@@ -289,7 +292,12 @@ export const installedStorage = Effect.gen(function*() {
   yield* invoke("objects.delete", read)
   assert.containsSubset(yield* invoke("objects.read", { capacity: true }), { used: 0, reserved: 0, retained: 3 })
   const inventory = yield* db.transaction((tx) => storageInventory("storage").pipe(asRequest({ ...request, tx })))
-  assert.containsSubset(inventory[0], { id: installation.id, retained: 3, bytes: 0, objects: 0 })
+  assert.containsSubset(inventory.find((row) => row.id === installation.id), {
+    id: installation.id,
+    retained: 3,
+    bytes: 0,
+    objects: 0
+  })
   yield* upload.pipe(Effect.provideService(InstalledSession, session))
   const original = yield* invoke("objects.reserve", { ...input, key: randomUUID() })
   const { id } = yield* Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))(original)

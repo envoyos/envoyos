@@ -28,7 +28,7 @@ import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
 import { embeddings, models } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import { HttpClient, HttpClientRequest, HttpClientResponse, HttpRouter, HttpServer } from "effect/http"
@@ -861,7 +861,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(yield* pruneKnowledgeModels(Number.MAX_SAFE_INTEGER, 10), 1)
 
         const db = yield* Database
-        const kept = yield* db.select({ key: models.key }).from(models).where(eq(models.purpose, "knowledge"))
+        // Other cases leave knowledge models of their own, so read back only this case's three.
+        const kept = yield* db.select({ key: models.key }).from(models).where(
+          inArray(models.key, [index.model, second, latest.model])
+        )
         assert.sameMembers(kept.map((row) => row.key), [index.model, latest.model])
         assert.isEmpty(yield* db.select().from(embeddings).where(eq(embeddings.model, second)))
         assert.strictEqual((yield* Indexing.active(actor, "alpha")).model, index.model)

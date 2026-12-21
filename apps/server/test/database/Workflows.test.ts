@@ -24,6 +24,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { asMigrator } from "../fixtures/Migrator.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
 import { wakes } from "../fixtures/Wakes.ts"
@@ -34,15 +35,35 @@ import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseHourly, exerciseWorker } from "./InstalledJobs.ts"
 
-const account = OwnerId.make(randomUUID())
 const apps = ["alpha"]
+
+// The owner is a singleton, so every case shares one. The queue hands out every queued run of an app, and cases bind
+// the owner's integration setting, so each case starts with no runs and no setting of its own.
+const account = OwnerId.make(randomUUID())
 const enrollment = Effect.gen(function*() {
   const db = yield* Database
+
   yield* db.insert(owner).values({ id: account }).onConflictDoNothing()
-  return db
+  yield* db.delete(runs)
+
+  // The runtime role never deletes a setting revision, so the migrator clears them.
+  yield* asMigrator(Effect.gen(function*() {
+    const admin = yield* Database
+
+    yield* admin.delete(overrides).where(eq(overrides.owner, account))
+    yield* admin.delete(revisions).where(eq(revisions.owner, account))
+  }))
+
+  return { db, account }
 })
-const echo = () => ({ app: "alpha", owner: account, job: "demo.echo", key: randomUUID(), input: { message: "Hello" } })
-const report = () => ({
+const echo = (account: OwnerId) => ({
+  app: "alpha",
+  owner: account,
+  job: "demo.echo",
+  key: randomUUID(),
+  input: { message: "Hello" }
+})
+const report = (account: OwnerId) => ({
   app: "alpha",
   owner: account,
   job: "report.generate",
@@ -53,7 +74,7 @@ const report = () => ({
 layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
   it.effect("redelivers committed installed work once and checks live MCP approvals", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
-    yield* enrollment.pipe(Effect.andThen(exerciseWorker(account)), Effect.provide(runtime))
+    yield* enrollment.pipe(Effect.flatMap(({ account }) => exerciseWorker(account)), Effect.provide(runtime))
   }))
 
   it.effect("an hourly job claims on its window", () =>
@@ -66,7 +87,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
-        const db = yield* enrollment
+        const { db, account } = yield* enrollment
         const app = "sample"
         const operator = {
           actor: { kind: "owner" as const, id: account, fresh: true },
@@ -104,8 +125,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
   it.effect("recovers an unacknowledged dispatch and fences expired generations", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
-      yield* enrollment
-      const command = echo()
+      const { account } = yield* enrollment
+      const command = echo(account)
       const [one, two] = yield* Effect.all([submit(command), submit(command)], { concurrency: 2 })
       assert.strictEqual(one.id, two.id)
       yield* submit({ ...command, input: { message: "Other" } }).pipe(
@@ -136,7 +157,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
-        const db = yield* enrollment
+        const { db, account } = yield* enrollment
         const now = yield* Clock.currentTimeMillis
         const running = {
           digest: "d",
@@ -177,7 +198,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
   it.effect("ignores an unfinished attempt of an earlier generation", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
-      const db = yield* enrollment
+      const { db, account } = yield* enrollment
       const now = yield* Clock.currentTimeMillis
       const [run] = yield* db.insert(runs).values({
         app: "alpha",
@@ -209,8 +230,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
   it.effect("expires approval, compensates the draft and links a single manual retry", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
-      yield* enrollment
-      const run = yield* submit(report())
+      const { account } = yield* enrollment
+      const run = yield* submit(report(account))
       yield* reserve(apps)
       yield* begin(run.id, 1, "primary", apps)
       yield* finish(run.id, 1, { kind: "approval", checkpoint: { draft: true } }, apps)
@@ -233,8 +254,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
   it.effect("publishes an approved draft after the decision window closes", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
-      const db = yield* enrollment
-      const run = yield* submit(report())
+      const { db, account } = yield* enrollment
+      const run = yield* submit(report(account))
 
       yield* reserve(apps)
       yield* begin(run.id, 1, "primary", apps)
@@ -259,7 +280,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
   it.effect("stops a retry after guest revocation or a changed integration binding", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
-      const db = yield* enrollment
+      const { db, account } = yield* enrollment
       const guest = PrincipalId.make(randomUUID())
       const grant = randomUUID()
       const bindingId = BindingId.make(randomUUID())
@@ -298,8 +319,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         revision: 1,
         value: bindingId
       })
-      const demo = yield* submit({ ...echo(), guest: true, owner: guest })
-      const draft = report()
+      const demo = yield* submit({ ...echo(account), guest: true, owner: guest })
+      const draft = report(account)
       const bound = yield* submit({ ...draft, input: { ...draft.input, bindingId } })
       yield* reserve(apps)
       for (const row of [demo, bound]) {
@@ -319,7 +340,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
   it.effect("requeues a dispatch whose authorization check hit a database error", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
-      const db = yield* enrollment
+      const { db, account } = yield* enrollment
       const bindingId = BindingId.make(randomUUID())
       const key = "integration.credential"
 
@@ -331,7 +352,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         version: "1",
         ciphertext: "opaque"
       })
-      yield* db.insert(revisions).values({ owner: account, key, revision: 1 }).onConflictDoNothing()
+      yield* db.insert(revisions).values({ owner: account, key, revision: 1 })
       yield* db.insert(overrides).values({
         owner: account,
         key,
@@ -340,13 +361,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         version: 1,
         revision: 1,
         value: bindingId
-      }).onConflictDoUpdate({
-        target: [overrides.owner, overrides.key, overrides.scope, overrides.target],
-        set: {
-          value: bindingId
-        }
       })
-      const draft = report()
+      const draft = report(account)
       const run = yield* submit({ ...draft, input: { ...draft.input, bindingId } })
 
       // The run now resolves through a slot binding, whose provider lookup reads integrations.targets.
@@ -386,7 +402,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
   it.effect("clears a deleted binding from its runs and refuses to dispatch them", () => Effect.gen(function*() {
     const { backup, runtime } = yield* Postgres
     yield* Effect.gen(function*() {
-      const db = yield* enrollment
+      const { db, account } = yield* enrollment
       const credential = randomUUID()
 
       yield* db.insert(vault).values({
@@ -416,7 +432,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         kind: "repository",
         target: "envoyos/envoyos"
       }).returning()
-      const run = yield* submit(report())
+      const run = yield* submit(report(account))
       yield* db.update(runs).set({ binding: slot.id, bindingRevision: slot.revision }).where(eq(runs.id, run.id))
 
       // The runtime never deletes a binding, so the migrator stands in for whatever removes one.
@@ -434,8 +450,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
-        yield* enrollment
-        const row = yield* submit(echo())
+        const { account } = yield* enrollment
+        const row = yield* submit(echo(account))
         yield* reserve(apps)
         yield* begin(row.id, 1, "primary", apps)
         yield* finish(row.id, 1, { kind: "uncertain" }, apps)
@@ -453,7 +469,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
   it.effect("dispatches an eligible job past 128 pending runs in a saturated group", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
-      const db = yield* enrollment
+      const { db, account } = yield* enrollment
       const now = yield* Clock.currentTimeMillis
 
       yield* db.insert(runs).values(Array.from({ length: 128 }, () => ({
@@ -470,7 +486,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         deadline: now + 60000,
         priority: 4
       })))
-      const target = yield* submit({ ...report(), app: "beta" })
+      const target = yield* submit({ ...report(account), app: "beta" })
       const offered = yield* reserve(["blocked", "beta"])
       assert.include(offered.map((item) => item.id), target.id)
       assert.isAtMost(offered.filter((item) => item.app === "blocked").length, 2)
@@ -488,7 +504,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       { disableListenLog: true, disableLogger: true }
     ).pipe(Layer.provideMerge(NodeHttpServer.layerTest))
     yield* Effect.gen(function*() {
-      const db = yield* enrollment
+      const { db, account } = yield* enrollment
       const client = yield* HttpClient.HttpClient
       const now = yield* Clock.currentTimeMillis
       const id = RunId.make(randomUUID())

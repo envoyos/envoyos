@@ -12,12 +12,13 @@ import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
 import { and, count, eq } from "drizzle-orm"
-import { Clock, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
+import { Clock, Context, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 
 import { isDeepStrictEqual } from "node:util"
 
 import { request as approval } from "./Approvals.ts"
 import { conflict, invalid, JobError } from "./Jobs.ts"
+import * as RecentlyUsed from "./RecentlyUsed.ts"
 import { history, nonTerminal, runs, terminal } from "./Schema.ts"
 import { current, locked, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
@@ -41,34 +42,37 @@ export const AutomationProof = Schema.Struct({ automation: Schema.String, step: 
 /** @internal */
 export const ToolProof = Schema.Struct({ client: Schema.String, tool: Schema.String, write: Schema.Boolean })
 
-// Compiled payload guards, least recently used first. Compiling a JSON Schema costs far more than hashing it.
-const guards = new Map<string, (value: unknown) => boolean>()
+/**
+ * Compiled payload guards by contract digest, for the 256 most recently used contracts. Compiling a JSON Schema costs
+ * far more than hashing it.
+ * @internal
+ */
+export const PayloadGuards = Context.Reference<RecentlyUsed.RecentlyUsed<string, (value: unknown) => boolean>>(
+  "@envoyos/workflows/Installed/PayloadGuards",
+  { defaultValue: () => RecentlyUsed.make(256) }
+)
 
-const guardFor = (contract: Schema.JsonObject) => {
+const guardFor = Effect.fnUntraced(function*(contract: Schema.JsonObject) {
+  const guards = yield* PayloadGuards
   const key = sha256Hex(JSON.stringify(contract))
   const cached = guards.get(key)
-  if (cached) {
-    guards.delete(key)
-    guards.set(key, cached)
-    return cached
-  }
+  if (cached) return cached
 
   const guard = Schema.is(SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(contract)))
   guards.set(key, guard)
-  if (guards.size > 256) guards.delete(guards.keys().next().value!)
-
   return guard
-}
+})
 
 /**
  * Fails with `Invalid` for a payload that breaks its contract or exceeds 256 KiB. The manifest was validated at
  * install, so a contract that does not compile is a defect.
  * @internal
  */
-export const validatePayload = (contract: Schema.JsonObject, value: unknown) =>
-  Effect.suspend(() =>
-    Buffer.byteLength(JSON.stringify(value) ?? "") <= 262144 && guardFor(contract)(value) ? Effect.void : invalid
-  )
+export const validatePayload = Effect.fnUntraced(function*(contract: Schema.JsonObject, value: unknown) {
+  if (Buffer.byteLength(JSON.stringify(value) ?? "") > 262144 || !(yield* guardFor(contract))(value)) {
+    return yield* invalid
+  }
+})
 
 /** @internal */
 export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, job: string) {

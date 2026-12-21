@@ -18,7 +18,7 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { InstallationId, type OwnerId, type RunId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease } from "@envoyos/sdk/Jobs"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, min, ne, or, sql } from "drizzle-orm"
-import { Clock, Effect, Metric, Random, Schema } from "effect"
+import { Clock, Context, Effect, Metric, Random, Schema } from "effect"
 
 import { released } from "./Approvals.ts"
 import { dispatchOrder } from "./DispatchPolicy.ts"
@@ -26,6 +26,7 @@ import { AutomationProof, ScheduleProof, submitIn, TelegramProof, ToolProof, val
 import { conflict, JobError } from "./Jobs.ts"
 import { pauseStep, unfinished } from "./Journal.ts"
 import { leaseMs } from "./machines/Access.ts"
+import * as RecentlyUsed from "./RecentlyUsed.ts"
 import { schedules } from "./scheduling/Schema.ts"
 import { attempts, nonTerminal, type Run, runs, steps } from "./Schema.ts"
 import { locked, quarantine, transition } from "./Transitions.ts"
@@ -85,9 +86,18 @@ const finish = Effect.fnUntraced(
  */
 export class Restoring extends Schema.TaggedError<Restoring>()("Restoring", {}) {}
 
-// One release per installation, so idle claims skip reading and parsing the release document. A release change
-// bumps the revision, and the digest names the release descriptor, so both fence a stale entry.
-const releases = new Map<string, { readonly revision: number; readonly digest: string; readonly release: Release }>()
+type CachedRelease = { readonly revision: number; readonly digest: string; readonly release: Release }
+
+/**
+ * The release of each recently polling installation, so idle claims skip reading and parsing the release document. A
+ * release change bumps the revision, and the digest names the release descriptor, so both fence a stale entry. It
+ * holds 1024 installations and is shared by every worker poll in the process.
+ * @internal
+ */
+export const Releases = Context.Reference<RecentlyUsed.RecentlyUsed<string, CachedRelease>>(
+  "@envoyos/workflows/Leases/Releases",
+  { defaultValue: () => RecentlyUsed.make(1024) }
+)
 
 /** @internal A valid worker starting under the candidate credentials must wait for activation. */
 export const workerCredential = Effect.fnUntraced(function*(call: Call, id: string, token: string) {
@@ -104,6 +114,7 @@ export const workerCredential = Effect.fnUntraced(function*(call: Call, id: stri
     }))
   )
 
+  const releases = yield* Releases
   const cached = releases.get(header.id)
   if (cached?.revision === header.revision && cached.digest === header.digest) {
     return { ...header, release: cached.release }

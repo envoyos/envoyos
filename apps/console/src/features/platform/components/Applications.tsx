@@ -141,7 +141,7 @@ function ApplicationRelease(props: Props) {
  * @since 0.0.1
  */
 export function ApplicationScreen(props: Props) {
-  const { app, href, operator } = props
+  const { app, href } = props
   const { slug, id, installation } = serviceApp(app)
   const requested = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("tab") })
   const tab = tabs.find((label) => label.toLowerCase() === requested) ?? "Overview"
@@ -213,7 +213,7 @@ export function ApplicationScreen(props: Props) {
         (
           <>
             <InstallationPanel key={id} app={installation} />
-            {!operator.preview && <ApplicationHost key={"host-" + id} installationId={id} />}
+            <ApplicationHost key={"host-" + id} installationId={id} />
           </>
         ) :
         workloads)}

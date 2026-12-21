@@ -13,6 +13,7 @@ import { bind } from "../lib/atomRegistry.ts"
 import { pageSizes } from "../lib/records.ts"
 import { previewActions, previewHostSettings } from "./actions.ts"
 import { createWorld } from "./world/console.ts"
+import { previewHost } from "./world/host.ts"
 import { dashboards } from "./world/installed.ts"
 import { searchPreview } from "./world/search.ts"
 
@@ -280,6 +281,7 @@ export function preview(scenario: string) {
     },
     toolPreview: tools,
     searchPreview: searchPreview(scenario, () => fixtures.models),
+    hostPreview: previewHost,
     write: (action) => (input, get) =>
       (tools.change(action, input.row, input.value, get) ?? actions(action)(input)).pipe(
         delay,

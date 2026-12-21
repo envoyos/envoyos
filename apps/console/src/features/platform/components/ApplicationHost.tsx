@@ -20,7 +20,7 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/records.ts"
 import { hostQuery } from "../atoms/installations.ts"
-import { restoring } from "../model/installation.ts"
+import { restoring, runtimeState } from "../model/installation.ts"
 import { Settings, settings } from "./ApplicationSettings.tsx"
 import { AppPoints } from "./AppPoints.tsx"
 import { AppUpdates } from "./AppUpdates.tsx"
@@ -68,9 +68,7 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
     <div className="grid gap-2 border-t pt-3">
       <div className="flex flex-wrap items-baseline gap-2">
         <strong>{humanize(slug)} {app.version}</strong>
-        <StatusValue
-          name={status === "active" ? (app.paused ? "Paused" : app.running ? "Running" : "Stopped") : status}
-        />
+        <StatusValue name={status === "active" ? runtimeState(app) : status} />
         <span className="text-fg-muted">
           {app.static ? "Public static files" : (app.databaseBytes / 1048576).toFixed(1) + " MiB database"}
           {app.cpu && <span className="ml-3">{app.cpu} CPU, {app.memory} RAM</span>}
@@ -79,6 +77,7 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
           <a className="underline" href={app.origin} target="_blank" rel="noreferrer">Open app</a>
         )}
       </div>
+      {status === "active" && app.sleeping && <p className="text-fg-muted">Starts when a job is due.</p>}
       <div className="flex flex-wrap gap-2">
         {actions.filter((item) => !app.static || item !== "export").map((item) => (
           <Button key={item} size="sm" variant="secondary" disabled={disabled} onClick={() => choose(item)}>
@@ -299,7 +298,8 @@ function Host(
     })
   }
   const plan = host.review
-  const disabled = busy || offline || stale
+  // Preview shows the host report only. Host operations need the live agent.
+  const disabled = busy || offline || stale || operator.preview
   if (installationId) {
     const app = host.managed.find((item) => item.id === installationId)
     if (!app) return null
@@ -450,11 +450,31 @@ function Host(
   )
 }
 
+const unchanged = () => {}
+
 /** @internal */
 export function ApplicationHost({ updatesOnly = false, installationId }: {
   updatesOnly?: boolean
   installationId?: string
 } = {}) {
+  const { operator } = useScreen()
+
+  if (operator.hostPreview) {
+    return (
+      <Host
+        installationId={installationId}
+        updatesOnly={updatesOnly}
+        host={operator.hostPreview()}
+        refresh={unchanged}
+        stale={false}
+      />
+    )
+  }
+
+  return <LiveHost updatesOnly={updatesOnly} installationId={installationId} />
+}
+
+function LiveHost({ updatesOnly, installationId }: { updatesOnly: boolean; installationId?: string | undefined }) {
   const result = useAtomValue(hostQuery)
   const refresh = useAtomRefresh(hostQuery)
   const host = Option.getOrUndefined(AsyncResult.value(result))

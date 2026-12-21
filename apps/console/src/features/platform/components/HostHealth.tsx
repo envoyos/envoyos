@@ -12,7 +12,7 @@ import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { humanize } from "../../../lib/records.ts"
-import { restoring } from "../model/installation.ts"
+import { restoring, runtimeState } from "../model/installation.ts"
 import { Readings } from "./Readings.tsx"
 
 type Actions = { send: (request: typeof Request.Type) => void; disabled: boolean }
@@ -172,8 +172,9 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
           <article key={id} className="grid gap-1 border-t border-hairline pt-3">
             <header className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="font-medium">{humanize(app.slug)}</h4>
-              <StatusValue name={app.paused ? "Paused" : app.running ? "Running" : "Stopped"} />
+              <StatusValue name={runtimeState(app)} />
             </header>
+            {app.sleeping && <p className="text-fg-muted">Starts when a job is due.</p>}
             <Readings
               items={[
                 ["CPU", app.cpu || undefined],

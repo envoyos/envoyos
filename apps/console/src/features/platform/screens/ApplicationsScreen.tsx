@@ -20,7 +20,7 @@ export function ApplicationsScreen() {
   return (
     <>
       <Collection {...screen} />
-      {!screen.operator.preview && <ApplicationHost />}
+      <ApplicationHost />
     </>
   )
 }

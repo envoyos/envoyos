@@ -8,7 +8,7 @@ import { PublishCommand, SNSClient } from "@aws-sdk/client-sns"
 import { outside } from "@envoyos/database/Isolation"
 import type { destination } from "@envoyos/protocol/Notifications"
 import { sendMessage } from "@envoyos/telegram/Delivery"
-import { type Cause, Config, Effect, Redacted } from "effect"
+import { type Cause, Config, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { generateRequestDetails } from "web-push"
 
@@ -24,6 +24,12 @@ import type { transportOutcomes } from "./Schema.ts"
 export type Result = { outcome: typeof transportOutcomes[number]; status: number | null }
 
 type Message = { text: string; link?: string; buttons?: ReadonlyArray<{ label: string; token: string }> }
+
+// A provider SDK refused or failed the send. The cause stays in the log, never in an outcome.
+class SendError extends Schema.TaggedError<SendError>()("SendError", {
+  reason: Schema.Literals(["Email", "Sms", "Push"]),
+  cause: Schema.Defect()
+}) {}
 
 const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, message: Message, key: string) {
   const text = message.link ? message.text + "\n" + message.link : message.text
@@ -47,18 +53,20 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
         // Only SMTP and SES use nodemailer, so other installs never load it.
         return Effect.promise(() => import("nodemailer")).pipe(
           Effect.flatMap(({ createTransport }) =>
-            Effect.tryPromise(() =>
-              createTransport({
-                host,
-                port,
-                secure: port === 465,
-                requireTLS: true,
-                connectionTimeout: 4000,
-                greetingTimeout: 4000,
-                socketTimeout: 5000,
-                auth: { user, pass: Redacted.value(pass) }
-              }).sendMail({ from, to: target.address, subject: "EnvoyOS", text })
-            )
+            Effect.tryPromise({
+              try: () =>
+                createTransport({
+                  host,
+                  port,
+                  secure: port === 465,
+                  requireTLS: true,
+                  connectionTimeout: 4000,
+                  greetingTimeout: 4000,
+                  socketTimeout: 5000,
+                  auth: { user, pass: Redacted.value(pass) }
+                }).sendMail({ from, to: target.address, subject: "EnvoyOS", text }),
+              catch: (cause) => new SendError({ reason: "Email", cause })
+            })
           ),
           Effect.asVoid
         )
@@ -85,9 +93,11 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
         return Effect.acquireUseRelease(
           Effect.sync(() => new SNSClient({ region, maxAttempts: 1 })),
           (client) =>
-            Effect.tryPromise((signal) =>
-              client.send(new PublishCommand({ PhoneNumber: target.phone, Message: text }), { abortSignal: signal })
-            ),
+            Effect.tryPromise({
+              try: (signal) =>
+                client.send(new PublishCommand({ PhoneNumber: target.phone, Message: text }), { abortSignal: signal }),
+              catch: (cause) => new SendError({ reason: "Sms", cause })
+            }),
           (client) => Effect.sync(() => client.destroy())
         ).pipe(Effect.asVoid)
       }
@@ -108,11 +118,15 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
       const publicKey = yield* Config.NonEmptyString("VAPID_PUBLIC_KEY")
       const privateKey = yield* Config.Redacted("VAPID_PRIVATE_KEY")
 
-      const details = yield* Effect.try(() => generateRequestDetails(target, JSON.stringify(message), {
-        TTL: 300,
-        contentEncoding: "aes128gcm",
-        vapidDetails: { subject, publicKey, privateKey: Redacted.value(privateKey) }
-      }))
+      const details = yield* Effect.try({
+        try: () =>
+          generateRequestDetails(target, JSON.stringify(message), {
+            TTL: 300,
+            contentEncoding: "aes128gcm",
+            vapidDetails: { subject, publicKey, privateKey: Redacted.value(privateKey) }
+          }),
+        catch: (cause) => new SendError({ reason: "Push", cause })
+      })
 
       const headers = Object.fromEntries(Object.entries(details.headers).map(([key, value]) => [key, String(value)]))
 
@@ -150,7 +164,6 @@ export const deliver = Effect.fn("Notifications.deliver")(
       return { outcome: sent ? "accepted" : "unknown", status: null } satisfies Result
     }
     const response = yield* HttpClient.execute(request.value).pipe(
-      Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
       Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
       Effect.timeout("5 seconds"),

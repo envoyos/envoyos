@@ -4,8 +4,10 @@ import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import { inArray } from "drizzle-orm"
 import { Effect, Layer, Schema } from "effect"
 import { Chat, ChatHandler, ChatInteraction } from "effect/chat"
+import type { HttpClient } from "effect/http"
 
 import { TelegramChatLive, telegramPolling, telegramWebhook } from "@envoyos/telegram/Telegram"
+import type { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import * as Inbox from "./Inbox.ts"
 import { commands, replyToken, route } from "./TelegramCommands.ts"
 import * as Links from "./TelegramLinks.ts"
@@ -85,6 +87,7 @@ export const digest = Effect.fn("Telegram.digest")(function*(owner: OwnerId, app
 const systemHandlers = Effect.gen(function*() {
   const chat = yield* Chat.Chat
   const db = yield* Database
+  const verification = yield* Effect.context<TelegramConfig | HttpClient.HttpClient>()
   const linked = <E>(
     event: ChatInteraction.CommandInvoked,
     work: (owner: OwnerId) => Effect.Effect<string, E, Database>
@@ -130,7 +133,7 @@ const systemHandlers = Effect.gen(function*() {
         const target = { chatId: event.thread.id, telegramUserId: event.userId }
         if (target.chatId.split("/")[0] !== target.telegramUserId) return respond(PRIVATE_ONLY)
         // A callback can move during the fifteen minutes an invitation remains valid.
-        if ((yield* Links.check(target)) !== "ready") {
+        if ((yield* Links.check(target).pipe(Effect.provide(verification))) !== "ready") {
           return respond("Could not verify this chat. Check Telegram in Console and try again.")
         }
         const name = yield* chat.getUser(event.thread.platform, event.userId, { in: event.thread }).pipe(

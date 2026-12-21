@@ -41,7 +41,6 @@ export const check = Effect.fn("Telegram.check")(
 
     return yield* verifyBot(origin, target)
   },
-  Effect.provide(TelegramConfig.layer),
   Effect.orElseSucceed(() => "unavailable" as const)
 )
 

@@ -24,9 +24,10 @@ import { fromPrompt, request } from "@envoyos/protocol/AI"
 import { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import type { Chunk, Failure } from "@envoyos/sdk/Intelligence"
 import { and, eq } from "drizzle-orm"
-import { Config, Effect, Schema, Stream } from "effect"
+import { Effect, Schema, Stream } from "effect"
 import { type HttpClient, HttpServerResponse } from "effect/http"
 
+import { IntelligenceSettings } from "../../config/IntelligenceSettings.ts"
 import { publishInstalled } from "../events/Publish.ts"
 import { connections } from "../integrations/Installed.ts"
 import { notify } from "../notifications/Installed.ts"
@@ -42,7 +43,7 @@ export const aiAvailability = Effect.fnUntraced(
     if (actor?.kind !== "owner" || !client.grants.includes("intelligence.use") || !roles?.length) {
       return { _tag: "Denied" } as const
     }
-    if (yield* Config.Boolean("AI_PAUSED").pipe(Config.withDefault(false))) return { _tag: "Disabled" } as const
+    if ((yield* IntelligenceSettings).paused) return { _tag: "Disabled" } as const
 
     const items = yield* Models.currentProfiles(tx, actor.id)
     const environment = yield* deployment
@@ -200,7 +201,7 @@ export const serve = Effect.fn("Installed.service")(function*(
     const input = yield* Schema.decodeUnknownEffect(modelInput, { onExcessProperty: "error" })(payload)
     const assigned = Models.assigned(yield* Models.list(principal), app, resource)
     if (input.action === "availability" || input.action === "usage") {
-      const ready = !(yield* Config.Boolean("AI_PAUSED").pipe(Config.withDefault(false))) && assigned &&
+      const ready = !(yield* IntelligenceSettings).paused && assigned &&
         (!assigned.connection ||
           (yield* Connections.list(principal)).some((item) => item.id === assigned.connection && item.enabled))
 

@@ -1,5 +1,6 @@
 import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
+import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { eq } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -36,6 +37,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Capability discovery", (it) =>
         assert.deepStrictEqual(yield* discover("storage.objects.rename"), { _tag: "Denied" })
         assert.deepStrictEqual(yield* discover("entries.read"), { _tag: "Available" })
         assert.deepStrictEqual(yield* discover("events.publish"), { _tag: "Available" })
-      }).pipe(Effect.provide(runtime))
+      }).pipe(Effect.provide([runtime, TelegramConfig.layer]))
     }))
 })

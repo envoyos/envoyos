@@ -18,6 +18,7 @@ import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { Decision } from "@envoyos/sdk/Installation"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Effect, Layer, Result, Schema } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http"
@@ -27,6 +28,7 @@ import { createHmac, randomUUID } from "node:crypto"
 import { installedProviders } from "../../src/modules/workspace/InstalledSearch.ts"
 import { agentPass } from "../fixtures/AgentStages.ts"
 import { receiver } from "../fixtures/Model.ts"
+import { serverServices } from "../fixtures/ServerServices.ts"
 import { verifyInbox } from "./InstalledInbox.ts"
 
 import { AccessRevocations } from "../../src/modules/identity/AccessRevocations.ts"
@@ -51,6 +53,8 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
       AccessRevocations.layer,
       FetchHttpClient.layer,
       NodeServices.layer,
+      serverServices,
+      TelegramConfig.layer,
       services
     ])
   )

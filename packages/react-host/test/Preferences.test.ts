@@ -7,7 +7,7 @@ import { AsyncResult, Atom, AtomRegistry, Reactivity } from "effect/reactivity"
 import { homeChanges } from "../src/HomeChanges.ts"
 import { preferenceRequest, retainOnOutage } from "../src/Preferences.tsx"
 
-it.effect("a schedule write refreshes its lists and detail, while reconnect refreshes every live resource", () =>
+it.effect("a write refreshes only its own resource, while reconnect refreshes every resource", () =>
   Effect.gen(function*() {
     const reactivity = yield* Reactivity.make
     const invalidated = new Set<string>()
@@ -24,6 +24,11 @@ it.effect("a schedule write refreshes its lists and detail, while reconnect refr
     yield* reactivity.invalidate(queryKeys.schedules.changed("daily"))
 
     assert.deepEqual([...invalidated].sort(), ["current", "schedules"])
+    invalidated.clear()
+
+    yield* reactivity.invalidate(queryKeys.runs.changed("r1"))
+
+    assert.deepEqual([...invalidated], ["runs"])
     invalidated.clear()
 
     yield* reactivity.invalidate(queryKeys.reconnect)

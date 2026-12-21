@@ -1,5 +1,10 @@
+/**
+ * Inbox rows and the open message, with its delivery history and read receipt.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
-import { useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { ArrowUpRight, CaretRightIcon } from "@envoyos/ui/icons"
@@ -11,15 +16,27 @@ import { createContext, type ReactNode, use, useState } from "react"
 import { notificationTarget } from "../../../components/RecordLinks.tsx"
 import { statusKind } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, type Entry, humanize, keyOf, state, title } from "../../../lib/records.ts"
+import { display, humanize } from "../../../lib/records.ts"
+import { deliveryHistoryAtom } from "../atoms/inbox.ts"
+import type { Delivery as DeliveryRecord, Notice } from "../model/notice.ts"
 import { ReadReceipt } from "./ReadReceipt.tsx"
 
-const OpenMessage = createContext<((item: Entry) => void) | null>(null)
+const targetLabels: Partial<Record<string, string>> = { runs: "View run", approvals: "Review request" }
 
-/** A read receipt can remove the selected row from the unread list. Keep the message open.
- * @internal
+const OpenMessage = createContext<((id: string) => void) | null>(null)
+
+/**
+ * Open a message from its row. A read receipt can remove the row from the unread list, so the open message is kept
+ * here, not looked up again.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
  */
-export function InboxMessages({ children, initial }: { children: ReactNode; initial: Entry | undefined }) {
+export function InboxMessages({ children, notices, initial }: {
+  children: ReactNode
+  notices: ReadonlyArray<Notice>
+  initial: Notice | undefined
+}) {
   const [message, open] = useState(initial)
   const router = useRouter()
 
@@ -33,7 +50,7 @@ export function InboxMessages({ children, initial }: { children: ReactNode; init
   }
 
   return (
-    <OpenMessage value={open}>
+    <OpenMessage value={(id) => open(notices.find((notice) => notice.id === id))}>
       {children}
       <Dialog
         open={!!message}
@@ -41,16 +58,24 @@ export function InboxMessages({ children, initial }: { children: ReactNode; init
           if (!value) close()
         }}
       >
-        {message && <Message key={keyOf(message)} item={message} />}
+        {message && <Message key={message.id} item={message} />}
       </Dialog>
     </OpenMessage>
   )
 }
 
-/** @stability unstable */
-export function Notification({ item }: { item: Entry }) {
+/**
+ * A message's row in the inbox list. Unread messages are bold.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function Notification(
+  { item }: { item: { readonly id?: unknown; readonly title?: unknown; readonly status?: unknown } }
+) {
   const open = use(OpenMessage)
-  const unread = state(item).toLowerCase() === "unread"
+  const unread = item.status === "Unread"
+  const name = String(item.title ?? "")
   return (
     <button
       type="button"
@@ -58,16 +83,16 @@ export function Notification({ item }: { item: Entry }) {
       aria-haspopup="dialog"
       className={"block w-full max-w-96 min-w-0 truncate text-[13px] text-left focus-ring hover:text-ink after:absolute after:inset-0 " +
         (unread ? "font-semibold text-ink" : "font-medium text-fg-muted")}
-      title={title(item)}
-      onClick={() => open?.(item)}
+      title={name}
+      onClick={() => open?.(String(item.id))}
     >
-      {title(item)}
+      {name}
     </button>
   )
 }
 
-function Message({ item }: { item: Entry }) {
-  const { operator, view, href } = useScreen()
+function Message({ item }: { item: Notice }) {
+  const { href } = useScreen()
   const [history, showHistory] = useState(false)
   const target = notificationTarget(item.resource)
 
@@ -75,15 +100,15 @@ function Message({ item }: { item: Entry }) {
     <DialogContent>
       <DialogHeader className="gap-3 pb-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
-          <AppLabel app={String(item.app ?? "system")} />
-          {typeof item.updated === "number" && (
+          <AppLabel app={item.app ?? "system"} />
+          {item.updated !== undefined && (
             <time dateTime={new Date(item.updated).toISOString()}>{display("updated", item.updated)}</time>
           )}
         </div>
-        <DialogTitle className="wrap-anywhere">{title(item)}</DialogTitle>
+        <DialogTitle className="wrap-anywhere">{item.title}</DialogTitle>
       </DialogHeader>
       <DialogBody>
-        {typeof item.summary === "string" && item.summary !== title(item) &&
+        {item.summary !== undefined && item.summary !== item.title &&
           <DialogDescription className="mb-3 whitespace-pre-line wrap-anywhere">{item.summary}</DialogDescription>}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <button
@@ -100,23 +125,21 @@ function Message({ item }: { item: Entry }) {
               href={href(target.page, target.id)}
               className="focus-ring inline-flex items-center pointer-coarse:min-h-11 gap-1 font-medium hover:underline"
             >
-              {target.page === "runs" ? "View run" : target.page === "approvals" ? "Review request" : "View request"}
+              {targetLabels[target.page] ?? "View request"}
               <ArrowUpRight size={11} />
             </a>
           )}
         </div>
-        {history && <DeliveryHistory id={keyOf(item)} />}
-        {state(item).toLowerCase() === "unread" && (
-          <ReadReceipt operator={operator} view={{ ...view, id: keyOf(item) }} />
-        )}
+        {history && <DeliveryHistory id={item.id} />}
+        {item.status === "Unread" && <ReadReceipt id={item.id} />}
       </DialogBody>
     </DialogContent>
   )
 }
 
 function DeliveryHistory({ id }: { id: string }) {
-  const { operator, view } = useScreen()
-  const { result, refresh } = useQuery(operator.detail({ ...view, id }))
+  const result = useAtomValue(deliveryHistoryAtom(id))
+  const refresh = useAtomRefresh(deliveryHistoryAtom(id))
   if (result._tag === "Failure") {
     return (
       <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
@@ -126,10 +149,10 @@ function DeliveryHistory({ id }: { id: string }) {
     )
   }
   const loading = result._tag === "Initial"
-  const entries: ReadonlyArray<Entry> = loading
+  const entries: ReadonlyArray<DeliveryRecord> = loading
     ? [
       { label: "Telegram", state: "sent", at: Date.now() },
-      { label: "Email", state: "pending", reason: "Quiet hours", due: Date.now() }
+      { label: "Email", state: "pending", reason: "Quiet hours", at: Date.now(), due: Date.now() }
     ]
     : result.value
   if (!entries.length) return <p className="mt-2 text-xs text-fg-muted">No delivery history</p>
@@ -143,13 +166,13 @@ function DeliveryHistory({ id }: { id: string }) {
   )
 }
 
-function Delivery({ entry }: { entry: Entry }) {
-  const state = String(entry.state ?? "")
-  const due = state === "pending" && typeof entry.due === "number"
+function Delivery({ entry }: { entry: DeliveryRecord }) {
+  const state = entry.state ?? ""
+  const due = state === "pending" && entry.due != null
   const when = due ? entry.due : entry.finished ?? entry.at
   const fullTime = display("at", when)
   const time = fullTime.replace(/^Today /, "").replace(/^Yesterday /, "yesterday ")
-  const reason = typeof entry.reason === "string" && !/^(ready|accepted|provider accepted)$/i.test(entry.reason)
+  const reason = entry.reason && !/^(ready|accepted|provider accepted)$/i.test(entry.reason)
     ? entry.reason :
     undefined
   return (
@@ -158,7 +181,7 @@ function Delivery({ entry }: { entry: Entry }) {
         <StatusMark kind={state === "accepted" ? "success" : statusKind(state)} />
       </span>
       <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 wrap-anywhere">
-        <span className="font-medium">{String(entry.label ?? "Inbox only")}</span>
+        <span className="font-medium">{entry.label ?? "Inbox only"}</span>
         <span className="text-fg-muted tabular-nums" title={fullTime}>
           {due ? "Due" : humanize(state)} {state ? time : fullTime}
         </span>

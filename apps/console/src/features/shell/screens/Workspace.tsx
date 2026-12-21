@@ -8,7 +8,7 @@ import { Launcher, type LauncherHandle } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useQuery } from "@envoyos/react/Requests"
-import { launchMark } from "@envoyos/react/Runtime"
+import { launchMark, useAtomValue } from "@envoyos/react/Runtime"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { MenuIcon, PanelLeftIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
@@ -17,6 +17,7 @@ import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { Option, Predicate } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { unreadAtom } from "../../activity/atoms/inbox.ts"
 import { useMachineRows } from "../../platform/components/MachineIdentity.tsx"
 
 import { LoadFailure } from "../../../components/LoadFailure.tsx"
@@ -41,7 +42,7 @@ import { pages } from "../model/pages.ts"
 import { parentOf, sectionOf, settingsPages, workspaceArea, workspaceLinks } from "../model/sidebar.ts"
 
 import { refreshPreloaded } from "../../../lib/preload.ts"
-import { collectionOnly, listView, parseRoute, unreadView } from "../../../lib/routeView.ts"
+import { collectionOnly, listView, parseRoute } from "../../../lib/routeView.ts"
 
 const Inspector = lazy(() =>
   import("../../../components/Inspector.tsx").then(({ Inspector }) => ({ default: Inspector }))
@@ -93,8 +94,7 @@ export function Workspace(
 
   const initial = { id: "", before: "", mode: "all", since: "1h" } as const
   const providers = useQuery(operator.list({ ...initial, page: "providers" })).result
-  const inbox = useQuery(operator.list(unreadView)).result
-  const unread = inbox._tag === "Success" ? Number(inbox.value[0]?.count ?? 0) : 0
+  const unread = AsyncResult.getOrElse(useAtomValue(unreadAtom), () => 0)
   const intelligence = providers._tag === "Success" && !providers.value.length ? "providers" : "usage"
   const { available, identities } = useInstalledApps(operator)
   const loaded = AsyncResult.value(result)
@@ -427,7 +427,6 @@ export function Workspace(
                   }
 
                   if (scenario) {
-                    if (change.action === "readAll") operator.list(unreadView).invalidate()
                     if (page === "providers") operator.list({ ...initial, page: "providers" }).invalidate()
                     refresh()
                     if (selected) operator.detail(view).invalidate()

@@ -117,8 +117,6 @@ export interface Change {
 export const receipts: Partial<Record<Change["action"], string>> = {
   drain: "Machine is draining",
   enable: "Machine resumed",
-  read: "Marked as read",
-  readAll: "All messages marked as read",
   test: "Connection check complete",
   disconnect: "Account disconnected",
   unbind: "Access removed",

@@ -26,7 +26,6 @@ import type { SearchModelSource } from "../features/data/atoms/searchModels.ts"
 import type { DomainPreview } from "../features/settings/model/domain.ts"
 import type { Change } from "./recordActions.ts"
 import type { Entry, View } from "./records.ts"
-import { listView, unreadView } from "./routeView.ts"
 
 class RouteKey extends Data.Class<View> {}
 
@@ -134,20 +133,6 @@ export function bind(principal: string, grantRevision: string, source: Source) {
 
   const list = collection("pages", source.list)
 
-  // The dialog can close or switch messages before a receipt finishes.
-  const readReceipt = Atom.family((id: string) =>
-    Atom.fn<View>()((view, get) =>
-      source.write("read")({ row: { id }, params: { id }, key: crypto.randomUUID(), value: "" }, get).pipe(
-        Effect.tap(() => Effect.sync(() => {
-          if (source.connection) return
-
-          list(listView(view)).invalidate()
-          list(unreadView).invalidate()
-        }))
-      )
-    ).pipe(Atom.setIdleTTL("30 seconds"))
-  )
-
   function command(action: Change["action"]) {
     return { registry, atom: commandAtom(action) }
   }
@@ -155,7 +140,6 @@ export function bind(principal: string, grantRevision: string, source: Source) {
   return {
     runtime,
     command,
-    readReceipt: (id: string) => ({ registry, atom: readReceipt(id) }),
     origin: source.connection?.origin,
     preview: !source.connection,
     toolPreview: source.toolPreview,

@@ -19,9 +19,6 @@ import type { View } from "./records.ts"
  */
 export const windows = ["5m", "15m", "1h", "6h", "24h"] as const
 
-/** @internal */
-export const unreadView = { page: "inbox", inbox: "count", since: "1h", id: "", before: "", mode: "all" } as const
-
 export const collectionOnly = new Set<Page>([
   "automations",
   "inbox",

@@ -102,14 +102,12 @@ export function LegacyConfirm(
       onCancel={cancel}
       onConfirm={() => void form.handleSubmit()}
     >
-      {action === "readAll" ? <p>This marks all unread messages in your inbox as read.</p> : (
-        <p>
-          {recordName(view.page, row)}{" "}
-          {row.id != null && String(row.id) !== title(row) && (
-            <small className="ml-2 text-fg-muted">{String(row.id)}</small>
-          )}
-        </p>
-      )}
+      <p>
+        {recordName(view.page, row)}{" "}
+        {row.id != null && String(row.id) !== title(row) && (
+          <small className="ml-2 text-fg-muted">{String(row.id)}</small>
+        )}
+      </p>
       {(action === "confirm" || action === "narrow" || action === "remove") && (
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm [&_dt]:text-fg-muted [&_dd]:wrap-anywhere">

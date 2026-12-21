@@ -6,7 +6,6 @@
 import { Effect } from "effect"
 
 import { accessQueries } from "../features/access/atoms/access.ts"
-import { inboxQueries } from "../features/activity/atoms/inbox.ts"
 import { connectionsQueries } from "../features/connections/atoms/connections.ts"
 import { recoveryStatusAtom } from "../features/data/atoms/recovery.ts"
 import { homeQueries } from "../features/home/atoms/overview.ts"
@@ -38,7 +37,6 @@ export const queries: Partial<Record<Page, Projection>> = {
       Effect.map((summary) => Object.entries(summary).map(([name, value]) => ({ name, value, section: "Recovery" })))
     ),
   ...accessQueries,
-  ...inboxQueries,
   // The settings routes read their own atoms and own their states.
   updates: () => Effect.succeed([]),
   settings: () => Effect.succeed([]),

@@ -1,8 +1,6 @@
-import { Button } from "@envoyos/ui/button"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { RefreshCwIcon, Search } from "@envoyos/ui/icons"
-import { SkeletonBox } from "@envoyos/ui/skeleton"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { windows } from "../../../lib/routeView.ts"
@@ -15,17 +13,10 @@ export function PageActions({ collapsed, search, refresh, update }: {
   refresh: () => void
   update: (key: string, value: string) => void
 }) {
-  const { operator, view, selected, rows, act, pending } = useScreen()
+  const { operator, view, selected } = useScreen()
   const { page, id, since } = view
   return (
     <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 text-xs">
-      {pending && page === "inbox" && <SkeletonBox width={104} height={24} radius={12} />}
-      {page === "inbox" && !selected &&
-        rows.some((row) => row.status === "Unread") && (
-        <Button size="sm" variant="ghost" onClick={() => act("readAll", { name: "Inbox" })}>
-          Mark all as read
-        </Button>
-      )}
       {!id && ["traces", "logs", "metrics", "errors"].includes(page) && (
         <TraceFilters view={view} operator={operator} update={update} />
       )}

@@ -122,7 +122,6 @@ const fileSource = Effect.gen(function*() {
           Schema.Struct({ data: Schema.Struct({ data: Schema.Struct({ ring: Schema.String }) }) })
         )
       ),
-      Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
       Effect.timeout("5 seconds"),
@@ -137,11 +136,14 @@ const fileSource = Effect.gen(function*() {
     const result = yield* Effect.acquireUseRelease(
       Effect.sync(() => new KMSClient({ region })),
       (client) =>
-        Effect.tryPromise((signal) =>
-          client.send(new DecryptCommand({ KeyId, CiphertextBlob: Buffer.from(Redacted.value(encrypted), "base64") }), {
-            abortSignal: signal
-          })
-        ),
+        Effect.tryPromise({
+          try: (signal) =>
+            client.send(
+              new DecryptCommand({ KeyId, CiphertextBlob: Buffer.from(Redacted.value(encrypted), "base64") }),
+              { abortSignal: signal }
+            ),
+          catch: (cause) => new VaultError({ cause })
+        }),
       (client) => Effect.sync(() => client.destroy())
     ).pipe(Effect.timeout("10 seconds"), Effect.mapError((cause) => new VaultError({ cause })))
     if (!result.Plaintext) return yield* new VaultError()

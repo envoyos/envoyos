@@ -261,8 +261,8 @@ export const signedRelay = Layer.succeed(
   })
 )
 
-const machineOperations = new Set(["terminal", "pair", "poll"])
-const shareOperations = new Set(["share-access", "share-redeem"])
+const machineOperations: ReadonlySet<string> = new Set(["terminal", "pair", "poll"])
+const shareOperations: ReadonlySet<string> = new Set(["share-access", "share-redeem"])
 
 /**
  * Applies the identity host rules to an endpoint named after its operation. The recovery server admits only the

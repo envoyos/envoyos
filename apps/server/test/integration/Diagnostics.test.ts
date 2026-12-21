@@ -14,7 +14,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
-import { emitInstalled } from "../../src/modules/telemetry/Installed.ts"
+import { emitInstalled, InstalledWindows } from "../../src/modules/telemetry/Installed.ts"
 import { traceTree } from "../../src/modules/telemetry/TraceTree.ts"
 
 it.effect("reads only projected Axiom fields for a trace", () =>
@@ -224,7 +224,8 @@ it.effect("serves correlated local logs and traces even with stale remote settin
           TRACE_SAMPLE: "1"
         })))
       ),
-      FetchHttpClient.layer
+      FetchHttpClient.layer,
+      InstalledWindows.layer
     ])
   ))
 

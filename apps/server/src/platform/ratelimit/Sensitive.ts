@@ -14,7 +14,7 @@ import { limits } from "./Schema.ts"
 /** @internal */
 export const RateClient = Context.Reference<string>("RateClient", { defaultValue: () => "unknown" })
 
-const buckets = new Map([
+const buckets: ReadonlyMap<string, string> = new Map([
   ["begin", "login"],
   ["password", "login"],
   ["finish", "login"],

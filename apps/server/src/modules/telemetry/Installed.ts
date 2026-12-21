@@ -4,9 +4,39 @@
  * @since 0.0.1
  */
 import { Measurement, Operation } from "@envoyos/sdk/Telemetry"
-import { Clock, Effect, Metric, Schema } from "effect"
+import { Clock, Context, Effect, Layer, Metric, Ref, Schema } from "effect"
 
-const windows = new Map<string, { reset: number; count: number }>()
+type Window = { readonly reset: number; readonly count: number }
+
+/**
+ * Per-installation submission counts for the current minute in this process.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class InstalledWindows extends Context.Service<InstalledWindows, Ref.Ref<ReadonlyMap<string, Window>>>()(
+  "@envoyos/server/telemetry/InstalledWindows"
+) {
+  static readonly layer = Layer.effect(InstalledWindows, Ref.make<ReadonlyMap<string, Window>>(new Map()))
+}
+
+const admit = (windows: ReadonlyMap<string, Window>, installationId: string, now: number) => {
+  const current = windows.get(installationId)
+  const next = new Map(windows)
+
+  if (!current || now >= current.reset) {
+    for (const [key, value] of windows) {
+      if (now >= value.reset) next.delete(key)
+    }
+  }
+
+  const window = current && now < current.reset ? current : { reset: now + 60000, count: 0 }
+  if (window.count >= 240) return [false, next] as const
+
+  next.set(installationId, { reset: window.reset, count: window.count + 1 })
+  return [true, next] as const
+}
 
 /**
  * Authorization has supplied the installation and slug. Reject extra fields before any log or metric write.
@@ -25,18 +55,9 @@ export const emitInstalled = Effect.fn("Installed.measure")(function*(
 
   const timing = yield* Schema.decodeUnknownEffect(Measurement, { onExcessProperty: "error" })(payload)
   const now = yield* Clock.currentTimeMillis
-  let window = windows.get(installationId)
+  const admitted = yield* Ref.modify(yield* InstalledWindows, (windows) => admit(windows, installationId, now))
 
-  if (!window || now >= window.reset) {
-    for (const [key, value] of windows) {
-      if (now >= value.reset) windows.delete(key)
-    }
-
-    window = { reset: now + 60000, count: 0 }
-    windows.set(installationId, window)
-  }
-
-  if (window.count >= 240) {
+  if (!admitted) {
     yield* Metric.update(
       Metric.withAttributes(Metric.counter("platform_telemetry_dropped_total", { incremental: true }), {
         signal: "application"
@@ -45,8 +66,6 @@ export const emitInstalled = Effect.fn("Installed.measure")(function*(
     )
     return false
   }
-
-  window.count++
 
   const labels = { operation, outcome: timing.outcome }
   const attributes = { ...labels, installationId, app, measuredMs: timing.durationMs }

@@ -152,7 +152,21 @@
       ],
       "rules": {
         "envoyos/no-string-failure": "error",
-        "envoyos/no-bare-try": "error"
+        "envoyos/no-bare-try": "error",
+        "envoyos/no-call-provide": "error"
+      }
+    },
+    {
+      // Entry points, roles and runtimes provide each layer once.
+      "files": [
+        "apps/server/src/*.ts",
+        "apps/server/src/roles/**",
+        "**/src/**/Runtime.ts",
+        "**/src/**/Platform.ts",
+        "core/database/src/migrations/Command.ts"
+      ],
+      "rules": {
+        "envoyos/no-call-provide": "off"
       }
     },
     {

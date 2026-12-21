@@ -87,6 +87,7 @@ export const contentRegistry = Effect.gen(function*() {
         )
         // Don't capture the first caller's request services in a shared registration.
         yield* declaration(entry).pipe(
+          // oxlint-disable-next-line envoyos/no-call-provide -- Each entry registers once, behind its own gate.
           Layer.provide(gate.layer),
           Layer.build,
           Effect.scoped,

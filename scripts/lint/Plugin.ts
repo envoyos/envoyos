@@ -5,6 +5,7 @@
  */
 import noAsyncFunction from "./NoAsyncFunction.ts"
 import noBareTry from "./NoBareTry.ts"
+import noCallProvide from "./NoCallProvide.ts"
 import noDecorativeSeparator from "./NoDecorativeSeparator.ts"
 import noStringFailure from "./NoStringFailure.ts"
 import noTaggedResponse from "./NoTaggedResponse.ts"
@@ -21,6 +22,7 @@ export default {
   rules: {
     "no-async-function": noAsyncFunction,
     "no-bare-try": noBareTry,
+    "no-call-provide": noCallProvide,
     "no-decorative-separator": noDecorativeSeparator,
     "no-string-failure": noStringFailure,
     "no-tagged-response": noTaggedResponse,

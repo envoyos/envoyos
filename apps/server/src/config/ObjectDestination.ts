@@ -98,10 +98,10 @@ export const checkDestination = Effect.fnUntraced(function*(
     [prefix + "ACCESS_KEY_ID"]: access,
     [prefix + "SECRET_ACCESS_KEY"]: secret
   }
+  // oxlint-disable-next-line envoyos/no-call-provide -- The check builds a provider from the settings it is testing.
+  const candidate = Layer.provide(StorageProvider.layer, ConfigProvider.layer(ConfigProvider.fromEnvRecord(fields)))
   yield* checkObject(backup ? "recovery" : "primary", yield* value("DOMAIN")).pipe(
-    Effect.provide(
-      StorageProvider.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(fields))))
-    ),
+    Effect.provide(candidate),
     Effect.timeout("20 seconds"),
     Effect.catchTags({
       ProviderError: ({ reason }) =>

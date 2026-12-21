@@ -3,6 +3,7 @@ import { RuleTester } from "oxlint/plugins-dev"
 
 import noAsyncFunction from "../lint/NoAsyncFunction.ts"
 import noBareTry from "../lint/NoBareTry.ts"
+import noCallProvide from "../lint/NoCallProvide.ts"
 import noDecorativeSeparator from "../lint/NoDecorativeSeparator.ts"
 import noStringFailure from "../lint/NoStringFailure.ts"
 import noTaggedResponse from "../lint/NoTaggedResponse.ts"
@@ -83,5 +84,26 @@ new RuleTester().run("no-bare-try", noBareTry, {
     { code: "Effect.try(() => JSON.parse(text))", errors: [{ messageId: "bare" }] },
     { code: "Effect.tryPromise(load)", errors: [{ messageId: "bare" }] },
     { code: "Effect.tryPromise({ try: () => load() })", errors: [{ messageId: "bare" }] }
+  ]
+})
+
+new RuleTester().run("no-call-provide", noCallProvide, {
+  valid: [
+    "const run = program.pipe(Effect.provide(NodeServices.layer))",
+    "const f = () => program.pipe(Effect.provide(services))",
+    "export const layer = Layer.effect(Store, Effect.gen(function*() { return yield* make.pipe(Effect.provide(Db.layer)) }))",
+    "export const bot = (origin) => webhook(origin).pipe(Layer.provide(Chat.layer))",
+    "export const server = () => Layer.unwrap(Effect.gen(function*() { return api.pipe(Layer.provide(auth)) }))"
+  ],
+  invalid: [
+    {
+      code: "const f = (id) => read(id).pipe(Effect.provide(FetchHttpClient.layer))",
+      errors: [{ messageId: "provide" }]
+    },
+    { code: "const f = (c) => read().pipe(Effect.provide(Store.layer(c)))", errors: [{ messageId: "provide" }] },
+    {
+      code: "const f = Effect.fn(function*() { yield* Layer.build(a.pipe(Layer.provide(b))) })",
+      errors: [{ messageId: "provide" }]
+    }
   ]
 })

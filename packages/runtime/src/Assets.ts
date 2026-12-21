@@ -167,7 +167,7 @@ export function assetDelivery() {
     writeBundle(options: { readonly dir?: string | undefined }, bundle: object) {
       const root = options.dir
       if (!root) throw new Error("Expected a Vite output directory.")
-      // oxlint-disable-next-line no-restricted-properties -- Vite awaits this hook, so it is the build's entry point.
+      // oxlint-disable-next-line no-restricted-properties, envoyos/no-call-provide -- Vite awaits this build entry.
       return Effect.runPromise(deliver(root, bundle).pipe(Effect.provide(NodeServices.layer)))
     }
   }

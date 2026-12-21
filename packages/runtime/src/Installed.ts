@@ -434,22 +434,26 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
 
   const protectWith = (scope: NonNullable<Parameters<typeof middleware>[1]>) => middleware(false, scope)
   const protect = middleware(false)
-  const session = HttpRouter.add(
-    "GET",
-    "/auth/session",
-    Effect.gen(function*() {
-      const { actor, csrf, revision, name, icon, grant } = yield* InstalledSession
-      return HttpServerResponse.jsonUnsafe({
-        actor,
-        csrf,
-        revision,
-        name,
-        icon,
-        installation,
-        ...(grant ? { grant } : {})
+  // oxlint-disable-next-line envoyos/no-call-provide -- `installed` runs once per app process and assembles its router.
+  const session = Layer.provide(
+    HttpRouter.add(
+      "GET",
+      "/auth/session",
+      Effect.gen(function*() {
+        const { actor, csrf, revision, name, icon, grant } = yield* InstalledSession
+        return HttpServerResponse.jsonUnsafe({
+          actor,
+          csrf,
+          revision,
+          name,
+          icon,
+          installation,
+          ...(grant ? { grant } : {})
+        })
       })
-    })
-  ).pipe(Layer.provide(middleware(true)))
+    ),
+    middleware(true)
+  )
 
   const routes = Layer.mergeAll(
     HttpRouter.add(

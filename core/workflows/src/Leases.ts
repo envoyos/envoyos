@@ -29,7 +29,7 @@ import { leaseMs } from "./machines/Access.ts"
 import { schedules } from "./scheduling/Schema.ts"
 import { attempts, nonTerminal, type Run, runs, steps } from "./Schema.ts"
 import { locked, quarantine, transition } from "./Transitions.ts"
-import { openAt, policy } from "./WorkerPolicies.ts"
+import { openAt, opensAt, policy } from "./WorkerPolicies.ts"
 
 const finish = Effect.fnUntraced(
   function*(tx: Transaction, row: Run, now: number, reason: string, attemptLimit: number, output?: Schema.Json) {
@@ -205,7 +205,8 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   })
 
   if (operation._tag === "Claim") {
-    if (limits.state !== "active" || !openAt(limits, now)) return null
+    if (limits.state !== "active") return null
+    if (!openAt(limits, now)) return { assignments: [], next: opensAt(limits, now) }
 
     const busy = yield* tx.select({ job: runs.job }).from(runs).where(and(
       eq(runs.app, app),

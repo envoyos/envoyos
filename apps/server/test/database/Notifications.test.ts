@@ -43,6 +43,7 @@ import { recordRecovery } from "../../src/modules/recovery/Alerts.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { receiver, webhook } from "../fixtures/NotificationReceiver.ts"
 import { botApp } from "../fixtures/Telegram.ts"
+import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const origin = "https://os.localhost"
@@ -640,7 +641,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         const revoked = yield* db.transaction((tx) => invite(call(tx), request)).pipe(Effect.flatten)
         const revokedLink = mail[4].match(/#invite=([\w-]{43})/)?.[1] ?? ""
 
-        yield* db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: revoked.id }))
+        // The dispatcher scrubs a revoked link on its next pass, so revoking wakes it instead of waiting for expiry.
+        const cancelled = yield* wakes(db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: revoked.id })))
+
+        assert.include(cancelled, "notifications")
 
         yield* db.transaction((tx) => verifyInvite(call(tx), { link: revokedLink })).pipe(Effect.flatten).pipe(
           expectFailure({ _tag: "Missing" })

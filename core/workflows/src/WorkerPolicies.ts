@@ -68,6 +68,24 @@ export function openAt(limits: Pick<Policy, "startMinute" | "endMinute" | "timez
     : minute >= limits.startMinute || minute < limits.endMinute
 }
 
+/**
+ * @internal The next instant at or after `now` when the window is open. A parked claim sleeps until then, because the
+ * window opening changes no row that could wake it. A clock change can move the opening; the recheck then asks again.
+ */
+export function opensAt(limits: Pick<Policy, "startMinute" | "endMinute" | "timezone">, now: number) {
+  if (openAt(limits, now)) return now
+
+  const local = DateTime.makeZonedUnsafe(now, { timeZone: limits.timezone })
+  const today = DateTime.setParts(local, {
+    hour: Math.floor(limits.startMinute / 60),
+    minute: limits.startMinute % 60,
+    second: 0,
+    millisecond: 0
+  })
+
+  return DateTime.toEpochMillis(DateTime.toEpochMillis(today) > now ? today : DateTime.add(today, { days: 1 }))
+}
+
 /** @internal Compute dispatch reasons only when an owner inspects the queue. */
 export const inspect = Effect.fn("Workers.inspect")(function*() {
   const db = yield* Database

@@ -16,7 +16,7 @@ import { dispatch, exchange, recoverInstalled } from "@envoyos/workflows/Leases"
 import { submitScheduled } from "@envoyos/workflows/Runs"
 import { change as revise, create, history, list, tick, trigger } from "@envoyos/workflows/Schedules"
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
-import { approvals } from "@envoyos/workflows/Schema"
+import { approvals, policies } from "@envoyos/workflows/Schema"
 import { change, inspect as workerStatus } from "@envoyos/workflows/WorkerPolicies"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber, FileSystem, Layer, Schema, type Scope } from "effect"
@@ -27,6 +27,7 @@ import { randomUUID } from "node:crypto"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { widgetResult } from "../../src/modules/system/Widgets.ts"
 import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
+import { wakes } from "../fixtures/Wakes.ts"
 import { exerciseJournal } from "./InstalledJournal.ts"
 import { exerciseRestore, exerciseTimers } from "./InstalledTimers.ts"
 
@@ -624,4 +625,33 @@ export const exerciseHourly = Effect.fnUntraced(function*() {
 
   assert.lengthOf(reply.assignments, 1)
   assert.strictEqual(reply.next, Date.UTC(1970, 0, 1, 11))
+
+  // A window opening changes no row, so a claim outside the window parks until it opens.
+  yield* db.insert(policies).values({
+    app,
+    state: "active",
+    concurrency: 3,
+    capacity: 1000,
+    startMinute: 720,
+    endMinute: 780,
+    timezone: "UTC",
+    revision: 1
+  })
+  const closed = yield* db.transaction((tx) =>
+    dispatch({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now: tenFive, apps: [] }, token, {
+      protocol: 1,
+      installation: app,
+      worker: randomUUID(),
+      release: "1.0.0",
+      application: "digest",
+      operation: { _tag: "Claim", availability: { capacity: 2, observed: 0 } }
+    }, allowedTool)
+  )
+  assert.deepStrictEqual(closed, { assignments: [], next: Date.UTC(1970, 0, 1, 12) })
+
+  // A grant change can release a job a parked claim filtered out, so it wakes the installation's claims.
+  const update = (values: Partial<typeof installations.$inferInsert>) =>
+    wakes(db.update(installations).set(values).where(eq(installations.id, app)))
+  assert.notInclude(yield* update({ healthy: true }), "worker:" + app)
+  assert.include(yield* update({ grants: ["jobs.run", "mcp.tools"] }), "worker:" + app)
 })

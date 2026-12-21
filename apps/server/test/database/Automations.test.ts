@@ -14,6 +14,7 @@ import { tick } from "../../src/modules/events/Automations.ts"
 import { publishInstalled } from "../../src/modules/events/Publish.ts"
 import { change, overview } from "../../src/modules/events/Rules.ts"
 import { receiver } from "../fixtures/Model.ts"
+import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
@@ -70,7 +71,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
           _tag: "preview",
           definition: { ...definition, filter: { field: "event.secret", equals: "x" } }
         }).pipe(expectFailure({ _tag: "EventError", reason: "Invalid" }))
-        yield* save
+        const saved = yield* save
+        if (!("id" in saved)) return assert.fail("Expected a saved rule")
+
+        // Only resuming makes held executions due, so only resuming wakes the task.
+        const pause = (paused: boolean) => change(id, { _tag: "pause", id: saved.id, revision: 1, paused })
+        assert.notInclude(yield* wakes(pause(true)), "automations")
+        assert.include(yield* wakes(pause(false)), "automations")
+
         const publish = (key = randomUUID(), fields: Record<string, string> = { title: "first" }) =>
           publishInstalled(actor, app, "entry.created", {
             key,

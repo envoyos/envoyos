@@ -1,5 +1,4 @@
 import { NodeHttpServer } from "@effect/platform-node"
-import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
@@ -19,12 +18,13 @@ import { expireSteps } from "@envoyos/workflows/Retention"
 import { cancel, get, inspect, retry, submit } from "@envoyos/workflows/Runs"
 import { attempts, reports, runs, steps } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Clock, Effect, Layer, Queue } from "effect"
+import { Clock, Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import { withoutTable } from "../fixtures/TableOutage.ts"
+import { wakes } from "../fixtures/Wakes.ts"
 
 import { management } from "../../src/modules/workflows/Http.ts"
 import { changeCapability, workloads } from "../../src/modules/workspace/Workloads.ts"
@@ -238,18 +238,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       yield* begin(run.id, 1, "primary", apps)
       yield* finish(run.id, 1, { kind: "approval", checkpoint: { draft: true } }, apps)
       const decision = (yield* Approvals.list(account)).find((item) => item.run === run.id)!
-      // NOTIFYs arrive in commit order, so every wake the decision sent comes before the marker.
-      const woken = yield* Effect.scoped(Effect.gen(function*() {
-        const client = yield* PgClient.PgClient
-        const hints = yield* client.listen("envoyos_work")
-        yield* Approvals.decide(decision.id, account, decision.digest, "approve")
-        yield* client.notify("envoyos_work", "marker")
-        const payloads: Array<string> = []
-        for (let hint = yield* Queue.take(hints); hint.payload !== "marker"; hint = yield* Queue.take(hints)) {
-          payloads.push(hint.payload)
-        }
-        return payloads
-      }))
+      const woken = yield* wakes(Approvals.decide(decision.id, account, decision.digest, "approve"))
       assert.include(woken, "workflows")
 
       yield* reserve(apps)

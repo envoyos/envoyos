@@ -34,6 +34,7 @@ import { randomUUID } from "node:crypto"
 import { credentialFields } from "../../src/modules/identity/CredentialInventory.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { outsideTransaction } from "../fixtures/Isolation.ts"
+import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const callback = "https://api.os.localhost/integrations/google/callback"
@@ -437,6 +438,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* Sync.change({ ...owner, fresh: false }, sync.id, "pause").pipe(
           expectFailure({ _tag: "FreshSignInRequired" })
         )
+        // A refresh out of a pause wakes the sync task at once. The task's own pass plans its next due time instead.
+        assert.notInclude(yield* wakes(Sync.change(owner, sync.id, "pause")), "sync")
+        assert.include(yield* wakes(Sync.change(owner, sync.id, "refresh")), "sync")
+        assert.notInclude(yield* wakes(Sync.tick(owner.apps)), "sync")
         yield* Sync.change(owner, sync.id, "pause")
 
         failures.tokenStatus = 429

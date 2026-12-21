@@ -4,7 +4,7 @@ import { Wakeups } from "@envoyos/database/Wakeups"
 import { searchBatchSize } from "@envoyos/search/External"
 import { enginePoolConfig } from "@envoyos/workflows/engine/Cluster"
 import { due, preview, type Rule } from "@envoyos/workflows/scheduling/Recurrence"
-import { openAt } from "@envoyos/workflows/WorkerPolicies"
+import { openAt, opensAt } from "@envoyos/workflows/WorkerPolicies"
 import { Clock, ConfigProvider, Deferred, Duration, Effect, Layer, Logger, Queue } from "effect"
 import { TestClock } from "effect/testing"
 
@@ -327,4 +327,13 @@ it.each([
   { limits: overnight, at: Date.UTC(2026, 11, 21, 12), open: false }
 ])("opens the window in the policy's zone: $limits.timezone at $at", ({ limits, at, open }) => {
   assert.strictEqual(openAt(limits, at), open)
+})
+
+it.each([
+  { limits: kolkata, at: Date.UTC(2026, 11, 21, 4), opens: Date.UTC(2026, 11, 21, 4) },
+  { limits: kolkata, at: Date.UTC(2026, 11, 21, 3, 29, 30), opens: Date.UTC(2026, 11, 21, 3, 30) },
+  { limits: kolkata, at: Date.UTC(2026, 11, 21, 12), opens: Date.UTC(2026, 11, 22, 3, 30) },
+  { limits: overnight, at: Date.UTC(2026, 11, 21, 12), opens: Date.UTC(2026, 11, 22, 3) }
+])("finds the next window opening in the policy's zone: $limits.timezone at $at", ({ limits, at, opens }) => {
+  assert.strictEqual(opensAt(limits, at), opens)
 })

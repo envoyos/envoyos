@@ -15,7 +15,7 @@ One scheduler runs every durable job as a task. Each task records when its next 
 
 Both cluster intervals only bound idle engine database load. A dispatch to a live runner goes over the runner socket and starts within milliseconds. After a runner dies, its shards move to another runner once their 30-second lock expires and the next assignment poll runs, so `ENGINE_REFRESH_MS` adds to the failover pause.
 
-Work written without a wake trigger waits up to `SCHEDULER_IDLE_MAX_MS`. Unpausing an automation rule or an event subscriber is one such case.
+Work written without a wake trigger waits up to `SCHEDULER_IDLE_MAX_MS`. Resuming an automation rule, changing an event subscriber's mode, resuming or refreshing a sync and revoking an invitation each wake their task at once.
 
 By default, each process with a pool larger than one reserves one PostgreSQL session for LISTEN. Set `SCHEDULER_NOTIFICATIONS=false` for transaction pooling. Every task then rechecks at least every `SCHEDULER_FALLBACK_MS`.
 
@@ -57,7 +57,7 @@ An installed app's worker holds one claim request open while it has free slots. 
 
 The runtime reads the hold from the `x-envoyos-claim-hold-ms` reply header and waits 30 seconds longer before it gives up on a claim. Run the same release of Core and the app runtime.
 
-Every proxy between the worker and Core must stream responses. Caddy, as configured for the edge and the private issuer gateway, passes each pulse through at once. If a proxy buffers responses or ends them after a fixed time, set `WORKER_CLAIM_HOLD_MS` below that limit. Grant changes do not wake parked claims, so a newly granted job can wait up to one hold.
+Every proxy between the worker and Core must stream responses. Caddy, as configured for the edge and the private issuer gateway, passes each pulse through at once. If a proxy buffers responses or ends them after a fixed time, set `WORKER_CLAIM_HOLD_MS` below that limit. A grant change wakes the installation's parked claims. A claim outside the dispatch window parks until the window opens.
 
 ## Throughput
 

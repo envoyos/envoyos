@@ -22,6 +22,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { consumers } from "../../src/modules/events/Dispatch.ts"
+import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const app = "alpha"
@@ -105,8 +106,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         const reason = "Repair the live subscriber"
         yield* configure("live", actor, { mode: "paused", reason })
         assert.isEmpty(yield* reserve("live"))
-        yield* configure("live", actor, { mode: "active", capacity: 4, reason })
-        yield* db.update(subscribers).set({ retries: 0 }).where(eq(subscribers.id, "live"))
+        // Resuming wakes the subscriber's task at once. A change that keeps the mode wakes nothing.
+        assert.include(yield* wakes(configure("live", actor, { mode: "active", capacity: 4, reason })), "events:live")
+        assert.notInclude(
+          yield* wakes(db.update(subscribers).set({ retries: 0 }).where(eq(subscribers.id, "live"))),
+          "events:live"
+        )
         const attempts = yield* reserve("live")
         for (const claim of attempts) yield* acknowledge(claim, claim.event.id === id ? "retry" : "completed")
         assert.strictEqual((yield* deliveryHistory(id))[0].state, "failed")

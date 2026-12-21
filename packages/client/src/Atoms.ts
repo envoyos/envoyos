@@ -20,7 +20,7 @@ import { telemetry } from "@envoyos/api/Telemetry"
 import { webhooks } from "@envoyos/api/Webhooks"
 import { execution } from "@envoyos/api/Workflows"
 import { workspaceMaintenance } from "@envoyos/api/Workspace"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApi } from "effect/http-api"
 import { Atom, AtomHttpApi } from "effect/reactivity"
@@ -63,6 +63,17 @@ export const apiConnectionAtom = Atom.make<
 >(null).pipe(Atom.keepAlive)
 
 /**
+ * A protected query ran before `apiConnectionAtom` was set. The client layer cannot fail, so this reaches the caller
+ * as a defect. Set the connection before mounting any protected query.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class ApiConnectionError extends Schema.TaggedError<ApiConnectionError>(
+  "@envoyos/client/Atoms/ApiConnectionError"
+)("ApiConnectionError", { reason: Schema.Literal("Missing") }) {}
+
+/**
  * The API definition is shared. The origin and session proof belong to one registry.
  * @stability unstable
  * @category services
@@ -72,7 +83,9 @@ export class EnvoyosApiClient extends AtomHttpApi.Service<EnvoyosApiClient>()("@
   api,
   httpClient: (get) => {
     const connection = get(apiConnectionAtom)
-    if (!connection) return Layer.effect(HttpClient.HttpClient, Effect.die("Missing API connection"))
+    if (!connection) {
+      return Layer.effect(HttpClient.HttpClient, Effect.die(new ApiConnectionError({ reason: "Missing" })))
+    }
 
     const authenticate = connection.csrf ? authenticated(connection.csrf) : credentials
     const { onUnauthorized } = connection

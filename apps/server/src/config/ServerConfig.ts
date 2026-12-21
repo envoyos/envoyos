@@ -40,13 +40,11 @@ export const serverConfig = Effect.gen(function*() {
   const port = yield* Config.Port("PORT").pipe(Config.withDefault(8080))
   const disabled = yield* Config.String("DISABLED").pipe(Config.withDefault(""))
 
-  const apps = yield* Effect.try(() =>
-    applications(
-      domain,
-      fixtures ? fixtureApplications(domain) : [],
-      disabled.split(",").filter(Boolean)
-    )
-  )
+  const apps = yield* Effect.fromResult(applications(
+    domain,
+    fixtures ? fixtureApplications(domain) : [],
+    disabled.split(",").filter(Boolean)
+  ))
 
   return {
     role,

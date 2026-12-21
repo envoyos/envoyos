@@ -37,6 +37,18 @@ export const keys = {
   ]
 }
 
+/**
+ * Why the provider overlay is unusable: its sealed file does not open with the vault or does not match its metadata,
+ * or the vault names no active key to seal a new revision.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class ProviderOverlayError extends Schema.TaggedError<ProviderOverlayError>()("ProviderOverlayError", {
+  reason: Schema.Literals(["Sealed", "MissingKey"])
+}) {}
+
 const values = Schema.Record(Schema.String, Schema.String)
 
 /** @internal */
@@ -122,7 +134,10 @@ export const readOverlay = Effect.gen(function*() {
 
   const file = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ProviderFile))(yield* fs.readFileString(path))
   const { keys } = yield* vault
-  const text = yield* Effect.try(() => unseal(installationKey(keys[file.key], file.status.revision), file.encrypted))
+  const text = yield* Effect.try({
+    try: () => unseal(installationKey(keys[file.key], file.status.revision), file.encrypted),
+    catch: () => new ProviderOverlayError({ reason: "Sealed" })
+  })
   const overlay = yield* Schema.decodeUnknownEffect(config)(text)
 
   if (
@@ -132,16 +147,19 @@ export const readOverlay = Effect.gen(function*() {
     file.storageFingerprint !== (overlay.bucket ? sha256Hex(overlay.origin + "/" + overlay.bucket) : "") ||
     file.storageOrigin !== browserOrigin(overlay)
   ) {
-    return yield* Effect.fail("Provider metadata mismatch.")
+    return yield* new ProviderOverlayError({ reason: "Sealed" })
   }
 
   return Redacted.make(overlay)
-}).pipe(Effect.mapError(() => "Cannot open the encrypted provider configuration. Restore the matching vault."))
+}).pipe(
+  // File, decoder and vault failures can quote sealed values, so every one reports only that the overlay is sealed.
+  Effect.mapError(() => new ProviderOverlayError({ reason: "Sealed" }))
+)
 
 /** @internal */
 export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Type) {
   const ring = yield* vault
-  if (!Object.hasOwn(ring.keys, ring.current)) return yield* Effect.fail("Missing active vault key.")
+  if (!Object.hasOwn(ring.keys, ring.current)) return yield* new ProviderOverlayError({ reason: "MissingKey" })
   const path = yield* Config.option(Config.NonEmptyString("ARCHIVE_KEY_FILE"))
   const { archive, files, revision } = next.status
   const projection = {

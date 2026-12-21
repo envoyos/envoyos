@@ -7,7 +7,7 @@ import { Manifest } from "@envoyos/sdk/Application"
 import { Branding } from "@envoyos/sdk/Branding"
 import { preferenceDefinition } from "@envoyos/settings/Definitions"
 import { validatePayload } from "@envoyos/workflows/Installed"
-import { Cause, ConfigProvider, Effect, Exit, Schema } from "effect"
+import { Cause, ConfigProvider, Effect, Exit, Result, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import { applications } from "../../src/config/Applications.ts"
@@ -68,19 +68,19 @@ it("validates signed MCP declarations independently from storage collections", (
 })
 
 it("rejects conflicting ownership even if one app is disabled", () => {
-  assert.throws(
-    () => applications(domain, [alpha, { ...beta, host: alpha.host }], ["beta"]),
-    /Duplicate or reserved host/
-  )
-  assert.throws(() => applications(domain, [{ ...alpha, host: "auth." + domain }]), /reserved host/)
-  assert.throws(() => applications(domain, [{ ...alpha, host: "*." + domain }]), /Invalid application host/)
+  const refusal = (...input: Parameters<typeof applications>) =>
+    Result.match(applications(...input), { onSuccess: () => undefined, onFailure: (error) => error.reason })
+
+  assert.strictEqual(refusal(domain, [alpha, { ...beta, host: alpha.host }], ["beta"]), "DuplicateHost")
+  assert.strictEqual(refusal(domain, [{ ...alpha, host: "auth." + domain }]), "DuplicateHost")
+  assert.strictEqual(refusal(domain, [{ ...alpha, host: "*." + domain }]), "InvalidHost")
   for (const id of ["home", "os", "alpha-"]) {
-    assert.throws(() => applications(domain, [{ ...alpha, id }]))
+    assert.isDefined(refusal(domain, [{ ...alpha, id }]))
     assert.throws(() => resolveBranding({ HOME_DEFAULT_APP: id }))
   }
 
-  assert.throws(() => applications(domain, [{ ...alpha, modelRoles: ["_draft"] }]))
-  assert.deepStrictEqual(applications(domain, [alpha, beta], ["beta"]), [alpha])
+  assert.strictEqual(refusal(domain, [{ ...alpha, modelRoles: ["_draft"] }]), "Malformed")
+  assert.deepStrictEqual(applications(domain, [alpha, beta], ["beta"]), Result.succeed([alpha]))
 })
 
 it("keeps public documents and manifests scoped to enabled applications", () => {

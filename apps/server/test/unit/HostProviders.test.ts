@@ -26,7 +26,7 @@ const offline = Layer.succeed(
 const changeProvider = (edit: typeof ConfigurationEdit.Type, approveRestart = true) =>
   change({ action: "configuration", operation: randomUUID(), edit, approveRestart }).pipe(Effect.provide(offline))
 
-const sealed = "Cannot open the encrypted provider configuration. Restore the matching vault."
+const sealed = { _tag: "ProviderOverlayError", reason: "Sealed" } as const
 
 const refused = (reason: typeof ProviderCheckError.fields.reason.Type) =>
   expectFailure({ _tag: "ProviderCheckError", reason } as const)

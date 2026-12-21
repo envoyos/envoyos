@@ -15,6 +15,18 @@ import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+/**
+ * Why owner replacement refused to start: this cluster is not the sealed restore of the named snapshot, or another
+ * snapshot's recovery has not been released.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class ReplacementError extends Schema.TaggedError<ReplacementError>()("ReplacementError", {
+  reason: Schema.Literals(["WrongCluster", "RecoveryPending"])
+}) {}
+
 const input = Schema.Struct({
   snapshot: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
   username: Schema.NonEmptyString,
@@ -30,7 +42,7 @@ export const replaceOwner = Effect.fnUntraced(function*(request: Redacted.Redact
     select current_setting('workspace.isolated_restore', true) = 'on'
       and current_setting('workspace.restored_from', true) = ${snapshot} as enabled
   `)).rows
-  if (!host?.enabled) return yield* Effect.fail("Wrong replacement cluster.")
+  if (!host?.enabled) return yield* new ReplacementError({ reason: "WrongCluster" })
 
   const point = [
     snapshot.slice(0, 8),
@@ -41,7 +53,7 @@ export const replaceOwner = Effect.fnUntraced(function*(request: Redacted.Redact
   ].join("-")
   const [prior] = yield* db.select().from(isolation).where(eq(isolation.id, "installation"))
   if (!prior || prior.point !== point) {
-    if (prior && prior.phase !== "released") return yield* Effect.fail("Another recovery is pending.")
+    if (prior && prior.phase !== "released") return yield* new ReplacementError({ reason: "RecoveryPending" })
     const sealed = { point, phase: "sealed", changed: now } as const
     yield* db.insert(isolation).values({ id: "installation", ...sealed }).onConflictDoUpdate({
       target: isolation.id,

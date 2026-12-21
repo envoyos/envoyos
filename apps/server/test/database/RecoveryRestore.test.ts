@@ -372,7 +372,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         yield* release(result.point, (yield* inspect()).counts.workflows)
         const snapshot = sha256Hex(opaqueToken())
         const replacement = Redacted.make({ snapshot, username: "newowner", password: opaqueToken() })
-        assert.strictEqual(yield* Effect.flip(replaceOwner(replacement)), "Wrong replacement cluster.")
+        yield* replaceOwner(replacement).pipe(expectFailure({ _tag: "ReplacementError", reason: "WrongCluster" }))
         yield* db.execute(sql`select set_config('workspace.restored_from', ${snapshot}, false)`)
         yield* replaceOwner(replacement)
         yield* enroll({ mode: "login", username: restore.username, password: restore.password }).pipe(

@@ -2,20 +2,16 @@
 set -eu
 umask 077
 cd /var/lib/postgresql
-. /maintenance/repository.sh
-local_repo=$RESTIC_REPOSITORY
-use_replica
 started=$(date +%s)
-destination_id=$(printf '%s' "$RESTIC_REPOSITORY" | sha256sum | cut -d' ' -f1)
-marker="replica-$destination_id"
-source=$(cat last-snapshot)
-last=0
-oldest=0
-prior=
-if [ -s "$marker" ]; then
-  read -r last prior oldest <"$marker"
+# Without saved settings there is no sealed destination, so nothing to copy and no credential to open.
+if [ ! -s /providers/settings.json ]; then
+  rm -f /reports/replica.json
+  test "$1" != force
+  exit
 fi
-attempt="$source-$destination_id-$(sha256sum /providers/settings.json | cut -d' ' -f1)"
+source=$(cat last-snapshot)
+# The settings file holds the sealed destination, so its digest changes whenever the destination does.
+attempt="$source-$(sha256sum /providers/settings.json | cut -d' ' -f1)"
 failures=0
 if [ -s last-attempt ]; then
   read -r when key failures <last-attempt
@@ -33,6 +29,25 @@ if [ "$1" = auto ] && [ -s last-attempt ]; then
     *) delay=86400 ;;
   esac
   if [ "$attempt" = "$key" ] && [ "$((started-when))" -lt "$delay" ]; then exit 0; fi
+fi
+
+. /maintenance/repository.sh
+if [ -z "$(field bucket)" ]; then
+  rm -f /reports/replica.json
+  # Remember the empty destination so idle passes skip the credentials until the settings or snapshot change.
+  echo "$started $attempt 0" >last-attempt
+  test "$1" != force
+  exit
+fi
+local_repo=$RESTIC_REPOSITORY
+use_replica
+destination_id=$(printf '%s' "$RESTIC_REPOSITORY" | sha256sum | cut -d' ' -f1)
+marker="replica-$destination_id"
+last=0
+oldest=0
+prior=
+if [ -s "$marker" ]; then
+  read -r last prior oldest <"$marker"
 fi
 echo "$started $attempt $failures" >last-attempt
 cache="/var/lib/postgresql/restic-cache/$destination_id"

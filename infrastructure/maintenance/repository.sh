@@ -38,12 +38,5 @@ points() {
   rm -f point-results point-list point-ids point-manifest
 }
 
-replicate() {
-  if [ -z "$(field bucket)" ]; then
-    rm -f /reports/replica.json
-    test "$1" != force
-    return
-  fi
-  # A separate shell keeps set -e effective when automatic replication fails.
-  sh /maintenance/replicate.sh "$1"
-}
+# A separate shell keeps set -e effective when automatic replication fails.
+replicate() { sh /maintenance/replicate.sh "$1"; }

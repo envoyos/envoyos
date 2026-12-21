@@ -112,6 +112,19 @@ export TMPDIR=/var/lib/postgresql
 export RESTIC_CACHE_DIR=/var/lib/postgresql/cache
 repo() { restic -o s3.bucket-lookup=path -o s3.region=auto "$@"; }
 
+# An idle pass exits here, before the repository helper starts Node to open the credentials.
+if [ "$1" = due ] || [ "$1" = now ]; then
+  if [ -f destination ] && [ "$(cat destination)" != "$RESTIC_REPOSITORY" ]; then
+    rm -f completed last-drill last-success last-boundary last-snapshot success-* duration-* verified-id /reports/restore.json /reports/inventory.json
+  fi
+  if [ "$1" = due ] && [ -f completed ] && [ "$(cat completed)" = "$day" ] &&
+    [ -s /reports/inventory.json ] && [ "$(jq -r .generation /reports/inventory.json)" = "$(cat /evidence/generation)" ]; then
+    # replicate.sh opens the credentials only when a copy is due.
+    sh /maintenance/replicate.sh auto || echo 'Off-site backup pending.' >&2
+    exit 0
+  fi
+fi
+
 # The repository helper opens credentials through a private pipe.
 . /maintenance/repository.sh
 case "$1" in
@@ -125,16 +138,6 @@ if [ "$1" = publish-files ]; then
   exit 0
 fi
 if [ "$1" = list ]; then repo snapshots --json; exit; fi
-if [ "$1" = due ] || [ "$1" = now ]; then
-  if [ -f destination ] && [ "$(cat destination)" != "$RESTIC_REPOSITORY" ]; then
-    rm -f completed last-drill last-success last-boundary last-snapshot success-* duration-* verified-id /reports/restore.json /reports/inventory.json
-  fi
-  if [ "$1" = due ] && [ -f completed ] && [ "$(cat completed)" = "$day" ] &&
-    [ -s /reports/inventory.json ] && [ "$(jq -r .generation /reports/inventory.json)" = "$(cat /evidence/generation)" ]; then
-    replicate auto || echo 'Off-site backup pending.' >&2
-    exit 0
-  fi
-fi
 
 reason=space
 memory

@@ -7,7 +7,8 @@
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { retentionRuns } from "@envoyos/database/schema/Retention"
 import { defaultRetention, RetentionPolicy } from "@envoyos/protocol/Retention"
-import * as Settings from "@envoyos/settings/Settings"
+import { readUncached } from "@envoyos/settings/Settings"
+import { write } from "@envoyos/settings/Writes"
 import { Effect, Schema } from "effect"
 
 import { targets } from "./Targets.ts"
@@ -25,7 +26,7 @@ const day = 86_400_000
 export const retentionStatus = Effect.fn("Retention.status")(function*() {
   const tx = yield* CurrentTransaction
 
-  const setting = yield* Settings.readUncached("system", "", "retention")
+  const setting = yield* readUncached("system", "", "retention")
   const policy = yield* Schema.decodeUnknownEffect(RetentionPolicy)(setting.value)
   const rows = yield* tx.select().from(retentionRuns).orderBy(retentionRuns.target)
 
@@ -53,7 +54,7 @@ export const retentionStatus = Effect.fn("Retention.status")(function*() {
  */
 export const changeRetention = Effect.fn("Retention.change")(
   function*(change: { readonly revision: number; readonly policy: RetentionPolicy }) {
-    const result = yield* Settings.write("system", "", "retention", {
+    const result = yield* write("system", "", "retention", {
       scope: "owner",
       revision: change.revision,
       value: change.policy

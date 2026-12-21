@@ -7,7 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import { retentionRuns } from "@envoyos/database/schema/Retention"
 import { defaultRetention, RetentionPolicy } from "@envoyos/protocol/Retention"
-import * as Settings from "@envoyos/settings/Settings"
+import { ownerValue } from "@envoyos/settings/Settings"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { Cause, Clock, Data, Effect, Metric, Option, Predicate, Schema } from "effect"
 
@@ -57,7 +57,7 @@ const failureTag = (cause: Cause.Cause<unknown>) => {
 export const sweep = Effect.fn("Retention.sweep")(
   function*(registry: ReadonlyArray<Target>, options: { readonly dryRun?: boolean | undefined } = {}) {
     const db = yield* Database
-    const stored = yield* db.transaction((tx) => Settings.ownerValue(tx, "retention"))
+    const stored = yield* db.transaction((tx) => ownerValue(tx, "retention"))
     const policy = stored ? yield* Schema.decodeUnknownEffect(RetentionPolicy)(stored.value) : defaultRetention
 
     const outcomes: Array<Outcome> = []

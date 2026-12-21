@@ -21,7 +21,9 @@ import { Conflict, Forbidden, FreshSignInRequired, Unauthorized } from "@envoyos
 import { search } from "@envoyos/search/Documents"
 import { activate, add, coverage } from "@envoyos/search/Models"
 import { diagnostics, rebuild } from "@envoyos/search/Rebuild"
-import * as Settings from "@envoyos/settings/Settings"
+import { flags as evaluateFlags, publicSearchEnabled } from "@envoyos/settings/Flags"
+import { read } from "@envoyos/settings/Settings"
+import { reset, write } from "@envoyos/settings/Writes"
 import { desc } from "drizzle-orm"
 import { Effect } from "effect"
 import { HttpEffect, HttpServerRequest } from "effect/http"
@@ -52,7 +54,7 @@ const policy = Effect.fnUntraced(function*(device: string, app: string) {
 
   if (!actor) return yield* new Unauthorized()
 
-  const flags = yield* Settings.flags(app === "system" ? apps : [app], device, [
+  const flags = yield* evaluateFlags(app === "system" ? apps : [app], device, [
     "search.enabled",
     "search.semantic"
   ])
@@ -147,15 +149,15 @@ const settings = (apps: ReadonlyArray<string>, app: string) => {
   return {
     // The cached lookup runs after the session transaction commits.
     read: ({ params }: { readonly params: { readonly key: string } }) =>
-      onDevice((device) => Settings.read(app, device, params.key)).pipe(Effect.flatten, settingsFailure),
+      onDevice((device) => read(app, device, params.key)).pipe(Effect.flatten, settingsFailure),
     write: ({ params, payload }: {
       readonly params: { readonly key: string }
-      readonly payload: Parameters<typeof Settings.write>[3]
-    }) => change((device) => Settings.write(app, device, params.key, payload)),
+      readonly payload: Parameters<typeof write>[3]
+    }) => change((device) => write(app, device, params.key, payload)),
     reset: ({ params, payload }: {
       readonly params: { readonly key: string }
-      readonly payload: Parameters<typeof Settings.reset>[3]
-    }) => change((device) => Settings.reset(app, device, params.key, payload))
+      readonly payload: Parameters<typeof reset>[3]
+    }) => change((device) => reset(app, device, params.key, payload))
   }
 }
 
@@ -291,7 +293,7 @@ export const directory = (apps: ReadonlyArray<string>) => {
             Effect.gen(function*() {
               const inRequest = yield* context(tx, request, apps)
 
-              return yield* inRequest(Settings.publicSearchEnabled(apps))
+              return yield* inRequest(publicSearchEnabled(apps))
             })
           ).pipe(Effect.flatten)
 

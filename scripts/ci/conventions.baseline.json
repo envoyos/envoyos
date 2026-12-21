@@ -502,7 +502,7 @@
     "packages/protocol/src/Filters.ts": 2,
     "packages/protocol/src/Version.ts": 1,
     "packages/react-host/src/AppLabel.tsx": 4,
-    "packages/react-host/src/Preferences.tsx": 2,
+    "packages/react-host/src/Preferences.tsx": 1,
     "packages/react/src/TablePreferences.tsx": 1,
     "packages/sdk/src/Resource.ts": 1,
     "packages/ui/src/accordion.tsx": 7,

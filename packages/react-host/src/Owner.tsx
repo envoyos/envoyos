@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Effect, Fiber, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
 import { useEffect, useState } from "react"
 
 import { installation } from "@envoyos/react/Branding"
@@ -16,15 +17,13 @@ const Profile = Schema.Struct({
 })
 
 const load = Effect.gen(function*() {
-  const response = yield* Effect.tryPromise((signal) =>
-    fetch("/public/owner.json", { credentials: "omit", cache: "no-store", signal, redirect: "error" })
-  )
+  const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
+  const response = yield* client.get("/public/owner.json")
 
-  if (!response.ok) return yield* Effect.fail("Profile unavailable")
-
-  const payload: unknown = yield* Effect.tryPromise(() => response.json())
-  return yield* Schema.decodeUnknownEffect(Profile)(payload)
-})
+  return yield* HttpClientResponse.schemaBodyJson(Profile)(response)
+}).pipe(
+  Effect.provideService(FetchHttpClient.RequestInit, { credentials: "omit", cache: "no-store", redirect: "error" })
+)
 
 function identify({ name, image }: typeof Profile.Type, app: string) {
   const brand = installation?.apps[app]
@@ -62,6 +61,7 @@ export function useOwner(preview: boolean, app: "home" | "auth" | "console") {
 
     const fiber = Effect.runFork(load.pipe(
       Effect.timeout("4 seconds"),
+      Effect.provide(FetchHttpClient.layer),
       Effect.match({
         onSuccess: (owner) => {
           identify(owner, app)

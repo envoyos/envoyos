@@ -8,14 +8,18 @@ import { SystemBootstrap } from "@envoyos/api/Dashboard"
 import { origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { bootstrap, httpRuntime, launchMark } from "@envoyos/react/Runtime"
+import { Forbidden } from "@envoyos/sdk/Errors"
 import { Button } from "@envoyos/ui/button"
-import { Cause, Clock, Effect, Option, Predicate } from "effect"
+import { Cause, Clock, Data, Effect, Option, Predicate } from "effect"
 import { HttpClient, HttpClientError } from "effect/http"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useState } from "react"
 import { IdentityMark } from "./IdentityMark.tsx"
 
 type Surface = "home" | "console"
+
+// Keeps the `RateLimited` tag so the screen reads one failure shape, with the retry time made absolute.
+class RetryLater extends Data.TaggedError("RateLimited")<{ readonly retryAt: number | undefined }> {}
 
 type Verified = { session: SystemBootstrap; refresh: () => void; refreshing: boolean; offline: boolean }
 const context = createContext<Verified | undefined>(undefined)
@@ -65,19 +69,17 @@ function launch(surface: Surface) {
     ).pipe(
       // The retry button counts down to an absolute time, so it survives a re-render.
       Effect.catchTag("RateLimited", ({ retryAfter }) =>
-        Effect.flatMap(Clock.currentTimeMillis, (now) =>
-          Effect.fail(
-            {
-              _tag: "RateLimited",
-              retryAt: retryAfter === undefined ? undefined : now + retryAfter * 1000
-            } as const
-          )))
+        Effect.gen(function*() {
+          const now = yield* Clock.currentTimeMillis
+
+          return yield* new RetryLater({ retryAt: retryAfter === undefined ? undefined : now + retryAfter * 1000 })
+        }))
     )
     if (
       session.origin !== origin || (surface === "console" && session.actor.kind !== "owner") ||
       !session.grants.includes(surface)
     ) {
-      return yield* Effect.fail({ _tag: "Forbidden" } as const)
+      return yield* new Forbidden()
     }
     if (session.csrf !== lastProof) {
       generation++

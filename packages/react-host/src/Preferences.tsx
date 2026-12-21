@@ -9,7 +9,7 @@ import { workspaceClient } from "@envoyos/client/Client"
 import { installation } from "@envoyos/react/Branding"
 import { PreferenceContext as Context, usePreference } from "@envoyos/react/Preferences"
 import { httpRuntime } from "@envoyos/react/Runtime"
-import { Conflict } from "@envoyos/sdk/Errors"
+import { Conflict, Unavailable } from "@envoyos/sdk/Errors"
 import { Button } from "@envoyos/ui/button"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
 import type { Atom } from "effect/reactivity"
@@ -27,7 +27,8 @@ const documentSchema = Schema.Struct({
 })
 
 /**
- * Re-read and reapply just the changed keys when another device wins a revision. Requires an `HttpClient`.
+ * Re-read and reapply just the changed keys when another device wins a revision. Fails with `Unavailable` before
+ * the API connection carries a session proof. Requires an `HttpClient`.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -40,7 +41,7 @@ export const preferenceRequest = Effect.fnUntraced(
     initial?: Display
   ) {
     const params = { key: "ui." + surface }
-    if (!connection?.csrf) return yield* Effect.fail("Disconnected")
+    if (!connection?.csrf) return yield* new Unavailable()
     const base = connection.origin + "/system"
     const client = yield* workspaceClient(base, connection.csrf)
     const read = Effect.gen(function*() {

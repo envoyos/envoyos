@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Effect } from "effect"
+
 import { accessQueries } from "../features/access/atoms/access.ts"
 import { inboxQueries } from "../features/activity/atoms/inbox.ts"
 import { connectionsQueries } from "../features/connections/atoms/connections.ts"

@@ -76,7 +76,7 @@ export function parseRoute(current: string, page: Page) {
   const folder = params.get("folder")
   const view: View = {
     ...(page === "settings" && (area === "domains" || area === "delivery") ? { area } : {}),
-    ...(page === "inbox" && (folder === "unread" || folder === "alerts") ? { inbox: folder } : {}),
+    ...(page === "inbox" && folder === "unread" ? { inbox: folder } : {}),
     page,
     id: collectionOnly.has(page) ? "" : id,
     ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
@@ -107,7 +107,6 @@ export function listView(view: View): View {
     const { app: _app, ...usage } = view
     return usage
   }
-  if (view.page === "inbox" && view.inbox === "alerts") return { ...view, page: "alerts" as const }
   return { ...view, id: view.page === "traces" || view.page === "runs" ? view.id : "" }
 }
 

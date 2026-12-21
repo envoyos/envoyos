@@ -665,38 +665,6 @@ export function createWorld(scenario: string) {
         trace
       }
     ],
-    incidents: [{
-      id: "incident-12",
-      rule: "Account sync failed",
-      app: "tide",
-      severity: "high",
-      started: now - 7 * minute,
-      detected: now - 6 * minute,
-      acknowledged: null,
-      resolved: null,
-      silencedUntil: null
-    }, {
-      id: "incident-11",
-      rule: "Backups are running late",
-      app: null,
-      severity: "warning",
-      started: now - 34 * minute,
-      detected: now - 33 * minute,
-      acknowledged: now - 25 * minute,
-      resolved: null,
-      silencedUntil: now + 10 * minute
-    }, {
-      id: "incident-10",
-      rule: "Search index fell behind",
-      app: "drive",
-      severity: "warning",
-      started: now - 48 * minute,
-      detected: now - 46 * minute,
-      acknowledged: now - 43 * minute,
-      resolved: now - 39 * minute,
-      silencedUntil: null
-    }],
-    alerts: [],
     guests: [{
       name: "Demo reviewer",
       demo: true,
@@ -909,9 +877,6 @@ export function createWorld(scenario: string) {
 
     if (page === "ai-access") return fixtures.models
     if (page === "queues") return runs.filter((run) => ["queued", "running"].includes(run.status))
-    if (page === "alerts") {
-      return fixtures.incidents.filter((row) => !row.resolved && Number(row.silencedUntil) <= Date.now())
-    }
     const rows = fixtures[page === "activity" ? "events" : page]
     const size = pageSizes[page]
     if (scenario !== "large" || !size) return rows

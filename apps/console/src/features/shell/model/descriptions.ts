@@ -8,9 +8,8 @@ import type { Page } from "./pages.ts"
  */
 export const descriptions = {
   automations: "Connect application events to approved jobs, processing and notifications.",
-  overview: "Check system health, resource usage, backups and open incidents.",
-  inbox:
-    "Read notifications from your applications, review unresolved alerts and mark messages as read in your private workspace inbox.",
+  overview: "Check system health, resource usage and backups.",
+  inbox: "Read notifications from your applications and mark messages as read in your private workspace inbox.",
   activity:
     "Follow workspace changes by date and application. Open individual events to inspect their source, resource and related request trace.",
   applications:
@@ -68,10 +67,6 @@ export const descriptions = {
     "Explore service metrics over time and inspect recent samples to investigate performance or availability changes.",
   errors:
     "Investigate recorded errors, review when they occurred and follow related requests to identify affected operations.",
-  incidents:
-    "Track active and resolved incidents, inspect affected services and follow the timeline of each interruption.",
-  alerts:
-    "Review monitoring alerts and inspect the conditions that need attention across your applications and services.",
   guests: "Manage guest invitations and review the access available to people who have been invited to your workspace.",
   shares: "Review shared items, check link expiry and manage access to resources shared outside your workspace.",
   sessions: "Review browser sessions and check when each sign-in expires.",

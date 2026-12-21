@@ -24,7 +24,6 @@ export const categoryNames: Record<RetentionCategory, string> = {
   activity: "Event and delivery history",
   runs: "Workflow, automation and agent runs",
   usage: "AI usage records",
-  incidents: "Resolved incidents",
   audit: "Audit log",
   files: "Deleted files"
 }
@@ -50,7 +49,6 @@ export const targetNames: Readonly<Record<string, string>> = {
   "agents.runs": "Agent runs",
   "ai.requests": "AI requests",
   "ai.usage_days": "Daily AI usage",
-  "telemetry.incidents": "Resolved incidents",
   audit: "Audit log",
   "storage.reclaimBlobs": "Space used by deleted files",
   "storage.purgeRows": "Records of deleted files",
@@ -143,7 +141,6 @@ export function policyOf(draft: RetentionDraft): RetentionPolicy | undefined {
     activity: Number(draft.days.activity),
     runs: Number(draft.days.runs),
     usage: Number(draft.days.usage),
-    incidents: Number(draft.days.incidents),
     files: Number(draft.days.files),
     audit: draft.forever ? null : Number(draft.days.audit)
   }

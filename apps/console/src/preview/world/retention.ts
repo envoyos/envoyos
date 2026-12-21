@@ -55,7 +55,7 @@ export function retentionWorld(now: number): Status {
       run("workflows.runs", "runs", 42),
       run("agents.runs", "runs", 7),
       run("ai.requests", "usage", 0),
-      { ...run("telemetry.incidents", "incidents", 0), complete: false, failure: "EffectDrizzleQueryError" },
+      { ...run("ai.usage_days", "usage", 0), complete: false, failure: "EffectDrizzleQueryError" },
       run("audit", "audit", 0),
       run("storage.reclaimBlobs", "files", 23),
       run("storage.purgeRows", "files", 9),

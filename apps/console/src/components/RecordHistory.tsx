@@ -22,7 +22,6 @@ import { Status, statusLabel } from "./Status.tsx"
 export function RecordHistory(
   { entries, view: { page }, href, act }: Pick<Screen, "view" | "href" | "act"> & { entries: ReadonlyArray<Entry> }
 ) {
-  const notes = page === "incidents" || page === "alerts"
   const history = entries.filter((item) => fields(item).some(([key]) => !["id", "trace", "key"].includes(key)))
 
   if (!history.length) return null
@@ -64,7 +63,7 @@ export function RecordHistory(
   return (
     <section className="my-5">
       <h3 className="mb-3 font-medium">
-        {notes ? "Notes" : page === "accounts" ? "App access" : "Activity"}
+        {page === "accounts" ? "App access" : "Activity"}
       </h3>
       <ol className="ml-1 border-l border-hairline">
         {history.map((item, index) => {
@@ -79,24 +78,21 @@ export function RecordHistory(
             <li key={index} className="relative pl-4 pb-4 last:pb-0 text-xs">
               <span className="absolute top-1 -left-[4.5px] size-2 rounded-full border border-icon-muted bg-bg" />
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                {!notes && <span className="font-medium">{String(heading)}</span>}
+                <span className="font-medium">{String(heading)}</span>
                 <Status row={item} />
                 {typeof time === "number" && <time className="tabular-nums text-fg-muted">{display("at", time)}</time>}
               </div>
-              {notes && typeof item.body === "string" && <p className="mt-1 whitespace-pre-wrap">{item.body}</p>}
-              {!notes && (
-                <div className="flex flex-wrap gap-x-3 text-fg-muted">
-                  {fields(item).filter(([key, value]) =>
-                    value !== heading && value !== time &&
-                    !["id", "key", "trace", "run", "state", "status", "outcome", "decision", "severity", "generation"]
-                      .includes(key)
-                  ).map(([key, value]) => (
-                    <span key={key} className="mt-1">
-                      <span>{humanize(key)}</span> {display(key, value)}
-                    </span>
-                  ))}
-                </div>
-              )}
+              <div className="flex flex-wrap gap-x-3 text-fg-muted">
+                {fields(item).filter(([key, value]) =>
+                  value !== heading && value !== time &&
+                  !["id", "key", "trace", "run", "state", "status", "outcome", "decision", "severity", "generation"]
+                    .includes(key)
+                ).map(([key, value]) => (
+                  <span key={key} className="mt-1">
+                    <span>{humanize(key)}</span> {display(key, value)}
+                  </span>
+                ))}
+              </div>
               <div className="flex flex-wrap gap-3 [&_a]:mt-1 [&_a:hover]:underline">
                 {machine && <a href={href("machines", machine)}>View machine</a>}
                 {page === "accounts" && typeof item.id === "string" && (

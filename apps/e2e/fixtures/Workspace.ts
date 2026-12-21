@@ -62,13 +62,10 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   const admin = { origin: origins.api, "x-csrf": session.csrf }
 
   const applications = system + "/telemetry/applications"
-  const incidents = system + "/telemetry/incidents"
 
   // A signed-in guest keeps its session on owner-only routes: they refuse with 403, and only 401 signs out.
   expect((await guest.request.get(applications)).status()).toBe(403)
-  expect((await guest.request.get(incidents)).status()).toBe(403)
   expect(await (await request.get(applications)).json()).toMatchObject({ panel: "applications" })
-  expect((await request.get(incidents)).status()).toBe(200)
 
   const checkpoints = system + "/recovery/points"
 

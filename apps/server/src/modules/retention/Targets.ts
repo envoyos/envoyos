@@ -22,7 +22,6 @@ import * as Reclaim from "@envoyos/storage/maintenance/Reclaim"
 import * as Storage from "@envoyos/storage/maintenance/Retention"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { checkUsage } from "@envoyos/storage/uploads/Quota"
-import { pruneIncidents } from "@envoyos/telemetry/incidents/Retention"
 import * as Workflows from "@envoyos/workflows/Retention"
 
 import { pruneLimits } from "../../platform/ratelimit/Retention.ts"
@@ -68,7 +67,6 @@ export const targets: ReadonlyArray<Target> = [
   { name: "agents.runs", category: "runs", prune: Agents.pruneRuns },
   { name: "ai.requests", category: "usage", prune: pruneRequests },
   { name: "ai.usage_days", category: "usage", prune: pruneUsageDays },
-  { name: "telemetry.incidents", category: "incidents", prune: pruneIncidents },
   { name: "audit", category: "audit", prune: Identity.pruneAudit },
   { name: "storage.reclaimBlobs", category: "files", prune: Reclaim.reclaimBlobs, remote: true },
   // Purges 7 days after the `files` window, so a reclaimed file's row outlives its bytes by a week.

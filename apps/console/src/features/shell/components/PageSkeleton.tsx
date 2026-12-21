@@ -144,25 +144,6 @@ function AccessSkeleton() {
   )
 }
 
-function OpenAlerts() {
-  return (
-    <div role="status" aria-label="Loading alerts" className="grid gap-3 px-3 pt-4 @min-[720px]:px-[22px]">
-      <div className="flex h-5 items-center justify-between">
-        <SkeletonBox width={110} height={14} />
-        <SkeletonBox width={82} height={12} />
-      </div>
-      <div className="divide-y divide-hairline border-t border-hairline">
-        {["35%", "49%", "38%", "28%"].map((width) => (
-          <div key={width} className="flex h-12 items-center justify-between">
-            <SkeletonBox width={width} height={13} />
-            <SkeletonBox width={72} height={14} />
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 /** @internal */
 export function PageSkeleton({ detail }: { detail: boolean }) {
   const { view } = useScreen()
@@ -173,7 +154,6 @@ export function PageSkeleton({ detail }: { detail: boolean }) {
 
   if (page === "metrics" || page === "errors") return <MetricCards />
   if (page === "infrastructure") return <ResourceCards />
-  if (view.inbox === "alerts") return <OpenAlerts />
 
   return (
     <>
@@ -194,7 +174,7 @@ export function PageSkeleton({ detail }: { detail: boolean }) {
         </div>
       )}
       {(page === "logs" || page === "traces" && !detail) && <SignalCharts />}
-      {["machines", "incidents", "runs"].includes(page) && <Summary compact={page === "runs"} />}
+      {["machines", "runs"].includes(page) && <Summary compact={page === "runs"} />}
       <CollectionSkeleton />
       {page === "queues" && <WorkerPoliciesSkeleton />}
     </>

@@ -25,7 +25,7 @@ export interface View {
   readonly id: string
   readonly before: string
   readonly area?: "domains" | "delivery"
-  readonly inbox?: "unread" | "count" | "alerts"
+  readonly inbox?: "unread" | "count"
   readonly journalGeneration?: number
   readonly trace?: string
   readonly level?: "error" | "warning" | "info"

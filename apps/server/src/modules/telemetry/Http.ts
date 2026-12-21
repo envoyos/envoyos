@@ -1,21 +1,16 @@
 /**
- * Owner telemetry reads and incident commands.
+ * Owner telemetry reads.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import { telemetry } from "@envoyos/api/Telemetry"
-import { currentTraceId } from "@envoyos/database/TraceContext"
-import type { Principal } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
-import * as Registry from "@envoyos/telemetry/incidents/Registry"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
 import { deliveryHealth } from "@envoyos/telemetry/operations/Health"
 import * as Summaries from "@envoyos/telemetry/operations/Summaries"
-import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { currentOwner } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 
 const failure = Failure.declare(Failure.integration)
@@ -28,17 +23,6 @@ const failure = Failure.declare(Failure.integration)
  * @since 0.0.1
  */
 export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
-  // The span joins the request trace when one exists, so the audit row always carries a trace ID.
-  const principal = Effect.gen(function*() {
-    const actor = yield* currentOwner
-    const trace = yield* currentTraceId
-
-    return { owner: actor.id, apps, fresh: actor.fresh, trace } satisfies Principal
-  }).pipe(Effect.withSpan("Telemetry.principal"))
-
-  const owner = <A, E, R>(work: (actor: Principal) => Effect.Effect<A, E, R>) =>
-    Effect.flatMap(principal, work).pipe(failure)
-
   const summary =
     (panel: typeof Telemetry.panel.Type) =>
     ({ query }: { query: { readonly since?: typeof Telemetry.window.Type | undefined } }) =>
@@ -74,16 +58,7 @@ export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
       traces: ({ query }) =>
         Diagnostics.read({ kind: "search", mode: query.mode, app: query.app }, query.since).pipe(failure),
       trace: ({ params, query }) =>
-        Diagnostics.read({ kind: "trace", id: params.id }, query.since ?? "24h").pipe(failure),
-      alerts: () => Registry.list(true).pipe(failure),
-      incidents: () => Registry.list().pipe(failure),
-      incident: ({ params }) => Registry.inspect(params.id).pipe(failure),
-      acknowledge: ({ params }) => owner((actor) => Registry.change(actor, params.id, { kind: "acknowledge" })),
-      resolve: ({ params }) => owner((actor) => Registry.change(actor, params.id, { kind: "resolve" })),
-      note: ({ params, payload }) =>
-        owner((actor) => Registry.change(actor, params.id, { kind: "note", body: payload.body })),
-      silence: ({ params, payload }) =>
-        owner((actor) => Registry.change(actor, params.id, { kind: "silence", minutes: payload.minutes }))
+        Diagnostics.read({ kind: "trace", id: params.id }, query.since ?? "24h").pipe(failure)
     })
   )
 

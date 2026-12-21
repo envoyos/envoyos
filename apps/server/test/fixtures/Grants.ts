@@ -119,8 +119,6 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "storage.quotas": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "storage.recovery_pins": ["SELECT"],
   "storage.uploads": ["SELECT", "INSERT", "UPDATE", "DELETE"],
-  "telemetry.incidents": ["SELECT", "INSERT", "UPDATE", "DELETE"],
-  "telemetry.notes": ["SELECT", "INSERT"],
   "webhooks.attempts": {
     table: ["SELECT", "INSERT"],
     columns: { elapsed: ["UPDATE"], outcome: ["UPDATE"], reason: ["UPDATE"], status: ["UPDATE"] }

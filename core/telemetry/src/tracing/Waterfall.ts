@@ -63,7 +63,6 @@ const domains = new Set([
   "HealthExplain",
   "Idempotency",
   "Identity",
-  "Incidents",
   "Instructions",
   "Integrations",
   "Invitations",

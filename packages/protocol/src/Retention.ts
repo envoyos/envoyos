@@ -13,7 +13,7 @@ import { Schema } from "effect"
  * @category schemas
  * @since 0.0.1
  */
-export const retentionCategories = ["activity", "runs", "usage", "incidents", "audit", "files"] as const
+export const retentionCategories = ["activity", "runs", "usage", "audit", "files"] as const
 
 /**
  * One history category.
@@ -44,7 +44,6 @@ export const retentionLimits = {
   activity: { minimum: 7, maximum: 365 },
   runs: { minimum: 7, maximum: 730 },
   usage: { minimum: 62, maximum: 3650 },
-  incidents: { minimum: 30, maximum: 3650 },
   audit: { minimum: 365, maximum: 3650 },
   files: { minimum: 1, maximum: 90 }
 } as const satisfies Record<RetentionCategory, { readonly minimum: number; readonly maximum: number }>
@@ -64,7 +63,6 @@ export const RetentionPolicy = Schema.Struct({
   activity: days("activity"),
   runs: days("runs"),
   usage: days("usage"),
-  incidents: days("incidents"),
   audit: Schema.NullOr(days("audit")),
   files: days("files")
 })
@@ -89,7 +87,6 @@ export const defaultRetention: RetentionPolicy = {
   activity: 30,
   runs: 90,
   usage: 400,
-  incidents: 180,
   audit: 730,
   files: 7
 }

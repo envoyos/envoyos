@@ -25,12 +25,7 @@ function backup(rows: ReadonlyArray<Entry>) {
 const readings = [
   ["applications", "Registered apps", (rows: ReadonlyArray<Entry>) => rows.length.toLocaleString()],
   ["usage", "AI spend (30 days)", (rows: ReadonlyArray<Entry>) => thirtyDayUsage(rows).spend],
-  ["backups", "Last verified backup", backup],
-  [
-    "incidents",
-    "Open incidents",
-    (rows: ReadonlyArray<Entry>) => rows.filter((row) => !row.resolved).length.toLocaleString()
-  ]
+  ["backups", "Last verified backup", backup]
 ] as const
 
 function Summary({ reading: [page, label, describe] }: { reading: typeof readings[number] }) {
@@ -66,7 +61,7 @@ function Summary({ reading: [page, label, describe] }: { reading: typeof reading
 /** @internal */
 export function WorkspaceSummary() {
   return (
-    <div className="grid grid-cols-2 gap-3 px-3 pb-4 @min-[720px]:px-[22px] @min-[920px]:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 px-3 pb-4 @min-[720px]:px-[22px] @min-[920px]:grid-cols-3">
       {readings.map((reading) => <Summary key={reading[0]} reading={reading} />)}
     </div>
   )

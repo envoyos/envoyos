@@ -129,9 +129,7 @@ export function Inspector(
           label="Loading activity"
           id={"history-" + view.page}
           data={result._tag === "Success" ? related : undefined}
-          sample={view.page === "incidents" || view.page === "alerts"
-            ? [{ at: Date.now(), body: "Investigation in progress" }]
-            : ["Request received", "Processing", "Completed"].map((name) => ({ name, at: Date.now() }))}
+          sample={["Request received", "Processing", "Completed"].map((name) => ({ name, at: Date.now() }))}
         >
           {(entries) => <RecordHistory entries={entries} view={view} href={href} act={act} />}
         </Skeleton>

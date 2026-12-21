@@ -1,142 +1,24 @@
-import { NodeHttpServer, NodeServices } from "@effect/platform-node"
+import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import * as Budgets from "@envoyos/ai/Budgets"
 import { requests } from "@envoyos/ai/Schema"
-import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { deliver } from "@envoyos/events/Dispatch"
 import { publish } from "@envoyos/events/Outbox"
-import { families, sessions } from "@envoyos/identity/Schema"
-import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
-import * as Registry from "@envoyos/telemetry/incidents/Registry"
-import { incidents } from "@envoyos/telemetry/incidents/Schema"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import { read } from "@envoyos/telemetry/operations/Summaries"
-import { expectFailure } from "@envoyos/testing/Failures"
-import { Clock, ConfigProvider, Effect, Layer, Metric } from "effect"
-import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
-import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { ConfigProvider, Effect, Layer, Metric } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { consumers } from "../../src/modules/events/Dispatch.ts"
-import { telemetryRoutes } from "../../src/modules/telemetry/Http.ts"
-import { ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const apps = ["alpha"]
 
-// Nothing in Core raises incidents now, so the tests seed one row directly.
-const insertIncident = Effect.fnUntraced(function*(started: number) {
-  const db = yield* Database
-
-  return yield* db.insert(incidents).values({
-    environment: "production",
-    fingerprint: randomUUID(),
-    rule: "Queue stalled",
-    app: "alpha",
-    severity: "high",
-    started,
-    detected: started
-  }).returning({ id: incidents.id })
-})
-
 layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
-  it.effect("serializes audited incident actions and hides silenced alerts until the silence ends", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-      const actor = { owner: OwnerId.make(randomUUID()), apps, fresh: true, trace: randomUUID() }
-      const started = Date.UTC(2026, 11, 12)
-
-      yield* TestClock.setTime(started)
-
-      yield* Effect.gen(function*() {
-        const [{ id }] = yield* insertIncident(started)
-
-        yield* Registry.change({ ...actor, fresh: false }, id, { kind: "resolve" }).pipe(
-          expectFailure({ _tag: "FreshSignInRequired" })
-        )
-
-        yield* Registry.change(actor, id, { kind: "note", body: "Checking worker" })
-        yield* Registry.change(actor, id, { kind: "acknowledge" })
-        yield* Registry.change(actor, id, { kind: "silence", minutes: 1 })
-
-        assert.isEmpty(yield* Registry.list(true))
-
-        yield* TestClock.adjust("1 minute")
-
-        assert.lengthOf(yield* Registry.list(true), 1)
-
-        yield* Registry.change(actor, id, { kind: "resolve" })
-        yield* Registry.change(actor, id, { kind: "resolve" })
-
-        const { incident, notes } = yield* Registry.inspect(id)
-
-        assert.isEmpty(yield* Registry.list(true))
-        assert.strictEqual(incident.acknowledged, started)
-        assert.strictEqual(incident.resolved, started + 60000)
-        assert.strictEqual(notes[0].body, "Checking worker")
-        yield* Registry.change(actor, id, { kind: "silence", minutes: 1 }).pipe(
-          expectFailure({ _tag: "IntegrationError", reason: "Conflict" })
-        )
-      }).pipe(Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({}))]))
-    }))
-
-  it.effect("keeps a stale owner signed in on incident changes", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-      const now = yield* Clock.currentTimeMillis
-      const owner = telemetryRoutes([])
-      const server = HttpRouter.serve(
-        HttpApiBuilder.layer(HttpApi.make("workspace").add(owner.group)).pipe(
-          Layer.provide(owner.layer),
-          Layer.provide(ownerSession([]))
-        ),
-        { disableListenLog: true, disableLogger: true }
-      ).pipe(
-        Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provideMerge(runtime),
-        Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))
-      )
-
-      yield* Effect.gen(function*() {
-        const db = yield* Database
-        const client = yield* HttpClient.HttpClient
-        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
-        const [incident] = yield* insertIncident(now)
-
-        const session = randomUUID()
-        const [family] = yield* db.insert(families).values({
-          subject: randomUUID(),
-          digest: randomUUID(),
-          kind: "owner",
-          verified: now - 3600000,
-          expires: now + 600000
-        }).returning()
-        yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(session), family: family.id })
-
-        const headers = {
-          host,
-          origin: "https://console.example.test",
-          cookie: appCookie("system") + "=" + session,
-          "x-csrf": proof(session, "system")
-        }
-        const unknown = yield* client.execute(
-          HttpClientRequest.get("/system/telemetry/incidents/" + randomUUID(), { headers })
-        )
-        assert.strictEqual(unknown.status, 404)
-        assert.deepStrictEqual(yield* unknown.json, { _tag: "Missing" })
-
-        const stale = yield* client.execute(
-          HttpClientRequest.post("/system/telemetry/incidents/" + incident.id + "/acknowledge", { headers })
-        )
-        assert.strictEqual(stale.status, 403)
-        assert.deepStrictEqual(yield* stale.json, { _tag: "FreshSignInRequired" })
-      }).pipe(Effect.provide(server))
-    }).pipe(Effect.scoped))
-
   it.effect("counts only matching roles and models toward the AI budget percentage", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

@@ -67,10 +67,9 @@ export function SectionTabs({ page, href, params }: {
       <Links
         label="Inbox views"
         tabs={[
-          ["All", link("inbox"), inbox && folder !== "unread" && folder !== "alerts"],
+          ["All", link("inbox"), inbox && folder !== "unread"],
           ["Unread", link("inbox") + "&folder=unread", inbox && folder === "unread"],
-          ["Approvals", link("approvals"), !inbox],
-          ["Alerts", link("inbox") + "&folder=alerts", inbox && folder === "alerts"]
+          ["Approvals", link("approvals"), !inbox]
         ]}
       />
     )

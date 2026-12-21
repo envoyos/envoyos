@@ -186,9 +186,6 @@ export function preview(scenario: string) {
             active: false
           }))
         }
-        if (page === "incidents" || page === "alerts") {
-          return [{ at: now - 5 * minute, body: "Waiting for account authorization." }]
-        }
         if (page === "schedules") {
           const schedule = fixtures.schedules.find((item) => item.id === id)
 

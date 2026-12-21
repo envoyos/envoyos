@@ -50,7 +50,6 @@
     "logs": "node --conditions=workspace-source apps/server/src/Operator.ts logs",
     "traces": "node --conditions=workspace-source apps/server/src/Operator.ts traces",
     "metrics": "node --conditions=workspace-source apps/server/src/Operator.ts metrics",
-    "incidents": "node --conditions=workspace-source apps/server/src/Operator.ts incidents",
     "ai": "node --conditions=workspace-source apps/server/src/Operator.ts ai",
     "agents": "node --conditions=workspace-source apps/server/src/Operator.ts agents",
     "skills": "node --conditions=workspace-source apps/server/src/Operator.ts skills",

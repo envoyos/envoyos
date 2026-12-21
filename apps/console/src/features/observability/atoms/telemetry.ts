@@ -82,10 +82,6 @@ export const deliveryAtom = Atom.family((since: View["since"]) => EnvoyosApiClie
   reactivityKeys: queryKeys.telemetry.list
 }))
 
-const alertsAtom = EnvoyosApiClient.query("telemetry", "alerts", { reactivityKeys: queryKeys.telemetry.list })
-
-const incidentsAtom = EnvoyosApiClient.query("telemetry", "incidents", { reactivityKeys: queryKeys.telemetry.list })
-
 function metricsProjection(name: typeof panel.Type): Projection {
   return Effect.fnUntraced(function*({ since }, get) {
     const { values, ...sample } = yield* get.result(sampleAtom(name, since))
@@ -103,8 +99,6 @@ function metricsProjection(name: typeof panel.Type): Projection {
 export const telemetryQueries = {
   "logs": tracesProjection,
   "traces": tracesProjection,
-  "alerts": (_view, get) => get.result(alertsAtom),
-  "incidents": (_view, get) => get.result(incidentsAtom),
   "database": metricsProjection("database"),
   "infrastructure": metricsProjection("infrastructure"),
   "errors": Effect.fnUntraced(function*(view, get) {
@@ -213,17 +207,3 @@ export const telemetryQueries = {
     return [...cards, ...charts]
   })
 } satisfies Record<string, Projection>
-
-const incidentAtom = Atom.family((id: string) => EnvoyosApiClient.query("telemetry", "incident", {
-  params: { id },
-  reactivityKeys: queryKeys.telemetry.detail(id)
-}))
-
-/**
- * Notes stay in the selected incident and out of shared telemetry attributes.
- * @stability unstable
- * @category queries
- * @since 0.0.1
- */
-export const incidentNotes: Projection = ({ id }, get) =>
-  get.result(incidentAtom(id)).pipe(Effect.map((result) => result.notes))

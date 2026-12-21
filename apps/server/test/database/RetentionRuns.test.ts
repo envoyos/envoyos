@@ -9,8 +9,6 @@ import { type AgentId, type AgentRunId, type ObjectId, OwnerId, type RunId } fro
 import { pruneMoves, pruneUploads } from "@envoyos/storage/maintenance/Retention"
 import { moves } from "@envoyos/storage/maintenance/Schema"
 import { blobs, uploads } from "@envoyos/storage/uploads/Schema"
-import { pruneIncidents } from "@envoyos/telemetry/incidents/Retention"
-import { incidents, notes } from "@envoyos/telemetry/incidents/Schema"
 import { pruneOccurrences, pruneRuns, pruneToolRuns } from "@envoyos/workflows/Retention"
 import { occurrences, schedules } from "@envoyos/workflows/scheduling/Schema"
 import { attempts, history, runs, toolFlows, toolRuns } from "@envoyos/workflows/Schema"
@@ -24,7 +22,7 @@ const day = 86_400_000
 const now = Date.UTC(2026, 2, 31, 23)
 const owner = OwnerId.make(randomUUID())
 
-layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and incidents", (it) => {
+layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and uploads", (it) => {
   it.effect("prunes terminal runs with their attempts, history and occurrences", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
@@ -291,39 +289,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and i
           ),
           [monthStart, cutoffDay]
         )
-      }).pipe(Effect.provide(runtime))
-    }))
-
-  it.effect("prunes resolved incidents with their notes and keeps open ones", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-
-      yield* Effect.gen(function*() {
-        const db = yield* Database
-        const old = now - 181 * day
-        const incident = (fingerprint: string, resolved: number | null) => ({
-          environment: "production" as const,
-          fingerprint,
-          rule: "errors",
-          severity: "warning" as const,
-          started: old,
-          detected: old,
-          resolved
-        })
-
-        const [resolved, open] = yield* db.insert(incidents).values([
-          incident(randomUUID(), old),
-          incident(randomUUID(), null)
-        ]).returning({ id: incidents.id })
-        yield* db.insert(notes).values({ incident: resolved.id, at: old, body: "Fixed" })
-
-        assert.strictEqual(yield* pruneIncidents(now - 180 * day, 500), 1)
-        assert.deepStrictEqual(
-          (yield* db.select({ id: incidents.id }).from(incidents).where(inArray(incidents.id, [resolved.id, open.id])))
-            .map((row) => row.id),
-          [open.id]
-        )
-        assert.isEmpty(yield* db.select().from(notes).where(eq(notes.incident, resolved.id)))
       }).pipe(Effect.provide(runtime))
     }))
 

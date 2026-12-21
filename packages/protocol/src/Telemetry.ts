@@ -1,5 +1,5 @@
 /**
- * Bounded operator queries and incident history.
+ * Bounded operator queries.
  *
  * @stability unstable
  * @since 0.0.1
@@ -16,10 +16,6 @@ const uuid = Uuid
 const time = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
 const optionalTime = Schema.NullOr(time)
-
-const rule = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9 ._:-]{0,127}$/))
-
-const severity = Schema.Literals(["critical", "high", "warning", "info"])
 
 /**
  * Names of fixed dashboard panels. No expression language is exposed.
@@ -123,55 +119,6 @@ export const records = Schema.Struct({
     )
   }))
 })
-
-/**
- * An alert occurrence is identified by fingerprint and start time.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const incident = Schema.Struct({
-  id: uuid,
-  rule,
-  app: Schema.NullOr(application),
-  severity,
-  started: time,
-  detected: time,
-  acknowledged: optionalTime,
-  resolved: optionalTime,
-  silencedUntil: optionalTime
-})
-
-/**
- * Operator notes never become log or trace attributes.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const note = Schema.NonEmptyString.check(Schema.isMaxLength(2000))
-
-/**
- * Acknowledgement and resolution are independent, irreversible milestones.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const detail = Schema.Struct({
-  incident,
-  notes: Schema.Array(Schema.Struct({ id: uuid, at: time, body: note }))
-})
-
-/**
- * An alert can be muted in Console for at most a day.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const silence = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1440 }))
 
 /**
  * Fixed trace searches prevent arbitrary backend queries.

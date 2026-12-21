@@ -18,7 +18,6 @@ const detailRoutes = new Set<Page>([
   "accounts",
   "bindings",
   "devices",
-  "incidents",
   "webhooks",
   "applications"
 ])

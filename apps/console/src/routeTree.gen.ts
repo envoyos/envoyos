@@ -16,7 +16,6 @@ import { Route as AppActivityRouteImport } from "./routes/_app/activity"
 import { Route as AppAgentRunsRouteImport } from "./routes/_app/agent-runs"
 import { Route as AppAgentsRouteImport } from "./routes/_app/agents"
 import { Route as AppAiAccessRouteImport } from "./routes/_app/ai-access"
-import { Route as AppAlertsRouteImport } from "./routes/_app/alerts"
 import { Route as AppApprovalsRouteImport } from "./routes/_app/approvals"
 import { Route as AppAuditRouteImport } from "./routes/_app/audit"
 import { Route as AppAutomationsRouteImport } from "./routes/_app/automations"
@@ -33,7 +32,6 @@ import { Route as AppEventsRouteImport } from "./routes/_app/events"
 import { Route as AppExecutionsRouteImport } from "./routes/_app/executions"
 import { Route as AppGuestsRouteImport } from "./routes/_app/guests"
 import { Route as AppInboxRouteImport } from "./routes/_app/inbox"
-import { Route as AppIncidentsRouteImport } from "./routes/_app/incidents"
 import { Route as AppInfrastructureRouteImport } from "./routes/_app/infrastructure"
 import { Route as AppIntegrationsRouteImport } from "./routes/_app/integrations"
 import { Route as AppLogsRouteImport } from "./routes/_app/logs"
@@ -65,7 +63,6 @@ import { Route as AppApplicationsAppIdRouteImport } from "./routes/_app/applicat
 import { Route as AppBindingsBindingIdRouteImport } from "./routes/_app/bindings/$bindingId"
 import { Route as AppDeploymentsDeploymentIdRouteImport } from "./routes/_app/deployments/$deploymentId"
 import { Route as AppDevicesDeviceIdRouteImport } from "./routes/_app/devices/$deviceId"
-import { Route as AppIncidentsIncidentIdRouteImport } from "./routes/_app/incidents/$incidentId"
 import { Route as AppMachinesMachineIdRouteImport } from "./routes/_app/machines/$machineId"
 import { Route as AppRunsIndexRouteImport } from "./routes/_app/runs/index"
 import { Route as AppRunsRunIdRouteImport } from "./routes/_app/runs/$runId"
@@ -108,11 +105,6 @@ const AppAgentsRoute = AppAgentsRouteImport.update({
 const AppAiAccessRoute = AppAiAccessRouteImport.update({
   id: "/ai-access",
   path: "/ai-access",
-  getParentRoute: () => AppRoute,
-} as any)
-const AppAlertsRoute = AppAlertsRouteImport.update({
-  id: "/alerts",
-  path: "/alerts",
   getParentRoute: () => AppRoute,
 } as any)
 const AppApprovalsRoute = AppApprovalsRouteImport.update({
@@ -193,11 +185,6 @@ const AppGuestsRoute = AppGuestsRouteImport.update({
 const AppInboxRoute = AppInboxRouteImport.update({
   id: "/inbox",
   path: "/inbox",
-  getParentRoute: () => AppRoute,
-} as any)
-const AppIncidentsRoute = AppIncidentsRouteImport.update({
-  id: "/incidents",
-  path: "/incidents",
   getParentRoute: () => AppRoute,
 } as any)
 const AppInfrastructureRoute = AppInfrastructureRouteImport.update({
@@ -356,11 +343,6 @@ const AppDevicesDeviceIdRoute = AppDevicesDeviceIdRouteImport.update({
   path: "/$deviceId",
   getParentRoute: () => AppDevicesRoute,
 } as any)
-const AppIncidentsIncidentIdRoute = AppIncidentsIncidentIdRouteImport.update({
-  id: "/$incidentId",
-  path: "/$incidentId",
-  getParentRoute: () => AppIncidentsRoute,
-} as any)
 const AppMachinesMachineIdRoute = AppMachinesMachineIdRouteImport.update({
   id: "/$machineId",
   path: "/$machineId",
@@ -414,7 +396,6 @@ export interface FileRoutesByFullPath {
   "/agent-runs": typeof AppAgentRunsRouteWithChildren
   "/agents": typeof AppAgentsRoute
   "/ai-access": typeof AppAiAccessRoute
-  "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
   "/automations": typeof AppAutomationsRoute
@@ -431,7 +412,6 @@ export interface FileRoutesByFullPath {
   "/executions": typeof AppExecutionsRoute
   "/guests": typeof AppGuestsRoute
   "/inbox": typeof AppInboxRoute
-  "/incidents": typeof AppIncidentsRouteWithChildren
   "/infrastructure": typeof AppInfrastructureRoute
   "/integrations": typeof AppIntegrationsRoute
   "/logs": typeof AppLogsRoute
@@ -462,7 +442,6 @@ export interface FileRoutesByFullPath {
   "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
   "/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
   "/devices/$deviceId": typeof AppDevicesDeviceIdRoute
-  "/incidents/$incidentId": typeof AppIncidentsIncidentIdRoute
   "/machines/$machineId": typeof AppMachinesMachineIdRoute
   "/runs/$runId": typeof AppRunsRunIdRoute
   "/schedules/$scheduleId": typeof AppSchedulesScheduleIdRoute
@@ -480,7 +459,6 @@ export interface FileRoutesByTo {
   "/agent-runs": typeof AppAgentRunsRouteWithChildren
   "/agents": typeof AppAgentsRoute
   "/ai-access": typeof AppAiAccessRoute
-  "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
   "/automations": typeof AppAutomationsRoute
@@ -497,7 +475,6 @@ export interface FileRoutesByTo {
   "/executions": typeof AppExecutionsRoute
   "/guests": typeof AppGuestsRoute
   "/inbox": typeof AppInboxRoute
-  "/incidents": typeof AppIncidentsRouteWithChildren
   "/infrastructure": typeof AppInfrastructureRoute
   "/integrations": typeof AppIntegrationsRoute
   "/logs": typeof AppLogsRoute
@@ -529,7 +506,6 @@ export interface FileRoutesByTo {
   "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
   "/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
   "/devices/$deviceId": typeof AppDevicesDeviceIdRoute
-  "/incidents/$incidentId": typeof AppIncidentsIncidentIdRoute
   "/machines/$machineId": typeof AppMachinesMachineIdRoute
   "/runs/$runId": typeof AppRunsRunIdRoute
   "/schedules/$scheduleId": typeof AppSchedulesScheduleIdRoute
@@ -549,7 +525,6 @@ export interface FileRoutesById {
   "/_app/agent-runs": typeof AppAgentRunsRouteWithChildren
   "/_app/agents": typeof AppAgentsRoute
   "/_app/ai-access": typeof AppAiAccessRoute
-  "/_app/alerts": typeof AppAlertsRoute
   "/_app/approvals": typeof AppApprovalsRoute
   "/_app/audit": typeof AppAuditRoute
   "/_app/automations": typeof AppAutomationsRoute
@@ -566,7 +541,6 @@ export interface FileRoutesById {
   "/_app/executions": typeof AppExecutionsRoute
   "/_app/guests": typeof AppGuestsRoute
   "/_app/inbox": typeof AppInboxRoute
-  "/_app/incidents": typeof AppIncidentsRouteWithChildren
   "/_app/infrastructure": typeof AppInfrastructureRoute
   "/_app/integrations": typeof AppIntegrationsRoute
   "/_app/logs": typeof AppLogsRoute
@@ -598,7 +572,6 @@ export interface FileRoutesById {
   "/_app/bindings/$bindingId": typeof AppBindingsBindingIdRoute
   "/_app/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
   "/_app/devices/$deviceId": typeof AppDevicesDeviceIdRoute
-  "/_app/incidents/$incidentId": typeof AppIncidentsIncidentIdRoute
   "/_app/machines/$machineId": typeof AppMachinesMachineIdRoute
   "/_app/runs/$runId": typeof AppRunsRunIdRoute
   "/_app/schedules/$scheduleId": typeof AppSchedulesScheduleIdRoute
@@ -619,7 +592,6 @@ export interface FileRouteTypes {
     | "/agent-runs"
     | "/agents"
     | "/ai-access"
-    | "/alerts"
     | "/approvals"
     | "/audit"
     | "/automations"
@@ -636,7 +608,6 @@ export interface FileRouteTypes {
     | "/executions"
     | "/guests"
     | "/inbox"
-    | "/incidents"
     | "/infrastructure"
     | "/integrations"
     | "/logs"
@@ -667,7 +638,6 @@ export interface FileRouteTypes {
     | "/bindings/$bindingId"
     | "/deployments/$deploymentId"
     | "/devices/$deviceId"
-    | "/incidents/$incidentId"
     | "/machines/$machineId"
     | "/runs/$runId"
     | "/schedules/$scheduleId"
@@ -685,7 +655,6 @@ export interface FileRouteTypes {
     | "/agent-runs"
     | "/agents"
     | "/ai-access"
-    | "/alerts"
     | "/approvals"
     | "/audit"
     | "/automations"
@@ -702,7 +671,6 @@ export interface FileRouteTypes {
     | "/executions"
     | "/guests"
     | "/inbox"
-    | "/incidents"
     | "/infrastructure"
     | "/integrations"
     | "/logs"
@@ -734,7 +702,6 @@ export interface FileRouteTypes {
     | "/bindings/$bindingId"
     | "/deployments/$deploymentId"
     | "/devices/$deviceId"
-    | "/incidents/$incidentId"
     | "/machines/$machineId"
     | "/runs/$runId"
     | "/schedules/$scheduleId"
@@ -753,7 +720,6 @@ export interface FileRouteTypes {
     | "/_app/agent-runs"
     | "/_app/agents"
     | "/_app/ai-access"
-    | "/_app/alerts"
     | "/_app/approvals"
     | "/_app/audit"
     | "/_app/automations"
@@ -770,7 +736,6 @@ export interface FileRouteTypes {
     | "/_app/executions"
     | "/_app/guests"
     | "/_app/inbox"
-    | "/_app/incidents"
     | "/_app/infrastructure"
     | "/_app/integrations"
     | "/_app/logs"
@@ -802,7 +767,6 @@ export interface FileRouteTypes {
     | "/_app/bindings/$bindingId"
     | "/_app/deployments/$deploymentId"
     | "/_app/devices/$deviceId"
-    | "/_app/incidents/$incidentId"
     | "/_app/machines/$machineId"
     | "/_app/runs/$runId"
     | "/_app/schedules/$scheduleId"
@@ -868,13 +832,6 @@ declare module "@tanstack/react-router" {
       path: "/ai-access"
       fullPath: "/ai-access"
       preLoaderRoute: typeof AppAiAccessRouteImport
-      parentRoute: typeof AppRoute
-    }
-    "/_app/alerts": {
-      id: "/_app/alerts"
-      path: "/alerts"
-      fullPath: "/alerts"
-      preLoaderRoute: typeof AppAlertsRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/approvals": {
@@ -987,13 +944,6 @@ declare module "@tanstack/react-router" {
       path: "/inbox"
       fullPath: "/inbox"
       preLoaderRoute: typeof AppInboxRouteImport
-      parentRoute: typeof AppRoute
-    }
-    "/_app/incidents": {
-      id: "/_app/incidents"
-      path: "/incidents"
-      fullPath: "/incidents"
-      preLoaderRoute: typeof AppIncidentsRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/infrastructure": {
@@ -1213,13 +1163,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppDevicesDeviceIdRouteImport
       parentRoute: typeof AppDevicesRoute
     }
-    "/_app/incidents/$incidentId": {
-      id: "/_app/incidents/$incidentId"
-      path: "/$incidentId"
-      fullPath: "/incidents/$incidentId"
-      preLoaderRoute: typeof AppIncidentsIncidentIdRouteImport
-      parentRoute: typeof AppIncidentsRoute
-    }
     "/_app/machines/$machineId": {
       id: "/_app/machines/$machineId"
       path: "/$machineId"
@@ -1346,18 +1289,6 @@ const AppDevicesRouteWithChildren = AppDevicesRoute._addFileChildren(
   AppDevicesRouteChildren,
 )
 
-interface AppIncidentsRouteChildren {
-  AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
-}
-
-const AppIncidentsRouteChildren: AppIncidentsRouteChildren = {
-  AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
-}
-
-const AppIncidentsRouteWithChildren = AppIncidentsRoute._addFileChildren(
-  AppIncidentsRouteChildren,
-)
-
 interface AppMachinesRouteChildren {
   AppMachinesMachineIdRoute: typeof AppMachinesMachineIdRoute
 }
@@ -1424,7 +1355,6 @@ interface AppRouteChildren {
   AppAgentRunsRoute: typeof AppAgentRunsRouteWithChildren
   AppAgentsRoute: typeof AppAgentsRoute
   AppAiAccessRoute: typeof AppAiAccessRoute
-  AppAlertsRoute: typeof AppAlertsRoute
   AppApprovalsRoute: typeof AppApprovalsRoute
   AppAuditRoute: typeof AppAuditRoute
   AppAutomationsRoute: typeof AppAutomationsRoute
@@ -1441,7 +1371,6 @@ interface AppRouteChildren {
   AppExecutionsRoute: typeof AppExecutionsRoute
   AppGuestsRoute: typeof AppGuestsRoute
   AppInboxRoute: typeof AppInboxRoute
-  AppIncidentsRoute: typeof AppIncidentsRouteWithChildren
   AppInfrastructureRoute: typeof AppInfrastructureRoute
   AppIntegrationsRoute: typeof AppIntegrationsRoute
   AppLogsRoute: typeof AppLogsRoute
@@ -1481,7 +1410,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAgentRunsRoute: AppAgentRunsRouteWithChildren,
   AppAgentsRoute: AppAgentsRoute,
   AppAiAccessRoute: AppAiAccessRoute,
-  AppAlertsRoute: AppAlertsRoute,
   AppApprovalsRoute: AppApprovalsRoute,
   AppAuditRoute: AppAuditRoute,
   AppAutomationsRoute: AppAutomationsRoute,
@@ -1498,7 +1426,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppExecutionsRoute: AppExecutionsRoute,
   AppGuestsRoute: AppGuestsRoute,
   AppInboxRoute: AppInboxRoute,
-  AppIncidentsRoute: AppIncidentsRouteWithChildren,
   AppInfrastructureRoute: AppInfrastructureRoute,
   AppIntegrationsRoute: AppIntegrationsRoute,
   AppLogsRoute: AppLogsRoute,

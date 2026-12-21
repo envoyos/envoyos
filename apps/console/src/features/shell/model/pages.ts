@@ -64,9 +64,7 @@ export const groups = [
     ["logs", "Logs", Icons.TerminalIcon],
     ["traces", "Traces", Icons.GitMergeIcon],
     ["metrics", "Metrics", Icons.ChartSplineIcon],
-    ["errors", "Errors", Icons.CircleAlert],
-    ["incidents", "Incidents", Icons.TriangleAlertIcon],
-    ["alerts", "Alerts", Icons.BellIcon]
+    ["errors", "Errors", Icons.CircleAlert]
   ]],
   ["Access", [
     ["guests", "Members", Icons.UsersIcon],

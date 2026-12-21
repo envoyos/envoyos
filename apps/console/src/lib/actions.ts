@@ -72,9 +72,6 @@ export const labels = {
   narrow: "Reduce permissions",
   reset: "Reset demo",
   remove: "Revoke invitation",
-  acknowledge: "Acknowledge",
-  resolve: "Resolve",
-  silence: "Silence for 1 hour",
   close: "Close session",
   addConnection: "Add provider",
   updateConnection: "Update provider",
@@ -141,9 +138,6 @@ export const receipts: Partial<Record<Change["action"], string>> = {
   disableGuest: "Guest disabled",
   narrow: "Permissions reduced",
   remove: "Invitation revoked",
-  acknowledge: "Incident acknowledged",
-  resolve: "Incident resolved",
-  silence: "Alerts silenced for one hour",
   close: "Session closed",
   revokeClient: "Client revoked",
   stop: "Cancellation requested",
@@ -202,9 +196,6 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
       return row.revoked ? [] : ["revoke"]
     case "shares":
       return row.revoked || state(row) === "Expired" ? [] : ["unpublish"]
-    case "alerts":
-    case "incidents":
-      return row.resolved ? [] : [...(row.acknowledged ? [] : ["acknowledge" as const]), "resolve", "silence"]
     case "mcp":
       if (row.section === "Clients" && !row.revoked) return ["revokeClient"]
       return row.section === "Sessions" && !row.closed ? ["close"] : []

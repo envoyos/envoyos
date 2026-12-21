@@ -36,8 +36,8 @@ export function PageActions({ collapsed, search, origin, refresh, update }: {
   return (
     <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 text-xs">
       {!operator.preview && <Watch origin={origin} refresh={refresh} />}
-      {pending && page === "inbox" && view.inbox !== "alerts" && <SkeletonBox width={104} height={24} radius={12} />}
-      {page === "inbox" && view.inbox !== "alerts" && !selected &&
+      {pending && page === "inbox" && <SkeletonBox width={104} height={24} radius={12} />}
+      {page === "inbox" && !selected &&
         rows.some((row) => row.status === "Unread") && (
         <Button size="sm" variant="ghost" onClick={() => act("readAll", { name: "Inbox" })}>
           Mark all as read

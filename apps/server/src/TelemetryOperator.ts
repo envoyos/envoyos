@@ -1,22 +1,18 @@
 /**
- * Local observability commands use the same bounded readers and audited actions as Console.
+ * Local observability commands use the same bounded readers as Console.
  *
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid } from "@envoyos/api/Contract"
 import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
-import type { Principal } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import * as Registry from "@envoyos/telemetry/incidents/Registry"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
 import * as Summaries from "@envoyos/telemetry/operations/Summaries"
 import { Config, Console, Effect, type FileSystem, Option } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import type { HttpClient } from "effect/http"
-import { randomUUID } from "node:crypto"
 
 import type { OperatorError } from "./modules/system/OperatorError.ts"
 import { traceTree } from "./modules/telemetry/TraceTree.ts"
@@ -29,8 +25,6 @@ type Owner = <A, E, R>(
   OperatorError,
   Exclude<R, Database | Credentials> | FileSystem.FileSystem | HttpClient.HttpClient
 >
-
-const id = Argument.String("id").pipe(Argument.withSchema(uuid))
 
 const window = Flag.Literals("since", Telemetry.window.literals)
 
@@ -45,13 +39,6 @@ const filters = {
 const selection = (
   options: { app: Option.Option<string>; level: Option.Option<typeof Telemetry.level.Type> }
 ) => ({ kind: "logs", app: Option.getOrUndefined(options.app), level: Option.getOrUndefined(options.level) } as const)
-
-const principal = (owner: OwnerId, apps: ReadonlyArray<string>): Principal => ({
-  owner,
-  apps,
-  fresh: true,
-  trace: randomUUID()
-})
 
 interface Cursor {
   readonly at: number
@@ -168,32 +155,5 @@ export const telemetryCommands = (asOwner: Owner) => {
     )
   ]))
 
-  const incidents = Command.make("incidents").pipe(Command.withSubcommands([
-    Command.make(
-      "list",
-      { active: Flag.Boolean("active").pipe(Flag.withDefault(false)) },
-      ({ active }) => asOwner(() => Registry.list(active))
-    ),
-    Command.make("inspect", { id }, ({ id }) => asOwner(() => Registry.inspect(id))),
-    ...(["acknowledge", "resolve"] as const).map((kind) =>
-      Command.make(
-        kind,
-        { id },
-        ({ id }) => asOwner((owner, apps) => Registry.change(principal(owner, apps), id, { kind }))
-      )
-    ),
-    Command.make(
-      "note",
-      { id, body: Argument.String("body").pipe(Argument.withSchema(Telemetry.note)) },
-      ({ id, body }) => asOwner((owner, apps) => Registry.change(principal(owner, apps), id, { kind: "note", body }))
-    ),
-    Command.make(
-      "silence",
-      { id, minutes: Flag.Int("minutes").pipe(Flag.withSchema(Telemetry.silence)) },
-      ({ id, minutes }) =>
-        asOwner((owner, apps) => Registry.change(principal(owner, apps), id, { kind: "silence", minutes }))
-    )
-  ]))
-
-  return [telemetry, metrics, logs, traces, incidents] as const
+  return [telemetry, metrics, logs, traces] as const
 }

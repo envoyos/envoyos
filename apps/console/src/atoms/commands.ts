@@ -11,7 +11,6 @@ import { retentionCommands } from "../features/data/atoms/retention.ts"
 import { searchCommands } from "../features/data/atoms/searchActions.ts"
 import { executionCommands } from "../features/execution/atoms/executionActions.ts"
 import { intelligenceCommands } from "../features/intelligence/atoms/intelligenceActions.ts"
-import { telemetryCommands } from "../features/observability/atoms/telemetryActions.ts"
 import {
   changeInstallation,
   inviteGuest,
@@ -46,7 +45,6 @@ export const commands: Record<Change["action"], Operation> = {
   ...inventoryCommands,
   ...searchCommands,
   ...retentionCommands,
-  ...telemetryCommands,
   ...intelligenceCommands,
   ...notificationsCommands
 }

@@ -5,9 +5,9 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { connectValkey } from "@envoyos/cache/CacheConfig"
+import * as OutboundHttp from "@envoyos/integrations/OutboundHttp"
 import { ConfigurationRequest } from "@envoyos/protocol/HostProviders"
 import { Cause, Console, Effect, Option, Redacted, Schema, Stdio, Stream } from "effect"
-import { FetchHttpClient } from "effect/http"
 
 import { changeProvider } from "./config/ProviderChanges.ts"
 import { providerConfig, readOverlay } from "./config/ProviderOverlay.ts"
@@ -37,8 +37,7 @@ Effect.gen(function*() {
   })(input)
   yield* Console.log(JSON.stringify(yield* changeProvider(request)))
 }).pipe(
-  // TODO(10A.5): wrap the client in the shared HTTP client policy layer once core provides it.
-  Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
+  Effect.provide([NodeServices.layer, OutboundHttp.layer]),
   // Provider failures can quote submitted credentials, so only this probe's own refusal keeps its reason.
   Effect.catchCause((cause) => {
     const error = Cause.findErrorOption(cause)

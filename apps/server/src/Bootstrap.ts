@@ -29,6 +29,8 @@ const command = Effect.gen(function*() {
 })
 
 command.pipe(
+  // 10A-C compile fix: printBootstrap requires Database.
+  Effect.provide(Database.layer),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
   NodeRuntime.runMain
 )

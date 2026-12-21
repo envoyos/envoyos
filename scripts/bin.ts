@@ -7,6 +7,7 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { database } from "@envoyos/database/migrations/Command"
+import * as OutboundHttp from "@envoyos/integrations/OutboundHttp"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { storage } from "@envoyos/storage/maintenance/Command"
 import { ConfigProvider, Effect } from "effect"
@@ -38,6 +39,6 @@ Command.make("workspace").pipe(
     rehearsal
   ]),
   Command.run({ version: platformVersion }),
-  Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
+  Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv()), OutboundHttp.layer]),
   NodeRuntime.runMain
 )

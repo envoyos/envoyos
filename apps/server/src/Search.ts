@@ -7,6 +7,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
+import * as OutboundHttp from "@envoyos/integrations/OutboundHttp"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { searchCommand } from "@envoyos/search/Command"
 import { ConfigProvider, Effect, Layer } from "effect"
@@ -21,6 +22,7 @@ serverConfig.pipe(
     searchCommand(rebuildSources(config.apps.map((a) => a.id))).pipe(Command.run({ version: platformVersion }))
   ),
   Effect.provide(searchEmbedder.pipe(Layer.provideMerge([Database.layer, Credentials.optionalLayer]))),
-  Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
+  // 10A-C compile fix: core HTTP callers require the outbound client.
+  Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv()), OutboundHttp.layer]),
   NodeRuntime.runMain
 )

@@ -12,6 +12,7 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { Embedder, EmbeddingError } from "@envoyos/search/Embedder"
 import { isNull } from "drizzle-orm"
 import { Effect, Layer } from "effect"
+import type { HttpClient } from "effect/http"
 
 // Gateway failures that pass on their own retry later without counting an attempt. The rest point at the binding.
 const reason = (error: AIError): EmbeddingError["reason"] => {
@@ -40,7 +41,7 @@ const reason = (error: AIError): EmbeddingError["reason"] => {
 export const searchEmbedder = Layer.effect(
   Embedder,
   Effect.gen(function*() {
-    const context = yield* Effect.context<Database | Credentials>()
+    const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
 
     return Embedder.of({
       embed: Effect.fnUntraced(

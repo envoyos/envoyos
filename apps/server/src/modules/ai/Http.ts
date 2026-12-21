@@ -25,6 +25,7 @@ import { providers } from "@envoyos/protocol/AI"
 import type { query } from "@envoyos/protocol/Knowledge"
 import { Conflict, Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Effect, Stream } from "effect"
+import type { HttpClient } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { transact } from "../../platform/http/Call.ts"
@@ -188,7 +189,7 @@ export const applicationIntelligence = (apps: ReadonlyArray<string>, app: string
         owner((actor) => embed(actor, app, { ...fields, inputs: [prompt] })),
       stream: Effect.fnUntraced(function*({ payload }) {
         const actor = yield* scopedPrincipal(apps)
-        const context = yield* Effect.context<Database | Credentials>()
+        const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
 
         return stream(actor, app, payload).pipe(Stream.provideContext(context))
       }),

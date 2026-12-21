@@ -20,6 +20,7 @@ import { UploadError } from "@envoyos/storage/Contract"
 import * as Objects from "@envoyos/storage/Objects"
 import * as Runs from "@envoyos/workflows/Runs"
 import { Clock, Effect, Layer, Schema } from "effect"
+import { HttpClient } from "effect/http"
 
 import { providers } from "../workspace/Providers.ts"
 
@@ -123,10 +124,13 @@ export const localTools = Layer.effect(
   LocalTools,
   Effect.gen(function*() {
     const cache = yield* ReadCache
+    // 10A-C compile fix: platform operations that call out use the runtime's outbound client.
+    const client = yield* HttpClient.HttpClient
 
     return (call: LocalCall) =>
       execute(call).pipe(
         Effect.provideService(ReadCache, cache),
+        Effect.provideService(HttpClient.HttpClient, client),
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Json)),
         Effect.mapError((error) => {
           if (error instanceof ProviderError) return error

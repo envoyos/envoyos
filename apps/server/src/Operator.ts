@@ -30,6 +30,7 @@ import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import * as Health from "@envoyos/integrations/Health"
+import * as OutboundHttp from "@envoyos/integrations/OutboundHttp"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Webhooks from "@envoyos/integrations/webhooks/Endpoints"
 import * as Mcp from "@envoyos/mcp/Clients"
@@ -52,7 +53,6 @@ import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { isNull } from "drizzle-orm"
 import { Clock, Console, Effect, Layer, Option, Schema, Stdio, Stream } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
-import { FetchHttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import { RestoreCommand } from "@envoyos/protocol/AppRestore"
@@ -437,7 +437,6 @@ Command.make("operator").pipe(
     mcp
   ]),
   Command.run({ version: platformVersion }),
-  // TODO(10A.5): wrap the client in the shared HTTP client policy layer once core provides it.
-  Effect.provide([NodeServices.layer, FetchHttpClient.layer, providerConfig]),
+  Effect.provide([NodeServices.layer, OutboundHttp.layer, providerConfig]),
   NodeRuntime.runMain
 )

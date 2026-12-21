@@ -25,7 +25,7 @@ import { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import type { Chunk, Failure } from "@envoyos/sdk/Intelligence"
 import { and, eq } from "drizzle-orm"
 import { Config, Effect, Schema, Stream } from "effect"
-import { HttpServerResponse } from "effect/http"
+import { type HttpClient, HttpServerResponse } from "effect/http"
 
 import { publishInstalled } from "../events/Publish.ts"
 import { connections } from "../integrations/Installed.ts"
@@ -248,7 +248,7 @@ export const serve = Effect.fn("Installed.service")(function*(
       return json(yield* Gateway.embed(principal, app, batch, source))
     }
     if (streaming) {
-      const context = yield* Effect.context<Database | Credentials>()
+      const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
       return frames(Gateway.stream(principal, app, query, source).pipe(Stream.provideContext(context)))
     }
     return json(yield* Gateway.generate(principal, app, query, source))

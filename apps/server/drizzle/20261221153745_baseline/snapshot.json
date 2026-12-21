@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "9b2751ec-e375-420e-aec9-30cab177a97b",
+  "id": "d00551d7-6d27-4448-bf1f-6d54b95aced6",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -5407,7 +5407,8 @@
         "n|tbl|workflows.runs",
         "n|sch|workflows",
         "n|col|workflows.runs.app",
-        "n|col|workflows.runs.status"
+        "n|col|workflows.runs.status",
+        "n|col|workflows.runs.due"
       ]
     },
     {
@@ -25907,6 +25908,13 @@
         },
         {
           "value": "status",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "due",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,

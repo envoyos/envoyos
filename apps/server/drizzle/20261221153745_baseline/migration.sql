@@ -1688,7 +1688,7 @@ CREATE INDEX "runs_scope" ON "workflows"."runs" ("app","created");--> statement-
 CREATE INDEX "runs_parent" ON "workflows"."runs" ("parent");--> statement-breakpoint
 CREATE INDEX "runs_binding" ON "workflows"."runs" ("binding");--> statement-breakpoint
 CREATE INDEX "runs_credential" ON "workflows"."runs" ("credential");--> statement-breakpoint
-CREATE INDEX "runs_active" ON "workflows"."runs" ("app","status") WHERE "status" NOT IN ('completed', 'failed', 'cancelled', 'timed_out');--> statement-breakpoint
+CREATE INDEX "runs_active" ON "workflows"."runs" ("app","status","due") WHERE "status" NOT IN ('completed', 'failed', 'cancelled', 'timed_out');--> statement-breakpoint
 CREATE INDEX "runs_finished" ON "workflows"."runs" ("updated") WHERE "status" IN ('completed', 'failed', 'cancelled', 'timed_out');--> statement-breakpoint
 CREATE INDEX "tool_flows_credential" ON "workflows"."tool_flows" ("credential");--> statement-breakpoint
 CREATE INDEX "tool_runs_ready" ON "workflows"."tool_runs" ("status","updated");--> statement-breakpoint

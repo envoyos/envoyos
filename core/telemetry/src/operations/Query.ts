@@ -57,6 +57,5 @@ export const execute = Effect.fnUntraced(
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.provideService(HttpClient.TracerPropagationEnabled, false),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-  Effect.provide(FetchHttpClient.layer),
   Effect.timeout("3 seconds")
 )

@@ -6,7 +6,7 @@
  */
 import { deployment } from "@envoyos/integrations/Authority"
 import { Config, Effect, Option, Schema } from "effect"
-import { HttpClientRequest } from "effect/http"
+import { HttpClient, HttpClientRequest } from "effect/http"
 
 import { dataset, domain } from "../operations/Axiom.ts"
 import { LocalHistory } from "../operations/Local.ts"
@@ -46,6 +46,8 @@ export const transport = Effect.fnUntraced(function*(revision: string) {
   }
 
   const environment = yield* deployment
+  // The reporter outlives the request that reports a defect, so it keeps the client of the runtime that built it.
+  const client = yield* HttpClient.HttpClient
 
   if (mode === "axiom") {
     const host = yield* Config.schema(domain, "AXIOM_DOMAIN")
@@ -69,11 +71,13 @@ export const transport = Effect.fnUntraced(function*(revision: string) {
       }]))).pipe(
         Effect.withTracerEnabled(false),
         Effect.timeout("2 seconds"),
-        Effect.match({ onSuccess: accepted, onFailure: () => false })
+        Effect.match({ onSuccess: accepted, onFailure: () => false }),
+        Effect.provideService(HttpClient.HttpClient, client)
       )
   }
 
   const target = yield* destination(yield* Config.Redacted("ERROR_DSN"))
 
-  return (fault: Fault, now: number) => send(target, revision, environment, fault, now)
+  return (fault: Fault, now: number) =>
+    send(target, revision, environment, fault, now).pipe(Effect.provideService(HttpClient.HttpClient, client))
 })

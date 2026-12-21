@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { NodeServices } from "@effect/platform-node"
 import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import type { Principal } from "@envoyos/integrations/Authority"
@@ -12,6 +11,7 @@ import { Console, Effect, FileSystem } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
+import type { OperatorError } from "../system/OperatorError.ts"
 import { publicAsset } from "./Delivery.ts"
 import { preview, recognize, scan } from "./Files.ts"
 import { geocode } from "./Geocoding.ts"
@@ -25,9 +25,9 @@ const read = Effect.fnUntraced(function*(path: string) {
   return yield* collect(fs.stream(path))
 })
 
-type AsPrincipal = <A, E>(
-  work: (actor: Principal) => Effect.Effect<A, E, Database | Credentials>
-) => Effect.Effect<void, string, FileSystem.FileSystem>
+type AsPrincipal = <A, E, R>(
+  work: (actor: Principal) => Effect.Effect<A, E, R>
+) => Effect.Effect<void, OperatorError, Exclude<R, Database | Credentials> | FileSystem.FileSystem>
 
 /**
  * Commands operate only on explicit local files and never replace existing output.
@@ -56,8 +56,7 @@ export const processing = (withPrincipal: AsPrincipal) => Command.make("processi
     ({ input, app, profile }) =>
       withPrincipal((actor) =>
         read(input).pipe(
-          Effect.flatMap((bytes) => recognize(bytes, { actor, app, profile, key: randomUUID() })),
-          Effect.provide(NodeServices.layer)
+          Effect.flatMap((bytes) => recognize(bytes, { actor, app, profile, key: randomUUID() }))
         )
       )
   ),

@@ -6,6 +6,7 @@
  */
 import { uuid } from "@envoyos/api/Contract"
 import type { Database } from "@envoyos/database/Database"
+import type { Credentials } from "@envoyos/identity/Credentials"
 import type { Principal } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
@@ -16,12 +17,13 @@ import { Config, Console, Effect, type FileSystem, Option } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
+import type { OperatorError } from "./modules/system/OperatorError.ts"
 import { traceTree } from "./modules/telemetry/TraceTree.ts"
 
-type Owner = <A, E>(
-  work: (id: OwnerId, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database>,
+type Owner = <A, E, R>(
+  work: (id: OwnerId, apps: ReadonlyArray<string>) => Effect.Effect<A, E, R>,
   format?: (value: A) => string
-) => Effect.Effect<void, string, FileSystem.FileSystem>
+) => Effect.Effect<void, OperatorError, Exclude<R, Database | Credentials> | FileSystem.FileSystem>
 
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
 

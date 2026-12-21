@@ -52,6 +52,7 @@ import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { isNull } from "drizzle-orm"
 import { Clock, Console, Effect, Layer, Option, Schema, Stdio, Stream } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
+import { FetchHttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import { RestoreCommand } from "@envoyos/protocol/AppRestore"
@@ -60,6 +61,7 @@ import { serverConfig } from "./config/ServerConfig.ts"
 import { processing } from "./modules/processing/Command.ts"
 import { sweep } from "./modules/retention/Retention.ts"
 import { targets } from "./modules/retention/Targets.ts"
+import { OperatorError } from "./modules/system/OperatorError.ts"
 import { restore } from "./modules/system/Restore.ts"
 import { passthrough } from "./platform/http/Failure.ts"
 import { telemetryCommands } from "./TelemetryOperator.ts"
@@ -71,28 +73,33 @@ const agentRun = Argument.String("id").pipe(Argument.withSchema(AgentRunId))
 
 const key = Flag.String("key").pipe(Flag.withSchema(uuid))
 
-const print = <A, E>(work: Effect.Effect<A, E, Database | Credentials>, format?: (value: A) => string) =>
+const owned = Layer.mergeAll(Database.layer, Credentials.optionalLayer)
+
+// Commands see only the database and credentials, so the command types need not name the SQL client services.
+const services: Layer.Layer<Database | Credentials, Layer.Error<typeof owned>, Layer.Services<typeof owned>> = owned
+
+const print = <A, E, R>(work: Effect.Effect<A, E, R>, format?: (value: A) => string) =>
   work.pipe(
-    Effect.provide([Database.layer, Credentials.optionalLayer]),
+    Effect.provide(services),
     Effect.mapError((error) => {
       if (
         error instanceof JobError || error instanceof EventError || error instanceof ScheduleError ||
         error instanceof AIError || error instanceof IntegrationError || error instanceof Webhooks.WebhookError ||
         error instanceof ReleaseError
-      ) return error.reason
+      ) return new OperatorError({ reason: "Refused", code: error.reason })
 
-      if (error instanceof Conflict) return error._tag
+      if (error instanceof Conflict) return new OperatorError({ reason: "Refused", code: error._tag })
 
       const declared = passthrough(error)
-      if (declared) return declared._tag
+      if (declared) return new OperatorError({ reason: "Refused", code: declared._tag })
 
-      return "Operation failed. Check the owner, permissions and database configuration."
+      return new OperatorError({ reason: "Failed" })
     }),
     Effect.flatMap((value) => Console.log(format ? format(value) : JSON.stringify(value)))
   )
 
-const asOwner = <A, E>(
-  work: (actor: OwnerId, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database | Credentials>,
+const asOwner = <A, E, R>(
+  work: (actor: OwnerId, apps: ReadonlyArray<string>) => Effect.Effect<A, E, R>,
   format?: (value: A) => string
 ) =>
   print(
@@ -149,7 +156,7 @@ const retention = Command.make("retention").pipe(Command.withSubcommands([
     { dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)) },
     ({ dryRun }) =>
       print(
-        sweep(targets, { dryRun }).pipe(Effect.provide(StorageProvider.layer.pipe(Layer.provide(NodeServices.layer))))
+        sweep(targets, { dryRun }).pipe(Effect.provide(StorageProvider.layer))
       )
   )
 ]))
@@ -271,7 +278,7 @@ const events = Command.make("events").pipe(Command.withSubcommands([
   )
 ]))
 
-const withPrincipal = <A, E>(work: (principal: Principal) => Effect.Effect<A, E, Database | Credentials>) =>
+const withPrincipal = <A, E, R>(work: (principal: Principal) => Effect.Effect<A, E, R>) =>
   asOwner((owner, apps) => work({ owner, apps, fresh: true, trace: randomUUID() }))
 
 const integrations = Command.make("integrations").pipe(Command.withSubcommands([
@@ -378,13 +385,13 @@ Command.make("operator").pipe(
     Command.make("applications", {}, () => Effect.gen(function*() {
       const stdio = yield* Stdio.Stdio
       const text = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
-      if (text.length > 160000) return yield* Effect.fail("Application request is too large")
+      if (text.length > 160000) return yield* new OperatorError({ reason: "TooLarge" })
       const request = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
-        Effect.mapError(() => "Invalid application request")
+        Effect.mapError(() => new OperatorError({ reason: "Invalid" }))
       )
       if (Schema.is(RestoreCommand)(request)) {
         return yield* asOwner((actor, apps) =>
-          restore(ownerTransact(actor, apps), request).pipe(Effect.provide(NodeServices.layer))
+          restore(ownerTransact(actor, apps), request).pipe(Effect.provide(StorageProvider.layer))
         )
       }
       if (Schema.is(HostAlert)(request)) {
@@ -430,6 +437,7 @@ Command.make("operator").pipe(
     mcp
   ]),
   Command.run({ version: platformVersion }),
-  Effect.provide([NodeServices.layer, providerConfig]),
+  // TODO(10A.5): wrap the client in the shared HTTP client policy layer once core provides it.
+  Effect.provide([NodeServices.layer, FetchHttpClient.layer, providerConfig]),
   NodeRuntime.runMain
 )

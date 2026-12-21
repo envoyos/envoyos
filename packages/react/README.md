@@ -55,7 +55,7 @@ The loader can yield `entries.preload` to start the same read. A successful writ
 
 ## Offline edits
 
-Use `replica` from `@envoyos/react/Sync` in a trusted browser. Scope it by application, installation, principal and stream. Queue an edit before calling `synchronize`. Keep the original operation ID until acknowledged. Resolve conflicts with the displayed remote revision and the chosen version. Use `useReconnect` to retry on focus and reconnect.
+Use `replica` from `@envoyos/react/Sync` in a trusted browser. Scope it by application, installation, principal and stream. Queue an edit before calling `synchronize`. Keep the original operation ID until acknowledged. Resolve conflicts with the displayed remote revision and the chosen version. Use `useReconnect` to retry on focus and reconnect. The replica stores one IndexedDB record per document and per queued edit, so `queue` and `resolve` write only the edit. `synchronize` pulls every page of a reset before it replaces the local documents, so an interrupted reset keeps the previous copy. Version 2 of the `envoyos.sync` database drops replicas stored by earlier betas, including their unsent edits.
 
 IndexedDB retains an unencrypted local copy, including pending edits. Clear site storage only after syncing. Revoking access cannot remotely erase a copy. A new installed Journal tab needs an online sign-in check. Already open tabs can queue text while offline. File uploads require a connection.
 

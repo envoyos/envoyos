@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Schema } from "effect"
+import { Schema, SchemaGetter } from "effect"
 
 import { traceId } from "./BrowserTelemetry.ts"
 
@@ -61,6 +61,37 @@ export const panelSummary = Schema.Struct({
   collectedAt: optionalTime,
   values: Schema.Record(Schema.String, Schema.Number)
 })
+
+/**
+ * Up to eight distinct panels, written as a comma list in the query string.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const panels = Schema.String.pipe(
+  Schema.decodeTo(Schema.Array(Schema.String), {
+    decode: SchemaGetter.split(),
+    encode: SchemaGetter.transform((list) => list.join(","))
+  }),
+  Schema.decodeTo(
+    Schema.NonEmptyArray(panel).check(Schema.isUnique(), Schema.isMaxLength(8)),
+    { decode: SchemaGetter.passthrough({ strict: false }), encode: SchemaGetter.passthrough({ strict: false }) }
+  )
+)
+
+/**
+ * Summaries keyed by the requested panel. A panel whose read failed or ran out of time is only `unavailable`, so
+ * one slow source never fails the whole response.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const readings = Schema.Record(
+  panel,
+  Schema.optionalKey(Schema.Union([panelSummary, Schema.Struct({ freshness: Schema.Literal("unavailable") })]))
+)
 
 /**
  * Bounded selectors shared by server and operator commands.

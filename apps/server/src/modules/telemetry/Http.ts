@@ -9,6 +9,7 @@ import * as Diagnostics from "@envoyos/operations/Diagnostics"
 import { deliveryHealth } from "@envoyos/operations/Health"
 import * as Summaries from "@envoyos/operations/Summaries"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
+import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
@@ -29,11 +30,29 @@ export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
     ({ query }: { query: { readonly since?: typeof Telemetry.window.Type | undefined } }) =>
       Summaries.read(apps, panel, query.since).pipe(failure)
 
+  // The session check runs once for the request. Each panel keeps its own failure and time limit, so a slow or
+  // failing source only marks its own entry unavailable.
+  const reading = (panel: typeof Telemetry.panel.Type, since: typeof Telemetry.window.Type | undefined) =>
+    Summaries.read(apps, panel, since).pipe(
+      Effect.timeout("3 seconds"),
+      Effect.catch((error) =>
+        Effect.logWarning("Telemetry panel unavailable", error).pipe(
+          Effect.annotateLogs({ panel }),
+          Effect.as({ freshness: "unavailable" as const })
+        )
+      ),
+      Effect.map((summary) => [panel, summary] as const)
+    )
+
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(telemetry),
     "telemetry",
     (handlers) => handlers.handleAll({
       delivery: ({ query }) => deliveryHealth(query.since).pipe(failure),
+      readings: ({ query }) =>
+        Effect.forEach(query.panels, (panel) => reading(panel, query.since), { concurrency: "unbounded" }).pipe(
+          Effect.map(Object.fromEntries)
+        ),
       overview: summary("overview"),
       health: summary("health"),
       applications: summary("applications"),

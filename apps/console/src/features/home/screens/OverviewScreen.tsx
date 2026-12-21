@@ -9,7 +9,7 @@ import { ArrowUpRight, CaretRightIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
-import { sampleAtom } from "../../../atoms/samples.ts"
+import { readingsAtom } from "../../../atoms/samples.ts"
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -109,20 +109,19 @@ function Reading({ row }: { row: Entry }) {
 
 const essential = ["health", "infrastructure"] as const
 const diagnosticsPanels = ["database", "workflows", "storage", "errors"] as const
+const overviewPanels = [...essential, ...diagnosticsPanels] as const
 
-function Panel({ name }: { name: typeof essential[number] | typeof diagnosticsPanels[number] }) {
+function Panel({ name }: { name: typeof overviewPanels[number] }) {
   const { view } = useScreen()
-  const result = useAtomValue(sampleAtom(name, view.since))
+  const result = useAtomValue(readingsAtom(overviewPanels, view.since))
 
   if (result._tag === "Initial") return <ReadingSkeleton name={name} />
-  const row = result._tag === "Success"
-    ? { id: name, name, ...result.value }
-    : { id: name, name, freshness: "unavailable" }
-  return <Reading row={row} />
+  const reading = result._tag === "Success" ? result.value[name] : undefined
+  return <Reading row={{ id: name, name, freshness: "unavailable", ...reading }} />
 }
 
 /**
- * Load each reading independently so a slow source only holds up its own card.
+ * Read every card in one request. A failing source marks only its own card unavailable.
  * @stability unstable
  * @category components
  * @since 0.0.1

@@ -1,19 +1,29 @@
-import { NodeServices } from "@effect/platform-node"
+import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import * as Budgets from "@envoyos/ai/Budgets"
 import { requests } from "@envoyos/ai/Schema"
+import { telemetry } from "@envoyos/api/Telemetry"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { deliver } from "@envoyos/events/Dispatch"
 import { publish } from "@envoyos/events/Outbox"
+import { owner } from "@envoyos/identity/passkeys/Schema"
+import { families, sessions } from "@envoyos/identity/Schema"
+import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { collect } from "@envoyos/operations/Gauges"
 import { read } from "@envoyos/operations/Summaries"
+import { readings as readingsSchema } from "@envoyos/protocol/Telemetry"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
-import { ConfigProvider, Effect, Layer, Metric } from "effect"
+import { Clock, ConfigProvider, Effect, Layer, Metric, Schema } from "effect"
+import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { consumers } from "../../src/modules/events/Dispatch.ts"
+import { telemetryRoutes } from "../../src/modules/telemetry/Http.ts"
+import { ownerSession } from "../../src/platform/http/Security.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -171,4 +181,53 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         assert.strictEqual((yield* Metric.value(Metric.gauge("platform_events_pending"))).value, 0)
       }).pipe(Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({}))]))
     }))
+
+  it.effect("reads several panels in one request and isolates an unavailable source", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
+
+      const now = yield* Clock.currentTimeMillis
+      const actor = OwnerId.make(randomUUID())
+      const server = HttpRouter.serve(
+        HttpApiBuilder.layer(HttpApi.make("workspace").add(telemetry)).pipe(
+          Layer.provide(telemetryRoutes(apps).layer),
+          Layer.provide(ownerSession(apps))
+        ),
+        { disableListenLog: true, disableLogger: true }
+      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(runtime))
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* HttpClient.HttpClient
+        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+        const token = randomUUID()
+
+        yield* db.insert(owner).values({ id: actor })
+        const [family] = yield* db.insert(families).values({
+          subject: actor,
+          digest: randomUUID(),
+          kind: "owner",
+          verified: now,
+          expires: now + 600000
+        }).returning()
+        yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
+        const headers = { host, cookie: appCookie("system") + "=" + token, "x-csrf": proof(token, "system") }
+        const readings = (panels: string) =>
+          client.execute(HttpClientRequest.get("/system/telemetry/readings", { headers, urlParams: { panels } }))
+
+        // No browser reports to this process, so only the browser panel has nothing to read.
+        const response = yield* readings("health,browser")
+
+        assert.strictEqual(response.status, 200)
+        const body = yield* Schema.decodeUnknownEffect(readingsSchema)(yield* response.json)
+        assert.deepStrictEqual(Object.keys(body).sort(), ["browser", "health"])
+        assert.strictEqual(body.health?.freshness, "current")
+        assert.strictEqual(body.browser?.freshness, "unavailable")
+
+        assert.strictEqual((yield* readings("health,health")).status, 400)
+        assert.strictEqual((yield* readings("health,unknown")).status, 400)
+      }).pipe(Effect.provide(server))
+    }).pipe(Effect.scoped))
 })

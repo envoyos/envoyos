@@ -32,6 +32,11 @@ export const telemetry = HttpApiGroup.make("telemetry").add(
     OpenApi.Summary,
     "Read telemetry destinations and recent delivery faults"
   ),
+  HttpApiEndpoint.get("readings", "/system/telemetry/readings", {
+    query: { ...query, panels: Telemetry.panels },
+    success: Telemetry.readings,
+    error
+  }).annotate(OpenApi.Summary, "Read several panel summaries in one request"),
   summary("overview").annotate(OpenApi.Summary, "Summarize the system overview"),
   summary("health").annotate(OpenApi.Summary, "Summarize service health"),
   summary("applications").annotate(OpenApi.Summary, "Summarize application telemetry"),

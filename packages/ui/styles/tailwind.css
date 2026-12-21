@@ -1,0 +1,4 @@
+/* Tailwind with the kit layers and theme, scanning nothing. Pair it with @source for the files that render classes. */
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss" source(none);
+@import "./index.css";

@@ -1,5 +1,6 @@
-@import "@envoyos/ui/system.css";
-@source "../../../packages/react-host/src";
+@import "@envoyos/ui/tailwind.css";
+@import "./kit-sources.css";
+
 @source "./";
 
 /* Opening a submenu inserts its popup between the trigger and the following item. */

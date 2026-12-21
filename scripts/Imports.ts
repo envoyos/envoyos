@@ -167,6 +167,37 @@ export function staticExternals(
   return Array.from(externals).sort()
 }
 
+/**
+ * Returns every file in `sources` that `entries` load at runtime: the entries themselves and every file reached through
+ * static imports, re-exports and string-literal dynamic imports. Type-only references are not followed, because they
+ * load no code. Specifiers outside `sources` are skipped.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
+export function reachedSources(
+  sources: ReadonlyMap<string, string>,
+  packages: ReadonlyMap<string, string>,
+  entries: Iterable<string>
+) {
+  const seen = new Set<string>()
+  const pending = Array.from(entries)
+  while (pending.length > 0) {
+    const file = pending.pop()!
+    if (seen.has(file)) continue
+    seen.add(file)
+
+    const text = sources.get(file) ?? ""
+    for (const { spec, typeOnly } of references(text, parseSync(file, text).module)) {
+      if (typeOnly) continue
+      const found = locate(sources, resolve(file, spec, packages))
+      if (found) pending.push(found)
+    }
+  }
+  return seen
+}
+
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
   name: Schema.optional(Schema.String)
 })))

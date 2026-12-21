@@ -511,6 +511,9 @@
     },
     "./system.css": {
       "default": "./styles/system.css"
+    },
+    "./tailwind.css": {
+      "default": "./styles/tailwind.css"
     }
   },
   "files": [

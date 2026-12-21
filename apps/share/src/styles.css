@@ -1,7 +1,7 @@
-@import "@envoyos/ui/system.css";
+@import "@envoyos/ui/tailwind.css";
+@import "./kit-sources.css";
 
 @source "./";
-@source "../../../packages/react-host/src";
 
 @layer components {
   .share-page {

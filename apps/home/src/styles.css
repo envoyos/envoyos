@@ -1,5 +1,6 @@
-@import "@envoyos/ui/system.css";
+@import "@envoyos/ui/tailwind.css";
 @import "@envoyos/react-host/access.css";
+@import "./kit-sources.css";
 
 @source "./";
 

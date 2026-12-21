@@ -21,6 +21,7 @@ import { dev } from "./dev/Command.ts"
 import { buildFixtures } from "./fixtures/Build.ts"
 import { bootstrap } from "./identity/Bootstrap.ts"
 import { circular } from "./Imports.ts"
+import { kitSources } from "./web/KitSources.ts"
 
 const fixtures = Command.make("build-fixtures", {}, () => buildFixtures)
 
@@ -31,6 +32,7 @@ Command.make("workspace").pipe(
     bootstrap,
     check,
     circular,
+    kitSources,
     conventions,
     timings,
     dev,

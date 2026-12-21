@@ -28,7 +28,7 @@ export default defineConfig({
       project("packages", ["{packages,core}/**/test/**/*.test.{ts,tsx}"]),
       project("host", ["apps/host/test/**/*.test.ts"]),
       project("worker", ["apps/worker/test/**/*.test.ts"]),
-      project("console", ["apps/console/test/**/*.test.ts"])
+      project("apps", ["apps/{console,home,share,cli}/test/**/*.test.{ts,tsx}"])
     ]
   }
 })

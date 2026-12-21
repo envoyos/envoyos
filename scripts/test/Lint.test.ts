@@ -2,7 +2,9 @@ import { describe, it } from "@effect/vitest"
 import { RuleTester } from "oxlint/plugins-dev"
 
 import noAsyncFunction from "../lint/NoAsyncFunction.ts"
+import noBareTry from "../lint/NoBareTry.ts"
 import noDecorativeSeparator from "../lint/NoDecorativeSeparator.ts"
+import noStringFailure from "../lint/NoStringFailure.ts"
 import noTaggedResponse from "../lint/NoTaggedResponse.ts"
 import noUncheckedFailure from "../lint/NoUncheckedFailure.ts"
 
@@ -62,5 +64,24 @@ new RuleTester().run("no-tagged-response", noTaggedResponse, {
       errors: [{ messageId: "tagged" }]
     },
     { code: "HttpServerResponse.json({ \"_tag\": tag, requestId })", errors: [{ messageId: "tagged" }] }
+  ]
+})
+
+new RuleTester().run("no-string-failure", noStringFailure, {
+  valid: ["Effect.fail(new Missing({ reason: \"Gone\" }))", "Effect.die(cause)"],
+  invalid: [
+    { code: "Effect.fail(\"missing\")", errors: [{ messageId: "string" }] },
+    { code: "Effect.die(`missing ${id}`)", errors: [{ messageId: "string" }] },
+    { code: "Effect.fail(\"missing \" + id)", errors: [{ messageId: "string" }] },
+    { code: "Effect.die(new Error(\"missing\"))", errors: [{ messageId: "string" }] }
+  ]
+})
+
+new RuleTester().run("no-bare-try", noBareTry, {
+  valid: ["Effect.tryPromise({ try: () => load(), catch: (cause) => new LoadError({ reason: \"Read\", cause }) })"],
+  invalid: [
+    { code: "Effect.try(() => JSON.parse(text))", errors: [{ messageId: "bare" }] },
+    { code: "Effect.tryPromise(load)", errors: [{ messageId: "bare" }] },
+    { code: "Effect.tryPromise({ try: () => load() })", errors: [{ messageId: "bare" }] }
   ]
 })

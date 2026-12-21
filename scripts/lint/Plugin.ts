@@ -4,7 +4,9 @@
  * @since 0.0.1
  */
 import noAsyncFunction from "./NoAsyncFunction.ts"
+import noBareTry from "./NoBareTry.ts"
 import noDecorativeSeparator from "./NoDecorativeSeparator.ts"
+import noStringFailure from "./NoStringFailure.ts"
 import noTaggedResponse from "./NoTaggedResponse.ts"
 import noUncheckedFailure from "./NoUncheckedFailure.ts"
 
@@ -18,7 +20,9 @@ export default {
   meta: { name: "envoyos" },
   rules: {
     "no-async-function": noAsyncFunction,
+    "no-bare-try": noBareTry,
     "no-decorative-separator": noDecorativeSeparator,
+    "no-string-failure": noStringFailure,
     "no-tagged-response": noTaggedResponse,
     "no-unchecked-failure": noUncheckedFailure
   }

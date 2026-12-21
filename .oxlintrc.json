@@ -143,6 +143,19 @@
       }
     },
     {
+      // Server-side Effect code fails with tagged errors and builds each layer once per runtime.
+      "files": [
+        "core/**/src/**",
+        "packages/**/src/**",
+        "apps/server/src/**",
+        "apps/worker/src/**"
+      ],
+      "rules": {
+        "envoyos/no-string-failure": "error",
+        "envoyos/no-bare-try": "error"
+      }
+    },
+    {
       // Handlers fail with declared sdk error classes; ingress and the builder own every error body.
       "files": [
         "apps/server/src/modules/**"

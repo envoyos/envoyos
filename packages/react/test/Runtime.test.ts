@@ -1,4 +1,5 @@
 import { assert, it, vi } from "@effect/vitest"
+import { Invalid } from "@envoyos/sdk/Errors"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { bootstrapSchema } from "@envoyos/sdk/Session"
 import { Deferred, Effect, Fiber, Schema, Stream } from "effect"
@@ -67,7 +68,7 @@ it.effect("successful commands refresh the current grant immediately and failure
     const other = createRuntime({ app: "journal", principal: "guest", grantRevision: "1" })
     let reads = 0
     const entries = runtime.query("entries", () => Effect.sync(() => ++reads))("")
-    const save = (valid: boolean) => valid ? Effect.succeed("saved") : Effect.fail("invalid")
+    const save = (valid: boolean) => valid ? Effect.succeed("saved") : Effect.fail(new Invalid())
     const command = runtime.mutation(save, [entries])
     assert.throws(() => other.mutation(save, [entries]), Error)
 
@@ -80,7 +81,7 @@ it.effect("successful commands refresh the current grant immediately and failure
     assert.strictEqual(yield* entries.preload, 2)
 
     runtime.registry.set(command.atom, false)
-    assert.strictEqual(yield* Effect.flip(AtomRegistry.getResult(runtime.registry, command.atom)), "invalid")
+    assert.instanceOf(yield* Effect.flip(AtomRegistry.getResult(runtime.registry, command.atom)), Invalid)
     assert.strictEqual(yield* entries.preload, 2)
     runtime.revoke()
     other.revoke()

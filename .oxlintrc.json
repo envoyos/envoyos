@@ -158,6 +158,23 @@
       }
     },
     {
+      // Server code reads configuration in config modules and layers, and keeps mutable state in services.
+      "files": [
+        "core/**/src/**",
+        "packages/api/src/**",
+        "packages/protocol/src/**",
+        "packages/runtime/src/**",
+        "packages/sdk/src/**",
+        "packages/testing/src/**",
+        "apps/server/src/**",
+        "apps/worker/src/**"
+      ],
+      "rules": {
+        "envoyos/no-scattered-config": "error",
+        "envoyos/no-module-state": "error"
+      }
+    },
+    {
       // Entry points, roles and runtimes provide each layer once.
       "files": [
         "apps/server/src/*.ts",

@@ -6,8 +6,7 @@
 import type { CreateRule, Visitor } from "@oxlint/plugins"
 
 import { isMember } from "./Member.ts"
-
-const directive = /^\s*(?:oxlint|eslint)-/
+import { reasons } from "./Reason.ts"
 
 /**
  * Rejects `Effect.orDie` without a comment on its line or the line above. The comment says why the failure cannot
@@ -23,15 +22,13 @@ const rule: CreateRule = {
     messages: { reason: "Say in a comment on this line or the line above why this failure is a defect." }
   },
   create(context) {
-    const comments = context.sourceCode.getAllComments().filter((comment) => !directive.test(comment.value))
+    const explained = reasons(context)
 
     return {
       MemberExpression(node) {
         if (!isMember(node, "Effect", ["orDie"])) return
 
-        const line = node.loc.start.line
-        const explained = comments.some((comment) => comment.loc.start.line <= line && comment.loc.end.line >= line - 1)
-        if (!explained) context.report({ node, messageId: "reason" })
+        if (!explained(node.loc.start.line)) context.report({ node, messageId: "reason" })
       }
     } as Visitor
   }

@@ -5,6 +5,8 @@ import noAsyncFunction from "../lint/NoAsyncFunction.ts"
 import noBareTry from "../lint/NoBareTry.ts"
 import noCallProvide from "../lint/NoCallProvide.ts"
 import noDecorativeSeparator from "../lint/NoDecorativeSeparator.ts"
+import noModuleState from "../lint/NoModuleState.ts"
+import noScatteredConfig from "../lint/NoScatteredConfig.ts"
 import noStringFailure from "../lint/NoStringFailure.ts"
 import noTaggedResponse from "../lint/NoTaggedResponse.ts"
 import noUncheckedFailure from "../lint/NoUncheckedFailure.ts"
@@ -106,6 +108,41 @@ new RuleTester().run("no-call-provide", noCallProvide, {
       code: "const f = Effect.fn(function*() { yield* Layer.build(a.pipe(Layer.provide(b))) })",
       errors: [{ messageId: "provide" }]
     }
+  ]
+})
+
+const config = [{ messageId: "config" }]
+
+new RuleTester().run("no-scattered-config", noScatteredConfig, {
+  valid: [
+    { code: "const port = Config.Port(\"PORT\")", filename: "core/cache/src/CacheConfig.ts" },
+    { code: "const port = Config.Port(\"PORT\")", filename: "apps/server/src/config/Ports.ts" },
+    "export const layer = Layer.effect(Port, Effect.gen(function*() { return yield* Config.Port(\"PORT\") }))",
+    { code: "class Port { static readonly layer = Layer.effect(Port, Config.Port(\"PORT\")) }", filename: "Port.ts" },
+    "const port = (yield* Settings).port.pipe(Config.withDefault(80))"
+  ],
+  invalid: [
+    { code: "const port = Config.Port(\"PORT\")", filename: "core/cache/src/Valkey.ts", errors: config },
+    {
+      code: "const f = Effect.fn(function*() { return yield* Config.schema(Schema.Int, `SIZE`) })",
+      errors: config
+    }
+  ]
+})
+
+const state = [{ messageId: "state" }]
+
+new RuleTester().run("no-module-state", noModuleState, {
+  valid: [
+    { code: "const retried: ReadonlySet<string> = new Set([\"GET\"])", filename: "Http.ts" },
+    "// Weakly keyed, so an entry lives only as long as its operation.\nexport const compiled = new WeakMap()",
+    "const f = () => { let count = 0; const seen = new Set(); return [count, seen] }",
+    "const limit = 4"
+  ],
+  invalid: [
+    { code: "let observing = false", errors: state },
+    { code: "export const guards = new Map<string, Guard>()", filename: "Guards.ts", errors: state },
+    { code: "// oxlint-disable-next-line no-console\nconst seen = new Set()", errors: state }
   ]
 })
 

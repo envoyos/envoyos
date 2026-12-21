@@ -7,6 +7,8 @@ import noAsyncFunction from "./NoAsyncFunction.ts"
 import noBareTry from "./NoBareTry.ts"
 import noCallProvide from "./NoCallProvide.ts"
 import noDecorativeSeparator from "./NoDecorativeSeparator.ts"
+import noModuleState from "./NoModuleState.ts"
+import noScatteredConfig from "./NoScatteredConfig.ts"
 import noStringFailure from "./NoStringFailure.ts"
 import noTaggedResponse from "./NoTaggedResponse.ts"
 import noUncheckedFailure from "./NoUncheckedFailure.ts"
@@ -25,6 +27,8 @@ export default {
     "no-bare-try": noBareTry,
     "no-call-provide": noCallProvide,
     "no-decorative-separator": noDecorativeSeparator,
+    "no-module-state": noModuleState,
+    "no-scattered-config": noScatteredConfig,
     "no-string-failure": noStringFailure,
     "no-tagged-response": noTaggedResponse,
     "no-unchecked-failure": noUncheckedFailure,

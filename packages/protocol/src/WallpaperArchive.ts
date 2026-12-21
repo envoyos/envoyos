@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Schema } from "effect"
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate"
+import { Result, Schema } from "effect"
+import { strFromU8, strToU8, type UnzipFileInfo, unzipSync, zipSync } from "fflate"
 
-import { type Manifest, validateManifest } from "./Wallpaper.ts"
+import { type Manifest, PackageError, validateManifest } from "./Wallpaper.ts"
 import { decodeScene } from "./WallpaperScene.ts"
 
 /**
@@ -42,114 +42,150 @@ export const WallpaperCatalog = Schema.Struct({
   })).check(Schema.isMinLength(1), Schema.isMaxLength(128))
 })
 
+const reject = (reason: PackageError["reason"], detail?: string) =>
+  Result.fail(new PackageError(detail === undefined ? { reason } : { reason, detail }))
+
 /**
- * Throw when an archive path is too long, has control or reserved characters, or escapes the archive.
+ * Fail with `PackageError` `Path` when an archive path is too long, has control or reserved characters, or escapes
+ * the archive.
  * @stability unstable
  * @category validation
  * @since 0.0.1
  */
-export function checkPath(path: string) {
-  if (
-    path.length > 256 || /[\\:#?%]/.test(path) || Array.from(path).some((letter) => letter.charCodeAt(0) < 32) ||
-    path.split("/").some((part) => !part.trim() || part === "." || part === ".." || part === "__proto__")
-  ) {
-    throw new Error("Use relative file paths without special characters.")
-  }
+export function checkPath(path: string): Result.Result<void, PackageError> {
+  return path.length > 256 || /[\\:#?%]/.test(path) || Array.from(path).some((letter) => letter.charCodeAt(0) < 32) ||
+      path.split("/").some((part) => !part.trim() || part === "." || part === ".." || part === "__proto__")
+    ? reject("Path")
+    : Result.void
 }
 
+const decodeMetadata = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
+
 function checked(files: Record<string, Uint8Array>, name: string) {
-  const metadata = files["wallpaper.json"]
-  if (metadata && metadata.length > 65536) throw new Error("Keep wallpaper.json under 64 KiB.")
-  if (!metadata && !files["index.html"]) throw new Error("Include wallpaper.json or index.html.")
+  return Result.gen(function*() {
+    const metadata = files["wallpaper.json"]
+    if (metadata && metadata.length > 65536) return yield* reject("ManifestSize")
+    if (!metadata && !files["index.html"]) return yield* reject("Entry")
 
-  const manifest = validateManifest(
-    metadata ? JSON.parse(strFromU8(metadata)) : {
-      schemaVersion: 1,
-      name: name.slice(0, 96) || "Web wallpaper",
-      author: "Unknown",
-      version: "1.0.0",
-      id: "imported.web",
-      type: "web",
-      entry: "index.html"
-    },
-    new Set(Object.keys(files))
-  )
+    const value = metadata ?
+      yield* decodeMetadata(strFromU8(metadata)).pipe(Result.mapError(() => new PackageError({ reason: "Manifest" }))) :
+      {
+        schemaVersion: 1,
+        name: name.slice(0, 96) || "Web wallpaper",
+        author: "Unknown",
+        version: "1.0.0",
+        id: "imported.web",
+        type: "web",
+        entry: "index.html"
+      }
+    const manifest = yield* validateManifest(value, new Set(Object.keys(files)))
 
-  if (!metadata && Object.keys(files).length >= maxEntries) throw new Error("Leave room for wallpaper.json.")
-  if (manifest.type === "scene") {
-    const description = files[manifest.entry]!
+    if (!metadata && Object.keys(files).length >= maxEntries) return yield* reject("ManifestRoom")
+    if (manifest.type === "scene") {
+      const description = files[manifest.entry]!
 
-    if (description.length > 65536) throw new Error("Keep scene descriptions under 64 KiB.")
-    decodeScene(strFromU8(description), new Set(Object.keys(files)))
-  }
+      if (description.length > 65536) return yield* reject("SceneSize")
+      yield* decodeScene(strFromU8(description), new Set(Object.keys(files)))
+    }
 
-  return { manifest, files }
+    return { manifest, files }
+  })
 }
 
 /**
- * Package a local directory after validation.
+ * Package a local directory after validation. Fails with `PackageError` when a path, budget or the manifest is
+ * rejected.
  * @stability unstable
  * @category encoding
  * @since 0.0.1
  */
-export function pack(files: Record<string, Uint8Array>, name: string) {
-  const paths = Object.keys(files)
-  if (paths.length > maxEntries) throw new Error("Include at most 256 files.")
-  let bytes = 0
+export function pack(files: Record<string, Uint8Array>, name: string): Result.Result<Uint8Array, PackageError> {
+  return Result.gen(function*() {
+    const paths = Object.keys(files)
+    if (paths.length > maxEntries) return yield* reject("Entries", String(maxEntries))
+    let bytes = 0
 
-  for (const path of paths) {
-    checkPath(path)
-    bytes += files[path]!.length
-    if (bytes > maxBytes) throw new Error("Keep extracted files under 64 MiB.")
-  }
+    for (const path of paths) {
+      yield* checkPath(path)
+      bytes += files[path]!.length
+      if (bytes > maxBytes) return yield* reject("ExtractedSize")
+    }
 
-  const { manifest } = checked(files, name)
-  // A release built on another machine must have the same digest, including the local ZIP timestamp.
-  const zip = zipSync(
-    { ...files, "wallpaper.json": strToU8(JSON.stringify(manifest, null, 2)) },
-    { level: 0, mtime: new Date(2000, 0, 1) }
-  )
-  if (zip.length > maxBytes) throw new Error("Keep the archive under 64 MiB.")
+    const { manifest } = yield* checked(files, name)
+    // A release built on another machine must have the same digest, including the local ZIP timestamp.
+    const zip = zipSync(
+      { ...files, "wallpaper.json": strToU8(JSON.stringify(manifest, null, 2)) },
+      { level: 0, mtime: new Date(2000, 0, 1) }
+    )
+    if (zip.length > maxBytes) return yield* reject("ArchiveSize", String(maxBytes / 1048576))
 
-  return zip
+    return zip
+  })
 }
 
 /**
- * Read one ZIP, accepting a single enclosing directory.
+ * Read one ZIP, accepting a single enclosing directory. Fails with `PackageError` when the archive or its manifest is
+ * rejected.
  * @stability unstable
  * @category decoding
  * @since 0.0.1
  */
 export function unpack(bytes: Uint8Array, name: string) {
-  return checked(readArchive(bytes, maxBytes, maxEntries), name)
+  return readArchive(bytes, maxBytes, maxEntries).pipe(Result.flatMap((files) => checked(files, name)))
 }
 
 /** @internal */
-export function readArchive(bytes: Uint8Array, limit: number, entriesLimit: number) {
-  if (bytes.length > limit) throw new Error("Keep the archive under " + limit / 1048576 + " MiB.")
+export function readArchive(
+  bytes: Uint8Array,
+  limit: number,
+  entriesLimit: number
+): Result.Result<Record<string, Uint8Array>, PackageError> {
+  if (bytes.length > limit) return reject("ArchiveSize", String(limit / 1048576))
 
   const sizes = new Map<string, number>()
   let expanded = 0
   let count = 0
+  // fflate offers no way to stop from its filter. After the first rejection every entry is skipped, so nothing more
+  // is inflated.
+  let rejected: PackageError | undefined
 
-  const entries = unzipSync(bytes, {
-    filter(file) {
-      if (++count > entriesLimit) throw new Error("Include at most " + entriesLimit + " entries.")
-      const directory = file.name.endsWith("/")
-      checkPath(directory ? file.name.slice(0, -1) : file.name)
+  const inspect = (file: UnzipFileInfo): Result.Result<boolean, PackageError> => {
+    if (++count > entriesLimit) return reject("Entries", String(entriesLimit))
 
-      if ((file.attrs >>> 16 & 0xf000) === 0xa000) throw new Error("Remove symbolic links from the archive.")
-      if (directory || file.name.startsWith("__MACOSX/") || file.name.endsWith(".DS_Store")) return false
-      if (sizes.has(file.name)) throw new Error("Duplicate package path: " + file.name)
+    const directory = file.name.endsWith("/")
+    const path = checkPath(directory ? file.name.slice(0, -1) : file.name)
+    if (Result.isFailure(path)) return Result.fail(path.failure)
 
-      expanded += Math.max(file.size, file.originalSize)
-      if (expanded > limit || file.originalSize > Math.max(1024 * 1024, file.size * 200)) {
-        throw new Error("The archive expands beyond the package limit.")
-      }
-      sizes.set(file.name, file.originalSize)
-      return true
-    }
+    if ((file.attrs >>> 16 & 0xf000) === 0xa000) return reject("SymbolicLink")
+    if (directory || file.name.startsWith("__MACOSX/") || file.name.endsWith(".DS_Store")) return Result.succeed(false)
+    if (sizes.has(file.name)) return reject("DuplicatePath", file.name)
+
+    expanded += Math.max(file.size, file.originalSize)
+    if (expanded > limit || file.originalSize > Math.max(1024 * 1024, file.size * 200)) return reject("Expansion")
+
+    sizes.set(file.name, file.originalSize)
+    return Result.succeed(true)
+  }
+
+  const unzipped = Result.try({
+    try: () =>
+      unzipSync(bytes, {
+        filter(file) {
+          if (rejected) return false
+
+          const accepted = inspect(file)
+          if (Result.isSuccess(accepted)) return accepted.success
+
+          rejected = accepted.failure
+          return false
+        }
+      }),
+    catch: () => new PackageError({ reason: "Archive" })
   })
+  if (rejected) return Result.fail(rejected)
+  if (Result.isFailure(unzipped)) return unzipped
+
+  const entries = unzipped.success
   const paths = Object.keys(entries)
   const prefix = paths[0]?.split("/")[0] + "/"
   const nested = paths.every((path) => path.startsWith(prefix))
@@ -157,15 +193,15 @@ export function readArchive(bytes: Uint8Array, limit: number, entriesLimit: numb
 
   for (const path of paths) {
     const content = entries[path]!
-    if (content.length !== sizes.get(path)) throw new Error("Incomplete file: " + path)
+    if (content.length !== sizes.get(path)) return reject("IncompleteFile", path)
     files[nested ? path.slice(prefix.length) : path] = content
   }
 
-  return files
+  return Result.succeed(files)
 }
 
 /**
- * Encode a validated package with canonical metadata.
+ * Encode a validated package with canonical metadata. Fails with `PackageError` like `pack`.
  * @stability unstable
  * @category encoding
  * @since 0.0.1

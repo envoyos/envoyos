@@ -40,26 +40,24 @@ const inspect = Effect.fnUntraced(function*(file: File) {
     catch: () => "Couldn’t load package support. Reload and try again."
   })
 
-  return yield* Effect.try({
-    try: (): LocalWidget => {
-      const { manifest, description, files } = unpackWidget(new Uint8Array(buffer), file.name.replace(/\.[^.]+$/, ""))
-      const assets = new Map<string, Blob>()
+  const { manifest, description, files } = yield* Effect.fromResult(
+    unpackWidget(new Uint8Array(buffer), file.name.replace(/\.[^.]+$/, ""))
+  ).pipe(Effect.mapError((error) => error.message.slice(0, 180)))
 
-      for (const [path, content] of Object.entries(files)) {
-        if (path !== "widget.json") assets.set(path, localAsset(path, content))
-      }
+  const assets = new Map<string, Blob>()
 
-      return {
-        id: "web-" + crypto.randomUUID(),
-        name: manifest.name,
-        description,
-        manifest,
-        files: assets,
-        original: file
-      }
-    },
-    catch: (e) => e instanceof Error ? e.message.slice(0, 180) : "Choose a valid widget package."
-  })
+  for (const [path, content] of Object.entries(files)) {
+    if (path !== "widget.json") assets.set(path, localAsset(path, content))
+  }
+
+  return {
+    id: "web-" + crypto.randomUUID(),
+    name: manifest.name,
+    description,
+    manifest,
+    files: assets,
+    original: file
+  } satisfies LocalWidget
 })
 
 /** @internal */

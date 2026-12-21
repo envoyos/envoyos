@@ -3,9 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 
-import { imagePath } from "./Wallpaper.ts"
+import { imagePath, PackageError } from "./Wallpaper.ts"
 
 const percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }))
 const size = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))
@@ -56,28 +57,30 @@ export const Scene = Schema.Struct({
  */
 export type Scene = typeof Scene.Type
 
-const parse = Schema.decodeUnknownSync(Schema.fromJsonString(Scene))
+const parse = Schema.decodeUnknownResult(Schema.fromJsonString(Scene))
 
 /**
- * Decode an untrusted scene and reject masks outside the frame or missing local assets.
- * Throws if the archive cannot supply a valid scene.
+ * Decode an untrusted scene and reject masks outside the frame or missing local assets. Fails with `PackageError`
+ * when the archive cannot supply a valid scene.
  * @stability unstable
  * @category decoding
  * @since 0.0.1
  */
-export function decodeScene(text: string, paths: ReadonlySet<string>): Scene {
-  if (text.length > 65536) throw new Error("Scene description exceeds 64 KB.")
+export function decodeScene(text: string, paths: ReadonlySet<string>): Result.Result<Scene, PackageError> {
+  return Result.gen(function*() {
+    if (text.length > 65536) return yield* Result.fail(new PackageError({ reason: "SceneSize" }))
 
-  const scene = parse(text)
+    const scene = yield* parse(text).pipe(Result.mapError(() => new PackageError({ reason: "Scene" })))
 
-  for (const layer of scene.layers) {
-    if (layer.x + layer.width > 100 || layer.y + layer.height > 100) {
-      throw new Error("Keep every layer inside the scene.")
+    for (const layer of scene.layers) {
+      if (layer.x + layer.width > 100 || layer.y + layer.height > 100) {
+        return yield* Result.fail(new PackageError({ reason: "SceneBounds" }))
+      }
+      if (layer.kind === "image" && !paths.has(layer.source)) {
+        return yield* Result.fail(new PackageError({ reason: "SceneArtwork", detail: layer.source }))
+      }
     }
-    if (layer.kind === "image" && !paths.has(layer.source)) {
-      throw new Error("Missing scene artwork: " + layer.source)
-    }
-  }
 
-  return scene
+    return scene
+  })
 }

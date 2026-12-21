@@ -47,7 +47,7 @@ export const buildWallpapers = Effect.fn("Build.wallpapers")(function*(record = 
       files[path] = yield* fs.readFile(source + path)
     }
 
-    const bytes = yield* Effect.try(() =>
+    const bytes = yield* Effect.fromResult(
       encodePackage({
         schemaVersion: 1,
         id: "envoyos." + id,

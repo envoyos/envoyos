@@ -6,7 +6,7 @@
 import { entryFormats, type Manifest } from "@envoyos/protocol/Wallpaper"
 import { encodePackage, maxBytes, unpack } from "@envoyos/protocol/WallpaperArchive"
 import { decodeScene } from "@envoyos/protocol/WallpaperScene"
-import { Effect } from "effect"
+import { Effect, Result } from "effect"
 
 import type { Artwork } from "./storage.ts"
 
@@ -48,26 +48,26 @@ export const restore = Effect.fnUntraced(function*(blob: Blob, name: string, id:
 
   const bytes = yield* read(blob)
 
-  return yield* Effect.try({
-    try: (): Artwork => {
-      const { manifest, files: entries } = unpack(bytes, name)
-      const files = new Map<string, Blob>()
+  const artwork = Result.gen(function*() {
+    const { manifest, files: entries } = yield* unpack(bytes, name)
+    const files = new Map<string, Blob>()
 
-      for (const [path, content] of Object.entries(entries)) {
-        if (path === "wallpaper.json") continue
-        files.set(path, localAsset(path, content))
-      }
+    for (const [path, content] of Object.entries(entries)) {
+      if (path === "wallpaper.json") continue
+      files.set(path, localAsset(path, content))
+    }
 
-      if (manifest.type === "scene") {
-        const source = new TextDecoder().decode(entries[manifest.entry])
+    if (manifest.type === "scene") {
+      const source = new TextDecoder().decode(entries[manifest.entry])
+      const scene = yield* decodeScene(source, new Set(files.keys()))
 
-        return { id, manifest, files, scene: decodeScene(source, new Set(files.keys())) }
-      }
+      return { id, manifest, files, scene } satisfies Artwork
+    }
 
-      return { id, manifest, files }
-    },
-    catch: (cause) => cause instanceof Error ? cause.message.slice(0, 180) : "Invalid wallpaper package."
+    return { id, manifest, files } satisfies Artwork
   })
+
+  return yield* Effect.fromResult(artwork).pipe(Effect.mapError((error) => error.message.slice(0, 180)))
 })
 
 /** @internal */
@@ -82,15 +82,15 @@ export const archive = Effect.fnUntraced(function*(item: Artwork) {
     entries[path] = yield* read(file)
   }
 
-  return yield* Effect.try({
-    try: () =>
-      new File(
-        [encodePackage(item.manifest, entries).slice()],
-        item.manifest.name.replace(/[^\p{L}\p{N} _-]/gu, "_") + ".envoywall",
-        { type: "application/zip" }
-      ),
-    catch: () => "Couldn’t pack this wallpaper. Check its size and file names."
-  })
+  const bytes = yield* Effect.fromResult(encodePackage(item.manifest, entries)).pipe(
+    Effect.mapError(() => "Couldn’t pack this wallpaper. Check its size and file names.")
+  )
+
+  return new File(
+    [bytes.slice()],
+    item.manifest.name.replace(/[^\p{L}\p{N} _-]/gu, "_") + ".envoywall",
+    { type: "application/zip" }
+  )
 })
 
 function poster(source: CanvasImageSource, width: number, height: number) {

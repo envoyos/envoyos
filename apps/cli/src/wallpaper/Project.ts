@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { PackageError } from "@envoyos/protocol/Wallpaper"
 import { checkPath, maxBytes, maxEntries, pack, unpack } from "@envoyos/protocol/WallpaperArchive"
-import { ByteSize, Effect, FileSystem, Path } from "effect"
+import { ByteSize, Effect, FileSystem, Path, type Result } from "effect"
 
-const checked = <A>(operation: () => A) => Effect.try({
-  try: operation,
-  catch: (cause) => cause instanceof Error ? cause.message : "Invalid wallpaper."
-})
+const checked = <A>(result: Result.Result<A, PackageError>) =>
+  Effect.fromResult(result).pipe(Effect.mapError((error) => error.message))
 
 const read = Effect.fnUntraced(function*(input: string, metadataOnly = false) {
   const fs = yield* FileSystem.FileSystem
@@ -23,7 +22,7 @@ const read = Effect.fnUntraced(function*(input: string, metadataOnly = false) {
 
     const bytes = yield* fs.readFile(root)
 
-    return { root, bytes, ...yield* checked(() => unpack(bytes, name)) }
+    return { root, bytes, ...yield* checked(unpack(bytes, name)) }
   }
   if (info.type !== "Directory") return yield* Effect.fail("Choose a directory or wallpaper archive.")
 
@@ -39,7 +38,7 @@ const read = Effect.fnUntraced(function*(input: string, metadataOnly = false) {
       if (file.startsWith(".") || file === "node_modules" || file.endsWith(".envoywall")) continue
 
       const key = prefix + file
-      yield* checked(() => checkPath(key))
+      yield* checked(checkPath(key))
       const target = path.join(root, key)
       const stat = yield* fs.lstat(target)
 
@@ -59,9 +58,9 @@ const read = Effect.fnUntraced(function*(input: string, metadataOnly = false) {
 
   if (metadataOnly) return { root, version: JSON.stringify(stamps) }
 
-  const bytes = yield* checked(() => pack(files, name))
+  const bytes = yield* checked(pack(files, name))
 
-  return { root, bytes, ...yield* checked(() => unpack(bytes, name)) }
+  return { root, bytes, ...yield* checked(unpack(bytes, name)) }
 })
 
 /** @internal */

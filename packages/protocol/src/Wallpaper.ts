@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 
 const label = Schema.NonEmptyString.check(Schema.isMaxLength(96), Schema.isPattern(/\S/))
@@ -130,47 +131,107 @@ export const entryFormats = {
   web: /\.html?$/i
 }
 
+const packageMessages = {
+  Manifest: () => "Check the name, author, version and fields in wallpaper.json.",
+  MissingFile: (detail) => "Missing or unsupported file: " + detail,
+  DarkImage: () => "Add a dark image or a schedule.",
+  DuplicateTime: () => "Choose a different time for each image.",
+  Schedule: () => "Only dynamic wallpapers can schedule images.",
+  LoopOrRepeat: (detail) => "Choose loop or repeat for " + detail,
+  ControlsNeedWeb: () => "Custom controls require a web wallpaper.",
+  ControlName: (detail) => "Invalid control: " + detail,
+  ControlRange: (detail) => "Check the range for " + detail,
+  ControlOption: (detail) => "Unknown option for " + detail,
+  FileControl: () => "Use a bundled image instead of a file control.",
+  Path: () => "Use relative file paths without special characters.",
+  Entry: () => "Include wallpaper.json or index.html.",
+  ManifestSize: () => "Keep wallpaper.json under 64 KiB.",
+  WidgetManifest: () => "Check the name, author, version and controls in widget.json.",
+  WidgetManifestSize: () => "Keep widget.json under 16 KiB.",
+  WidgetEntry: () => "Include widget.json or index.html.",
+  ManifestRoom: () => "Leave room for wallpaper.json.",
+  Entries: (detail) => "Include at most " + detail + " entries.",
+  ArchiveSize: (detail) => "Keep the archive under " + detail + " MiB.",
+  ExtractedSize: () => "Keep extracted files under 64 MiB.",
+  Expansion: () => "The archive expands beyond the package limit.",
+  Archive: () => "Choose a valid ZIP archive.",
+  SymbolicLink: () => "Remove symbolic links from the archive.",
+  DuplicatePath: (detail) => "Duplicate package path: " + detail,
+  IncompleteFile: (detail) => "Incomplete file: " + detail,
+  Scene: () => "Check the layers in the scene description.",
+  SceneSize: () => "Keep scene descriptions under 64 KiB.",
+  SceneBounds: () => "Keep every layer inside the scene.",
+  SceneArtwork: (detail) => "Missing scene artwork: " + detail
+} satisfies Record<string, (detail: string) => string>
+
+/**
+ * A wallpaper or widget package is rejected. `reason` names the failed rule and `detail` carries the path, control
+ * name or limit it concerns, never file content. `message` is a short sentence for the person importing it.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class PackageError extends Schema.TaggedError<PackageError>("@envoyos/protocol/Wallpaper/PackageError")(
+  "PackageError",
+  {
+    reason: Schema.Literals(Object.keys(packageMessages) as Array<keyof typeof packageMessages>),
+    detail: Schema.optionalKey(Schema.String)
+  }
+) {
+  override get message() {
+    return packageMessages[this.reason](this.detail ?? "")
+  }
+}
+
 /** @internal */
-export function validateManifest(value: unknown, paths: ReadonlySet<string>): Manifest {
-  const manifest = Schema.decodeUnknownSync(Manifest)(value)
+export function validateManifest(value: unknown, paths: ReadonlySet<string>): Result.Result<Manifest, PackageError> {
+  return Result.gen(function*() {
+    const manifest = yield* Schema.decodeUnknownResult(Manifest)(value).pipe(
+      Result.mapError(() => new PackageError({ reason: "Manifest" }))
+    )
+    const reject = (reason: PackageError["reason"], detail?: string) =>
+      Result.fail(new PackageError(detail === undefined ? { reason } : { reason, detail }))
+    const requireFile = (path: string, format: RegExp) =>
+      paths.has(path) && format.test(path) ? Result.void : reject("MissingFile", path)
 
-  function requireFile(path: string, format: RegExp) {
-    if (!paths.has(path) || !format.test(path)) throw new Error("Missing or unsupported file: " + path)
-  }
+    yield* requireFile(manifest.entry, entryFormats[manifest.type])
+    if (manifest.preview) yield* requireFile(manifest.preview, imagePath)
+    if (manifest.poster) yield* requireFile(manifest.poster, imagePath)
 
-  requireFile(manifest.entry, entryFormats[manifest.type])
-  if (manifest.preview) requireFile(manifest.preview, imagePath)
-  if (manifest.poster) requireFile(manifest.poster, imagePath)
-  if (manifest.type === "dynamic") {
-    if (!manifest.dark && !manifest.schedule) throw new Error("Add a dark image or a schedule.")
-    if (manifest.dark) requireFile(manifest.dark, imagePath)
+    if (manifest.type === "dynamic") {
+      if (!manifest.dark && !manifest.schedule) return yield* reject("DarkImage")
+      if (manifest.dark) yield* requireFile(manifest.dark, imagePath)
 
-    const times = new Set<string>()
-    for (const frame of manifest.schedule ?? []) {
-      if (times.has(frame.at)) throw new Error("Choose a different time for each image.")
-      times.add(frame.at)
-      requireFile(frame.entry, imagePath)
+      const times = new Set<string>()
+
+      for (const frame of manifest.schedule ?? []) {
+        if (times.has(frame.at)) return yield* reject("DuplicateTime")
+        times.add(frame.at)
+        yield* requireFile(frame.entry, imagePath)
+      }
+    } else if (manifest.dark || manifest.schedule) return yield* reject("Schedule")
+
+    for (const sound of manifest.soundtrack ?? []) {
+      yield* requireFile(sound.entry, audioPath)
+      if (sound.loop && sound.repeat !== undefined) return yield* reject("LoopOrRepeat", sound.label)
     }
-  } else if (manifest.dark || manifest.schedule) throw new Error("Only dynamic wallpapers can schedule images.")
 
-  for (const sound of manifest.soundtrack ?? []) {
-    requireFile(sound.entry, audioPath)
-    if (sound.loop && sound.repeat !== undefined) throw new Error("Choose loop or repeat for " + sound.label)
-  }
+    if (manifest.settings && manifest.type !== "web") return yield* reject("ControlsNeedWeb")
 
-  if (manifest.settings && manifest.type !== "web") throw new Error("Custom controls require a web wallpaper.")
-
-  for (const [name, field] of Object.entries(manifest.settings ?? {})) {
-    if (!Schema.is(key)(name) || Object.hasOwn(Object.prototype, name)) throw new Error("Invalid control: " + name)
-    if (
-      field.type === "slider" &&
-      (field.min >= field.max || field.default < field.min || field.default > field.max || (field.step ?? 1) <= 0)
-    ) {
-      throw new Error("Check the range for " + name)
+    for (const [name, field] of Object.entries(manifest.settings ?? {})) {
+      if (!Schema.is(key)(name) || Object.hasOwn(Object.prototype, name)) return yield* reject("ControlName", name)
+      if (
+        field.type === "slider" &&
+        (field.min >= field.max || field.default < field.min || field.default > field.max || (field.step ?? 1) <= 0)
+      ) {
+        return yield* reject("ControlRange", name)
+      }
+      if (field.type === "select" && !field.options.includes(field.default)) {
+        return yield* reject("ControlOption", name)
+      }
+      if (field.type === "image" && field.default) yield* requireFile(field.default, imagePath)
     }
-    if (field.type === "select" && !field.options.includes(field.default)) throw new Error("Unknown option for " + name)
-    if (field.type === "image" && field.default) requireFile(field.default, imagePath)
-  }
 
-  return manifest
+    return manifest
+  })
 }

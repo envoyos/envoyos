@@ -50,9 +50,11 @@ const ownerCall = (tx: Transaction, now: number) => ({
   origin: "local"
 })
 
+// Cases change the owner's retention policy, so each one starts from the defaults.
 const start = Effect.gen(function*() {
   const db = yield* Database
   yield* db.insert(owner).values({ id: actor }).onConflictDoNothing()
+  yield* setPolicy({})
 })
 
 const setPolicy = Effect.fnUntraced(function*(change: Partial<RetentionPolicy>) {
@@ -222,7 +224,6 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
 
         assert.isFalse(yield* exists(id))
         assert.deepInclude(outcomes, { target: "events.outbox", deleted: 1, complete: true, failure: null })
-        yield* setPolicy({})
       }).pipe(Effect.provide(runtime))
     }))
 
@@ -276,7 +277,6 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
 
         yield* setPolicy({ audit: null })
         assert.notInclude((yield* sweep(targets)).map((outcome) => outcome.target), "audit")
-        yield* setPolicy({})
       }).pipe(Effect.provide(runtime))
     }))
 

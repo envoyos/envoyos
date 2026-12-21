@@ -7,10 +7,11 @@ import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { apiConsent, type discovery, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { and, desc, eq } from "drizzle-orm"
-import { Clock, Config, Effect, Redacted, Schema } from "effect"
+import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { context, fresh, type Principal, reject } from "../Authority.ts"
+import { IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { apiClients } from "../Schema.ts"
 import { clientDocument, request, settings } from "./ApiDiscovery.ts"
 
@@ -25,7 +26,7 @@ const registration = Schema.Struct({ config: providerSetup, ...credentials.field
 type Client = typeof registration.Type
 
 const configured = Effect.fnUntraced(function*(callback: string) {
-  const value = yield* Config.Redacted("OPENAPI_OAUTH_CLIENTS").pipe(Config.withDefault(Redacted.make("{}")))
+  const value = (yield* IntegrationsConfig).apiClients
 
   const clients = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, credentials)))(
     Redacted.value(value)

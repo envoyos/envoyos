@@ -6,26 +6,27 @@
  */
 import { outside } from "@envoyos/database/Isolation"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Config, type Duration, Effect, Option, Redacted, Schema, Stream } from "effect"
+import { type Duration, Effect, Redacted, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
+import { IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { type Credential, type Operation, ProviderError, type Request } from "./Contract.ts"
 
 const base = Effect.fnUntraced(function*(provider: Operation["provider"], origin: string, host: string) {
   if (provider === "workspace") return yield* new ProviderError({ reason: "Denied" })
 
-  const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
-  const override = yield* Config.option(Config.String("PROVIDER_FIXTURE_ORIGIN"))
+  const config = yield* IntegrationsConfig
+  const override = config.fixtureOrigin
 
   if (provider !== "google" && provider !== "posthog" && (origin !== host || !/^https:\/\/[a-z.]+$/.test(host))) {
     return yield* new ProviderError({ reason: "Denied" })
   }
 
-  if (fixtures && Option.isSome(override)) {
-    const url = URL.parse(override.value)
+  if (override !== undefined) {
+    const url = URL.parse(override)
 
     if (
-      !url || url.origin !== override.value || url.protocol !== "http:" || url.hostname !== "127.0.0.1" || !url.port
+      !url || url.origin !== override || url.protocol !== "http:" || url.hostname !== "127.0.0.1" || !url.port
     ) {
       return yield* new ProviderError({ reason: "Denied" })
     }
@@ -47,20 +48,17 @@ const base = Effect.fnUntraced(function*(provider: Operation["provider"], origin
 
   if (provider !== "posthog") return origin
 
-  const configured = yield* Config.String("POSTHOG_ORIGINS").pipe(Config.withDefault(""))
   const url = URL.parse(origin)
 
   if (
     !url || url.protocol !== "https:" || url.origin !== origin ||
-    !["https://us.posthog.com", "https://eu.posthog.com", ...configured.split(",").map((item) => item.trim())].includes(
-      origin
-    )
+    !["https://us.posthog.com", "https://eu.posthog.com", ...config.posthogOrigins].includes(origin)
   ) {
     return yield* new ProviderError({ reason: "Denied" })
   }
 
   return origin
-}, Effect.catchTag("ConfigError", () => Effect.fail(new ProviderError({ reason: "Denied" }))))
+})
 
 /**
  * Sends one request without following redirects or propagating private URL parameters to traces. A request that

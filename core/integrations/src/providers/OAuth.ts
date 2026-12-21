@@ -10,11 +10,12 @@ import { Database } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
 import { type authorize, consentOrigins, oauthProvider } from "@envoyos/protocol/Integrations"
 import { and, eq, gt, lt } from "drizzle-orm"
-import { ByteSize, Clock, Config, Effect, Option, Redacted, Schema } from "effect"
+import { ByteSize, Clock, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http"
 
 import { fresh, IntegrationError, type Principal, reject } from "../Authority.ts"
 import { retryAfterSeconds, tokenFailure } from "../Failures.ts"
+import { IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { authorizations, connections } from "../Schema.ts"
 import { operations } from "./Operations.ts"
 
@@ -38,35 +39,36 @@ const keysFor = (provider: Provider) => {
 }
 
 /** @internal */
-export const inventory = (origin: string) =>
-  Effect.forEach(oauthProvider.literals, (provider) => Effect.gen(function*() {
-    const keys = [
-      keysFor(provider).id,
-      ...provider === "github" ? ["GITHUB_INSTALLATION_ID"] : [],
-      ...provider === "resend" ? [] : [keysFor(provider).secret],
-      ...provider === "posthog" || provider === "cloudflare" ? [keysFor(provider).scopes] : []
+export const inventory = Effect.fnUntraced(function*(origin: string) {
+  const config = yield* IntegrationsConfig
+  const blank = (value: string | Redacted.Redacted<string> | undefined) =>
+    value === undefined || !(typeof value === "string" ? value : Redacted.value(value)).trim()
+
+  return oauthProvider.literals.map((provider) => {
+    const keys = keysFor(provider)
+    const client = config.oauth[provider]
+    const settings: ReadonlyArray<readonly [string, string | Redacted.Redacted<string> | undefined]> = [
+      [keys.id, client.id],
+      ...provider === "github" ? [["GITHUB_INSTALLATION_ID", config.githubInstallationId] as const] : [],
+      ...provider === "resend" ? [] : [[keys.secret, client.secret] as const],
+      ...provider === "posthog" || provider === "cloudflare" ? [[keys.scopes, client.scopes] as const] : []
     ]
-    const missing = yield* Effect.filter(
-      keys,
-      (name) =>
-        Config.option(Config.Redacted(name)).pipe(
-          Effect.map((value) => Option.isNone(value) || !Redacted.value(value.value).trim())
-        )
-    )
+    const missing = settings.filter(([, value]) => blank(value)).map(([name]) => name)
+
     return { provider, callback: origin + "/integrations/" + provider + "/callback", missing }
-  }))
+  })
+})
 
 const endpoints = Effect.fnUntraced(function*(provider: Provider) {
-  const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
-  const override = yield* Config.option(Config.String("PROVIDER_FIXTURE_ORIGIN"))
+  const override = (yield* IntegrationsConfig).fixtureOrigin
 
-  if (fixtures && Option.isSome(override)) {
-    if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(override.value)) return yield* reject("Invalid")
+  if (override !== undefined) {
+    if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(override)) return yield* reject("Invalid")
 
     return {
-      consent: override.value + "/authorize",
-      token: override.value + "/token",
-      revoke: override.value + "/revoke"
+      consent: override + "/authorize",
+      token: override + "/token",
+      revoke: override + "/revoke"
     }
   }
 
@@ -137,9 +139,10 @@ const post = Effect.fnUntraced(
 )
 
 const clientFields = Effect.fnUntraced(function*(provider: Provider) {
-  const client_id = yield* Config.String(keysFor(provider).id)
+  const { id: client_id, secret } = (yield* IntegrationsConfig).oauth[provider]
+  if (client_id === undefined) return yield* reject("Unavailable")
   if (provider === "resend") return { client_id }
-  const secret = yield* Config.Redacted(keysFor(provider).secret)
+  if (secret === undefined) return yield* reject("Unavailable")
   return { client_id, client_secret: Redacted.value(secret) }
 })
 
@@ -180,11 +183,15 @@ export const start = Effect.fn("OAuth.authorize")(
       scopes.add("email")
     } else if (provider === "vercel") scopes.add("openid offline_access")
     else if (provider === "resend") scopes.add("full_access")
-    else if (provider !== "github") scopes.add(yield* Config.String(keysFor(provider).scopes))
+    else if (provider !== "github") {
+      const configured = (yield* IntegrationsConfig).oauth[provider].scopes
+      if (configured === undefined) return yield* reject("Unavailable")
+      scopes.add(configured)
+    }
     const now = yield* Clock.currentTimeMillis
     const { consent } = yield* endpoints(provider)
     const { client_id: client } = yield* clientFields(provider)
-    if (provider === "github" && !/^[1-9]\d*$/.test(yield* Config.String("GITHUB_INSTALLATION_ID"))) {
+    if (provider === "github" && !/^[1-9]\d*$/.test((yield* IntegrationsConfig).githubInstallationId ?? "")) {
       return yield* reject("Invalid")
     }
 

@@ -5,10 +5,11 @@
  * @since 0.0.1
  */
 import { outside } from "@envoyos/database/Isolation"
-import { Config, Effect } from "effect"
+import { Effect } from "effect"
 import { request } from "node:https"
 import { isIP } from "node:net"
 
+import { IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { publicAddress } from "../PublicAddress.ts"
 
 /**
@@ -19,11 +20,11 @@ import { publicAddress } from "../PublicAddress.ts"
  * @since 0.0.1
  */
 export const destination = Effect.fnUntraced(function*(input: string) {
-  const configured = yield* Config.String("WEBHOOK_DESTINATIONS").pipe(Config.withDefault(""))
+  const configured = (yield* IntegrationsConfig).webhookDestinations
   const url = URL.parse(input)
 
   if (
-    !url || !configured.split(",").map((entry) => entry.trim()).includes(input) || url.protocol !== "https:" ||
+    !url || !configured.includes(input) || url.protocol !== "https:" ||
     url.username || url.password || url.search || url.hash || url.hostname.startsWith("[") || isIP(url.hostname) ||
     !url.hostname.includes(".")
   ) return

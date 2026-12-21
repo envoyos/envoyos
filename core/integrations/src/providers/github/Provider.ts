@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
+import { IntegrationsConfig } from "../../IntegrationsConfig.ts"
 import { type Credential, type Operation, ProviderError } from "../Contract.ts"
 import { send } from "../Transport.ts"
 import { number, origin } from "./Adapter.ts"
@@ -74,9 +75,8 @@ export const discover = Effect.fn("GitHub.discover")(function*(credential: Crede
   const response = yield* send("github", credential, origin, {
     path: credential.oauth
       ? "/user/installations/" +
-        (yield* Config.String("GITHUB_INSTALLATION_ID").pipe(
-          Effect.filterOrFail((id) => /^[1-9]\d*$/.test(id), () => new ProviderError({ reason: "Invalid" })),
-          Effect.mapError(() => new ProviderError({ reason: "Invalid" }))
+        (yield* IntegrationsConfig.useSync((config) => config.githubInstallationId ?? "").pipe(
+          Effect.filterOrFail((id) => /^[1-9]\d*$/.test(id), () => new ProviderError({ reason: "Invalid" }))
         )) + "/repositories"
       : "/user/repos",
     query: { page: cursor, per_page: 100, sort: "full_name", direction: "asc" }

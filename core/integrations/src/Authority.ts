@@ -6,10 +6,9 @@
  */
 import type { Transaction } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
-import { environment } from "@envoyos/protocol/Integrations"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { Clock, Config, Effect, Schema } from "effect"
+import { Clock, Effect, Schema } from "effect"
 
 /**
  * Only the authenticated owner and trusted scheduled jobs may use these credentials.
@@ -89,7 +88,7 @@ export const context = Effect.fnUntraced(function*(tx: Transaction, principal: P
  * The server chooses the environment. Requests cannot override it.
  *
  * @stability unstable
- * @category configuration
+ * @category re-exports
  * @since 0.0.1
  */
-export const deployment = Config.schema(environment, "ENVIRONMENT").pipe(Config.withDefault("production"))
+export { deployment } from "./IntegrationsConfig.ts"

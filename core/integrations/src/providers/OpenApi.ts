@@ -5,10 +5,11 @@
  */
 import type { Route } from "@envoyos/protocol/OpenApi"
 import { routeInput } from "@envoyos/protocol/OpenApiRoutes"
-import { Config, Effect, Redacted, Schema } from "effect"
+import { Effect, Redacted, Schema } from "effect"
 import { request as http } from "node:http"
 import { request as https } from "node:https"
 
+import { IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { publicAddress } from "../PublicAddress.ts"
 import { type Credential, type Operation, ProviderError } from "./Contract.ts"
 
@@ -44,16 +45,14 @@ export function compileRoute(route: Route, host: string): Operation {
 
 /** @internal */
 export const destination = Effect.fnUntraced(function*(url: URL) {
-  if (yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))) {
-    const local = yield* Config.String("PROVIDER_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
-    if (/^http:\/\/127\.0\.0\.1:\d+$/.test(local)) {
-      return { address: "127.0.0.1", port: new URL(local).port, local: true }
-    }
+  const local = (yield* IntegrationsConfig).fixtureOrigin
+  if (local !== undefined && /^http:\/\/127\.0\.0\.1:\d+$/.test(local)) {
+    return { address: "127.0.0.1", port: new URL(local).port, local: true }
   }
   const result = yield* publicAddress(url.hostname)
   if (!result.address) return yield* new ProviderError({ reason: "Denied" })
   return { address: result.address, port: url.port || "443", local: false }
-}, Effect.catchTag("ConfigError", () => Effect.fail(new ProviderError({ reason: "Denied" }))))
+})
 
 /** @internal */
 export const sendRoute = Effect.fn("OpenApi.send")(

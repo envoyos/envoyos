@@ -6,7 +6,7 @@
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
 import { Effect, Option } from "effect"
-import { useMemo, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 
 import { useWidgets } from "../../home/hooks/useWidgets.ts"
 import type { Widget } from "../../home/model/widgets.ts"
@@ -24,10 +24,37 @@ export function useBoard(
   const classic = useWidgets(items)
   const scope = useHomeScope()
   const [raw, write] = usePreference("home.widgets.board", "{}", "json")
-  const state = useMemo<Board>(
+  const stored = useMemo<Board>(
     () => Option.getOrElse(decodeBoard(raw), () => ({ tiles: [], favorites: [], locked: false })),
     [raw]
   )
+  // A drag or a typed title changes the board many times a second. Show each change at once and save the board
+  // after 300 ms of quiet, when the page hides, or when the desktop closes.
+  const [unsaved, keep] = useState<Board>()
+  const pending = useRef<string | undefined>(undefined)
+  const state = unsaved ?? stored
+  const flush = useEffectEvent(() => {
+    if (pending.current === undefined) return
+
+    write(pending.current)
+    pending.current = undefined
+    keep(undefined)
+  })
+
+  useEffect(() => {
+    window.addEventListener("pagehide", flush)
+    return () => {
+      window.removeEventListener("pagehide", flush)
+      flush()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!unsaved) return
+
+    const timer = setTimeout(flush, 300)
+    return () => clearTimeout(timer)
+  }, [unsaved])
   const [editing, setEditing] = useState(false)
   const [selected, open] = useState("")
   const [removing, confirm] = useState(false)
@@ -47,12 +74,15 @@ export function useBoard(
   }
 
   function commit(change: Partial<Board>) {
-    const next = JSON.stringify({ ...state, ...change })
-    if (new TextEncoder().encode(next).length > 160 * 1024 || !Option.isSome(decodeBoard(next))) {
+    const next = { ...state, ...change }
+    const serialized = JSON.stringify(next)
+    if (new TextEncoder().encode(serialized).length > 160 * 1024 || !Option.isSome(decodeBoard(serialized))) {
       notify("This layout is full. Remove a widget or shorten its contents.")
       return false
     }
-    write(next)
+
+    pending.current = serialized
+    keep(next)
     return true
   }
 

@@ -181,6 +181,10 @@ previewTest("Home widgets isolate app actions, restore stacks and save personal 
   await button("Save").click()
 
   await page.reload()
+  // Home saves the board after a quiet moment. A change followed at once by a reload must still be kept.
+  await button("Favorite Analog clock").click()
+  await page.reload()
+  await expect(button("Favorite Analog clock")).toHaveAttribute("aria-pressed", "true")
   await button("Close window").click()
   await expect(widgets.getByLabel("Plan the day")).toBeChecked()
   await button("Next widget").click()

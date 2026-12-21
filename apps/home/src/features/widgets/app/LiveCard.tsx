@@ -48,11 +48,16 @@ const requests = Atom.family(({ installation, revision, widget, settings }: Sour
     const key = crypto.randomUUID()
     const input = { widget, settings, ...(action ? { action } : {}) }
 
-    for (let poll = 0; poll < 20; poll++) {
+    // Most providers answer within a read or two. Back off for slow ones, so a refresh costs about ten reads.
+    for (let delay = 250, waited = 0; waited + delay <= 30000; waited += delay, delay = Math.min(delay * 2, 4000)) {
       const snapshot = yield* api.dashboard.widget({ payload: { installation, revision, key, input } })
       if (snapshot) return snapshot.values
-      yield* Effect.sleep(1000)
+
+      yield* Effect.sleep(delay)
     }
+
+    const snapshot = yield* api.dashboard.widget({ payload: { installation, revision, key, input } })
+    if (snapshot) return snapshot.values
 
     return yield* Effect.fail("Widget timed out")
   })).pipe(Atom.setIdleTTL(0))

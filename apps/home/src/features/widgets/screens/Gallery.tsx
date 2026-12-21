@@ -16,7 +16,7 @@ import {
   StarIcon
 } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { useState } from "react"
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { templates } from "../../home/model/templates.ts"
@@ -105,8 +105,29 @@ const mats = [
   "from-fuchsia-200/35 to-indigo-300/40"
 ]
 
+// Each live preview runs its widget. Mount it within 200 px of the visible list and unmount it when it scrolls away.
+function NearView({ root, children }: { root: RefObject<HTMLElement | null>; children: ReactNode }) {
+  const element = useRef<HTMLDivElement>(null)
+  const [near, setNear] = useState(false)
+
+  useEffect(() => {
+    if (!element.current) return
+
+    const observer = new IntersectionObserver(
+      (entries) => setNear(entries.some((entry) => entry.isIntersecting)),
+      { root: root.current, rootMargin: "200px" }
+    )
+
+    observer.observe(element.current)
+    return () => observer.disconnect()
+  }, [root])
+
+  return <div ref={element} className="grid size-full place-items-center">{near && children}</div>
+}
+
 /** @internal */
 export default function Gallery({ board }: { board: DesktopBoard }) {
+  const list = useRef<HTMLElement>(null)
   const [category, choose] = useState(primary[0])
   const [search, query] = useState("")
   const [detail, open] = useState<Entry>()
@@ -192,7 +213,11 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
             <SparklesIcon size={14} />Create widget
           </Button>
         </div>
-        <section key={category} className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain p-4 @2xl:p-5">
+        <section
+          ref={list}
+          key={category}
+          className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain p-4 @2xl:p-5"
+        >
           {category === "Web widgets" ?
             <WebLibrary library={board.library} add={(id) => board.add(board.defaults(id))} /> :
             (
@@ -221,7 +246,11 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
                   >
                     {personal
                       ? <personal.icon className={personal.color} size={44} />
-                      : <WidgetPreview tile={tile ?? board.defaults(key, key)} board={board} />}
+                      : (
+                        <NearView root={list}>
+                          <WidgetPreview tile={tile ?? board.defaults(key, key)} board={board} />
+                        </NearView>
+                      )}
                     <Button
                       size="custom"
                       variant="unstyled"

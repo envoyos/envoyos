@@ -10,6 +10,7 @@ import noDecorativeSeparator from "./NoDecorativeSeparator.ts"
 import noStringFailure from "./NoStringFailure.ts"
 import noTaggedResponse from "./NoTaggedResponse.ts"
 import noUncheckedFailure from "./NoUncheckedFailure.ts"
+import requireDieReason from "./RequireDieReason.ts"
 
 /**
  * The EnvoyOS oxlint plugin. Its rules guard conventions that the shared Effect rules do not cover.
@@ -26,6 +27,7 @@ export default {
     "no-decorative-separator": noDecorativeSeparator,
     "no-string-failure": noStringFailure,
     "no-tagged-response": noTaggedResponse,
-    "no-unchecked-failure": noUncheckedFailure
+    "no-unchecked-failure": noUncheckedFailure,
+    "require-die-reason": requireDieReason
   }
 }

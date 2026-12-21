@@ -8,6 +8,7 @@ import noDecorativeSeparator from "../lint/NoDecorativeSeparator.ts"
 import noStringFailure from "../lint/NoStringFailure.ts"
 import noTaggedResponse from "../lint/NoTaggedResponse.ts"
 import noUncheckedFailure from "../lint/NoUncheckedFailure.ts"
+import requireDieReason from "../lint/RequireDieReason.ts"
 
 // RuleTester only accepts its test runner through these static setters.
 // oxlint-disable-next-line landmines/no-imported-mutation
@@ -104,6 +105,21 @@ new RuleTester().run("no-call-provide", noCallProvide, {
     {
       code: "const f = Effect.fn(function*() { yield* Layer.build(a.pipe(Layer.provide(b))) })",
       errors: [{ messageId: "provide" }]
+    }
+  ]
+})
+
+new RuleTester().run("require-die-reason", requireDieReason, {
+  valid: [
+    "// The schema encodes its own output, so a failure is a defect.\nencode(value).pipe(Effect.orDie)",
+    "encode(value).pipe(Effect.orDie) // The schema encodes its own output."
+  ],
+  invalid: [
+    { code: "encode(value).pipe(Effect.orDie)", errors: [{ messageId: "reason" }] },
+    { code: "// A note.\n\nencode(value).pipe(Effect.orDie)", errors: [{ messageId: "reason" }] },
+    {
+      code: "// oxlint-disable-next-line no-console\nconsole.log(Effect.orDie(run))",
+      errors: [{ messageId: "reason" }]
     }
   ]
 })

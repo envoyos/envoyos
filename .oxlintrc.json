@@ -153,7 +153,8 @@
       "rules": {
         "envoyos/no-string-failure": "error",
         "envoyos/no-bare-try": "error",
-        "envoyos/no-call-provide": "error"
+        "envoyos/no-call-provide": "error",
+        "envoyos/require-die-reason": "error"
       }
     },
     {

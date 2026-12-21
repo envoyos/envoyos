@@ -94,12 +94,11 @@ export const optionsFor = Effect.fnUntraced(
   function*(call: Call, subject: string | null, guest: boolean, name: string) {
     const rpID = new URL(call.origin).hostname
 
-    // The builders only reject a malformed relying party or user, which this module derives itself: a defect.
     if (!subject) {
       return yield* Effect.tryPromise({
         try: () => generateAuthenticationOptions({ rpID, userVerification: "required" }),
         catch: (cause) => new PasskeyOptionsError({ reason: "Authentication", cause })
-      }).pipe(Effect.orDie)
+      }).pipe(Effect.orDie) // The builder only rejects a malformed relying party, which this module derives: a defect.
     }
 
     const relyingParty = yield* RelyingParty
@@ -118,7 +117,7 @@ export const optionsFor = Effect.fnUntraced(
           excludeCredentials
         }),
       catch: (cause) => new PasskeyOptionsError({ reason: "Registration", cause })
-    }).pipe(Effect.orDie)
+    }).pipe(Effect.orDie) // The builder only rejects a malformed relying party or user, which this module derives.
   }
 )
 

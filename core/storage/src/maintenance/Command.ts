@@ -29,16 +29,34 @@ const days = Flag.Int("older-than-days").pipe(
 )
 const destination = Flag.String("to")
 const id = Flag.String("move").pipe(Flag.withSchema(Uuid))
-const services = Layer.merge(Database.layer, StorageProvider.layer)
+
+/**
+ * A storage maintenance task failed. `reason` is the task's own failure reason when it has one, and `blob` names the
+ * object it stopped at.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class MaintenanceError extends Schema.TaggedError<MaintenanceError>()("MaintenanceError", {
+  reason: Schema.String,
+  blob: Schema.optional(Schema.String)
+}) {
+  override get message(): string {
+    return "Storage maintenance failed: " + this.reason + (this.blob === undefined ? "" : " (blob " + this.blob + ")")
+  }
+}
+
 const show = <A, E>(task: Effect.Effect<A, E, Database | StorageProvider>) =>
   task.pipe(
     Effect.mapError((error) =>
       error instanceof Error && "reason" in error && typeof error.reason === "string"
-        ? "Storage maintenance failed: " + error.reason +
-          ("blob" in error && typeof error.blob === "string" ? " (blob " + error.blob + ")" : "")
-        : "Storage maintenance failed"
+        ? new MaintenanceError({
+          reason: error.reason,
+          ...("blob" in error && typeof error.blob === "string" && { blob: error.blob })
+        })
+        : new MaintenanceError({ reason: "Unknown" })
     ),
-    Effect.provide(services),
     Effect.flatMap((value) => Console.log(JSON.stringify(value)))
   )
 
@@ -49,21 +67,24 @@ const show = <A, E>(task: Effect.Effect<A, E, Database | StorageProvider>) =>
  * @category configuration
  * @since 0.0.1
  */
-export const storage = Command.make("storage").pipe(Command.withSubcommands([
-  Command.make("verify", { app: Flag.optional(app) }, ({ app }) => show(verifyFiles(Option.getOrUndefined(app)))),
-  Command.make("history", { app }, (input) => show(history(input.app))),
-  Command.make("reconcile", { app }, (input) => show(reconcile(input.app))),
-  Command.make(
-    "migrate",
-    { app, destination, days, apply },
-    (input) => show(migrate(input.app, input.destination, input.days, input.apply))
-  ),
-  Command.make(
-    "rollback",
-    { id, apply },
-    (input) =>
-      show(
-        switchLocation(input.id, true, input.apply).pipe(Effect.as({ move: input.id, applied: input.apply }))
-      )
-  )
-]))
+export const storage = Command.make("storage").pipe(
+  Command.withSubcommands([
+    Command.make("verify", { app: Flag.optional(app) }, ({ app }) => show(verifyFiles(Option.getOrUndefined(app)))),
+    Command.make("history", { app }, (input) => show(history(input.app))),
+    Command.make("reconcile", { app }, (input) => show(reconcile(input.app))),
+    Command.make(
+      "migrate",
+      { app, destination, days, apply },
+      (input) => show(migrate(input.app, input.destination, input.days, input.apply))
+    ),
+    Command.make(
+      "rollback",
+      { id, apply },
+      (input) =>
+        show(
+          switchLocation(input.id, true, input.apply).pipe(Effect.as({ move: input.id, applied: input.apply }))
+        )
+    )
+  ]),
+  Command.provide(Layer.merge(Database.layer, StorageProvider.layer))
+)

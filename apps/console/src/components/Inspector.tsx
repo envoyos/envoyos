@@ -4,12 +4,13 @@
  * @since 0.0.1
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
-import { useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowLeftIcon, X } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import type { AsyncResult, Atom } from "effect/reactivity"
 import { type ReactNode, useEffect, useRef } from "react"
 
 import { DeviceMark } from "../features/access/components/DeviceMark.tsx"
@@ -30,9 +31,13 @@ import { Status } from "./Status.tsx"
  * @since 0.0.1
  */
 export function Inspector(
-  { operator, row, view, href, act, close, fullPage, children }: {
+  { operator, row, view, href, act, close, fullPage, related, controls, children }: {
     children?: ReactNode | ((trace: string) => ReactNode)
     fullPage: boolean
+    /** The record's history, for a route that owns its reads. Defaults to the page's legacy detail read. */
+    related?: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Entry>, unknown>> | undefined
+    /** The record's actions, for a feature that binds its own writes. Replaces the legacy action buttons. */
+    controls?: ReactNode
     operator: ReturnType<typeof bind>
     row: Entry
     view: View
@@ -41,9 +46,11 @@ export function Inspector(
     close: () => void
   }
 ) {
-  const { result, refresh } = useQuery(operator.detail(view))
-  const related = result._tag === "Success" ? result.value : []
-  const trace = String(row.trace ?? related.find((item) => item.trace)?.trace ?? "").split(":")[0]
+  const history = related ?? operator.detail(view).atom
+  const result = useAtomValue(history)
+  const refresh = useAtomRefresh(history)
+  const activity = result._tag === "Success" ? result.value : []
+  const trace = String(row.trace ?? activity.find((item) => item.trace)?.trace ?? "").split(":")[0]
   const audit = view.page === "audit"
   const execution = view.page === "workflows" || view.page === "runs" || view.page === "schedules"
   const buttons = actions(view.page, row)
@@ -95,7 +102,7 @@ export function Inspector(
           {view.page === "machines" && <MachineIdentity row={row} preview={operator.preview} />}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-          {buttons.map((action) => (
+          {controls ?? buttons.map((action) => (
             <Button
               key={action}
               variant="secondary"
@@ -124,11 +131,11 @@ export function Inspector(
       {!execution && view.page !== "machines" && view.page !== "deployments" && view.page !== "devices" && (
         <RecordProperties row={row} view={view} href={href} trace={trace} />
       )}
-      {view.page !== "machines" && (related.length > 0 || result._tag === "Initial") && (
+      {view.page !== "machines" && (activity.length > 0 || result._tag === "Initial") && (
         <Skeleton<ReadonlyArray<Entry>>
           label="Loading activity"
           id={"history-" + view.page}
-          data={result._tag === "Success" ? related : undefined}
+          data={result._tag === "Success" ? activity : undefined}
           sample={["Request received", "Processing", "Completed"].map((name) => ({ name, at: Date.now() }))}
         >
           {(entries) => <RecordHistory entries={entries} view={view} href={href} act={act} />}

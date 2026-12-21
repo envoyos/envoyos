@@ -1,17 +1,53 @@
+/**
+ * A short list of runs or schedules inside a detail page.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
+
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { raw } from "../../../lib/collection.ts"
-import { display, type Entry, keyOf, state } from "../../../lib/records.ts"
+import { display, keyOf, state } from "../../../lib/records.ts"
 
-/** @internal */
-export function ExecutionRows({ rows, page }: { rows: ReadonlyArray<Entry>; page: "runs" | "schedules" }) {
-  const { href, selected } = useScreen()
+/**
+ * The fields a row of this list reads. Runs, schedules and schedule occurrences all fit.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type ExecutionRow = {
+  readonly id?: unknown
+  readonly run?: unknown
+  readonly app?: unknown
+  readonly status?: unknown
+  readonly paused?: unknown
+  readonly deleted?: unknown
+  readonly nextAt?: unknown
+  readonly submittedAt?: unknown
+  readonly created?: unknown
+  readonly updated?: unknown
+}
+
+/**
+ * Six rows, then a toggle to show the rest. Each row links to its run or schedule. `app` is the open record's app,
+ * so a row from the same app does not repeat it.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ExecutionRows({ rows, kind, app }: {
+  rows: ReadonlyArray<ExecutionRow>
+  kind: "runs" | "schedules"
+  app?: string | undefined
+}) {
+  const { href } = useScreen()
   const [expanded, setExpanded] = useState(false)
-  const schedule = page === "schedules"
+  const schedule = kind === "schedules"
+
   return (
     <ul className="divide-y divide-hairline">
       {(expanded ? rows : rows.slice(0, 6)).map((row, index) => {
@@ -22,7 +58,7 @@ export function ExecutionRows({ rows, page }: { rows: ReadonlyArray<Entry>; page
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
               <StatusValue name={state(row) || (schedule ? "" : "Submitted")} />
               {schedule && <span className="font-medium">{String(raw(row, "schedule") ?? "")}</span>}
-              {typeof row.app === "string" && row.app !== selected?.app && <AppLink app={row.app} />}
+              {typeof row.app === "string" && row.app !== app && <AppLink app={row.app} />}
               {typeof at === "number" && !(schedule && (row.paused || row.deleted)) && (
                 <time className="ml-auto text-xs tabular-nums text-fg-muted" title={new Date(at).toLocaleString()}>
                   {schedule && "Next run "}
@@ -33,7 +69,7 @@ export function ExecutionRows({ rows, page }: { rows: ReadonlyArray<Entry>; page
             {id && (
               <a
                 className="focus-ring text-icon-muted after:absolute after:inset-0 hover:text-fg"
-                href={href(page, id)}
+                href={href(kind, id)}
               >
                 <span className="sr-only">{schedule ? "View schedule" : "View run"} {id}</span>
                 <ChevronRightIcon size={14} />

@@ -3,8 +3,8 @@ import { Button } from "@envoyos/ui/button"
 import { ChevronRightIcon, PlusIcon, Trash2Icon, ZapIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
+import { useForm, useStore } from "@tanstack/react-form"
 import { Schema } from "effect"
-import { useState } from "react"
 
 import { humanize } from "../../../lib/records.ts"
 import { catalogOptionId, removeStep } from "../model/ruleSteps.ts"
@@ -51,7 +51,15 @@ function Choice(
   )
 }
 
-/** @internal */
+// One field holds the whole rule, so each step edit replaces it and the schema checks the result.
+const RuleForm = Schema.toStandardSchemaV1(Schema.toType(Schema.Struct({ rule: Rule })))
+
+/**
+ * Edit a rule, dry-run it and save it. Save stays disabled until a dry run checked the current draft.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function RuleEditor(
   { apps, initial, cancel, checked, act, error, busy }: {
     apps: Catalog["apps"]
@@ -64,18 +72,22 @@ export function RuleEditor(
   }
 ) {
   const triggers = apps.flatMap((a) => a.events.map((event) => ({ ...event, app: a })))
-  const [rule, set] = useState<typeof Rule.Type>(() =>
-    initial?.definition ??
-      {
-        name: "",
-        source: triggers[0]?.app.id ?? "",
-        topic: triggers[0]?.name ?? "",
-        version: triggers[0]?.version ?? 1,
-        daily: 25,
-        maxCost: 0,
-        steps: []
-      }
-  )
+  const draft: typeof Rule.Type = initial?.definition ?? {
+    name: "",
+    source: triggers[0]?.app.id ?? "",
+    topic: triggers[0]?.name ?? "",
+    version: triggers[0]?.version ?? 1,
+    daily: 25,
+    maxCost: 0,
+    steps: []
+  }
+  const form = useForm({
+    defaultValues: { rule: draft },
+    validators: { onMount: RuleForm, onChange: RuleForm }
+  })
+  const rule = useStore(form.store, (state) => state.values.rule)
+  const ruleValid = useStore(form.store, (state) => state.isValid)
+  const set = (next: typeof Rule.Type) => form.setFieldValue("rule", next)
   const usesModel = rule.steps.some((step) => step._tag === "generate")
   const trigger = triggers.find((t) => t.app.id === rule.source && t.name === rule.topic && t.version === rule.version)
   const fields = ["id", "revision", ...trigger?.fields.map((f) => "event." + f) ?? []]
@@ -127,7 +139,7 @@ export function RuleEditor(
     }])
   }
   const patch = (value: Partial<typeof Rule.Type>) => set({ ...rule, ...value })
-  const valid = trigger && Schema.is(Rule)(rule)
+  const valid = trigger && ruleValid
   const guidance = () => {
     if (checked === rule) {
       return "Validated " + rule.steps.length + (rule.steps.length === 1 ? " step." : " steps.") + " No actions sent."

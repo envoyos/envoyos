@@ -3,19 +3,26 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
-import { useScreen } from "../../../hooks/useScreen.ts"
+import { useParams } from "@tanstack/react-router"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
+
 import { raw } from "../../../lib/collection.ts"
 import { display, humanize } from "../../../lib/records.ts"
+import { schedulesAtom } from "../atoms/schedules.ts"
 
 /**
+ * The open schedule's next run, frequency and run policy. The parent route renders the list and its states.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function ScheduleScreen() {
-  const screen = useScreen()
-  const row = screen.selected
+  const { scheduleId } = useParams({ from: "/_app/schedules/$scheduleId" })
+  const schedules = Option.getOrElse(AsyncResult.value(useAtomValue(schedulesAtom)), () => [])
+  const row = schedules.find(({ id }) => id === scheduleId)
 
   if (!row) return null
 
@@ -29,7 +36,7 @@ export function ScheduleScreen() {
   return (
     <section className="@container overflow-hidden rounded-xl border border-hairline">
       <dl className="grid gap-4 bg-panel/40 p-4 @min-[480px]:grid-cols-2">
-        {typeof next === "number" && (
+        {next !== null && (
           <div className="grid gap-1.5">
             <dt className="text-xs text-fg-muted">Next run</dt>
             <dd className="font-medium tabular-nums">{display("nextAt", next)}</dd>
@@ -40,11 +47,11 @@ export function ScheduleScreen() {
           <dd className="font-medium">{String(raw(row, "schedule") ?? "—")}</dd>
         </div>
       </dl>
-      {typeof row.skipReason === "string" && (
+      {!!row.skipReason && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline px-4 py-3 text-xs">
           <span className="text-warning-fg">Skipped</span>
           {humanize(row.skipReason)}
-          {typeof row.lastSkippedAt === "number" && (
+          {!!row.lastSkippedAt && (
             <time className="ml-auto tabular-nums text-fg-muted">{display("at", row.lastSkippedAt)}</time>
           )}
         </p>
@@ -55,7 +62,7 @@ export function ScheduleScreen() {
         </summary>
         <div className="grid gap-2 px-4 pb-4">
           <p>{missed}</p>
-          {typeof row.expiresAfterMs === "number" && (
+          {row.expiresAfterMs != null && (
             <p>Expires {display("durationMs", row.expiresAfterMs)} after the scheduled time.</p>
           )}
           {row.retrySafe === false && <p>Manual runs are disabled for this job.</p>}

@@ -3,75 +3,74 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type Change, Inventory, type Rule } from "@envoyos/protocol/Automation"
-import { useMutation, useQuery } from "@envoyos/react/Requests"
+import type { Change, Inventory, Rule } from "@envoyos/protocol/Automation"
+import { useAtomRefresh } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { HistoryIcon, PauseIcon, PlayIcon, PlusIcon, RefreshCwIcon, Workflow } from "@envoyos/ui/icons"
-import { Option, Schema } from "effect"
-import { AsyncResult } from "effect/reactivity"
+import { Exit } from "effect"
 import { useState } from "react"
 
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { automationsAtom, changeRule } from "../atoms/automations.ts"
 import { AutomationRun } from "../components/AutomationRun.tsx"
 import { AutomationsSkeleton } from "../components/AutomationsSkeleton.tsx"
 import { RuleEditor } from "../components/RuleEditor.tsx"
 
-/** @internal */
+/**
+ * Rules and their recent runs. A failed refresh keeps the last inventory, so an open editor keeps its draft.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function AutomationsScreen() {
-  const { view, operator, notify, href } = useScreen()
-  const { result, refresh } = useQuery(operator.list({ ...view, id: "", before: "" }))
-  const { result: mutation, submitExit } = useMutation(operator.command("changeRule"))
+  return (
+    <QueryState atom={automationsAtom} name="automations" pending={<AutomationsSkeleton />}>
+      {(inventory) => <Automations inventory={inventory} />}
+    </QueryState>
+  )
+}
+
+function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
+  const { notify, href } = useScreen()
+  const refresh = useAtomRefresh(automationsAtom)
+  const mutation = useWrite(changeRule)
   const [editor, edit] = useState<typeof Inventory.Type.definitions[number] | "new">()
   const [error, setError] = useState("")
   const [checked, check] = useState<typeof Rule.Type>()
-  // A failed refresh keeps the last inventory, so an open editor keeps its draft. The shell reports the failure.
-  const inventory = Option.flatMap(
-    AsyncResult.value(result),
-    (rows) => Schema.decodeUnknownOption(Inventory)(rows[0])
-  )
 
-  if (result._tag === "Initial") return <AutomationsSkeleton />
-  if (Option.isNone(inventory)) {
-    return (
-      <div className="flex flex-wrap items-center gap-3 p-3 @min-[720px]:p-[22px]" role="alert">
-        Couldn’t load automations.
-        <Button onClick={refresh}>Retry</Button>
-      </div>
-    )
-  }
-
-  const { apps, definitions, recent } = inventory.value
-  const hasEvents = apps.some((app) => app.events.length > 0)
   const act = (row: typeof Change.Type) => {
     setError("")
-    void submitExit({ row, key: crypto.randomUUID(), value: "" }).then((exit) => {
-      if (exit._tag === "Failure") {
+    return mutation.submit(row).then((exit) => {
+      if (!Exit.isSuccess(exit)) {
         setError(
           row._tag === "save" || row._tag === "preview"
             ? "Check each step’s fields and app permissions, then try again."
             : "Couldn’t update this automation. Refresh the list and try again."
         )
-        return
+        return exit
       }
       if (row._tag === "preview") {
         check(row.definition)
-        return
+        return exit
       }
       edit(undefined)
       check(undefined)
-      refresh()
       notify(row._tag === "save" ? "Automation saved" : "Automation updated")
+      return exit
     })
   }
+  const busy = mutation.pending
 
   if (editor) {
     return (
       <div className="mx-auto grid w-full max-w-[720px] gap-4 p-3 @min-[720px]:p-[22px]">
         <h2 className="text-[15px] font-semibold">{editor === "new" ? "New automation" : "Edit automation"}</h2>
         <RuleEditor
-          apps={apps}
+          apps={inventory.apps}
           initial={editor === "new" ? undefined : editor}
           cancel={() => {
             edit(undefined)
@@ -79,14 +78,16 @@ export function AutomationsScreen() {
             setError("")
           }}
           checked={checked}
-          act={act}
+          act={(row) => void act(row)}
           error={error}
-          busy={mutation.waiting}
+          busy={busy}
         />
       </div>
     )
   }
 
+  const { apps, definitions, recent } = inventory
+  const hasEvents = apps.some((app) => app.events.length > 0)
   const runs = [...recent].sort((a, b) => Number(b.state === "approval") - Number(a.state === "approval"))
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 p-3 @min-[720px]:p-[22px]">
@@ -96,7 +97,7 @@ export function AutomationsScreen() {
         title="Rules"
         action={
           <Button
-            disabled={!hasEvents || mutation.waiting}
+            disabled={!hasEvents || busy}
             onClick={() => {
               setError("")
               edit("new")
@@ -129,15 +130,15 @@ export function AutomationsScreen() {
                 <div className="flex items-center gap-2">
                   <Button
                     variant="ghost"
-                    disabled={mutation.waiting}
-                    onClick={() => act({ _tag: "pause", id, revision, paused: !paused })}
+                    disabled={busy}
+                    onClick={() => void act({ _tag: "pause", id, revision, paused: !paused })}
                   >
                     {paused ? <PlayIcon /> : <PauseIcon />}
                     {paused ? "Resume" : "Pause"}
                   </Button>
                   <Button
                     variant="secondary"
-                    disabled={mutation.waiting}
+                    disabled={busy}
                     onClick={() => {
                       setError("")
                       edit(rule)
@@ -157,7 +158,7 @@ export function AutomationsScreen() {
             icon={HistoryIcon}
             title="Recent runs"
             action={
-              <Button variant="ghost" size="sm" onClick={refresh} disabled={result.waiting}>
+              <Button variant="ghost" size="sm" onClick={refresh}>
                 <RefreshCwIcon />Refresh
               </Button>
             }
@@ -169,7 +170,7 @@ export function AutomationsScreen() {
                   key={run.id}
                   run={run}
                   rule={definitions.find((r) => r.id === run.rule)}
-                  busy={mutation.waiting}
+                  busy={busy}
                   act={act}
                   trace={href("traces", run.trace)}
                 />

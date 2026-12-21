@@ -184,7 +184,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
 export function connect(origin: string, { actor, csrf, revision }: SystemBootstrap) {
   return bind(actor.id, revision, {
     connection: { origin, csrf },
-    list: (view, get) => queries[view.page](view, get),
+    list: (view, get) => queries[view.page]?.(view, get) ?? Effect.succeed([]),
     detail: inspect,
     write: (action) => (input, get) =>
       Effect.tryPromise(() => import("../atoms/commands.ts")).pipe(

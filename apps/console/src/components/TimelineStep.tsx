@@ -1,9 +1,20 @@
+/**
+ * One step of a run or automation timeline.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { StatusMark } from "@envoyos/ui/status"
 import type { ReactNode } from "react"
-import { statusKind } from "../../../components/Status.tsx"
-import { display } from "../../../lib/records.ts"
 
-/** @internal */
+import { display } from "../lib/records.ts"
+import { statusKind } from "./Status.tsx"
+
+/**
+ * A step's name, outcome mark and time, joined to the next step by a line.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function TimelineStep({ name, outcome, at, children }: {
   name: string
   outcome: string

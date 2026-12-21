@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { reason as replayReason } from "@envoyos/protocol/Events"
 import { authorize } from "@envoyos/protocol/Integrations"
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useMutation } from "@envoyos/react/Requests"
@@ -52,15 +51,12 @@ export function LegacyConfirm(
     !row.guest || recipient.trim().toLowerCase() !== String(row.guest).slice(-6).toLowerCase()
     : action === "narrow" &&
       (permissions.length === available.length || !permissions.some((value) => /\.(read|list)$/.test(value)))
-  const [deliveries, setDeliveries] = useState<ReadonlyArray<string>>()
-  const review = action === "replay" && !deliveries
-  const { result, submit } = useMutation(operator.command(review ? "previewReplay" : action))
-  const validator = action === "reconnect" ? operations : replayReason
+  const { result, submit } = useMutation(operator.command(action))
 
   const form = useForm({
     defaultValues: { value: "" },
     onSubmit: ({ value: { value } }) => {
-      if (blocked || result.waiting || deliveries?.length === 0) return
+      if (blocked || result.waiting) return
 
       setStarted(true)
       submit({ row: action === "narrow" ? { ...row, actions: permissions } : row, key: change.key, value })
@@ -71,9 +67,6 @@ export function LegacyConfirm(
     "disableGuest",
     "narrow",
     "removeBudget",
-    "cancel",
-    "retryStep",
-    "cancelWorkflow",
     "remove",
     "unpublish",
     "reset",
@@ -82,29 +75,23 @@ export function LegacyConfirm(
     "disconnect",
     "unbind",
     "stop",
-    "reject",
     "close"
   ].includes(action)
 
   useEffect(() => {
     if (!started || result.waiting || result._tag !== "Success") return
-    if (review && Array.isArray(result.value)) {
-      setStarted(false)
-      setDeliveries(result.value.map(String))
-      return
-    }
 
     complete(result.value)
-  }, [started, result, complete, review])
+  }, [started, result, complete])
 
   const reason = failureTag(result)
   return (
     <Confirm
       title={labels[action] + "?"}
-      action={review ? labels.previewReplay : labels[action]}
+      action={labels[action]}
       danger={danger}
       pending={result.waiting}
-      disabled={blocked || deliveries?.length === 0}
+      disabled={blocked}
       failure={started && result._tag === "Failure" && !result.waiting
         ? reason === "Conflict"
           ? "This record changed. Refresh before trying again."
@@ -192,21 +179,6 @@ export function LegacyConfirm(
           across all applications and revokes every grant. Shared contributions stay in their workspaces.
         </p>
       )}
-      {action === "retryStep" && (
-        <p>
-          Retry <strong>{String(row.step)}</strong>{" "}
-          only if you verified the provider did not complete it. Retrying a completed step can duplicate the action.
-        </p>
-      )}
-      {action === "confirmStep" && (
-        <p>
-          Confirm only if the provider shows <strong>{String(row.step)}</strong>{" "}
-          was delivered. The workflow will continue without sending it again.
-        </p>
-      )}
-      {action === "cancelWorkflow" && (
-        <p>Stop the remaining work. This cannot undo an action the provider already completed.</p>
-      )}
       {action === "disconnect" && (
         <p>Apps using this account will lose access. Check the app list before continuing.</p>
       )}
@@ -221,37 +193,24 @@ export function LegacyConfirm(
       )}
       {action === "reset" && <p>This deletes the guest’s demo records.</p>}
       {action === "reconnect" && <p>Enter operation names separated by commas. Review the permissions in Google.</p>}
-      {deliveries && (
-        <p role="status">
-          {deliveries.length ? "Retry deliveries for " + deliveries.join(", ") : "No deliveries need a retry."}
-        </p>
-      )}
-      {(action === "replay" || action === "reconnect") && (
+      {action === "reconnect" && (
         <form.Field
           name="value"
-          validators={{ onChange: Schema.toStandardSchemaV1(validator) }}
+          validators={{ onChange: Schema.toStandardSchemaV1(operations) }}
         >
           {(field) => (
             <label>
-              {action === "reconnect"
-                ? "Google operations"
-                : "Reason for retry"}
+              Google operations
               <Input
                 name={field.name}
-                readOnly={!!deliveries || result.waiting}
+                readOnly={result.waiting}
                 value={field.state.value}
                 aria-invalid={!field.state.meta.isValid}
                 onBlur={field.handleBlur}
                 onChange={(event) => field.handleChange(event.target.value)}
                 required
               />
-              {!field.state.meta.isValid && (
-                <span role="alert">
-                  {action === "reconnect"
-                    ? "Enter valid operation names."
-                    : "Enter a reason of up to 256 characters."}
-                </span>
-              )}
+              {!field.state.meta.isValid && <span role="alert">Enter valid operation names.</span>}
             </label>
           )}
         </form.Field>

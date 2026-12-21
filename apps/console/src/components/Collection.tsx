@@ -57,7 +57,6 @@ import { type ComponentType, type ReactNode, useState } from "react"
 
 import { usePreference } from "@envoyos/react/Access"
 import { Equal, Option, Schema } from "effect"
-import RunVolume from "../features/execution/components/RunVolume.tsx"
 import { usd } from "../features/intelligence/model/spend.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import { useCollectionDisplay } from "../hooks/useCollectionDisplay.ts"
@@ -183,8 +182,12 @@ type Link = (page: Page, id?: string, before?: string) => string
  * @since 0.0.1
  */
 export function Collection(
-  { view, rows, href, name, children, range, clearRange, toolbar, search }: {
+  { view, rows, href, name, children, range, clearRange, toolbar, search, next, summary }: {
     toolbar?: ReactNode
+    /** A chart above the list that filters it, such as runs by status. */
+    summary?: (filters: { conditions: Conditions; change: (next: Conditions) => void }) => ReactNode
+    /** The server's cursor for the following page. Without it, a full page stands for a following one. */
+    next?: string | null | undefined
     search?: { value: string; change: (term: string) => void }
     children?: ((records: ReadonlyArray<Entry>) => ReactNode) | undefined
     range?: readonly [number, number] | undefined
@@ -285,14 +288,12 @@ export function Collection(
   const customTable = active.layout === "Table" && !active.group && Equal.equals(active.hidden, defaults.hidden)
   const filtered = range || term || conditions.rules.length > 0
   const guidance = !filtered && !view.before ? emptyGuidance[page] : undefined
-  const more = rows.length === pageSizes[page]
+  const following = next === undefined ? rows.length === pageSizes[page] && keyOf(rows[rows.length - 1]!) : next
   const Artwork = artwork[page]
 
   return (
     <>
-      {rows.length > 0 && (page === "runs" || page === "queues") && (
-        <RunVolume rows={rows} queue={page === "queues"} conditions={conditions} change={change} />
-      )}
+      {rows.length > 0 && summary?.({ conditions, change })}
       {(toolbar || rows.length > 0 || filtered || saved || savedDisplay) && (
         <div className="flex flex-wrap min-h-11 py-2 items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 text-xs text-fg-muted">
           <SearchField
@@ -364,10 +365,10 @@ export function Collection(
               )}
             {!spans && records.length > limit
               ? <Button variant="ghost" onClick={() => setLimit(limit + 50)}>Show more</Button>
-              : more && (
+              : following && (
                 <a
                   className="block text-xs py-3 px-[22px] wrap-anywhere text-fg-muted"
-                  href={href(page, "", keyOf(rows[rows.length - 1]!))}
+                  href={href(page, "", following)}
                 >
                   Next page →
                 </a>

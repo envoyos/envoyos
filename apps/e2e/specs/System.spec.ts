@@ -547,6 +547,25 @@ previewTest("Console shows a reconciling run as waiting for the owner", async ({
   await expect(main).toContainText("Check whether the provider finished the Deliver step.")
 })
 
+previewTest("a queue row's cancel changes that run alone, and a run opens directly after reload", async ({ page }) => {
+  const consoleOrigin = origins.api.replace("api.", "console.")
+  await page.goto(consoleOrigin + "/queues?preview")
+  const running = page.getByRole("button", { name: "Cancel run Index documents" })
+  const queued = page.getByRole("button", { name: "Cancel run Generate thumbnails" })
+  await running.click()
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel run", exact: true }).click()
+  await expect(page.getByText("Cancellation requested")).toBeVisible()
+  await expect(running).toHaveCount(0)
+  await expect(queued).toBeEnabled()
+  await expect(queued).not.toHaveAttribute("data-loading")
+
+  await page.goto(consoleOrigin + "/runs/run-8239?preview")
+  await page.reload()
+  const properties = page.getByLabel("Properties", { exact: true })
+  await expect(properties.getByRole("heading", { name: "Generate thumbnails" })).toBeVisible()
+  await expect(properties.getByRole("button", { name: "Cancel run" })).toBeVisible()
+})
+
 previewTest("run cards let you copy an ID and follow a trace independently", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
@@ -1294,6 +1313,8 @@ previewTest("automations validate without executing and pause the saved revision
   await expect(trigger).toHaveAttribute("aria-expanded", "false")
   await page.getByRole("button", { name: "Cancel", exact: true }).click()
   await page.getByRole("button", { name: "Approve", exact: true }).click()
+  await expect(page.getByText("Queued", { exact: true })).toHaveCount(0)
+  await page.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click()
   await expect(page.getByText("Queued", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Edit rule" }).click()
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Import PDFs")

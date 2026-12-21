@@ -1,0 +1,32 @@
+import { assert, describe, it } from "@effect/vitest"
+import { runStatus } from "@envoyos/protocol/Workflows"
+
+import {
+  activeStatuses,
+  finishedStatuses,
+  retryable,
+  waitingStatuses
+} from "../../src/features/execution/model/runStatus.ts"
+
+const groups: ReadonlyArray<ReadonlyArray<string>> = [waitingStatuses, activeStatuses, finishedStatuses]
+
+it("each protocol run status sits in exactly one group", () => {
+  const misplaced = runStatus.literals.filter((status) => groups.filter((group) => group.includes(status)).length !== 1)
+
+  assert.deepStrictEqual(misplaced, [])
+})
+
+describe("retryable", () => {
+  const cases = [
+    ["failed", true],
+    ["cancelled", true],
+    ["timed_out", true],
+    ["completed", false],
+    ["waiting_approval", false],
+    ["running", false]
+  ] as const
+
+  it.each(cases)("%s is retryable: %s", (status, expected) => {
+    assert.strictEqual(retryable(status), expected)
+  })
+})

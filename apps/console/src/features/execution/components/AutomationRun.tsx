@@ -1,10 +1,21 @@
+/**
+ * One recent automation run, its timeline and its actions.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { Change, Inventory, Step } from "@envoyos/protocol/Automation"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRight, ChevronRightIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
+
 import { StatusValue } from "../../../components/Status.tsx"
+import { TimelineStep } from "../../../components/TimelineStep.tsx"
+import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
 import { humanize } from "../../../lib/records.ts"
-import { TimelineStep } from "./TimelineStep.tsx"
+import { changeRule } from "../atoms/automations.ts"
+import { automationActions, type AutomationRun as Run } from "../model/automationActions.ts"
+import { ActionConfirm } from "./ActionConfirm.tsx"
 
 type Catalog = typeof Inventory.Type
 
@@ -21,20 +32,28 @@ function stepName(step: typeof Step.Type) {
   }[step._tag]
 }
 
-/** @internal */
+/**
+ * Approve and reject confirm first, as on the Approvals page. A rule changed since the run disables its actions.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function AutomationRun({ run, rule, act, busy, trace }: {
-  run: Catalog["recent"][number]
+  run: Run
   rule: Catalog["definitions"][number] | undefined
-  act: (row: typeof Change.Type) => void
+  act: (row: typeof Change.Type) => unknown
   busy: boolean
   trace: string
 }) {
+  const { notify } = useScreen()
+  const decide = useWrite(changeRule)
   const [open, setOpen] = useState(false)
+  const [confirming, confirm] = useState<"approve" | "reject">()
   const current = rule?.revision === run.revision ? rule : undefined
-  const approval = run.state === "approval"
-  const expired = approval && run.due <= Date.now()
+  const expired = run.state === "approval" && run.due <= Date.now()
   const disabled = busy || !current || current.paused || expired
   const steps = current?.definition.steps
+  const close = () => confirm(undefined)
 
   return (
     <li className="px-4 py-3">
@@ -53,24 +72,41 @@ export function AutomationRun({ run, rule, act, busy, trace }: {
             <StatusValue name={expired ? "Expired" : run.state} />
           </span>
         </button>
-        {approval && !expired && (
+        {automationActions.approve.available(run) && !expired && (
           <div className="flex gap-2">
-            {[false, true].map((approve) => (
+            {(["reject", "approve"] as const).map((name) => (
               <Button
-                key={String(approve)}
-                variant={approve ? "primary" : "secondary"}
+                key={name}
+                variant={name === "approve" ? "primary" : "secondary"}
                 disabled={disabled}
-                onClick={() => act({ _tag: "decide", id: run.id, step: run.step, approve })}
+                onClick={() => {
+                  decide.reset()
+                  confirm(name)
+                }}
               >
-                {approve ? "Approve" : "Reject"}
+                {automationActions[name].label}
               </Button>
             ))}
           </div>
         )}
-        {run.state === "failed" && (
+        {automationActions.replay.available(run) && (
           <Button disabled={disabled} variant="secondary" onClick={() => act({ _tag: "replay", id: run.id })}>
-            Retry step
+            {automationActions.replay.label}
           </Button>
+        )}
+        {confirming && (
+          <ActionConfirm
+            action={automationActions[confirming]}
+            write={decide}
+            input={{ _tag: "decide", id: run.id, step: run.step, approve: confirming === "approve" }}
+            cancel={close}
+            done={() => {
+              close()
+              notify(automationActions[confirming].receipt)
+            }}
+          >
+            <p>{rule?.definition.name ?? "Removed automation"}</p>
+          </ActionConfirm>
         )}
       </div>
       {open && (

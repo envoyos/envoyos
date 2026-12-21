@@ -1,15 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { RouteFailure } from "../../../components/RouteFailure.tsx"
+import { jobsAtom } from "../../../features/execution/atoms/jobs.ts"
+import { runsAtom } from "../../../features/execution/atoms/runs.ts"
+import { schedulesAtom } from "../../../features/execution/atoms/schedules.ts"
 import { WorkflowScreen } from "../../../features/execution/screens/WorkflowScreen.tsx"
-import { preloadView } from "../../../lib/routeView.ts"
+import { preload } from "../../../lib/preload.ts"
 
 /**
+ * The parent route renders the pending state, so this one adds none.
  * @stability unstable
  * @category navigation
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/workflows/$jobName")({
-  staticData: { page: "workflows", detailPage: true },
-  loader: preloadView("workflows"),
+  staticData: { page: "workflows", detailPage: true, ownsData: true },
+  loader: ({ context }) => preload(context.registry, jobsAtom, runsAtom(""), schedulesAtom),
+  errorComponent: RouteFailure,
   component: WorkflowScreen
 })

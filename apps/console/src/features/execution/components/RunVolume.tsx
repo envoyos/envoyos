@@ -1,58 +1,67 @@
+/**
+ * Run counts by status above the Runs and Queues lists.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import { StatusDistribution } from "@envoyos/ui/status-distribution"
+
 import { statusKind, StatusValue } from "../../../components/Status.tsx"
 import { useNow } from "../../../hooks/useNow.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Conditions } from "../../../lib/collection.ts"
 import { elapsedSeconds } from "../../../lib/elapsed.ts"
-import { type Entry, keyOf, state, title } from "../../../lib/records.ts"
+import type { Run } from "../model/run.ts"
+import { pending } from "../model/runStatus.ts"
 
-function QueueAge() {
-  const { rows, href } = useScreen()
+function QueueAge({ runs }: { runs: ReadonlyArray<Run> }) {
+  const { href } = useScreen()
   const now = useNow()
 
-  const waiting = rows.filter((row) =>
-    (row.status === "queued" || row.status === "waiting_capacity" || row.status === "retrying") &&
-    typeof row.created === "number" && (typeof row.due !== "number" || row.due <= now)
-  )
-  const oldest = waiting.toSorted((left, right) => Number(left.created) - Number(right.created))[0]
+  const waiting = runs.filter((run) => pending(run.status) && (run.due === undefined || run.due <= now))
+  const oldest = waiting.toSorted((left, right) => left.created - right.created)[0]
 
   if (!oldest) return null
 
   return (
     <a
       className="focus-ring ml-auto flex min-w-0 items-center gap-2 rounded text-xs text-fg-muted hover:text-fg"
-      href={href("runs", keyOf(oldest))}
-      title={title(oldest)}
+      href={href("runs", oldest.id)}
+      title={oldest.job}
     >
       Oldest pending
       <span className="font-medium tabular-nums text-fg">
-        {elapsedSeconds(Math.max(0, now - Number(oldest.created)) / 1000)}
+        {elapsedSeconds(Math.max(0, now - oldest.created) / 1000)}
       </span>
     </a>
   )
 }
 
-/** @stability unstable */
-export default function RunVolume({ rows, queue, conditions, change }: {
-  rows: ReadonlyArray<Entry>
+/**
+ * Count runs by status. Each count toggles a status filter on the list below.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function RunVolume({ runs, queue, conditions, change }: {
+  runs: ReadonlyArray<Run>
   queue: boolean
   conditions: Conditions
   change: (next: Conditions) => void
 }) {
   const counts = new Map<string, number>()
-  for (const row of rows) {
-    const status = state(row)
-    if (status) counts.set(status, (counts.get(status) ?? 0) + 1)
-  }
+  for (const run of runs) counts.set(run.status, (counts.get(run.status) ?? 0) + 1)
+
   const rule = conditions.rules.find((r) => r.field === "status")
   const selected = rule && !rule.exclude ? rule.values : []
+
   function toggle(name: string) {
     const values = selected.includes(name) ? selected.filter((v) => v !== name) : [...selected, name]
     const rules = conditions.rules.filter((r) => r.field !== "status")
     if (values.length) rules.push({ field: "status", values, exclude: false })
     change({ ...conditions, rules })
   }
+
   if (queue) {
     return (
       <div className="flex flex-wrap items-center gap-2 px-3 pt-4 pb-1 @min-[720px]:px-[22px]">
@@ -69,10 +78,11 @@ export default function RunVolume({ rows, queue, conditions, change }: {
             <span className="tabular-nums">{count}</span>
           </Button>
         ))}
-        <QueueAge />
+        <QueueAge runs={runs} />
       </div>
     )
   }
+
   return (
     <div className="px-3 pt-4 pb-2 @min-[720px]:px-[22px]">
       <StatusDistribution

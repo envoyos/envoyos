@@ -23,6 +23,8 @@ const resources = {
   runs: resource("runs"),
   approvals: resource("approvals"),
   schedules: resource("schedules"),
+  jobs: resource("jobs"),
+  workers: resource("workers"),
   machines: resource("machines"),
   events: resource("events"),
   automations: resource("automations"),

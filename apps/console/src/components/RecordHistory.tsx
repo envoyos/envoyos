@@ -7,11 +7,11 @@ import { Button } from "@envoyos/ui/button"
 
 import { HistoryIcon } from "@envoyos/ui/icons"
 import { ExecutionRows } from "../features/execution/components/ExecutionRows.tsx"
-import { TimelineStep } from "../features/execution/components/TimelineStep.tsx"
 import { display, type Entry, fields, humanize, state, title } from "../lib/records.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import { ApplicationPanel } from "./ApplicationPanel.tsx"
 import { Status, statusLabel } from "./Status.tsx"
+import { TimelineStep } from "./TimelineStep.tsx"
 
 /**
  * Link historical attempts, bindings and scheduled submissions to their original records.
@@ -29,7 +29,7 @@ export function RecordHistory(
   if (page === "schedules") {
     return (
       <ApplicationPanel title="Scheduled runs" icon={HistoryIcon}>
-        <ExecutionRows rows={history} page="runs" />
+        <ExecutionRows rows={history} kind="runs" />
       </ApplicationPanel>
     )
   }

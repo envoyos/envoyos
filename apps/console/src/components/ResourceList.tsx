@@ -25,6 +25,10 @@ export function ResourceList(
     header?: ReactNode
     toolbar?: ReactNode
     inspector?: ReactNode
+    /** The server's cursor for the following page, for a route that pages with one. */
+    next?: string | null
+    related?: ComponentProps<typeof Inspector>["related"]
+    controls?: ReactNode
     children?: ReactNode
     render?: ComponentProps<typeof Collection>["children"]
   }
@@ -40,10 +44,17 @@ export function ResourceList(
       >
         {props.header}
         {rows.length > 0 && props.children}
-        <Collection {...screen} toolbar={props.toolbar} rows={rows}>{props.render}</Collection>
+        <Collection {...screen} toolbar={props.toolbar} rows={rows} next={props.next}>{props.render}</Collection>
       </div>
       {selected && (
-        <Inspector key={screen.view.id} fullPage {...screen} row={selected}>
+        <Inspector
+          key={screen.view.id}
+          fullPage
+          {...screen}
+          row={selected}
+          related={props.related}
+          controls={props.controls}
+        >
           {props.inspector ?? <Outlet />}
         </Inspector>
       )}

@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
+
+import { RouteFailure } from "../../components/RouteFailure.tsx"
+import { ActivitySkeleton } from "../../features/activity/components/ActivitySkeleton.tsx"
 import { ActivityScreen } from "../../features/activity/screens/ActivityScreen.tsx"
-import { preloadView } from "../../lib/routeView.ts"
+import { eventsAtom } from "../../features/execution/atoms/events.ts"
+import { preload } from "../../lib/preload.ts"
+import { listSearch } from "../../lib/routeSearch.ts"
 
 /**
  * @stability unstable
@@ -8,7 +13,11 @@ import { preloadView } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/activity")({
-  staticData: { page: "activity" },
-  loader: preloadView("activity"),
+  staticData: { page: "activity", ownsData: true },
+  validateSearch: listSearch,
+  loaderDeps: ({ search }) => ({ before: search.before ?? "" }),
+  loader: ({ context, deps }) => preload(context.registry, eventsAtom(deps.before)),
+  pendingComponent: ActivitySkeleton,
+  errorComponent: RouteFailure,
   component: ActivityScreen
 })

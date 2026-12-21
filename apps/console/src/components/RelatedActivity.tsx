@@ -3,11 +3,15 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { CalendarIcon, MonitorIcon, PlayIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import { type AsyncResult, Atom } from "effect/reactivity"
 import type { ReactNode } from "react"
+import { eventsAtom } from "../features/execution/atoms/events.ts"
+import { runsAtom } from "../features/execution/atoms/runs.ts"
+import { schedulesAtom } from "../features/execution/atoms/schedules.ts"
 import { MachineIcon, useMachineRows } from "../features/platform/components/MachineIdentity.tsx"
 
 import type { Page } from "../features/shell/model/pages.ts"
@@ -25,6 +29,14 @@ const sections = {
   schedules: ["Schedules", CalendarIcon, "nextAt"],
   events: ["Recent events", ZapIcon, "occurred"]
 } as const
+
+// Execution pages own typed reads, so their panels read the newest page from them.
+const owned: Partial<Record<keyof typeof sections, Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Entry>, unknown>>>> =
+  {
+    runs: Atom.mapResult(runsAtom(""), ({ items }) => items),
+    events: Atom.mapResult(eventsAtom(""), ({ items }) => items),
+    schedules: schedulesAtom
+  }
 
 interface Props {
   label?: string
@@ -46,7 +58,9 @@ export function RelatedActivity(
 ) {
   const [defaultLabel, Icon, time] = sections[page]
   const label = heading ?? defaultLabel
-  const { result, refresh } = useQuery(operator.list({ ...view, page, id: "", before: "" }))
+  const source = owned[page] ?? operator.list({ ...view, page, id: "", before: "" }).atom
+  const result = useAtomValue(source)
+  const refresh = useAtomRefresh(source)
   const records = result._tag === "Success" ? result.value.filter(match) : []
   const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
   const rows = page === "machines" ? machines : records

@@ -433,9 +433,6 @@ export function Workspace(
                     if (selected) operator.detail(view).invalidate()
                   }
                   setMessage(receipts[change.action] ?? "Change saved")
-                  if (change.action === "retry" && Predicate.isObject(receipt) && typeof receipt.id === "string") {
-                    router.history.push(href("runs", receipt.id))
-                  }
                 }}
               />
             </Suspense>

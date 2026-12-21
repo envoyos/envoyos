@@ -3,50 +3,66 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { runJournal } from "@envoyos/protocol/Workflows"
-import { useQuery } from "@envoyos/react/Requests"
+import type { journalResolution, runJournal } from "@envoyos/protocol/Workflows"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import { Schema } from "effect"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
+import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { labels } from "../../../lib/recordActions.ts"
-import { display, type Entry, humanize } from "../../../lib/records.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { display, humanize } from "../../../lib/records.ts"
+import { journalAtom, resolveJournal } from "../atoms/runs.ts"
+import type { Run } from "../model/run.ts"
+import { journalActions } from "../model/runActions.ts"
+import { ActionConfirm } from "./ActionConfirm.tsx"
 
-/** @internal */
-export function RunJournal({ generation, row }: { generation: number; row: Entry }) {
-  const { operator, view } = useScreen()
-  const { result, refresh } = useQuery(operator.detail({ ...view, journalGeneration: generation }))
+type Journal = typeof runJournal.Type
 
-  if (result._tag === "Initial") {
-    return (
-      <Skeleton loading label="Loading workflow steps">
-        <Steps
-          row={row}
-          pending
-          journal={{
-            generation,
-            nextRetry: null,
-            canResume: true,
-            canCancel: true,
-            steps: ["Prepare", "Process", "Deliver"].map((name, index) => ({
-              name,
-              state: index === 2 && row.status === "reconciling" ? "uncertain" : "completed",
-              attempts: 1,
-              mode: "external",
-              updated: Date.now(),
-              due: null
-            } as const))
-          }}
-        />
-      </Skeleton>
-    )
-  }
+type Decision = typeof journalResolution.Type["decision"]
 
-  const journal = result._tag === "Success" ? result.value[0] : undefined
+const sample = (run: Run): Journal => ({
+  generation: run.generation,
+  status: run.status,
+  journaled: true,
+  nextRetry: null,
+  canResume: true,
+  canCancel: true,
+  steps: ["Prepare", "Process", "Deliver"].map((name, index) => ({
+    name,
+    state: index === 2 && run.status === "reconciling" ? "uncertain" : "completed",
+    attempts: 1,
+    mode: "external",
+    updated: Date.now(),
+    due: null
+  }))
+})
 
-  if (!Schema.is(runJournal)(journal) || journal.generation !== generation || journal.status !== row.status) {
+/**
+ * The journal of a journaled run. When the run moved to a new generation or status, the last steps stay on screen
+ * marked as updating, while the run's reads load the new journal.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function RunJournal({ run }: { run: Run }) {
+  const atom = journalAtom(run.id)
+  const result = useAtomValue(atom)
+  const refresh = useAtomRefresh(atom)
+  const journal = AsyncResult.value(result)
+
+  if (Option.isNone(journal)) {
+    if (!AsyncResult.isFailure(result)) {
+      return (
+        <Skeleton loading label="Loading workflow steps">
+          <Steps run={run} journal={sample(run)} pending />
+        </Skeleton>
+      )
+    }
+
     return (
       <div
         role="alert"
@@ -58,23 +74,28 @@ export function RunJournal({ generation, row }: { generation: number; row: Entry
     )
   }
 
-  return <Steps row={row} journal={journal} />
+  const current = journal.value.generation === run.generation && journal.value.status === run.status
+
+  return <Steps run={run} journal={journal.value} pending={!current || result.waiting} updating={!current} />
 }
 
-function Steps({ row, journal, pending = false }: {
-  pending?: boolean
-  row: Entry
-  journal: Pick<typeof runJournal.Type, "generation" | "nextRetry" | "steps" | "canResume" | "canCancel">
+function Steps({ run, journal, pending, updating = false }: {
+  run: Run
+  journal: Journal
+  pending: boolean
+  updating?: boolean
 }) {
-  const { act } = useScreen()
   const last = journal.steps.filter((step) => step.state === "completed")
     .sort((a, b) => b.updated - a.updated)[0]
   const uncertain = journal.steps.find((step) => step.state === "uncertain")
-  const target = { id: row.id, job: row.job, generation: journal.generation, step: uncertain?.name }
+  const decisions = (["confirm", "retry", "cancel"] as const).filter((name) => journalActions[name].available(journal))
 
   return (
     <section className="mt-4 rounded-lg border border-hairline p-4 text-sm" aria-label="Workflow steps">
-      <h3 className="font-medium">Workflow steps</h3>
+      <h3 className="flex items-center gap-2 font-medium">
+        Workflow steps
+        {updating && <span role="status" className="text-xs font-normal text-fg-muted">Updating</span>}
+      </h3>
       <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-fg-muted">
         {last && (
           <p className="wrap-anywhere">
@@ -109,25 +130,77 @@ function Steps({ row, journal, pending = false }: {
               ? "If you can’t verify the outcome, leave the run paused. Recovery requires a recent sign-in."
               : "This run can no longer resume. Check the provider before starting any new work."}
           </p>
-          <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
-            {journal.canResume && uncertain.mode === "external" && (
-              <Button size="sm" disabled={pending} onClick={() => act("confirmStep", target)}>
-                {labels.confirmStep}
-              </Button>
-            )}
-            {journal.canResume && (
-              <Button size="sm" variant="secondary" disabled={pending} onClick={() => act("retryStep", target)}>
-                {labels.retryStep}
-              </Button>
-            )}
-            {journal.canCancel && (
-              <Button size="sm" variant="ghost" disabled={pending} onClick={() => act("cancelWorkflow", target)}>
-                {labels.cancelWorkflow}
-              </Button>
-            )}
-          </div>
+          <JournalDecisions
+            run={run}
+            generation={journal.generation}
+            step={uncertain.name}
+            decisions={decisions}
+            pending={pending}
+          />
         </div>
       )}
     </section>
+  )
+}
+
+const warnings = {
+  confirm: (step: string) => (
+    <p>
+      Confirm only if the provider shows <strong>{step}</strong>{" "}
+      was delivered. The workflow will continue without sending it again.
+    </p>
+  ),
+  retry: (step: string) => (
+    <p>
+      Retry <strong>{step}</strong>{" "}
+      only if you verified the provider did not complete it. Retrying a completed step can duplicate the action.
+    </p>
+  ),
+  cancel: () => <p>Stop the remaining work. This cannot undo an action the provider already completed.</p>
+} satisfies Record<Decision, (step: string) => React.ReactNode>
+
+function JournalDecisions({ run, generation, step, decisions, pending }: {
+  run: Run
+  generation: number
+  step: string
+  decisions: ReadonlyArray<Decision>
+  pending: boolean
+}) {
+  const { notify } = useScreen()
+  const resolve = useWrite(resolveJournal(run.id))
+  const [confirming, confirm] = useState<Decision>()
+  const close = () => confirm(undefined)
+
+  return (
+    <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
+      {decisions.map((decision) => (
+        <Button
+          key={decision}
+          size="sm"
+          variant={decision === "confirm" ? "primary" : decision === "retry" ? "secondary" : "ghost"}
+          disabled={pending || resolve.pending}
+          onClick={() => {
+            resolve.reset()
+            confirm(decision)
+          }}
+        >
+          {journalActions[decision].label}
+        </Button>
+      ))}
+      {confirming && (
+        <ActionConfirm
+          action={journalActions[confirming]}
+          write={resolve}
+          input={{ generation, decision: confirming }}
+          cancel={close}
+          done={() => {
+            close()
+            notify(journalActions[confirming].receipt)
+          }}
+        >
+          {warnings[confirming](step)}
+        </ActionConfirm>
+      )}
+    </div>
   )
 }

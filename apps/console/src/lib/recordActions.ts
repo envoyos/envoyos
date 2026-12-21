@@ -115,18 +115,8 @@ export interface Change {
 
 /** Describe the server acknowledgement without promising completion of background work. */
 export const receipts: Partial<Record<Change["action"], string>> = {
-  retry: "Retry queued",
-  retryStep: "Step retry requested",
-  confirmStep: "Step marked as delivered",
-  cancelWorkflow: "Workflow stop requested",
-  cancel: "Cancellation requested",
-  pause: "Schedule paused",
-  resume: "Schedule resumed",
-  trigger: "Run requested",
   drain: "Machine is draining",
   enable: "Machine resumed",
-  approve: "Request approved",
-  reject: "Request rejected",
   read: "Marked as read",
   readAll: "All messages marked as read",
   test: "Connection check complete",
@@ -141,7 +131,6 @@ export const receipts: Partial<Record<Change["action"], string>> = {
   close: "Session closed",
   revokeClient: "Client revoked",
   stop: "Cancellation requested",
-  replay: "Replay requested",
   redeliver: "Delivery retry requested"
 }
 
@@ -154,22 +143,8 @@ export const receipts: Partial<Record<Change["action"], string>> = {
 export function actions(page: Page, row: Entry): Array<Change["action"]> {
   const status = state(row).toLowerCase()
   switch (page) {
-    case "runs":
-    case "queues":
-      if (["failed", "cancelled", "timed_out"].includes(status)) return row.journaled ? [] : ["retry"]
-      if (
-        ["running", "queued", "waiting_capacity", "waiting_signal", "waiting_approval", "retrying"].includes(status)
-      ) return ["cancel"]
-      return []
-    case "schedules":
-      if (row.deleted) return []
-      if (row.paused) return ["resume"]
-      if (row.nextAt === null) return row.retrySafe ? ["trigger"] : []
-      return row.retrySafe ? ["pause", "trigger"] : ["pause"]
     case "machines":
       return row.revoked ? [] : [row.draining ? "enable" : "drain"]
-    case "approvals":
-      return status === "pending" ? ["approve", "reject"] : []
     case "accounts":
       if (row.provider === "openapi") return row.state === "disconnected" ? [] : ["disconnect"]
       if (String(row.provider).toLowerCase() === "google") {
@@ -201,8 +176,6 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
       return row.section === "Sessions" && !row.closed ? ["close"] : []
     case "agent-runs":
       return ["running", "waiting", "queued", "waiting_children", "waiting_approval"].includes(status) ? ["stop"] : []
-    case "events":
-      return ["replay"]
     default:
       return []
   }

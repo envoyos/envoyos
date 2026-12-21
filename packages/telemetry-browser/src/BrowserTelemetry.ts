@@ -22,10 +22,10 @@ const isTrace = Schema.is(traceId)
  * @category operations
  * @since 0.0.1
  */
-export const install = Effect.fnUntraced(function*(
+export const install = Effect.fnUntraced(function*<E>(
   base: URL,
   revision: string,
-  session: Effect.Effect<{ readonly csrf: string }, unknown>
+  session: Effect.Effect<{ readonly csrf: string }, E>
 ) {
   const transport = HttpClient.withScope(yield* HttpClient.HttpClient)
   const run = yield* FiberSet.makeRuntime<never, void, never>()

@@ -151,7 +151,12 @@ export const credential = Effect.fn("Accounts.credential")(
         (error) => error._tag === "IntegrationError" && error.reason === "Reauthorize",
         () => Effect.succeed(null)
       ),
-      Effect.onError(() => db.update(connections).set({ refreshUntil: null }).where(leased).pipe(Effect.orDie)),
+      // The lease also expires on its own, so a failed release only delays the next refresh.
+      Effect.onError(() =>
+        db.update(connections).set({ refreshUntil: null }).where(leased).pipe(
+          Effect.catchCause((cause) => Effect.logWarning("Could not release the credential refresh lease", cause))
+        )
+      ),
       Effect.result
     )
 

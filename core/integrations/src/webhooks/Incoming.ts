@@ -11,6 +11,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { relayEvent } from "@envoyos/protocol/Webhooks"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
+import { isUtf8 } from "node:buffer"
 
 import { providers } from "../providers/Contract.ts"
 import { connections } from "../Schema.ts"
@@ -70,9 +71,7 @@ export const receive = Effect.fn("Webhooks.receive")(
     if (valid === "malformed") return yield* reject("InvalidKey")
     if (valid === "rejected") return yield* reject("SignatureOrTime")
 
-    const content = yield* Effect.try(() => new TextDecoder("utf-8", { fatal: true }).decode(message.body)).pipe(
-      Effect.option
-    )
+    const content = isUtf8(message.body) ? Option.some(new TextDecoder().decode(message.body)) : Option.none()
     const payload = Option.flatMap(content, decode)
 
     if (Option.isNone(payload) || !endpoint.events.includes(payload.value.type)) return yield* reject("InvalidEvent")

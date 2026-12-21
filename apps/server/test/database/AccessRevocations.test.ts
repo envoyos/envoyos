@@ -43,7 +43,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access revocations", (it) => {
           yield* TestClock.withLive(Effect.sleep("300 millis"))
           const messages = yield* Queue.takeAll(hints)
 
-          return messages.map(({ payload }) => payload).filter((payload) => payload !== "workflows").sort()
+          // Other tasks also wake on these changes, for example `worker:<installation>` on a grant change.
+          return messages
+            .map(({ payload }) => payload)
+            .filter((payload) => payload.startsWith("access:") || payload === "session")
+            .sort()
         })
         const access = "access:" + installation
 

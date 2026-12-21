@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { budget } from "@envoyos/protocol/AI"
+import { budget } from "@envoyos/protocol/ai/Budgets"
 import { Schema } from "effect"
 
 import { type Entry, humanize } from "../../../lib/records.ts"

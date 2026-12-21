@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { providers } from "@envoyos/protocol/AI"
+import { providers } from "@envoyos/protocol/ai/Profiles"
 import { Schema } from "effect"
 
 const labels = {

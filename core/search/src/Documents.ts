@@ -7,7 +7,7 @@
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { embeddingDimension, type privacy } from "@envoyos/protocol/AI"
+import { embeddingDimension, type privacy } from "@envoyos/protocol/ai/Profiles"
 import { type SQL, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 import { randomUUID } from "node:crypto"

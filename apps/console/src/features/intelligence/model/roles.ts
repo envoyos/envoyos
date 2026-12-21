@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { mode } from "@envoyos/protocol/AI"
+import { mode } from "@envoyos/protocol/ai/Profiles"
 import { Schema } from "effect"
 
 import { humanize } from "../../../lib/records.ts"

@@ -9,7 +9,9 @@ import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { credential } from "@envoyos/integrations/Access"
 import { authority, deployment, type Principal } from "@envoyos/integrations/Authority"
-import * as AI from "@envoyos/protocol/AI"
+import type * as Connections from "@envoyos/protocol/ai/Connections"
+import type * as Generation from "@envoyos/protocol/ai/Generation"
+import * as Profiles from "@envoyos/protocol/ai/Profiles"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -26,7 +28,7 @@ import { profiles } from "./Schema.ts"
  * @category models
  * @since 0.0.1
  */
-export type Profile = typeof AI.profile.Type & { readonly revision: number }
+export type Profile = typeof Profiles.profile.Type & { readonly revision: number }
 
 /**
  * A gateway request on its way through routing, reservation and dispatch. `batch` holds the inputs of one embedding
@@ -36,10 +38,10 @@ export type Profile = typeof AI.profile.Type & { readonly revision: number }
  * @category models
  * @since 0.0.1
  */
-export type GatewayRequest = typeof AI.request.Type & {
+export type GatewayRequest = typeof Generation.request.Type & {
   readonly batch?: {
     readonly inputs: ReadonlyArray<string>
-    readonly dimension: typeof AI.embeddingDimension.Type | undefined
+    readonly dimension: typeof Profiles.embeddingDimension.Type | undefined
   }
 }
 
@@ -50,7 +52,7 @@ export type GatewayRequest = typeof AI.request.Type & {
  * @category operations
  * @since 0.0.1
  */
-export const connect = Effect.fn("AI.connect")(function*(principal: Principal, secret: typeof AI.secret.Type) {
+export const connect = Effect.fn("AI.connect")(function*(principal: Principal, secret: typeof Connections.secret.Type) {
   if (!principal.fresh) return yield* reject("Denied")
 
   const db = yield* Database
@@ -96,75 +98,79 @@ export const currentProfiles = Effect.fnUntraced(function*(db: Transaction | Dat
  * @category operations
  * @since 0.0.1
  */
-export const configure = Effect.fn("AI.configure")(function*(principal: Principal, input: typeof AI.profile.Type) {
-  if (!principal.fresh) return yield* reject("Denied")
+export const configure = Effect.fn("AI.configure")(
+  function*(principal: Principal, input: typeof Profiles.profile.Type) {
+    if (!principal.fresh) return yield* reject("Denied")
 
-  const config = yield* Schema.decodeUnknownEffect(AI.profile)(input).pipe(Effect.mapError(() => reject("Invalid")))
-  const { provider, connection, integration, name, modes } = config
+    const config = yield* Schema.decodeUnknownEffect(Profiles.profile)(input).pipe(
+      Effect.mapError(() => reject("Invalid"))
+    )
+    const { provider, connection, integration, name, modes } = config
 
-  if (config.maxTokens > config.context || connection && integration || integration && provider !== "anthropic") {
-    return yield* reject("Invalid")
+    if (config.maxTokens > config.context || connection && integration || integration && provider !== "anthropic") {
+      return yield* reject("Invalid")
+    }
+
+    // Search and knowledge indexes store vectors of one declared length.
+    if (modes.includes("embedding") && config.dimension === undefined) return yield* reject("Invalid")
+
+    const localOnly = [name, ...config.aliases].some((alias) => alias === "private" || alias === "local") ||
+      config.privacy.some((value) => value === "private" || value === "restricted")
+
+    if (provider !== "ollama" && localOnly) {
+      return yield* reject("Denied")
+    }
+
+    if (provider === "anthropic" && modes.some((mode) => !["text", "structured", "vision", "rerank"].includes(mode))) {
+      return yield* reject("Invalid")
+    }
+
+    if (provider !== "openai" && modes.some((mode) => mode === "transcription" || mode === "image")) {
+      return yield* reject("Invalid")
+    }
+
+    const db = yield* Database
+    const environment = yield* deployment
+    const { owner } = principal
+
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const lock = JSON.stringify(["ai-profiles", owner, environment])
+
+      yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock},0))`)
+
+      const [previous] = yield* tx.select().from(profiles).where(and(
+        eq(profiles.owner, owner),
+        eq(profiles.environment, environment),
+        eq(profiles.name, name),
+        eq(profiles.current, true)
+      )).for("update")
+
+      if (previous?.revision !== input.revision) return yield* reject("Conflict")
+      if (previous?.config.roles && !config.roles) return yield* reject("Conflict")
+
+      yield* validateRevision(tx, principal.apps, config, previous?.config, yield* list(principal))
+
+      if (previous) yield* tx.update(profiles).set({ current: false }).where(eq(profiles.id, previous.id))
+
+      const revision = (previous?.revision ?? 0) + 1
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
+      const [stored] = yield* tx.insert(profiles).values({
+        owner,
+        environment,
+        name,
+        revision,
+        config: { ...config, revision },
+        current: true,
+        created: now
+      }).returning()
+
+      yield* asPrincipal(audit("ai.configure", stored.id))
+
+      return stored.config
+    }))
   }
-
-  // Search and knowledge indexes store vectors of one declared length.
-  if (modes.includes("embedding") && config.dimension === undefined) return yield* reject("Invalid")
-
-  const localOnly = [name, ...config.aliases].some((alias) => alias === "private" || alias === "local") ||
-    config.privacy.some((value) => value === "private" || value === "restricted")
-
-  if (provider !== "ollama" && localOnly) {
-    return yield* reject("Denied")
-  }
-
-  if (provider === "anthropic" && modes.some((mode) => !["text", "structured", "vision", "rerank"].includes(mode))) {
-    return yield* reject("Invalid")
-  }
-
-  if (provider !== "openai" && modes.some((mode) => mode === "transcription" || mode === "image")) {
-    return yield* reject("Invalid")
-  }
-
-  const db = yield* Database
-  const environment = yield* deployment
-  const { owner } = principal
-
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const lock = JSON.stringify(["ai-profiles", owner, environment])
-
-    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock},0))`)
-
-    const [previous] = yield* tx.select().from(profiles).where(and(
-      eq(profiles.owner, owner),
-      eq(profiles.environment, environment),
-      eq(profiles.name, name),
-      eq(profiles.current, true)
-    )).for("update")
-
-    if (previous?.revision !== input.revision) return yield* reject("Conflict")
-    if (previous?.config.roles && !config.roles) return yield* reject("Conflict")
-
-    yield* validateRevision(tx, principal.apps, config, previous?.config, yield* list(principal))
-
-    if (previous) yield* tx.update(profiles).set({ current: false }).where(eq(profiles.id, previous.id))
-
-    const revision = (previous?.revision ?? 0) + 1
-    const now = yield* Clock.currentTimeMillis
-    const asPrincipal = authority(tx, principal, now)
-    const [stored] = yield* tx.insert(profiles).values({
-      owner,
-      environment,
-      name,
-      revision,
-      config: { ...config, revision },
-      current: true,
-      created: now
-    }).returning()
-
-    yield* asPrincipal(audit("ai.configure", stored.id))
-
-    return stored.config
-  }))
-})
+)
 
 /**
  * Commit the vault entry and profile revisions together. A stale revision rolls back the entire change.
@@ -172,27 +178,30 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
  * @category operations
  * @since 0.0.1
  */
-export const install = Effect.fn("AI.install")(function*(principal: Principal, input: typeof AI.modelSetup.Type) {
-  if (!principal.fresh) return yield* reject("Denied")
+export const install = Effect.fn("AI.install")(
+  function*(principal: Principal, input: typeof Connections.modelSetup.Type) {
+    if (!principal.fresh) return yield* reject("Denied")
 
-  if (
-    input.profiles.some((profile) =>
-      profile.provider !== input.secret.provider ||
-      profile.connection || profile.integration || !profile.pricing || (!profile.apps.length && !profile.roles?.length)
-    )
-  ) return yield* reject("Invalid")
+    if (
+      input.profiles.some((profile) =>
+        profile.provider !== input.secret.provider ||
+        profile.connection || profile.integration || !profile.pricing ||
+        (!profile.apps.length && !profile.roles?.length)
+      )
+    ) return yield* reject("Invalid")
 
-  const db = yield* Database
+    const db = yield* Database
 
-  return yield* db.transaction(() => Effect.gen(function*() {
-    const { id } = yield* connect(principal, input.secret)
+    return yield* db.transaction(() => Effect.gen(function*() {
+      const { id } = yield* connect(principal, input.secret)
 
-    return yield* Effect.forEach(
-      [...input.profiles].sort((a, b) => a.name.localeCompare(b.name)),
-      (profile) => configure(principal, { ...profile, connection: id })
-    )
-  }))
-})
+      return yield* Effect.forEach(
+        [...input.profiles].sort((a, b) => a.name.localeCompare(b.name)),
+        (profile) => configure(principal, { ...profile, connection: id })
+      )
+    }))
+  }
+)
 
 /**
  * Look up one enabled workload. A disabled assignment cannot fall through to another provider.
@@ -214,7 +223,7 @@ export function assigned(items: ReadonlyArray<Profile>, app: string, role: strin
  * @category operations
  * @since 0.0.1
  */
-export const assign = Effect.fn("AI.assign")(function*(principal: Principal, input: typeof AI.assignment.Type) {
+export const assign = Effect.fn("AI.assign")(function*(principal: Principal, input: typeof Profiles.assignment.Type) {
   const { previous, profile, ...grant } = input
   const { app, role } = grant
 
@@ -233,7 +242,7 @@ export const assign = Effect.fn("AI.assign")(function*(principal: Principal, inp
     const next = items.find((row) => row.name === profile)
 
     if ((old?.name ?? null) !== previous) return yield* reject("Conflict")
-    if (profile && (!next?.enabled || !AI.supports(next, app, role))) return yield* reject("Invalid")
+    if (profile && (!next?.enabled || !Profiles.supports(next, app, role))) return yield* reject("Invalid")
 
     if (old && old !== next) {
       yield* configure(principal, {
@@ -266,7 +275,7 @@ export const resolve = Effect.fn("AI.resolve")(
   function*(
     principal: Principal,
     app: string,
-    input: typeof AI.request.Type,
+    input: typeof Generation.request.Type,
     streaming = false,
     pinnedProfile?: string,
     requireRole = false

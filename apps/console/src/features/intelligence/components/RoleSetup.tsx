@@ -1,4 +1,4 @@
-import type { profile } from "@envoyos/protocol/AI"
+import type { profile } from "@envoyos/protocol/ai/Profiles"
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"

@@ -1,4 +1,4 @@
-import { providers } from "@envoyos/protocol/AI"
+import { providers } from "@envoyos/protocol/ai/Profiles"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {

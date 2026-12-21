@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type * as AI from "@envoyos/protocol/AI"
+import type * as Generation from "@envoyos/protocol/ai/Generation"
 import { Effect, Schema } from "effect"
 
 import type { Counts } from "../budgets/Price.ts"
@@ -173,7 +173,7 @@ export function collector(
   const finish = Effect.fnUntraced(function*() {
     if (!ended) return yield* reject("Malformed")
 
-    const tools: Array<typeof AI.result.Type["tools"][number]> = []
+    const tools: Array<typeof Generation.result.Type["tools"][number]> = []
 
     for (const call of calls.values()) {
       const check = checks.tools.get(call.name)

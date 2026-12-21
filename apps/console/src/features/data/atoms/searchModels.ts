@@ -6,7 +6,7 @@
 import type { SearchModel } from "@envoyos/api/Workspace"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { privacy } from "@envoyos/protocol/AI"
+import type { privacy } from "@envoyos/protocol/ai/Profiles"
 import type { AsyncResult } from "effect/reactivity"
 import { Atom } from "effect/reactivity"
 

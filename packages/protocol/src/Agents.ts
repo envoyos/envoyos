@@ -8,7 +8,7 @@ import { RunStatus, Submission, Template } from "@envoyos/sdk/Agents"
 import { AgentId, modelName } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { privacy } from "./AI.ts"
+import { privacy } from "./ai/Profiles.ts"
 import { invocation } from "./Integrations.ts"
 import { scheduleRule } from "./Workflows.ts"
 

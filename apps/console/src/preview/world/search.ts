@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { SearchModel } from "@envoyos/api/Workspace"
-import { profile } from "@envoyos/protocol/AI"
+import { profile } from "@envoyos/protocol/ai/Profiles"
 import { Conflict, Invalid } from "@envoyos/sdk/Errors"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"

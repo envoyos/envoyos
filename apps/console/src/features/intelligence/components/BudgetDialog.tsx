@@ -1,4 +1,5 @@
-import { budget, providers, workloads } from "@envoyos/protocol/AI"
+import { budget } from "@envoyos/protocol/ai/Budgets"
+import { providers, workloads } from "@envoyos/protocol/ai/Profiles"
 import { AppMark, appName } from "@envoyos/react-host/AppLabel"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"

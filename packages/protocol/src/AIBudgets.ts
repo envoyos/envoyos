@@ -7,7 +7,8 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { budget, providers } from "./AI.ts"
+import { budget } from "./ai/Budgets.ts"
+import { providers } from "./ai/Profiles.ts"
 
 const timestamp = Schema.Number
 

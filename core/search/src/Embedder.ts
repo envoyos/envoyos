@@ -5,7 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { embeddingDimension, privacy } from "@envoyos/protocol/AI"
+import type { embeddingDimension, privacy } from "@envoyos/protocol/ai/Profiles"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Context, type Effect, Schema } from "effect"
 

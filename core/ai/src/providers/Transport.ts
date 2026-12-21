@@ -6,7 +6,7 @@
  */
 import { outside } from "@envoyos/database/Isolation"
 import { ResponseTimeout } from "@envoyos/integrations/OutboundHttp"
-import * as AI from "@envoyos/protocol/AI"
+import * as Profiles from "@envoyos/protocol/ai/Profiles"
 import { Effect, Redacted, Ref, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 
@@ -203,7 +203,7 @@ export const discover = Effect.fn("AI.discover")(
       )(body)).result.map((row) => row.name) :
       (yield* Schema.decodeUnknownEffect(Schema.Struct({ data: records }))(body)).data.map((row) => row.id)
 
-    const valid = Schema.is(AI.profile.fields.model)
+    const valid = Schema.is(Profiles.profile.fields.model)
     return [...new Set(entries.filter((name) => valid(name) && (!key || !name.includes(Redacted.value(key)))))].slice(
       0,
       1000

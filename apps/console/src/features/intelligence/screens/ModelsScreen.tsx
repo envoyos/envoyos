@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { profile } from "@envoyos/protocol/AI"
+import { profile } from "@envoyos/protocol/ai/Profiles"
 import { Schema } from "effect"
 
 import { Collection } from "../../../components/Collection.tsx"

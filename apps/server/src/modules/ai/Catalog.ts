@@ -1,5 +1,6 @@
 import { AIError } from "@envoyos/ai/Errors"
-import { catalogEntry, catalogModel, type profile } from "@envoyos/protocol/AI"
+import { catalogEntry, catalogModel } from "@envoyos/protocol/ai/Catalog"
+import type { profile } from "@envoyos/protocol/ai/Profiles"
 import { Clock, Effect, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 

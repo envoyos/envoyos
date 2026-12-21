@@ -9,7 +9,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
-import type * as AI from "@envoyos/protocol/AI"
+import type * as Profiles from "@envoyos/protocol/ai/Profiles"
 import { search, upsert } from "@envoyos/search/Documents"
 import { Embedder, EmbeddingError } from "@envoyos/search/Embedder"
 import { embedPass } from "@envoyos/search/Embedding"
@@ -196,7 +196,7 @@ const embeddingProfile = (model: string) => ({
   tools: false,
   pricing: { revision: 1, input: 1000000, output: 1000000 },
   dimension: 384
-} as const satisfies typeof AI.profile.Type)
+} as const satisfies typeof Profiles.profile.Type)
 
 // Starts an embedding scenario on an empty index: the fixture receiver, an installation owner it charges, and the
 // search embedder backed by Core AI.

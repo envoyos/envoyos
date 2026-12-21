@@ -8,7 +8,7 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { submissionTrace } from "@envoyos/database/TraceContext"
-import type { embeddingDimension, privacy } from "@envoyos/protocol/AI"
+import type { embeddingDimension, privacy } from "@envoyos/protocol/ai/Profiles"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"

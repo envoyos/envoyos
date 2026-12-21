@@ -1,4 +1,4 @@
-import { profile, workloads } from "@envoyos/protocol/AI"
+import { profile, workloads } from "@envoyos/protocol/ai/Profiles"
 import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { PlusIcon } from "@envoyos/ui/icons"

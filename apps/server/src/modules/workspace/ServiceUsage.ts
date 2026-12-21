@@ -10,7 +10,7 @@ import { vault } from "@envoyos/identity/Schema"
 import { deployment } from "@envoyos/integrations/Authority"
 import { channels, deliveries, inbox, telegramLinks } from "@envoyos/notifications/Schema"
 import { activeChannel } from "@envoyos/notifications/TelegramLinks"
-import { providers } from "@envoyos/protocol/AI"
+import { providers } from "@envoyos/protocol/ai/Profiles"
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 

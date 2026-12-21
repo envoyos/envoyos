@@ -39,7 +39,7 @@ import * as Webhooks from "@envoyos/integrations/webhooks/Endpoints"
 import * as Mcp from "@envoyos/mcp/Clients"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
-import * as AI from "@envoyos/protocol/AI"
+import * as Profiles from "@envoyos/protocol/ai/Profiles"
 import { HostAlert } from "@envoyos/protocol/DiagnosticsHost"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Missing } from "@envoyos/sdk/Errors"
@@ -334,7 +334,7 @@ const syncs = Command.make("syncs").pipe(Command.withSubcommands([
 ]))
 
 const ai = Command.make("ai").pipe(Command.withSubcommands([
-  Command.make("providers", {}, () => Console.log(JSON.stringify(AI.providers.literals))),
+  Command.make("providers", {}, () => Console.log(JSON.stringify(Profiles.providers.literals))),
   Command.make(
     "models",
     {},

@@ -1,4 +1,4 @@
-import { assignment, type profile, supports, workloads } from "@envoyos/protocol/AI"
+import { assignment, type profile, supports, workloads } from "@envoyos/protocol/ai/Profiles"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"

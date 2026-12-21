@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type * as AI from "@envoyos/protocol/AI"
+import type * as Generation from "@envoyos/protocol/ai/Generation"
 import { Effect } from "effect"
 
 import type { Profile } from "../../Models.ts"
@@ -25,7 +25,7 @@ export const endpoint = Effect.succeed("https://api.anthropic.com/v1")
  * @category constructors
  * @since 0.0.1
  */
-export function build(profile: Profile, input: typeof AI.request.Type, stream: boolean) {
+export function build(profile: Profile, input: typeof Generation.request.Type, stream: boolean) {
   const { prompt, media, schema } = input
   const content = media ?
     [

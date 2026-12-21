@@ -22,7 +22,7 @@ import { Database } from "@envoyos/database/Database"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie } from "@envoyos/identity/Sessions"
 import * as Inbox from "@envoyos/notifications/Inbox"
-import type * as AI from "@envoyos/protocol/AI"
+import type * as Profiles from "@envoyos/protocol/ai/Profiles"
 import { evaluation } from "@envoyos/protocol/Knowledge"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
@@ -58,7 +58,7 @@ const profile = {
   tools: true,
   pricing: { revision: 1, input: 1000000, output: 1000000 },
   dimension: 384
-} as const satisfies typeof AI.profile.Type
+} as const satisfies typeof Profiles.profile.Type
 
 const prompt = () => ({ key: randomUUID(), profile: "fast", prompt: "Hello" })
 

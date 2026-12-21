@@ -6,15 +6,9 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { configure } from "@envoyos/protocol/Agents"
-import {
-  assignment,
-  budget,
-  changeConnection,
-  newConnection,
-  profile,
-  providers,
-  settlement
-} from "@envoyos/protocol/AI"
+import { budget, settlement } from "@envoyos/protocol/ai/Budgets"
+import { changeConnection, newConnection } from "@envoyos/protocol/ai/Connections"
+import { assignment, profile, providers } from "@envoyos/protocol/ai/Profiles"
 import { evaluation } from "@envoyos/protocol/Knowledge"
 import { mcpRegistration } from "@envoyos/protocol/Mcp"
 import { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"

@@ -8,7 +8,8 @@ import { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
 import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
-import type * as AI from "@envoyos/protocol/AI"
+import type * as Generation from "@envoyos/protocol/ai/Generation"
+import type * as Profiles from "@envoyos/protocol/ai/Profiles"
 import type { evaluation, EvaluationEntry } from "@envoyos/protocol/Knowledge"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -28,7 +29,7 @@ interface Answer {
   readonly text: string
   readonly object: unknown
   readonly tools: ReadonlyArray<string>
-  readonly dimension: typeof AI.embeddingDimension.Type | undefined
+  readonly dimension: typeof Profiles.embeddingDimension.Type | undefined
 }
 
 // An embedding returns vectors, not text, so its case records the vector size the model returned instead of output.
@@ -36,7 +37,7 @@ const answer = (
   actor: Principal,
   app: string,
   profile: string,
-  request: typeof AI.request.Type,
+  request: typeof Generation.request.Type,
   maxCost: number,
   pinnedProfile: string | undefined
 ): Effect.Effect<Answer, AIError, Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig> => {

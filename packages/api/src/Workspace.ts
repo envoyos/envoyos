@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { embeddingDimension, privacy } from "@envoyos/protocol/AI"
+import { embeddingDimension, privacy } from "@envoyos/protocol/ai/Profiles"
 import { installation, releaseAction } from "@envoyos/protocol/Installation"
 import { retentionCategories, RetentionPolicy } from "@envoyos/protocol/Retention"
 import { Budget, FreshSignInRequired, Malformed } from "@envoyos/sdk/Errors"

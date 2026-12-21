@@ -1,5 +1,5 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
-import type { catalogEntry } from "@envoyos/protocol/AI"
+import type { catalogEntry } from "@envoyos/protocol/ai/Catalog"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 

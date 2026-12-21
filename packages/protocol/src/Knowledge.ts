@@ -7,7 +7,8 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { embeddingDimension, privacy, request, result } from "./AI.ts"
+import { request, result } from "./ai/Generation.ts"
+import { embeddingDimension, privacy } from "./ai/Profiles.ts"
 
 const name = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 

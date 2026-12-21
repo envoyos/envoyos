@@ -9,7 +9,8 @@ import { audit } from "@envoyos/identity/Contract"
 import { Credentials, lastUsedAt } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { authority, deployment, type Principal } from "@envoyos/integrations/Authority"
-import * as AI from "@envoyos/protocol/AI"
+import type * as Connections from "@envoyos/protocol/ai/Connections"
+import * as Profiles from "@envoyos/protocol/ai/Profiles"
 import { and, eq, inArray } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -43,13 +44,13 @@ export const list = Effect.fn("AI.connections")(function*(principal: Principal) 
   ).where(and(
     eq(vault.owner, principal.owner),
     eq(vault.service, "ai"),
-    inArray(vault.purpose, AI.providers.literals.map((provider) => prefix + provider))
+    inArray(vault.purpose, Profiles.providers.literals.map((provider) => prefix + provider))
   )).orderBy(connections.name, vault.id)
 
   return yield* Effect.forEach(
     rows,
     Effect.fnUntraced(function*(row) {
-      const provider = yield* Schema.decodeUnknownEffect(AI.providers)(row.purpose.slice(prefix.length))
+      const provider = yield* Schema.decodeUnknownEffect(Profiles.providers)(row.purpose.slice(prefix.length))
 
       return {
         id: row.id,
@@ -71,25 +72,32 @@ export const list = Effect.fn("AI.connections")(function*(principal: Principal) 
  * @category operations
  * @since 0.0.1
  */
-export const add = Effect.fn("AI.addConnection")(function*(principal: Principal, input: typeof AI.newConnection.Type) {
-  if (!principal.fresh) return yield* reject("Denied")
+export const add = Effect.fn("AI.addConnection")(
+  function*(principal: Principal, input: typeof Connections.newConnection.Type) {
+    if (!principal.fresh) return yield* reject("Denied")
 
-  const db = yield* Database
-  const credentials = yield* Credentials
-  const environment = yield* deployment
+    const db = yield* Database
+    const credentials = yield* Credentials
+    const environment = yield* deployment
 
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const now = yield* Clock.currentTimeMillis
-    const asPrincipal = authority(tx, principal, now)
-    const id = yield* asPrincipal(credentials.store("ai", environment + ":" + input.provider, input.key))
-    const [saved] = yield* tx.insert(connections).values({ id, name: input.name, owner: principal.owner, environment })
-      .onConflictDoNothing().returning()
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
+      const id = yield* asPrincipal(credentials.store("ai", environment + ":" + input.provider, input.key))
+      const [saved] = yield* tx.insert(connections).values({
+        id,
+        name: input.name,
+        owner: principal.owner,
+        environment
+      })
+        .onConflictDoNothing().returning()
 
-    if (!saved) return yield* reject("Conflict")
+      if (!saved) return yield* reject("Conflict")
 
-    return { id }
-  }))
-})
+      return { id }
+    }))
+  }
+)
 
 /**
  * Preserve profile references when replacing keys or changing availability.
@@ -99,7 +107,7 @@ export const add = Effect.fn("AI.addConnection")(function*(principal: Principal,
  * @since 0.0.1
  */
 export const update = Effect.fn("AI.updateConnection")(
-  function*(principal: Principal, id: string, input: typeof AI.changeConnection.Type) {
+  function*(principal: Principal, id: string, input: typeof Connections.changeConnection.Type) {
     if (!principal.fresh) return yield* reject("Denied")
 
     const db = yield* Database
@@ -139,7 +147,7 @@ export const update = Effect.fn("AI.updateConnection")(
  * @since 0.0.1
  */
 export const test = Effect.fn("AI.testConnection")(
-  function*(principal: Principal, id: string, provider: typeof AI.providers.Type) {
+  function*(principal: Principal, id: string, provider: typeof Profiles.providers.Type) {
     if (!principal.fresh) return yield* reject("Denied")
 
     const db = yield* Database

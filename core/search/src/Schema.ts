@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, oneOf } from "@envoyos/database/Columns"
-import { embeddingDimension } from "@envoyos/protocol/AI"
+import { embeddingDimension } from "@envoyos/protocol/ai/Profiles"
 import { sql } from "drizzle-orm"
 import {
   bigint,

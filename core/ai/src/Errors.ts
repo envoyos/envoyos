@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { constraint } from "@envoyos/protocol/AI"
+import { constraint } from "@envoyos/protocol/ai/Budgets"
 import { Schema } from "effect"
 
 /**

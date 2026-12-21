@@ -5,14 +5,14 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import type { Transaction } from "@envoyos/database/Database"
-import * as AI from "@envoyos/protocol/AI"
+import * as Profiles from "@envoyos/protocol/ai/Profiles"
 import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
 import { Effect, Equal, Schema } from "effect"
 
 import { reject } from "./Errors.ts"
 
-type Grant = NonNullable<typeof AI.profile.Type["roles"]>[number]
+type Grant = NonNullable<typeof Profiles.profile.Type["roles"]>[number]
 
 /** @internal */
 export const installed = Schema.is(Uuid)
@@ -20,8 +20,8 @@ export const installed = Schema.is(Uuid)
 const validate = Effect.fnUntraced(function*(
   tx: Transaction,
   grant: Grant,
-  primary: typeof AI.profile.Type,
-  fallback?: typeof AI.profile.Type
+  primary: typeof Profiles.profile.Type,
+  fallback?: typeof Profiles.profile.Type
 ) {
   const { app, role } = grant
 
@@ -30,7 +30,7 @@ const validate = Effect.fnUntraced(function*(
 
   const candidates = fallback ? [primary, fallback] : [primary]
 
-  if (candidates.some((profile) => !AI.supports(profile, app, role))) return yield* reject("Invalid")
+  if (candidates.some((profile) => !Profiles.supports(profile, app, role))) return yield* reject("Invalid")
   if (candidates.some((profile) => profile.provider !== "ollama") && !grant.allowExternal) {
     return yield* reject("Denied")
   }
@@ -66,9 +66,9 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
 export const validateRevision = Effect.fnUntraced(function*(
   tx: Transaction,
   apps: ReadonlyArray<string>,
-  config: typeof AI.profile.Type,
-  previous: typeof AI.profile.Type | undefined,
-  profiles: ReadonlyArray<typeof AI.profile.Type>
+  config: typeof Profiles.profile.Type,
+  previous: typeof Profiles.profile.Type | undefined,
+  profiles: ReadonlyArray<typeof Profiles.profile.Type>
 ) {
   const others = profiles.filter((row) => row.name !== config.name)
 

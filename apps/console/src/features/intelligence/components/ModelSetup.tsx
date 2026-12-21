@@ -1,4 +1,6 @@
-import { catalogModel, connection, embeddingDimension, mode, privacy, profile, supports } from "@envoyos/protocol/AI"
+import { catalogModel } from "@envoyos/protocol/ai/Catalog"
+import { connection } from "@envoyos/protocol/ai/Connections"
+import { embeddingDimension, mode, privacy, profile, supports } from "@envoyos/protocol/ai/Profiles"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"

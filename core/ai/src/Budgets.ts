@@ -9,7 +9,7 @@ import { audit } from "@envoyos/identity/Contract"
 import { authority, deployment, type Principal } from "@envoyos/integrations/Authority"
 import { assess, calendar } from "@envoyos/limits/Policy"
 import { send } from "@envoyos/notifications/Inbox"
-import type * as AI from "@envoyos/protocol/AI"
+import type * as Budgets from "@envoyos/protocol/ai/Budgets"
 import { Missing } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm"
@@ -51,7 +51,7 @@ export const budgetDimensions = ["app", "agent", "provider", "role", "model"] as
  * @category calculations
  * @since 0.0.1
  */
-export const boundary = (period: typeof AI.budget.Type["period"], now: number) => calendar(period, now).start
+export const boundary = (period: typeof Budgets.budget.Type["period"], now: number) => calendar(period, now).start
 
 /**
  * Serializes limit edits, reservations and owner reconciliation in one deployment.
@@ -76,7 +76,7 @@ export const lock = Effect.fnUntraced(function*(tx: Transaction, principal: Prin
  * @category operations
  * @since 0.0.1
  */
-export const configure = Effect.fn("AI.budget")(function*(principal: Principal, config: typeof AI.budget.Type) {
+export const configure = Effect.fn("AI.budget")(function*(principal: Principal, config: typeof Budgets.budget.Type) {
   if (!principal.fresh || config.app && !principal.apps.includes(config.app)) return yield* reject("Denied")
 
   const db = yield* Database
@@ -347,33 +347,35 @@ export const check = Effect.fnUntraced(
  * @category operations
  * @since 0.0.1
  */
-export const reconcile = Effect.fn("AI.reconcile")(function*(principal: Principal, input: typeof AI.settlement.Type) {
-  if (!principal.fresh) return yield* reject("Denied")
+export const reconcile = Effect.fn("AI.reconcile")(
+  function*(principal: Principal, input: typeof Budgets.settlement.Type) {
+    if (!principal.fresh) return yield* reject("Denied")
 
-  const db = yield* Database
+    const db = yield* Database
 
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const environment = yield* lock(tx, principal)
-    const now = yield* Clock.currentTimeMillis
-    const [row] = yield* tx.select(requestRecord).from(requests).where(and(
-      eq(requests.owner, principal.owner),
-      eq(requests.environment, environment),
-      eq(requests.id, input.id)
-    )).for("update")
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const environment = yield* lock(tx, principal)
+      const now = yield* Clock.currentTimeMillis
+      const [row] = yield* tx.select(requestRecord).from(requests).where(and(
+        eq(requests.owner, principal.owner),
+        eq(requests.environment, environment),
+        eq(requests.id, input.id)
+      )).for("update")
 
-    if (!row) return yield* new Missing()
+      if (!row) return yield* new Missing()
 
-    if (row.cost === input.cost) return row
-    if (row.cost !== null || row.state === "running" && row.started + 660000 > now) return yield* reject("Conflict")
+      if (row.cost === input.cost) return row
+      if (row.cost !== null || row.state === "running" && row.started + 660000 > now) return yield* reject("Conflict")
 
-    const [updated] = yield* tx.update(requests).set({ cost: input.cost, state: "reconciled", finished: now })
-      .where(eq(requests.id, row.id)).returning(requestRecord)
-    const scope = { owner: principal.owner, environment }
+      const [updated] = yield* tx.update(requests).set({ cost: input.cost, state: "reconciled", finished: now })
+        .where(eq(requests.id, row.id)).returning(requestRecord)
+      const scope = { owner: principal.owner, environment }
 
-    yield* record(tx, { ...scope, ...row }, { ...scope, ...updated })
+      yield* record(tx, { ...scope, ...row }, { ...scope, ...updated })
 
-    yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("ai.reconcile", row.id))
+      yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("ai.reconcile", row.id))
 
-    return updated
-  }))
-})
+      return updated
+    }))
+  }
+)

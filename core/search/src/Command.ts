@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { Database } from "@envoyos/database/Database"
-import { privacy } from "@envoyos/protocol/AI"
+import { privacy } from "@envoyos/protocol/ai/Profiles"
 import { Console, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 

@@ -5,7 +5,7 @@
  */
 import type { agentApplication } from "@envoyos/api/Agents"
 import { grant } from "@envoyos/protocol/Agents"
-import { profile } from "@envoyos/protocol/AI"
+import { profile } from "@envoyos/protocol/ai/Profiles"
 import { Schema } from "effect"
 import type { Entry } from "../../../lib/records.ts"
 

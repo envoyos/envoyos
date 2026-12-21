@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { profile } from "@envoyos/protocol/AI"
+import type { profile } from "@envoyos/protocol/ai/Profiles"
 import { Evaluation } from "@envoyos/protocol/Knowledge"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"

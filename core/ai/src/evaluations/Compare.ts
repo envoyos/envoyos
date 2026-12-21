@@ -11,6 +11,7 @@ import type * as AI from "@envoyos/protocol/AI"
 import type { evaluation, EvaluationEntry } from "@envoyos/protocol/Knowledge"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
+import type { HttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import { evaluations } from "../context/Schema.ts"
@@ -36,7 +37,7 @@ const answer = (
   request: typeof AI.request.Type,
   maxCost: number,
   pinnedProfile: string | undefined
-): Effect.Effect<Answer, AIError, Database | Credentials> => {
+): Effect.Effect<Answer, AIError, Database | Credentials | HttpClient.HttpClient> => {
   const source = { evaluation: true, ...(pinnedProfile && { pinnedProfile, requireRole: true }) }
 
   if (request.mode === "embedding") {

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { outside } from "@envoyos/database/Isolation"
+import { ResponseTimeout } from "@envoyos/integrations/OutboundHttp"
 import * as AI from "@envoyos/protocol/AI"
 import { Config, Effect, Redacted, Ref, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
@@ -154,7 +155,8 @@ export const dispatch = Effect.fnUntraced(
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.provideService(HttpClient.TracerPropagationEnabled, false),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-  Effect.provide(FetchHttpClient.layer),
+  // A generation can wait minutes for its first byte. The gateway bounds it with the profile's timeout.
+  Effect.provideService(ResponseTimeout, "10 minutes"),
   Effect.mapError((error) => error instanceof AIError ? error : reject(unsent(error) ? "Unavailable" : "Unknown")),
   outside("ai.dispatch")
 )
@@ -213,7 +215,6 @@ export const discover = Effect.fn("AI.discover")(
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.provideService(HttpClient.TracerPropagationEnabled, false),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-  Effect.provide(FetchHttpClient.layer),
   Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable")),
   outside("ai.discover")
 )

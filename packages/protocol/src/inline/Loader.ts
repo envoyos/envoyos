@@ -170,8 +170,9 @@ export async function mount({ files, entry, options }: Payload, port: MessagePor
     } else if (node.type === "module") node.src = scriptUrl(script(tag.textContent ?? "", entry))
     else node.textContent = script(tag.textContent ?? "", entry)
 
-    if (node.type === "module") await import(node.src)
-    else if (source) {
+    // A module script element instead of a dynamic import: compilers rewrite one into a helper call this
+    // self-contained program cannot reach. Its load event fires once the module has evaluated.
+    if (node.type === "module" || source) {
       await new Promise<void>((resolve, reject) => {
         node.onload = () => resolve()
         node.onerror = reject

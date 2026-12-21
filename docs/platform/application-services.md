@@ -43,7 +43,7 @@ Stream uploads from a replayable source with a known length and SHA-256. Core ve
 
 Use the returned model and charge status for [AI](../intelligence/ai.md). Keep the request key for reconciliation. Only retry a transient failure known to be uncharged, within a bounded policy. An unresolved cost is never zero by assumption. This beta restricts installed model calls to the owner. It does not give testers access to the owner's external models.
 
-Create one live publisher per app process. Publish declared topics after committing a revision. Subscribers recheck permission on signals and every five seconds while idle. A missed hint or restart causes a fresh authorized read from the last revision. No Valkey service is required. Discard cached variants across actors when a resource changes.
+Create one live publisher per app process. Publish declared topics after committing a revision. Subscribers recheck permission on signals, on each revocation Core pushes and once a minute while idle. A missed hint or restart causes a fresh authorized read from the last revision. No Valkey service is required. Discard cached variants across actors when a resource changes.
 
 ## What stays in Tide
 

@@ -158,81 +158,65 @@ const authorize = Effect.fnUntraced(
       return { ...binding, _tag: request._tag, ...sign(client.credential, decision) }
     }
 
-    if (request._tag === "Session") {
-      return {
-        ...binding,
-        _tag: request._tag,
-        actor: session.actor,
-        ...(grant ? { grant } : {}),
-        csrf: proof(request.token, key),
-        name: visible(client).name,
-        ...(client.release.manifest.icon ? { icon: client.release.manifest.icon } : {}),
-        revision: client.revision
-      }
-    }
-
     if (request._tag === "Discover") {
       const state = yield* availability(current, client, request.operation, request.resource)
       return { ...binding, _tag: request._tag, availability: state }
     }
 
-    const { decision, reason, source } = yield* decide(current, client, {
+    const { decision } = yield* decide(current, client, {
       operation: request.operation,
       resource: request.resource
     })
-    if (request._tag === "Data") {
-      if (
-        decision !== "allow" && request.operation === "intelligence.use" &&
-        Schema.is(Schema.Struct({ action: Schema.Literal("stream") }))(request.payload)
-      ) return yield* new Forbidden()
-      if (decision !== "allow") return { ...binding, _tag: request._tag, allowed: false, value: null }
-      if (request.operation === "services.background") {
-        if (typeof request.token === "string") return yield* new Forbidden()
-        return { ...binding, _tag: request._tag, allowed: true, value: client.revision }
-      }
-      if (
-        [
-          "events.publish",
-          "jobs.run",
-          "notifications.send",
-          "telegram.commands",
-          "telemetry.emit",
-          "intelligence.use",
-          "agents.run",
-          "connections.list",
-          "connections.execute"
-        ].includes(request.operation)
-      ) {
-        if (session.actor.kind !== "owner") return yield* new Forbidden()
-
-        const principal = { owner: session.actor.id, apps: [client.id], fresh: false, trace: call.traceId }
-        return serve(principal, client, request.issuer, request.operation, request.resource, request.payload)
-      }
-
-      const value = request.operation === "sharing.documents"
-        ? yield* documentOperation(current, client, request.resource, request.payload, origins.share)
-        : request.operation === "search.index"
-        ? yield* project(current, client, request.resource, request.payload)
-        : request.operation.startsWith("storage.")
-        ? yield* storageOperation(current, client, request.operation, request.resource, request.payload)
-        : yield* new Invalid({ field: "operation" })
-      if (Effect.isEffect(value)) {
-        return Effect.gen(function*() {
-          const receipt = yield* value
-          const reply = yield* Schema.decodeUnknownEffect(Reply)({
-            ...binding,
-            _tag: request._tag,
-            allowed: true,
-            value: receipt
-          })
-
-          return HttpServerResponse.jsonUnsafe(reply, { headers: { "cache-control": "no-store" } })
-        })
-      }
-
-      return { ...binding, _tag: request._tag, allowed: true, value }
+    if (
+      decision !== "allow" && request.operation === "intelligence.use" &&
+      Schema.is(Schema.Struct({ action: Schema.Literal("stream") }))(request.payload)
+    ) return yield* new Forbidden()
+    if (decision !== "allow") return { ...binding, _tag: request._tag, allowed: false, value: null }
+    if (request.operation === "services.background") {
+      if (typeof request.token === "string") return yield* new Forbidden()
+      return { ...binding, _tag: request._tag, allowed: true, value: client.revision }
     }
-    return { ...binding, _tag: request._tag, decision, reason, source }
+    if (
+      [
+        "events.publish",
+        "jobs.run",
+        "notifications.send",
+        "telegram.commands",
+        "telemetry.emit",
+        "intelligence.use",
+        "agents.run",
+        "connections.list",
+        "connections.execute"
+      ].includes(request.operation)
+    ) {
+      if (session.actor.kind !== "owner") return yield* new Forbidden()
+
+      const principal = { owner: session.actor.id, apps: [client.id], fresh: false, trace: call.traceId }
+      return serve(principal, client, request.issuer, request.operation, request.resource, request.payload)
+    }
+
+    const value = request.operation === "sharing.documents"
+      ? yield* documentOperation(current, client, request.resource, request.payload, origins.share)
+      : request.operation === "search.index"
+      ? yield* project(current, client, request.resource, request.payload)
+      : request.operation.startsWith("storage.")
+      ? yield* storageOperation(current, client, request.operation, request.resource, request.payload)
+      : yield* new Invalid({ field: "operation" })
+    if (Effect.isEffect(value)) {
+      return Effect.gen(function*() {
+        const receipt = yield* value
+        const reply = yield* Schema.decodeUnknownEffect(Reply)({
+          ...binding,
+          _tag: request._tag,
+          allowed: true,
+          value: receipt
+        })
+
+        return HttpServerResponse.jsonUnsafe(reply, { headers: { "cache-control": "no-store" } })
+      })
+    }
+
+    return { ...binding, _tag: request._tag, allowed: true, value }
   }
 )
 

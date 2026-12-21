@@ -19,6 +19,7 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
     const resource = { installation, id: "same", kind: "note", revision: 1, sensitivity: "private" as const }
     const cache = Cache.make<string>()
     let revoked = false
+    let checks = 0
     const session = (id: string, app: InstallationId): typeof InstalledSession.Service => ({
       installation: app,
       name: "Notes",
@@ -26,16 +27,10 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
       revision: 1,
       csrf: "proof",
       invoke: () => Effect.die("unexpected provider call"),
-      check: () => Effect.sync(() => ({
-        _tag: "Check" as const,
-        application: "notes",
-        origin: "https://notes.example.org",
-        issuer: "https://api.example.org",
-        installation: app,
-        decision: revoked && id === "a" ? "deny" as const : "allow" as const,
-        reason: "test",
-        source: "grant"
-      }))
+      check: () => Effect.sync(() => {
+        checks++
+        return { decision: revoked && id === "a" ? "deny" as const : "allow" as const, reason: "test", source: "test" }
+      })
     })
     const read = (actor: string, app: InstallationId, value: string) =>
       cache.read(
@@ -68,16 +63,29 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
     )
     assert.deepStrictEqual(foreign, [{ revoked: true }])
 
+    // An idle subscription with no wake-up checks access and reads the revision once on open, then once a minute.
     let allowed = true
-    const idle = yield* live.subscribe(resource, operation, Effect.sync(() => allowed ? 1 : null), 1).pipe(
+    let reads = 0
+    checks = 0
+    const idle = yield* live.subscribe(
+      resource,
+      operation,
+      Effect.sync(() => {
+        reads++
+        return allowed ? 1 : null
+      }),
+      1
+    ).pipe(
       Stream.runCollect,
       Effect.provideService(InstalledSession, session("b", installation)),
       Effect.forkChild
     )
-    yield* TestClock.adjust("1 second")
+    yield* TestClock.adjust("59 seconds")
+    assert.deepStrictEqual({ reads, checks }, { reads: 1, checks: 1 })
     allowed = false
-    yield* TestClock.adjust("5 seconds")
+    yield* TestClock.adjust("1 second")
     assert.deepStrictEqual(yield* Fiber.join(idle), [{ revoked: true }])
+    assert.deepStrictEqual({ reads, checks }, { reads: 2, checks: 2 })
 
     let revision = 3
     const received: Array<unknown> = []

@@ -60,7 +60,6 @@ export const Exchange = Schema.Union([
   }),
   Schema.TaggedStruct("Begin", { ...request, challenge: token }),
   Schema.TaggedStruct("Exchange", { ...request, state: token, code: token, verifier: token }),
-  Schema.TaggedStruct("Session", { ...request, token }),
   Schema.TaggedStruct("Authorize", { ...request, token }),
   Schema.TaggedStruct("Data", {
     ...request,
@@ -71,12 +70,6 @@ export const Exchange = Schema.Union([
     operation: capability,
     resource: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
     payload: Schema.Json
-  }),
-  Schema.TaggedStruct("Check", {
-    ...request,
-    token,
-    operation: capability,
-    resource: Schema.NonEmptyString.check(Schema.isMaxLength(512))
   })
 ])
 
@@ -125,7 +118,7 @@ export const Decision = Schema.Struct({
   token: Schema.String.check(Schema.isPattern(/^[\w-]{43}$/)),
   operations: Schema.Array(capability).check(Schema.isMaxLength(256)),
   issued: Schema.Int,
-  ttl: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 15000 }))
+  ttl: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 15000 }))
 })
 
 /**
@@ -141,18 +134,11 @@ export const Reply = Schema.Union([
   Schema.TaggedStruct("Data", { ...binding, allowed: Schema.Boolean, value: Schema.Json }),
   Schema.TaggedStruct("Begin", { ...binding, state: token, home: Schema.NonEmptyString }),
   Schema.TaggedStruct("Exchange", { ...binding, token }),
-  Schema.TaggedStruct("Session", { ...binding, ...BrowserSession.fields }),
   // `body` is the exact JSON of a `Decision`. `proof` is HMAC-SHA256 over `decisionDomain + body`, keyed with the
   // SHA-256 of the app credential in base64url. Both sides use the string as sent, so neither canonicalizes JSON.
   Schema.TaggedStruct("Authorize", {
     ...binding,
     body: Schema.String.check(Schema.isMaxLength(65536)),
     proof: Schema.String.check(Schema.isPattern(/^[\w-]{43}$/))
-  }),
-  Schema.TaggedStruct("Check", {
-    ...binding,
-    decision: Schema.Literals(["allow", "deny", "approval", "limit"]),
-    reason: Schema.String,
-    source: Schema.String
   })
 ])

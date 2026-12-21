@@ -1,5 +1,6 @@
 /**
- * Server-only authorization for independently hosted applications.
+ * Server-only authorization for independently hosted applications. Signed decisions are cached for up to 15 seconds
+ * and revoked by push from Core.
  * @stability unstable
  * @since 0.0.1
  */
@@ -7,11 +8,26 @@ import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Discovery } from "@envoyos/sdk/Capability"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { type BrowserSession, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
-import { Clock, Config, Context, Effect, Layer, Redacted, Schema, Stream } from "effect"
+import { type BrowserSession, type Decision, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
+import {
+  Cache,
+  Clock,
+  Config,
+  Context,
+  Duration,
+  Effect,
+  Exit,
+  Layer,
+  PubSub,
+  Redacted,
+  Schema,
+  type Scope,
+  Stream
+} from "effect"
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHash, randomBytes } from "node:crypto"
 
+import { verify } from "./Decision.ts"
 import { issuerClient } from "./IssuerTransport.ts"
 import {
   failureStatus,
@@ -24,11 +40,24 @@ import {
 
 export { IssuerUnavailable, type Refusal }
 
-type Decision = Extract<typeof Reply.Type, { _tag: "Check" }>
+/**
+ * The answer of {@link InstalledSession} `check`. Installed apps only ever see `allow` or `deny`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Check {
+  readonly decision: "allow" | "deny"
+  readonly reason: string
+  readonly source: string
+}
 
 /**
- * The authenticated request and an online operation check bound to that request's app token.
- * Authorize only on an explicit allow. Repeat the check before each privileged operation.
+ * The authenticated request and a local operation check bound to that request's app token. `check` reads the
+ * current signed decision, which Core issues for at most 15 seconds and revokes by push, so a long-running request sees
+ * a revocation. Authorize only on an explicit allow. Repeat the check before each privileged operation.
+ * `revocations` delivers each revocation Core pushes to this process, until the scope closes. Sessions that are not
+ * bound to a browser token may omit it.
  * @stability unstable
  * @category services
  * @since 0.0.1
@@ -48,7 +77,8 @@ export class InstalledSession extends Context.Service<
     readonly check: (
       operation: string,
       resource: string
-    ) => Effect.Effect<Decision, AccessDenied | IssuerUnavailable | Refusal>
+    ) => Effect.Effect<Check, AccessDenied | IssuerUnavailable | Refusal>
+    readonly revocations?: Effect.Effect<PubSub.Subscription<number>, never, Scope.Scope>
   }
 >()("@envoyos/runtime/InstalledSession") {}
 
@@ -197,43 +227,77 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     actor: { kind: "owner", id, fresh: false },
     csrf: "",
     check: () => Effect.fail(new AccessDenied()),
+    revocations: PubSub.subscribe(revocations),
     ...operations({ backend: id, release: manifest.version })
   })
 
-  // Core binds each token to the installation revision. Never retain a completed decision.
-  const pending = new Map<string, ReturnType<typeof request>>()
-  const sessionRead = Effect.fnUntraced(function*(token: string) {
-    const running = pending.get(token)
-    if (running) return yield* running
+  const key = createHash("sha256").update(Redacted.value(credential)).digest("base64url")
+  const authorize = Effect.fnUntraced(function*(token: string) {
+    const reply = yield* request({ ...binding, _tag: "Authorize", token })
+    if (reply._tag !== "Authorize") return yield* new IssuerUnavailable()
 
-    const read = yield* Effect.cached(
-      request({ ...binding, _tag: "Session", token }).pipe(
-        Effect.ensuring(Effect.sync(() => pending.delete(token)))
-      )
-    )
-    pending.set(token, read)
-    return yield* read
+    const digest = createHash("sha256").update(token).digest("base64url")
+    const decision = yield* verify(key, binding, digest, reply)
+
+    return { decision, received: yield* Clock.currentTimeMillis }
   })
+
+  // Concurrent reads of one token share one Authorize call. A failure is never cached: a refusal must not outlive a
+  // new sign-in, and an outage must not outlive the outage.
+  const decisions = yield* Cache.makeWith(authorize, {
+    capacity: 4096,
+    timeToLive: (exit) => Exit.isSuccess(exit) ? Duration.millis(exit.value.decision.ttl) : Duration.zero
+  })
+  const revocations = yield* PubSub.sliding<number>(1)
+
+  // Expiry follows the clock `installed` was built with, not the clock of the server fiber that serves the request.
+  const lookup = (token: string) => Cache.get(decisions, token).pipe(Effect.provideService(Clock.Clock, clock))
+
+  const same = (left: typeof Decision.Type, right: typeof Decision.Type) =>
+    left.actor.id === right.actor.id && left.actor.kind === right.actor.kind &&
+    left.grant?.id === right.grant?.id && left.grant?.revision === right.grant?.revision
+
+  // Completes when a stream must end: the actor, the grant or its revision changed, or the decision cannot be renewed.
+  const revalidate = Effect.fnUntraced(
+    function*(token: string, initial: Effect.Success<ReturnType<typeof authorize>>) {
+      const changes = yield* PubSub.subscribe(revocations)
+      let current = initial
+
+      while (true) {
+        const remaining = current.received + current.decision.ttl - (yield* Clock.currentTimeMillis)
+
+        yield* Effect.raceFirst(PubSub.take(changes), Effect.sleep(Math.max(0, remaining)))
+
+        const next = yield* Effect.result(lookup(token))
+        if (next._tag === "Failure" || !same(initial.decision, next.success.decision)) return
+
+        current = next.success
+      }
+    },
+    Effect.scoped,
+    Effect.provideService(Clock.Clock, clock)
+  )
 
   const authenticate = Effect.gen(function*() {
     const req = yield* browser
     const token = req.cookies["__Host-installed"]
     if (!token) return yield* new AccessDenied()
+
+    const initial = yield* lookup(token)
+    const { actor, csrf, revision, name, icon, grant } = initial.decision
     const safe = req.method === "GET" || req.method === "HEAD"
-    const result = yield* (safe ? sessionRead(token) : request({ ...binding, _tag: "Session", token }))
-    if (result._tag !== "Session") return yield* new IssuerUnavailable()
-    const { actor, csrf, revision, name, icon, grant } = result
-    if (
-      !safe && (req.headers.origin !== origin || req.headers["x-csrf"] !== csrf)
-    ) {
-      return yield* new AccessDenied()
-    }
-    const check = Effect.fnUntraced(function*(operation: string, resource: string) {
+    if (!safe && (req.headers.origin !== origin || req.headers["x-csrf"] !== csrf)) return yield* new AccessDenied()
+
+    const check = Effect.fnUntraced(function*(operation: string, _resource: string) {
       const { required, optional } = manifest.capabilities
       if (!required.includes(operation) && !optional.includes(operation)) return yield* new AccessDenied()
-      const decision = yield* request({ ...binding, _tag: "Check", operation, resource, token })
-      if (decision._tag !== "Check") return yield* new IssuerUnavailable()
-      return decision
+
+      const { decision } = yield* lookup(token)
+      if (!same(initial.decision, decision)) return yield* new AccessDenied()
+
+      return decision.operations.includes(operation)
+        ? { decision: "allow", reason: "Current grants cover this action", source: "decision" } as const
+        : { decision: "deny", reason: "Not granted", source: "decision" } as const
     })
     const discovery = Discovery.of({
       lookup: (operation, resource) =>
@@ -248,17 +312,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
           )
     })
     const { invoke, stream } = operations(token)
-    const revoked = request({ ...binding, _tag: "Session", token }).pipe(
-      Effect.filterOrFail(
-        (reply) =>
-          reply._tag === "Session" && reply.grant?.id === grant?.id && reply.grant?.revision === grant?.revision,
-        () => new AccessDenied()
-      ),
-      Effect.delay("5 seconds"),
-      Effect.forever,
-      Effect.flip,
-      Effect.provideService(Clock.Clock, clock)
-    )
+
     return {
       actor,
       ...(grant ? { grant } : {}),
@@ -267,7 +321,8 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       name,
       ...(icon ? { icon } : {}),
       check,
-      revoked,
+      revocations: PubSub.subscribe(revocations),
+      revoked: revalidate(token, initial),
       installation,
       discovery,
       invoke,

@@ -6,7 +6,7 @@ import { Measurement } from "@envoyos/sdk/Telemetry"
 import { ConfigProvider, Effect, Fiber, Layer, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
-import { createHash, randomBytes, randomUUID } from "node:crypto"
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto"
 
 import { make } from "../src/Cache.ts"
 import { installed, InstalledSession } from "../src/Installed.ts"
@@ -14,7 +14,7 @@ import { services } from "../src/Services.ts"
 import { observe } from "../src/Telemetry.ts"
 
 it.effect(
-  "exchanges a browser-bound verifier and checks online authorization on every request",
+  "exchanges a browser-bound verifier, caches signed decisions and checks access locally",
   () =>
     Effect.gen(function*() {
       const app = Application.make({
@@ -29,6 +29,7 @@ it.effect(
       const issuer = "https://api.example.org"
       const installation = InstallationId.make(randomUUID())
       const secret = randomBytes(32).toString("base64url")
+      const key = createHash("sha256").update(secret).digest("base64url")
       const state = randomBytes(32).toString("base64url")
       const code = randomBytes(32).toString("base64url")
       const token = randomBytes(32).toString("base64url")
@@ -52,7 +53,7 @@ it.effect(
         assert.strictEqual(req.redirect, "error")
         assert.isFalse(req.headers.has("cookie"))
         return req.json().then(async (input) => {
-          if (input._tag === "Session") {
+          if (input._tag === "Authorize") {
             checks.push(input.token)
             if (hold) await hold
             if (input.token !== token) return new Response(null, { status: 401 })
@@ -106,24 +107,21 @@ it.effect(
             const frame = { ...binding, allowed: true, value: { type: "text", text: "Incomplete" } }
             return new Response(JSON.stringify(frame) + "\n", { headers: { "content-type": "application/x-ndjson" } })
           }
-          if (input._tag === "Check") {
-            assert.strictEqual(input.operation, "ai.generate")
-            assert.strictEqual(input.resource, "entry/1")
-            return Response.json({
-              ...binding,
-              decision: mode === "limit" ? "limit" : "allow",
-              source: "grant",
-              reason: "granted"
-            })
-          }
-          return Response.json({
+          const body = JSON.stringify({
             ...binding,
+            _tag: undefined,
             installation: mode === "swapped" ? InstallationId.make(randomUUID()) : installation,
+            token: createHash("sha256").update(mode === "foreign" ? "other" : input.token).digest("base64url"),
             actor: { id: "alice", kind: mode === "guest" ? "guest" : "owner", fresh: true },
             name: "My journal",
             csrf: "proof",
-            revision: 1
+            revision: 1,
+            operations: mode === "denied" ? ["telemetry.emit"] : ["ai.generate", "intelligence.use", "telemetry.emit"],
+            issued: 0,
+            ttl: 15000
           })
+          const proof = createHmac("sha256", key).update("envoyos:decision:1:" + body).digest("base64url")
+          return Response.json({ ...binding, body, proof: mode === "forged" ? proof.slice(1) + "A" : proof })
         })
       }
       const client = HttpClient.transformResponse(
@@ -239,15 +237,21 @@ it.effect(
       const cookie = "__Host-installed=" + token
       assert.include(completed.headers.get("set-cookie")!, cookie)
       assert.strictEqual((yield* request("/auth/session", { cookie, host: "other.example.org" })).status, 401)
+      const expire = TestClock.adjust("15 seconds")
       assert.strictEqual((yield* request("/owner", { cookie })).status, 200)
       mode = "guest"
+      yield* expire
       assert.strictEqual((yield* request("/owner", { cookie })).status, 401)
       mode = "active"
+      yield* expire
       const session = yield* request("/auth/session", { cookie })
       assert.strictEqual(session.status, 200)
       assert.notInclude(yield* Effect.promise(() => session.text()), token)
       assert.strictEqual((yield* request("/generate", { cookie, origin })).status, 401)
       const headers = { cookie, origin, "x-csrf": "proof" }
+
+      // Concurrent requests for one token share one Authorize call, and the decision serves every method.
+      yield* expire
       checks.length = 0
       hold = new Promise<void>((resolve) => {
         resume = resolve
@@ -264,10 +268,22 @@ it.effect(
       hold = undefined
       const responses = yield* Fiber.join(concurrent)
       assert.deepEqual(responses.map((response) => response.status), [200, 200, 401, 200])
-      assert.deepEqual(checks.sort(), [token, token, other].sort())
+      assert.deepEqual(checks.sort(), [token, other].sort())
+
+      // Three reads, a write and a scoped route within 10 seconds make no further call. The next one after 15 s does.
+      checks.length = 0
       reports.length = 0
+      for (const path of ["/auth/session", "/auth/session", "/owner"]) {
+        assert.strictEqual((yield* request(path, { cookie })).status, 200)
+        yield* TestClock.adjust("2 seconds")
+      }
       const reply = yield* request("/generate", headers)
       assert.strictEqual(yield* Effect.promise(() => reply.text()), "allow")
+      assert.deepEqual(checks, [])
+      yield* TestClock.adjust("9 seconds")
+      assert.strictEqual((yield* request("/auth/session", { cookie })).status, 200)
+      assert.deepEqual(checks, [token])
+
       const measurements = yield* Schema.decodeUnknownEffect(Schema.Array(Measurement), { onExcessProperty: "error" })(
         reports
       )
@@ -276,19 +292,34 @@ it.effect(
       assert.strictEqual(stream.status, 200)
       const reader = stream.body!.getReader()
       assert.strictEqual(new TextDecoder().decode((yield* Effect.promise(() => reader.read())).value), "open")
+
+      // Each decision that fails verification or binding is refused, one Authorize call per state.
       for (
         const [reason, status] of [
-          ["limit", 403],
+          ["denied", 403],
           ["guest", 403],
           ["swapped", 503],
+          ["foreign", 503],
+          ["forged", 503],
           ["outage", 503],
           ["revoked", 401]
         ] as const
       ) {
         mode = reason
+        checks.length = 0
+        yield* expire
         assert.strictEqual((yield* request("/generate", headers)).status, status)
+        assert.deepEqual(checks, [token])
       }
-      yield* TestClock.adjust("5 seconds")
+
+      // A failed reply is never cached, so the next request asks the issuer again.
+      checks.length = 0
+      mode = "forged"
+      assert.strictEqual((yield* request("/generate", headers)).status, 503)
+      assert.strictEqual((yield* request("/generate", headers)).status, 503)
+      assert.deepEqual(checks, [token, token])
+
+      // The actor changed while the stream was open, so the stream ended at its next revalidation.
       assert.isTrue((yield* Effect.promise(() => reader.read())).done)
 
       mode = "lost"

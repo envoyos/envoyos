@@ -7,7 +7,7 @@ import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import type { LiveMessage } from "@envoyos/sdk/Live"
 import type { Reference } from "@envoyos/sdk/Resource"
-import { Effect, Option, Queue, Stream } from "effect"
+import { Effect, Option, PubSub, Queue, Stream } from "effect"
 
 import { InstalledSession } from "./Installed.ts"
 
@@ -21,6 +21,8 @@ const identity = (resource: Resource) => JSON.stringify([resource.installation, 
  * Allocate once per app. Publish after commit using a declared event name. Subscribe inside an
  * installed session with a server-chosen operation and a fresh local ACL and revision lookup.
  * Return null when the actor loses access. Reconnect with the last revision read from the API.
+ * An idle subscription checks access and reads the revision again when Core pushes a revocation, and at least once a
+ * minute in case a wake-up was lost.
  * A refresh requires a new authorized read. No event payload or previous revision is retained.
  * @stability unstable
  * @category constructors
@@ -65,11 +67,17 @@ export function make<const App extends Pick<Manifest, "id" | "events">>(app: App
       })
     )
 
+    const revocations = session.revocations ? yield* session.revocations : undefined
+    const revoked = revocations ? PubSub.take(revocations).pipe(Effect.as(Option.none<Signal>())) : Effect.never
+
     let initial = true
     let cursor = after
     const next = Effect.gen(function*() {
       // Register before reading the revision. A lost wake-up or a restart recovers from the database.
-      const signal = initial ? Option.none<Signal>() : yield* Queue.take(inbox).pipe(Effect.timeoutOption("5 seconds"))
+      const signal = initial ? Option.none<Signal>() : yield* Effect.raceFirst(
+        Queue.take(inbox).pipe(Effect.timeoutOption("60 seconds")),
+        revoked
+      )
       initial = false
 
       const decision = yield* session.check(operation, resource.kind + "/" + resource.id).pipe(

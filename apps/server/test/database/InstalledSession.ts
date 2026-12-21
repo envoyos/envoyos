@@ -107,12 +107,9 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   const result = yield* post(exchange)
   if (result._tag !== "Exchange") return assert.fail("Expected an app token")
   assert.strictEqual((yield* send(exchange)).status, 401)
-  const session = yield* post({ _tag: "Session", token: result.token })
-  if (session._tag !== "Session") return assert.fail("Expected an app session")
-  assert.strictEqual(session.actor.id, actor.id)
-  const owned = yield* authorize(result.token)
-  assert.containsSubset(owned, { ...binding, actor, revision: session.revision })
-  assert.deepStrictEqual(owned.operations, [
+  const session = yield* authorize(result.token)
+  assert.containsSubset(session, { ...binding, actor })
+  assert.deepStrictEqual(session.operations, [
     "agents.run",
     "connections.execute",
     "connections.list",
@@ -123,10 +120,11 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     "services.background",
     "sharing.documents"
   ])
-  assert.isAtMost(owned.ttl, 15000)
-  assert.isAbove(owned.ttl, 0)
-  const read = { _tag: "Check", token: result.token, operation: "entries.read", resource: "entry" }
-  const discovery = { ...read, _tag: "Discover" }
+  assert.isAtMost(session.ttl, 15000)
+  assert.isAbove(session.ttl, 0)
+  const authorizeOwner = { _tag: "Authorize", token: result.token }
+  const read = { _tag: "Discover", token: result.token, operation: "entries.read", resource: "entry" }
+  const discovery = read
   assert.containsSubset(yield* post(discovery), { availability: { _tag: "Available" } })
   assert.containsSubset(yield* post({ ...discovery, operation: "entries.write" }), { availability: { _tag: "Denied" } })
   assert.containsSubset(yield* post({ ...discovery, operation: "connections.list" }), {
@@ -325,11 +323,9 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   assert.strictEqual(missing.status, 404)
   assert.containsSubset(yield* Effect.promise(() => missing.json()), { _tag: "Missing" })
 
-  assert.containsSubset(yield* post(read), { decision: "allow" })
-  assert.containsSubset(yield* post({ ...read, operation: "entries.write" }), { decision: "deny" })
   assert.strictEqual(
     (yield* send(
-      { ...read, installation: tasks.id, application: "tasks", origin: "https://tasks.os.localhost" },
+      { ...authorizeOwner, installation: tasks.id, application: "tasks", origin: "https://tasks.os.localhost" },
       tasks.credential
     )).status,
     401
@@ -374,25 +370,11 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   }))
   const opened = yield* post({ ...exchange, state: pending.state, code: claimed.code })
   if (opened._tag !== "Exchange") return assert.fail("Expected guest token")
-  const guestToken = { _tag: "Session", token: opened.token }
-  assert.containsSubset(yield* post(guestToken), {
-    grant: { workspace: "family", actions: ["entries.read"], tester: false }
-  })
-  assert.containsSubset(yield* post({ ...read, token: opened.token }), { decision: "allow" })
+  const guestToken = { _tag: "Authorize", token: opened.token }
   const guestDecision = yield* authorize(opened.token)
+  assert.containsSubset(guestDecision, { grant: { workspace: "family", actions: ["entries.read"], tester: false } })
   assert.deepStrictEqual(guestDecision.operations, ["entries.read"])
-  assert.isDefined(guestDecision.grant)
   assert.isAtMost(guestDecision.ttl, guestDecision.grant!.expires - guestDecision.issued)
-  for (const operation of [
-    "entries.write",
-    "intelligence.use",
-    "storage.objects.read",
-    "jobs.run",
-    "notifications.send",
-    "connections.list"
-  ]) {
-    assert.containsSubset(yield* post({ ...read, operation, token: opened.token }), { decision: "deny" })
-  }
   yield* db.transaction((tx) => Effect.gen(function*() {
     const current = { tx, now: claimed.now, actor, traceId: randomUUID(), origin: flow.home, apps: [] }
     const owner = { ...current, installed: yield* listActive(current) }
@@ -409,16 +391,15 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     yield* invitationAccess(owner, "confirm", { id: next.id, guestId: claimed.actor.id })
   }))
   assert.strictEqual((yield* send(guestToken)).status, 401)
-  assert.strictEqual((yield* send({ _tag: "Authorize", token: opened.token })).status, 401)
   assert.strictEqual((yield* send({ ...read, token: opened.token })).status, 401)
-  assert.strictEqual((yield* send({ _tag: "Session", token: result.token })).status, 200)
+  assert.strictEqual((yield* send(authorizeOwner)).status, 200)
   return {
     disabled: Effect.gen(function*() {
       assert.strictEqual((yield* send(background)).status, 401)
-      assert.strictEqual((yield* send({ _tag: "Authorize", token: result.token })).status, 401)
+      assert.strictEqual((yield* send(authorizeOwner)).status, 401)
     }),
     reenabled: Effect.gen(function*() {
-      assert.strictEqual((yield* send({ _tag: "Session", token: result.token })).status, 401)
+      assert.strictEqual((yield* send(authorizeOwner)).status, 401)
       assert.strictEqual((yield* send(read)).status, 401)
       assert.containsSubset(yield* post(background), { allowed: true, value: { failure: "NotConfigured" } })
     })

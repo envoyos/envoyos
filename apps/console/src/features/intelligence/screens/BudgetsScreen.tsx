@@ -1,110 +1,113 @@
+import type { BudgetStatus } from "@envoyos/protocol/AIBudgets"
 import { AppMark, appName } from "@envoyos/react-host/AppLabel"
-import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { ChevronRightIcon, LayoutGridIcon, PlusIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
 import { Collection } from "../../../components/Collection.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
+import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { serviceApp } from "../../platform/model/serviceApp.ts"
+import { budgetsAtom } from "../atoms/budgets.ts"
+import { BudgetActions } from "../components/BudgetActions.tsx"
 import { BudgetCardsSkeleton } from "../components/BudgetCardsSkeleton.tsx"
 import { BudgetDialog } from "../components/BudgetDialog.tsx"
-import { RowActions } from "../components/RowActions.tsx"
-import { budgetScope, budgetUsage, spendSummary, usd } from "../model/spend.ts"
+import { budgetScope, spendSummary, usd } from "../model/spend.ts"
 
 const columns =
   "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 px-3 @min-[800px]:grid-cols-[minmax(0,2.4fr)_1fr_1.15fr_2.5fr_1.15fr_1fr_1.5rem] @min-[960px]:gap-x-4"
 
 /**
+ * List budgets with their balance in the current window, and create, edit or remove them.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function BudgetsScreen() {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <div className="w-full pt-2 pb-16">
+      <QueryState atom={budgetsAtom} name="budgets" pending={<BudgetCardsSkeleton />}>
+        {(budgets) => <BudgetTable budgets={budgets} create={() => setOpen(true)} />}
+      </QueryState>
+      {open && <BudgetDialog close={() => setOpen(false)} />}
+    </div>
+  )
+}
+
+function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof BudgetStatus.Type>; create: () => void }) {
   const screen = useScreen()
   const [expanded, setExpanded] = useState<string>()
-  const [open, setOpen] = useState(false)
-  const { result } = useQuery(
-    screen.operator.list({ ...screen.view, id: "", before: "", page: screen.operator.preview ? "usage" : "budgets" })
-  )
-  const { result: applications } = useQuery(
-    screen.operator.list({ ...screen.view, id: "", before: "", page: "applications" })
-  )
+  const { applications } = useInstalledApps(screen.operator)
+  // App names load separately. Until they do, a row names its app by the ID it was saved with.
   const names = new Map(
     applications._tag === "Success"
       ? applications.value.map(serviceApp).filter((item) => item.installation).map((item) => [item.id, item.name])
       : []
   )
-  const now = new Date()
   const app = screen.view.app
-  const policies = screen.rows.filter((row) => !app || !row.app || row.app === app)
-  const items = policies.map((row) => {
-    const usage = budgetUsage(row, screen.operator.preview && result._tag === "Success" ? result.value : [], now)
-    const blocked = !!usage &&
-      (usage.remaining <= 0 || usage.tokens >= Number(row.tokens) || usage.requests >= Number(row.requests))
+  const policies = budgets.filter(({ config }) => !app || !config.app || config.app === app)
+  const items = policies.map((policy) => {
+    const { config, usage } = policy
+    const blocked = usage.remaining <= 0 || config.tokens !== undefined && usage.tokens >= config.tokens ||
+      config.requests !== undefined && usage.requests >= config.requests
+    const resetTime = new Date(usage.resetsAt).toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short"
+    })
 
     return {
-      id: row.id,
-      name: budgetScope({
-        ...row,
-        app: typeof row.app === "string" ? names.get(row.app) ?? appName(row.app) : undefined
-      }),
-      period: row.period,
-      limit: row.limit,
-      status: row.paused
+      id: policy.id,
+      policy,
+      name: budgetScope(config, config.app && (names.get(config.app) ?? appName(config.app))),
+      period: config.period,
+      limit: config.limit,
+      status: config.paused
         ? "Paused"
-        : row.notifyOnly
+        : config.notifyOnly
         ? "Notify only"
         : blocked
         ? "Limit reached"
-        : usage?.warning
+        : usage.warning
         ? "Near limit"
         : "Enforced",
       usage,
-      held: usage ? usd(usage.held) : "—",
-      resetTime: usage
-        ? new Date(usage.resetsAt).toLocaleString(undefined, {
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          timeZoneName: "short"
-        })
-        : "—",
-      utilization: usage && Number(row.limit) > 0 ? Math.min(100, usage.used / Number(row.limit) * 100) : undefined,
-      used: usage ? usd(usage.used) : "—",
-      remaining: usage ? usd(usage.remaining) : "—",
-      alert: row.notifyAt ? String(row.notifyAt) + "%" : "Off",
-      requests: usage && typeof row.requests === "number"
-        ? usage.requests.toLocaleString() + " / " + row.requests.toLocaleString()
-        : row.requests,
-      tokens: usage && typeof row.tokens === "number"
-        ? usage.tokens.toLocaleString() + " / " + row.tokens.toLocaleString()
-        : row.tokens,
-      perRequest: typeof row.perRequest === "number" ? usd(row.perRequest) : undefined
+      held: usd(usage.held),
+      resetTime,
+      spent: usage.settled + usage.held,
+      utilization: config.limit > 0 ? Math.min(100, (usage.settled + usage.held) / config.limit * 100) : undefined,
+      used: usd(usage.settled + usage.held),
+      remaining: usd(usage.remaining),
+      alert: config.notifyAt ? String(config.notifyAt) + "%" : "Off",
+      requests: config.requests === undefined
+        ? undefined
+        : usage.requests.toLocaleString() + " / " + config.requests.toLocaleString(),
+      tokens: config.tokens === undefined
+        ? undefined
+        : usage.tokens.toLocaleString() + " / " + config.tokens.toLocaleString(),
+      perRequest: config.perRequest === undefined ? undefined : usd(config.perRequest)
     }
   })
-  const pending = items.length > 0 &&
-    (screen.operator.preview && result._tag === "Initial" ||
-      applications._tag === "Initial" && screen.rows.some((row) => row.app))
-  const byId = new Map(items.map((item, index) => [item.id, { ...item, policy: policies[index]! }]))
-
-  if (pending) return <BudgetCardsSkeleton count={items.length} />
+  const byId = new Map(items.map((item) => [String(item.id), item]))
 
   return (
-    <div className="w-full pt-2 pb-16">
+    <>
       {app && (
         <div className="flex items-center gap-3 px-3 pb-2 text-xs text-fg-muted @min-[720px]:px-[22px]">
           {names.get(app) ?? appName(app)} and shared budgets
           <a href={screen.href("budgets")} className="text-accent hover:underline">Show all</a>
         </div>
       )}
-      {result._tag === "Failure" && <p role="alert" className="px-3 text-warning-fg">Usage unavailable.</p>}
       <Collection
         {...screen}
         rows={items}
         toolbar={
-          <Button size="sm" onClick={() => setOpen(true)}>
+          <Button size="sm" onClick={create}>
             <PlusIcon />New budget
           </Button>
         }
@@ -124,13 +127,13 @@ export function BudgetsScreen() {
                 </tr>
               </thead>
               {records.map((row) => {
-                const item = byId.get(row.id)!
+                const item = byId.get(String(row.id))!
                 const id = String(item.id)
                 const show = expanded === id
                 const usage = item.usage
-                const percent = item.utilization ?? (usage?.used ? 100 : 0)
-                const reserved = usage?.used ? percent * usage.held / usage.used : 0
-                const reset = usage && new Date(usage.resetsAt).toLocaleDateString(undefined, {
+                const percent = item.utilization ?? (item.spent ? 100 : 0)
+                const reserved = item.spent ? percent * usage.held / item.spent : 0
+                const reset = new Date(usage.resetsAt).toLocaleDateString(undefined, {
                   month: "short",
                   day: "numeric",
                   timeZone: "UTC"
@@ -150,8 +153,8 @@ export function BudgetsScreen() {
                             size={16}
                             className={show ? "shrink-0 rotate-90 text-icon" : "shrink-0 text-icon-muted"}
                           />
-                          {typeof item.policy.app === "string"
-                            ? <AppMark app={item.policy.app} />
+                          {item.policy.config.app
+                            ? <AppMark app={item.policy.config.app} />
                             : <LayoutGridIcon size={16} className="shrink-0 text-icon" />}
                           <span className="min-w-0 wrap-anywhere">{item.name}</span>
                         </button>
@@ -171,55 +174,47 @@ export function BudgetsScreen() {
                       <td className="col-span-full grid min-w-0 gap-1.5 @min-[800px]:col-span-1">
                         <div className="flex flex-wrap items-baseline gap-x-1">
                           <span className="text-[13px] font-medium" title={item.used}>
-                            {usage ? spendSummary(usage.used) : "Unavailable"}
+                            {spendSummary(item.spent)}
                           </span>
                           <span className="text-fg-muted">of {usd(Number(item.limit))}</span>
-                          {usage && <span className="ml-auto text-fg-muted">{Number(percent.toFixed(1))}%</span>}
+                          <span className="ml-auto text-fg-muted">{Number(percent.toFixed(1))}%</span>
                         </div>
-                        {usage && (
-                          <div
-                            role="meter"
-                            aria-label="Budget used"
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={percent}
-                            className="flex h-1.5 overflow-hidden rounded-full bg-field-2"
-                          >
-                            <span
-                              className={item.status === "Limit reached"
-                                ? "bg-danger"
-                                : usage.warning
-                                ? "bg-warning"
-                                : "bg-accent"}
-                              style={{ width: percent - reserved + "%" }}
-                            />
-                            <span className="bg-sky" style={{ width: reserved + "%" }} />
-                          </div>
-                        )}
+                        <div
+                          role="meter"
+                          aria-label="Budget used"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={percent}
+                          className="flex h-1.5 overflow-hidden rounded-full bg-field-2"
+                        >
+                          <span
+                            className={item.status === "Limit reached"
+                              ? "bg-danger"
+                              : usage.warning
+                              ? "bg-warning"
+                              : "bg-accent"}
+                            style={{ width: percent - reserved + "%" }}
+                          />
+                          <span className="bg-sky" style={{ width: reserved + "%" }} />
+                        </div>
                       </td>
                       <td
                         className="col-span-full text-[13px] font-medium @min-[800px]:col-span-1 @min-[800px]:text-right"
                         title={item.remaining}
                       >
-                        {usage ? spendSummary(usage.remaining) : "—"}
+                        {spendSummary(usage.remaining)}
                         <span className="text-xs font-normal text-fg-muted @min-[800px]:hidden"> available</span>
                       </td>
                       <td
                         className="col-span-2 col-start-2 row-start-2 text-right text-fg-muted @min-[800px]:col-auto @min-[800px]:row-auto"
                         title={item.resetTime}
                       >
-                        {reset
-                          ? (
-                            <>
-                              <span className="@min-[800px]:hidden">Resets </span>
-                              {reset}
-                              <span className="@min-[800px]:hidden"> UTC</span>
-                            </>
-                          )
-                          : "—"}
+                        <span className="@min-[800px]:hidden">Resets </span>
+                        {reset}
+                        <span className="@min-[800px]:hidden"> UTC</span>
                       </td>
                       <td className="col-start-3 row-start-1 justify-self-end @min-[800px]:col-start-7">
-                        <RowActions row={row} />
+                        <BudgetActions budget={item.policy} label={item.name} />
                       </td>
                     </tr>
                     {show && (
@@ -227,7 +222,7 @@ export function BudgetsScreen() {
                         <td colSpan={7} className="block">
                           <dl className="grid grid-cols-2 gap-4 border-t border-hairline bg-panel/40 p-4 @min-[720px]:grid-cols-4">
                             {[
-                              ["Spent", usage && usd(usage.settled)],
+                              ["Spent", usd(usage.settled)],
                               ["Reserved", item.held],
                               ["Available", item.remaining],
                               ["Next reset", item.resetTime],
@@ -254,7 +249,6 @@ export function BudgetsScreen() {
           </div>
         )}
       </Collection>
-      {open && <BudgetDialog close={() => setOpen(false)} />}
-    </div>
+    </>
   )
 }

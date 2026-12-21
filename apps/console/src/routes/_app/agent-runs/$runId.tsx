@@ -1,15 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { RouteFailure } from "../../../components/RouteFailure.tsx"
+import { agentRunAtom, agentRunsAtom } from "../../../features/intelligence/atoms/agents.ts"
 import { AgentRunScreen } from "../../../features/intelligence/screens/AgentRunScreen.tsx"
-import { preloadView } from "../../../lib/routeView.ts"
+import { preload } from "../../../lib/preload.ts"
 
 /**
+ * The parent route renders the pending state, so this one adds none.
  * @stability unstable
  * @category navigation
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/agent-runs/$runId")({
-  staticData: { page: "agent-runs", detailPage: true },
-  loader: preloadView("agent-runs"),
+  staticData: { page: "agent-runs", detailPage: true, ownsData: true },
+  loader: ({ context, params }) => preload(context.registry, agentRunsAtom, agentRunAtom(params.runId)),
+  errorComponent: RouteFailure,
   component: AgentRunScreen
 })

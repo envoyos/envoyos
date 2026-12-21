@@ -33,6 +33,23 @@ const instructions = Schema.Array(Library.instruction)
 
 const app = { app: Schema.NonEmptyString }
 
+/**
+ * An AI role an installed application declares in its manifest.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const DeclaredRole = Schema.Struct({
+  app: Uuid,
+  name: Schema.String,
+  role: Schema.String,
+  title: Schema.String,
+  modes: Schema.Array(Schema.Literals(["text", "structured", "embedding", "vision"])),
+  streaming: Schema.Boolean,
+  tools: Schema.Boolean
+})
+
 const history = { history: Schema.optionalKey(Schema.Literal("true")) }
 
 /**
@@ -106,15 +123,7 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
   HttpApiEndpoint.get("budgets", "/system/ai/budgets", { success: Schema.Array(AIBudgets.BudgetStatus), error })
     .annotate(OpenApi.Summary, "List the owner's AI budgets"),
   HttpApiEndpoint.get("roles", "/system/ai/roles", {
-    success: Schema.Array(Schema.Struct({
-      app: Uuid,
-      name: Schema.String,
-      role: Schema.String,
-      title: Schema.String,
-      modes: Schema.Array(Schema.Literals(["text", "structured", "embedding", "vision"])),
-      streaming: Schema.Boolean,
-      tools: Schema.Boolean
-    })),
+    success: Schema.Array(DeclaredRole),
     error
   }).annotate(OpenApi.Summary, "List the AI roles that applications declare"),
   HttpApiEndpoint.post("assignRole", "/system/ai/roles", {

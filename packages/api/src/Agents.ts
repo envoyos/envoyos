@@ -50,13 +50,49 @@ const step = Schema.Struct({
   created: Schema.Int
 })
 
-const history = Schema.Array(Schema.Struct(summary))
+/**
+ * One agent run as the run list and the run page show it.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AgentRun = Schema.Struct(summary)
 
-const detail = Schema.Struct({ ...summary, steps: Schema.Array(step), answer: Schema.NullOr(Schema.String) })
+const history = Schema.Array(AgentRun)
+
+/**
+ * One agent run with its steps and final answer.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AgentRunDetail = Schema.Struct({
+  ...summary,
+  steps: Schema.Array(step),
+  answer: Schema.NullOr(Schema.String)
+})
+
+const detail = AgentRunDetail
 
 const receipt = Schema.Struct({ id: AgentRunId, status: Agents.status })
 
 const cancelled = Schema.Struct({ cancelled: Schema.Int })
+
+/**
+ * An agent with its pause state and, while it is active, its definition.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AgentSummary = Schema.Struct({
+  ...reference,
+  paused: Schema.Boolean,
+  globalPaused: Schema.Boolean,
+  definition: Schema.optionalKey(Agents.definition)
+})
 
 const stop = Schema.Struct({ paused: Schema.Boolean, app: Schema.optionalKey(Schema.NonEmptyString) })
 
@@ -89,14 +125,7 @@ export const agents = HttpApiGroup.make("agents").add(
   }).annotate(OpenApi.Summary, "List apps and templates available to agents"),
   HttpApiEndpoint.get("list", "/system/agents", {
     error,
-    success: Schema.Array(
-      Schema.Struct({
-        ...reference,
-        paused: Schema.Boolean,
-        globalPaused: Schema.Boolean,
-        definition: Schema.optionalKey(Agents.definition)
-      })
-    )
+    success: Schema.Array(AgentSummary)
   }).annotate(OpenApi.Summary, "List agents with their definitions"),
   HttpApiEndpoint.post("configure", "/system/agents", {
     error,

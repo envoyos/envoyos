@@ -1,7 +1,7 @@
 import { budget } from "@envoyos/protocol/ai/Budgets"
 import { providers, workloads } from "@envoyos/protocol/ai/Profiles"
 import { AppMark, appName } from "@envoyos/react-host/AppLabel"
-import { useMutation, useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -21,18 +21,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/se
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Switch } from "@envoyos/ui/switch"
 import { useForm } from "@tanstack/react-form"
-import { Predicate, Schema } from "effect"
-import { useMemo, useState } from "react"
+import { Exit, Option, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
+import { useMemo } from "react"
+
+import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
+import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
+import { serviceApp } from "../../platform/model/serviceApp.ts"
+import { agentsAtom } from "../atoms/agents.ts"
+import { budgetsAtom, saveBudget } from "../atoms/budgets.ts"
+import { profilesAtom } from "../atoms/profiles.ts"
 import { budgetForm, type BudgetFormValues } from "../model/budgetForm.ts"
 import { providerName } from "../model/providerName.ts"
 import { roleTitle } from "../model/roles.ts"
-
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
-import { useScreen } from "../../../hooks/useScreen.ts"
-import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
-import { fieldError } from "../../../lib/fieldError.ts"
-import { type Entry, keyOf } from "../../../lib/records.ts"
-import { serviceApp } from "../../platform/model/serviceApp.ts"
 import { samePolicy } from "../model/spend.ts"
 
 function scopeValue(name: string, value: string, labels: Map<string, string>) {
@@ -57,83 +61,75 @@ function scopeValue(name: string, value: string, labels: Map<string, string>) {
   )
 }
 
-function amount(value: unknown) {
-  return typeof value === "number" ? String(value / 1_000_000) : ""
-}
-
 /**
  * Editing keeps the server's scope key fixed. Creating a duplicate would replace the existing budget.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; close: () => void }) {
-  const { operator, view, rows } = useScreen()
-  const list = { ...view, id: "", before: "" }
-  const { result: apps } = useQuery(operator.list({ ...list, page: "applications" }))
-  const { result: agents } = useQuery(operator.list({ ...list, page: "agents" }))
-  const { result: models } = useQuery(operator.list({ ...list, page: "models" }))
+export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type | undefined; close: () => void }) {
+  const { operator, view, notify } = useScreen()
+  const { applications: apps } = useInstalledApps(operator)
+  const agents = useAtomValue(agentsAtom)
+  const models = useAtomValue(profilesAtom)
+  const budgets = Option.getOrElse(AsyncResult.value(useAtomValue(budgetsAtom)), () => [])
+  const reloadBudgets = useAtomRefresh(budgetsAtom)
   const pending = {
     app: apps._tag === "Initial",
-    agent: agents._tag === "Initial",
-    model: models._tag === "Initial",
-    role: models._tag === "Initial",
+    agent: AsyncResult.isInitial(agents),
+    model: AsyncResult.isInitial(models),
+    role: AsyncResult.isInitial(models),
     period: false,
     provider: false
   }
   const applications = apps._tag === "Success" ? apps.value.map(serviceApp) : []
   const labels = new Map(applications.map(({ id, name }) => [id, name]))
-  if (agents._tag === "Success") { for (const item of agents.value) labels.set(keyOf(item), String(item.name)) }
-  const profiles = models._tag === "Success" ? models.value : []
-  const roles = profiles.flatMap((row) =>
-    Array.isArray(row.roles)
-      ? row.roles.flatMap((item) =>
-        Predicate.hasProperty(item, "role") && typeof item.role === "string" ? [item.role] : []
-      )
-      : []
-  )
-  const { result, submit } = useMutation(operator.command("budget"))
-  const [started, setStarted] = useState(false)
+  const agentList = AsyncResult.isSuccess(agents) ? agents.value : []
+  for (const agent of agentList) labels.set(agent.id, agent.name)
+  const profiles = AsyncResult.isSuccess(models) ? models.value : []
+  const roles = profiles.flatMap((profile) => profile.roles?.map(({ role }) => role) ?? [])
+  const save = useWrite(saveBudget)
   // Editing keeps the scope, so only a new budget can collide with an existing one.
   const schema = useMemo(
-    () => budgetForm(initial ? undefined : (row) => rows.some((item) => samePolicy(item, row))),
-    [initial, rows]
+    () => budgetForm(initial ? undefined : (row) => budgets.some(({ config }) => samePolicy(config, row))),
+    [initial, budgets]
   )
-  const defaultValues: typeof BudgetFormValues.Encoded = {
-    app: String(initial?.app ?? (initial ? "" : view.app ?? "")),
-    agent: String(initial?.agent ?? ""),
-    provider: String(initial?.provider ?? ""),
-    role: String(initial?.role ?? ""),
-    model: String(initial?.model ?? ""),
-    period: String(initial?.period ?? "month"),
-    limit: amount(initial?.limit),
-    notifyOnly: initial?.notifyOnly === true,
-    paused: initial?.paused === true,
-    requests: String(initial?.requests ?? ""),
-    tokens: String(initial?.tokens ?? ""),
-    notifyAt: String(initial?.notifyAt ?? (initial ? "" : "80")),
-    perRequest: amount(initial?.perRequest)
-  }
+  const defaultValues: typeof BudgetFormValues.Encoded = initial
+    ? Schema.encodeSync(schema)(initial)
+    : {
+      app: view.app ?? "",
+      agent: "",
+      provider: "",
+      role: "",
+      model: "",
+      period: "month",
+      limit: "",
+      notifyOnly: false,
+      paused: false,
+      requests: "",
+      tokens: "",
+      notifyAt: "80",
+      perRequest: ""
+    }
   const form = useForm({
     defaultValues,
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
-    onSubmit: ({ value }) => {
-      setStarted(true)
-      submit({ row: Schema.decodeSync(schema)(value), key: crypto.randomUUID(), value: "" })
-    }
+    onSubmit: ({ value }) =>
+      save.submit(Schema.decodeSync(schema)(value)).then((exit) => {
+        if (Exit.isFailure(exit)) return
+        notify("Budget saved")
+        close()
+      })
   })
-  const failed = started && !result.waiting && result._tag === "Failure"
-
-  useSavedChange(started && !result.waiting && result._tag === "Success", "Budget saved", close)
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !result.waiting) close()
+        if (!open && !save.pending) close()
       }}
     >
-      <DialogContent className="sm:w-[480px]" showClose={!result.waiting}>
+      <DialogContent className="sm:w-[480px]" showClose={!save.pending}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <WalletIcon size={16} className="text-icon" />
@@ -151,7 +147,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
           }}
         >
           <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
-            {[apps, agents, models].some((result) => result._tag === "Failure") && (
+            {(apps._tag === "Failure" || AsyncResult.isFailure(agents) || AsyncResult.isFailure(models)) && (
               <p role="alert" className="text-xs text-danger">
                 Some options couldn’t load. Check which requests this budget covers before saving.
               </p>
@@ -165,9 +161,9 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                 ],
                 ["period", "Period", budget.fields.period.literals],
                 ["role", "Role", [...workloads.map((item) => item.role), ...roles]],
-                ["agent", "Agent", agents._tag === "Success" ? agents.value.map(keyOf) : []],
+                ["agent", "Agent", agentList.map(({ id }) => String(id))],
                 ["provider", "Provider", providers.literals],
-                ["model", "Model", profiles.flatMap((row) => typeof row.model === "string" ? [row.model] : [])]
+                ["model", "Model", profiles.map(({ model }) => model)]
               ] as const).map(([name, label, options]) => (
                 <form.Field key={name} name={name}>
                   {(field) => (
@@ -291,16 +287,16 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                 )}
               </form.Field>
             ))}
-            {failed && (
+            {save.failure && (
               <p role="alert" className="text-danger">
-                {failureMessage(result) ?? "Couldn’t save the budget. Check your connection and try again."}
-                {failureTag(result) === "Conflict" && (
+                {failureMessage(save.result) ?? "Couldn’t save the budget. Check your connection and try again."}
+                {failureTag(save.result) === "Conflict" && (
                   <Button
                     type="button"
                     className="ml-2"
                     size="sm"
                     variant="ghost"
-                    onClick={() => operator.list(view).invalidate()}
+                    onClick={reloadBudgets}
                   >
                     Reload budgets
                   </Button>
@@ -309,8 +305,8 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
             )}
           </DialogBody>
           <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4 max-sm:[&_button]:h-9">
-            <DialogClose size="md" disabled={result.waiting}>Cancel</DialogClose>
-            <Button type="submit" loading={result.waiting} disabled={result.waiting}>Save budget</Button>
+            <DialogClose size="md" disabled={save.pending}>Cancel</DialogClose>
+            <Button type="submit" loading={save.pending} disabled={save.pending}>Save budget</Button>
           </DialogFooter>
         </form>
       </DialogContent>

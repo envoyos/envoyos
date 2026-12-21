@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { providers } from "@envoyos/protocol/ai/Profiles"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 const labels = {
   anthropic: "Anthropic",
@@ -16,6 +16,8 @@ const labels = {
   ollama: "Ollama"
 } satisfies Record<typeof providers.Type, string>
 
+const decodeProvider = Schema.decodeUnknownOption(providers)
+
 /**
  * Keep external account names intact outside the model catalog.
  * @stability unstable
@@ -23,5 +25,5 @@ const labels = {
  * @since 0.0.1
  */
 export function providerName(id: string) {
-  return Schema.is(providers)(id) ? labels[id] : id
+  return Option.match(decodeProvider(id), { onNone: () => id, onSome: (provider) => labels[provider] })
 }

@@ -7,13 +7,27 @@ import { Effect } from "effect"
 
 import { connectionsQueries } from "../features/connections/atoms/pageQueries.ts"
 import { recoveryStatusAtom } from "../features/data/atoms/recovery.ts"
-import { intelligenceQueries } from "../features/intelligence/atoms/intelligence.ts"
+import { costsAtom } from "../features/intelligence/atoms/usage.ts"
 import { telemetryQueries } from "../features/observability/atoms/telemetry.ts"
 import { platformQueries } from "../features/platform/atoms/platform.ts"
 import { infrastructureAtom } from "../features/settings/atoms/services.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 
 import type { Projection } from "./context.ts"
+
+const owned: Projection = () => Effect.succeed([])
+
+// Intelligence routes read their own atoms. The overview's spend reading still reads usage through this table.
+const intelligenceQueries = {
+  "providers": owned,
+  "ai-access": owned,
+  "models": owned,
+  "budgets": owned,
+  "agents": owned,
+  "agent-runs": owned,
+  "mcp": owned,
+  "usage": (_view, get) => get.result(costsAtom(30))
+} satisfies Record<string, Projection>
 
 /**
  * Each domain owns its endpoint projections. A route that owns its reads has none.

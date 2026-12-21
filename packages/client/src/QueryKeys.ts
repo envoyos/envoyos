@@ -51,8 +51,7 @@ const resources = {
   telemetry: resource("telemetry"),
   settings: resource("settings"),
   // Catch-alls for Console features that have not moved to their own resources yet.
-  inventory: resource("inventory"),
-  intelligence: resource("intelligence")
+  inventory: resource("inventory")
 } as const
 
 /**

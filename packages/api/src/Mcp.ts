@@ -21,6 +21,45 @@ const params = { id: Uuid }
 const success = Schema.Struct(params)
 
 /**
+ * A tool, prompt, resource, skill or setup step an app exposes over MCP.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const CatalogueItem = Schema.Struct({
+  app: Schema.String,
+  name: Schema.String,
+  revision: Schema.Int,
+  kind: Schema.Literals(["Tool", "Prompt", "Resource", "Skill", "Setup"]),
+  access: Schema.Literals(["read", "write"]),
+  description: Schema.String
+})
+
+/**
+ * A pending MCP client authorization request, as the consent screen shows it.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ConsentRequest = Schema.Struct({
+  fresh: Schema.Boolean,
+  clientId: Schema.String,
+  name: Schema.String,
+  redirect: Schema.String
+})
+
+/**
+ * An integration operation an MCP client may call on one target.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const McpGrant = Schema.Struct({ ...grant.fields, app: Schema.String, client: Uuid })
+
+/**
  * The browser receives only a validated OAuth return destination.
  *
  * @stability unstable
@@ -30,16 +69,7 @@ const success = Schema.Struct(params)
 export const mcp = HttpApiGroup.make("mcp").add(
   HttpApiEndpoint.get("catalogue", "/system/mcp/catalogue", {
     error,
-    success: Schema.Array(
-      Schema.Struct({
-        app: Schema.String,
-        name: Schema.String,
-        revision: Schema.Int,
-        kind: Schema.Literals(["Tool", "Prompt", "Resource", "Skill", "Setup"]),
-        access: Schema.Literals(["read", "write"]),
-        description: Schema.String
-      })
-    )
+    success: Schema.Array(CatalogueItem)
   }).annotate(OpenApi.Summary, "List the MCP tools, prompts and resources apps expose"),
   HttpApiEndpoint.get("clients", "/system/mcp/clients", { error, success: Schema.Array(client) }).annotate(
     OpenApi.Summary,
@@ -48,12 +78,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
   HttpApiEndpoint.get("request", "/system/mcp/requests/:request", {
     error,
     params: { request: mcpRegistration.fields.request },
-    success: Schema.Struct({
-      fresh: Schema.Boolean,
-      clientId: Schema.String,
-      name: Schema.String,
-      redirect: Schema.String
-    })
+    success: ConsentRequest
   }).annotate(OpenApi.Summary, "Read a pending MCP client authorization request"),
   HttpApiEndpoint.post("approve", "/system/mcp/approve", {
     error,
@@ -71,7 +96,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
   ),
   HttpApiEndpoint.get("grants", "/system/mcp/grants", {
     error,
-    success: Schema.Array(Schema.Struct({ ...grant.fields, app: Schema.String, client: Uuid }))
+    success: Schema.Array(McpGrant)
   }).annotate(OpenApi.Summary, "List MCP grants"),
   HttpApiEndpoint.get("sessions", "/system/mcp/sessions", { error, success: Schema.Array(session) }).annotate(
     OpenApi.Summary,

@@ -5,7 +5,6 @@
  */
 import { notificationsCommands } from "../features/activity/atoms/inboxCommands.ts"
 import { executionCommands } from "../features/execution/atoms/executionActions.ts"
-import { intelligenceCommands } from "../features/intelligence/atoms/intelligenceActions.ts"
 import type { Change } from "../lib/recordActions.ts"
 import type { Operation } from "./operation.ts"
 
@@ -18,6 +17,5 @@ import type { Operation } from "./operation.ts"
  */
 export const commands: Partial<Record<Change["action"], Operation>> = {
   ...executionCommands,
-  ...intelligenceCommands,
   ...notificationsCommands
 }

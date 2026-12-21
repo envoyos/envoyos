@@ -122,9 +122,6 @@ export const receipts: Partial<Record<Change["action"], string>> = {
   disableGuest: "Guest disabled",
   narrow: "Permissions reduced",
   remove: "Invitation revoked",
-  close: "Session closed",
-  revokeClient: "Client revoked",
-  stop: "Cancellation requested"
 }
 
 /**
@@ -134,15 +131,9 @@ export const receipts: Partial<Record<Change["action"], string>> = {
  * @since 0.0.1
  */
 export function actions(page: Page, row: Entry): Array<Change["action"]> {
-  const status = state(row).toLowerCase()
   switch (page) {
     case "machines":
       return row.revoked ? [] : [row.draining ? "enable" : "drain"]
-    case "mcp":
-      if (row.section === "Clients" && !row.revoked) return ["revokeClient"]
-      return row.section === "Sessions" && !row.closed ? ["close"] : []
-    case "agent-runs":
-      return ["running", "waiting", "queued", "waiting_children", "waiting_approval"].includes(status) ? ["stop"] : []
     default:
       return []
   }

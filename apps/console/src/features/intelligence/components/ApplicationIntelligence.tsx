@@ -1,37 +1,43 @@
-import { useQuery } from "@envoyos/react/Requests"
+/**
+ * An application's AI spend and model access, on its application page.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button, buttonVariants } from "@envoyos/ui/button"
 import { ArrowUpRight, ChartLineIcon, SparklesIcon } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Sparkline } from "@envoyos/ui/sparkline"
-import { Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/records.ts"
+import { profilesAtom } from "../atoms/profiles.ts"
+import { costsAtom } from "../atoms/usage.ts"
 import { thirtyDayUsage } from "../model/spend.ts"
 
-const role = Schema.Struct({ app: Schema.String, role: Schema.String })
-
-/** @internal */
+/**
+ * Show the app's last 30 days of AI spend and the models its roles use. Each panel loads and fails on its own.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function ApplicationIntelligence({ app }: { app: string }) {
-  const { operator, view, href } = useScreen()
-  const list = { ...view, id: "", before: "" }
-  const { result: models, refresh: refreshModels } = useQuery(operator.list({ ...list, page: "models" }))
-  const { result: usage, refresh: refreshUsage } = useQuery(operator.list({ ...list, page: "usage" }))
-  const assignments = models._tag === "Success" ?
-    models.value.flatMap((profile) =>
-      Array.isArray(profile.roles)
-        ? profile.roles.filter(Schema.is(role)).filter((item) => item.app === app).map((item) => ({
-          role: item.role,
-          profile
-        }))
-        : []
-    ) :
-    []
+  const { href } = useScreen()
+  const models = useAtomValue(profilesAtom)
+  const refreshModels = useAtomRefresh(profilesAtom)
+  const usage = useAtomValue(costsAtom(30))
+  const refreshUsage = useAtomRefresh(costsAtom(30))
+  const assignments = AsyncResult.isSuccess(models)
+    ? models.value.flatMap((profile) =>
+      (profile.roles ?? []).filter((item) => item.app === app).map((item) => ({ role: item.role, profile }))
+    )
+    : []
   const { spend, requests, daily } = thirtyDayUsage(
-    usage._tag === "Success" ? usage.value.filter((row) => row.app === app) : []
+    AsyncResult.isSuccess(usage) ? usage.value.filter((row) => row.app === app) : []
   )
   const query = "&app=" + encodeURIComponent(app)
   const action = buttonVariants({ variant: "secondary", size: "sm" })
@@ -47,14 +53,14 @@ export function ApplicationIntelligence({ app }: { app: string }) {
         }
       >
         <div className="grid min-h-[122px] content-between gap-3 p-4">
-          {usage._tag === "Failure" ?
+          {AsyncResult.isFailure(usage) ?
             (
               <div role="alert" className="flex items-center justify-between gap-2 text-xs text-fg-muted">
                 Couldn’t load usage.
                 <Button size="sm" variant="secondary" onClick={refreshUsage}>Retry</Button>
               </div>
             ) :
-            usage._tag === "Initial" ?
+            AsyncResult.isInitial(usage) ?
             (
               <div role="status" className="flex h-11 items-center justify-between gap-4">
                 <span className="sr-only">Loading AI spend</span>
@@ -95,14 +101,14 @@ export function ApplicationIntelligence({ app }: { app: string }) {
           </a>
         }
       >
-        {models._tag === "Failure" ?
+        {AsyncResult.isFailure(models) ?
           (
             <div role="alert" className="flex items-center justify-between gap-2 p-4 text-xs text-fg-muted">
               Couldn’t load models.
               <Button size="sm" variant="secondary" onClick={refreshModels}>Retry</Button>
             </div>
           ) :
-          models._tag === "Initial" ?
+          AsyncResult.isInitial(models) ?
           (
             <div role="status" className="divide-y divide-hairline">
               <span className="sr-only">Loading model access</span>
@@ -127,11 +133,11 @@ export function ApplicationIntelligence({ app }: { app: string }) {
             <ul className="divide-y divide-hairline">
               {assignments.map(({ role, profile }) => (
                 <li key={role} className="flex min-h-[61px] items-center gap-3 px-4 py-3">
-                  <ProviderMark provider={String(profile.provider)} />
+                  <ProviderMark provider={profile.provider} />
                   <div className="grid min-w-0 flex-1 gap-0.5">
                     <span className="truncate" title={role}>{humanize(role)}</span>
-                    <span className="truncate text-xs text-fg-muted" title={String(profile.name)}>
-                      {String(profile.model)}
+                    <span className="truncate text-xs text-fg-muted" title={profile.name}>
+                      {profile.model}
                     </span>
                   </div>
                   {!profile.enabled && <StatusValue name="Disabled" />}

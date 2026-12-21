@@ -3,33 +3,37 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { configure, definition } from "@envoyos/protocol/Agents"
-import { useMutation } from "@envoyos/react/Requests"
+import type { AgentSummary } from "@envoyos/api/Agents"
+import type { definition } from "@envoyos/protocol/Agents"
+import type { profile } from "@envoyos/protocol/ai/Profiles"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { DialogBody, DialogClose, DialogFooter } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Textarea } from "@envoyos/ui/textarea"
-import { useForm } from "@tanstack/react-form"
-import { Schema } from "effect"
-import { useEffect, useState } from "react"
+import { useForm, useStore } from "@tanstack/react-form"
+import { Exit, Schema } from "effect"
+import { useEffect, useMemo } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { failureTag } from "../../../lib/failureMessage.ts"
-import { type Entry, humanize } from "../../../lib/records.ts"
-import { type Application, type Grant, modelChoices, sameGrant, toolsFor } from "../model/agentAccess.ts"
-import { microdollars, money } from "../model/spend.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
+import { humanize } from "../../../lib/records.ts"
+import { saveAgent } from "../atoms/agents.ts"
+import { type AgentBinding, type Application, modelChoices, sameGrant, toolsFor } from "../model/agentAccess.ts"
+import { agentForm, type AgentFormValues } from "../model/agentForm.ts"
 
 type Props = {
   app: Application
   initial: typeof definition.Type | undefined
-  current: Entry | undefined
+  current: typeof AgentSummary.Type | undefined
   template: Application["templates"][number] | undefined
-  models: ReadonlyArray<Entry>
-  bindings: ReadonlyArray<Entry>
+  models: ReadonlyArray<typeof profile.Type>
+  bindings: ReadonlyArray<AgentBinding>
   close: () => void
   back: () => void
   saving: (pending: boolean) => void
@@ -37,84 +41,54 @@ type Props = {
 
 /** @internal */
 export function AgentForm({ app, template, current, initial, models, bindings, close, back, saving }: Props) {
-  const { operator, href } = useScreen()
-  const { result, submit } = useMutation(operator.command("saveAgent"))
-  const [started, setStarted] = useState(false)
-  const [error, setError] = useState("")
+  const { href, notify } = useScreen()
+  const save = useWrite(saveAgent(current?.id ?? "new"))
   const options = modelChoices(app, models)
-  const [role, setRole] = useState(initial?.profile ?? "")
-  const selected = options.find((item) => item.id === role)
-  const [privacy, setPrivacy] = useState<string>(initial?.privacy ?? "")
-  const [setup, setSetup] = useState<ReadonlyArray<string>>(initial?.setup ?? [])
-  const [grants, setGrants] = useState<ReadonlyArray<Grant>>(initial?.grants ?? [])
   const tools = toolsFor(app, bindings)
-  const stale = grants.filter((grant) => !tools.some((item) => sameGrant(grant, item.grant)))
   const missing = template?.operations?.filter((name) => !tools.some(({ grant }) => grant.operation === name))
-  const form = useForm({
-    defaultValues: {
-      name: initial?.name ?? template?.name ?? "",
-      instructions: initial?.instructions ?? template?.instructions ?? "",
-      spend: String((initial?.maxCost ?? 50000) / 1000000),
-      turns: String(initial?.maxTurns ?? 5),
-      calls: String(initial?.maxTools || 4),
-      tokens: String(initial?.maxTokens ?? 1024),
-      seconds: String((initial?.timeout ?? 120000) / 1000)
-    },
-    onSubmit({ value }) {
-      if (result.waiting || !selected || stale.length || !selected.privacy.some((level) => level === privacy)) return
-
-      if (!Schema.is(definition.fields.name)(value.name.trim())) {
-        return setError("Use up to 128 letters, numbers, dots, underscores or hyphens. Start with a letter or number.")
-      }
-      if (!value.instructions.trim()) return setError("Enter instructions for the agent.")
-      if (!Schema.is(money)(value.spend) || !Schema.is(definition.fields.maxCost)(microdollars(value.spend))) {
-        return setError("Enter a spend limit up to $1,000 with up to six decimal places.")
-      }
-      if (initial?.memory && privacy !== "private") {
-        return setError("This agent uses memory and requires private input.")
-      }
-
-      const request = {
+  const schema = useMemo(
+    () =>
+      agentForm({
         app: app.id,
-        ...(current && { previous: { id: current.id, revision: current.revision } }),
-        definition: {
-          skills: [],
-          retention: 86400000,
-          ...initial,
-          name: value.name.trim(),
-          instructions: value.instructions,
-          profile: role,
-          privacy,
-          setup,
-          grants,
-          maxCost: microdollars(value.spend),
-          maxTokens: Number(value.tokens),
-          maxTurns: Number(value.turns),
-          maxTools: grants.length || setup.length
-            ? Number(value.calls)
-            : initial && !initial.grants.length
-            ? initial.maxTools
-            : 0,
-          timeout: Math.round(Number(value.seconds) * 1000)
-        }
-      }
-
-      if (!Schema.is(configure)(request)) return setError("Check the run limits and select up to 32 tools.")
-
-      setError("")
-      setStarted(true)
-      submit({ key: crypto.randomUUID(), value: "", row: request })
-    }
-  })
-
-  useSavedChange(
-    started && !result.waiting && result._tag === "Success",
-    current ? "Agent updated" : "Agent created",
-    close
+        previous: current && { id: current.id, revision: current.revision },
+        initial
+      }),
+    [app.id, current, initial]
   )
+  const defaultValues: typeof AgentFormValues.Encoded = {
+    name: initial?.name ?? template?.name ?? "",
+    instructions: initial?.instructions ?? template?.instructions ?? "",
+    profile: initial?.profile ?? "",
+    privacy: initial?.privacy ?? "",
+    setup: initial?.setup ?? [],
+    grants: initial?.grants ?? [],
+    spend: String((initial?.maxCost ?? 50000) / 1000000),
+    turns: String(initial?.maxTurns ?? 5),
+    calls: String(initial?.maxTools || 4),
+    tokens: String(initial?.maxTokens ?? 1024),
+    seconds: String((initial?.timeout ?? 120000) / 1000)
+  }
+  const form = useForm({
+    defaultValues,
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value }) =>
+      save.submit(Schema.decodeSync(schema)(value)).then((exit) => {
+        if (Exit.isFailure(exit)) return
+
+        notify(current ? "Agent updated" : "Agent created")
+        close()
+      })
+  })
+  const role = useStore(form.store, (state) => state.values.profile)
+  const privacy = useStore(form.store, (state) => state.values.privacy)
+  const setup = useStore(form.store, (state) => state.values.setup)
+  const grants = useStore(form.store, (state) => state.values.grants)
+  const selected = options.find((item) => item.id === role)
+  const stale = grants.filter((grant) => !tools.some((item) => sameGrant(grant, item.grant)))
+
   useEffect(() => {
-    saving(result.waiting)
-  }, [saving, result.waiting])
+    saving(save.pending)
+  }, [saving, save.pending])
 
   return (
     <form
@@ -127,65 +101,87 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
       <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
         <form.Field name="name">
           {(field) => (
-            <label className="grid gap-1.5">
-              Agent name<Input
-                required
+            <Field invalid={!!fieldError(field.state.meta)}>
+              <FieldLabel>Agent name</FieldLabel>
+              <Input
                 maxLength={128}
                 placeholder="inbox-digest"
                 value={field.state.value}
+                onBlur={field.handleBlur}
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               />
-            </label>
+              {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+            </Field>
           )}
         </form.Field>
         <form.Field name="instructions">
           {(field) => (
-            <label className="grid gap-1.5">
-              Instructions<Textarea
-                required
+            <Field invalid={!!fieldError(field.state.meta)}>
+              <FieldLabel>Instructions</FieldLabel>
+              <Textarea
                 rows={3}
                 maxLength={32768}
                 placeholder="What should this agent do?"
                 value={field.state.value}
+                onBlur={field.handleBlur}
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               />
-            </label>
+              {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+            </Field>
           )}
         </form.Field>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Choice
-            label="Model role"
-            value={role}
-            options={options.map(({ id, item }) => ({
-              id,
-              name: id === item.name ? item.name : humanize(id) + " / " + item.name,
-              icon: <ProviderMark provider={item.provider} />
-            }))}
-            change={(id) => {
-              const option = options.find((item) => item.id === id)!
-              setRole(id)
-              setPrivacy(
-                option.privacy.find((level) => level === privacy) ??
-                  option.privacy.find((level) => level === "internal") ?? option.privacy[0]!
-              )
-              form.setFieldValue(
-                "tokens",
-                String(Math.min(Number(form.getFieldValue("tokens")) || 1024, option.item.maxTokens))
-              )
-            }}
-          />
-          <Choice
-            label="Input privacy"
-            options={selected?.privacy.map((id) => ({ id, name: humanize(id) })) ?? []}
-            value={privacy}
-            change={setPrivacy}
-          />
+          <form.Field name="profile">
+            {(field) => (
+              <Field invalid={!!fieldError(field.state.meta)}>
+                <Choice
+                  label="Model role"
+                  value={field.state.value}
+                  options={options.map(({ id, item }) => ({
+                    id,
+                    name: id === item.name ? item.name : humanize(id) + " / " + item.name,
+                    icon: <ProviderMark provider={item.provider} />
+                  }))}
+                  change={(id) => {
+                    const option = options.find((item) => item.id === id)
+                    if (!option) return
+
+                    field.handleChange(id)
+                    form.setFieldValue(
+                      "privacy",
+                      option.privacy.find((level) => level === privacy) ??
+                        option.privacy.find((level) => level === "internal") ?? option.privacy[0] ?? ""
+                    )
+                    form.setFieldValue(
+                      "tokens",
+                      String(Math.min(Number(form.getFieldValue("tokens")) || 1024, option.item.maxTokens))
+                    )
+                  }}
+                />
+                {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="privacy">
+            {(field) => (
+              <Field invalid={!!fieldError(field.state.meta)}>
+                <Choice
+                  label="Input privacy"
+                  options={selected?.privacy.map((id) => ({ id, name: humanize(id) })) ?? []}
+                  value={field.state.value}
+                  change={field.handleChange}
+                />
+                {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+              </Field>
+            )}
+          </form.Field>
         </div>
         {app.setup?.map((slot) => (
           <label key={slot} className="flex items-center gap-2">
             <Checkbox
               checked={setup.includes(slot)}
-              onCheckedChange={(on) => setSetup(on ? [...setup, slot] : setup.filter((name) => name !== slot))}
+              onCheckedChange={(on) =>
+                form.setFieldValue("setup", on ? [...setup, slot] : setup.filter((name) => name !== slot))}
             />Request account setup for {slot}
           </label>
         ))}
@@ -207,7 +203,10 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
                 <Checkbox
                   checked={checked}
                   onCheckedChange={(on) =>
-                    setGrants(on ? [...grants, grant] : grants.filter((item) => !sameGrant(item, grant)))}
+                    form.setFieldValue(
+                      "grants",
+                      on ? [...grants, grant] : grants.filter((item) => !sameGrant(item, grant))
+                    )}
                 />
                 <ProviderMark provider={provider} />
                 <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
@@ -226,7 +225,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
               <button
                 type="button"
                 className="underline"
-                onClick={() => setGrants(grants.filter((item) => !stale.includes(item)))}
+                onClick={() => form.setFieldValue("grants", grants.filter((item) => !stale.includes(item)))}
               >
                 Remove outdated grants
               </button>
@@ -246,14 +245,16 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <form.Field name="spend">
               {(field) => (
-                <label className="grid gap-1.5">
-                  Spend (USD)<Input
-                    required
+                <Field invalid={!!fieldError(field.state.meta)}>
+                  <FieldLabel>Spend (USD)</FieldLabel>
+                  <Input
                     inputMode="decimal"
                     value={field.state.value}
+                    onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.currentTarget.value)}
                   />
-                </label>
+                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                </Field>
               )}
             </form.Field>
             {([
@@ -267,18 +268,19 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
                 : (
                   <form.Field key={key} name={key}>
                     {(field) => (
-                      <label className="grid gap-1.5">
-                        {label}
+                      <Field invalid={!!fieldError(field.state.meta)}>
+                        <FieldLabel>{label}</FieldLabel>
                         <Input
-                          required
                           type="number"
                           min={1}
                           max={max}
                           step={key === "seconds" ? 0.001 : 1}
                           value={field.state.value}
+                          onBlur={field.handleBlur}
                           onChange={(event) => field.handleChange(event.currentTarget.value)}
                         />
-                      </label>
+                        {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      </Field>
                     )}
                   </form.Field>
                 )
@@ -288,23 +290,22 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
         {initial?.automaticTask && (
           <p className="wrap-anywhere text-xs text-warning-fg">Automatic task: {initial.automaticTask}</p>
         )}
-        {(error || (started && result._tag === "Failure")) && (
+        {save.failure && (
           <p role="alert" className="text-xs text-danger">
-            {error || (failureTag(result) === "Conflict"
+            {failureTag(save.result) === "Conflict"
               ? "The policy changed. Reopen it to review the latest revision."
-              : "Couldn’t save. Check your sign-in and app permissions.")}
+              : failureMessage(save.result) ?? "Couldn’t save. Check your sign-in and app permissions."}
           </p>
         )}
       </DialogBody>
       <DialogFooter>
         {current
-          ? <DialogClose disabled={result.waiting}>Cancel</DialogClose>
-          : <Button type="button" variant="secondary" disabled={result.waiting} onClick={back}>Back</Button>}
+          ? <DialogClose disabled={save.pending}>Cancel</DialogClose>
+          : <Button type="button" variant="secondary" disabled={save.pending} onClick={back}>Back</Button>}
         <Button
           type="submit"
-          loading={result.waiting}
-          disabled={!selected || !!stale.length || result.waiting ||
-            !selected.privacy.some((level) => level === privacy)}
+          loading={save.pending}
+          disabled={!!stale.length || save.pending}
         >
           {current ? "Save changes" : "Create agent"}
         </Button>

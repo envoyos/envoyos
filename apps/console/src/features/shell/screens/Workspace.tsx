@@ -8,7 +8,7 @@ import { Launcher, type LauncherHandle } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useQuery } from "@envoyos/react/Requests"
-import { launchMark, useAtomValue } from "@envoyos/react/Runtime"
+import { launchMark, useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { MenuIcon, PanelLeftIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
@@ -18,6 +18,7 @@ import { Option, Predicate } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { unreadAtom } from "../../activity/atoms/inbox.ts"
+import { providersAtom } from "../../intelligence/atoms/providers.ts"
 
 import { LoadFailure } from "../../../components/LoadFailure.tsx"
 import { RefreshFailed } from "../../../components/RefreshFailed.tsx"
@@ -91,8 +92,8 @@ export function Workspace(
     if (result._tag === "Success") launchMark("useful")
   }, [result])
 
-  const initial = { id: "", before: "", mode: "all", since: "1h" } as const
-  const providers = useQuery(operator.list({ ...initial, page: "providers" })).result
+  const providers = useAtomValue(providersAtom)
+  const refreshProviders = useAtomRefresh(providersAtom)
   const unread = AsyncResult.getOrElse(useAtomValue(unreadAtom), () => 0)
   const intelligence = providers._tag === "Success" && !providers.value.length ? "providers" : "usage"
   const { available, identities } = useInstalledApps()
@@ -425,7 +426,7 @@ export function Workspace(
                   }
 
                   if (scenario) {
-                    if (page === "providers") operator.list({ ...initial, page: "providers" }).invalidate()
+                    if (page === "providers") refreshProviders()
                     refresh()
                     if (selected) operator.detail(view).invalidate()
                   }

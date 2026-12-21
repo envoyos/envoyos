@@ -1,7 +1,11 @@
-import { catalogModel } from "@envoyos/protocol/ai/Catalog"
-import { connection } from "@envoyos/protocol/ai/Connections"
-import { embeddingDimension, mode, privacy, profile, supports } from "@envoyos/protocol/ai/Profiles"
-import { useMutation, useQuery } from "@envoyos/react/Requests"
+/**
+ * Add and edit model profiles.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { type catalogEntry, catalogModel } from "@envoyos/protocol/ai/Catalog"
+import { embeddingDimension, mode, privacy, type profile, type providers } from "@envoyos/protocol/ai/Profiles"
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import {
@@ -15,116 +19,191 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Boxes, PlusIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { Switch } from "@envoyos/ui/switch"
-import { Schema } from "effect"
-import { Atom } from "effect/reactivity"
-import { useState } from "react"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
-import { useScreen } from "../../../hooks/useScreen.ts"
-import type { Entry } from "../../../lib/records.ts"
-import { catalogAtom, localModelsAtom } from "../atoms/catalog.ts"
-import { ModelPicker, ProviderPicker } from "./ModelPicker.tsx"
-import { SetupMenu } from "./ProviderSetup.tsx"
+import { useForm, useStore } from "@tanstack/react-form"
+import { Exit, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
+import { useEffect, useMemo, useState } from "react"
 
-/** @stability unstable */
-export function ModelSetup({ row }: { row?: Entry }) {
+import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
+import { catalogAtom, localModelsAtom } from "../atoms/catalog.ts"
+import { saveProfile } from "../atoms/profiles.ts"
+import { providersAtom } from "../atoms/providers.ts"
+import { modelProfileForm, type ModelProfileValues } from "../model/modelProfileForm.ts"
+import { ModelPicker, ProviderPicker } from "./ModelPicker.tsx"
+import { RowMenu } from "./RowActions.tsx"
+
+type Profile = typeof profile.Type
+
+type Values = typeof ModelProfileValues.Encoded
+
+const choiceClass =
+  "flex cursor-pointer items-center gap-2 rounded-md border border-hairline px-2 py-2 text-xs capitalize hover:bg-hover has-[[data-checked]]:border-accent-solid/35 has-[[data-checked]]:bg-accent-solid/10"
+
+/**
+ * The "Add profile" button, or the row menu that edits `profile`.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ModelSetup({ profile }: { profile?: Profile | undefined }) {
   const [open, setOpen] = useState(false)
-  const current = row && Schema.is(profile)(row) ? row : undefined
+
   return (
     <>
-      {row
+      {profile
         ? (
-          <SetupMenu row={row}>
-            <DropdownMenuItem disabled={!current} onSelect={() => setOpen(true)}>Edit profile</DropdownMenuItem>
-          </SetupMenu>
+          <RowMenu label={profile.name}>
+            <DropdownMenuItem onSelect={() => setOpen(true)}>Edit profile</DropdownMenuItem>
+          </RowMenu>
         )
         : (
           <Button size="sm" onClick={() => setOpen(true)}>
             <PlusIcon size={14} />Add profile
           </Button>
         )}
-      {open && <ModelDialog current={current} close={() => setOpen(false)} />}
+      {open && <ModelDialog current={profile} close={() => setOpen(false)} />}
     </>
   )
 }
 
-function ModelDialog({ current, close }: { current: typeof profile.Type | undefined; close: () => void }) {
-  const { operator, view } = useScreen()
-  const command = operator.command("saveProfile")
-  const { result, submit } = useMutation(command)
-  const { result: connections } = useQuery(operator.list({ ...view, page: "providers", id: "", before: "" }))
-  const choices = connections._tag === "Success" ? connections.value.filter(Schema.is(connection)) : []
+// Capability defaults follow the chosen model: its catalog entry, or the saved profile when the model is unchanged.
+function capabilities(
+  current: Profile | undefined,
+  same: boolean,
+  entry: typeof catalogEntry.Type | undefined
+): Pick<Values, "context" | "maxTokens" | "modes" | "streaming" | "tools"> {
+  if (same && current) {
+    return {
+      context: String(current.context),
+      maxTokens: String(current.maxTokens),
+      modes: current.modes,
+      streaming: current.streaming,
+      tools: current.tools ?? false
+    }
+  }
+
+  const context = Math.min(entry?.context ?? 96000, 96000)
+
+  return {
+    context: String(context),
+    maxTokens: String(Math.min(entry?.maxTokens ?? 8000, 8000, context)),
+    modes: mode.literals.filter((item) =>
+      item === "text" || item === "structured" && !!entry?.structured || item === "vision" && !!entry?.vision
+    ),
+    streaming: true,
+    tools: !!entry?.tools
+  }
+}
+
+function ModelDialog({ current, close }: { current: Profile | undefined; close: () => void }) {
+  const { notify } = useScreen()
+  const save = useWrite(saveProfile(current?.name ?? ""))
+  const connections = useAtomValue(providersAtom)
+  const catalog = useAtomValue(catalogAtom)
+  const choices = AsyncResult.isSuccess(connections) ? connections.value : []
   const [selected, select] = useState(
     current?.connection ?? current?.integration ?? (current?.provider === "ollama" ? "ollama" : "")
   )
-  const [chosen, setModel] = useState(current?.model ?? "")
-  const [error, setError] = useState("")
-  const atom = catalogAtom(operator.preview)
-  const { result: catalog } = useQuery({
-    atom,
-    registry: command.registry,
-    app: "system",
-    resource: "catalog",
-    invalidate: () => command.registry.refresh(atom)
-  })
-  const provider = selected === "ollama"
+  const provider: typeof providers.Type | undefined = selected === "ollama"
     ? "ollama"
     : selected === current?.integration
     ? "anthropic"
-    : connections._tag === "Initial" && current?.connection === selected
+    : AsyncResult.isInitial(connections) && current?.connection === selected
     ? current.provider
     : choices.find((item) => item.id === selected)?.provider
   const local = provider === "ollama"
   const custom = provider === "compatible"
-  const inventory = localModelsAtom(local ? (operator.preview ? "preview" : "live") : "idle")
-  const { result: installed } = useQuery({
-    atom: inventory,
-    registry: command.registry,
-    app: "system",
-    resource: "localModels",
-    invalidate: () => command.registry.refresh(inventory)
-  })
-  const entries = catalog._tag === "Success" ? catalog.value : []
+  const installed = useAtomValue(localModelsAtom(local))
+  const entries = AsyncResult.isSuccess(catalog) ? catalog.value : []
   const options = local
-    ? (installed._tag === "Success" ? installed.value : [])
+    ? (AsyncResult.isSuccess(installed) ? installed.value : [])
     : entries.filter((item) => item.provider === provider).map((item) => item.model)
-  const model = chosen || (custom ? "" : options[0] ?? "")
-  const same = current?.provider === provider && current?.model === model
-  const entry = provider ? catalogModel(entries, provider, model.trim()) : undefined
-  const available = local || !!entry || !!(same && current?.pricing)
-  const source = local ? installed : catalog
-  const loadingProvider = connections._tag === "Initial"
-  const loadingModel = loadingProvider || !!provider && !custom && source._tag === "Initial"
+  const sourceFailed = local ? AsyncResult.isFailure(installed) : AsyncResult.isFailure(catalog)
+  const loadingProvider = AsyncResult.isInitial(connections)
+  const loadingModel = loadingProvider ||
+    !!provider && !custom && (local ? AsyncResult.isInitial(installed) : AsyncResult.isInitial(catalog))
   const placeholder = !provider
     ? "Choose a connection first"
-    : source._tag === "Failure"
+    : sourceFailed
     ? "Models unavailable"
     : "No models found"
-  const context = same ? current.context : Math.min(entry?.context ?? 96000, 96000)
-  const output = same ? current.maxTokens : Math.min(entry?.maxTokens ?? 8000, 8000, context)
-  // The capability boxes reset when the model changes, so the vector size follows the box for the current model.
-  const modesKey = "modes:" + (custom ? selected : selected + model)
-  const [embedding, setEmbedding] = useState({ key: modesKey, checked: !!same && current.modes.includes("embedding") })
-  const embeddingChecked = embedding.key === modesKey
-    ? embedding.checked
-    : !!same && current.modes.includes("embedding")
+  const entryFor = (model: string) => provider ? catalogModel(entries, provider, model.trim()) : undefined
+  const sameAs = (model: string) => current?.provider === provider && current?.model === model
 
-  function dismiss() {
-    command.registry.set(command.atom, Atom.Reset)
-    close()
+  const [model, setModel] = useState(current?.model ?? "")
+  const chosen = model || (custom ? "" : options[0] ?? "")
+  const entry = entryFor(chosen)
+  const same = sameAs(chosen)
+  const rated = local || !!entry || !!(same && current?.pricing)
+  const schema = useMemo(
+    () =>
+      modelProfileForm({
+        current,
+        provider: provider ?? "ollama",
+        connection: !local && selected !== current?.integration ? selected : undefined,
+        integration: selected === current?.integration ? selected : undefined,
+        pricing: same && !entry ? current?.pricing : undefined,
+        rated
+      }),
+    [current, provider, local, selected, same, entry, rated]
+  )
+
+  const defaultValues: Values = {
+    name: current?.name ?? "",
+    model: chosen,
+    concurrency: String(current?.concurrency ?? 2),
+    privacy: current ? current.privacy : ["internal"],
+    enabled: current?.enabled ?? true,
+    dimension: current?.dimension === undefined ? "" : String(current.dimension),
+    ...capabilities(current, same, entry)
   }
-  useSavedChange(result._tag === "Success" && !result.waiting, "Profile saved", dismiss)
+  const form = useForm({
+    defaultValues,
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value }) =>
+      save.submit(Schema.decodeSync(schema)(value)).then((exit) => {
+        if (Exit.isFailure(exit)) return
+
+        notify("Profile saved")
+        close()
+      })
+  })
+
+  function choose(next: string) {
+    setModel(next)
+    form.setFieldValue("model", next)
+
+    const defaults = capabilities(current, sameAs(next), entryFor(next))
+    form.setFieldValue("context", defaults.context)
+    form.setFieldValue("maxTokens", defaults.maxTokens)
+    form.setFieldValue("modes", defaults.modes)
+    form.setFieldValue("streaming", defaults.streaming)
+    form.setFieldValue("tools", defaults.tools)
+  }
+
+  // Until the owner picks one, the first model of the connection stands selected, so the form holds it too.
+  useEffect(() => {
+    if (!model && chosen) choose(chosen)
+  }, [model, chosen])
+
+  const modes = useStore(form.store, (state) => state.values.modes)
+
   return (
     <Dialog
       open
       onOpenChange={(next) => {
-        if (!next && !result.waiting) dismiss()
+        if (!next && !save.pending) close()
       }}
     >
-      <DialogContent showClose={!result.waiting} className="sm:w-[560px]">
+      <DialogContent showClose={!save.pending} className="sm:w-[560px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Boxes size={16} className="text-icon" />
@@ -140,230 +219,217 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            if (loadingModel) return
-            const form = new FormData(event.currentTarget)
-            if (!available && form.has("enabled")) {
-              return setError("This model has no verified rate. Save it disabled or choose a catalog model.")
-            }
-            const config = {
-              ...current,
-              name: String(form.get("name")).trim(),
-              provider,
-              model: model.trim(),
-              connection: !local && selected !== current?.integration ? selected : undefined,
-              integration: selected === current?.integration ? selected : undefined,
-              apps: current?.apps ?? [],
-              aliases: current?.aliases ?? [],
-              privacy: form.getAll("privacy"),
-              enabled: form.has("enabled"),
-              streaming: form.has("streaming"),
-              tools: form.has("tools"),
-              modes: form.getAll("modes"),
-              context: Number(form.get("context")),
-              maxTokens: Number(form.get("maxTokens")),
-              timeoutMs: current?.timeoutMs ?? 120000,
-              concurrency: Number(form.get("concurrency")),
-              pricing: same && !entry ? current.pricing : undefined,
-              dimension: form.getAll("modes").includes("embedding") && form.get("dimension")
-                ? Number(form.get("dimension"))
-                : undefined
-            }
-            if (config.modes.includes("embedding") && config.dimension === undefined) {
-              return setError("Choose the vector size the model returns.")
-            }
-            const payload = Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined))
-            if (
-              !Schema.is(profile)(payload) || !payload.privacy.length || !payload.modes.length ||
-              payload.maxTokens > payload.context
-            ) {
-              return setError("Check the profile name, model ID, capabilities, input classes and token limits.")
-            }
-            if (payload.roles?.some((item) => !supports(payload, item.app, item.role))) {
-              return setError(
-                "This configuration doesn’t support all assigned roles. Reassign them before changing capabilities."
-              )
-            }
-            setError("")
-            submit({ key: crypto.randomUUID(), value: "", row: payload })
+            if (!loadingModel) void form.handleSubmit()
           }}
         >
           <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
             <div className="grid gap-3 sm:grid-cols-[2fr_3fr]">
-              <label className="grid min-w-0 gap-1.5">
-                Profile name<Input
-                  name="name"
-                  required
-                  readOnly={!!current}
-                  tabIndex={current ? -1 : 0}
-                  className="read-only:text-fg-muted"
-                  defaultValue={current?.name ?? ""}
-                  placeholder="quick-replies"
-                  maxLength={128}
-                />
-              </label>
+              <form.Field name="name">
+                {(field) => (
+                  <Field className="min-w-0" invalid={!!fieldError(field.state.meta)}>
+                    <FieldLabel>Profile name</FieldLabel>
+                    <Input
+                      readOnly={!!current}
+                      tabIndex={current ? -1 : 0}
+                      className="read-only:text-fg-muted"
+                      placeholder="quick-replies"
+                      maxLength={128}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.currentTarget.value)}
+                    />
+                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  </Field>
+                )}
+              </form.Field>
               <ProviderPicker
                 label="Provider connection"
                 loading={loadingProvider}
                 value={selected}
                 change={(id) => {
-                  if (id !== selected) {
-                    select(id)
-                    setModel("")
-                  }
+                  if (id === selected) return
+
+                  select(id)
+                  choose("")
                 }}
                 options={[
                   ...choices,
                   ...(current?.integration
-                    ? [{
-                      id: current.integration,
-                      name: "Anthropic integration",
-                      provider: "anthropic",
-                      enabled: true
-                    }]
+                    ? [{ id: current.integration, name: "Anthropic integration", provider: "anthropic", enabled: true }]
                     : []),
                   { id: "ollama", provider: "ollama", name: "Ollama (local)", enabled: true }
                 ]}
               />
             </div>
-            {connections._tag === "Failure" && <p role="alert">Couldn’t load connections.</p>}
-            {connections._tag === "Success" && !choices.length && (
+            {AsyncResult.isFailure(connections) && <p role="alert">Couldn’t load connections.</p>}
+            {AsyncResult.isSuccess(connections) && !choices.length && (
               <p className="text-xs text-fg-muted">Add a key in Providers to use a hosted model.</p>
             )}
-            {custom
-              ? (
-                <label className="grid gap-1.5">
-                  Model ID<Input
-                    required
-                    value={chosen}
-                    onChange={(event) => setModel(event.currentTarget.value)}
-                    placeholder="Enter your endpoint’s model ID"
-                  />
-                </label>
-              )
-              : (
-                <ModelPicker
-                  loading={loadingModel}
-                  value={model}
-                  options={options}
-                  change={setModel}
-                  placeholder={placeholder}
-                />
+            <form.Field name="model">
+              {(field) => (
+                <Field invalid={!!fieldError(field.state.meta)}>
+                  {custom
+                    ? (
+                      <>
+                        <FieldLabel>Model ID</FieldLabel>
+                        <Input
+                          value={model}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => choose(event.currentTarget.value)}
+                          placeholder="Enter your endpoint’s model ID"
+                        />
+                      </>
+                    )
+                    : (
+                      <ModelPicker
+                        loading={loadingModel}
+                        value={chosen}
+                        options={options}
+                        change={choose}
+                        placeholder={placeholder}
+                      />
+                    )}
+                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                </Field>
               )}
-            {provider && !custom && source._tag === "Failure" && (
+            </form.Field>
+            {provider && !custom && sourceFailed && (
               <p role="alert" className="text-xs text-danger">
                 Couldn’t load models. Check the connection and try again.
               </p>
             )}
-            {custom && chosen && !available && !source.waiting && (
+            {custom && model && !rated && (
               <p className="text-xs text-fg-muted">Save this model as disabled until the provider recognizes it.</p>
             )}
-            <div key={custom ? selected : selected + model} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
-                Context<Input
-                  type="number"
-                  name="context"
-                  min={1}
-                  required
-                  defaultValue={String(context)}
-                />
-              </label>
-              <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
-                Max output<Input
-                  type="number"
-                  name="maxTokens"
-                  min={1}
-                  required
-                  defaultValue={String(output)}
-                />
-              </label>
-              <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
-                Concurrency<Input
-                  type="number"
-                  name="concurrency"
-                  min={1}
-                  required
-                  defaultValue={String(current?.concurrency ?? 2)}
-                />
-              </label>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {([["context", "Context"], ["maxTokens", "Max output"], ["concurrency", "Concurrency"]] as const).map((
+                [name, label]
+              ) => (
+                <form.Field key={name} name={name}>
+                  {(field) => (
+                    <Field className="min-w-0" invalid={!!fieldError(field.state.meta)}>
+                      <FieldLabel className="text-xs text-fg-muted">{label}</FieldLabel>
+                      <Input
+                        inputMode="numeric"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(event) => field.handleChange(event.currentTarget.value)}
+                      />
+                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    </Field>
+                  )}
+                </form.Field>
+              ))}
             </div>
-            <fieldset
-              key={modesKey}
-              className="flex min-w-0 flex-wrap gap-1.5 [&>label]:grow [&>label]:basis-[45%] sm:[&>label]:basis-[30%]"
-            >
-              <legend className="mb-2">Capabilities</legend>
-              {mode.literals.filter((item) =>
-                provider === "openai" ||
-                (!(item === "image" || item === "transcription") &&
-                  !(provider === "anthropic" && item === "embedding"))
-              ).map((item) => (
-                <label
-                  key={item}
-                  className="flex cursor-pointer items-center gap-2 rounded-md border border-hairline px-2 py-2 text-xs capitalize hover:bg-hover has-[[data-checked]]:border-accent-solid/35 has-[[data-checked]]:bg-accent-solid/10"
-                >
-                  <Checkbox
-                    name="modes"
-                    value={item}
-                    onCheckedChange={(checked) => {
-                      if (item === "embedding") setEmbedding({ key: modesKey, checked: checked === true })
-                    }}
-                    defaultChecked={same
-                      ? current.modes.includes(item)
-                      : item === "text" || item === "structured" && !!entry?.structured ||
-                        item === "vision" && !!entry?.vision}
-                  />
-                  {item}
-                </label>
-              ))}
-              {(["streaming", "tools"] as const).map((field) => (
-                <label
-                  key={field}
-                  className="flex cursor-pointer items-center gap-2 rounded-md border border-hairline px-2 py-2 text-xs capitalize hover:bg-hover has-[[data-checked]]:border-accent-solid/35 has-[[data-checked]]:bg-accent-solid/10"
-                >
-                  <Checkbox
-                    name={field}
-                    defaultChecked={same ? current[field] ?? false : field === "streaming" || !!entry?.tools}
-                  />
-                  {field}
-                </label>
-              ))}
-            </fieldset>
-            {embeddingChecked && (
-              <label className="grid gap-1.5">
-                Vector size<NativeSelect name="dimension" required defaultValue={String(current?.dimension ?? "")}>
-                  <option value="" disabled>Choose a size</option>
-                  {embeddingDimension.literals.map((size) => (
-                    <option key={size} value={size}>{size.toLocaleString()} dimensions</option>
-                  ))}
-                </NativeSelect>
-                <span className="text-xs text-fg-muted">
-                  Use the size the model returns. Search accepts 384, 768, 1,024 or 1,536.
-                </span>
-              </label>
+            <form.Field name="modes">
+              {(field) => (
+                <Field invalid={!!fieldError(field.state.meta)}>
+                  <fieldset className="flex min-w-0 flex-wrap gap-1.5 [&>label]:grow [&>label]:basis-[45%] sm:[&>label]:basis-[30%]">
+                    <legend className="mb-2">Capabilities</legend>
+                    {mode.literals.filter((item) =>
+                      provider === "openai" ||
+                      (!(item === "image" || item === "transcription") &&
+                        !(provider === "anthropic" && item === "embedding"))
+                    ).map((item) => (
+                      <label key={item} className={choiceClass}>
+                        <Checkbox
+                          checked={field.state.value.includes(item)}
+                          onCheckedChange={(checked) =>
+                            field.handleChange(
+                              checked === true
+                                ? [...field.state.value, item]
+                                : field.state.value.filter((value) => value !== item)
+                            )}
+                        />
+                        {item}
+                      </label>
+                    ))}
+                    {(["streaming", "tools"] as const).map((name) => (
+                      <form.Field key={name} name={name}>
+                        {(toggle) => (
+                          <label className={choiceClass}>
+                            <Checkbox
+                              checked={toggle.state.value}
+                              onCheckedChange={(checked) => toggle.handleChange(checked === true)}
+                            />
+                            {name}
+                          </label>
+                        )}
+                      </form.Field>
+                    ))}
+                  </fieldset>
+                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                </Field>
+              )}
+            </form.Field>
+            {modes.includes("embedding") && (
+              <form.Field name="dimension">
+                {(field) => (
+                  <Field invalid={!!fieldError(field.state.meta)}>
+                    <FieldLabel>Vector size</FieldLabel>
+                    <NativeSelect
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.currentTarget.value)}
+                    >
+                      <option value="" disabled>Choose a size</option>
+                      {embeddingDimension.literals.map((size) => (
+                        <option key={size} value={size}>{size.toLocaleString()} dimensions</option>
+                      ))}
+                    </NativeSelect>
+                    <span className="text-xs text-fg-muted">
+                      Use the size the model returns. Search accepts 384, 768, 1,024 or 1,536.
+                    </span>
+                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  </Field>
+                )}
+              </form.Field>
             )}
-            <fieldset className="flex flex-wrap gap-1.5">
-              <legend className="mb-2">Allowed input classes</legend>
-              {privacy.literals.map((item) => (
-                <label
-                  key={item}
-                  className="flex cursor-pointer items-center gap-2 rounded-md border border-hairline px-2 py-2 text-xs capitalize hover:bg-hover has-[[data-checked]]:border-accent-solid/35 has-[[data-checked]]:bg-accent-solid/10"
-                >
-                  <Checkbox
-                    name="privacy"
-                    value={item}
-                    defaultChecked={current ? current.privacy.includes(item) : item === "internal"}
-                  />
-                  {item}
-                </label>
-              ))}
-            </fieldset>
-            <label className="flex items-center justify-between gap-3 border-t border-hairline pt-3">
-              <span>Enable profile</span>
-              <Switch name="enabled" defaultChecked={current?.enabled ?? true} />
-            </label>
-            {error && <p role="alert">{error}</p>}
-            {result._tag === "Failure" && (
+            <form.Field name="privacy">
+              {(field) => (
+                <Field invalid={!!fieldError(field.state.meta)}>
+                  <fieldset className="flex flex-wrap gap-1.5">
+                    <legend className="mb-2">Allowed input classes</legend>
+                    {privacy.literals.map((item) => (
+                      <label key={item} className={choiceClass}>
+                        <Checkbox
+                          checked={field.state.value.includes(item)}
+                          onCheckedChange={(checked) =>
+                            field.handleChange(
+                              checked === true
+                                ? [...field.state.value, item]
+                                : field.state.value.filter((value) => value !== item)
+                            )}
+                        />
+                        {item}
+                      </label>
+                    ))}
+                  </fieldset>
+                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                </Field>
+              )}
+            </form.Field>
+            <form.Field name="enabled">
+              {(field) => (
+                <Field invalid={!!fieldError(field.state.meta)}>
+                  <label className="flex items-center justify-between gap-3 border-t border-hairline pt-3">
+                    <span>Enable profile</span>
+                    <Switch
+                      checked={field.state.value}
+                      onCheckedChange={(checked) => {
+                        field.handleChange(checked === true)
+                        field.handleBlur()
+                      }}
+                    />
+                  </label>
+                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                </Field>
+              )}
+            </form.Field>
+            {save.failure && (
               <p role="alert">
-                Couldn’t save. Check for conflicting profile names, revisions or an expired owner session.
+                {failureMessage(save.result) ??
+                  "Couldn’t save. Check for conflicting profile names, revisions or an expired owner session."}
               </p>
             )}
           </DialogBody>
@@ -371,8 +437,8 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
             <DialogClose size="md">Cancel</DialogClose>
             <Button
               type="submit"
-              loading={result.waiting}
-              disabled={result.waiting || loadingModel || !provider || !model.trim()}
+              loading={save.pending}
+              disabled={save.pending || loadingModel || !provider || !chosen.trim()}
             >
               Save profile
             </Button>

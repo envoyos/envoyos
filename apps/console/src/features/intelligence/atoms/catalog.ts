@@ -1,9 +1,15 @@
+/**
+ * The model catalog with prices, and the models a local Ollama server offers.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import type { catalogEntry } from "@envoyos/protocol/ai/Catalog"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
-const live = EnvoyosApiClient.query("intelligence", "catalog", {})
+import { previewQuery } from "../../../atoms/preview.ts"
+
 const capabilities = { tools: true, structured: true, vision: true }
 const examples: ReadonlyArray<typeof catalogEntry.Type> = [
   {
@@ -24,25 +30,28 @@ const examples: ReadonlyArray<typeof catalogEntry.Type> = [
 ]
 
 /**
- * Preview never requests a live owner session.
+ * The model catalog with prices. Preview shows a fixed sample.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const catalogAtom = Atom.family((preview: boolean) =>
-  Atom.make((get) => preview ? Effect.succeed(examples) : get.result(live))
+export const catalogAtom = previewQuery(
+  EnvoyosApiClient.query("intelligence", "catalog", { timeToLive: "5 minutes" }),
+  () => Effect.succeed(examples)
 )
 
-const local = EnvoyosApiClient.query("intelligence", "localModels", {})
+const idle = Atom.make(Effect.succeed<ReadonlyArray<string>>([]))
 
 /**
- * Contact the local server only when an owner selects Ollama.
+ * The models on the local Ollama server. The server is contacted only once `enabled` is set, when the owner selects
+ * Ollama.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const localModelsAtom = Atom.family((mode: "idle" | "preview" | "live") =>
-  Atom.make((get) =>
-    mode === "live" ? get.result(local) : Effect.succeed(mode === "preview" ? ["llama3.2", "qwen3:8b"] : [])
+export const localModelsAtom = Atom.family((enabled: boolean) =>
+  previewQuery(
+    enabled ? EnvoyosApiClient.query("intelligence", "localModels", {}) : idle,
+    () => Effect.succeed(enabled ? ["llama3.2", "qwen3:8b"] : [])
   )
 )

@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
+
+import { RouteFailure } from "../../components/RouteFailure.tsx"
+import { profilesAtom } from "../../features/intelligence/atoms/profiles.ts"
+import { IntelligenceSkeleton } from "../../features/intelligence/components/IntelligenceSkeleton.tsx"
 import { ModelsScreen } from "../../features/intelligence/screens/ModelsScreen.tsx"
-import { preloadView } from "../../lib/routeView.ts"
+import { preload } from "../../lib/preload.ts"
 
 /**
  * @stability unstable
@@ -8,7 +12,9 @@ import { preloadView } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/models")({
-  staticData: { page: "models" },
-  loader: preloadView("models"),
+  staticData: { page: "models", ownsData: true },
+  loader: ({ context }) => preload(context.registry, profilesAtom),
+  pendingComponent: IntelligenceSkeleton,
+  errorComponent: RouteFailure,
   component: ModelsScreen
 })

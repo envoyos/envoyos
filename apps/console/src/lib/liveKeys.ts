@@ -11,7 +11,7 @@ import { Schema } from "effect"
  * The reactivity keys a hint for one record invalidates. The record is exhaustive over `LiveResource`, so a new
  * resource kind fails the type check until it is mapped here. Kinds no Console screen shows map to no keys.
  *
- * Features that still read the legacy catch-all keys (`inventory`, `intelligence`, `connections`) keep them here
+ * Features that still read the legacy catch-all keys (`inventory`, `connections`) keep them here
  * until their own migration item moves them to their resource.
  *
  * ```ts
@@ -42,7 +42,7 @@ export const liveKeys = {
   file: (id) => queryKeys.storage.changed(id),
   // A finished upload moves its bytes from reserved to used.
   upload: (id) => [...queryKeys.uploads.changed(id), ...queryKeys.storage.invalidate],
-  agent: (id) => [...queryKeys.agents.changed(id), ...queryKeys.intelligence.invalidate],
+  agent: (id) => queryKeys.agents.changed(id),
   settings: () => queryKeys.settings.invalidate,
   report: () => [],
   sync: () => [],

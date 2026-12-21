@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { budget } from "@envoyos/protocol/ai/Budgets"
-import { Schema } from "effect"
+import type { budget } from "@envoyos/protocol/ai/Budgets"
+import type { BudgetUsage } from "@envoyos/protocol/AIBudgets"
 
-import { type Entry, humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/records.ts"
 import { providerName } from "./providerName.ts"
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 })
@@ -18,8 +18,13 @@ export function spendSummary(amount: number) {
   return amount > 0 && amount < 10000 ? "Under $0.01" : currency.format(amount / 1_000_000)
 }
 
-/** Summarize the last 30 UTC days without double counting individual requests. @internal */
-export function thirtyDayUsage(rows: ReadonlyArray<Entry>) {
+/**
+ * Summarize the last 30 UTC days of daily totals without double counting individual requests.
+ * @internal
+ */
+export function thirtyDayUsage(
+  rows: ReadonlyArray<{ readonly day?: unknown; readonly cost?: unknown; readonly requests?: unknown }>
+) {
   const day = 86400000
   const start = Math.floor(Date.now() / day) - 29
   const daily = Array.from({ length: 30 }, () => 0)
@@ -58,17 +63,14 @@ export function microdollars(amount: string) {
 }
 
 /**
- * Accept decimal dollars up to the protocol limit.
+ * Whether `text` is decimal dollars, with up to six decimals, within the protocol's limit.
  * @stability unstable
- * @category schemas
+ * @category predicates
  * @since 0.0.1
  */
-export const money = Schema.String.check(
-  Schema.makeFilter((value) =>
-    /^(?:[0-9]+(?:\.[0-9]{1,6})?|\.[0-9]{1,6})$/.test(value.trim()) &&
-    Schema.is(budget.fields.limit)(microdollars(value))
-  )
-)
+export function isMoney(text: string) {
+  return /^(?:[0-9]+(?:\.[0-9]{1,6})?|\.[0-9]{1,6})$/.test(text.trim()) && microdollars(text) <= 1_000_000_000_000
+}
 
 /**
  * The scope and UTC period together identify one budget.
@@ -78,42 +80,30 @@ export const money = Schema.String.check(
  */
 export const dimensions = ["app", "role", "provider", "model", "agent"] as const
 
+type Scope = { readonly [Key in typeof dimensions[number] | "period"]?: unknown }
+
 /**
  * The server checks every matching limit independently.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export function samePolicy(a: Entry, b: Entry) {
+export function samePolicy(a: Scope, b: Scope) {
   return a.period === b.period && dimensions.every((key) => a[key] === b[key])
 }
 
-const currentUsage = Schema.Struct({
-  settled: Schema.Number,
-  held: Schema.Number,
-  unresolved: Schema.Number,
-  requests: Schema.Number,
-  tokens: Schema.Number,
-  remaining: Schema.Number,
-  resetsAt: Schema.Number,
-  warning: Schema.Boolean
-})
-
 /**
- * Include unsettled reservations in available funds.
+ * Estimate a budget's balance from preview usage fixtures: daily totals and recent requests. Preview budgets change
+ * in memory and have no ledger, so this stands in for the server's balance there and nowhere else.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export function budgetUsage(policy: Entry, rows: ReadonlyArray<Entry>, now: Date) {
-  if (Schema.is(currentUsage)(policy.usage)) {
-    const { settled, held } = policy.usage
-    return { ...policy.usage, used: settled + held }
-  }
-
-  // Preview policies change in memory. Never substitute an estimate for a live ledger.
-  if (!rows.length) return undefined
-
+export function previewBalance(
+  policy: typeof budget.Type,
+  rows: ReadonlyArray<Readonly<Record<string, unknown>>>,
+  now: number
+): typeof BudgetUsage.Type {
   const start = new Date(now)
   start.setUTCHours(0, 0, 0, 0)
   if (policy.period === "month") start.setUTCDate(1)
@@ -133,21 +123,27 @@ export function budgetUsage(policy: Entry, rows: ReadonlyArray<Entry>, now: Date
     settled += Number(item.cost ?? 0)
     held += Number(item.outstanding ?? 0)
     requests += Number(item.requests ?? 0)
-    tokens += Number(item.tokens ?? 0)
+    tokens += Number(item.input ?? 0) + Number(item.output ?? 0)
   }
 
   const used = settled + held
-  const warning = !!policy.notifyAt && used * 100 >= Number(policy.limit) * Number(policy.notifyAt)
+  const remaining = Math.max(0, policy.limit - used)
+
   return {
+    limit: policy.limit,
     settled,
     held,
-    requests,
-    tokens,
-    warning,
     unresolved,
+    requested: 0,
+    projected: used,
+    remaining,
+    exceeded: used > policy.limit,
+    blocked: !policy.notifyOnly && remaining <= 0,
+    warning: !!policy.notifyAt && used * 100 >= policy.limit * policy.notifyAt,
+    start: start.getTime(),
     resetsAt: end.getTime(),
-    used,
-    remaining: Math.max(0, Number(policy.limit) - used)
+    requests,
+    tokens
   }
 }
 
@@ -159,14 +155,14 @@ export function usageLabel(dimension: string, value: string) {
 }
 
 /**
- * Distinguish a role from an agent or model with the same identifier.
+ * Distinguish a role from an agent or model with the same identifier. `app` is the app's display name, if known.
  * @stability unstable
  * @category presentation
  * @since 0.0.1
  */
-export function budgetScope(row: Entry) {
+export function budgetScope(policy: typeof budget.Type, app = policy.app) {
   return [
-    row.app ?? "All applications",
-    ...dimensions.slice(1).flatMap((key) => row[key] ? [key + " " + usageLabel(key, String(row[key]))] : [])
+    app ?? "All applications",
+    ...dimensions.slice(1).flatMap((key) => policy[key] ? [key + " " + usageLabel(key, String(policy[key]))] : [])
   ].join(", ")
 }

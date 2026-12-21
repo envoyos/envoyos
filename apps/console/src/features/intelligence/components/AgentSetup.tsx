@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { agentApplication } from "@envoyos/api/Agents"
-import { definition } from "@envoyos/protocol/Agents"
+import type { AgentSummary } from "@envoyos/api/Agents"
 import { AppMark, appName } from "@envoyos/react-host/AppLabel"
-import { useMutation, useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -20,27 +19,36 @@ import {
 } from "@envoyos/ui/dialog"
 import { ChevronRightIcon, OrbitIcon, PlusIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
-import { Schema } from "effect"
+import { Exit } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type Entry, humanize } from "../../../lib/records.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { humanize } from "../../../lib/records.ts"
+import { agentBindingsAtom, agentSetupAtom, revokeAgent } from "../atoms/agents.ts"
+import { profilesAtom } from "../atoms/profiles.ts"
 import { AgentForm } from "./AgentForm.tsx"
 
+type Agent = typeof AgentSummary.Type
+
 /** @internal */
-export function AgentSetup({ current, close }: { current?: Entry; close: () => void }) {
-  const { operator, view } = useScreen()
-  const apps = useQuery(operator.detail(view))
-  const models = useQuery(operator.list({ ...view, page: "models", id: "", before: "" }))
-  const bindings = useQuery(operator.list({ ...view, page: "bindings", id: "", before: "" }))
+export function AgentSetup({ current, close }: { current?: Agent; close: () => void }) {
+  const { view } = useScreen()
+  const apps = useAtomValue(agentSetupAtom)
+  const models = useAtomValue(profilesAtom)
+  const bindings = useAtomValue(agentBindingsAtom)
+  const refreshApps = useAtomRefresh(agentSetupAtom)
+  const refreshModels = useAtomRefresh(profilesAtom)
+  const refreshBindings = useAtomRefresh(agentBindingsAtom)
   const [selected, setSelected] = useState("")
   const [start, setStart] = useState<string>()
   const [saving, setSaving] = useState(false)
-  const choices = apps.result._tag === "Success" ? apps.result.value.filter(Schema.is(agentApplication)) : []
+  const choices = AsyncResult.isSuccess(apps) ? apps.value : []
   const app = choices.find((item) => item.id === (current?.app ?? (selected || view.app || choices[0]?.id)))
-  const initial = Schema.is(definition)(current?.definition) ? current.definition : undefined
+  const initial = current?.definition
   const template = app?.templates.find((item) => item.name === start)
   const editing = !!initial || start !== undefined
 
@@ -64,23 +72,23 @@ export function AgentSetup({ current, close }: { current?: Entry; close: () => v
             </DialogDescription>
           )}
         </DialogHeader>
-        {apps.result._tag === "Failure" || models.result._tag === "Failure" || bindings.result._tag === "Failure" ?
+        {AsyncResult.isFailure(apps) || AsyncResult.isFailure(models) || AsyncResult.isFailure(bindings) ?
           (
             <DialogBody>
               <p role="alert">Couldn’t load agent settings.</p>
               <Button
                 className="mt-3"
                 onClick={() => {
-                  apps.refresh()
-                  models.refresh()
-                  bindings.refresh()
+                  refreshApps()
+                  refreshModels()
+                  refreshBindings()
                 }}
               >
                 Retry
               </Button>
             </DialogBody>
           )
-          : apps.result._tag === "Initial" ?
+          : !AsyncResult.isSuccess(apps) ?
           (
             <DialogBody>
               <SkeletonBox width="100%" height={144} />
@@ -128,7 +136,7 @@ export function AgentSetup({ current, close }: { current?: Entry; close: () => v
           ) :
           !app || (start && !template) ?
           <DialogBody>This app or template is no longer available.</DialogBody>
-          : models.result._tag === "Initial" || bindings.result._tag === "Initial" ?
+          : !AsyncResult.isSuccess(models) || !AsyncResult.isSuccess(bindings) ?
           (
             <DialogBody>
               <SkeletonBox width="100%" height={280} />
@@ -140,8 +148,8 @@ export function AgentSetup({ current, close }: { current?: Entry; close: () => v
               template={template}
               initial={initial}
               current={current}
-              models={models.result.value}
-              bindings={bindings.result.value}
+              models={models.value}
+              bindings={bindings.value}
               close={close}
               back={() => setStart(undefined)}
               saving={setSaving}
@@ -153,37 +161,39 @@ export function AgentSetup({ current, close }: { current?: Entry; close: () => v
 }
 
 /** @internal */
-export function RevokeAgent({ row, close }: { row: Entry; close: () => void }) {
-  const { operator } = useScreen()
-  const { result, submit } = useMutation(operator.command("revokeAgent"))
-  const [started, setStarted] = useState(false)
-
-  useSavedChange(started && !result.waiting && result._tag === "Success", "Agent revoked", close)
+export function RevokeAgent({ agent, close }: { agent: Agent; close: () => void }) {
+  const { notify } = useScreen()
+  const revoke = useWrite(revokeAgent(agent.id))
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !result.waiting) close()
+        if (!open && !revoke.pending) close()
       }}
     >
-      <DialogContent showClose={!result.waiting}>
+      <DialogContent showClose={!revoke.pending}>
         <DialogHeader>
-          <DialogTitle>Revoke {String(row.name)}?</DialogTitle>
+          <DialogTitle>Revoke {agent.name}?</DialogTitle>
           <DialogDescription>The app will lose access to this agent. Run history stays available.</DialogDescription>
         </DialogHeader>
-        {started && result._tag === "Failure" && (
-          <DialogBody role="alert">Couldn’t revoke this revision. Refresh and try again.</DialogBody>
+        {revoke.failure && (
+          <DialogBody role="alert">
+            {failureMessage(revoke.result) ?? "Couldn’t revoke this revision. Refresh and try again."}
+          </DialogBody>
         )}
         <DialogFooter>
-          <DialogClose disabled={result.waiting}>Cancel</DialogClose>
+          <DialogClose disabled={revoke.pending}>Cancel</DialogClose>
           <Button
             variant="danger"
-            loading={result.waiting}
-            onClick={() => {
-              setStarted(true)
-              submit({ key: crypto.randomUUID(), value: "", row })
-            }}
+            loading={revoke.pending}
+            onClick={() =>
+              void revoke.submit({ revision: agent.revision }).then((exit) => {
+                if (Exit.isFailure(exit)) return
+
+                notify("Agent revoked")
+                close()
+              })}
           >
             Revoke agent
           </Button>

@@ -1,31 +1,48 @@
-import { useQuery } from "@envoyos/react/Requests"
+/**
+ * AI usage over a date range: daily totals, their breakdown, the server's request summary and recent requests.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { RequestRecord } from "@envoyos/protocol/AIBudgets"
 import { Button } from "@envoyos/ui/button"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useRouter, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
 
 import { Collection } from "../../../components/Collection.tsx"
+import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
+import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import type { Entry } from "../../../lib/records.ts"
 import { serviceApp } from "../../platform/model/serviceApp.ts"
-import { UsageBreakdown } from "../components/UsageBreakdown.tsx"
-import { UsageChart } from "../components/UsageChart.tsx"
+import { costsAtom, rangeStart, requestLimit, requestsAtom, type UsageRange, usageSummaryAtom } from "../atoms/usage.ts"
+import { ChargeReview } from "../components/ChargeReview.tsx"
+import { UsageBreakdown, type UsageShare } from "../components/UsageBreakdown.tsx"
+import { type CostLine, type Metric, UsageChart } from "../components/UsageChart.tsx"
 import { groups, UsageFilters } from "../components/UsageFilters.tsx"
 import { UsageSkeleton } from "../components/UsageSkeleton.tsx"
 import { dimensions, usageLabel } from "../model/spend.ts"
 
-function breakdown(rows: ReadonlyArray<Entry>, group: string, metric: string) {
+type Filters = { readonly [Key in typeof dimensions[number]]?: string | null | undefined }
+
+type Decorate = <Row extends { readonly app?: string }>(row: Row) => Row | Row & { readonly title: string | undefined }
+
+const counted = ["tokens", "input", "output", "cached", "requests", "cost", "outstanding"] as const
+
+const matches = (filters: Filters) => (row: { readonly [Key in typeof dimensions[number]]: string | null }) =>
+  dimensions.every((key) => !filters[key] || row[key] === filters[key])
+
+function breakdown(rows: ReadonlyArray<CostLine>, group: string, metric: Metric): Array<UsageShare> {
   const key = dimensions.find((key) => groups[key] === group) ?? "app"
-  const totals = new Map<string, Record<string, number>>()
+  const totals = new Map<string, Record<typeof counted[number], number>>()
   for (const row of rows) {
-    const name = String(row[key] ?? "Unassigned")
-    const item = totals.get(name) ?? {}
-    for (const field of ["tokens", "input", "output", "cached", "requests", "cost", "outstanding"]) {
-      item[field] = (item[field] ?? 0) + Number(row[field] ?? 0)
-    }
+    const name = row[key] ?? "Unassigned"
+    const item = totals.get(name) ?? { tokens: 0, input: 0, output: 0, cached: 0, requests: 0, cost: 0, outstanding: 0 }
+    for (const field of counted) item[field] += row[field]
     totals.set(name, item)
   }
-  return [...totals].sort(([, a], [, b]) => Number(b[metric]) - Number(a[metric])).map(([title, counts]) => ({
+  return [...totals].sort(([, a], [, b]) => b[metric] - a[metric]).map(([title, counts]) => ({
     title: usageLabel(key, title),
     id: title,
     ...(key === "app" ? { app: title } : {}),
@@ -33,31 +50,57 @@ function breakdown(rows: ReadonlyArray<Entry>, group: string, metric: string) {
   }))
 }
 
+function requestRow(request: typeof RequestRecord.Type) {
+  return {
+    ...request,
+    title: request.app,
+    ...(request.finished !== null && request.state !== "reconciled" &&
+      { durationMs: request.finished - request.started }),
+    ...(request.cost === null && { outstanding: request.reserved }),
+    tokens: (request.input ?? 0) + (request.output ?? 0)
+  }
+}
+
+function Performance({ days }: { days: UsageRange }) {
+  return (
+    <QueryState atom={usageSummaryAtom(days)} name="request summary" pending={<SkeletonBox height={60} />}>
+      {(summary) => (
+        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-fg-muted [&_dd]:text-right [&_dd]:tabular-nums [&_dd]:text-fg">
+          <dt>Requests</dt>
+          <dd>{summary.requests.toLocaleString()}</dd>
+          <dt>Failure rate</dt>
+          <dd>{summary.failureRate === null ? "—" : (summary.failureRate * 100).toFixed(1) + "%"}</dd>
+          <dt>P95 latency</dt>
+          <dd>{summary.p95 === null ? "—" : summary.p95.toLocaleString() + " ms"}</dd>
+        </dl>
+      )}
+    </QueryState>
+  )
+}
+
 /**
- * Filter the chart and table together, with recent requests kept separate from daily totals.
+ * Filter the chart and table together, with recent requests kept separate from daily totals. The daily totals, the
+ * request summary and the request list load on their own, so each section shows its own state.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function UsageScreen() {
   const screen = useScreen()
-  const { result } = useQuery(
-    screen.operator.list({ page: "applications", before: "", id: "", since: screen.view.since, mode: "all" })
-  )
-  const applications = result._tag === "Success" ? result.value.map(serviceApp) : []
+  const { applications: apps } = useInstalledApps(screen.operator)
+  const applications = apps._tag === "Success" ? apps.value.map(serviceApp) : []
   const names = new Map(applications.map(({ id, name }) => [id, name]))
   const slug = new Map(applications.map(({ id, slug }) => [id, slug]))
+  const [days, setDays] = useState<UsageRange>(30)
   const [group, setGroup] = useState("Application")
   const [recent, setRecent] = useState(false)
   const router = useRouter()
   const current = useRouterState({ select: (state) => state.location.href })
   const params = new URL(current, location.origin).searchParams
-  const filters = Object.fromEntries(dimensions.map((key) => [
+  const filters: Filters = Object.fromEntries(dimensions.map((key) => [
     key,
     key === "app" ? screen.view.app : params.get(key)
   ]))
-
-  if (result._tag === "Initial" && screen.rows.length) return <UsageSkeleton />
 
   function changeFilter(key: string, value: string) {
     const url = new URL(current, location.origin)
@@ -66,70 +109,119 @@ export function UsageScreen() {
     router.history.push(url.pathname + url.search)
   }
 
-  const rows = screen.rows.filter((row) => dimensions.every((key) => !filters[key] || row[key] === filters[key]))
-  const decorate = (row: Entry) => {
-    const app = String(row.app)
-    if (!slug.has(app) || slug.get(app) === app) return row
-    return { ...row, title: names.get(app), app: slug.get(app) }
+  // Rows name their app by ID until the app list loads, then by its slug and name.
+  const decorate: Decorate = (row) => {
+    const app = row.app && slug.get(row.app)
+    return row.app && app && app !== row.app ? { ...row, title: names.get(row.app), app } : row
   }
+
   return (
     <div className="grid w-full min-w-0 gap-5 p-3 pb-16 @min-[720px]:p-[22px]">
-      <UsageChart
-        rows={rows}
-        names={names}
-        dimension={dimensions.find((key) => groups[key] === group) ?? "app"}
-        filters={(screen.rows.length > 0 || Object.values(filters).some(Boolean)) && (
-          <UsageFilters filters={filters} rows={screen.rows} names={names} change={changeFilter} />
-        )}
-      >
-        {({ summary, requests, metric, label, details }) => (
-          <div className="grid min-w-0 gap-2">
-            <div className="flex flex-wrap items-center gap-1 text-xs">
-              <Button
-                size="sm"
-                aria-pressed={!recent}
-                variant={recent ? "ghost" : "secondary"}
-                onClick={() => setRecent(false)}
-              >
-                Breakdown
-              </Button>
-              <Button
-                size="sm"
-                aria-pressed={recent}
-                variant={recent ? "secondary" : "ghost"}
-                onClick={() => setRecent(true)}
-              >
-                Recent requests
-              </Button>
-              {!recent && (
-                <div className="ml-auto flex items-center gap-2 text-fg-muted">
-                  <span className="hidden @min-[520px]:inline">Group by</span>
-                  <ViewMenu raised label="Group by" value={group} options={Object.values(groups)} change={setGroup} />
+      <QueryState atom={costsAtom(days)} name="usage" pending={<UsageSkeleton />}>
+        {(costs) => {
+          const lines = costs.map((row) => ({ ...row, tokens: row.input + row.output }))
+          const rows = lines.filter(matches(filters))
+
+          return (
+            <UsageChart
+              rows={rows}
+              days={days}
+              changeDays={setDays}
+              names={names}
+              dimension={dimensions.find((key) => groups[key] === group) ?? "app"}
+              performance={<Performance days={days} />}
+              filters={(lines.length > 0 || Object.values(filters).some(Boolean)) && (
+                <UsageFilters filters={filters} rows={lines} names={names} change={changeFilter} />
+              )}
+            >
+              {({ metric, label, details }) => (
+                <div className="grid min-w-0 gap-2">
+                  <div className="flex flex-wrap items-center gap-1 text-xs">
+                    <Button
+                      size="sm"
+                      aria-pressed={!recent}
+                      variant={recent ? "ghost" : "secondary"}
+                      onClick={() => setRecent(false)}
+                    >
+                      Breakdown
+                    </Button>
+                    <Button
+                      size="sm"
+                      aria-pressed={recent}
+                      variant={recent ? "secondary" : "ghost"}
+                      onClick={() => setRecent(true)}
+                    >
+                      Recent requests
+                    </Button>
+                    {!recent && (
+                      <div className="ml-auto flex items-center gap-2 text-fg-muted">
+                        <span className="hidden @min-[520px]:inline">Group by</span>
+                        <ViewMenu
+                          raised
+                          label="Group by"
+                          value={group}
+                          options={Object.values(groups)}
+                          change={setGroup}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  {recent
+                    ? <RecentRequests days={days} filters={filters} decorate={decorate} />
+                    : details
+                    ? (
+                      <div className="-mx-3 @min-[720px]:-mx-[22px]">
+                        <Collection key={group} {...screen} rows={breakdown(rows, group, metric).map(decorate)} />
+                      </div>
+                    )
+                    : (
+                      <UsageBreakdown
+                        key={group}
+                        rows={breakdown(rows, group, metric)}
+                        metric={metric}
+                        label={label}
+                        group={group}
+                      />
+                    )}
                 </div>
               )}
-            </div>
-            {recent || details ?
-              (
-                <div className="-mx-3 @min-[720px]:-mx-[22px]">
-                  <Collection
-                    key={recent ? "recent" : group}
-                    {...screen}
-                    rows={(recent ? requests : breakdown(summary, group, metric)).map(decorate)}
-                  />
-                </div>
-              ) :
-              (
-                <UsageBreakdown
-                  key={group}
-                  rows={breakdown(summary, group, metric)}
-                  metric={metric}
-                  label={label}
-                  group={group}
-                />
-              )}
-          </div>
-        )}
-      </UsageChart>
+            </UsageChart>
+          )
+        }}
+      </QueryState>
+      <QueryState atom={requestsAtom} name="requests" pending={null}>
+        {(requests) => <ChargeReview requests={requests} />}
+      </QueryState>
     </div>
+  )
+}
+
+function RecentRequests({ days, filters, decorate }: {
+  days: UsageRange
+  filters: Filters
+  decorate: Decorate
+}) {
+  const screen = useScreen()
+
+  return (
+    <QueryState atom={requestsAtom} name="recent requests" pending={<CollectionSkeleton />}>
+      {(requests) => {
+        const start = rangeStart(days)
+        const rows = requests.filter((row) => row.started >= start).filter(matches(filters))
+
+        return (
+          <>
+            {requests.length >= requestLimit && (
+              <p className="text-xs text-fg-muted">
+                Showing the newest {requestLimit} requests. The totals above count every request in the range.
+              </p>
+            )}
+            <div className="-mx-3 @min-[720px]:-mx-[22px]">
+              <Collection key="recent" {...screen} rows={rows.map(requestRow).map(decorate)} />
+            </div>
+          </>
+        )
+      }}
+    </QueryState>
   )
 }

@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router"
+
+import { RouteFailure } from "../../components/RouteFailure.tsx"
+import {
+  mcpCatalogueAtom,
+  mcpClientsAtom,
+  mcpGrantsAtom,
+  mcpHistoryAtom,
+  mcpSessionsAtom
+} from "../../features/intelligence/atoms/mcp.ts"
+import { IntelligenceSkeleton } from "../../features/intelligence/components/IntelligenceSkeleton.tsx"
 import { McpScreen } from "../../features/intelligence/screens/McpScreen.tsx"
-import { preloadView } from "../../lib/routeView.ts"
+import { preload } from "../../lib/preload.ts"
 
 /**
  * @stability unstable
@@ -8,7 +18,10 @@ import { preloadView } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/mcp")({
-  staticData: { page: "mcp" },
-  loader: preloadView("mcp"),
+  staticData: { page: "mcp", ownsData: true },
+  loader: ({ context }) =>
+    preload(context.registry, mcpClientsAtom, mcpSessionsAtom, mcpGrantsAtom, mcpCatalogueAtom, mcpHistoryAtom),
+  pendingComponent: IntelligenceSkeleton,
+  errorComponent: RouteFailure,
   component: McpScreen
 })

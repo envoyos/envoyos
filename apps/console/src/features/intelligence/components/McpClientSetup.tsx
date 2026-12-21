@@ -3,25 +3,25 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { consentLimits, type mcpRegistration } from "@envoyos/protocol/Mcp"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { installation, origins } from "@envoyos/react/Branding"
-import { useMutation, useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRightIcon, KeyRoundIcon, MonitorIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useForm } from "@tanstack/react-form"
 import { useRouteContext } from "@tanstack/react-router"
-import { Schema } from "effect"
+import { Exit, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
+import { useMemo } from "react"
 
-import { useEffect, useEffectEvent } from "react"
-
+import { useWrite } from "../../../hooks/useWrite.ts"
 import type { ConsoleContext } from "../../../routes/__root.tsx"
-import { consentAtom } from "../atoms/intelligence.ts"
+import { agentBindingsAtom } from "../atoms/agents.ts"
+import { consentMcp, consentRequestAtom, mcpCatalogueAtom } from "../atoms/mcp.ts"
+import { consentSelection, mcpClientForm } from "../model/mcpClientForm.ts"
 import { applicationPermissions, connectedPermissions } from "../model/mcpPermissions.ts"
 import { McpPermissions } from "./McpPermissions.tsx"
-
-const receipt = Schema.Struct({ redirect: Schema.String })
 
 /**
  * Review the requesting client and delegate only the selected operations and content.
@@ -31,95 +31,40 @@ const receipt = Schema.Struct({ redirect: Schema.String })
  */
 export function McpClientSetup({ request, close }: { request: string; close: () => void }) {
   const { operator }: ConsoleContext = useRouteContext({ from: "__root__" })
-  const view = { page: "mcp", since: "1h", mode: "all", id: "", before: "" } as const
-  const command = operator.command("consentMcp")
-  const atom = consentAtom(request)
-  const { result: pending } = useQuery({
-    atom,
-    registry: command.registry,
-    app: "system",
-    resource: "consent",
-    invalidate: () => command.registry.refresh(atom)
-  })
-  const { result: catalogue, refresh: refreshTools } = useQuery(operator.list(view))
-  const { result: bindings, refresh: refreshBindings } = useQuery(
-    operator.list({ ...view, page: "bindings" })
-  )
-  const unavailable = catalogue._tag === "Failure" || bindings._tag === "Failure"
-  const loading = catalogue._tag === "Initial" || bindings._tag === "Initial"
-  const native = applicationPermissions(catalogue._tag === "Success" ? catalogue.value : [])
-  const operations = connectedPermissions(bindings._tag === "Success" ? bindings.value : [])
-  const available = new Set([...native, ...operations].map(({ key }) => key))
+  const pending = useAtomValue(consentRequestAtom(request))
+  const catalogue = useAtomValue(mcpCatalogueAtom)
+  const refreshTools = useAtomRefresh(mcpCatalogueAtom)
+  const bindings = useAtomValue(agentBindingsAtom)
+  const refreshBindings = useAtomRefresh(agentBindingsAtom)
+  const unavailable = AsyncResult.isFailure(catalogue) || AsyncResult.isFailure(bindings)
+  const loading = AsyncResult.isInitial(catalogue) || AsyncResult.isInitial(bindings)
+  const catalogueItems = AsyncResult.isSuccess(catalogue) ? catalogue.value : undefined
+  const bindingItems = AsyncResult.isSuccess(bindings) ? bindings.value : undefined
+  const context = useMemo(() => ({
+    native: applicationPermissions(catalogueItems ?? []),
+    connected: connectedPermissions(bindingItems ?? [])
+  }), [catalogueItems, bindingItems])
+  const { native, connected: operations } = context
+  const schema = useMemo(() => mcpClientForm(context), [context])
+  const consent = useWrite(consentMcp)
 
-  function selection(keys: ReadonlyArray<string>) {
-    const selected = new Set(keys.filter((key) => available.has(key)))
-    const grants = operations.filter(({ key }) => selected.has(key)).map(({ grant }) => grant)
-    const items = native.filter(({ key }) => selected.has(key))
-    const apps = new Set([...grants, ...items].map(({ app }) => app))
-    const limit = apps.size > consentLimits.apps
-      ? "Select up to " + consentLimits.apps + " apps per client, including connected tools."
-      : grants.length > consentLimits.operations
-      ? "Select up to " + consentLimits.operations + " connected tools per client."
-      : undefined
-
-    return { selected, grants, items, apps, limit }
+  // Preview has no client to return to, so it goes back to the dashboard.
+  const finish = (exit: Exit.Exit<{ readonly redirect: string }, unknown>) => {
+    if (Exit.isFailure(exit)) return
+    if (operator.preview) close()
+    else location.replace(exit.value.redirect)
   }
 
-  const { result, submit } = useMutation(command)
-
-  const finish = useEffectEvent(() => {
-    if (operator.preview) {
-      operator.list(view).invalidate()
-      close()
-    } else if (result._tag === "Success" && Schema.is(receipt)(result.value)) location.replace(result.value.redirect)
-  })
-
-  useEffect(() => {
-    if (result._tag === "Success" && !result.waiting) finish()
-  }, [result._tag, result.waiting])
-
   const form = useForm({
-    defaultValues: { selected: [] as Array<string> },
-    onSubmit: ({ value }) => {
-      if (pending._tag !== "Success" || !pending.value.fresh || unavailable || loading || result.waiting) return
-
-      const { grants, items, apps, limit } = selection(value.selected)
-      if (!apps.size || limit) return
-
-      submit({
-        key: crypto.randomUUID(),
-        value: "",
-        row: {
-          request,
-          ongoing: true,
-          discovery: "dynamic",
-          scopes: [...apps].map((app) => {
-            const permissions = items.filter((item) => item.app === app)
-            const tools = permissions.filter((item) => item.kind === "Tool")
-            const connected = grants.some((grant) => grant.app === app)
-
-            return {
-              app,
-              resources: connected,
-              prompts: connected,
-              ...(permissions.length && {
-                revision: permissions[0].revision,
-                content: permissions.filter((item) => item.kind !== "Tool").map((item) => item.name)
-              }),
-              ...(tools.length && {
-                tools: tools.map((tool) => tool.name),
-                native: tools.some((tool) => tool.write) ? "write" as const : "read" as const
-              })
-            }
-          }),
-          grants
-        } satisfies typeof mcpRegistration.Type
-      })
-    }
+    defaultValues: { selected: [] as ReadonlyArray<string> },
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value }) =>
+      consent.submit({ decision: "approve", registration: { request, ...Schema.decodeSync(schema)(value) } })
+        .then(finish)
   })
 
-  if (pending._tag === "Initial") return <div role="status" className="p-5">Loading access request…</div>
-  if (pending._tag === "Failure") {
+  if (AsyncResult.isInitial(pending)) return <div role="status" className="p-5">Loading access request…</div>
+  if (!AsyncResult.isSuccess(pending)) {
     return <p role="alert" className="p-5">This request is unavailable. Start a new connection from your client.</p>
   }
 
@@ -137,12 +82,12 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
     >
       <form.Subscribe selector={(state) => state.values.selected}>
         {(keys) => {
-          const { selected, items, limit } = selection(keys)
+          const { available, selected, items, limit } = consentSelection(context, keys)
           const writes = items.filter((item) => item.write).length
 
           return (
             <>
-              {(!client.fresh || result._tag === "Failure") && (
+              {(!client.fresh || consent.failure) && (
                 <p role="alert" className="px-4 pt-4 text-danger">
                   {client.fresh ? "Couldn’t complete the request. " : "Verify your identity to allow access. "}
                   <a href={login} className="underline">Sign in again</a>
@@ -195,8 +140,8 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
                         type="button"
                         size="sm"
                         onClick={() => {
-                          if (catalogue._tag === "Failure") refreshTools()
-                          if (bindings._tag === "Failure") refreshBindings()
+                          if (AsyncResult.isFailure(catalogue)) refreshTools()
+                          if (AsyncResult.isFailure(bindings)) refreshBindings()
                         }}
                       >
                         Retry
@@ -243,15 +188,15 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
                   <Button
                     type="button"
                     variant="ghost"
-                    disabled={result.waiting}
-                    onClick={() => submit({ key: crypto.randomUUID(), value: "", row: { request, deny: true } })}
+                    disabled={consent.pending}
+                    onClick={() => void consent.submit({ decision: "deny", request }).then(finish)}
                   >
                     Cancel
                   </Button>
                   <Button
                     type="submit"
-                    loading={result.waiting}
-                    disabled={!client.fresh || result.waiting || unavailable || loading || !selected.size || !!limit}
+                    loading={consent.pending}
+                    disabled={!client.fresh || consent.pending || unavailable || loading || !selected.size || !!limit}
                   >
                     Allow access
                   </Button>

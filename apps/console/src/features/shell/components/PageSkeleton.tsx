@@ -11,9 +11,6 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import type * as DataSkeletons from "../../data/components/DataSkeletons.tsx"
 import { AutomationsSkeleton } from "../../execution/components/AutomationsSkeleton.tsx"
 import { WorkerPoliciesSkeleton } from "../../execution/components/WorkerPoliciesSkeleton.tsx"
-import { BudgetCardsSkeleton } from "../../intelligence/components/BudgetCardsSkeleton.tsx"
-import { RoleAccessSkeleton } from "../../intelligence/components/RoleAccessSkeleton.tsx"
-import { UsageSkeleton } from "../../intelligence/components/UsageSkeleton.tsx"
 import { MetricCards, SignalCharts } from "../../observability/components/SignalSkeletons.tsx"
 import type { Page } from "../model/pages.ts"
 
@@ -35,10 +32,7 @@ const pages: Partial<Record<Page, ComponentType>> = {
   storage: dataSkeleton("StorageSkeleton"),
   backups: dataSkeleton("BackupsSkeleton"),
   retention: dataSkeleton("RetentionSkeleton"),
-  automations: AutomationsSkeleton,
-  "ai-access": RoleAccessSkeleton,
-  budgets: BudgetCardsSkeleton,
-  usage: UsageSkeleton
+  automations: AutomationsSkeleton
 }
 
 /** @internal */

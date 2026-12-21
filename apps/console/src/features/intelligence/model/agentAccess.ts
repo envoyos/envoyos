@@ -5,9 +5,8 @@
  */
 import type { agentApplication } from "@envoyos/api/Agents"
 import { grant } from "@envoyos/protocol/Agents"
-import { profile } from "@envoyos/protocol/ai/Profiles"
-import { Schema } from "effect"
-import type { Entry } from "../../../lib/records.ts"
+import type { profile } from "@envoyos/protocol/ai/Profiles"
+import { Option, Schema } from "effect"
 
 /** @internal */
 export type Application = typeof agentApplication.Type
@@ -15,9 +14,41 @@ export type Application = typeof agentApplication.Type
 /** @internal */
 export type Grant = typeof grant.Type
 
+/**
+ * The binding fields an agent's tool choice needs.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AgentBinding = Schema.Struct({
+  id: Schema.String,
+  app: Schema.String,
+  slot: Schema.String,
+  provider: Schema.String,
+  target: Schema.String,
+  revision: Schema.Int,
+  active: Schema.Boolean,
+  operations: Schema.Array(Schema.String)
+})
+
 /** @internal */
-export function modelChoices(app: Application, rows: ReadonlyArray<Entry>) {
-  const profiles = rows.filter(Schema.is(profile))
+export type AgentBinding = typeof AgentBinding.Type
+
+/**
+ * The catalogue fields an agent's policy shows for each grant.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const IntegrationOperation = Schema.Struct({ name: Schema.String, approval: Schema.Boolean })
+
+/** @internal */
+export type IntegrationOperation = typeof IntegrationOperation.Type
+
+const decodeGrant = Schema.decodeUnknownOption(grant)
+
+/** @internal */
+export function modelChoices(app: Application, profiles: ReadonlyArray<typeof profile.Type>) {
   const assigned = profiles.flatMap((item) => item.roles?.filter((role) => role.app === app.id) ?? [])
 
   return profiles.flatMap((item) => {
@@ -42,25 +73,22 @@ export function modelChoices(app: Application, rows: ReadonlyArray<Entry>) {
 }
 
 /** @internal */
-export function toolsFor(app: Application, rows: ReadonlyArray<Entry>) {
+export function toolsFor(app: Application, bindings: ReadonlyArray<AgentBinding>) {
   if (!app.tools) return []
 
-  return rows.flatMap((row) => {
-    if (row.app !== app.id || !row.active || !Array.isArray(row.operations) || Number(row.expires) <= Date.now()) {
-      return []
-    }
+  return bindings.flatMap((row) => {
+    if (row.app !== app.id || !row.active) return []
 
-    return row.operations.flatMap((operation) => {
-      const candidate = { binding: row.id, revision: row.revision, target: row.target, operation }
-
-      return Schema.is(grant)(candidate)
-        ? [{ grant: candidate, slot: String(row.slot), provider: String(row.provider) }]
-        : []
-    })
+    return row.operations.flatMap((operation) =>
+      Option.match(decodeGrant({ binding: row.id, revision: row.revision, target: row.target, operation }), {
+        onNone: () => [],
+        onSome: (candidate) => [{ grant: candidate, slot: row.slot, provider: row.provider }]
+      })
+    )
   })
 }
 
 /** @internal */
-export function sameGrant(a: Grant, b: Grant) {
+export function sameGrant(a: typeof grant.Encoded, b: typeof grant.Encoded) {
   return a.binding === b.binding && a.target === b.target && a.revision === b.revision && a.operation === b.operation
 }

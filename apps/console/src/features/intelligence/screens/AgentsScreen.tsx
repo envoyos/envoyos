@@ -3,43 +3,64 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { definition } from "@envoyos/protocol/Agents"
 import { Button } from "@envoyos/ui/button"
 import { PlusIcon } from "@envoyos/ui/icons"
-import { Schema } from "effect"
 import { useState } from "react"
-import { AgentSetup } from "../components/AgentSetup.tsx"
 
+import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
-import { AgentControl } from "../components/AgentPolicy.tsx"
+import { agentsAtom } from "../atoms/agents.ts"
+import { AgentActions, AgentControl } from "../components/AgentPolicy.tsx"
+import { AgentSetup } from "../components/AgentSetup.tsx"
+import { RowActionsContext } from "../components/RowActions.tsx"
 import { usd } from "../model/spend.ts"
 
-/** @internal */
+/**
+ * List agents with their pause state, and pause or create them.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function AgentsScreen() {
   const [creating, setCreating] = useState(false)
-  const { rows } = useScreen()
-  const paused = rows.some((row) => row.globalPaused)
-  const items = rows.map((row) => ({
-    ...row,
-    status: paused || row.paused ? "Paused" : "Active",
-    ...(Schema.is(definition)(row.definition) && { model: row.definition.profile, perRun: usd(row.definition.maxCost) })
-  }))
 
   return (
     <>
-      <ResourceList
-        rows={items}
-        header={
-          <header className="mx-3 mt-4 flex flex-wrap items-center justify-end gap-2 @min-[720px]:mx-[22px]">
-            {paused && <p className="mr-auto text-xs text-warning-fg">All agent runs are paused.</p>}
-            <AgentControl paused={paused} />
-            <Button size="sm" onClick={() => setCreating(true)}>
-              <PlusIcon />New agent
-            </Button>
-          </header>
-        }
-      />
+      <QueryState atom={agentsAtom} name="agents" pending={<CollectionSkeleton />}>
+        {(agents) => {
+          const paused = agents.some((agent) => agent.globalPaused)
+          const rows = agents.map((agent) => ({
+            ...agent,
+            status: paused || agent.paused ? "Paused" : "Active",
+            ...(agent.definition && { model: agent.definition.profile, perRun: usd(agent.definition.maxCost) })
+          }))
+          const byId = new Map(agents.map((agent) => [String(agent.id), agent]))
+
+          return (
+            <RowActionsContext
+              value={(row) => {
+                const agent = byId.get(String(row.id))
+
+                return agent && <AgentActions agent={agent} />
+              }}
+            >
+              <ResourceList
+                rows={rows}
+                header={
+                  <header className="mx-3 mt-4 flex flex-wrap items-center justify-end gap-2 @min-[720px]:mx-[22px]">
+                    {paused && <p className="mr-auto text-xs text-warning-fg">All agent runs are paused.</p>}
+                    <AgentControl paused={paused} />
+                    <Button size="sm" onClick={() => setCreating(true)}>
+                      <PlusIcon />New agent
+                    </Button>
+                  </header>
+                }
+              />
+            </RowActionsContext>
+          )
+        }}
+      </QueryState>
       {creating && <AgentSetup close={() => setCreating(false)} />}
     </>
   )

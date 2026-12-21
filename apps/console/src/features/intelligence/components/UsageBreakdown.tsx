@@ -1,18 +1,34 @@
+/**
+ * One group's share of a usage total.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import { useState } from "react"
+
 import { AppLink } from "../../../components/RecordLinks.tsx"
-import type { Entry } from "../../../lib/records.ts"
 import { spendSummary, usd } from "../model/spend.ts"
+import type { Metric } from "./UsageChart.tsx"
+
+/**
+ * The totals for one app, role, provider, model or agent.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type UsageShare =
+  & { readonly id: string; readonly title: string; readonly app?: string }
+  & Readonly<Record<Metric | "outstanding", number>>
 
 /** @internal */
 export function UsageBreakdown({ rows, group, metric, label }: {
-  rows: ReadonlyArray<Entry>
+  rows: ReadonlyArray<UsageShare>
   group: string
-  metric: string
+  metric: Metric
   label: string
 }) {
   const [expanded, setExpanded] = useState(false)
-  const total = rows.reduce((sum, row) => sum + Number(row[metric]), 0)
+  const total = rows.reduce((sum, row) => sum + row[metric], 0)
   if (!rows.length) return null
   return (
     <div className="overflow-hidden rounded-xl border border-hairline">
@@ -29,12 +45,12 @@ export function UsageBreakdown({ rows, group, metric, label }: {
         </thead>
         <tbody>
           {(expanded ? rows : rows.slice(0, 8)).map((row) => {
-            const value = Number(row[metric])
+            const value = row[metric]
             const share = total ? value / total * 100 : 0
             return (
-              <tr key={String(row.id)} className="border-t border-hairline">
+              <tr key={row.id} className="border-t border-hairline">
                 <th scope="row" className="px-4 py-3 text-[13px] font-medium wrap-anywhere">
-                  {typeof row.app === "string" ? <AppLink app={row.app} /> : String(row.title)}
+                  {row.app ? <AppLink app={row.app} /> : row.title}
                 </th>
                 <td>
                   <div className="flex items-center justify-end gap-3 text-fg-muted">

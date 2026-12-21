@@ -12,14 +12,19 @@ import {
 import { SlidersHorizontalIcon, X } from "@envoyos/ui/icons"
 import { useEffect, useState } from "react"
 
-import type { Entry } from "../../../lib/records.ts"
 import { dimensions, usageLabel } from "../model/spend.ts"
 
+/**
+ * The label for each usage dimension.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const groups = { app: "Application", role: "Role", provider: "Provider", model: "Model", agent: "Agent" }
 
 /** @internal */
 export function UsageFilters({ rows, names, filters, change }: {
-  rows: ReadonlyArray<Entry>
+  rows: ReadonlyArray<{ readonly [Key in typeof dimensions[number]]?: string | null }>
   names: ReadonlyMap<string, string>
   filters: Record<string, string | null | undefined>
   change: (key: string, value: string) => void
@@ -61,7 +66,7 @@ export function UsageFilters({ rows, names, filters, change }: {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-40">
           {dimensions.map((key) => {
-            const options = new Set(rows.flatMap((row) => typeof row[key] === "string" && row[key] ? [row[key]] : []))
+            const options = new Set(rows.flatMap((row) => row[key] ? [row[key]] : []))
             if (!options.size) return null
             return (
               <DropdownMenuSub key={key}>

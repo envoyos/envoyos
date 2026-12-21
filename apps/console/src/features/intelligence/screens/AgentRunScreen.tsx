@@ -3,51 +3,77 @@
  * @stability unstable
  * @since 0.0.1
  */
-
 import { Progress } from "@envoyos/ui/progress"
+import { useParams } from "@tanstack/react-router"
+
+import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { humanize } from "../../../lib/records.ts"
+import { agentRunAtom } from "../atoms/agents.ts"
+import { StopRun } from "../components/StopRun.tsx"
 import { usd } from "../model/spend.ts"
 
 /**
+ * Show one run's limits, spend and steps, and cancel it while it is active.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function AgentRunScreen() {
   const screen = useScreen()
-  const row = screen.selected
-
-  if (!row) return null
-
-  const used = typeof row.cost === "number" && typeof row.budget === "number" && row.budget > 0
-    ? row.cost / row.budget
-    : undefined
+  const { runId } = useParams({ from: "/_app/agent-runs/$runId" })
 
   return (
-    <section className="rounded-lg border border-hairline p-4">
-      <div className="flex flex-wrap justify-between gap-2">
-        <a className="hover:underline" href={screen.href("agents")}>Agents</a>
-        <span className="text-fg-muted">{String(row.calls)} tool calls</span>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-3 text-xs text-fg-muted">
-        {typeof row.revision === "number" && <span>Revision {row.revision}</span>}
-        {typeof row.turn === "number" && <span>Turn {row.turn}</span>}
-        {typeof row.deadline === "number" && <span>Deadline {new Date(row.deadline).toLocaleString()}</span>}
-        {typeof row.receipt === "string" && (
-          <a className="text-accent-700 hover:underline" href={screen.href("executions", row.receipt)}>
-            Review request
-          </a>
-        )}
-      </div>
-      {used !== undefined && (
-        <div className="mt-3 text-xs text-fg-muted tabular-nums">
-          <p className="flex flex-wrap justify-between gap-2">
-            <span>{usd(Number(row.cost))} of {usd(Number(row.budget))} spent</span>
-            <span>{(used * 100).toFixed(1)}%</span>
-          </p>
-          <Progress className="mt-2 w-full" aria-label="Budget used" max={1} value={Math.min(1, used)} />
-        </div>
-      )}
-    </section>
+    <QueryState atom={agentRunAtom(runId)} name="agent run" pending={null}>
+      {(run) => {
+        const used = run.budget > 0 ? run.cost / run.budget : undefined
+
+        return (
+          <section className="rounded-lg border border-hairline p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <a className="hover:underline" href={screen.href("agents")}>Agents</a>
+              <span className="flex items-center gap-3">
+                <span className="text-fg-muted">{run.calls} tool calls</span>
+                <StopRun run={run} />
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-3 text-xs text-fg-muted">
+              <span>Revision {run.revision}</span>
+              <span>Turn {run.turn}</span>
+              <span>Deadline {new Date(run.deadline).toLocaleString()}</span>
+              {run.receipt && (
+                <a className="text-accent-700 hover:underline" href={screen.href("executions", run.receipt)}>
+                  Review request
+                </a>
+              )}
+            </div>
+            {used !== undefined && (
+              <div className="mt-3 text-xs text-fg-muted tabular-nums">
+                <p className="flex flex-wrap justify-between gap-2">
+                  <span>{usd(run.cost)} of {usd(run.budget)} spent</span>
+                  <span>{(used * 100).toFixed(1)}%</span>
+                </p>
+                <Progress className="mt-2 w-full" aria-label="Budget used" max={1} value={Math.min(1, used)} />
+              </div>
+            )}
+            {run.steps.length > 0 && (
+              <ol className="mt-4 grid gap-1 border-t border-hairline pt-3 text-xs">
+                {run.steps.map((step) => (
+                  <li key={step.generation + step.kind + step.created} className="flex justify-between gap-3">
+                    <span className="flex flex-wrap gap-x-2">
+                      {humanize(step.kind)}
+                      {step.operation && <code className="text-fg-muted">{step.operation}</code>}
+                    </span>
+                    <time className="text-fg-muted" dateTime={new Date(step.created).toISOString()}>
+                      {new Date(step.created).toLocaleTimeString()}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )
+      }}
+    </QueryState>
   )
 }

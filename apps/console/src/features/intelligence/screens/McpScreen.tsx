@@ -3,19 +3,30 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { McpGrant } from "@envoyos/api/Mcp"
+import type { client } from "@envoyos/protocol/Mcp"
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { installation } from "@envoyos/react/Branding"
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { CopyIcon, PlugIcon } from "@envoyos/ui/icons"
 import { useRouteContext, useRouter, useRouterState } from "@tanstack/react-router"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
-import { ResourceList } from "../../../components/ResourceList.tsx"
+import { Collection } from "../../../components/Collection.tsx"
+import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { mcpCatalogueAtom, mcpClientsAtom, mcpGrantsAtom, mcpHistoryAtom, mcpSessionsAtom } from "../atoms/mcp.ts"
+import { ClientActions, SessionActions } from "../components/McpActions.tsx"
 import { McpClientSetup } from "../components/McpClientSetup.tsx"
+import { RowActionsContext } from "../components/RowActions.tsx"
 
 /**
+ * The MCP dashboard, or the consent screen when the URL carries an authorization request.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -67,22 +78,130 @@ function Review({ request, valid, close }: { request: string; valid: boolean; cl
   )
 }
 
+function clientRow(item: typeof client.Type, grants: ReadonlyArray<typeof McpGrant.Type>) {
+  return {
+    ...item,
+    lastUse: item.lastUsed,
+    app: item.scopes.map((scope) => scope.app).join(", "),
+    status: item.revoked ? "Revoked" : item.expires <= Date.now() ? "Expired" : "Active",
+    access: [
+      ...item.scopes.flatMap((scope) => [
+        ...scope.tools ?? [],
+        ...scope.content ?? [],
+        ...scope.prompts ? ["Summarize"] : [],
+        ...scope.resources ? ["Reports"] : []
+      ]),
+      ...grants.filter((grant) => grant.client === item.id).map((grant) => grant.operation + " on " + grant.target)
+    ].join(", ")
+  }
+}
+
+// Sessions and activity name their client once the client list loads, and show the client ID until then.
+function useClientNames() {
+  const clients = Option.getOrElse(AsyncResult.value(useAtomValue(mcpClientsAtom)), () => [])
+
+  return new Map(clients.map((item) => [item.id, item.name]))
+}
+
+function Clients() {
+  const screen = useScreen()
+  const grants = Option.getOrElse(AsyncResult.value(useAtomValue(mcpGrantsAtom)), () => [])
+
+  return (
+    <QueryState atom={mcpClientsAtom} name="MCP clients" pending={<CollectionSkeleton />}>
+      {(clients) => {
+        const byId = new Map(clients.map((item) => [String(item.id), item]))
+
+        return (
+          <RowActionsContext
+            value={(row) => {
+              const item = byId.get(String(row.id))
+              return item && <ClientActions client={item} />
+            }}
+          >
+            <Collection {...screen} rows={clients.map((item) => clientRow(item, grants))} />
+          </RowActionsContext>
+        )
+      }}
+    </QueryState>
+  )
+}
+
+function Sessions() {
+  const screen = useScreen()
+  const names = useClientNames()
+
+  return (
+    <QueryState atom={mcpSessionsAtom} name="MCP sessions" pending={<CollectionSkeleton />}>
+      {(sessions) => {
+        const rows = sessions.map((item) => ({
+          ...item,
+          name: names.get(item.client) ?? item.client,
+          status: item.closed ? "Closed" : item.expires <= Date.now() ? "Expired" : "Connected"
+        }))
+        const byId = new Map(rows.map((row) => [String(row.id), row]))
+
+        return (
+          <RowActionsContext
+            value={(row) => {
+              const item = byId.get(String(row.id))
+              return item && <SessionActions session={item} label={item.name} />
+            }}
+          >
+            <Collection {...screen} rows={rows} />
+          </RowActionsContext>
+        )
+      }}
+    </QueryState>
+  )
+}
+
+function Catalogue() {
+  const screen = useScreen()
+
+  return (
+    <QueryState atom={mcpCatalogueAtom} name="app catalog" pending={<CollectionSkeleton />}>
+      {(items) => (
+        <Collection {...screen} rows={items.map((item) => ({ ...item, id: item.name, section: item.kind + "s" }))} />
+      )}
+    </QueryState>
+  )
+}
+
+function Activity() {
+  const screen = useScreen()
+  const names = useClientNames()
+
+  return (
+    <QueryState atom={mcpHistoryAtom} name="MCP activity" pending={<CollectionSkeleton />}>
+      {(history) => (
+        <Collection
+          {...screen}
+          rows={history.map((item) => ({ ...item, clientName: names.get(item.client) ?? item.client }))}
+        />
+      )}
+    </QueryState>
+  )
+}
+
+const sections = ["Connections", "App catalog", "Activity"] as const
+
 function McpDashboard({ open }: { open: () => void }) {
-  const { operator, notify, rows } = useScreen()
-  const [section, setSection] = useState("Connections")
+  const { operator, notify } = useScreen()
+  const [section, setSection] = useState<typeof sections[number]>("Connections")
+  const catalogue = AsyncResult.value(useAtomValue(mcpCatalogueAtom))
+  const history = AsyncResult.value(useAtomValue(mcpHistoryAtom))
   const url = operator.preview
     ? "https://mcp.example.invalid/mcp"
     : (installation?.origins.mcp ?? location.origin.replace("://console.", "://mcp.")) + "/mcp"
-
-  const groups = [
-    { label: "Connections", rows: rows.filter((row) => row.section === "Clients" || row.section === "Sessions") },
-    {
-      label: "App catalog",
-      rows: rows.filter((row) => ["Tools", "Resources", "Skills", "Prompts"].includes(String(row.section)))
-    },
-    { label: "Activity", rows: rows.filter((row) => row.section === "Invocations") }
-  ].filter((group) => group.label === "Connections" || group.rows.length)
-  const current = groups.find((group) => group.label === section) ?? groups[0]
+  // A tab stays until its list loads empty.
+  const empty = {
+    "Connections": false,
+    "App catalog": Option.exists(catalogue, (items) => !items.length),
+    "Activity": Option.exists(history, (items) => !items.length)
+  }
+  const groups = sections.filter((label) => !empty[label])
+  const current = groups.includes(section) ? section : "Connections"
 
   return (
     <div className="flex h-full flex-col">
@@ -107,12 +226,12 @@ function McpDashboard({ open }: { open: () => void }) {
       </div>
       {groups.length > 1 && (
         <div role="group" aria-label="MCP records" className="flex flex-wrap gap-1 px-3 pt-4 @min-[720px]:px-[22px]">
-          {groups.map(({ label }) => (
+          {groups.map((label) => (
             <Button
               key={label}
               size="sm"
-              aria-pressed={label === current.label}
-              variant={label === current.label ? "secondary" : "ghost"}
+              aria-pressed={label === current}
+              variant={label === current ? "secondary" : "ghost"}
               onClick={() => setSection(label)}
             >
               {label}
@@ -120,8 +239,15 @@ function McpDashboard({ open }: { open: () => void }) {
           ))}
         </div>
       )}
-      <div className="min-h-0 flex-1">
-        <ResourceList key={current.label} rows={current.rows} />
+      <div className="min-h-0 flex-1 overflow-auto">
+        {current === "Connections" && (
+          <>
+            <Clients />
+            <Sessions />
+          </>
+        )}
+        {current === "App catalog" && <Catalogue />}
+        {current === "Activity" && <Activity />}
       </div>
     </div>
   )

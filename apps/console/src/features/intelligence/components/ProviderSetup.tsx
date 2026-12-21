@@ -1,5 +1,10 @@
+/**
+ * Add, rotate, test, enable and disable named provider keys.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { connection } from "@envoyos/protocol/ai/Connections"
 import { providers } from "@envoyos/protocol/ai/Profiles"
-import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -11,206 +16,371 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@envoyos/ui/dropdown-menu"
-import { EllipsisIcon, KeyRound, PlusIcon, ShieldCheck } from "@envoyos/ui/icons"
+import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { KeyRound, PlusIcon, ShieldCheck } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { Redacted } from "effect"
-import { Atom } from "effect/reactivity"
+import { useForm } from "@tanstack/react-form"
+import { Exit, Schema } from "effect"
 import { type ReactNode, useState } from "react"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
+
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type Entry, title } from "../../../lib/records.ts"
-import { ProviderPicker } from "./ModelPicker.tsx"
-
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
+import { addConnection, testConnection, updateConnection } from "../atoms/providers.ts"
+import { addProviderForm, rotateProviderForm } from "../model/providerForm.ts"
 import { providerName } from "../model/providerName.ts"
+import { ProviderPicker } from "./ModelPicker.tsx"
+import { RowMenu } from "./RowActions.tsx"
 
-const actions = {
-  add: "Add provider",
+type Connection = typeof connection.Type
+
+type Action = "rotate" | "test" | "enable" | "disable"
+
+const titles = {
   rotate: "Rotate key",
   test: "Test connection",
   enable: "Enable connection",
   disable: "Disable connection"
-}
-type Action = keyof typeof actions
+} satisfies Record<Action, string>
 
-/** @stability unstable */
-export function SetupMenu({ row, children }: { row: Entry; children: ReactNode }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        bare
-        aria-label={"Actions for " + title(row)}
-        className="focus-ring inline-grid size-6 place-items-center rounded-md text-fg-muted hover:bg-selected hover:text-fg"
-      >
-        <EllipsisIcon size={16} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
+/**
+ * The button that adds a provider connection.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function AddProvider() {
+  const [open, setOpen] = useState(false)
 
-/** @stability unstable */
-export function ProviderSetup({ row }: { row?: Entry }) {
-  const [action, setAction] = useState<Action>()
   return (
     <>
-      {row ?
-        (
-          <SetupMenu row={row}>
-            {row.enabled === true && (
-              <DropdownMenuItem onSelect={() => setAction("test")}>Test connection</DropdownMenuItem>
-            )}
-            {row.enabled === true && (
-              <DropdownMenuItem onSelect={() => setAction("rotate")}>Rotate key</DropdownMenuItem>
-            )}
-            <DropdownMenuItem onSelect={() => setAction(row.enabled ? "disable" : "enable")}>
-              {row.enabled ? "Disable" : "Enable"} connection
-            </DropdownMenuItem>
-          </SetupMenu>
-        ) :
-        (
-          <Button size="sm" onClick={() => setAction("add")}>
-            <PlusIcon size={14} />Add provider
-          </Button>
-        )}
-      {action && <ProviderDialog action={action} row={row ?? {}} close={() => setAction(undefined)} />}
+      <Button size="sm" onClick={() => setOpen(true)}>
+        <PlusIcon size={14} />Add provider
+      </Button>
+      {open && <AddProviderDialog close={() => setOpen(false)} />}
     </>
   )
 }
 
-function ProviderDialog({ action, row, close }: { action: Action; row: Entry; close: () => void }) {
-  const { operator } = useScreen()
-  const command = operator.command(
-    action === "add" ? "addConnection" : action === "test" ? "testConnection" : "updateConnection"
+/**
+ * The row menu for one provider connection.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ProviderActions({ connection }: { connection: Connection }) {
+  const [action, setAction] = useState<Action>()
+  const close = () => setAction(undefined)
+
+  return (
+    <>
+      <RowMenu label={connection.name}>
+        {connection.enabled && <DropdownMenuItem onSelect={() => setAction("test")}>Test connection</DropdownMenuItem>}
+        {connection.enabled && <DropdownMenuItem onSelect={() => setAction("rotate")}>Rotate key</DropdownMenuItem>}
+        <DropdownMenuItem onSelect={() => setAction(connection.enabled ? "disable" : "enable")}>
+          {connection.enabled ? "Disable" : "Enable"} connection
+        </DropdownMenuItem>
+      </RowMenu>
+      {action === "rotate" && <RotateDialog connection={connection} close={close} />}
+      {action === "test" && <TestDialog connection={connection} close={close} />}
+      {(action === "enable" || action === "disable") && (
+        <ToggleDialog connection={connection} enabled={action === "enable"} close={close} />
+      )}
+    </>
   )
-  const { result, submit } = useMutation(command)
-  const needsKey = action === "add" || action === "rotate"
-  const success = result._tag === "Success"
-  const [selection, setSelection] = useState<string>("anthropic")
-  const [invalid, setInvalid] = useState(false)
-  function dismiss() {
-    command.registry.set(command.atom, Atom.Reset)
-    close()
+}
+
+function ProviderDialog(
+  { title, description, pending, close, children }: {
+    title: string
+    description: string
+    pending: boolean
+    close: () => void
+    children: ReactNode
   }
-  useSavedChange(success && action !== "test" && !result.waiting, "Connection saved", dismiss)
+) {
   return (
     <Dialog
       open
       onOpenChange={(next) => {
-        if (!next && !result.waiting) dismiss()
+        if (!next && !pending) close()
       }}
     >
-      <DialogContent showClose={!result.waiting} className="sm:w-[440px]">
+      <DialogContent showClose={!pending} className="sm:w-[440px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound size={16} className="text-icon" />
-            {actions[action]}
+            {title}
           </DialogTitle>
-          <DialogDescription>
-            {action === "add"
-              ? "Choose a provider and name this connection."
-              : title(row) + " (" + providerName(String(row.provider)) + ")"}
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {success && action === "test" && Array.isArray(result.value) ?
-          (
-            <>
-              <DialogBody>
-                <p role="status">
-                  {operator.preview ? "Preview" : "Connection verified"}. Found {result.value.length}{" "}
-                  {result.value.length === 1 ? "model" : "models"}.
-                </p>
-                <ul className="mt-3 max-h-60 empty:hidden overflow-auto overscroll-contain divide-y divide-hairline rounded-lg border border-hairline break-all font-mono text-xs text-fg-muted [&_li]:px-3 [&_li]:py-2">
-                  {result.value.map((model) => <li key={model}>{model}</li>)}
-                </ul>
-              </DialogBody>
-              <DialogFooter>
-                <DialogClose>Close</DialogClose>
-              </DialogFooter>
-            </>
-          ) :
-          (
-            <form
-              className="flex min-h-0 flex-col"
-              onSubmit={(event) => {
-                event.preventDefault()
-                const form = new FormData(event.currentTarget)
-                const provider = row.provider ?? selection
-                const name = String(form.get("name") ?? "").trim()
-                const secret = operator.preview ? "preview" : String(form.get("secret") ?? "").trim()
-                if ((needsKey && !secret) || (action === "add" && !name)) return setInvalid(true)
-                const payload = action === "add"
-                  ? { name, provider, key: Redacted.make(secret) }
-                  : action === "rotate"
-                  ? { id: row.id, provider, key: Redacted.make(secret) }
-                  : action === "test"
-                  ? { id: row.id, provider }
-                  : { id: row.id, provider, enabled: action === "enable" }
-                const input = event.currentTarget.elements.namedItem("secret")
-                if (input instanceof HTMLInputElement) input.value = ""
-                setInvalid(false)
-                submit({ key: crypto.randomUUID(), value: "", row: payload })
-              }}
-            >
-              <DialogBody className="grid grid-cols-1 gap-4">
-                {action === "add" && (
-                  <>
-                    <ProviderPicker
-                      label="Provider"
-                      value={selection}
-                      change={setSelection}
-                      options={providers.literals.filter((id) => id !== "ollama").map((id) => ({
-                        id,
-                        name: providerName(id),
-                        provider: id,
-                        enabled: true
-                      }))}
-                    />
-                    <label className="grid min-w-0 gap-1.5">
-                      Connection name<Input name="name" required maxLength={80} placeholder="Production" />
-                    </label>
-                  </>
-                )}
-                {needsKey && (
-                  <label className="grid min-w-0 gap-1.5">
-                    {action === "rotate" ? "New API key" : "API key"}
-                    <Input
-                      name="secret"
-                      type="password"
-                      required={!operator.preview}
-                      disabled={operator.preview}
-                      autoComplete="off"
-                      spellCheck={false}
-                      maxLength={4096}
-                      placeholder={operator.preview ? "Preview uses a simulated key" : "Paste an API key"}
-                    />
-                  </label>
-                )}
-                {needsKey && (
-                  <div className="flex items-start gap-2 rounded-md bg-field px-3 py-2.5 text-xs text-fg-muted">
-                    <ShieldCheck size={16} className="shrink-0" />Keys are encrypted. Apps only receive model access.
-                  </div>
-                )}
-                {action === "rotate" && <p>Linked profiles will use the new key on their next request.</p>}
-                {action === "test" && <p>Request the model inventory without sending a prompt.</p>}
-                {action === "disable" && <p>Linked profiles will stop accepting new requests.</p>}
-                {action === "enable" && <p>Linked profiles will be able to use this connection again.</p>}
-                {invalid && <p role="alert">Enter a name and a valid key.</p>}
-                {result._tag === "Failure" && (
-                  <p role="alert">
-                    {action === "test"
-                      ? "Couldn’t list models. Check the key and model permissions."
-                      : "Couldn’t save. Check the connection name and refresh your owner session."}
-                  </p>
-                )}
-              </DialogBody>
-              <DialogFooter>
-                <DialogClose size="md">Cancel</DialogClose>
-                <Button type="submit" loading={result.waiting} disabled={result.waiting}>{actions[action]}</Button>
-              </DialogFooter>
-            </form>
-          )}
+        {children}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function KeyNotice() {
+  return (
+    <div className="flex items-start gap-2 rounded-md bg-field px-3 py-2.5 text-xs text-fg-muted">
+      <ShieldCheck size={16} className="shrink-0" />Keys are encrypted. Apps only receive model access.
+    </div>
+  )
+}
+
+function KeyField(
+  { label, field, preview }: {
+    label: string
+    preview: boolean
+    field: {
+      state: { value: string; meta: { isTouched: boolean; errors: ReadonlyArray<unknown> } }
+      handleChange: (value: string) => void
+      handleBlur: () => void
+    }
+  }
+) {
+  const error = fieldError(field.state.meta)
+
+  return (
+    <Field invalid={!!error}>
+      <FieldLabel>{label}</FieldLabel>
+      <Input
+        type="password"
+        disabled={preview}
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={4096}
+        placeholder={preview ? "Preview uses a simulated key" : "Paste an API key"}
+        value={preview ? "" : field.state.value}
+        onBlur={field.handleBlur}
+        onChange={(event) => field.handleChange(event.currentTarget.value)}
+      />
+      {error && <FieldError>{error}</FieldError>}
+    </Field>
+  )
+}
+
+function AddProviderDialog({ close }: { close: () => void }) {
+  const { operator, notify } = useScreen()
+  const add = useWrite(addConnection)
+  const form = useForm({
+    defaultValues: { provider: "anthropic", name: "", key: operator.preview ? "preview" : "" },
+    validators: { onChange: Schema.toStandardSchemaV1(addProviderForm) },
+    onSubmit: ({ value }) =>
+      add.submit(Schema.decodeSync(addProviderForm)(value)).then((exit) => {
+        if (Exit.isFailure(exit)) return
+
+        notify("Connection saved")
+        close()
+      })
+  })
+
+  return (
+    <ProviderDialog
+      title="Add provider"
+      description="Choose a provider and name this connection."
+      pending={add.pending}
+      close={close}
+    >
+      <form
+        className="flex min-h-0 flex-col"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void form.handleSubmit()
+        }}
+      >
+        <DialogBody className="grid grid-cols-1 gap-4">
+          <form.Field name="provider">
+            {(field) => (
+              <ProviderPicker
+                label="Provider"
+                value={field.state.value}
+                change={field.handleChange}
+                options={providers.literals.filter((id) => id !== "ollama").map((id) => ({
+                  id,
+                  name: providerName(id),
+                  provider: id,
+                  enabled: true
+                }))}
+              />
+            )}
+          </form.Field>
+          <form.Field name="name">
+            {(field) => (
+              <Field invalid={!!fieldError(field.state.meta)}>
+                <FieldLabel>Connection name</FieldLabel>
+                <Input
+                  maxLength={80}
+                  placeholder="Production"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.currentTarget.value)}
+                />
+                {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="key">
+            {(field) => <KeyField label="API key" field={field} preview={operator.preview} />}
+          </form.Field>
+          <KeyNotice />
+          {add.failure && (
+            <p role="alert">
+              {failureMessage(add.result) ?? "Couldn’t save. Check the connection name and refresh your owner session."}
+            </p>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <DialogClose size="md">Cancel</DialogClose>
+          <Button type="submit" loading={add.pending} disabled={add.pending}>Add provider</Button>
+        </DialogFooter>
+      </form>
+    </ProviderDialog>
+  )
+}
+
+function RotateDialog({ connection, close }: { connection: Connection; close: () => void }) {
+  const { operator, notify } = useScreen()
+  const update = useWrite(updateConnection(connection.id))
+  const form = useForm({
+    defaultValues: { provider: String(connection.provider), key: operator.preview ? "preview" : "" },
+    validators: { onChange: Schema.toStandardSchemaV1(rotateProviderForm) },
+    onSubmit: ({ value }) =>
+      update.submit(Schema.decodeSync(rotateProviderForm)(value)).then((exit) => {
+        if (Exit.isFailure(exit)) return
+
+        notify("Connection saved")
+        close()
+      })
+  })
+
+  return (
+    <ProviderDialog
+      title={titles.rotate}
+      description={connection.name + " (" + providerName(connection.provider) + ")"}
+      pending={update.pending}
+      close={close}
+    >
+      <form
+        className="flex min-h-0 flex-col"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void form.handleSubmit()
+        }}
+      >
+        <DialogBody className="grid grid-cols-1 gap-4">
+          <form.Field name="key">
+            {(field) => <KeyField label="New API key" field={field} preview={operator.preview} />}
+          </form.Field>
+          <KeyNotice />
+          <p>Linked profiles will use the new key on their next request.</p>
+          {update.failure && (
+            <p role="alert">
+              {failureMessage(update.result) ?? "Couldn’t save. Refresh your owner session and try again."}
+            </p>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <DialogClose size="md">Cancel</DialogClose>
+          <Button type="submit" loading={update.pending} disabled={update.pending}>{titles.rotate}</Button>
+        </DialogFooter>
+      </form>
+    </ProviderDialog>
+  )
+}
+
+function ToggleDialog({ connection, enabled, close }: { connection: Connection; enabled: boolean; close: () => void }) {
+  const { notify } = useScreen()
+  const update = useWrite(updateConnection(connection.id))
+  const title = enabled ? titles.enable : titles.disable
+
+  return (
+    <ProviderDialog
+      title={title}
+      description={connection.name + " (" + providerName(connection.provider) + ")"}
+      pending={update.pending}
+      close={close}
+    >
+      <DialogBody className="grid gap-4">
+        <p>
+          {enabled
+            ? "Linked profiles will be able to use this connection again."
+            : "Linked profiles will stop accepting new requests."}
+        </p>
+        {update.failure && (
+          <p role="alert">
+            {failureMessage(update.result) ?? "Couldn’t save. Refresh your owner session and try again."}
+          </p>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        <DialogClose size="md">Cancel</DialogClose>
+        <Button
+          loading={update.pending}
+          disabled={update.pending}
+          onClick={() =>
+            void update.submit({ provider: connection.provider, enabled }).then((exit) => {
+              if (Exit.isFailure(exit)) return
+
+              notify("Connection saved")
+              close()
+            })}
+        >
+          {title}
+        </Button>
+      </DialogFooter>
+    </ProviderDialog>
+  )
+}
+
+function TestDialog({ connection, close }: { connection: Connection; close: () => void }) {
+  const { operator } = useScreen()
+  const test = useWrite(testConnection(connection.id))
+  const models = test.result._tag === "Success" ? test.result.value : undefined
+
+  return (
+    <ProviderDialog
+      title={titles.test}
+      description={connection.name + " (" + providerName(connection.provider) + ")"}
+      pending={test.pending}
+      close={close}
+    >
+      <DialogBody>
+        {models ?
+          (
+            <>
+              <p role="status">
+                {operator.preview ? "Preview" : "Connection verified"}. Found {models.length}{" "}
+                {models.length === 1 ? "model" : "models"}.
+              </p>
+              <ul className="mt-3 max-h-60 empty:hidden overflow-auto overscroll-contain divide-y divide-hairline rounded-lg border border-hairline break-all font-mono text-xs text-fg-muted [&_li]:px-3 [&_li]:py-2">
+                {models.map((model) => <li key={model}>{model}</li>)}
+              </ul>
+            </>
+          ) :
+          <p>Request the model inventory without sending a prompt.</p>}
+        {test.failure !== undefined || test.result._tag === "Failure"
+          ? (
+            <p role="alert" className="mt-3">
+              {failureMessage(test.result) ?? "Couldn’t list models. Check the key and model permissions."}
+            </p>
+          )
+          : null}
+      </DialogBody>
+      <DialogFooter>
+        <DialogClose size="md">Close</DialogClose>
+        {!models && (
+          <Button
+            loading={test.pending}
+            disabled={test.pending}
+            onClick={() => void test.submit(connection.provider)}
+          >
+            {titles.test}
+          </Button>
+        )}
+      </DialogFooter>
+    </ProviderDialog>
   )
 }

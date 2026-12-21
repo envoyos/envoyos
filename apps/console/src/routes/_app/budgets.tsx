@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
+
+import { RouteFailure } from "../../components/RouteFailure.tsx"
+import { budgetsAtom } from "../../features/intelligence/atoms/budgets.ts"
+import { BudgetCardsSkeleton } from "../../features/intelligence/components/BudgetCardsSkeleton.tsx"
 import { BudgetsScreen } from "../../features/intelligence/screens/BudgetsScreen.tsx"
-import { preloadView } from "../../lib/routeView.ts"
+import { preload } from "../../lib/preload.ts"
 
 /**
  * @stability unstable
@@ -8,7 +12,9 @@ import { preloadView } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/budgets")({
-  staticData: { page: "budgets" },
-  loader: preloadView("budgets"),
+  staticData: { page: "budgets", ownsData: true },
+  loader: ({ context }) => preload(context.registry, budgetsAtom),
+  pendingComponent: BudgetCardsSkeleton,
+  errorComponent: RouteFailure,
   component: BudgetsScreen
 })

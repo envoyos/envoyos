@@ -45,10 +45,7 @@ export function LegacyConfirm(
   })
 
   const danger = [
-    "removeBudget",
-    "revokeClient",
-    "stop",
-    "close"
+    "stop"
   ].includes(action)
 
   useEffect(() => {
@@ -80,9 +77,6 @@ export function LegacyConfirm(
           <small className="ml-2 text-fg-muted">{String(row.id)}</small>
         )}
       </p>
-      {action === "removeBudget" && (
-        <p>Removing this {String(row.period)} limit allows spending up to any other applicable limits.</p>
-      )}
     </Confirm>
   )
 }

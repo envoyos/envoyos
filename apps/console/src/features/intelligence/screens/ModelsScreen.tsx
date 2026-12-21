@@ -3,30 +3,51 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { profile } from "@envoyos/protocol/ai/Profiles"
-import { Schema } from "effect"
-
 import { Collection } from "../../../components/Collection.tsx"
+import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { profilesAtom } from "../atoms/profiles.ts"
+import { ModelSetup } from "../components/ModelSetup.tsx"
+import { RowActionsContext } from "../components/RowActions.tsx"
 
 /**
- * Inspect the current revision without disclosing vault references.
+ * List model profiles with whether their rates are current.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function ModelsScreen() {
   const screen = useScreen()
-  const rows = screen.rows.map((item) => {
-    if (!Schema.is(profile)(item)) return item
-    const rates = item.provider === "ollama" ? "Local" : !item.pricing ?
-      "Unavailable" :
-      item.pricing.expiresAt && item.pricing.expiresAt <= Date.now()
-      ? "Expired"
-      : "Available"
 
-    return { ...item, rates }
-  })
+  return (
+    <QueryState atom={profilesAtom} name="model profiles" pending={<CollectionSkeleton />}>
+      {(profiles) => {
+        const now = Date.now()
+        const rows = profiles.map((profile) => ({
+          ...profile,
+          rates: profile.provider === "ollama"
+            ? "Local"
+            : !profile.pricing
+            ? "Unavailable"
+            : profile.pricing.expiresAt && profile.pricing.expiresAt <= now
+            ? "Expired"
+            : "Available"
+        }))
+        const byName = new Map(profiles.map((profile) => [profile.name, profile]))
 
-  return <Collection {...screen} rows={rows} />
+        return (
+          <RowActionsContext
+            value={(row) => {
+              const profile = byName.get(String(row.name))
+
+              return profile && <ModelSetup profile={profile} />
+            }}
+          >
+            <Collection {...screen} rows={rows} />
+          </RowActionsContext>
+        )
+      }}
+    </QueryState>
+  )
 }

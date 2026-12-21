@@ -23,7 +23,11 @@ const decodeOccurrences = Schema.decodeUnknownEffect(Schema.Array(Occurrence))
  * @since 0.0.1
  */
 export const schedulesAtom = previewQuery<ReadonlyArray<Schedule>, unknown>(
-  EnvoyosApiClient.query("schedules", "list", { reactivityKeys: queryKeys.schedules.list, timeToLive: "1 minute" }),
+  EnvoyosApiClient.query("schedules", "list", {
+    query: {},
+    reactivityKeys: queryKeys.schedules.list,
+    timeToLive: "1 minute"
+  }),
   (preview, get) => preview.list(previewView("schedules"), get).pipe(Effect.flatMap(decodeSchedules))
 )
 

@@ -29,8 +29,6 @@ export function ResourceList(
     header?: ReactNode
     toolbar?: ReactNode
     inspector?: ReactNode
-    /** The server's cursor for the following page, for a route that pages with one. */
-    next?: string | null
     related?: ComponentProps<typeof Inspector>["related"]
     controls?: ReactNode
     children?: ReactNode

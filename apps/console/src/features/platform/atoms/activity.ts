@@ -16,6 +16,9 @@ import { applicationsAtom } from "./applications.ts"
 // The overview panels render rows through the shared activity panel, which reads untyped entries.
 const entries = (rows: ReadonlyArray<Entry>): ReadonlyArray<Entry> => rows
 
+// Runs and events come as cursor pages. The overview shows the newest page only.
+const newest = ({ items }: { readonly items: ReadonlyArray<Entry> }): ReadonlyArray<Entry> => items
+
 // Preview fixtures name installed apps by slug, while the live API names them by installation ID.
 const previewRows =
   (page: "runs" | "events" | "schedules", app: string) => (preview: PreviewSource, get: Atom.AtomContext) =>
@@ -40,7 +43,7 @@ export const applicationRunsAtom = Atom.family((app: string) =>
         reactivityKeys: queryKeys.runs.list,
         timeToLive: "1 minute"
       }),
-      entries
+      newest
     ),
     previewRows("runs", app)
   )
@@ -60,7 +63,7 @@ export const applicationEventsAtom = Atom.family((app: string) =>
         reactivityKeys: queryKeys.events.list,
         timeToLive: "1 minute"
       }),
-      entries
+      newest
     ),
     previewRows("events", app)
   )

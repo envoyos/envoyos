@@ -1,4 +1,4 @@
-@source "./";
+@source "./AccessPanel.tsx";
 
 @layer components {
   .access-shell {

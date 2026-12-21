@@ -5,7 +5,7 @@
  */
 import "./styles.css"
 import { previewState } from "@envoyos/react-host/Preview"
-import { initializeTheme } from "@envoyos/ui/theme"
+import { initializeTheme } from "@envoyos/ui/theme-preference"
 import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 

@@ -36,9 +36,10 @@ const decode = Schema.decodeUnknownOption(Schema.fromJsonString(LiveMessage))
 const capacity = 32
 
 /**
- * Opens a credentialed stream when consumed. An initial refresh follows server registration
- * and each reconnect. Revalidate on refresh and fetch changed records through the app API.
- * Recheck the session after an opaque HTTP failure. Revocation ends the stream. Interrupt consumption to unsubscribe.
+ * Opens a credentialed stream when consumed. The server sends a refresh after registration, after each
+ * reconnect and after any gap in its delivery. No timer forces one. Revalidate on refresh and fetch changed
+ * records through the app API. Recheck the session after an opaque HTTP failure. Revocation ends the stream.
+ * Interrupt consumption to unsubscribe.
  *
  * @stability unstable
  * @category constructors
@@ -164,9 +165,4 @@ export const subscribe = ({ app, baseUrl, id, onStatus, principal, resource }: S
       connect()
     }, { signal })
     connect()
-
-    return yield* Effect.forever(Effect.gen(function*() {
-      yield* Effect.sleep("30 seconds")
-      if (source?.readyState === EventSource.OPEN) refresh()
-    }))
   }), { bufferSize: capacity, strategy: "sliding" })

@@ -20,6 +20,7 @@ import {
   Layer,
   PubSub,
   Redacted,
+  Schedule,
   Schema,
   type Scope,
   Stream
@@ -33,6 +34,7 @@ import {
   failureStatus,
   IssuerUnavailable,
   readFailure,
+  readSignals,
   readStream,
   type Refusal,
   sessionFailure
@@ -249,6 +251,31 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     timeToLive: (exit) => Exit.isSuccess(exit) ? Duration.millis(exit.value.decision.ttl) : Duration.zero
   })
   const revocations = yield* PubSub.sliding<number>(1)
+
+  // One watch per process. Core pushes `Revoked` when grants, guests or sessions of this installation change. A frame
+  // may have been missed whenever the watch is down, so every start and end of a watch drops every decision.
+  yield* Effect.gen(function*() {
+    yield* Cache.invalidateAll(decisions)
+
+    const response = yield* post("session", { ...binding, _tag: "Watch" }).pipe(
+      Effect.mapError(() => new IssuerUnavailable())
+    )
+    if (response.status !== 200) return yield* Effect.fail(sessionFailure(yield* readFailure(response)))
+
+    yield* readSignals(response, binding).pipe(
+      Stream.runForEach((frame) =>
+        frame._tag === "Revoked"
+          ? Cache.invalidateAll(decisions).pipe(Effect.andThen(PubSub.publish(revocations, frame.generation)))
+          : Effect.void
+      )
+    )
+
+    return yield* new IssuerUnavailable()
+  }).pipe(
+    Effect.ensuring(Cache.invalidateAll(decisions)),
+    Effect.retry(Schedule.min([Schedule.exponential("1 second"), Schedule.spaced("30 seconds")])),
+    Effect.forkScoped
+  )
 
   // Expiry follows the clock `installed` was built with, not the clock of the server fiber that serves the request.
   const lookup = (token: string) => Cache.get(decisions, token).pipe(Effect.provideService(Clock.Clock, clock))

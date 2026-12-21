@@ -165,20 +165,37 @@ interface Binding {
   readonly origin: string | undefined
 }
 
-/** @internal */
-export const readValue = Effect.fnUntraced(function*(value: unknown, binding: Binding) {
+const readFrame = Effect.fnUntraced(function*(value: unknown, binding: Binding) {
   const reply = yield* Schema.decodeUnknownEffect(Reply)(value).pipe(Effect.mapError(() => new IssuerUnavailable()))
   if (
-    reply._tag !== "Data" || !reply.allowed || reply.installation !== binding.installation ||
-    reply.issuer !== binding.issuer || reply.application !== binding.application ||
-    (binding.origin !== undefined && reply.origin !== binding.origin)
+    reply._tag === "Unsupported" || reply.installation !== binding.installation || reply.issuer !== binding.issuer ||
+    reply.application !== binding.application || (binding.origin !== undefined && reply.origin !== binding.origin)
   ) return yield* new IssuerUnavailable()
+
+  return reply
+})
+
+/** @internal */
+export const readValue = Effect.fnUntraced(function*(value: unknown, binding: Binding) {
+  const reply = yield* readFrame(value, binding)
+  if (reply._tag !== "Data" || !reply.allowed) return yield* new IssuerUnavailable()
 
   return reply.value
 })
 
-/** @internal */
-export function readStream(response: HttpClientResponse.HttpClientResponse, binding: Binding) {
+const readSignal = Effect.fnUntraced(function*(value: unknown, binding: Binding) {
+  const reply = yield* readFrame(value, binding)
+  if (reply._tag !== "Revoked" && reply._tag !== "Alive") return yield* new IssuerUnavailable()
+
+  return reply
+})
+
+// An issuer stream that stays silent for three minutes fails.
+const frames = <A>(
+  response: HttpClientResponse.HttpClientResponse,
+  binding: Binding,
+  read: (value: unknown, binding: Binding) => Effect.Effect<A, IssuerUnavailable>
+) => {
   if (response.headers["content-type"]?.split(";")[0] !== "application/x-ndjson") {
     return Stream.fail(new IssuerUnavailable())
   }
@@ -188,7 +205,18 @@ export function readStream(response: HttpClientResponse.HttpClientResponse, bind
     Stream.splitLines,
     Stream.timeoutOrElse({ duration: "3 minutes", orElse: () => Stream.fail(new IssuerUnavailable()) }),
     Stream.mapEffect((line) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(line)),
-    Stream.mapEffect((value) => readValue(value, binding)),
+    Stream.mapEffect((value) => read(value, binding)),
     Stream.mapError(() => new IssuerUnavailable())
   )
 }
+
+/** @internal */
+export const readStream = (response: HttpClientResponse.HttpClientResponse, binding: Binding) =>
+  frames(response, binding, readValue)
+
+/**
+ * The `Revoked` and `Alive` frames of a watch, each bound to this installation.
+ * @internal
+ */
+export const readSignals = (response: HttpClientResponse.HttpClientResponse, binding: Binding) =>
+  frames(response, binding, readSignal)

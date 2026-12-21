@@ -53,6 +53,8 @@ it.effect(
         assert.strictEqual(req.redirect, "error")
         assert.isFalse(req.headers.has("cookie"))
         return req.json().then(async (input) => {
+          // The watch connects and stays silent. Revocation pushes have their own test.
+          if (input._tag === "Watch") return new Promise<Response>(() => {})
           if (input._tag === "Authorize") {
             checks.push(input.token)
             if (hold) await hold
@@ -335,3 +337,118 @@ it.effect(
       assert.equal((yield* Effect.flip(invoke))._tag, "IssuerUnavailable")
     }).pipe(Effect.provide(FetchHttpClient.layer))
 )
+
+it.effect("drops cached decisions on a pushed revocation and ends streams whose grant changed", () =>
+  Effect.gen(function*() {
+    const app = Application.make({
+      id: "journal",
+      name: "Journal",
+      description: "Private journal",
+      version: "1.0.0",
+      surfaces: ["web", "api"],
+      capabilities: { required: ["entries.read"], optional: [] },
+      database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
+      access: { actions: ["entries.read"], tester: false }
+    })
+    const origin = "https://journal.example.org"
+    const issuer = "https://api.example.org"
+    const installation = InstallationId.make(randomUUID())
+    const secret = randomBytes(32).toString("base64url")
+    const key = createHash("sha256").update(secret).digest("base64url")
+    const token = randomBytes(32).toString("base64url")
+    const binding = { application: app.id, origin, issuer, installation }
+    const grant = { id: InstallationId.make(randomUUID()), workspace: "family", actions: ["entries.read"], revision: 1 }
+    const encoder = new TextEncoder()
+    let watch!: ReadableStreamDefaultController<Uint8Array>
+    let authorized = 0
+
+    const fetch: typeof globalThis.fetch = (url, init) =>
+      new Request(url, init).json().then((input) => {
+        if (input._tag === "Watch") {
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start: (controller) => {
+                watch = controller
+              }
+            }),
+            { headers: { "content-type": "application/x-ndjson" } }
+          )
+        }
+
+        authorized++
+        const body = JSON.stringify({
+          ...binding,
+          token: createHash("sha256").update(input.token).digest("base64url"),
+          actor: { id: "guest", kind: "guest", fresh: false },
+          grant: { ...grant, tester: false, expires: Date.now() + 86400000 },
+          csrf: "proof",
+          revision: 1,
+          name: "Journal",
+          operations: ["entries.read"],
+          issued: 0,
+          ttl: 15000
+        })
+        const proof = createHmac("sha256", key).update("envoyos:decision:1:" + body).digest("base64url")
+        return Response.json({ ...binding, _tag: "Authorize", body, proof })
+      })
+    const client = HttpClient.transformResponse(
+      yield* HttpClient.HttpClient,
+      (response) => Effect.provideService(response, FetchHttpClient.Fetch, fetch)
+    )
+    const auth = yield* installed(app, { allowGuests: true }).pipe(
+      Effect.provideService(HttpClient.HttpClient, client),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_ISSUER: issuer,
+        ENVOYOS_TRANSPORT: "private",
+        ENVOYOS_ORIGIN: origin,
+        ENVOYOS_INSTALLATION: installation,
+        ENVOYOS_CREDENTIAL: secret
+      })))
+    )
+    const scope = auth.protectWith(() => ({ operation: "entries.read", resource: "entry/1" }))
+    const routes = Layer.mergeAll(
+      HttpRouter.add("GET", "/entry", HttpServerResponse.text("entry")),
+      HttpRouter.add(
+        "GET",
+        "/live",
+        HttpServerResponse.stream(Stream.concat(Stream.make(encoder.encode("open")), Stream.never))
+      )
+    ).pipe(Layer.provide(scope))
+    const { handler, dispose } = HttpRouter.toWebHandler(routes, { disableLogger: true })
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
+    const request = (path: string) =>
+      Effect.promise(() =>
+        handler(
+          new Request(origin + path, { headers: { host: "journal.example.org", cookie: "__Host-installed=" + token } })
+        )
+      )
+    const settle = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
+    const push = (generation: number) =>
+      Effect.sync(() =>
+        watch.enqueue(encoder.encode(JSON.stringify({ ...binding, _tag: "Revoked", generation }) + "\n"))
+      ).pipe(Effect.andThen(settle))
+
+    yield* settle
+    const stream = yield* request("/live")
+    const reader = stream.body!.getReader()
+    assert.strictEqual(new TextDecoder().decode((yield* Effect.promise(() => reader.read())).value), "open")
+    assert.strictEqual((yield* request("/entry")).status, 200)
+    assert.strictEqual(authorized, 1)
+
+    // A revocation drops the decision. The open stream and the next request share one new Authorize call.
+    yield* push(1)
+    assert.strictEqual((yield* request("/entry")).status, 200)
+    assert.strictEqual(authorized, 2)
+
+    // The grant revision changed, so the open stream ends at the revalidation the push triggers.
+    grant.revision = 2
+    yield* push(2)
+    assert.isTrue((yield* Effect.promise(() => reader.read())).done)
+    assert.strictEqual(authorized, 3)
+
+    // A dropped watch may have missed frames, so it drops every decision too.
+    yield* Effect.sync(() => watch.close()).pipe(Effect.andThen(settle))
+    assert.strictEqual((yield* request("/entry")).status, 200)
+    assert.strictEqual(authorized, 4)
+  }).pipe(Effect.provide(FetchHttpClient.layer)))

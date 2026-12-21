@@ -78,7 +78,7 @@ const program = Effect.gen(function*() {
   )
 })
 
-program.pipe(Effect.provide(database), NodeRuntime.runMain)
+program.pipe(Effect.scoped, Effect.provide(database), NodeRuntime.runMain)
 `,
   "server/Migrate.ts": `import { NodeRuntime } from "@effect/platform-node"
 import { database } from "@envoyos/runtime/Database"

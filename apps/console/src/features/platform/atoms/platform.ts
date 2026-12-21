@@ -21,10 +21,6 @@ const systemApplicationsAtom = EnvoyosApiClient.query("system", "applications", 
   reactivityKeys: queryKeys.platform.list
 })
 
-const systemStatusAtom = EnvoyosApiClient.query("system", "status", {
-  reactivityKeys: queryKeys.platform.list
-})
-
 const machinesListAtom = EnvoyosApiClient.query("machines", "list", {
   reactivityKeys: queryKeys.machines.list
 })
@@ -43,11 +39,8 @@ export const platformQueries = {
     const ids = new Set(installed.map((app) => app.slug))
     return [...apps.filter((app) => !ids.has(app.id)), ...installed.map(installationRow)]
   }),
-  "deployments": Effect.fnUntraced(function*(_view, get) {
-    const release = yield* get.result(systemStatusAtom)
-
-    return [{ name: "Current release", id: release.revision, ...release }]
-  }),
+  // The deployments routes read `deploymentsAtom` and own their states.
+  "deployments": () => Effect.succeed([]),
   "machines": (_view, get) => get.result(machinesListAtom)
 } satisfies Record<string, Projection>
 

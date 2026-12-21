@@ -9,11 +9,12 @@ import type { HostStatus } from "@envoyos/protocol/Agent"
 import type { ConfigurationRequest, HostProviders } from "@envoyos/protocol/HostProviders"
 import { createRuntime } from "@envoyos/react/Runtime"
 import { Data, Effect } from "effect"
-import { Atom } from "effect/reactivity"
+import { AsyncResult, Atom } from "effect/reactivity"
 
 import { inspect } from "../atoms/details.ts"
 import type { Operation } from "../atoms/operation.ts"
 import { queries } from "../atoms/pages.ts"
+import { previewSourceAtom } from "../atoms/preview.ts"
 import type {
   flowInput,
   flows,
@@ -73,6 +74,8 @@ interface Source {
   connection?: { origin: string; csrf: string }
 }
 
+const idleAtom = Atom.make(AsyncResult.success<ReadonlyArray<Entry>>([]))
+
 /**
  * Keep preview state and authenticated queries in separate registries.
  * @stability unstable
@@ -84,6 +87,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
   const { registry } = runtime
 
   if (source.connection) registry.set(apiConnectionAtom, { ...source.connection, onUnauthorized: runtime.revoke })
+  else registry.set(previewSourceAtom, source)
 
   function collection(resource: string, read: Source["list"]) {
     const family = Atom.family((view: View) => {
@@ -159,7 +163,15 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     searchPreview: source.searchPreview,
     hostPreview: source.hostPreview,
     list,
-    detail: collection("details", source.detail)
+    detail: collection("details", source.detail),
+    // The shell reads this on routes that own their data, so it subscribes to no page projection.
+    idle: {
+      registry,
+      atom: idleAtom,
+      app: "system",
+      resource: "idle",
+      invalidate() {}
+    }
   }
 }
 

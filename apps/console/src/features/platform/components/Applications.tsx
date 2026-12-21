@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 
-import { useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button, buttonVariants } from "@envoyos/ui/button"
 import { ArrowUpRight, RocketIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
@@ -14,11 +14,12 @@ import { useLayoutEffect, useRef } from "react"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { Status } from "../../../components/Status.tsx"
 import type { bind } from "../../../lib/atomRegistry.ts"
-import { type Entry, humanize, keyOf, type View } from "../../../lib/records.ts"
+import { type Entry, humanize, type View } from "../../../lib/records.ts"
 import { ApplicationAccounts } from "../../connections/components/ApplicationAccounts.tsx"
 import { ApplicationIntelligence } from "../../intelligence/components/ApplicationIntelligence.tsx"
 import type { Page } from "../../shell/model/pages.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
+import { deploymentsAtom } from "../atoms/deployments.ts"
 import { serviceApp } from "../model/serviceApp.ts"
 import { ApplicationHost } from "./ApplicationHost.tsx"
 import { ApplicationIdentity } from "./ApplicationIdentity.tsx"
@@ -39,8 +40,9 @@ const tabs = ["Overview", "Deployments", "Resources", "Intelligence", "Settings"
 
 const observability = [pageInfo("metrics"), pageInfo("logs"), pageInfo("traces")]
 
-function HostRelease({ view, href, operator }: Props) {
-  const { result, refresh } = useQuery(operator.list({ ...view, page: "deployments", id: "", before: "" }))
+function HostRelease({ href }: Props) {
+  const result = useAtomValue(deploymentsAtom)
+  const refresh = useAtomRefresh(deploymentsAtom)
   if (result._tag === "Failure") {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2">
@@ -50,16 +52,16 @@ function HostRelease({ view, href, operator }: Props) {
     )
   }
   const loading = result._tag === "Initial"
-  const release = loading ? { version: "0.0.0", revision: "0000000" } : result.value[0]
+  const release = loading ? { id: "", version: "0.0.0", revision: "0000000" } : result.value[0]
   if (!release) return <span>Unavailable</span>
-  const version = String(release.version).replace(/^v/, "")
-  const revision = String(release.revision)
+  const version = release.version.replace(/^v/, "")
+  const { revision } = release
   return (
     <Skeleton loading={loading} label="Loading host release">
       <a
         className="focus-ring inline-flex max-w-full flex-wrap items-center gap-2 hover:underline"
         aria-label={`View host release v${version}, revision ${revision.slice(0, 8)}`}
-        href={href("deployments", keyOf(release))}
+        href={href("deployments", release.id)}
       >
         v{version}
         <code className="text-xs text-fg-muted" title={revision}>{revision.slice(0, 8)}</code>

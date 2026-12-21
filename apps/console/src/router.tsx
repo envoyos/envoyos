@@ -22,6 +22,8 @@ declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
     page?: Page
     detailPage?: boolean
+    /** The route preloads its own atoms and renders its own states, so the shell reads no page data. Until 12.15. */
+    ownsData?: boolean
   }
 
   interface Register {

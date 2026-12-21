@@ -19,6 +19,7 @@ import { AsyncResult } from "effect/reactivity"
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { useMachineRows } from "../../platform/components/MachineIdentity.tsx"
 
+import { LoadFailure } from "../../../components/LoadFailure.tsx"
 import { RefreshFailed } from "../../../components/RefreshFailed.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
@@ -26,7 +27,6 @@ import { type Change, receipts } from "../../../lib/recordActions.ts"
 import { type Entry, keyOf, recordName, title } from "../../../lib/records.ts"
 import { ScreenContext } from "../../../providers/ScreenContext.tsx"
 import { LiveUpdates } from "../components/LiveUpdates.tsx"
-import { LoadFailure } from "../components/LoadFailure.tsx"
 import { Navigation } from "../components/Navigation.tsx"
 import { PageActions } from "../components/PageActions.tsx"
 import { InspectorSkeleton, PageSkeleton } from "../components/PageSkeleton.tsx"
@@ -40,12 +40,15 @@ import { linksFor } from "../model/links.ts"
 import { pages } from "../model/pages.ts"
 import { parentOf, sectionOf, settingsPages, workspaceArea, workspaceLinks } from "../model/sidebar.ts"
 
+import { refreshPreloaded } from "../../../lib/preload.ts"
 import { collectionOnly, listView, parseRoute, unreadView } from "../../../lib/routeView.ts"
 
 const Inspector = lazy(() =>
   import("../../../components/Inspector.tsx").then(({ Inspector }) => ({ default: Inspector }))
 )
-const Confirm = lazy(() => import("../../../components/Confirm.tsx").then(({ Confirm }) => ({ default: Confirm })))
+const LegacyConfirm = lazy(() =>
+  import("../../../components/LegacyConfirm.tsx").then(({ LegacyConfirm }) => ({ default: LegacyConfirm }))
+)
 
 // Same-origin links the shell routes itself. Hash links, new tabs and downloads stay with the browser.
 function internalAnchor(target: EventTarget | null) {
@@ -73,11 +76,13 @@ export function Workspace(
   const router = useRouter()
   const current = useRouterState({ select: (s) => s.location.href })
   const route = useRouterState({ select: (state) => state.matches.at(-1)?.staticData })
+  const loaderData = useRouterState({ select: (state) => state.matches.at(-1)?.loaderData })
   const { url, params, page, name, view } = parseRoute(current, route?.page ?? "overview")
   const { since, id, mode } = view
   const list = listView(view)
-  const query = operator.list(list)
-  const { result, refresh } = useQuery(query)
+  const owned = !!route?.ownsData
+  const { result, refresh: refreshPage } = useQuery(owned ? operator.idle : operator.list(list))
+  const refresh = owned ? () => refreshPreloaded(operator.runtime.registry, loaderData) : refreshPage
   const [opening, setOpening] = useState(true)
   useEffect(() => {
     if (result._tag !== "Initial") setOpening(false)
@@ -326,7 +331,7 @@ export function Workspace(
                 key={page + (view.inbox ?? "") + view.before + since + (view.level ?? "") + mode + (list.app ?? "") +
                   (page === "traces" || page === "applications" ? id : "")}
               >
-                {result._tag === "Initial" && page !== "overview" ?
+                {owned ? <Outlet /> : result._tag === "Initial" && page !== "overview" ?
                   <PageSkeleton detail={detailRoute} /> :
                   result._tag === "Failure" && Option.isNone(loaded) ?
                   <LoadFailure name={name} offline={scenario === "offline" || !navigator.onLine} retry={refresh} /> :
@@ -407,7 +412,7 @@ export function Workspace(
           />
           {change && (
             <Suspense fallback={<p className="sr-only" role="status">Opening…</p>}>
-              <Confirm
+              <LegacyConfirm
                 operator={operator}
                 change={change}
                 cancel={() => setChange(null)}

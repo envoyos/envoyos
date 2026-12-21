@@ -39,7 +39,7 @@ export function Console({ create, scenario, origin, denied, controls }: {
   controls: ReactNode
 }) {
   const [operator] = useState(create)
-  const [router] = useState(() => getRouter({ operator, scenario, origin }))
+  const [router] = useState(() => getRouter({ operator, scenario, origin, registry: operator.runtime.registry }))
   const review = useRouterState({
     router,
     select: ({ location }) => location.pathname === "/mcp" && new URLSearchParams(location.searchStr).has("authorize")

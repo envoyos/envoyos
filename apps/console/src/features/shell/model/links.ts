@@ -54,6 +54,6 @@ export function linksFor(view: View, params: URLSearchParams, scenario: string |
       return "/" + target + "/" + encodeURIComponent(record) + "?" + query
     }
     if (record) query.set("id", record)
-    return "/" + target + "?" + query
+    return (target === "overview" ? "/" : "/" + target) + "?" + query
   }
 }

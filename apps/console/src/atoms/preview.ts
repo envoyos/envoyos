@@ -1,0 +1,110 @@
+/**
+ * Preview fixtures for feature atoms, until preview serves its own API client (phase 13).
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Unavailable } from "@envoyos/sdk/Errors"
+import { Effect } from "effect"
+import { type AsyncResult, Atom } from "effect/reactivity"
+
+import type { Change } from "../lib/recordActions.ts"
+import type { Entry, View } from "../lib/records.ts"
+import type { Operation } from "./operation.ts"
+
+/**
+ * The preview world's reads and writes, as the legacy page projections see them.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface PreviewSource {
+  readonly list: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
+  readonly detail: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
+  readonly write: (action: Change["action"]) => Operation
+}
+
+/**
+ * Set by `bind` in a preview registry, and never in a live one. Feature atoms read it to choose their fixture.
+ * @stability unstable
+ * @category atoms
+ * @since 0.0.1
+ */
+export const previewSourceAtom = Atom.make<PreviewSource | undefined>(undefined).pipe(Atom.keepAlive)
+
+// Preview failures stand for an unreachable service, so screens show the same copy as a live outage.
+const unavailable = Effect.mapError(() => new Unavailable({}))
+
+/**
+ * A query that reads `live` in a live registry and `fixture` in a preview registry. The live atom is never built in
+ * preview, so preview makes no API request. Refresh reaches whichever one the registry built.
+ *
+ * ```ts
+ * import { EnvoyosApiClient } from "@envoyos/client/Atoms"
+ * import { queryKeys } from "@envoyos/client/QueryKeys"
+ * import { Effect } from "effect"
+ * import { previewQuery } from "./atoms/preview.ts"
+ *
+ * export const statusAtom = previewQuery(
+ *   EnvoyosApiClient.query("system", "status", { reactivityKeys: queryKeys.platform.list, timeToLive: "1 minute" }),
+ *   (preview, get) => preview.list(previewView("deployments"), get).pipe(Effect.map(toStatus))
+ * )
+ * ```
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export function previewQuery<A, E>(
+  live: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  fixture: (preview: PreviewSource, get: Atom.AtomContext) => Effect.Effect<A, unknown>
+): Atom.Atom<AsyncResult.AsyncResult<A, E | Unavailable>> {
+  const simulated = Atom.make((get) => {
+    const preview = get(previewSourceAtom)
+
+    return preview ? fixture(preview, get).pipe(unavailable) : Effect.never
+  })
+
+  return Atom.readable(
+    (get): AsyncResult.AsyncResult<A, E | Unavailable> => get(previewSourceAtom) ? get(simulated) : get(live),
+    (refresh) => {
+      refresh(live)
+      refresh(simulated)
+    }
+  )
+}
+
+/**
+ * A write that runs `live` in a live registry and `fixture` in a preview registry. Wrap the per-record mutation, so
+ * each family entry keeps its own pending state in both modes.
+ *
+ * ```ts
+ * export const retryRun = Atom.family((id: string) =>
+ *   previewWrite(
+ *     EnvoyosApiClient.runtime.fn<RetryInput>()((input) => retry(id, input)),
+ *     (input, preview, get) => preview.write("retry")({ row: { id }, params: { id }, key: "", value: "" }, get)
+ *   ).pipe(Atom.setIdleTTL(0))
+ * )
+ * ```
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export function previewWrite<I, A, E>(
+  live: Atom.AtomResultFn<I, A, E>,
+  fixture: (input: I, preview: PreviewSource, get: Atom.FnContext) => Effect.Effect<A, unknown>
+): Atom.AtomResultFn<I, A, E | Unavailable> {
+  return Atom.fn<I>()((input, get): Effect.Effect<A, E | Unavailable> => {
+    const preview = get(previewSourceAtom)
+
+    return preview ? fixture(input, preview, get).pipe(unavailable) : get.setResult(live, input)
+  })
+}
+
+/**
+ * The legacy view a preview fixture reads for one page.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export function previewView(page: View["page"], id = ""): View {
+  return { page, id, before: "", mode: "all", since: "1h" }
+}

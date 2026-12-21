@@ -101,3 +101,22 @@ previewTest("Console loads a sidebar destination while the pointer rests on it",
 
   await expect(data).not.toHaveAttribute("aria-current", "page")
 })
+
+previewTest("Console gives the overview one URL", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/overview?preview")
+
+  await expect(page).toHaveURL(/\/\?preview/)
+  await expect(page.getByRole("navigation", { name: "Console", exact: true })).toBeVisible()
+})
+
+previewTest("the Console 404 link navigates without loading a new document", async ({ page }) => {
+  const documents: Array<string> = []
+  page.on("request", (request) => {
+    if (request.resourceType() === "document") documents.push(request.url())
+  })
+  await page.goto(origins.api.replace("api.", "console.") + "/missing?preview")
+  await page.getByRole("link", { name: "Back to overview" }).click()
+
+  await expect(page.getByRole("navigation", { name: "Console", exact: true })).toBeVisible()
+  expect(documents).toHaveLength(1)
+})

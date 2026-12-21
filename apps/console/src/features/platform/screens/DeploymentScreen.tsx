@@ -1,10 +1,16 @@
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { buttonVariants } from "@envoyos/ui/button"
 import { ArrowUpRight, RocketIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
+import { useParams } from "@tanstack/react-router"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
+
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, humanize } from "../../../lib/records.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
+import { deploymentsAtom } from "../atoms/deployments.ts"
 
 const links = [pageInfo("applications"), pageInfo("machines"), pageInfo("logs"), pageInfo("traces")]
 
@@ -15,10 +21,13 @@ const links = [pageInfo("applications"), pageInfo("machines"), pageInfo("logs"),
  * @since 0.0.1
  */
 export function DeploymentScreen() {
-  const { selected, href } = useScreen()
+  const { href } = useScreen()
+  const { deploymentId } = useParams({ from: "/_app/deployments/$deploymentId" })
+  const deployments = Option.getOrElse(AsyncResult.value(useAtomValue(deploymentsAtom)), () => [])
+  const selected = deployments.find(({ id }) => id === deploymentId)
   if (!selected) return null
-  const capabilities = Array.isArray(selected.capabilities) ? selected.capabilities : []
-  const version = typeof selected.version === "string" && selected.version.replace(/^v/, "")
+  const capabilities = selected.capabilities ?? []
+  const version = selected.version.replace(/^v/, "")
   return (
     <section className="@container overflow-hidden rounded-xl border border-hairline">
       <header className="flex flex-wrap items-center justify-between gap-3 bg-panel/50 p-4">
@@ -29,9 +38,9 @@ export function DeploymentScreen() {
           <div className="min-w-0">
             <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
               {version ? "v" + version : "Version unavailable"}
-              {typeof selected.ready === "boolean" && <StatusValue name={selected.ready ? "Ready" : "Unavailable"} />}
+              {selected.ready !== undefined && <StatusValue name={selected.ready ? "Ready" : "Unavailable"} />}
             </h3>
-            {typeof selected.updated === "number" && (
+            {selected.updated !== undefined && (
               <p className="mt-1 text-xs text-fg-muted">
                 Updated {display("updated", selected.updated).replace(/^Today/, "today")}
               </p>
@@ -43,18 +52,14 @@ export function DeploymentScreen() {
         </a>
       </header>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3 border-t border-hairline p-4 text-xs empty:hidden [&_dt]:text-fg-muted">
-        {typeof selected.revision === "string" && (
-          <>
-            <dt>Revision</dt>
-            <dd>
-              <Identifier value={selected.revision} />
-            </dd>
-          </>
-        )}
+        <dt>Revision</dt>
+        <dd>
+          <Identifier value={selected.revision} />
+        </dd>
         {!!capabilities.length && (
           <>
             <dt>Capabilities</dt>
-            <dd title={capabilities.join(", ")}>{capabilities.map((item) => humanize(String(item))).join(", ")}</dd>
+            <dd title={capabilities.join(", ")}>{capabilities.map(humanize).join(", ")}</dd>
           </>
         )}
       </dl>

@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { createRootRouteWithContext } from "@tanstack/react-router"
+import { createRootRouteWithContext, Link } from "@tanstack/react-router"
+import type { AtomRegistry } from "effect/reactivity"
 import type { bind } from "../lib/atomRegistry.ts"
 
 /**
@@ -16,6 +17,8 @@ export interface ConsoleContext {
   readonly operator: ReturnType<typeof bind>
   readonly scenario: string | null
   readonly origin: string
+  /** The operator registry, for route loaders that `preload` feature atoms. */
+  readonly registry: AtomRegistry.AtomRegistry
 }
 
 /**
@@ -28,7 +31,7 @@ export const Route = createRootRouteWithContext<ConsoleContext>()({
   notFoundComponent: () => (
     <main className="grid min-h-dvh place-content-center gap-3 text-sm">
       <h1>Page not found</h1>
-      <a className="text-accent hover:underline" href="/">Back to overview</a>
+      <Link className="text-accent hover:underline" to="/" search>Back to overview</Link>
     </main>
   )
 })

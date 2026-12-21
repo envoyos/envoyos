@@ -10,7 +10,7 @@ import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { bindTheme } from "@envoyos/ui/theme"
 import { createFileRoute } from "@tanstack/react-router"
 
-import { lazy, type ReactNode, Suspense, useEffect, useState } from "react"
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from "react"
 
 import { LastWallpaper } from "../features/home/components/Wallpaper.tsx"
 import { lastPoster } from "../features/home/model/gallery.ts"
@@ -42,10 +42,11 @@ const scenarios = {
   loading: "Loading"
 }
 
-function Desktop({ scenario }: { scenario: string | null }) {
+function Desktop({ scenario, onShown }: { scenario: string | null; onShown?: () => void }) {
   const launch = useLaunch()
   const [runtime] = useState(() => homeRuntime(launch?.session))
   useEffect(() => runtime.revoke, [runtime])
+  useEffect(() => onShown?.(), [onShown])
 
   return (
     <runtime.Boundary>
@@ -63,7 +64,8 @@ function Desktop({ scenario }: { scenario: string | null }) {
 }
 
 // The desktop waits for the bootstrap read, then preferences. Painting the last wallpaper first replaces the
-// launch frame with what the owner saw last. The desktop covers it once it renders.
+// launch frame with what the owner saw last. It unmounts once the desktop renders, which paints the same poster
+// itself until its scene is ready.
 function Backdrop() {
   const [poster] = useState(() => lastPoster(false))
 
@@ -76,7 +78,7 @@ function Backdrop() {
     null
 }
 
-function HomeEntry({ fallback }: { fallback?: ReactNode }) {
+function HomeEntry({ fallback, onShown }: { fallback?: ReactNode; onShown: () => void }) {
   const owner = useOwner(false, "home")
   const setup = owner && owner.setup !== "complete"
 
@@ -86,12 +88,14 @@ function HomeEntry({ fallback }: { fallback?: ReactNode }) {
   }, [owner, setup, fallback])
 
   if (owner === undefined || setup) return null
-  return fallback ?? (owner ? <Desktop scenario={null} /> : null)
+  return fallback ?? (owner ? <Desktop scenario={null} onShown={onShown} /> : null)
 }
 
 function HomeRoute() {
   const selected = previewState("home", { ...scenarios, kyoto: scenarios.kamakura, horizon: scenarios.gargantua })
   const scenario = selected === "kyoto" ? "kamakura" : selected === "horizon" ? "gargantua" : selected
+  const [shown, setShown] = useState(false)
+  const show = useCallback(() => setShown(true), [])
 
   return (
     !scenario && import.meta.env.DEV && location.hostname === "localhost" ?
@@ -106,13 +110,13 @@ function HomeRoute() {
             <Desktop scenario={scenario} /> :
             (
               <>
-                <Backdrop />
+                {!shown && <Backdrop />}
                 <Launch
                   surface="home"
-                  signedOut={<HomeEntry />}
-                  unavailable={(fallback) => <HomeEntry fallback={fallback} />}
+                  signedOut={<HomeEntry onShown={show} />}
+                  unavailable={(fallback) => <HomeEntry fallback={fallback} onShown={show} />}
                 >
-                  {() => <Desktop scenario={null} />}
+                  {() => <Desktop scenario={null} onShown={show} />}
                 </Launch>
               </>
             )}

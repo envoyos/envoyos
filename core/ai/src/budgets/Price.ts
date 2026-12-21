@@ -8,7 +8,7 @@ import type * as AI from "@envoyos/protocol/AI"
 import { Clock, Effect } from "effect"
 
 import { reject } from "../Errors.ts"
-import type { Call, Profile } from "../Models.ts"
+import type { GatewayRequest, Profile } from "../Models.ts"
 
 /**
  * Provider token counts. Cached tokens are part of input, reasoning tokens part of output.
@@ -73,7 +73,7 @@ export const charge = Effect.fnUntraced(function*(pricing: typeof AI.pricing.Typ
  * @category operations
  * @since 0.0.1
  */
-export const estimate = Effect.fnUntraced(function*(profile: Profile, input: Call, sdkTools = false) {
+export const estimate = Effect.fnUntraced(function*(profile: Profile, input: GatewayRequest, sdkTools = false) {
   const pricing = profile.pricing
   const embedding = input.mode === "embedding"
   const output = embedding ? 0 : input.maxTokens ?? profile.maxTokens

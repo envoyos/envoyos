@@ -16,7 +16,7 @@ import { AIConfig } from "../AIConfig.ts"
 import { type Attribution, check, lock } from "../Budgets.ts"
 import { AIError, reject } from "../Errors.ts"
 import { installed, workload } from "../Grants.ts"
-import { type Call, type Profile, resolve } from "../Models.ts"
+import { type GatewayRequest, type Profile, resolve } from "../Models.ts"
 import { requests } from "../Schema.ts"
 import { charge, type Counts, estimate } from "./Price.ts"
 import { record } from "./Usage.ts"
@@ -32,7 +32,7 @@ export const reserve = Effect.fn("AI.reserve")(
   function*(
     principal: Principal,
     app: string,
-    input: Call,
+    input: GatewayRequest,
     profile: Profile,
     attempt: number,
     source: Attribution,

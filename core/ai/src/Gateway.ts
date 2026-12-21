@@ -18,7 +18,7 @@ import { finish, reserve, uncharged } from "./budgets/Ledger.ts"
 import { type Counts, estimate as price } from "./budgets/Price.ts"
 import { AIError, reject } from "./Errors.ts"
 import { validators } from "./generation/Structured.ts"
-import { access, type Call, type Profile, resolve } from "./Models.ts"
+import { access, type GatewayRequest, type Profile, resolve } from "./Models.ts"
 import { dispatch, prepare } from "./providers/Transport.ts"
 
 /** @internal */
@@ -34,7 +34,7 @@ type Emit = (chunk: typeof AI.chunk.Type) => Effect.Effect<void>
 const settle = (...input: Parameters<typeof finish>) =>
   finish(...input).pipe(Effect.mapError((error) => error instanceof AIError ? error : reject("Unknown")))
 
-type Candidate = { readonly profile: Profile; readonly input: Call }
+type Candidate = { readonly profile: Profile; readonly input: GatewayRequest }
 
 // Try each candidate in order. Only a failure that provably billed nothing moves on, so fallback never charges twice.
 const attempt = Effect.fnUntraced(function*(
@@ -177,7 +177,7 @@ const cut = (text: string, limit: number) => {
   return bytes.subarray(0, end).toString()
 }
 
-const batched = (input: Call, profile: Profile, inputs: ReadonlyArray<string>): Call => ({
+const batched = (input: GatewayRequest, profile: Profile, inputs: ReadonlyArray<string>): GatewayRequest => ({
   ...input,
   batch: { inputs: inputs.map((text) => cut(text, profile.context)), dimension: profile.dimension }
 })
@@ -290,7 +290,12 @@ export const embed: (
       onExcessProperty: "error"
     })(request).pipe(Effect.mapError(() => reject("Invalid")))
 
-    const input: Call = { ...fields, prompt: inputs[0], mode: "embedding", privacy: fields.privacy ?? "confidential" }
+    const input: GatewayRequest = {
+      ...fields,
+      prompt: inputs[0],
+      mode: "embedding",
+      privacy: fields.privacy ?? "confidential"
+    }
     const resolved = yield* resolve(principal, app, input, false, source.pinnedProfile, source.requireRole)
     const candidates = resolved.flatMap((profile) =>
       profile.dimension === undefined ? [] : [{ profile, dimension: profile.dimension }]

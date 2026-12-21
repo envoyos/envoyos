@@ -3,7 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { AIConfig } from "@envoyos/ai/AIConfig"
 import type { Counts } from "@envoyos/ai/budgets/Price"
 import { validators } from "@envoyos/ai/generation/Structured"
-import type { Call, Profile } from "@envoyos/ai/Models"
+import type { GatewayRequest, Profile } from "@envoyos/ai/Models"
 import { discover, dispatch, prepare } from "@envoyos/ai/providers/Transport"
 import { ConfigProvider, Effect, Layer, Redacted, Ref, Schema } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
@@ -110,7 +110,7 @@ const receiver = HttpRouter.serve(
   { disableListenLog: true, disableLogger: true }
 ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
 
-const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: Partial<Call> = {}) {
+const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: Partial<GatewayRequest> = {}) {
   const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
   const forward: typeof fetch = (url, init) => {
     const original = new URL(String(url))

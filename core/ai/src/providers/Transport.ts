@@ -15,7 +15,7 @@ import type { Counts } from "../budgets/Price.ts"
 import { AIError, reject } from "../Errors.ts"
 import { collector } from "../generation/Response.ts"
 import type { validators } from "../generation/Structured.ts"
-import type { Call, Profile } from "../Models.ts"
+import type { GatewayRequest, Profile } from "../Models.ts"
 import * as anthropic from "./anthropic/Request.ts"
 import * as cloudflare from "./cloudflare/Endpoint.ts"
 import * as compatible from "./compatible/Endpoint.ts"
@@ -48,7 +48,7 @@ const endpoint = Effect.fnUntraced(function*(profile: Pick<Profile, "provider">)
 export const prepare = Effect.fnUntraced(
   function*(
     profile: Profile,
-    input: Call,
+    input: GatewayRequest,
     stream: boolean,
     key: Redacted.Redacted<string> | undefined
   ) {
@@ -110,7 +110,7 @@ function bounded<E>(stream: Stream.Stream<Uint8Array, E>) {
 export const dispatch = Effect.fnUntraced(
   function*(
     request: HttpClientRequest.HttpClientRequest,
-    input: Call,
+    input: GatewayRequest,
     checks: Effect.Success<ReturnType<typeof validators>>,
     usage: Ref.Ref<Counts | undefined>,
     onText?: ((text: string) => Effect.Effect<void>) | undefined

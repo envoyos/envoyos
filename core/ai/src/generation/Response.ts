@@ -9,7 +9,7 @@ import { Effect, Schema } from "effect"
 
 import type { Counts } from "../budgets/Price.ts"
 import { reject } from "../Errors.ts"
-import type { Call } from "../Models.ts"
+import type { GatewayRequest } from "../Models.ts"
 import { normalizeUsage } from "../runtime/Usage.ts"
 import type { validators } from "./Structured.ts"
 
@@ -86,7 +86,7 @@ type ToolCall = { id: string; name: string; arguments: string; input?: Schema.Js
  * @since 0.0.1
  */
 export function collector(
-  input: Call,
+  input: GatewayRequest,
   checks: Effect.Success<ReturnType<typeof validators>>,
   streaming: boolean
 ) {

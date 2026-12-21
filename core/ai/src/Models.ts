@@ -36,7 +36,7 @@ export type Profile = typeof AI.profile.Type & { readonly revision: number }
  * @category models
  * @since 0.0.1
  */
-export type Call = typeof AI.request.Type & {
+export type GatewayRequest = typeof AI.request.Type & {
   readonly batch?: {
     readonly inputs: ReadonlyArray<string>
     readonly dimension: typeof AI.embeddingDimension.Type | undefined

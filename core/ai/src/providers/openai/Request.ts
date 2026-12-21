@@ -6,7 +6,7 @@
  */
 import { Effect } from "effect"
 
-import type { Call, Profile } from "../../Models.ts"
+import type { GatewayRequest, Profile } from "../../Models.ts"
 
 /**
  * Public OpenAI API prefix.
@@ -27,7 +27,7 @@ const resizable: ReadonlySet<Profile["provider"]> = new Set(["openai", "openrout
  * @category constructors
  * @since 0.0.1
  */
-export function build(profile: Profile, input: Call, stream: boolean) {
+export function build(profile: Profile, input: GatewayRequest, stream: boolean) {
   const { model, temperature, dimension } = profile
   const { prompt, media, mode, schema } = input
   const tokens = input.maxTokens ?? profile.maxTokens

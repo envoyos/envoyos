@@ -22,7 +22,8 @@ const load = Effect.gen(function*() {
 
   return yield* HttpClientResponse.schemaBodyJson(Profile)(response)
 }).pipe(
-  Effect.provideService(FetchHttpClient.RequestInit, { credentials: "omit", cache: "no-store", redirect: "error" })
+  Effect.provideService(FetchHttpClient.RequestInit, { credentials: "omit", cache: "no-store", redirect: "error" }),
+  Effect.provide(FetchHttpClient.layer)
 )
 
 function identify({ name, image }: typeof Profile.Type, app: string) {
@@ -61,7 +62,6 @@ export function useOwner(preview: boolean, app: "home" | "auth" | "console") {
 
     const fiber = Effect.runFork(load.pipe(
       Effect.timeout("4 seconds"),
-      Effect.provide(FetchHttpClient.layer),
       Effect.match({
         onSuccess: (owner) => {
           identify(owner, app)

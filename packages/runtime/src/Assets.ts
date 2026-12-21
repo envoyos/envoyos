@@ -139,7 +139,7 @@ const deliver = Effect.fnUntraced(function*(root: string, bundle: object) {
   const release = digest(JSON.stringify(yield* inventory(root, emitted))).slice(0, 24)
   const html = path.join(root, "index.html")
   const source = yield* fs.readFileString(html)
-  if (!source.includes("<head>")) return yield* Effect.die(new Error("Expected a document head in index.html."))
+  if (!source.includes("<head>")) return yield* new AssetError({ reason: "Malformed" })
 
   yield* fs.writeFileString(
     html,

@@ -24,7 +24,7 @@ import { collect } from "@envoyos/telemetry/operations/Gauges"
 import type { PollOperation } from "@envoyos/telemetry/Telemetry"
 import { installRepair } from "@envoyos/workflows/Schedules"
 import { tick as toolFlows } from "@envoyos/workflows/ToolRunner"
-import { Config, Duration, Effect, Layer } from "effect"
+import { Config, Duration, Effect, Layer, Schema } from "effect"
 import { Singleton } from "effect/cluster"
 
 import type { executionSettings } from "../config/ExecutionSettings.ts"
@@ -35,6 +35,11 @@ import { LiveUpdates } from "../modules/live/LiveUpdates.ts"
 import { alertRecovery } from "../modules/recovery/Alerts.ts"
 import { run as retention } from "../modules/retention/Retention.ts"
 import { stages as workflowStages } from "../modules/workflows/Dispatcher.ts"
+
+// A subscriber without a scheduler task is a wiring bug, so the role refuses to start.
+class UnnamedTask extends Schema.TaggedError<UnnamedTask>()("UnnamedTask", {
+  subscribers: Schema.Array(Schema.String)
+}) {}
 
 /**
  * The scheduler task of each event subscriber. Records.test.ts keeps it equal to the `events.subscribers` rows.
@@ -111,7 +116,7 @@ export const scheduler = (config: ServerConfig, settings: Config.Success<typeof 
 
     const registered = consumers(apps, live)
     const unnamed = [...registered.keys()].filter((subscriber) => !(subscriber in subscriberTasks))
-    if (unnamed.length) return yield* Effect.die(new Error("Name a scheduler task for " + unnamed.join(", ")))
+    if (unnamed.length) return yield* Effect.die(new UnnamedTask({ subscribers: unnamed }))
 
     const events = Array.from(
       registered,

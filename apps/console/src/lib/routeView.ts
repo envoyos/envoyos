@@ -19,6 +19,16 @@ import type { View } from "./records.ts"
  */
 export const windows = ["5m", "15m", "1h", "6h", "24h"] as const
 
+/**
+ * The time window a `?since=` value selects, or the installation's default.
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
+export function windowOf(since: unknown): View["since"] {
+  return windows.find((value) => value === since) ?? installation?.defaults?.timeRange ?? "1h"
+}
+
 export const collectionOnly = new Set<Page>([
   "automations",
   "inbox",
@@ -59,7 +69,7 @@ export function parseRoute(current: string, page: Page) {
   const params = url.searchParams
   const record = url.pathname.split("/")[2]
   const [, name, Icon] = pages.find(([key]) => key === page)!
-  const since = windows.find((value) => value === params.get("since")) ?? installation?.defaults?.timeRange ?? "1h"
+  const since = windowOf(params.get("since"))
   const id = record
     ? Option.getOrElse(decodeRecord(record), () => record)
     : params.get("id") || ""

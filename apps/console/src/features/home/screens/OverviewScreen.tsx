@@ -7,29 +7,28 @@ import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRight, CaretRightIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
-import { readingsAtom } from "../../../atoms/samples.ts"
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
-import { Status } from "../../../components/Status.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type Entry, keyOf, title } from "../../../lib/records.ts"
 import { measurementName, measurementValue } from "../../observability/model/measurements.ts"
 import { pages } from "../../shell/model/pages.ts"
+import { overviewAtom } from "../atoms/overview.ts"
 import { SetupChecklist } from "../components/SetupChecklist.tsx"
 import { WorkspaceSummary } from "../components/WorkspaceSummary.tsx"
+import { cardValues, type overviewPanels, panelLabel, type Reading } from "../model/readings.ts"
 
-const secondaryReadings: Readonly<Record<string, string>> = {
-  workflows: "installed_jobs_running",
-  storage: "storage_bytes"
-}
+type PanelName = typeof overviewPanels[number]
 
 const readingCard = "min-w-0 flex flex-col min-h-47 p-3 @min-[720px]:p-4 rounded-lg border border-hairline bg-panel/50"
 
-function ReadingSkeleton({ name }: { name: string }) {
+function ReadingSkeleton({ name }: { name: PanelName }) {
   return (
     <div role="status" className={readingCard}>
-      <span className="sr-only">Loading {name}</span>
+      <span className="sr-only">Loading {panelLabel(name)}</span>
       <div className="flex h-5 items-center justify-between">
         <SkeletonBox width="36%" height={12} />
         <SkeletonBox width={14} height={14} />
@@ -45,18 +44,11 @@ function ReadingSkeleton({ name }: { name: string }) {
   )
 }
 
-function Reading({ row }: { row: Entry }) {
+function ReadingCard({ name, reading }: { name: PanelName; reading: Reading }) {
   const { view: { since }, href } = useScreen()
-  const target = pages.find(([key]) => key === row.id)?.[0] ?? "metrics"
-  const secondary = secondaryReadings[String(row.id)]
-  const entries = Object.entries(row.values ?? {})
-  const values = row.id === "database"
-    ? entries.filter(([key]) => key === "database_size_bytes")
-    : secondary
-    ? entries.filter(([key], index) => index === 0 || key === secondary)
-    : entries.slice(0, 3)
-  const label = row.name === "infrastructure" ? "Resources" : row.name === "health" ? "System health" : title(row)
-  const available = values.length > 0 && row.freshness !== "unavailable"
+  const target = pages.find(([key]) => key === name)?.[0] ?? "metrics"
+  const values = "values" in reading && reading.values ? cardValues(name, reading.values) : []
+  const available = values.length > 0 && reading.freshness !== "unavailable"
 
   return (
     <a
@@ -64,8 +56,8 @@ function Reading({ row }: { row: Entry }) {
       href={href(target)}
     >
       <header className="flex items-center justify-between gap-1 text-fg font-medium text-[13px] mb-3">
-        <span className="mr-auto first-letter:uppercase">{label}</span>
-        {row.freshness !== "current" && <Status row={row} />}
+        <span className="mr-auto">{panelLabel(name)}</span>
+        {reading.freshness !== "current" && <StatusValue name={reading.freshness} />}
         <ArrowUpRight size={14} />
       </header>
       {available ?
@@ -83,9 +75,7 @@ function Reading({ row }: { row: Entry }) {
                   className={index === 0
                     ? "order-first text-[21px] tracking-tight font-[520] tabular-nums text-ink"
                     : "tabular-nums text-fg"}
-                  title={key.endsWith("_bytes") && typeof value === "number"
-                    ? value.toLocaleString() + " bytes"
-                    : undefined}
+                  title={key.endsWith("_bytes") ? value.toLocaleString() + " bytes" : undefined}
                 >
                   {measurementValue(key, value)}
                 </dd>
@@ -95,29 +85,33 @@ function Reading({ row }: { row: Entry }) {
         ) :
         (
           <p className="max-w-sm text-pretty leading-relaxed">
-            {row.freshness === "unavailable"
+            {reading.freshness === "unavailable"
               ? "Couldn’t load readings. Refresh to try again."
               : "No readings in this time range."}
           </p>
         )}
       <div className="mt-auto flex min-h-13 flex-col">
-        <MetricTrend key={since} row={row} />
+        <MetricTrend key={since} row={{ name, ...reading }} />
       </div>
     </a>
   )
 }
 
 const essential = ["health", "infrastructure"] as const
-const diagnosticsPanels = ["database", "workflows", "storage", "errors"] as const
-const overviewPanels = [...essential, ...diagnosticsPanels] as const
+const diagnostics = ["database", "workflows", "storage", "errors"] as const
 
-function Panel({ name }: { name: typeof overviewPanels[number] }) {
+function Panel({ name }: { name: PanelName }) {
   const { view } = useScreen()
-  const result = useAtomValue(readingsAtom(overviewPanels, view.since))
+  const result = useAtomValue(overviewAtom(view.since))
+  const readings = AsyncResult.value(result)
 
-  if (result._tag === "Initial") return <ReadingSkeleton name={name} />
-  const reading = result._tag === "Success" ? result.value[name] : undefined
-  return <Reading row={{ id: name, name, freshness: "unavailable", ...reading }} />
+  if (Option.isNone(readings)) {
+    return result._tag === "Failure"
+      ? <ReadingCard name={name} reading={{ freshness: "unavailable" }} />
+      : <ReadingSkeleton name={name} />
+  }
+
+  return <ReadingCard name={name} reading={readings.value[name] ?? { freshness: "unavailable" }} />
 }
 
 /**
@@ -127,9 +121,12 @@ function Panel({ name }: { name: typeof overviewPanels[number] }) {
  * @since 0.0.1
  */
 export function OverviewScreen() {
-  const screen = useScreen()
+  const { operator, view } = useScreen()
+  const readings = AsyncResult.value(useAtomValue(overviewAtom(view.since)))
   const [expanded, show] = useState<boolean>()
-  const setup = expanded ?? (screen.operator.preview && !screen.pending && !screen.rows.length)
+  // An empty preview world starts with the checklist open, as a new installation would.
+  const setup = expanded ??
+    (operator.preview && Option.isSome(readings) && Object.keys(readings.value).length === 0)
 
   return (
     <>
@@ -144,21 +141,13 @@ export function OverviewScreen() {
         aria-label="System health"
         className="grid gap-3 px-3 pb-3 empty:hidden @min-[560px]:grid-cols-2 @min-[720px]:px-[22px]"
       >
-        {screen.pending ? essential.map((name) => <ReadingSkeleton key={name} name={name} />) : screen.operator.preview
-          ? screen.rows.filter((row) => row.id === "health" || row.id === "infrastructure")
-            .map((row) => <Reading key={keyOf(row)} row={row} />)
-          : essential.map((name) => <Panel key={name} name={name} />)}
+        {essential.map((name) => <Panel key={name} name={name} />)}
       </section>
       <section
         className="grid gap-3 px-3 pb-3 empty:hidden @min-[490px]:grid-cols-2 @min-[920px]:grid-cols-4 @min-[720px]:px-[22px]"
         aria-label="Diagnostic readings"
       >
-        {screen.pending ?
-          diagnosticsPanels.map((name) => <ReadingSkeleton key={name} name={name} />) :
-          screen.operator.preview
-          ? screen.rows.filter((row) => row.id !== "health" && row.id !== "infrastructure")
-            .map((row) => <Reading key={keyOf(row)} row={row} />)
-          : diagnosticsPanels.map((name) => <Panel key={name} name={name} />)}
+        {diagnostics.map((name) => <Panel key={name} name={name} />)}
       </section>
       <WorkspaceSummary />
     </>

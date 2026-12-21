@@ -483,6 +483,45 @@ test("a raw Console read that answers 401 signs the owner out", async () => {
   await page.close()
 })
 
+test("the Console overview opens with one readings request and at most three API reads", async () => {
+  const consoleOrigin = origins.api.replace("api.", "console.")
+  const page = await owner.context().newPage()
+  const reads: Array<string> = []
+
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+    // The live stream stays open for the whole session, so it is not a page read.
+    if (
+      url.origin === origins.api && ["fetch", "xhr"].includes(request.resourceType()) && !url.pathname.endsWith("/live")
+    ) {
+      reads.push(url.pathname)
+    }
+  })
+  await page.goto(consoleOrigin + "/")
+  await expect(page.getByRole("region", { name: "System health" }).getByRole("link")).toHaveCount(2)
+  // Every card and summary has settled once no skeleton is left.
+  await expect(page.getByText(/^Loading /)).toHaveCount(0)
+
+  expect(reads.filter((path) => path === "/system/telemetry/readings")).toHaveLength(1)
+  expect(reads.length).toBeLessThanOrEqual(3)
+  await page.close()
+})
+
+test("an overview reading that answers 401 signs the owner out", async () => {
+  // The overview has no sign-out rule of its own. Only the shared HTTP client's 401 rule can end the session here.
+  const consoleOrigin = origins.api.replace("api.", "console.")
+  const page = await owner.context().newPage()
+
+  await page.route(
+    origins.api + "/system/telemetry/readings?**",
+    (route) => route.fulfill({ status: 401, json: { _tag: "Unauthorized" } })
+  )
+  await page.goto(consoleOrigin + "/")
+
+  await expect(page.getByText("Sign in to", { exact: false })).toBeVisible()
+  await page.close()
+})
+
 test("owner storage and recovery invalidate previous sessions, grants and links", async ({ browser }) => {
   const request = owner.request
   await kitJourney(owner)

@@ -11,7 +11,7 @@ import { submissionTrace } from "@envoyos/database/TraceContext"
 import type { Principal } from "@envoyos/protocol/Identity"
 import type { runStatus } from "@envoyos/protocol/Workflows"
 import type { RunId } from "@envoyos/sdk/Identifiers"
-import { and, asc, count, desc, eq, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, lt, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
@@ -145,6 +145,34 @@ export const list = Effect.fnUntraced(function*(app?: string, principal?: Princi
   return yield* db.select().from(runs).where(
     and(app ? eq(runs.app, app) : undefined, principal ? eq(runs.principal, principal) : undefined)
   ).orderBy(desc(runs.created), runs.id).limit(100)
+})
+
+const pageSize = 100
+
+/**
+ * Returns up to 100 runs older than `before`, newest first. `next` is the cursor for the following page, or `null` on
+ * the last page. An unknown cursor fails with `Missing`.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const page = Effect.fnUntraced(function*(query: { readonly before?: RunId | undefined } = {}) {
+  const db = yield* Database
+  const [cursor] = query.before
+    ? yield* db.select({ id: runs.id, created: runs.created }).from(runs).where(eq(runs.id, query.before))
+    : []
+
+  if (query.before && !cursor) return yield* new JobError({ reason: "Missing" })
+
+  const rows = yield* db.select().from(runs).where(
+    cursor
+      ? or(lt(runs.created, cursor.created), and(eq(runs.created, cursor.created), lt(runs.id, cursor.id)))
+      : undefined
+  ).orderBy(desc(runs.created), desc(runs.id)).limit(pageSize + 1)
+  const items = rows.slice(0, pageSize)
+
+  return { items, next: rows.length > pageSize ? items[items.length - 1]!.id : null }
 })
 
 /**

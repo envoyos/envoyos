@@ -9,7 +9,7 @@ import { RunId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { operationErrors as error, uuid } from "./Contract.ts"
+import { cursorPage, operationErrors as error, uuid } from "./Contract.ts"
 import { FreshSignIn, MemberSession, OwnerSession, Surface } from "./Security.ts"
 
 const params = { id: uuid }
@@ -158,10 +158,11 @@ export const execution = HttpApiGroup.make("execution").add(
     error,
     success: job
   }).annotate(OpenApi.Summary, "Read one registered job"),
-  HttpApiEndpoint.get("runs", "/system/runs", { error, success: Schema.Array(run) }).annotate(
-    OpenApi.Summary,
-    "List all runs"
-  ),
+  HttpApiEndpoint.get("runs", "/system/runs", {
+    query: { before: Schema.optionalKey(RunId) },
+    error,
+    success: cursorPage(run)
+  }).annotate(OpenApi.Summary, "List runs, 100 per page, newest first"),
   HttpApiEndpoint.get("inspect", "/system/runs/:id", { params: runParams, error, success: run }).annotate(
     OpenApi.Summary,
     "Read one run"

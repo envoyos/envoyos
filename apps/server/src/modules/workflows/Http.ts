@@ -92,7 +92,10 @@ export const management = () => {
       policy: ({ params, payload }) => owner((id) => Policies.change(id, params.id, payload)),
       jobs: () => Effect.succeed(jobs),
       job: ({ params }) => found(Array.findFirst(jobs, (job) => job.name === params.name)),
-      runs: () => owner(() => Effect.flatMap(Runs.list(), runs)),
+      runs: ({ query }) =>
+        owner(() =>
+          Effect.flatMap(Runs.page(query), (page) => Effect.map(runs(page.items), (items) => ({ ...page, items })))
+        ),
       inspect: ({ params }) => owner(() => Effect.flatMap(Runs.get(params.id), run)),
       journal: ({ params }) => owner((id) => inspectJournal(id, params.id)),
       resolveJournal: ({ params, payload }) =>

@@ -15,7 +15,7 @@ import * as Approvals from "@envoyos/workflows/Approvals"
 import { begin, finish, recover } from "@envoyos/workflows/Attempts"
 import { reserve, sweep } from "@envoyos/workflows/Queue"
 import { expireSteps } from "@envoyos/workflows/Retention"
-import { cancel, get, inspect, retry, submit } from "@envoyos/workflows/Runs"
+import { cancel, get, inspect, page, retry, submit } from "@envoyos/workflows/Runs"
 import { attempts, reports, runs, steps } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Layer } from "effect"
@@ -224,6 +224,38 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       assert.strictEqual(outcome._tag, "Idle")
       assert.isTrue(outcome._tag === "Idle" && (outcome.next === undefined || outcome.next > now))
       assert.strictEqual((yield* get(run.id)).status, "running")
+    }).pipe(Effect.provide(runtime))
+  }))
+
+  it.effect("pages 120 runs as 100 and 20 by cursor", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      const { db, account } = yield* enrollment
+      const now = yield* Clock.currentTimeMillis
+
+      // Pairs share a creation time, so the cursor must break ties by ID.
+      yield* db.insert(runs).values(Array.from({ length: 120 }, (_, i) => ({
+        app: "alpha",
+        job: "demo.echo",
+        principal: account,
+        key: randomUUID(),
+        digest: "d",
+        input: {},
+        status: "completed" as const,
+        created: now - Math.floor(i / 2),
+        updated: now,
+        due: now,
+        deadline: now + 3600000
+      })))
+
+      const first = yield* page()
+      const second = yield* page({ before: RunId.make(first.next!) })
+
+      assert.lengthOf(first.items, 100)
+      assert.isNotNull(first.next)
+      assert.lengthOf(second.items, 20)
+      assert.isNull(second.next)
+      assert.strictEqual(new Set([...first.items, ...second.items].map((run) => run.id)).size, 120)
     }).pipe(Effect.provide(runtime))
   }))
 

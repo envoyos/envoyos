@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { type Brand, type Branding, BrowserDefaults } from "@envoyos/sdk/Branding"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { applicationId } from "./Identifiers.ts"
 
@@ -88,131 +89,203 @@ export function brandingKeys(): ReadonlyArray<string> {
 type Values = Readonly<Record<string, string>>
 
 /**
- * Validate deployment settings and expose only browser-safe values.
+ * A deployment setting does not pass validation. `key` names the environment field and never echoes its value.
+ * `reason` names the expected format: plain `Text`, a `Domain`, a `Subdomain`, an `Https` URL, a `Color` in
+ * `#RRGGBB`, one of a fixed set of `Choice`s, an `Email`, a `Locale` with its time zone, an `Application` ID, or a
+ * browser `Default`.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class BrandingError extends Schema.TaggedError<BrandingError>("@envoyos/protocol/Branding/BrandingError")(
+  "BrandingError",
+  {
+    key: Schema.String,
+    reason: Schema.Literals([
+      "Text",
+      "Domain",
+      "Subdomain",
+      "Https",
+      "Color",
+      "Choice",
+      "Email",
+      "Locale",
+      "Application",
+      "Default"
+    ])
+  }
+) {
+  override get message() {
+    return this.reason === "Color" ? "Expected #RRGGBB for " + this.key : "Invalid " + this.key
+  }
+}
+
+// Each field already passed its own schema, so only a schema change can make this fail.
+const decodeDefaults = (defaults: Record<string, unknown>) =>
+  Schema.decodeUnknownResult(BrowserDefaults)(defaults).pipe(
+    Result.mapError(() => new BrandingError({ key: "HOME_DEFAULT", reason: "Default" }))
+  )
+
+const host = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+/**
+ * Validate deployment settings and expose only browser-safe values. Fails with `BrandingError` on the first setting
+ * that does not validate.
  * @stability unstable
  * @category configuration
  * @since 0.0.1
  */
-export function resolveBranding(values: Values, suffix = ""): Branding {
-  const text = (key: string) => {
-    const value = values[key]?.trim()
-    if (!value) return undefined
-    if (value.length > 512 || /\p{Cc}/u.test(value)) throw new Error("Invalid " + key)
-    return value
-  }
-  const domain = text("OS_DOMAIN") ?? "os.localhost"
-  const host = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
-  if (domain.length > 245 || !domain.split(".").every((label) => host.test(label))) throw new Error("Invalid OS_DOMAIN")
-  const origin = (sub: string) => "https://" + (sub ? sub + "." : "") + domain + suffix
-  const subdomain = text("OS_HOME_SUBDOMAIN") ?? ""
-  if (subdomain && subdomain !== "home") throw new Error("Invalid OS_HOME_SUBDOMAIN")
-  const origins = {
-    home: origin(subdomain),
-    account: origin(subdomain) + "/auth",
-    console: origin("console"),
-    api: origin("api"),
-    share: origin("share"),
-    mcp: origin("mcp"),
-    uikit: origin("ui")
-  }
-  const revisions = values.OS_ASSET_REVISION ?? ""
-  const url = (key: string, asset = false) => {
-    const value = text(key)
-    if (!value) return undefined
-    if (asset && /^\/branding\/(?:[a-zA-Z0-9_-]+\/)*[\w-]+\.(png|webp|jpe?g|svg)$/.test(value)) {
-      const revision = revisions.startsWith("/branding/") ?
-        revisions.split(",").find((entry) => entry.startsWith(value + ":"))?.split(":")[1] :
-        revisions
-      return "/public" + value + (revision ? "?v=" + encodeURIComponent(revision) : "")
-    }
-    const parsed = URL.parse(value)
-    if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) {
-      throw new Error("Invalid " + key)
-    }
-    return parsed.href
-  }
-  const color = (key: string) => {
-    const value = text(key)
-    if (value && !/^#[a-f0-9]{6}$/i.test(value)) throw new Error("Expected #RRGGBB for " + key)
-    return value
-  }
-  const theme = text("OS_DEFAULT_THEME") ?? "system"
-  if (theme !== "light" && theme !== "dark" && theme !== "system") throw new Error("Invalid OS_DEFAULT_THEME")
-  const locale = text("OS_DEFAULT_LOCALE") ?? "en"
-  const timeZone = text("OS_DEFAULT_TIMEZONE") ?? "UTC"
-  Intl.DateTimeFormat(locale, { timeZone }).resolvedOptions()
-  const name = text("OS_NAME") ?? "Workspace"
-  const contact = text("OS_CONTACT_EMAIL")
-  if (contact && !/^[\w.+-]+@[a-z0-9.-]+$/i.test(contact)) throw new Error("Invalid OS_CONTACT_EMAIL")
-  const dev = text("OS_DEVELOPER_TOOLS") ?? "false"
-  if (!["true", "false"].includes(dev)) throw new Error("Invalid OS_DEVELOPER_TOOLS")
-  const passkeys = text("OS_PASSKEYS") ?? "on"
-  if (passkeys !== "on" && passkeys !== "off") throw new Error("Invalid OS_PASSKEYS")
-  const defaultApp = text("HOME_DEFAULT_APP")
-  if (defaultApp && defaultApp !== "console") Schema.decodeUnknownSync(applicationId)(defaultApp)
-  const defaults: Record<string, unknown> = {}
-
-  for (const [key, field] of Object.entries(browserSettings)) {
-    const raw = text(key)
-    if (raw === undefined) continue
-
-    const value = raw === "true" || raw === "false" ? raw === "true" : /^\d+$/.test(raw) ? Number(raw) : raw
-    if (!Schema.is(BrowserDefaults.fields[field])(value)) throw new Error("Invalid " + key)
-    defaults[field] = value
-  }
-
-  const apps: Record<string, Brand> = {}
-  const add = (id: string, label: string, address: string) => {
-    const key = prefix(id) + "_"
-    const display = text(key + "NAME") ?? label
-    const fallback = (field: string, read = text) => read(key + field) ?? read("OS_" + field)
-    const image = (field: string) => fallback(field, (k) => url(k, true))
-    const optional = {
-      title: text(key + "TITLE"),
-      description: text(key + "DESCRIPTION") ?? (id === "home" ? text("OS_DESCRIPTION") : undefined),
-      icon: image("ICON"),
-      logo: image("LOGO"),
-      logoDark: image("LOGO_DARK"),
-      accent: fallback("ACCENT", color),
-      themeColor: fallback("THEME_COLOR", color),
-      backgroundColor: fallback("BACKGROUND_COLOR", color),
-      seoTitle: text(key + "SEO_TITLE") ?? (id === "home" ? text("OS_SEO_TITLE") : undefined),
-      seoDescription: text(key + "SEO_DESCRIPTION") ?? (id === "home" ? text("OS_SEO_DESCRIPTION") : undefined),
-      seoImage: image("SEO_IMAGE"),
-      seoImageAlt: fallback("SEO_IMAGE_ALT")
+export function resolveBranding(values: Values, suffix = ""): Result.Result<Branding, BrandingError> {
+  return Result.gen(function*() {
+    const invalid = (key: string, reason: BrandingError["reason"]) => Result.fail(new BrandingError({ key, reason }))
+    const text = (key: string): Result.Result<string | undefined, BrandingError> => {
+      const value = values[key]?.trim()
+      if (!value) return Result.succeed(undefined)
+      if (value.length > 512 || /\p{Cc}/u.test(value)) return invalid(key, "Text")
+      return Result.succeed(value)
     }
 
-    apps[id] = {
-      id,
-      name: display,
-      shortName: text(key + "SHORT_NAME") ?? (id === "home" ? text("OS_SHORT_NAME") : undefined) ?? display,
-      origin: address,
-      ...present(optional)
+    const domain = (yield* text("OS_DOMAIN")) ?? "os.localhost"
+    if (domain.length > 245 || !domain.split(".").every((label) => host.test(label))) {
+      return yield* invalid("OS_DOMAIN", "Domain")
     }
-  }
-  add("home", builtins.home, origins.home)
-  add("auth", builtins.auth, origins.account)
-  add("console", builtins.console, origins.console)
-  add("share", builtins.share, origins.share)
-  return {
-    domain,
-    name,
-    locale,
-    timeZone,
-    theme,
-    apps,
-    origins,
-    ...present({
-      contact,
-      defaultApp,
-      docs: url("OS_DOCUMENTATION_URL"),
-      support: url("OS_SUPPORT_URL"),
-      privacy: url("OS_PRIVACY_URL"),
-      terms: url("OS_TERMS_URL")
-    }),
-    ...(Object.keys(defaults).length ? { defaults: Schema.decodeUnknownSync(BrowserDefaults)(defaults) } : {}),
-    customName: Boolean(text("OS_NAME")),
-    developerTools: dev === "true",
-    passkeys: passkeys === "on"
-  }
+
+    const origin = (sub: string) => "https://" + (sub ? sub + "." : "") + domain + suffix
+    const subdomain = (yield* text("OS_HOME_SUBDOMAIN")) ?? ""
+    if (subdomain && subdomain !== "home") return yield* invalid("OS_HOME_SUBDOMAIN", "Subdomain")
+
+    const origins = {
+      home: origin(subdomain),
+      account: origin(subdomain) + "/auth",
+      console: origin("console"),
+      api: origin("api"),
+      share: origin("share"),
+      mcp: origin("mcp"),
+      uikit: origin("ui")
+    }
+    const revisions = values.OS_ASSET_REVISION ?? ""
+    const url = (key: string, asset = false) =>
+      Result.gen(function*() {
+        const value = yield* text(key)
+        if (!value) return undefined
+        if (asset && /^\/branding\/(?:[a-zA-Z0-9_-]+\/)*[\w-]+\.(png|webp|jpe?g|svg)$/.test(value)) {
+          const revision = revisions.startsWith("/branding/") ?
+            revisions.split(",").find((entry) => entry.startsWith(value + ":"))?.split(":")[1] :
+            revisions
+          return "/public" + value + (revision ? "?v=" + encodeURIComponent(revision) : "")
+        }
+        const parsed = URL.parse(value)
+        if (
+          !parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash
+        ) {
+          return yield* invalid(key, "Https")
+        }
+        return parsed.href
+      })
+    const color = (key: string) =>
+      Result.gen(function*() {
+        const value = yield* text(key)
+        if (value && !/^#[a-f0-9]{6}$/i.test(value)) return yield* invalid(key, "Color")
+        return value
+      })
+
+    const theme = (yield* text("OS_DEFAULT_THEME")) ?? "system"
+    if (theme !== "light" && theme !== "dark" && theme !== "system") return yield* invalid("OS_DEFAULT_THEME", "Choice")
+
+    const locale = (yield* text("OS_DEFAULT_LOCALE")) ?? "en"
+    const timeZone = (yield* text("OS_DEFAULT_TIMEZONE")) ?? "UTC"
+    yield* Result.try({
+      try: () => Intl.DateTimeFormat(locale, { timeZone }).resolvedOptions(),
+      catch: () => new BrandingError({ key: "OS_DEFAULT_TIMEZONE", reason: "Locale" })
+    })
+
+    const name = (yield* text("OS_NAME")) ?? "Workspace"
+    const contact = yield* text("OS_CONTACT_EMAIL")
+    if (contact && !/^[\w.+-]+@[a-z0-9.-]+$/i.test(contact)) return yield* invalid("OS_CONTACT_EMAIL", "Email")
+
+    const dev = (yield* text("OS_DEVELOPER_TOOLS")) ?? "false"
+    if (dev !== "true" && dev !== "false") return yield* invalid("OS_DEVELOPER_TOOLS", "Choice")
+
+    const passkeys = (yield* text("OS_PASSKEYS")) ?? "on"
+    if (passkeys !== "on" && passkeys !== "off") return yield* invalid("OS_PASSKEYS", "Choice")
+
+    const defaultApp = yield* text("HOME_DEFAULT_APP")
+    if (defaultApp && defaultApp !== "console" && !Schema.is(applicationId)(defaultApp)) {
+      return yield* invalid("HOME_DEFAULT_APP", "Application")
+    }
+
+    const defaults: Record<string, unknown> = {}
+
+    for (const [key, field] of Object.entries(browserSettings)) {
+      const raw = yield* text(key)
+      if (raw === undefined) continue
+
+      const value = raw === "true" || raw === "false" ? raw === "true" : /^\d+$/.test(raw) ? Number(raw) : raw
+      if (!Schema.is(BrowserDefaults.fields[field])(value)) return yield* invalid(key, "Default")
+      defaults[field] = value
+    }
+
+    const apps: Record<string, Brand> = {}
+    const add = (id: string, label: string, address: string) =>
+      Result.gen(function*() {
+        const key = prefix(id) + "_"
+        const display = (yield* text(key + "NAME")) ?? label
+        const home = id === "home"
+        const fallback = (field: string, read = text) =>
+          Result.gen(function*() {
+            return (yield* read(key + field)) ?? (yield* read("OS_" + field))
+          })
+        const image = (field: string) => fallback(field, (k) => url(k, true))
+        const optional = {
+          title: yield* text(key + "TITLE"),
+          description: (yield* text(key + "DESCRIPTION")) ?? (home ? yield* text("OS_DESCRIPTION") : undefined),
+          icon: yield* image("ICON"),
+          logo: yield* image("LOGO"),
+          logoDark: yield* image("LOGO_DARK"),
+          accent: yield* fallback("ACCENT", color),
+          themeColor: yield* fallback("THEME_COLOR", color),
+          backgroundColor: yield* fallback("BACKGROUND_COLOR", color),
+          seoTitle: (yield* text(key + "SEO_TITLE")) ?? (home ? yield* text("OS_SEO_TITLE") : undefined),
+          seoDescription: (yield* text(key + "SEO_DESCRIPTION")) ??
+            (home ? yield* text("OS_SEO_DESCRIPTION") : undefined),
+          seoImage: yield* image("SEO_IMAGE"),
+          seoImageAlt: yield* fallback("SEO_IMAGE_ALT")
+        }
+
+        apps[id] = {
+          id,
+          name: display,
+          shortName: (yield* text(key + "SHORT_NAME")) ?? (home ? yield* text("OS_SHORT_NAME") : undefined) ?? display,
+          origin: address,
+          ...present(optional)
+        }
+      })
+
+    yield* add("home", builtins.home, origins.home)
+    yield* add("auth", builtins.auth, origins.account)
+    yield* add("console", builtins.console, origins.console)
+    yield* add("share", builtins.share, origins.share)
+
+    return {
+      domain,
+      name,
+      locale,
+      timeZone,
+      theme,
+      apps,
+      origins,
+      ...present({
+        contact,
+        defaultApp,
+        docs: yield* url("OS_DOCUMENTATION_URL"),
+        support: yield* url("OS_SUPPORT_URL"),
+        privacy: yield* url("OS_PRIVACY_URL"),
+        terms: yield* url("OS_TERMS_URL")
+      }),
+      ...(Object.keys(defaults).length ? { defaults: yield* decodeDefaults(defaults) } : {}),
+      customName: Boolean(yield* text("OS_NAME")),
+      developerTools: dev === "true",
+      passkeys: passkeys === "on"
+    }
+  })
 }

@@ -209,10 +209,7 @@ export const validateEnvironment = Effect.fnUntraced(function*(source: Redacted.
     }
   }
 
-  yield* Effect.try({
-    try: () => resolveBranding(values),
-    catch: (error) => error instanceof Error ? error.message : "Invalid deployment branding."
-  })
+  yield* Effect.fromResult(resolveBranding(values)).pipe(Effect.mapError((error) => error.message))
 
   for (const key of keys) {
     const value = values[key]?.trim()

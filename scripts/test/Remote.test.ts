@@ -2,7 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, it, vi } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"
 import { documentFor } from "@envoyos/protocol/Metadata"
-import { ConfigProvider, Effect, Sink, Stream } from "effect"
+import { ConfigProvider, Effect, Result, Sink, Stream } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 
 import { apiOrigin, resolveOrigin } from "../../apps/cli/src/Contexts.ts"
@@ -15,7 +15,7 @@ it.effect("checks the sibling API for a Home subdomain and preserves installatio
       { OS_DOMAIN: "example.org", OS_HOME_SUBDOMAIN: "home" },
       { OS_DOMAIN: "home.example.org", OS_HOME_SUBDOMAIN: "" }
     ]) {
-      const installation = resolveBranding(settings, ":8443")
+      const installation = Result.getOrThrow(resolveBranding(settings, ":8443"))
       const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({ ...settings, HTTPS_PORT: "8443" }))
       const configured = yield* resolveOrigin("", "").pipe(Effect.provide(environment))
       assert.deepStrictEqual(yield* hosts.pipe(Effect.provide(environment)), {

@@ -6,26 +6,19 @@
 import type { SearchModel } from "@envoyos/api/Workspace"
 import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
-import { DatabaseIcon, LayersIcon, RotateCwIcon } from "@envoyos/ui/icons"
-import { Schema } from "effect"
+import { LayersIcon } from "@envoyos/ui/icons"
 
+import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display } from "../../../lib/records.ts"
+import { searchStatusAtom } from "../atoms/search.ts"
 import { searchModels, type SearchModelSource } from "../atoms/searchModels.ts"
+import { SearchDocumentsSkeleton } from "../components/DataSkeletons.tsx"
 import { Reading, ReadingPanel } from "../components/ReadingPanel.tsx"
+import { SearchDocuments } from "../components/SearchDocuments.tsx"
 import { AddModel, coverage, ModelList } from "../components/SearchModels.tsx"
 
 type Model = typeof SearchModel.Type
-
-const jobs = Schema.Array(
-  Schema.Struct({
-    phase: Schema.String,
-    processed: Schema.Int,
-    failed: Schema.Int,
-    updatedAt: Schema.Int
-  })
-)
 
 // The loading skeleton measures the same layout without reading the models.
 const sample: ReadonlyArray<Model> = [{
@@ -105,52 +98,21 @@ function ModelsLayout({ models, source }: { models: ReadonlyArray<Model>; source
   )
 }
 
-/** @stability unstable */
+/**
+ * Embedding models load on their own; the document readings wait for the index status.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function SearchScreen() {
-  const { rows, act, operator } = useScreen()
-  const stats = new Map(rows.map(({ name, value }) => [String(name), value]))
-  const documents = Number(stats.get("documents") ?? 0)
-  const age = stats.get("indexAgeMs")
-  const rebuilds = stats.get("rebuilds")
-  const builds = Schema.is(jobs)(rebuilds) ? rebuilds : []
+  const { operator } = useScreen()
 
   return (
     <div className="grid gap-5 px-3 py-4 @min-[720px]:px-[22px]">
       <Models source={operator.searchPreview ?? searchModels} />
-      <ReadingPanel
-        heading="Documents"
-        icon={<DatabaseIcon size={16} className="text-icon" />}
-        action={
-          <Button size="sm" variant="secondary" onClick={() => act("rebuild", { name: "Search documents" })}>
-            <RotateCwIcon />Rebuild documents
-          </Button>
-        }
-      >
-        <Reading label="Documents" value={documents.toLocaleString()} />
-        <Reading label="Failed to read" value={Number(stats.get("failed") ?? 0).toLocaleString()} />
-        <Reading label="Generation" value={String(stats.get("generation") ?? "—")} />
-        <Reading
-          label="Index age"
-          value={typeof age === "number" ? Math.floor(age / 1000).toLocaleString() + " s" : "—"}
-        />
-      </ReadingPanel>
-      <section className="grid gap-2">
-        <h2 className="font-medium">Document rebuilds</h2>
-        <div className="divide-y divide-hairline rounded-xl border border-hairline">
-          {!builds.length && <p className="p-4 text-xs text-fg-muted">No rebuilds yet.</p>}
-          {builds.map((job) => (
-            <div
-              key={job.updatedAt}
-              className="grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 p-4 text-xs text-fg-muted @min-[670px]:grid-cols-[2fr_1fr_1fr_1fr]"
-            >
-              <p>{display("updatedAt", job.updatedAt)}</p>
-              <StatusValue name={job.phase === "complete" ? "Completed" : job.phase} />
-              <span className="tabular-nums">{job.processed.toLocaleString()} processed</span>
-              <span className={job.failed ? "text-danger" : ""}>{job.failed.toLocaleString()} failed</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <QueryState atom={searchStatusAtom} name="search" pending={<SearchDocumentsSkeleton />}>
+        {(status) => <SearchDocuments status={status} />}
+      </QueryState>
     </div>
   )
 }

@@ -1,0 +1,117 @@
+/**
+ * Each backup repository's checks, sizes and the next step when a check did not pass.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { StatusValue } from "../../../components/Status.tsx"
+import { bytes } from "../../../lib/collection.ts"
+import { elapsedSeconds } from "../../../lib/elapsed.ts"
+import { display, humanize } from "../../../lib/records.ts"
+import { Readings } from "../../platform/components/Readings.tsx"
+import { recoveryReports } from "../model/backupReports.ts"
+
+/**
+ * The reports of one recovery summary, or a note before the first snapshot.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function BackupReports({ summary }: { summary: Readonly<Record<string, number>> }) {
+  const external = recoveryReports(summary)
+
+  return (
+    <section className="grid gap-3 px-3 py-4 @min-[720px]:px-[22px]">
+      {external.length === 0 && (
+        <p className="text-fg-muted">
+          No backup reports yet. Each repository appears here after its first scheduled snapshot.
+        </p>
+      )}
+      {external.map((
+        {
+          name,
+          checks,
+          databases,
+          inventory,
+          remote,
+          replicated,
+          oldest,
+          size,
+          gap,
+          expected,
+          copied,
+          listed,
+          objectBytes,
+          pointBytes,
+          duration,
+          action
+        }
+      ) => (
+        <section key={name} className="grid gap-3 rounded-lg border border-hairline p-4">
+          <h3 className="font-medium wrap-anywhere" title={name}>
+            {humanize(name)} <span className="ml-2 text-xs text-fg-muted">PostgreSQL</span>
+          </h3>
+          <dl className="grid gap-3 @min-[610px]:grid-cols-3">
+            {checks.map(({ label, at, last, passed, outcome, earlier }) => (
+              <div key={label} className="grid gap-1">
+                <dt className="text-xs text-fg-muted">{label}</dt>
+                <dd>
+                  <StatusValue name={outcome} />
+                </dd>
+                <dd className="text-xs text-fg-muted">
+                  {at > 0 ? display("started", at) : ""}
+                  {!passed && last > 0 && <span className="block">Last passed on {display("started", last)}</span>}
+                  {earlier && <span className="block">Earlier snapshot</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {action && <p className="text-sm text-warning-fg">{action}</p>}
+          {expected >= 0 && (
+            <div className="border-t border-hairline pt-1">
+              <Readings
+                items={[
+                  ["Files copied", Number.isFinite(copied) ? copied + " of " + expected : "Unknown"],
+                  ["File size", Number.isFinite(objectBytes) ? bytes(objectBytes) : "Unknown"],
+                  ["File inventory", listed ? "Included" : "Missing"],
+                  ["Changes since snapshot", elapsedSeconds(gap)],
+                  ["Local database copies", Number.isFinite(pointBytes) ? bytes(pointBytes) : "Unknown"],
+                  ["Last test restore", elapsedSeconds(duration)]
+                ]}
+              />
+              {duration >= 0 && <p className="text-xs text-fg-muted">Restore time excludes host setup.</p>}
+            </div>
+          )}
+          {inventory > 0 && (
+            <div className="grid gap-2 border-t border-hairline pt-3 text-sm">
+              <p>{bytes(size)} in encrypted backups on {remote ? "S3-compatible storage" : "local disk"}.</p>
+              {oldest > 0 && (
+                <p>Oldest off-site snapshot from {display("started", oldest)}. Recovery requires its matching kit.</p>
+              )}
+              {!remote && !replicated && (
+                <p className="text-warning-fg">
+                  The latest off-site copy is unverified. Losing this host could cost you data.
+                </p>
+              )}
+              <p className="text-xs text-fg-muted">Database usage at {display("started", inventory)}</p>
+              {databases.map((db) => (
+                <div key={db.database} className="flex flex-wrap justify-between gap-2 tabular-nums">
+                  <span className="mr-auto wrap-anywhere">{db.database}</span>
+                  <span>{bytes(db.bytes)}</span>
+                  <span className="min-w-24 text-right">
+                    {db.connections} {db.connections === 1 ? "connection" : "connections"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
+      {external.length > 0 && (
+        <p className="text-xs text-fg-muted">
+          Keep the matching kit off this host. Test sign-in, guest access and delivery separately before reopening the
+          installation.
+        </p>
+      )}
+    </section>
+  )
+}

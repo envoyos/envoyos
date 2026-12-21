@@ -233,6 +233,7 @@ export function createWorld(scenario: string) {
         name: "Archive.zip",
         bytes: 412000000,
         app: "drive",
+        scope: "drive",
         state: "pending",
         section: "Transfer",
         created: now - 4 * minute,
@@ -244,11 +245,13 @@ export function createWorld(scenario: string) {
         kind,
         name: kind,
         app: i === 0 ? "photos" : "drive",
+        scope: i === 0 ? "photos" : "drive",
         implementation: ["sharp", "clamav", "tesseract", "local"][i],
         bytes: [2800000, 750000, 385000, 1490000][i],
         attempts: i === 2 ? 2 : 1,
         version: i === 0 ? 3 : 1,
-        created: now - (i + 1) * minute * 8,
+        consent: false,
+        updated: now - (i + 1) * minute * 8,
         state: i === 2 ? "retry" : "completed"
       }))
     ],

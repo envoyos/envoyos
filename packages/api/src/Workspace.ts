@@ -113,13 +113,23 @@ const progress = Schema.Struct({
   failed: Schema.Int,
   updatedAt: Schema.Int
 })
-const diagnostics = Schema.Struct({
+
+/**
+ * The search document projection: its generation, document and failure counts, index age in milliseconds (`null`
+ * before the first build) and the recent rebuilds, newest first.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const SearchStatus = Schema.Struct({
   generation: Schema.Int,
   documents: Schema.Int,
   indexAgeMs: Schema.NullOr(Schema.Int),
   failed: Schema.Int,
   rebuilds: Schema.Array(progress)
 })
+
 const bytes = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
 /**
@@ -214,6 +224,30 @@ export const SearchModel = Schema.Struct({
 })
 
 /**
+ * Cache counters since the server started, its profile, entry count and capacity, and the settings and search entry
+ * lifetimes in milliseconds.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const CacheStatistics = Schema.Struct({
+  profile: Schema.Literals(["local", "valkey", "redis"]),
+  hits: Schema.Int,
+  misses: Schema.Int,
+  evictions: Schema.Int,
+  waits: Schema.Int,
+  errors: Schema.Int,
+  settingsTtlMs: Schema.Int,
+  searchTtlMs: Schema.Int,
+  capacity: Schema.Int,
+  remoteHits: Schema.Int,
+  remoteErrors: Schema.Int,
+  loads: Schema.Int,
+  size: Schema.Int
+})
+
+/**
  * Owner operations for installation, workloads, cache diagnostics, search models and retention.
  *
  * @stability unstable
@@ -285,23 +319,9 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
   }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Set an application's storage quota"),
   HttpApiEndpoint.get("cache", "/system/cache", {
     error,
-    success: Schema.Struct({
-      profile: Schema.Literals(["local", "valkey", "redis"]),
-      hits: Schema.Int,
-      misses: Schema.Int,
-      evictions: Schema.Int,
-      waits: Schema.Int,
-      errors: Schema.Int,
-      settingsTtlMs: Schema.Int,
-      searchTtlMs: Schema.Int,
-      capacity: Schema.Int,
-      remoteHits: Schema.Int,
-      remoteErrors: Schema.Int,
-      loads: Schema.Int,
-      size: Schema.Int
-    })
+    success: CacheStatistics
   }).annotate(OpenApi.Summary, "Read cache statistics"),
-  HttpApiEndpoint.get("status", "/system/search/status", { error, success: diagnostics }).annotate(
+  HttpApiEndpoint.get("status", "/system/search/status", { error, success: SearchStatus }).annotate(
     OpenApi.Summary,
     "Read search index diagnostics"
   ),

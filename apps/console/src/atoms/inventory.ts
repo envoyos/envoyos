@@ -10,13 +10,13 @@ import { Atom } from "effect/reactivity"
 import type { Projection } from "./context.ts"
 
 /**
- * Page through inventory shared by access and storage screens.
+ * Page through the access inventory sections.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
 export function inventoryProjection(
-  section: "storage" | "uploads" | "devices" | "sessions" | "audit" | "shares" | "guests" | "credentials"
+  section: "devices" | "sessions" | "audit" | "shares" | "guests" | "credentials"
 ): Projection {
   const inventoryAtom = Atom.family((before: string) =>
     EnvoyosApiClient.query("dashboard", "inventory", {

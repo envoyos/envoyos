@@ -3,29 +3,34 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import { Option } from "effect"
+import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
 import { bytes } from "../../../lib/collection.ts"
-import { failureTag } from "../../../lib/failureMessage.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/records.ts"
-import { moveFiles, placement } from "../atoms/placement.ts"
+import { moveStorage, storagePlacementAtom } from "../atoms/storage.ts"
 
 type Destination = "primary" | "local" | "release"
 
-/** @internal */
+/**
+ * Where new uploads go, how many files each location holds, and the reviewed move between them.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function FileLocation() {
-  const { operator, href } = useScreen()
-  const result = useAtomValue(placement)
-  const refresh = useAtomRefresh(placement)
-  const { result: response, submitExit } = useMutation({ registry: operator.runtime.registry, atom: moveFiles })
+  const { href } = useScreen()
+  const result = useAtomValue(storagePlacementAtom)
+  const refresh = useAtomRefresh(storagePlacementAtom)
+  const move = useWrite(moveStorage)
   const [review, setReview] = useState<{ destination: Destination; revision: string }>()
   const report = Option.getOrUndefined(AsyncResult.value(result))
   const moving = report?.state === "moving"
@@ -59,7 +64,7 @@ export function FileLocation() {
   const choose = (destination: Destination) => setReview({ destination, revision: report.revision })
   const failed = report.state === "failed"
   const release = review?.destination === "release"
-  const disabled = response.waiting || result._tag === "Failure"
+  const disabled = move.pending || result._tag === "Failure"
   return (
     <section className="mx-3 my-4 grid gap-3 rounded-lg border border-hairline p-4 @min-[720px]:mx-[22px]">
       <h2 className="font-medium">File location</h2>
@@ -112,17 +117,16 @@ export function FileLocation() {
         </div>
       )}
       {result._tag === "Failure" && <Button variant="secondary" onClick={refresh}>Refresh location</Button>}
-      {response._tag === "Failure" && (
+      {move.failure && (
         <p role="alert">
-          {failureTag(response) === "FreshSignInRequired"
-            ? "Sign in again before changing file storage."
-            : "Couldn’t change file storage. Refresh and check for unfinished uploads or a host restart."}
+          {failureMessage(move.result) ??
+            "Couldn’t change file storage. Refresh and check for unfinished uploads or a host restart."}
         </p>
       )}
       <Dialog
         open={!!review}
         onOpenChange={(open) => {
-          if (!open) setReview(undefined)
+          if (!open && !move.pending) setReview(undefined)
         }}
       >
         <DialogContent>
@@ -141,9 +145,9 @@ export function FileLocation() {
               disabled={disabled || !review || review.revision !== report.revision}
               onClick={() => {
                 if (!review) return
-                void submitExit({ payload: review }).then(() => {
-                  setReview(undefined)
-                  refresh()
+
+                void move.submit(review).then((exit) => {
+                  if (Exit.isSuccess(exit)) setReview(undefined)
                 })
               }}
             >

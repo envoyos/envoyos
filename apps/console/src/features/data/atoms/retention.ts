@@ -3,42 +3,52 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { RetentionChange } from "@envoyos/api/Workspace"
+import { type RetentionChange, RetentionStatus } from "@envoyos/api/Workspace"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Effect, Schema } from "effect"
+import { Atom } from "effect/reactivity"
 
-import type { Projection } from "../../../atoms/context.ts"
-import type { Operation } from "../../../atoms/operation.ts"
+import { endpointWrite } from "../../../atoms/endpointWrite.ts"
+import { previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
 
-const retention = EnvoyosApiClient.query("workspaceMaintenance", "retention", {
-  reactivityKeys: queryKeys.inventory.list
-})
-
-const changeRetention = EnvoyosApiClient.mutation("workspaceMaintenance", "changeRetention")
+const decodeStatus = Schema.decodeUnknownEffect(RetentionStatus)
+const decodeSaved = Schema.decodeUnknownEffect(Schema.Struct({ revision: Schema.Int }))
 
 /**
- * Read the policy, its revision and the last retention pass as the page's one row.
+ * The policy, its revision and the last retention pass.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const retentionQueries = {
-  retention: (_view, get) => get.result(retention).pipe(Effect.map((status) => [status]))
-} satisfies Record<string, Projection>
+export const retentionAtom = previewQuery(
+  EnvoyosApiClient.query("workspaceMaintenance", "retention", {
+    reactivityKeys: queryKeys.retention.list,
+    timeToLive: "1 minute"
+  }),
+  (preview, get) => preview.list(previewView("retention"), get).pipe(Effect.flatMap(([row]) => decodeStatus(row)))
+)
 
 /**
  * Save the whole policy with the revision it was read at. A stale revision fails `Conflict`, and a session older than
- * the fresh sign-in window fails `FreshSignInRequired`.
+ * the fresh sign-in window fails `FreshSignInRequired`. Only retention reads refresh.
  * @stability unstable
- * @category operations
+ * @category mutations
  * @since 0.0.1
  */
-export const retentionCommands = {
-  changeRetention: ({ row }, get) =>
-    Schema.decodeUnknownEffect(RetentionChange)(row).pipe(
-      Effect.flatMap((payload) =>
-        get.setResult(changeRetention, { payload, reactivityKeys: queryKeys.inventory.invalidate })
+export const changeRetention = previewWrite(
+  EnvoyosApiClient.runtime.fn<typeof RetentionChange.Type>()(
+    Effect.fnUntraced(function*(payload) {
+      const client = yield* EnvoyosApiClient
+
+      return yield* client.workspaceMaintenance.changeRetention({ payload }).pipe(
+        endpointWrite(queryKeys.retention.invalidate)
       )
+    })
+  ),
+  (payload, preview, get) =>
+    preview.write("changeRetention")({ row: payload, params: { id: "" }, key: "", value: "" }, get).pipe(
+      Effect.flatMap(decodeSaved),
+      Effect.tap(() => Effect.sync(() => get.refresh(retentionAtom)))
     )
-} satisfies Record<string, Operation>
+).pipe(Atom.setIdleTTL(0))

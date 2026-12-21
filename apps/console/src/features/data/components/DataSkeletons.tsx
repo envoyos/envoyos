@@ -1,23 +1,41 @@
+/**
+ * Loading layouts for the data pages.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { CacheStatistics, SearchStatus } from "@envoyos/api/Workspace"
 import { defaultRetention } from "@envoyos/protocol/Retention"
+import type { panelSummary } from "@envoyos/protocol/Telemetry"
+import { Skeleton } from "@envoyos/ui/skeleton"
+import type { ReactNode } from "react"
 
-import { ScreenSkeleton } from "../../../components/ScreenSkeleton.tsx"
-import { BackupsScreen } from "../screens/BackupsScreen.tsx"
-import { CacheScreen } from "../screens/CacheScreen.tsx"
-import { DatabaseScreen } from "../screens/DatabaseScreen.tsx"
-import { RetentionScreen } from "../screens/RetentionScreen.tsx"
-import { SearchScreen } from "../screens/SearchScreen.tsx"
-import { StorageScreen } from "../screens/StorageScreen.tsx"
-import { UploadsScreen } from "../screens/UploadsScreen.tsx"
+import type { Upload } from "../model/uploadActivity.ts"
+import { BackupReports } from "./BackupReports.tsx"
+import { CacheReadings } from "./CacheReadings.tsx"
+import { DatabaseReadings } from "./DatabaseReadings.tsx"
+import { RetentionForm } from "./RetentionForm.tsx"
+import { SearchDocuments } from "./SearchDocuments.tsx"
+import { StorageAllocations } from "./StorageAllocations.tsx"
+import { UploadActivityList } from "./UploadActivityList.tsx"
 
-// Measure the same cards and mount their independent host queries alongside the page request.
-const database = [
-  { name: "database_connections", value: 8 },
-  { name: "database_connection_limit", value: 20 },
-  { name: "database_waiting_locks", value: 0 },
-  { name: "database_size_bytes", value: 12000000 },
-  { name: "database_migrations_applied", value: 3 },
-  { name: "database_runtime_owned_tables", value: 0 }
-]
+// Each skeleton renders its page's real layout around sample values, inert, so the page keeps its size when the data
+// arrives.
+const database: typeof panelSummary.Type = {
+  panel: "database",
+  scope: "installation",
+  from: 0,
+  to: 0,
+  freshness: "current",
+  collectedAt: null,
+  values: {
+    database_connections: 8,
+    database_connection_limit: 20,
+    database_waiting_locks: 0,
+    database_size_bytes: 12000000,
+    database_migrations_applied: 3,
+    database_runtime_owned_tables: 0
+  }
+}
 
 const allocations = Array.from({ length: 4 }, (_, index) => ({
   id: String(index),
@@ -26,30 +44,33 @@ const allocations = Array.from({ length: 4 }, (_, index) => ({
   bytes: (index + 1) * 1000000000,
   limit: 8000000000,
   reserved: 400000000,
-  retained: 12000000
+  retained: 12000000,
+  principals: []
 }))
 
-const checkpoints = Object.entries({
-  inventory_ms: 1700000000000,
-  repository_bytes: 3200000000,
-  remote: 1,
-  snapshot_ms: 1700000000000,
-  snapshot_status: 1,
-  check_ms: 1700000000000,
-  check_status: 1,
-  restore_ms: 1700000000000,
-  restore_status: 1
-}).map(([name, value]) => ({ name: "external_core_" + name, value, section: "Recovery" }))
+const checkpoints = Object.fromEntries(
+  Object.entries({
+    inventory_ms: 1700000000000,
+    repository_bytes: 3200000000,
+    remote: 1,
+    snapshot_ms: 1700000000000,
+    snapshot_status: 1,
+    check_ms: 1700000000000,
+    check_status: 1,
+    restore_ms: 1700000000000,
+    restore_status: 1
+  }).map(([name, value]) => ["external_core_" + name, value])
+)
 
-const retention = [{
+const retention = {
   policy: defaultRetention,
   revision: 0,
   defaults: defaultRetention,
   fixed: [{ target: "core.idempotency", days: 7 }, { target: "identity.expired", days: 1 }],
   runs: []
-}]
+}
 
-const cache = Object.entries({
+const cache: typeof CacheStatistics.Type = {
   hits: 2000,
   misses: 20,
   evictions: 0,
@@ -57,100 +78,123 @@ const cache = Object.entries({
   loads: 0,
   errors: 0,
   remoteErrors: 0,
-  profile: "Local cache",
+  profile: "local",
   remoteHits: 10,
   size: 250,
   capacity: 1000,
   settingsTtlMs: 50000,
   searchTtlMs: 15000
-}).map(([name, value]) => ({ name, value }))
+}
 
-const search = [
-  { name: "generation", value: 1 },
-  { name: "documents", value: 1000 },
-  { name: "indexAgeMs", value: 10000 },
-  { name: "failed", value: 0 },
+const search: typeof SearchStatus.Type = {
+  generation: 1,
+  documents: 1000,
+  indexAgeMs: 10000,
+  failed: 0,
+  rebuilds: [{ phase: "running", processed: 740, failed: 0, updatedAt: 1700000000000 }]
+}
+
+const uploads: ReadonlyArray<Upload> = [
   {
-    name: "rebuilds",
-    value: [{ phase: "running", processed: 740, failed: 0, updatedAt: 1700000000000 }]
-  }
-]
-
-const uploads = [
-  { name: "Archive.zip", app: "Application", bytes: 1000000, state: "pending", expires: 1700000000000 },
-  ...["thumbnail", "scan", "ocr", "pdf"].map((kind) => ({
+    section: "Transfer",
+    id: "transfer",
+    name: "Archive.zip",
+    app: "Application",
+    scope: "application",
+    bytes: 1000000,
+    state: "pending",
+    created: 1700000000000,
+    expires: 1700000000000
+  },
+  ...["thumbnail", "scan", "ocr", "pdf"].map((kind): Upload => ({
+    section: "Processing",
+    id: kind,
     name: kind,
     kind,
-    section: "Processing",
     app: "Application",
+    scope: "application",
     implementation: "Processor",
     version: 1,
     bytes: 2000000,
     attempts: 1,
-    created: 1700000000000,
+    consent: false,
+    updated: 1700000000000,
     state: "completed"
   }))
 ]
 
+function Sample({ name, children }: { name: string; children: ReactNode }) {
+  return <Skeleton loading label={"Loading " + name}>{children}</Skeleton>
+}
+
 /** @internal */
 export function DatabaseSkeleton() {
   return (
-    <ScreenSkeleton rows={database}>
-      <DatabaseScreen />
-    </ScreenSkeleton>
+    <Sample name="database">
+      <DatabaseReadings summary={database} />
+    </Sample>
   )
 }
 
 /** @internal */
 export function StorageSkeleton() {
   return (
-    <ScreenSkeleton rows={allocations}>
-      <StorageScreen />
-    </ScreenSkeleton>
+    <Sample name="storage">
+      <StorageAllocations allocations={allocations} />
+    </Sample>
   )
 }
 
 /** @internal */
 export function BackupsSkeleton() {
   return (
-    <ScreenSkeleton rows={checkpoints}>
-      <BackupsScreen />
-    </ScreenSkeleton>
+    <Sample name="backups">
+      <BackupReports summary={checkpoints} />
+    </Sample>
   )
 }
 
 /** @internal */
 export function CacheSkeleton() {
   return (
-    <ScreenSkeleton rows={cache}>
-      <CacheScreen />
-    </ScreenSkeleton>
+    <Sample name="cache">
+      <CacheReadings stats={cache} />
+    </Sample>
+  )
+}
+
+/** @internal */
+export function SearchDocumentsSkeleton() {
+  return (
+    <Sample name="search">
+      <SearchDocuments status={search} />
+    </Sample>
   )
 }
 
 /** @internal */
 export function SearchSkeleton() {
   return (
-    <ScreenSkeleton rows={search}>
-      <SearchScreen />
-    </ScreenSkeleton>
+    <div className="grid gap-5 px-3 py-4 @min-[720px]:px-[22px]">
+      <SearchDocumentsSkeleton />
+    </div>
   )
 }
 
 /** @internal */
 export function UploadsSkeleton() {
   return (
-    <ScreenSkeleton rows={uploads}>
-      <UploadsScreen />
-    </ScreenSkeleton>
+    <Sample name="uploads">
+      <UploadActivityList rows={uploads} />
+    </Sample>
   )
 }
 
 /** @internal */
 export function RetentionSkeleton() {
   return (
-    <ScreenSkeleton rows={retention}>
-      <RetentionScreen />
-    </ScreenSkeleton>
+    <Sample name="retention">
+      <RetentionForm status={retention} sample />
+    </Sample>
   )
 }

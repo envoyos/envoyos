@@ -1,14 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router"
+
+import { RouteFailure } from "../../components/RouteFailure.tsx"
+import { databaseAtom } from "../../features/data/atoms/database.ts"
+import { DataPending } from "../../features/data/components/DataPending.tsx"
 import { DatabaseScreen } from "../../features/data/screens/DatabaseScreen.tsx"
-import { preloadView } from "../../lib/routeView.ts"
+import { preload } from "../../lib/preload.ts"
+import { parseRoute } from "../../lib/routeView.ts"
 
 /**
+ * The Database page reads its own data and owns its loading and failure states.
  * @stability unstable
  * @category navigation
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/database")({
-  staticData: { page: "database", detailPage: false },
-  loader: preloadView("database"),
+  staticData: { page: "database", detailPage: false, ownsData: true },
+  loader: ({ context, location }) =>
+    preload(context.registry, databaseAtom(parseRoute(location.href, "database").view.since)),
+  pendingComponent: DataPending,
+  errorComponent: RouteFailure,
   component: DatabaseScreen
 })

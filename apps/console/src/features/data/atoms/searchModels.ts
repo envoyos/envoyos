@@ -7,9 +7,10 @@ import type { SearchModel } from "@envoyos/api/Workspace"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import type { privacy } from "@envoyos/protocol/ai/Profiles"
-import { Option } from "effect"
+import { Effect, Option } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 
+import { endpointWrite } from "../../../atoms/endpointWrite.ts"
 import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
 
 type Models = ReadonlyArray<typeof SearchModel.Type>
@@ -40,25 +41,35 @@ export const followBuild = refreshWhileVisible<Models, unknown>((result) =>
     : undefined
 )
 
-const models = EnvoyosApiClient.query("workspaceMaintenance", "models", { reactivityKeys: queryKeys.inventory.list })
+const models = EnvoyosApiClient.query("workspaceMaintenance", "models", { reactivityKeys: queryKeys.search.list })
   .pipe(followBuild)
-const addModel = EnvoyosApiClient.mutation("workspaceMaintenance", "addModel")
-const activateModel = EnvoyosApiClient.mutation("workspaceMaintenance", "activateModel")
 
 /**
  * Read the models, start building the model assigned to "Search embeddings", and switch search to a built model.
  * Adding needs a fresh sign-in and fails `Conflict` while another model builds. Activating fails `Conflict` while
- * documents remain queued.
+ * documents remain queued. Only search reads refresh.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
 export const searchModels: SearchModelSource = {
   models,
-  add: Atom.fn<typeof privacy.Type>()((privacy, get) =>
-    get.setResult(addModel, { payload: { privacy }, reactivityKeys: queryKeys.inventory.invalidate })
+  add: EnvoyosApiClient.runtime.fn<typeof privacy.Type>()(
+    Effect.fnUntraced(function*(privacy) {
+      const client = yield* EnvoyosApiClient
+
+      return yield* client.workspaceMaintenance.addModel({ payload: { privacy } }).pipe(
+        endpointWrite(queryKeys.search.invalidate)
+      )
+    })
   ).pipe(Atom.setIdleTTL(0)),
-  activate: Atom.fn<string>()((key, get) =>
-    get.setResult(activateModel, { payload: { key }, reactivityKeys: queryKeys.inventory.invalidate })
+  activate: EnvoyosApiClient.runtime.fn<string>()(
+    Effect.fnUntraced(function*(key) {
+      const client = yield* EnvoyosApiClient
+
+      return yield* client.workspaceMaintenance.activateModel({ payload: { key } }).pipe(
+        endpointWrite(queryKeys.search.invalidate)
+      )
+    })
   ).pipe(Atom.setIdleTTL(0))
 }

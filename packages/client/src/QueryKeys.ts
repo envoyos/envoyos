@@ -36,6 +36,8 @@ const resources = {
   access: resource("access"),
   recovery: resource("recovery"),
   search: resource("search"),
+  retention: resource("retention"),
+  cache: resource("cache"),
   agents: resource("agents"),
   profiles: resource("profiles"),
   providers: resource("providers"),

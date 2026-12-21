@@ -8,7 +8,7 @@ import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import type { HostStatus } from "@envoyos/protocol/Agent"
 import type { ConfigurationRequest, HostProviders } from "@envoyos/protocol/HostProviders"
 import { createRuntime } from "@envoyos/react/Runtime"
-import { Data, Effect } from "effect"
+import { Cause, Data, Effect } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 
 import { inspect } from "../atoms/details.ts"
@@ -188,7 +188,14 @@ export function connect(origin: string, { actor, csrf, revision }: SystemBootstr
     detail: inspect,
     write: (action) => (input, get) =>
       Effect.tryPromise(() => import("../atoms/commands.ts")).pipe(
-        Effect.flatMap(({ commands }) => commands[action](input, get))
+        Effect.flatMap(({ commands }) => {
+          const operation = commands[action]
+
+          // A feature that owns its writes never routes them here, so a missing action is a Console bug.
+          return operation
+            ? operation(input, get)
+            : Effect.die(new Cause.IllegalArgumentError("No shared operation for " + action))
+        })
       )
   })
 }

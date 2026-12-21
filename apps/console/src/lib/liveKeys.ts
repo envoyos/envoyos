@@ -37,9 +37,10 @@ export const liveKeys = {
   grant: (id) => [...queryKeys.access.changed(id), ...queryKeys.inventory.invalidate],
   device: (id) => [...queryKeys.access.changed(id), ...queryKeys.inventory.invalidate],
   share: (id) => [...queryKeys.access.changed(id), ...queryKeys.inventory.invalidate],
-  "public-file": (id) => [...queryKeys.storage.changed(id), ...queryKeys.inventory.invalidate],
-  file: (id) => [...queryKeys.storage.changed(id), ...queryKeys.inventory.invalidate],
-  upload: (id) => [...queryKeys.uploads.changed(id), ...queryKeys.inventory.invalidate],
+  "public-file": (id) => queryKeys.storage.changed(id),
+  file: (id) => queryKeys.storage.changed(id),
+  // A finished upload moves its bytes from reserved to used.
+  upload: (id) => [...queryKeys.uploads.changed(id), ...queryKeys.storage.invalidate],
   agent: (id) => [...queryKeys.agents.changed(id), ...queryKeys.intelligence.invalidate],
   settings: () => queryKeys.settings.invalidate,
   report: () => [],

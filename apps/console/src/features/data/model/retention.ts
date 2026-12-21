@@ -10,7 +10,7 @@ import {
   retentionLimits,
   RetentionPolicy
 } from "@envoyos/protocol/Retention"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 type Runs = typeof RetentionStatus.Type["runs"]
 
@@ -148,7 +148,7 @@ export function policyOf(draft: RetentionDraft): RetentionPolicy | undefined {
 
   if (checked.some((category) => dayError(category, draft.days[category]))) return undefined
 
-  return Schema.is(RetentionPolicy)(policy) ? policy : undefined
+  return Option.getOrUndefined(Schema.decodeUnknownOption(RetentionPolicy)(policy))
 }
 
 /**

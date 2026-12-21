@@ -3,22 +3,21 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { origins } from "@envoyos/react/Branding"
-import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import { Option } from "effect"
-import { AsyncResult, Atom } from "effect/reactivity"
+import { Exit, Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useEffect, useRef, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { failureTag } from "../../../lib/failureMessage.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
 import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
-
-const submit = EnvoyosApiClient.mutation("installations", "submit").pipe(Atom.setIdleTTL(0))
+import { archiveRequest } from "../atoms/archive.ts"
+import { recoveryStatusAtom } from "../atoms/recovery.ts"
 const recoveryDescription =
   "Backups run daily at 21:00 UTC. Recovery tests check databases, permissions and files on a private copy. Your workspace stays online."
 const actions = [
@@ -28,20 +27,24 @@ const actions = [
   ["replicate", "Retry off-site copy"]
 ] as const
 
-/** @internal */
+/**
+ * Back up, test recovery, check the archive or retry the off-site copy. Preview has no host, so it shows nothing.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function ArchiveActions() {
   const { operator } = useScreen()
   return operator.preview ? null : <LiveActions />
 }
 
 function LiveActions() {
-  const { operator, href, view, pending: loading } = useScreen()
+  const { href } = useScreen()
   const result = useAtomValue(hostStatusAtom)
-  const refresh = useAtomRefresh(hostStatusAtom)
+  const refreshReports = useAtomRefresh(recoveryStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
-  const command = useMutation({ atom: submit, registry: operator.runtime.registry })
+  const request = useWrite(archiveRequest)
   const [pending, setPending] = useState<{ readonly id: string; readonly checkedAt: number }>()
-  const [error, report] = useState("")
   const receipt = host?.history.find((entry) => pending ? entry.id === pending.id : entry.action.startsWith("archive "))
   // The server clock bounds the wait for the host to record the request.
   const unacknowledged = !!pending && !receipt && !!host && host.checkedAt - pending.checkedAt >= hostPickupMillis
@@ -49,12 +52,14 @@ function LiveActions() {
   const busy = waiting || (!!pending && receipt?.phase === "running") || host?.history[0]?.phase === "running"
   const refreshed = useRef<string | undefined>(undefined)
 
+  // A finished host step writes new backup readings, so read them once per receipt.
   useEffect(() => {
-    if (loading || !receipt || receipt.phase === "running" || refreshed.current === receipt.id) return
+    if (!receipt || receipt.phase === "running" || refreshed.current === receipt.id) return
+
     refreshed.current = receipt.id
     setPending(undefined)
-    operator.list(view).invalidate()
-  }, [receipt, operator, view, loading])
+    refreshReports()
+  }, [receipt, refreshReports])
 
   if (result._tag === "Initial") {
     return (
@@ -97,16 +102,9 @@ function LiveActions() {
                 variant={step === "now" ? "primary" : "secondary"}
                 disabled={offline || busy}
                 onClick={() => {
-                  report("")
                   setPending({ id: "", checkedAt: host.checkedAt })
-                  void command.submitExit({ payload: { action: "archive", step } }).then((exit) => {
-                    if (exit._tag === "Success") {
-                      setPending({ id: exit.value.id, checkedAt: host.checkedAt })
-                    } else {
-                      setPending(undefined)
-                      report("Could not start the operation. Check the host and your sign-in.")
-                    }
-                    refresh()
+                  void request.submit(step).then((exit) => {
+                    setPending(Exit.isSuccess(exit) ? { id: exit.value.id, checkedAt: host.checkedAt } : undefined)
                   })
                 }}
               >
@@ -117,11 +115,15 @@ function LiveActions() {
       </div>
       {offline && <p role="alert">The host is offline. Check the last successful backup below.</p>}
       {waiting && <HostRequestPolling />}
-      {error && <p role="alert">{error}</p>}
+      {request.failure && (
+        <p role="alert">
+          {failureMessage(request.result) ?? "Could not start the operation. Check the host and your sign-in."}
+        </p>
+      )}
       {unacknowledged && (
         <p role="alert">The host did not acknowledge this request. Check its activity before retrying.</p>
       )}
-      {failureTag(command.result) === "FreshSignInRequired" &&
+      {request.failure?._tag === "FreshSignInRequired" &&
         <a className="underline" href={origins("app").account + "?destination=console"}>Sign in again</a>}
       {receipt && (
         <p role="status" className="text-xs text-fg-muted">

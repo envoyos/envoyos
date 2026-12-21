@@ -31,6 +31,8 @@ import * as Failure from "../../platform/http/Failure.ts"
 import { context, transact } from "../../platform/http/Request.ts"
 import { cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
 import { changeRetention, retentionStatus } from "../retention/Http.ts"
+import * as WorkflowsFailure from "../workflows/Failure.ts"
+import * as WorkspaceFailure from "./Failure.ts"
 import { infrastructure } from "./Infrastructure.ts"
 import { installationStatus, requestInstallationChange } from "./Installation.ts"
 import { installedProviders, rebuildSources, searchGrants } from "./InstalledSearch.ts"
@@ -38,8 +40,8 @@ import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
 import { changeCapability, changeQuota, changeSchedule, workloads } from "./Workloads.ts"
 
-const settingsFailure = Failure.declare(Failure.settings)
-const searchFailure = Failure.declare(Failure.search)
+const settingsFailure = Failure.declare(WorkspaceFailure.settings)
+const searchFailure = Failure.declare(WorkspaceFailure.search)
 
 // Checks access and reads flag revisions in the session transaction. Returns the flag lookups, which may use a remote
 // cache, to run after it commits.
@@ -220,9 +222,11 @@ export const ownerSearch = (apps: ReadonlyArray<string>) => {
  */
 export const operations = (apps: ReadonlyArray<string>) => {
   const owner = <A, E, R>(work: Effect.Effect<A, E, R>) => transact(apps, work)
-  const declared = Failure.declare((error) => Failure.settings(error) ?? Failure.search(error) ?? Failure.job(error))
+  const declared = Failure.declare((error) =>
+    WorkspaceFailure.settings(error) ?? WorkspaceFailure.search(error) ?? WorkflowsFailure.job(error)
+  )
   // Adding a model probes the embedding role, so it can also fail the way an embedding call does.
-  const probed = Failure.declare((error) => Failure.search(error) ?? Failure.embedding(error))
+  const probed = Failure.declare((error) => WorkspaceFailure.search(error) ?? WorkspaceFailure.embedding(error))
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(workspaceMaintenance),

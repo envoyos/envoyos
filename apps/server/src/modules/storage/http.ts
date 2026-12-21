@@ -22,10 +22,11 @@ import { IncomingMessage } from "node:http"
 import * as Failure from "../../platform/http/Failure.ts"
 import { prepareUpload } from "../processing/Uploads.ts"
 import { ownerAccess, shareAccess } from "./Access.ts"
+import * as StorageFailure from "./Failure.ts"
 
 type Request = HttpServerRequest.HttpServerRequest
 
-const declared = Failure.declare(Failure.upload)
+const declared = Failure.declare(StorageFailure.upload)
 
 const mode = (request: Request) =>
   new URL(request.url, "https://localhost").searchParams.get("download") === "1" ? "download" : "preview"

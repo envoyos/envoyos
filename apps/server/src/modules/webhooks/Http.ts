@@ -14,6 +14,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
 import { context, transact } from "../../platform/http/Request.ts"
+import * as WebhooksFailure from "./Failure.ts"
 
 /**
  * Mounts owner routes for signing keys, history and replays.
@@ -23,7 +24,8 @@ import { context, transact } from "../../platform/http/Request.ts"
  * @since 0.0.1
  */
 export const webhookRoutes = (apps: ReadonlyArray<string>) => {
-  const owner = <A, E, R>(work: Effect.Effect<A, E, R>) => transact(apps, work).pipe(Failure.declare(Failure.webhook))
+  const owner = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+    transact(apps, work).pipe(Failure.declare(WebhooksFailure.webhook))
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(webhooks),
@@ -81,7 +83,7 @@ export const webhookRelayRoutes = (apps: ReadonlyArray<string>) => {
             return { accepted }
           },
           Effect.catchTag("Reauthorize", () => Effect.fail(new Unauthorized())),
-          Failure.declare((error) => Failure.tooLarge(error) ?? Failure.webhook(error))
+          Failure.declare((error) => Failure.tooLarge(error) ?? WebhooksFailure.webhook(error))
         )
       )
   )

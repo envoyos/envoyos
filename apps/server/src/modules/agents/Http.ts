@@ -16,9 +16,11 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
 import { transact } from "../../platform/http/Request.ts"
+import * as IntegrationsFailure from "../integrations/Failure.ts"
 import { ownerPrincipal } from "../integrations/Principal.ts"
+import * as WorkflowsFailure from "../workflows/Failure.ts"
 
-const failed = Failure.declare((error) => Failure.integration(error) ?? Failure.job(error))
+const failed = Failure.declare((error) => IntegrationsFailure.integration(error) ?? WorkflowsFailure.job(error))
 
 const authorized = (apps: ReadonlyArray<string>) => <A, E, R>(work: (actor: Principal) => Effect.Effect<A, E, R>) =>
   ownerPrincipal(apps).pipe(Effect.flatMap(work), failed)

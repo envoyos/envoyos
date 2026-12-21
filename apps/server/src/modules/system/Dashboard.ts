@@ -24,11 +24,13 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
 import { storageInventory } from "../storage/Inventory.ts"
+import * as WorkflowsFailure from "../workflows/Failure.ts"
 import { accessInventory } from "./AccessInventory.ts"
 import { bootstrap } from "./Bootstrap.ts"
+import * as SystemFailure from "./Failure.ts"
 import { widgetResult } from "./Widgets.ts"
 
-const failure = Failure.declare((error) => Failure.registry(error) ?? Failure.job(error))
+const failure = Failure.declare((error) => SystemFailure.registry(error) ?? WorkflowsFailure.job(error))
 
 /** @internal */
 export const homeApps = Effect.fnUntraced(function*() {

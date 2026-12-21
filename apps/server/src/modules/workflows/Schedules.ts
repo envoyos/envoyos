@@ -15,6 +15,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
 import { currentOwner } from "../../platform/http/Request.ts"
+import * as WorkflowsFailure from "./Failure.ts"
 
 const installed = Schema.is(Uuid)
 
@@ -33,7 +34,7 @@ const schedule = <Row extends { readonly input: unknown }>(row: Row) =>
  */
 export const schedules = (apps: ReadonlyArray<string>) => {
   const owner = <A, E, R>(work: (id: OwnerId) => Effect.Effect<A, E, R>) =>
-    Effect.flatMap(currentOwner, (actor) => work(actor.id)).pipe(Failure.declare(Failure.job))
+    Effect.flatMap(currentOwner, (actor) => work(actor.id)).pipe(Failure.declare(WorkflowsFailure.job))
 
   // A schedule targets the system, a configured app or an installation. Anything else is refused before dispatch.
   const target = (app: string) =>

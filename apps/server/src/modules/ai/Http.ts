@@ -32,14 +32,16 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
 import { transact } from "../../platform/http/Request.ts"
+import * as IntegrationsFailure from "../integrations/Failure.ts"
 import { ownerPrincipal, scopedPrincipal } from "../integrations/Principal.ts"
 import { searchPolicy } from "../workspace/http.ts"
 import { providers as searchProviders } from "../workspace/Providers.ts"
 import { catalogPrices, resolveProfile } from "./Catalog.ts"
+import * as AIFailure from "./Failure.ts"
 import { suggestFilters } from "./Filters.ts"
 import { designWidget } from "./WidgetDesign.ts"
 
-const failed = Failure.declare((error) => Failure.ai(error) ?? Failure.integration(error))
+const failed = Failure.declare((error) => AIFailure.ai(error) ?? IntegrationsFailure.integration(error))
 
 const sources = (app: string) =>
   searchProviders([app]).pipe(

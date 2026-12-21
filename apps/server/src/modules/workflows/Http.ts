@@ -16,8 +16,9 @@ import { Array, Effect, Option, Schema } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
+import * as WorkflowsFailure from "./Failure.ts"
 
-const typed = Failure.declare(Failure.job)
+const typed = Failure.declare(WorkflowsFailure.job)
 
 const json = Schema.decodeUnknownEffect(Schema.NullOr(Schema.Json))
 

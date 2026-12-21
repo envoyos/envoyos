@@ -19,9 +19,10 @@ import * as Failure from "../../platform/http/Failure.ts"
 import { transact } from "../../platform/http/Request.ts"
 import { download, queue, readAgent, reviewConfiguration } from "./Agent.ts"
 import { authorizeDomain, domainLink } from "./DomainAccess.ts"
+import * as SystemFailure from "./Failure.ts"
 import { downloadKit } from "./KitDownload.ts"
 
-const failure = Failure.declare(Failure.registry)
+const failure = Failure.declare(SystemFailure.registry)
 
 const requireFresh = Effect.gen(function*() {
   if (!(yield* SessionActor).fresh) return yield* new FreshSignInRequired()

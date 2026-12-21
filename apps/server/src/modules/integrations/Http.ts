@@ -29,10 +29,12 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import * as Failure from "../../platform/http/Failure.ts"
+import * as WorkflowsFailure from "../workflows/Failure.ts"
+import * as IntegrationsFailure from "./Failure.ts"
 import { type GoogleOutcome, googleOutcome } from "./Outcomes.ts"
 import { ownerPrincipal, scopedPrincipal } from "./Principal.ts"
 
-const failed = Failure.declare((error) => Failure.integration(error) ?? Failure.job(error))
+const failed = Failure.declare((error) => IntegrationsFailure.integration(error) ?? WorkflowsFailure.job(error))
 
 const first = <A>(rows: ReadonlyArray<A>) =>
   Option.match(Array.head(rows), { onNone: () => Effect.fail(new Missing()), onSome: Effect.succeed })

@@ -14,6 +14,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
 import { context, transact } from "../../platform/http/Request.ts"
+import * as WorkflowsFailure from "./Failure.ts"
 
 /**
  * Mounts owner controls for paired machines.
@@ -23,7 +24,8 @@ import { context, transact } from "../../platform/http/Request.ts"
  * @since 0.0.1
  */
 export const machineRoutes = (apps: ReadonlyArray<string>) => {
-  const run = <A, E, R>(work: Effect.Effect<A, E, R>) => transact(apps, work).pipe(Failure.declare(Failure.job))
+  const run = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+    transact(apps, work).pipe(Failure.declare(WorkflowsFailure.job))
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(owner), "machines", (h) =>
     h.handleAll({
@@ -54,7 +56,7 @@ export const machineWorkerRoutes = (apps: ReadonlyArray<string>) => {
     return yield* db.transaction((tx) =>
       Effect.flatMap(context(tx, request, apps), (inRequest) => inRequest(work(Redacted.value(token))))
     )
-  }, Failure.declare(Failure.job))
+  }, Failure.declare(WorkflowsFailure.job))
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(machineWorker), "machineWorker", (h) =>
     h.handleAll({

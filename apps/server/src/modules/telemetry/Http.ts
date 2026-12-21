@@ -12,8 +12,9 @@ import * as Summaries from "@envoyos/telemetry/operations/Summaries"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
+import * as IntegrationsFailure from "../integrations/Failure.ts"
 
-const failure = Failure.declare(Failure.integration)
+const failure = Failure.declare(IntegrationsFailure.integration)
 
 /**
  * Operator routes require a system owner session.

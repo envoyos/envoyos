@@ -19,9 +19,10 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
+import * as IntegrationsFailure from "../integrations/Failure.ts"
 import { availableApps } from "../integrations/Installed.ts"
 
-const failed = Failure.declare(Failure.integration)
+const failed = Failure.declare(IntegrationsFailure.integration)
 
 const audience = (config: ServerConfig) => config.branding.origins.mcp + "/mcp"
 

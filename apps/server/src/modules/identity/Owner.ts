@@ -42,8 +42,8 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { SqlError } from "effect/sql/SqlError"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import * as Failure from "../../platform/http/Failure.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
+import * as IntegrationsFailure from "../integrations/Failure.ts"
 import { credentialFields } from "./CredentialInventory.ts"
 import { DemoRecords } from "./DemoRecords.ts"
 import { declareOnly, setCookie } from "./HomeSession.ts"
@@ -277,7 +277,7 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
             })
           ).pipe(
             Effect.as({ revoked: true } as const),
-            Effect.mapError((error) => Failure.integration(error) ?? error),
+            Effect.mapError((error) => IntegrationsFailure.integration(error) ?? error),
             freshDeclared
           ),
         inspect: ({ payload }) => transact(apps, reviewPairing(payload, false)).pipe(freshDeclared),

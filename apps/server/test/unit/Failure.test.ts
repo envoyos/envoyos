@@ -16,12 +16,22 @@ import { JobError } from "@envoyos/workflows/Jobs"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { Cause, Effect, Exit } from "effect"
 
+import * as AIFailure from "../../src/modules/ai/Failure.ts"
+import * as IntegrationsFailure from "../../src/modules/integrations/Failure.ts"
+import * as RecoveryFailure from "../../src/modules/recovery/Failure.ts"
+import * as StorageFailure from "../../src/modules/storage/Failure.ts"
+import * as SystemFailure from "../../src/modules/system/Failure.ts"
+import * as WebhooksFailure from "../../src/modules/webhooks/Failure.ts"
+import * as WorkflowsFailure from "../../src/modules/workflows/Failure.ts"
+import * as WorkspaceFailure from "../../src/modules/workspace/Failure.ts"
 import * as Failure from "../../src/platform/http/Failure.ts"
 
 const map = (error: unknown) =>
-  Failure.passthrough(error) ?? Failure.job(error) ?? Failure.registry(error) ?? Failure.upload(error) ??
-    Failure.integration(error) ?? Failure.ai(error) ?? Failure.settings(error) ?? Failure.search(error) ??
-    Failure.webhook(error) ?? Failure.recovery(error)
+  Failure.passthrough(error) ?? WorkflowsFailure.job(error) ?? SystemFailure.registry(error) ??
+    StorageFailure.upload(error) ??
+    IntegrationsFailure.integration(error) ?? AIFailure.ai(error) ?? WorkspaceFailure.settings(error) ??
+    WorkspaceFailure.search(error) ??
+    WebhooksFailure.webhook(error) ?? RecoveryFailure.recovery(error)
 
 // `undefined` means the failure dies and Ingress answers 503 after reporting it.
 const cases: ReadonlyArray<readonly [unknown, string | undefined]> = [
@@ -106,10 +116,10 @@ it.each(cases)("maps %o to %s", (error, tag) => {
 it("keeps the retry delay and budget constraint the client shows", () => {
   const constraint = { id: crypto.randomUUID(), kind: "spend", period: "day", resetsAt: 1 } as const
 
-  assert.deepInclude(Failure.integration(new IntegrationError({ reason: "Limited", retryAfter: 86400 })), {
+  assert.deepInclude(IntegrationsFailure.integration(new IntegrationError({ reason: "Limited", retryAfter: 86400 })), {
     retryAfter: 3600
   })
-  assert.deepInclude(Failure.ai(new AIError({ reason: "Budget", constraint })), { constraint })
+  assert.deepInclude(AIFailure.ai(new AIError({ reason: "Budget", constraint })), { constraint })
 })
 
 it.effect("turns an unrecognized failure into a defect", () =>

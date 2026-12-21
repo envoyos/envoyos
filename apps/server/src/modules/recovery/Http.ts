@@ -9,8 +9,9 @@ import { externalReports } from "@envoyos/recovery/External"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
+import * as RecoveryFailure from "./Failure.ts"
 
-const failure = Failure.declare(Failure.recovery)
+const failure = Failure.declare(RecoveryFailure.recovery)
 
 /**
  * Do not grant restore or storage credentials to the API server.

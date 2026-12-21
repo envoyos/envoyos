@@ -7,7 +7,6 @@
 import * as Schema from "effect/Schema"
 
 import { Uuid } from "./Identifiers.ts"
-import { Constraint } from "./Intelligence.ts"
 
 const requestId = { requestId: Schema.optionalKey(Schema.String) }
 
@@ -133,6 +132,19 @@ export class QuotaExceeded extends Schema.TaggedError<QuotaExceeded>()("QuotaExc
 }) {}
 
 /**
+ * The budget that blocked a call. `resetsAt` is in Unix milliseconds.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const BudgetConstraint = Schema.Struct({
+  id: Uuid,
+  kind: Schema.Literals(["paused", "perRequest", "spend", "requests", "tokens"]),
+  period: Schema.Literals(["day", "week", "month"]),
+  resetsAt: Schema.Int
+})
+
+/**
  * An AI budget refuses the call or cannot price it, reported as HTTP 402. `constraint` names the blocking budget
  * without exposing another application's usage.
  * @stability unstable
@@ -141,7 +153,7 @@ export class QuotaExceeded extends Schema.TaggedError<QuotaExceeded>()("QuotaExc
  */
 export class Budget extends Schema.TaggedError<Budget>()(
   "Budget",
-  { ...requestId, constraint: Schema.optionalKey(Constraint) },
+  { ...requestId, constraint: Schema.optionalKey(BudgetConstraint) },
   { httpApiStatus: 402 }
 ) {}
 

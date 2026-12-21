@@ -45,6 +45,11 @@
       "types": "./dist/Capability.d.ts",
       "default": "./dist/Capability.js"
     },
+    "./Bootstrap": {
+      "workspace-source": "./src/Bootstrap.ts",
+      "types": "./dist/Bootstrap.d.ts",
+      "default": "./dist/Bootstrap.js"
+    },
     "./Client": {
       "workspace-source": "./src/Client.ts",
       "types": "./dist/Client.d.ts",

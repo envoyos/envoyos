@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Application } from "@envoyos/protocol/Application"
-import * as Session from "@envoyos/sdk/Session"
+import * as Client from "@envoyos/sdk/Client"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as OpenApi from "effect/http-api/OpenApi"
@@ -23,7 +23,7 @@ import { MemberSession, OwnerSession, Surface } from "./Security.ts"
  * @since 0.0.1
  */
 export const sessionGroup = <const Id extends string>(id: Id) =>
-  Session.sessionGroup(id).middleware(MemberSession).annotate(Surface, id)
+  Client.sessionGroup(id).middleware(MemberSession).annotate(Surface, id)
 
 /**
  * Discovery requires the owner.

@@ -6,8 +6,8 @@
  */
 import { ingressErrors, uuid } from "@envoyos/api/Contract"
 import { MemberSession, Public, Surface } from "@envoyos/api/Security"
+import * as Client from "@envoyos/sdk/Client"
 import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
-import * as Session from "@envoyos/sdk/Session"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as OpenApi from "effect/http-api/OpenApi"
@@ -42,7 +42,7 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
       success: Schema.Struct({ id: Schema.String, message: Schema.String }),
       error: ingressErrors
     }).middleware(Public).annotate(OpenApi.Summary, "Echo a nonblank message of up to 256 characters"),
-    Session.sessionEndpoint.middleware(MemberSession),
+    Client.sessionEndpoint.middleware(MemberSession),
     HttpApiEndpoint.get("readItem", "/items/:id", {
       params: { id: uuid },
       success: item,

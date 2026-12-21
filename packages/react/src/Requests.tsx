@@ -9,7 +9,7 @@ import type { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
 import { type ReactNode, use } from "react"
 import type { Subscription } from "./Live.ts"
 
-import { useLive } from "./Runtime.tsx"
+import { useLive } from "./Live.ts"
 
 interface Bound<T> {
   readonly atom: T

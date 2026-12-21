@@ -3,15 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { RegistryContext, useAtomMount } from "@effect/atom-react"
+import { RegistryContext } from "@effect/atom-react"
 import type { Availability } from "@envoyos/sdk/Capability"
 import type { Session } from "@envoyos/sdk/Session"
-import { Effect, Stream } from "effect"
+import { Effect } from "effect"
 import { FetchHttpClient, type HttpClient } from "effect/http"
 import { Atom, AtomRegistry } from "effect/reactivity"
-import { createContext, type ReactNode, use, useMemo, useState, useSyncExternalStore } from "react"
-import { useEventCallback } from "usehooks-ts"
-import { subscribe, type Subscription } from "./Live.ts"
+import { createContext, type ReactNode, use, useSyncExternalStore } from "react"
 
 /**
  * The browser HTTP transport. Every registry builds it once, and each grant's queries, mutations and live streams
@@ -37,6 +35,11 @@ export interface Grant {
 }
 
 const GrantContext = createContext<(Grant & { readonly revoke: () => void }) | null>(null)
+
+/** @internal The grant of the enclosing boundary, or `null` outside one. */
+export function useGrant() {
+  return use(GrantContext)
+}
 
 /**
  * Return the current session. Standalone apps may run without an account.
@@ -152,55 +155,6 @@ export function createRuntime(scope: Grant) {
 }
 
 /**
- * Return the connection status and subscribe inside the router boundary. A revoked stream clears the grant. If a
- * reconnect closes without a final event, confirm access through the session endpoint.
- * Network failure alone must not discard drafts.
- * @stability unstable
- * @category hooks
- * @since 0.0.1
- */
-export function useLive(
-  options: Subscription,
-  receive?: (event: Stream.Success<ReturnType<typeof subscribe>>) => void
-) {
-  const current = use(GrantContext)
-  const grant = current?.app === options.app ? current : null
-
-  const notify = useEventCallback((event: Stream.Success<ReturnType<typeof subscribe>>) => receive?.(event))
-
-  const [connection, setConnection] = useState<Parameters<NonNullable<Subscription["onStatus"]>>[0]>("connecting")
-  const status = useEventCallback((value: typeof connection) => {
-    setConnection(value)
-    options.onStatus?.(value)
-  })
-
-  const { app, resource, id } = options
-  const principal = grant?.principal ?? options.principal
-  const baseUrl = String(options.baseUrl)
-
-  const watch = useMemo(() =>
-    httpRuntime.atom(
-      subscribe({
-        app,
-        baseUrl,
-        ...(principal ? { principal } : {}),
-        ...(resource ? { resource } : {}),
-        ...(id ? { id } : {}),
-        onStatus: status
-      }).pipe(
-        Stream.runForEach((event) => Effect.sync(() => {
-          if ("revoked" in event) grant?.revoke()
-          notify(event)
-        }))
-      )
-    ).pipe(Atom.setIdleTTL(0)), [app, baseUrl, principal, resource, id, grant, notify, status])
-
-  useAtomMount(watch)
-
-  return connection
-}
-
-/**
  * Read a preloaded atom from the enclosing router registry.
  * @stability unstable
  * @category hooks
@@ -218,5 +172,3 @@ export function launchMark(stage: "frame" | "navigation" | "useful") {
   const name = "envoyos." + stage
   if (!performance.getEntriesByName(name, "mark").length) performance.mark(name)
 }
-
-export { bootstrap } from "@envoyos/sdk/Client"

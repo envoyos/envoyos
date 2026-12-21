@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 
-import { bootstrap } from "../src/Client.ts"
+import { bootstrap } from "../src/Bootstrap.ts"
 import { bootstrapSchema } from "../src/Session.ts"
 
 const url = "https://api.example.org/system/bootstrap/home"
@@ -28,7 +28,7 @@ const serve = (value: unknown) =>
     return Promise.resolve(Response.json(value))
   })
 
-describe("Client.bootstrap", () => {
+describe("Bootstrap.bootstrap", () => {
   it.effect("fetches the bootstrap itself when the early request found nothing", () =>
     Effect.gen(function*() {
       const session = yield* bootstrap(schema, url, Effect.succeed(null))

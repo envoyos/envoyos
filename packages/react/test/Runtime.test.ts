@@ -1,4 +1,5 @@
 import { assert, it, vi } from "@effect/vitest"
+import { bootstrap } from "@envoyos/sdk/Bootstrap"
 import { Invalid } from "@envoyos/sdk/Errors"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { bootstrapSchema } from "@envoyos/sdk/Session"
@@ -10,7 +11,7 @@ import { TestClock } from "effect/testing"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { subscribe } from "../src/Live.ts"
-import { bootstrap, createRuntime, useCapability, useSession } from "../src/Runtime.tsx"
+import { createRuntime, useCapability, useSession } from "../src/Runtime.tsx"
 
 it.effect("loader and screen share a read until a newer resource revision arrives", () => Effect.gen(function*() {
   const scope = { principal: "owner", app: "studio", grantRevision: "1" }

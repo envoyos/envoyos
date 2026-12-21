@@ -1,4 +1,4 @@
-import { useLive } from "@envoyos/react/Runtime"
+import { useLive } from "@envoyos/react/Live"
 import { Button } from "@envoyos/ui/button"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { IconButton } from "@envoyos/ui/icon-button"

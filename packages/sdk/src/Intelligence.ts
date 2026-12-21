@@ -5,6 +5,7 @@
  */
 import { Context, Effect, Layer, Schema, Stream } from "effect"
 
+import { BudgetConstraint } from "./Errors.ts"
 import { modelName, Uuid } from "./Identifiers.ts"
 
 const count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000000000000 }))
@@ -55,19 +56,6 @@ export const Tool = Schema.Struct({
 })
 
 /**
- * The budget that blocked a call. `resetsAt` is in Unix milliseconds.
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const Constraint = Schema.Struct({
-  id: Uuid,
-  kind: Schema.Literals(["paused", "perRequest", "spend", "requests", "tokens"]),
-  period: Schema.Literals(["day", "week", "month"]),
-  resetsAt: Schema.Int
-})
-
-/**
  * Safe failure categories. An uncertain operation may already have incurred a charge. `charge` is `uncharged` when the
  * attempt cost nothing, `settled` when it was charged at reported usage and `unresolved` while the charge awaits
  * owner review.
@@ -78,7 +66,7 @@ export const Constraint = Schema.Struct({
 export class ServiceError extends Schema.TaggedError<ServiceError>()("ServiceError", {
   charge: Schema.optionalKey(Schema.Literals(["uncharged", "settled", "unresolved"])),
   receipt: Schema.optionalKey(Schema.String),
-  constraint: Schema.optionalKey(Constraint),
+  constraint: Schema.optionalKey(BudgetConstraint),
   reason: Schema.Literals([
     "Invalid",
     "Denied",
@@ -207,7 +195,7 @@ export const Chunk = Schema.Union([
     reason: ServiceError.fields.reason,
     charge: Schema.Literals(["uncharged", "settled", "unresolved"]),
     receipt: Schema.optionalKey(Uuid),
-    constraint: Schema.optionalKey(Constraint)
+    constraint: Schema.optionalKey(BudgetConstraint)
   })
 ])
 

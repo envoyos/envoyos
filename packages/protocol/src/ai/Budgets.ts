@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { BudgetConstraint } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Constraint } from "@envoyos/sdk/Intelligence"
 import { Schema } from "effect"
 
 import { modelName } from "../Identifiers.ts"
@@ -40,7 +40,7 @@ export const budget = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const constraint = Constraint
+export const constraint = BudgetConstraint
 
 /**
  * Manual reconciliation requires the exact request ID and verified microdollar charge.

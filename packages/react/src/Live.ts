@@ -6,6 +6,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useAtomMount } from "@effect/atom-react"
 import { session } from "@envoyos/sdk/Client"
 import { LiveMessage } from "@envoyos/sdk/Live"
 import * as Effect from "effect/Effect"
@@ -13,8 +14,13 @@ import { type HttpClient, HttpClientError } from "effect/http"
 import * as Metric from "effect/Metric"
 import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
+import * as Atom from "effect/reactivity/Atom"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import { useMemo, useState } from "react"
+import { useEventCallback } from "usehooks-ts"
+
+import { httpRuntime, useGrant } from "./Runtime.tsx"
 
 /**
  * An absolute app API prefix and the set of resources to watch.
@@ -166,3 +172,52 @@ export const subscribe = ({ app, baseUrl, id, onStatus, principal, resource }: S
     }, { signal })
     connect()
   }), { bufferSize: capacity, strategy: "sliding" })
+
+/**
+ * Return the connection status and subscribe inside the router boundary. A revoked stream clears the grant. If a
+ * reconnect closes without a final event, confirm access through the session endpoint.
+ * Network failure alone must not discard drafts.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useLive(
+  options: Subscription,
+  receive?: (event: Stream.Success<ReturnType<typeof subscribe>>) => void
+) {
+  const current = useGrant()
+  const grant = current?.app === options.app ? current : null
+
+  const notify = useEventCallback((event: Stream.Success<ReturnType<typeof subscribe>>) => receive?.(event))
+
+  const [connection, setConnection] = useState<Parameters<NonNullable<Subscription["onStatus"]>>[0]>("connecting")
+  const status = useEventCallback((value: typeof connection) => {
+    setConnection(value)
+    options.onStatus?.(value)
+  })
+
+  const { app, resource, id } = options
+  const principal = grant?.principal ?? options.principal
+  const baseUrl = String(options.baseUrl)
+
+  const watch = useMemo(() =>
+    httpRuntime.atom(
+      subscribe({
+        app,
+        baseUrl,
+        ...(principal ? { principal } : {}),
+        ...(resource ? { resource } : {}),
+        ...(id ? { id } : {}),
+        onStatus: status
+      }).pipe(
+        Stream.runForEach((event) => Effect.sync(() => {
+          if ("revoked" in event) grant?.revoke()
+          notify(event)
+        }))
+      )
+    ).pipe(Atom.setIdleTTL(0)), [app, baseUrl, principal, resource, id, grant, notify, status])
+
+  useAtomMount(watch)
+
+  return connection
+}

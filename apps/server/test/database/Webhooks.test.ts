@@ -178,7 +178,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         const client = yield* HttpClient.HttpClient
         const secret = key()
         const account = { origin, label: "Metrics", key: Redacted.make(token) }
-        const connection = yield* Connections.connectToken(owner, account)
+        // The test server's client only reaches the routes. The provider fixture needs a plain one.
+        const connect = (input: Parameters<typeof Connections.connectToken>[1]) =>
+          Connections.connectToken(owner, input).pipe(Effect.provide(FetchHttpClient.layer))
+        const connection = yield* connect(account)
         const endpoint = yield* db.transaction((tx) =>
           Effect.gen(function*() {
             const now = yield* Clock.currentTimeMillis
@@ -195,7 +198,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
           })
         )
 
-        yield* Connections.connectToken(owner, { ...account, reconnect: connection.id })
+        yield* connect({ ...account, reconnect: connection.id })
 
         const id = randomUUID()
         const timestamp = String(Math.floor((yield* Clock.currentTimeMillis) / 1000))

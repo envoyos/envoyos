@@ -234,7 +234,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         const quote = yield* estimate(actor, "alpha", input, { requireRole: true })
         const direct = yield* generate(actor, "alpha", input, { requireRole: true })
         const [selected] = yield* Models.list(actor)
-        const sdk = yield* openAiClient({ principal: actor, app: "alpha", role: "lookup", selected })
+        // The gateway reaches the fixture provider. Only the SDK client talks to the scripted one.
+        const sdk = yield* openAiClient({ principal: actor, app: "alpha", role: "lookup", selected }).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
 
         const payload = {
           model: "tools",
@@ -269,7 +272,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(failed?.cost, 0)
         assert.strictEqual(cancelled?.cost, null)
         assert.strictEqual(cancelled?.reserved, quote.reserved)
-      }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("meters a Gemini role and denies the pinned model after its grant is revoked", () =>

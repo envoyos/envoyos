@@ -211,7 +211,10 @@ export const authorization = <E>(
         if ("status" in admission) return refuse(admission.status, trace)
 
         const { client } = admission
-        const content = yield* prepare(client.scopes).pipe(Effect.orElseSucceed(() => undefined))
+        const content = yield* prepare(client.scopes).pipe(
+          Effect.tapCause((cause) => Effect.logError("MCP content preparation failed", cause)),
+          Effect.orElseSucceed(() => undefined)
+        )
         if (!content) return refuse(503, trace)
         const identity = Current.of({
           content,
@@ -245,7 +248,10 @@ export const authorization = <E>(
             }
 
             return HttpServerResponse.setHeader(result, "x-trace", trace)
-          }).pipe(Effect.catch(() => Effect.succeed(refuse(503, trace))))
+          }).pipe(
+            Effect.tapCause((cause) => Effect.logError("MCP session bookkeeping failed", cause)),
+            Effect.catch(() => Effect.succeed(refuse(503, trace)))
+          )
         )
 
         return response

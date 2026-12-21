@@ -131,7 +131,10 @@ function routes(
     const destination = new URL("/mcp", consoleOrigin)
     destination.searchParams.set("authorize", nonce)
     return HttpServerResponse.redirect(destination.href, { headers, status: 303 })
-  }).pipe(Effect.catch(() => Effect.succeed(error("temporarily_unavailable", 503))))
+  }).pipe(
+    Effect.tapCause((cause) => Effect.logError("MCP authorization failed", cause)),
+    Effect.catch(() => Effect.succeed(error("temporarily_unavailable", 503)))
+  )
   const token = Effect.gen(function*() {
     const request = yield* HttpServerRequest.HttpServerRequest
     if (
@@ -146,7 +149,10 @@ function routes(
     if (params.get("scope")) return error("invalid_scope")
     const grant = yield* exchange(audience, params)
     return grant ? HttpServerResponse.jsonUnsafe(grant, { headers }) : error("invalid_grant")
-  }).pipe(Effect.catch(() => Effect.succeed(error("temporarily_unavailable", 503))))
+  }).pipe(
+    Effect.tapCause((cause) => Effect.logError("MCP token exchange failed", cause)),
+    Effect.catch(() => Effect.succeed(error("temporarily_unavailable", 503)))
+  )
   return Layer.mergeAll(
     HttpRouter.add("GET", "/.well-known/oauth-protected-resource/mcp", resource),
     HttpRouter.add("GET", "/.well-known/oauth-protected-resource", resource),

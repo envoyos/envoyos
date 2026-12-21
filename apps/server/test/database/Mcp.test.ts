@@ -27,7 +27,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { runs } from "@envoyos/workflows/Schema"
 
 import { eq } from "drizzle-orm"
-import { ConfigProvider, Effect, Fiber, FileSystem, Layer, Redacted, Schema, Tracer } from "effect"
+import { Cause, ConfigProvider, Effect, Fiber, FileSystem, Layer, Logger, Redacted, Schema, Tracer } from "effect"
 import { McpClient, McpProtocol, McpSchema } from "effect/ai"
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -563,6 +563,107 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
       }
 
       assert.strictEqual(yield* db.$count(invocations, eq(invocations.client, revoked.id)), 1)
+    }).pipe(Effect.provide(api))
+  }))
+
+  it.effect("logs database failures on the OAuth and session paths before refusing", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    const account = OwnerId.make(randomUUID())
+    const failures: Array<string> = []
+    const capture = Logger.make<unknown, void>(({ message, cause }) => {
+      if (Cause.hasFails(cause)) failures.push(String(message))
+    })
+    const services = Credentials.optionalLayer.pipe(
+      Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        DEV_VAULT_KEY: secretHex(),
+        ENVIRONMENT: "development"
+      }))),
+      Layer.provide(FileSystem.layerNoop({}))
+    )
+    const api = HttpRouter.serve(
+      Layer.merge(authorizationRoutes(audience, "https://console.os.localhost"), server(audience, ["alpha"])),
+      { disableListenLog: true, disableLogger: true }
+    ).pipe(
+      Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
+      Layer.provideMerge([runtime, services, Logger.layer([capture])])
+    )
+
+    yield* Effect.gen(function*() {
+      const base = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address))
+      const db = yield* Database
+      const bearer = opaqueToken()
+
+      yield* db.insert(owner).values({ id: account }).onConflictDoNothing()
+      yield* db.insert(clients).values({
+        owner: account,
+        name: "Editor",
+        scopes: [{ app: "alpha", prompts: false, resources: false }],
+        discovery: "direct",
+        audience,
+        clientId: "envoyos-desktop",
+        redirect: "http://127.0.0.1:9123/callback",
+        ongoing: false,
+        challenge: sha256Base64Url(opaqueToken()),
+        digest: sha256Base64Url(bearer),
+        accessExpires: Date.UTC(2100, 0, 1),
+        created: 0,
+        expires: Date.UTC(2100, 0, 1),
+        window: 0
+      })
+
+      const authorize = Effect.tryPromise(() =>
+        fetch(
+          base + "/oauth/authorize?" + new URLSearchParams({
+            response_type: "code",
+            client_id: "envoyos-desktop",
+            redirect_uri: "http://127.0.0.1:9123/callback",
+            resource: audience,
+            code_challenge: sha256Base64Url(opaqueToken()),
+            code_challenge_method: "S256"
+          }),
+          { redirect: "manual" }
+        )
+      )
+      const token = Effect.tryPromise(() =>
+        fetch(base + "/oauth/token", {
+          method: "POST",
+          body: new URLSearchParams({
+            grant_type: "authorization_code",
+            client_id: "envoyos-desktop",
+            resource: audience,
+            code: opaqueToken()
+          })
+        })
+      )
+      const initialize = Effect.tryPromise(() =>
+        fetch(base + "/mcp", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + bearer,
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream"
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-11-25",
+              capabilities: {},
+              clientInfo: { name: "test", version: "1.0.0" }
+            }
+          })
+        })
+      )
+
+      assert.strictEqual((yield* withoutTable("mcp.requests", authorize)).status, 503)
+      assert.strictEqual((yield* withoutTable("mcp.clients", token)).status, 503)
+      assert.strictEqual((yield* withoutTable("mcp.sessions", initialize)).status, 503)
+      assert.deepStrictEqual(failures, [
+        "MCP authorization failed",
+        "MCP token exchange failed",
+        "MCP session bookkeeping failed"
+      ])
     }).pipe(Effect.provide(api))
   }))
 

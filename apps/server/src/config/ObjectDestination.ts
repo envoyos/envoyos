@@ -6,7 +6,7 @@
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import type { ProviderRequest } from "@envoyos/protocol/HostProviders"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { Config, ConfigProvider, Effect, Layer, Schema } from "effect"
+import { Config, ConfigProvider, Effect, Layer, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { ProviderCheckError } from "./ProviderCheckError.ts"
@@ -25,6 +25,7 @@ const destination = Schema.Union([
 ])
 
 const value = (key: string) => Config.String(key).pipe(Config.withDefault(""))
+const redacted = (key: string) => Config.Redacted(key).pipe(Config.withDefault(Redacted.make("")))
 
 /** @internal */
 export const checkObject = Effect.fnUntraced(function*(id: "primary" | "recovery", installation: string) {
@@ -80,7 +81,8 @@ export const checkDestination = Effect.fnUntraced(function*(
     access === current.fields[other + "ACCESS_KEY_ID"] ||
     secret === current.fields[other + "SECRET_ACCESS_KEY"] ||
     (backup &&
-      (access === (yield* value("STORAGE_ACCESS_KEY_ID")) || secret === (yield* value("STORAGE_SECRET_ACCESS_KEY"))))
+      (access === (yield* value("STORAGE_ACCESS_KEY_ID")) ||
+        secret === Redacted.value(yield* redacted("STORAGE_SECRET_ACCESS_KEY"))))
   ) return yield* new ProviderCheckError({ reason: "Bucket" })
   if (
     !backup && (yield* value("STORAGE_PROVIDER")) &&

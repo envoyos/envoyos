@@ -117,9 +117,9 @@ export const defaults = Effect.gen(function*() {
   } satisfies typeof HostProviders.Type
 })
 
-/** @internal */
-export const readOverlay = Effect.gen(function*() {
-  const directory = yield* Config.option(Config.NonEmptyString("OS_PROVIDER_DIR"))
+const providerDirectory = Config.option(Config.NonEmptyString("OS_PROVIDER_DIR"))
+
+const readOverlayAt = Effect.fnUntraced(function*(directory: Option.Option<string>) {
   const fs = yield* FileSystem.FileSystem
   const path = Option.isSome(directory) ? directory.value + "/settings.json" : ""
 
@@ -151,10 +151,12 @@ export const readOverlay = Effect.gen(function*() {
   }
 
   return Redacted.make(overlay)
-}).pipe(
+}, (effect) =>
   // File, decoder and vault failures can quote sealed values, so every one reports only that the overlay is sealed.
-  Effect.mapError(() => new ProviderOverlayError({ reason: "Sealed" }))
-)
+  Effect.mapError(effect, () => new ProviderOverlayError({ reason: "Sealed" })))
+
+/** @internal */
+export const readOverlay = Effect.flatMap(providerDirectory, readOverlayAt)
 
 /** @internal */
 export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Type) {
@@ -203,9 +205,9 @@ export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Ty
 
 /** @internal */
 export const providerConfig = ConfigProvider.layer(Effect.gen(function*() {
-  const { fields, status } = Redacted.value(yield* readOverlay)
+  const directory = yield* providerDirectory
+  const { fields, status } = Redacted.value(yield* readOverlayAt(directory))
   const env = yield* ConfigProvider.ConfigProvider
-  const directory = yield* Config.option(Config.NonEmptyString("OS_PROVIDER_DIR"))
   const fs = yield* FileSystem.FileSystem
   const path = Option.isSome(directory) ? directory.value + "/domain.json" : ""
   const active = path && (yield* fs.exists(path)) ?

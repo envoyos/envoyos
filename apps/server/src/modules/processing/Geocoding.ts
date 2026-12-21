@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Effect, Redacted, Schema } from "effect"
+import { Effect, Option, Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 
+import { ProcessingSettings } from "../../config/ProcessingSettings.ts"
 import { ProcessingError, request } from "./Transport.ts"
 
 const google = Schema.Struct({
@@ -31,14 +32,15 @@ const places = Schema.Array(Schema.Struct({
 }))
 
 const lookup = Effect.fnUntraced(function*(address: string) {
-  const provider = yield* Config.Literals(["off", "nominatim", "google", "mapbox"], "GEOCODING_PROVIDER").pipe(
-    Config.withDefault("off")
-  )
+  const { provider, googleMapsKey, mapboxToken, nominatimUrl, nominatimUserAgent } = (yield* ProcessingSettings)
+    .geocoding
 
   if (provider === "off") return yield* new ProcessingError({ reason: "Unconfigured" })
 
   if (provider === "google") {
-    const key = yield* Config.Redacted("GOOGLE_MAPS_KEY")
+    if (Option.isNone(googleMapsKey)) return yield* new ProcessingError({ reason: "Unconfigured" })
+
+    const key = googleMapsKey.value
     const body = yield* request(
       HttpClientRequest.get("https://maps.googleapis.com/maps/api/geocode/json").pipe(
         HttpClientRequest.setUrlParams({ address, key: Redacted.value(key) })
@@ -58,7 +60,9 @@ const lookup = Effect.fnUntraced(function*(address: string) {
   }
 
   if (provider === "mapbox") {
-    const token = yield* Config.Redacted("MAPBOX_TOKEN")
+    if (Option.isNone(mapboxToken)) return yield* new ProcessingError({ reason: "Unconfigured" })
+
+    const token = mapboxToken.value
     const body = yield* request(
       HttpClientRequest.get("https://api.mapbox.com/search/geocode/v6/forward").pipe(
         HttpClientRequest.setUrlParams({ q: address, access_token: Redacted.value(token), limit: "5" })
@@ -73,11 +77,13 @@ const lookup = Effect.fnUntraced(function*(address: string) {
     }))
   }
 
-  const base = yield* Config.NonEmptyString("NOMINATIM_URL")
-  const agent = yield* Config.NonEmptyString("NOMINATIM_USER_AGENT")
+  if (Option.isNone(nominatimUrl) || Option.isNone(nominatimUserAgent)) {
+    return yield* new ProcessingError({ reason: "Unconfigured" })
+  }
+
   const body = yield* request(
-    HttpClientRequest.get(base + "/search").pipe(
-      HttpClientRequest.setHeader("User-Agent", agent),
+    HttpClientRequest.get(nominatimUrl.value + "/search").pipe(
+      HttpClientRequest.setHeader("User-Agent", nominatimUserAgent.value),
       HttpClientRequest.setUrlParams({ q: address, format: "jsonv2", limit: "5" })
     )
   )
@@ -100,10 +106,7 @@ export const geocode = Effect.fn("Processing.geocode")(function*(address: string
   const locations = yield* lookup(address.trim()).pipe(
     Effect.mapError((error) =>
       new ProcessingError({
-        reason: error instanceof ProcessingError && error.reason === "Unconfigured" ||
-            error instanceof Config.ConfigError
-          ? "Unconfigured"
-          : "Unavailable"
+        reason: error instanceof ProcessingError && error.reason === "Unconfigured" ? "Unconfigured" : "Unavailable"
       })
     )
   )

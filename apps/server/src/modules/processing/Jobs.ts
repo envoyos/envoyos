@@ -16,39 +16,36 @@ import { reserve } from "@envoyos/storage/uploads/Reservation"
 import { processingJobs } from "@envoyos/storage/uploads/Schema"
 import { complete } from "@envoyos/storage/uploads/Uploads"
 import { and, eq, sql } from "drizzle-orm"
-import { Clock, Config, Effect, Option, Semaphore } from "effect"
+import { Clock, Effect, Option, Semaphore } from "effect"
 
-import { preview, recognize, scan, scanProvider } from "./Files.ts"
+import { ProcessingSettings } from "../../config/ProcessingSettings.ts"
+import { preview, recognize, scan } from "./Files.ts"
 import * as Images from "./Images.ts"
 import { collect, ProcessingError } from "./Transport.ts"
 
 type Input = NonNullable<Effect.Success<ReturnType<typeof lookup>>>
 type Request = typeof Job.Type
 
-const pdfProvider = Config.String("PDF_PROVIDER").pipe(Config.withDefault("local"))
-
 const external = ["external", "remote", "cloudflare", "google", "intelligence", "managed"]
 
 // Failed and interrupted attempts end in rejection. A busy process does not use one.
 const maxAttempts = 5
 
-const adapter = Effect.fnUntraced(function*(kind: Request["kind"], mediaType: string) {
+const adapter = (settings: ProcessingSettings["Service"], kind: Request["kind"], mediaType: string) => {
   switch (kind) {
     case "metadata":
       return mediaType.startsWith("image/") ? "sharp" : "local"
     case "scan":
-      return (yield* scanProvider) || "off"
+      return settings.scan || "off"
     case "ocr":
-      return yield* Config.String("OCR_PROVIDER").pipe(Config.withDefault("tesseract"))
+      return settings.ocr
     case "pdf":
-      return yield* Config.String("PDF_PROVIDER").pipe(Config.withDefault("local"))
+      return settings.pdf
     case "derivative":
     case "thumbnail":
-      return kind === "derivative" && mediaType === "application/pdf"
-        ? yield* pdfProvider
-        : yield* Config.String("MEDIA_PROVIDER").pipe(Config.withDefault("sharp"))
+      return kind === "derivative" && mediaType === "application/pdf" ? settings.pdf : settings.media
   }
-})
+}
 
 // Return backpressure to the caller instead of queueing unbounded file buffers.
 const slots = Semaphore.makeUnsafe(4)
@@ -95,7 +92,7 @@ const perform = Effect.fnUntraced(
         yield* recognize(pdf ? yield* preview("pdf", bytes) : bytes, {
           actor: { owner: access.owner, apps: [access.app], fresh: false, trace },
           app: access.app,
-          profile: yield* Config.NonEmptyString("UPLOAD_OCR_PROFILE").pipe(Config.withDefault("ocr")),
+          profile: (yield* ProcessingSettings).uploads.ocrProfile,
           key
         })
       ) :
@@ -120,10 +117,10 @@ const perform = Effect.fnUntraced(
 export const runJob = Effect.fn("Processing.run")(
   function*(call: Call, access: Access, input: Input, request: Request) {
     const { kind, consent } = request
-    const implementation = yield* adapter(kind, input.mediaType)
-    const sendsOutput = kind !== "metadata" && kind !== "scan" && (yield* scanProvider) === "managed"
-    const rendersPdf = kind === "ocr" && input.mediaType === "application/pdf" &&
-      external.includes(yield* pdfProvider)
+    const settings = yield* ProcessingSettings
+    const implementation = adapter(settings, kind, input.mediaType)
+    const sendsOutput = kind !== "metadata" && kind !== "scan" && settings.scan === "managed"
+    const rendersPdf = kind === "ocr" && input.mediaType === "application/pdf" && external.includes(settings.pdf)
     if (!consent && (sendsOutput || rendersPdf || external.includes(implementation))) return yield* new Forbidden()
     const { tx } = call
     const now = yield* Clock.currentTimeMillis

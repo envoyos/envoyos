@@ -27,7 +27,8 @@ import { and, eq, isNull, sql } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, Effect, Option, Schema } from "effect"
 import type { SqlError } from "effect/sql/SqlError"
-import { scanProvider } from "../processing/Files.ts"
+
+import { ProcessingSettings } from "../../config/ProcessingSettings.ts"
 import { runJob } from "../processing/Jobs.ts"
 import { collect } from "../processing/Transport.ts"
 import { resourceVersion } from "./Access.ts"
@@ -160,7 +161,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
       })
     }
     if (operation === "storage.objects.publish" && Schema.is(publish)(payload)) {
-      const scanner = yield* scanProvider
+      const scanner = (yield* ProcessingSettings).scan
       return Effect.gen(function*() {
         const row = yield* authorize(current, payload.id, true)
         if (row.collectionId !== collection) return yield* new Missing()

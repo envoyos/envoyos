@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Effect } from "effect"
+import { Effect, Option } from "effect"
 
+import { ProcessingSettings } from "../../config/ProcessingSettings.ts"
 import { ProcessingError } from "./Transport.ts"
 
 /**
@@ -16,12 +17,11 @@ import { ProcessingError } from "./Transport.ts"
  * @since 0.0.1
  */
 export const cdnOrigin = Effect.gen(function*() {
-  const provider = yield* Config.Literals(["direct", "cloudflare", "self-hosted"], "CDN_PROVIDER").pipe(
-    Config.withDefault("direct")
-  )
+  const { provider, origin: configured } = (yield* ProcessingSettings).cdn
   if (provider === "direct") return ""
+  if (Option.isNone(configured)) return yield* new ProcessingError({ reason: "Unconfigured" })
 
-  const origin = yield* Config.NonEmptyString("CDN_ORIGIN")
+  const origin = configured.value
 
   if (!origin.startsWith("https://") || URL.parse(origin)?.origin !== origin) {
     return yield* new ProcessingError({ reason: "Denied" })

@@ -17,7 +17,7 @@ import { uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Clock, ConfigProvider, Deferred, Effect, Exit, Fiber, Ref, Schema, Stream } from "effect"
+import { Clock, Deferred, Effect, Exit, Fiber, Ref, Schema, Stream } from "effect"
 import { FetchHttpClient, type HttpClient } from "effect/http"
 import type { ChildProcessSpawner } from "effect/process"
 import type { SqlError } from "effect/sql/SqlError"
@@ -25,6 +25,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import sharp from "sharp"
 
+import type { ProcessingSettings } from "../../src/config/ProcessingSettings.ts"
 import { resourceVersion } from "../../src/modules/storage/Access.ts"
 import {
   installedStorageOperation,
@@ -33,6 +34,7 @@ import {
 } from "../../src/modules/storage/Installed.ts"
 import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 import { outsideTransaction } from "../fixtures/Isolation.ts"
+import { configured } from "../fixtures/ServerServices.ts"
 
 /** @internal */
 export const installedContext = Effect.gen(function*() {
@@ -208,7 +210,12 @@ export const installedStorage = Effect.gen(function*() {
   assert.containsSubset(rows[0], { principals: [{ principal: "Owner", used: 6, reserved: 0 }] })
   assert.strictEqual((yield* availability("storage.objects.reserve"))._tag, "QuotaExceeded")
   const ctx = yield* Effect.context<
-    Database | StorageProvider | Credentials | ChildProcessSpawner.ChildProcessSpawner | HttpClient.HttpClient
+    | Database
+    | StorageProvider
+    | Credentials
+    | ChildProcessSpawner.ChildProcessSpawner
+    | HttpClient.HttpClient
+    | ProcessingSettings
   >()
   const session: typeof InstalledSession.Service = {
     installation: installation.id,
@@ -249,13 +256,11 @@ export const installedStorage = Effect.gen(function*() {
   yield* redeem(live.token, []).pipe(expectFailure({ _tag: "Missing" }))
   yield* invoke("objects.share", { revoke: fixed.id })
   yield* redeem(fixed.token).pipe(expectFailure({ _tag: "Missing" }))
-  const settings = ConfigProvider.layer(
-    ConfigProvider.fromUnknown({
-      SCAN_PROVIDER: "managed",
-      PROCESSING_URL: "https://worker.example",
-      PROCESSING_TOKEN: randomUUID()
-    })
-  )
+  const settings = configured({
+    SCAN_PROVIDER: "managed",
+    PROCESSING_URL: "https://worker.example",
+    PROCESSING_TOKEN: randomUUID()
+  })
   const scan = (consent: boolean, response: object) =>
     invoke("processing.run", { id: second.id, kind: "scan", consent }).pipe(
       Effect.provide(settings),
@@ -364,7 +369,12 @@ export const installedStorageIsolation = Effect.gen(function*() {
   // An abort that commits while the put runs leaves the late object behind unless the write removes it again.
   const raced = yield* reserve()
   const context = yield* Effect.context<
-    Database | StorageProvider | Credentials | ChildProcessSpawner.ChildProcessSpawner | HttpClient.HttpClient
+    | Database
+    | StorageProvider
+    | Credentials
+    | ChildProcessSpawner.ChildProcessSpawner
+    | HttpClient.HttpClient
+    | ProcessingSettings
   >()
   const aborting = StorageProvider.of({
     ...real,

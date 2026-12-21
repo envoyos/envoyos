@@ -12,7 +12,7 @@ import { processingJobs } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { exchange } from "@envoyos/workflows/Leases"
 import { eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect"
+import { Clock, Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpServerRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -22,6 +22,7 @@ import { tick } from "../../src/modules/events/Automations.ts"
 import { change, overview } from "../../src/modules/events/Rules.ts"
 import { context } from "../../src/modules/identity/BrowserSession.ts"
 import { storageOperation } from "../../src/modules/storage/Installed.ts"
+import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { installedContext } from "./InstalledStorage.ts"
 
@@ -54,13 +55,13 @@ const processors = Effect.gen(function*() {
   if (!address || typeof address === "string") return yield* Effect.die("No processing receiver port")
   const origin = "http://127.0.0.1:" + address.port
   const forward: typeof fetch = (url, init) => fetch(origin + new URL(String(url)).pathname, init)
-  const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+  const settings = configured({
     SCAN_PROVIDER: "managed",
     PROCESSING_URL: origin,
     PROCESSING_TOKEN: token,
     OCR_PROVIDER: "google",
     GOOGLE_VISION_KEY: token
-  }))
+  })
   return {
     calls,
     traces,

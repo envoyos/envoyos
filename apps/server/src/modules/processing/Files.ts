@@ -8,33 +8,20 @@ import { generate } from "@envoyos/ai/Gateway"
 import { outside } from "@envoyos/database/Isolation"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { processingLimit } from "@envoyos/storage/Contract"
-import { Config, Effect, Redacted, Schema } from "effect"
+import { Effect, Option, Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 
+import { ProcessingSettings } from "../../config/ProcessingSettings.ts"
 import * as Images from "./Images.ts"
 import { local, ProcessingError, request, worker } from "./Transport.ts"
 
 const unavailable = (error: unknown) =>
-  error instanceof ProcessingError
-    ? error
-    : new ProcessingError({ reason: error instanceof Config.ConfigError ? "Unconfigured" : "Unavailable" })
+  error instanceof ProcessingError ? error : new ProcessingError({ reason: "Unavailable" })
 
 const check = (bytes: Uint8Array) =>
   bytes.length === 0 || bytes.length > processingLimit
     ? Effect.fail(new ProcessingError({ reason: "InvalidInput" }))
     : Effect.void
-
-/**
- * The configured scanner. Unset, empty and `off` all disable scanning.
- *
- * @stability unstable
- * @category configuration
- * @since 0.0.1
- */
-export const scanProvider = Config.String("SCAN_PROVIDER").pipe(
-  Config.withDefault(""),
-  Config.map((value) => value === "off" ? "" : value)
-)
 
 /**
  * Require an explicit clean verdict. Scanner failure never counts as clearance.
@@ -48,7 +35,7 @@ export const scan = Effect.fn("Processing.scan")(
   function*(bytes: Uint8Array) {
     yield* check(bytes)
 
-    const provider = yield* scanProvider
+    const provider = (yield* ProcessingSettings).scan
 
     if (provider !== "clamav" && provider !== "managed") return yield* new ProcessingError({ reason: "Unconfigured" })
     if (provider === "clamav") {
@@ -69,19 +56,15 @@ export const scan = Effect.fn("Processing.scan")(
 )
 
 const render = Effect.fnUntraced(function*(operation: "thumbnail" | "pdf", bytes: Uint8Array) {
-  if (operation === "pdf") {
-    const provider = yield* Config.Literals(["local", "external"], "PDF_PROVIDER").pipe(
-      Config.withDefault("local")
-    )
+  const settings = yield* ProcessingSettings
 
-    if (provider === "external") return yield* worker("pdf", bytes)
+  if (operation === "pdf") {
+    if (settings.pdf === "external") return yield* worker("pdf", bytes)
 
     return yield* local("pdftoppm", ["-singlefile", "-scale-to", "1600", "-png", "-"], bytes)
   }
 
-  const provider = yield* Config.Literals(["sharp", "ffmpeg", "remote", "cloudflare"], "MEDIA_PROVIDER").pipe(
-    Config.withDefault("sharp")
-  )
+  const provider = settings.media
 
   if (provider === "ffmpeg") {
     return yield* local("ffmpeg", [
@@ -151,9 +134,8 @@ const annotation = Schema.fromJsonString(Schema.Struct({
  */
 export const recognize = Effect.fn("Processing.recognize")(
   function*(bytes: Uint8Array, access?: { actor: Principal; app: string; profile: string; key: string }) {
-    const provider = yield* Config.Literals(["tesseract", "google", "intelligence"], "OCR_PROVIDER").pipe(
-      Config.withDefault("tesseract")
-    )
+    const settings = yield* ProcessingSettings
+    const provider = settings.ocr
 
     yield* check(bytes)
 
@@ -183,7 +165,9 @@ export const recognize = Effect.fn("Processing.recognize")(
       return result.text
     }
 
-    const token = yield* Config.Redacted("GOOGLE_VISION_KEY")
+    if (Option.isNone(settings.googleVisionKey)) return yield* new ProcessingError({ reason: "Unconfigured" })
+
+    const token = settings.googleVisionKey.value
     const response = yield* request(
       HttpClientRequest.post("https://vision.googleapis.com/v1/images:annotate").pipe(
         HttpClientRequest.setHeader("X-Goog-Api-Key", Redacted.value(token)),

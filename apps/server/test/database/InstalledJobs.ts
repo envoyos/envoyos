@@ -25,6 +25,8 @@ import type { ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import type { IntelligenceSettings } from "../../src/config/IntelligenceSettings.ts"
+import type { ProcessingSettings } from "../../src/config/ProcessingSettings.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { widgetResult } from "../../src/modules/system/Widgets.ts"
 import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
@@ -215,7 +217,12 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
   yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
 
   const context = yield* Effect.context<
-    Database | StorageProvider | ChildProcessSpawner.ChildProcessSpawner | HttpClient.HttpClient
+    | Database
+    | StorageProvider
+    | ChildProcessSpawner.ChildProcessSpawner
+    | HttpClient.HttpClient
+    | IntelligenceSettings
+    | ProcessingSettings
   >()
   const post = (operation: typeof Command.Encoded["operation"]) =>
     Effect.promise(() =>
@@ -565,7 +572,13 @@ export const exerciseWorker: (
 ) => Effect.Effect<
   void,
   unknown,
-  ChildProcessSpawner.ChildProcessSpawner | Database | HttpClient.HttpClient | Scope.Scope | StorageProvider
+  | ChildProcessSpawner.ChildProcessSpawner
+  | Database
+  | HttpClient.HttpClient
+  | IntelligenceSettings
+  | ProcessingSettings
+  | Scope.Scope
+  | StorageProvider
 > = exercise
 
 /** An idle claim of an hourly job parks until the next hour, not the next minute. */

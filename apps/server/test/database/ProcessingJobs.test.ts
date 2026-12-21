@@ -7,16 +7,16 @@ import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
-import { ConfigProvider, Effect, Layer, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import sharp from "sharp"
 
+import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { installedContext } from "./InstalledStorage.ts"
 
-const settings = (values: Record<string, string>) => ConfigProvider.layer(ConfigProvider.fromUnknown(values))
 const worker = { PROCESSING_URL: "https://worker.example", PROCESSING_TOKEN: randomUUID() }
 const receipt = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
 const published = Schema.decodeUnknownEffect(Schema.Struct({ id: ObjectId }))
@@ -48,7 +48,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
         const note = yield* publish(Buffer.from("note"), "note.txt", "text/plain")
         let calls = 0
         const outage = run(note.id, "scan", true).pipe(
-          Effect.provide(settings({ SCAN_PROVIDER: "managed", ...worker })),
+          Effect.provide(configured({ SCAN_PROVIDER: "managed", ...worker })),
           Effect.provideService(FetchHttpClient.Fetch, () => {
             calls++
             return Promise.resolve(new Response(null, { status: 503 }))
@@ -67,7 +67,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
         assert.strictEqual(calls, 5)
 
         for (const value of ["off", ""]) {
-          const disabled = yield* run(note.id, "scan", true).pipe(Effect.provide(settings({ SCAN_PROVIDER: value })))
+          const disabled = yield* run(note.id, "scan", true).pipe(Effect.provide(configured({ SCAN_PROVIDER: value })))
 
           assert.containsSubset(disabled, { state: "rejected", implementation: "off" })
         }
@@ -77,7 +77,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
           .innerJoin(blobs, eq(blobs.id, objects.blobId)).where(eq(objects.id, tampered.id))
         yield* (yield* StorageProvider).put(blob.location, blob.key, Buffer.from("replaced"))
         const scanned = yield* run(tampered.id, "scan", true).pipe(
-          Effect.provide(settings({ SCAN_PROVIDER: "managed", ...worker })),
+          Effect.provide(configured({ SCAN_PROVIDER: "managed", ...worker })),
           Effect.provideService(FetchHttpClient.Fetch, () => Promise.resolve(Response.json({ clean: true })))
         )
         const [kept] = yield* db.select({ deletedAt: objects.deletedAt }).from(objects)
@@ -93,7 +93,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
         const recognized: Array<string> = []
         const ocr = (consent: boolean) =>
           run(document.id, "ocr", consent).pipe(
-            Effect.provide(settings({
+            Effect.provide(configured({
               PDF_PROVIDER: "external",
               OCR_PROVIDER: "google",
               GOOGLE_VISION_KEY: randomUUID(),

@@ -5,9 +5,11 @@
  * @since 0.0.1
  */
 import { processingLimit } from "@envoyos/storage/Contract"
-import { Config, Effect, Option, Schema, Stream } from "effect"
+import { Effect, Option, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
+
+import { ProcessingSettings } from "../../config/ProcessingSettings.ts"
 
 /**
  * Never include remote response bodies, stderr or file contents in failures.
@@ -109,15 +111,14 @@ export const request = Effect.fnUntraced(
  */
 export const worker = Effect.fnUntraced(
   function*(operation: "thumbnail" | "pdf" | "scan" | "cloudflare", bytes: Uint8Array) {
+    const settings = yield* ProcessingSettings
     const cloudflare = operation === "cloudflare"
-    const url = cloudflare
-      ? yield* Config.NonEmptyString("CLOUDFLARE_IMAGES_URL")
-      : (yield* Config.NonEmptyString("PROCESSING_URL")) + "/" + operation
-    const token = yield* Config.Redacted(cloudflare ? "CLOUDFLARE_IMAGES_TOKEN" : "PROCESSING_TOKEN")
+    const { url, token } = cloudflare ? settings.cloudflareImages : settings.worker
+    if (Option.isNone(url) || Option.isNone(token)) return yield* new ProcessingError({ reason: "Unconfigured" })
 
     return yield* request(
-      HttpClientRequest.post(url).pipe(
-        HttpClientRequest.bearerToken(token),
+      HttpClientRequest.post(cloudflare ? url.value : url.value + "/" + operation).pipe(
+        HttpClientRequest.bearerToken(token.value),
         HttpClientRequest.bodyUint8Array(bytes)
       )
     )

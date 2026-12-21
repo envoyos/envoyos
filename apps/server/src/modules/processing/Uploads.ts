@@ -11,14 +11,11 @@ import { UploadScanner } from "@envoyos/storage/provider/ProductObjects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import type { Derivative } from "@envoyos/storage/uploads/Publication"
 import type { Upload } from "@envoyos/storage/uploads/Schema"
-import { Config, Effect, Layer } from "effect"
+import { Effect, Layer } from "effect"
 
+import { ProcessingSettings } from "../../config/ProcessingSettings.ts"
 import { preview, recognize, scan } from "./Files.ts"
 import { collect, ProcessingError } from "./Transport.ts"
-
-const previews = Config.Boolean("UPLOAD_PREVIEWS").pipe(Config.withDefault(false))
-const ocr = Config.Boolean("UPLOAD_OCR").pipe(Config.withDefault(false))
-const profile = Config.NonEmptyString("UPLOAD_OCR_PROFILE").pipe(Config.withDefault("ocr"))
 
 // Publish without an output this deployment cannot produce for the file. Only an outage keeps the upload pending.
 const optional = <A, R>(effect: Effect.Effect<A, ProcessingError, R>) =>
@@ -34,13 +31,13 @@ const optional = <A, R>(effect: Effect.Effect<A, ProcessingError, R>) =>
  */
 export const prepareUpload = Effect.fn("Processing.upload")(
   function*(row: Upload & { readonly owner: OwnerId }, key: string, scanned?: Uint8Array) {
+    const settings = yield* ProcessingSettings
     const ownerFile = !row.sourceId && !row.dropId && row.principal === row.owner
     const image = /^image\/(png|jpeg|gif|webp|avif|tiff)$/i.test(row.mediaType)
     const pdf = row.mediaType.toLowerCase() === "application/pdf"
-    const video = /^video\/(mp4|webm|ogg|quicktime)$/i.test(row.mediaType) &&
-      (yield* Config.String("MEDIA_PROVIDER").pipe(Config.withDefault("sharp"))) === "ffmpeg"
-    const render = ownerFile && (image || pdf || video) && (yield* previews)
-    const read = ownerFile && (image || pdf) && (yield* ocr)
+    const video = /^video\/(mp4|webm|ogg|quicktime)$/i.test(row.mediaType) && settings.media === "ffmpeg"
+    const render = ownerFile && (image || pdf || video) && settings.uploads.previews
+    const read = ownerFile && (image || pdf) && settings.uploads.ocr
     const outputs: Array<Derivative> = []
 
     if ((!render && !read) || !row.bytes || row.bytes > processingLimit) return outputs
@@ -62,7 +59,7 @@ export const prepareUpload = Effect.fn("Processing.upload")(
       const text = yield* optional(recognize(page, {
         actor: { owner: row.owner, apps: [row.app], fresh: false, trace: (yield* Effect.currentSpan).traceId },
         app: row.app,
-        profile: yield* profile,
+        profile: settings.uploads.ocrProfile,
         key: row.id
       }))
 

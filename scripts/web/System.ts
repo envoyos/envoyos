@@ -6,8 +6,9 @@
 import { assetDelivery } from "@envoyos/runtime/Server"
 import { Config, Console, Effect } from "effect"
 import { resolve } from "node:path"
-import { gzipSync } from "node:zlib"
 import { build } from "vite"
+
+import { type Landing, landingCost } from "./Budget.ts"
 
 /** @internal The live checkout serves Home, Console and Share through Vite. */
 export const buildKit = Effect.tryPromise(() => build({
@@ -15,77 +16,82 @@ export const buildKit = Effect.tryPromise(() => build({
   configFile: "apps/uikit/vite.config.ts"
 })).pipe(Effect.asVoid)
 
-// Modules the first screen of each app needs. Their chunks and static imports count toward the budget, because the
-// browser fetches them before the landing route renders. TanStack splits route files into `?tsr-split` modules.
-const landing: Record<string, ReadonlyArray<string>> = {
-  home: ["src/routes/__root.tsx", "src/routes/index.tsx"],
-  console: ["src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
-  share: [],
-  uikit: []
-}
-
-// Compressed bytes of the entry and landing route closure, measured plus 2%. Phase 11 lowers Home to 250 KB and
-// Console to 150 KB. Raise a limit only with a measured reason. Share grew 9.4 KB when it moved to the typed
-// HttpApiClient for its identity and storage calls. Console grew 2.9 KB with the search embedding model screens,
-// because the Data skeletons render the real Search screen on every page (phase 11 splits them).
-const budgets: Record<string, number> = {
-  home: 560606,
-  share: 208611,
-  console: 764864,
-  uikit: 314489
+// The landing routes of each app, the single source for the budget and for the documents `assetDelivery` writes. A
+// landing's chunks and their static imports count, because the browser needs them before the route renders. TanStack
+// splits route files into `?tsr-split` modules, which count as their file. Limits are compressed bytes of the document,
+// JavaScript and CSS. `late` allows a second wave until the document preloads the landing's chunks. Raise a limit only
+// with a measured reason. Phase 11 sets every row once from the merged build.
+const landings: Record<string, ReadonlyArray<Landing & { readonly late?: true }>> = {
+  home: [
+    {
+      route: "/",
+      document: "index.html",
+      modules: ["src/routes/__root.tsx", "src/routes/index.tsx"],
+      bytes: 560606,
+      late: true
+    },
+    {
+      route: "/auth",
+      document: "index.html",
+      modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
+      bytes: 560606,
+      late: true
+    }
+  ],
+  console: [
+    { route: "before sign-in", document: "index.html", modules: [], bytes: 764864 },
+    {
+      route: "/",
+      document: "index.html",
+      modules: ["src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx", "src/lib/atomRegistry.ts"],
+      bytes: 764864,
+      late: true
+    }
+  ],
+  share: [{ route: "/", document: "index.html", modules: ["src/features/share/share.ts"], bytes: 208611, late: true }],
+  uikit: [{ route: "/", document: "index.html", modules: [], bytes: 314489 }]
 }
 
 /**
- * Check compressed asset size of each app's first screen before staging local sites.
+ * Build each app, then check every landing's compressed bytes, files and request waves before staging local sites.
+ * Every landing is measured and printed before the build fails, so one report shows every row.
  * @stability unstable
  * @category building
  * @since 0.0.1
  */
-export const buildSystem = Effect.forEach(Object.keys(budgets), (name) => Effect.gen(function*() {
+export const buildSystem = Effect.gen(function*() {
   const releaseKey = yield* Config.String("RELEASE_PUBLIC_KEY").pipe(Config.withDefault(""))
-  const result = yield* Effect.tryPromise(() => build({
-    define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(releaseKey) } : {},
-    plugins: name === "uikit" ? [] : [assetDelivery()],
-    root: "apps/" + name,
-    configFile: "apps/" + name + "/vite.config.ts"
-  }))
+  const failures: Array<string> = []
 
-  if (!("output" in result)) return yield* Effect.fail("Expected a single build for " + name)
+  for (const name of Object.keys(landings)) {
+    const result = yield* Effect.tryPromise(() => build({
+      define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(releaseKey) } : {},
+      plugins: name === "uikit" ? [] : [assetDelivery()],
+      root: "apps/" + name,
+      configFile: "apps/" + name + "/vite.config.ts"
+    }))
 
-  const initial = new Set<string>()
-  const assets = new Map(result.output.map((item) => [item.fileName, item]))
-  const routes = landing[name].map((file) => resolve("apps/" + name, file))
-  const isLanding = (id: string | null) => id !== null && routes.includes(id.split("?")[0])
+    if (!("output" in result)) return yield* Effect.fail("Expected a single build for " + name)
 
-  function visit(file: string) {
-    if (initial.has(file)) return
-    initial.add(file)
+    for (const landing of landings[name]) {
+      const cost = landingCost(result.output, landing, resolve("apps/" + name))
+      const waves = cost.late.length ? 2 : 1
+      const label = name + " " + landing.route
+      yield* Console.log(
+        label + " (" + landing.document + "): " + cost.bytes + " bytes compressed, limit " + landing.bytes + ", " +
+          cost.files.length + " files" + (landing.files ? ", limit " + landing.files : "") + ", " + waves +
+          (waves === 1 ? " wave" : " waves")
+      )
 
-    const chunk = assets.get(file)
-    if (chunk?.type !== "chunk") return
-
-    chunk.imports.forEach(visit)
-    chunk.viteMetadata?.importedCss.forEach(visit)
-  }
-
-  for (const item of result.output) {
-    if (item.type !== "chunk" || !item.isEntry) continue
-    initial.clear()
-    visit(item.fileName)
-    for (const chunk of result.output) {
-      if (chunk.type === "chunk" && (isLanding(chunk.facadeModuleId) || chunk.moduleIds.some(isLanding))) {
-        visit(chunk.fileName)
+      if (cost.bytes > landing.bytes) failures.push(label + " exceeds its compressed budget: " + cost.bytes)
+      if (landing.files && cost.files.length > landing.files) {
+        failures.push(label + " loads " + cost.files.length + " files, limit " + landing.files)
+      }
+      if (cost.late.length && !landing.late) {
+        failures.push(label + " loads chunks in a second wave: " + cost.late.join(", "))
       }
     }
-
-    // Browsers select font subsets by script. Count the initial HTML, JS and CSS once per document.
-    const document = item.name + ".html"
-    const size = result.output.filter((item) => item.fileName === document || initial.has(item.fileName)).reduce(
-      (sum, item) => sum + gzipSync(item.type === "chunk" ? item.code : item.source).length,
-      0
-    )
-    yield* Console.log(name + " " + document + " first screen: " + size + " bytes compressed, limit " + budgets[name])
-
-    if (size > budgets[name]) return yield* Effect.fail(name + " exceeds its compressed initial bundle budget: " + size)
   }
-}), { discard: true })
+
+  if (failures.length) return yield* Effect.fail(failures.join("\n"))
+})

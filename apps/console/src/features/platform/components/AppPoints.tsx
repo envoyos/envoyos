@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Installed } from "@envoyos/api/Installations"
 import type { Agent, Managed, Request } from "@envoyos/protocol/Agent"
 import { type Point, restoreBytes, type RestoreReceipt } from "@envoyos/protocol/AppPoints"
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -17,12 +17,13 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
-import { Schema } from "effect"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
 import { humanize } from "../../../lib/records.ts"
+import { applicationAtom } from "../atoms/applications.ts"
 import { restoring } from "../model/installation.ts"
 import { RestoreStatus } from "./RestoreStatus.tsx"
 
@@ -40,8 +41,7 @@ function describe(point: typeof Point.Type) {
 }
 
 function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, { action: "restore" }>) {
-  const { rows } = useScreen()
-  const installed = rows.find((row) => row.id === app.slug)?.installation
+  const installed = Option.getOrUndefined(AsyncResult.value(useAtomValue(applicationAtom(app.slug))))?.installation
   const limits = host.diagnostics?.apps.find((item) => item.id === app.id)?.limits
   const required = restoreBytes(app.databaseBytes, point.bytes)
   const free = host.diagnostics && host.diagnostics.capacity.freeDiskMiB * 1048576
@@ -62,7 +62,7 @@ function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, 
           </p>
         )}
         <p>Keeping version {app.version}, current permissions and limits.</p>
-        {Schema.is(Installed)(installed) && installed.id === app.id && installed.revision === app.revision && (
+        {installed && installed.id === app.id && installed.revision === app.revision && (
           <p className="break-words">
             <span className="block font-medium">Permissions</span>
             {installed.grants.join(", ") || "None"}
@@ -80,6 +80,7 @@ function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, 
 
 function PointDialog({ host, disabled, send, selection, close }: Props & { selection: Selection; close: () => void }) {
   const { id, revision, slug } = selection.app
+  const [confirm, setConfirm] = useState("")
   const repair = selection.action === "repairRestore"
   const snapshot = selection.action === "snapshot"
   const current = repair
@@ -113,7 +114,7 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
           onSubmit={(event) => {
             event.preventDefault()
             if (disabled || !current) return
-            if (!snapshot && new FormData(event.currentTarget).get("confirm") !== slug) return
+            if (!snapshot && confirm !== slug) return
 
             const target = { slug, id, revision }
             if (repair) send({ action: "repairRestore", ...target, ticket: selection.app.ticket, confirm: slug })
@@ -133,9 +134,8 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
                     <label className="grid gap-1">
                       Type {slug} to confirm
                       <Input
-                        name="confirm"
-                        required
-                        pattern={slug}
+                        value={confirm}
+                        onChange={(event) => setConfirm(event.target.value)}
                         autoComplete="off"
                         spellCheck={false}
                         autoCapitalize="none"
@@ -147,7 +147,7 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
-            <Button type="submit" disabled={disabled || !current}>
+            <Button type="submit" disabled={disabled || !current || (!snapshot && confirm !== slug)}>
               {repair ? "Retry recovery" : snapshot ? "Create point" : "Restore application"}
             </Button>
           </DialogFooter>
@@ -157,7 +157,12 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
   )
 }
 
-/** @internal */
+/**
+ * Recovery points of the managed apps, with create, restore and repair dialogs.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function AppPoints({ host, send, disabled }: Props) {
   const [selection, choose] = useState<Selection>()
   const active = host.managed.filter((app) => !app.static && app.status === "active")

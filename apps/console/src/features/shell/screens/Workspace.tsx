@@ -95,7 +95,7 @@ export function Workspace(
   const providers = useQuery(operator.list({ ...initial, page: "providers" })).result
   const unread = AsyncResult.getOrElse(useAtomValue(unreadAtom), () => 0)
   const intelligence = providers._tag === "Success" && !providers.value.length ? "providers" : "usage"
-  const { available, identities } = useInstalledApps(operator)
+  const { available, identities } = useInstalledApps()
   const loaded = AsyncResult.value(result)
   const records = Option.getOrElse(loaded, () => [])
   const rows = records

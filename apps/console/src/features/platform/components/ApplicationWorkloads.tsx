@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -16,6 +15,7 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Empty } from "@envoyos/ui/empty"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { CalendarIcon, HardDriveIcon, PauseIcon, PlayIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
@@ -25,29 +25,44 @@ import { Schema } from "effect"
 import { useState } from "react"
 
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
 import { bytes } from "../../../lib/collection.ts"
-import { display, type Entry, humanize, title } from "../../../lib/records.ts"
-import { serviceApp } from "../model/serviceApp.ts"
-
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
+import { display, humanize } from "../../../lib/records.ts"
+import { setCapability, setQuota, setSchedule, workloadAtom } from "../atoms/workloads.ts"
+import { type ApplicationRow, policyId } from "../model/application.ts"
+import { gigabytes, quotaForm } from "../model/quotaForm.ts"
+import type { Workload } from "../model/workload.ts"
 import { WorkloadHistory } from "./WorkloadHistory.tsx"
 
-const permissions = { storage: "Storage writes", mcp: "MCP access", search: "Search visibility" } as const
+const permissions = [["storage", "Storage writes"], ["mcp", "MCP access"], ["search", "Search visibility"]] as const
 
-function AccessControls({ app, row }: { app: string; row: Entry }) {
-  const { operator, view } = useScreen()
-  const { submit, result } = useMutation(operator.command("setCapability"))
+const placeholder: Workload = {
+  app: "",
+  capabilities: permissions.map(([key]) => key),
+  blocked: [],
+  runs: [],
+  storage: { stored: 2500000000, reserved: 125000000, limit: 10000000000 },
+  schedules: ["Scheduled export", "Daily backup"].map((name) => ({
+    id: name,
+    name,
+    revision: 1,
+    paused: false,
+    nextRun: null
+  }))
+}
+
+function AccessControls({ app, workload }: { app: string; workload: Workload }) {
+  const { notify } = useScreen()
+  const write = useWrite(setCapability(app))
   const [pending, setPending] = useState("")
-  useSavedChange(Boolean(pending) && result._tag === "Success" && !result.waiting, "Application access updated", () => {
-    if (operator.preview) operator.detail(view).invalidate()
-    setPending("")
-  })
-  const blocked = Array.isArray(row.blocked) ? row.blocked : []
-  const supported = Array.isArray(row.capabilities) ? row.capabilities : []
-  const items = Object.entries(permissions).filter(([key]) => supported.includes(key))
+  const items = permissions.filter(([key]) => workload.capabilities.includes(key))
   if (!items.length) return <p className="text-fg-muted">This app has no access settings.</p>
+
   return (
     <section className="grid gap-3 rounded-lg border border-hairline p-4">
       <h3 className="font-medium">Application access</h3>
@@ -57,83 +72,68 @@ function AccessControls({ app, row }: { app: string; row: Entry }) {
             {label}
             <Switch
               size="sm"
-              disabled={result.waiting}
-              checked={!blocked.includes(key)}
+              disabled={write.pending}
+              checked={!workload.blocked.includes(key)}
               onCheckedChange={(checked) => {
                 setPending(label)
-                submit({ row: { app, capability: key, blocked: !checked }, key: crypto.randomUUID(), value: "" })
+                void write.submit({ capability: key, blocked: !checked }).then((exit) => {
+                  if (exit._tag === "Success") {
+                    notify("Application access updated")
+                  }
+                })
               }}
             />
           </label>
         ))}
       </div>
-      {result._tag === "Failure" && (
-        <p role="alert" className="text-danger text-xs">Couldn’t update {pending}. Sign in again and retry.</p>
+      {write.failure && (
+        <p role="alert" className="text-danger text-xs">
+          {failureMessage(write.result) ?? "Couldn’t update " + pending + ". Sign in again and retry."}
+        </p>
       )}
     </section>
   )
 }
 
-const storage = Schema.Struct({ stored: Schema.Int, reserved: Schema.Int, limit: Schema.Int })
-const schedules = Schema.Array(
-  Schema.Struct({
-    id: Schema.String,
-    name: Schema.String,
-    revision: Schema.Int,
-    paused: Schema.Boolean,
-    nextRun: Schema.NullOr(Schema.Int)
-  })
-)
-const amount = Schema.String.check(Schema.isPattern(/^\d+(?:\.\d{1,9})?$/))
-
-function gigabytes(value: number) {
-  return Math.floor(value / 1e9) + ("." + String(value % 1e9).padStart(9, "0")).replace(/\.?0+$/, "")
-}
-
-function QuotaDialog({ app, usage, close }: { app: Entry; usage: typeof storage.Type; close: () => void }) {
-  const { operator, view } = useScreen()
-  const { result, submit } = useMutation(operator.command("quota"))
+function QuotaDialog({ app, name, usage, close }: {
+  app: string
+  name: string
+  usage: Workload["storage"]
+  close: () => void
+}) {
+  const { notify } = useScreen()
+  const write = useWrite(setQuota(app))
   const [previous] = useState(usage.limit)
-  const [started, setStarted] = useState(false)
-  const [error, setError] = useState("")
   const minimum = usage.stored + usage.reserved
+  const schema = quotaForm(minimum)
   const form = useForm({
     defaultValues: { limit: gigabytes(previous) },
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
     onSubmit: ({ value }) => {
-      const input = value.limit.trim()
-      const [whole, fraction = ""] = input.split(".")
-      const limit = Number(whole + fraction.padEnd(9, "0"))
-
-      if (!Schema.is(amount)(input) || !Number.isSafeInteger(limit)) {
-        return setError("Enter a valid limit in GB with up to nine decimal places.")
-      }
-
-      if (limit < minimum) return setError("The minimum is " + gigabytes(minimum) + " GB including reservations.")
+      const { limit } = Schema.decodeSync(schema)(value)
       if (limit === previous) return close()
 
-      setError("")
-      setStarted(true)
-      submit({ row: { app: serviceApp(app).id, previous, limit }, key: crypto.randomUUID(), value: "" })
-    }
-  })
+      return write.submit({ previous, limit }).then((exit) => {
+        if (exit._tag === "Failure") return
 
-  useSavedChange(started && !result.waiting && result._tag === "Success", "Storage limit updated", () => {
-    if (operator.preview) operator.detail(view).invalidate()
-    close()
+        notify("Storage limit updated")
+        close()
+      })
+    }
   })
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !result.waiting) close()
+        if (!open && !write.pending) close()
       }}
     >
-      <DialogContent className="sm:w-[420px]" showClose={!result.waiting}>
+      <DialogContent className="sm:w-[420px]" showClose={!write.pending}>
         <DialogHeader>
           <DialogTitle>Edit storage limit</DialogTitle>
           <DialogDescription>
-            Limit shared uploads for {title(app)}. Stored files and pending uploads count toward the limit.
+            Limit shared uploads for {name}. Stored files and pending uploads count toward the limit.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -145,34 +145,36 @@ function QuotaDialog({ app, usage, close }: { app: Entry; usage: typeof storage.
         >
           <DialogBody className="grid grid-cols-1 gap-2">
             <form.Field name="limit">
-              {(field) => (
-                <label className="grid gap-2 text-left">
-                  Limit in GB
-                  <Input
-                    inputMode="decimal"
-                    value={field.state.value}
-                    aria-invalid={!!error}
-                    onChange={(event) => {
-                      setError("")
-                      field.handleChange(event.target.value)
-                    }}
-                  />
-                </label>
-              )}
+              {(field) => {
+                const error = fieldError(field.state.meta)
+
+                return (
+                  <Field invalid={!!error}>
+                    <FieldLabel>Limit in GB</FieldLabel>
+                    <Input
+                      inputMode="decimal"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.currentTarget.value)}
+                    />
+                    {error && <FieldError>{error}</FieldError>}
+                  </Field>
+                )
+              }}
             </form.Field>
             <p className="text-xs text-fg-muted">Minimum {gigabytes(minimum)} GB</p>
-            {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-            {result._tag === "Failure" && !result.waiting && (
+            {write.failure && (
               <p role="alert" className="text-xs text-danger">
-                Couldn’t update the limit. Refresh usage and verify your owner session.
+                {failureMessage(write.result) ??
+                  "Couldn’t update the limit. Refresh usage and verify your owner session."}
               </p>
             )}
           </DialogBody>
           <DialogFooter>
-            <DialogClose render={<Button type="button" disabled={result.waiting} variant="ghost" />}>
+            <DialogClose render={<Button type="button" disabled={write.pending} variant="ghost" />}>
               Cancel
             </DialogClose>
-            <Button type="submit" loading={result.waiting} disabled={result.waiting}>Save limit</Button>
+            <Button type="submit" loading={write.pending} disabled={write.pending}>Save limit</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -180,7 +182,7 @@ function QuotaDialog({ app, usage, close }: { app: Entry; usage: typeof storage.
   )
 }
 
-function StorageUsage({ app, usage }: { app: Entry; usage: typeof storage.Type }) {
+function StorageUsage({ app, name, usage }: { app: string; name: string; usage: Workload["storage"] }) {
   const [editing, setEditing] = useState(false)
   const { limit, reserved, stored } = usage
   const used = stored + reserved
@@ -208,75 +210,74 @@ function StorageUsage({ app, usage }: { app: Entry; usage: typeof storage.Type }
           {reserved > 0 && <span>{bytes(reserved)} reserved</span>}
         </div>
       </div>
-      {editing && <QuotaDialog app={app} usage={usage} close={() => setEditing(false)} />}
+      {editing && <QuotaDialog app={app} name={name} usage={usage} close={() => setEditing(false)} />}
     </ApplicationPanel>
   )
 }
 
-/**
- * Show an app's storage, schedules and recent runs. Controls address the installation ID, or the app ID of a
- * registered app.
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
-export function ApplicationWorkloads({ app, trace, settings = false }: {
-  app: Entry
-  trace: (id: string) => string
-  settings?: boolean
-}) {
-  const { operator, view } = useScreen()
-  const change = useMutation(operator.command("setSchedule"))
+function Schedules({ app, workload, trace }: { app: string; workload: Workload; trace: (id: string) => string }) {
+  const { notify } = useScreen()
+  const change = useWrite(setSchedule(app))
   const [saving, setSaving] = useState("")
-  useSavedChange(
-    Boolean(saving) && change.result._tag === "Success" && !change.result.waiting,
-    "Schedule updated",
-    () => {
-      if (operator.preview) operator.detail(view).invalidate()
-      setSaving("")
-    }
-  )
-  const { result, refresh } = useQuery(operator.detail(view))
-  const { id } = serviceApp(app)
-  const loading = result._tag === "Initial"
-  const row: Entry | undefined = loading
-    ? {
-      capabilities: Object.keys(permissions),
-      storage: { stored: 2500000000, reserved: 125000000, limit: 10000000000 },
-      schedules: ["Scheduled export", "Daily backup"].map((name) => ({
-        id: name,
-        name,
-        revision: 1,
-        paused: false,
-        nextRun: Date.now()
-      }))
-    }
-    : result._tag === "Success"
-    ? result.value.find((item) => item.app === id)
-    : undefined
-  if (settings) {
-    if (result._tag === "Failure") return <Button variant="ghost" onClick={refresh}>Retry access settings</Button>
-    if (!row) return <p>No access controls available for this app.</p>
-    return (
-      <Skeleton loading={loading} label="Loading access settings">
-        <AccessControls app={id} row={row} />
-      </Skeleton>
-    )
-  }
+  const jobs = [...workload.schedules].sort((a, b) => (a.nextRun ?? Infinity) - (b.nextRun ?? Infinity))
 
-  if (result._tag === "Failure") {
-    return (
-      <p role="alert" className="flex items-center gap-2 text-fg-muted">
-        Couldn’t load resources. <Button size="sm" variant="secondary" onClick={refresh}>Retry</Button>
-      </p>
-    )
-  }
-  const jobs = Schema.is(schedules)(row?.schedules)
-    ? [...row.schedules].sort((a, b) => (a.nextRun ?? Infinity) - (b.nextRun ?? Infinity))
-    : []
-  const usage = Schema.is(storage)(row?.storage) ? row.storage : undefined
-  const history = Array.isArray(row?.runs) && row.runs.length > 0
-  if (!usage && !jobs.length && !history) {
+  return (
+    <ApplicationPanel
+      title="Background jobs"
+      icon={CalendarIcon}
+      action={<WorkloadHistory runs={workload.runs} trace={trace} />}
+    >
+      {!jobs.length && <p className="p-4 text-xs text-fg-muted">No scheduled jobs</p>}
+      <ul className="divide-y divide-hairline">
+        {jobs.map((job) => (
+          <li key={job.id} className="flex min-h-[61px] items-center justify-between gap-3 px-4 py-3">
+            <div className="grid min-w-0 gap-0.5">
+              <span className="truncate" title={job.name}>{humanize(job.name)}</span>
+              {job.paused ? <StatusValue name="Paused" /> : (
+                <span className="text-xs text-fg-muted tabular-nums">
+                  {job.nextRun === null
+                    ? "Scheduled"
+                    : "Next run " + display("nextAt", job.nextRun).replace(/^Today /, "today ")}
+                </span>
+              )}
+            </div>
+            <Button
+              size="sm"
+              variant={job.paused ? "secondary" : "ghost"}
+              aria-label={(job.paused ? "Resume " : "Pause ") + humanize(job.name)}
+              loading={saving === job.id && change.pending}
+              disabled={change.pending}
+              onClick={() => {
+                setSaving(job.id)
+                void change.submit({ id: job.id, revision: job.revision, paused: !job.paused }).then((exit) => {
+                  if (exit._tag === "Success") notify("Schedule updated")
+                })
+              }}
+            >
+              {job.paused ? <PlayIcon /> : <PauseIcon />}
+              {job.paused ? "Resume" : "Pause"}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {change.failure && (
+        <p role="alert" className="px-4 pb-3 text-xs text-danger">
+          {failureMessage(change.result) ??
+            "Couldn’t update " + humanize(jobs.find((job) => job.id === saving)?.name ?? "the schedule") +
+              ". Refresh and try again."}
+        </p>
+      )}
+    </ApplicationPanel>
+  )
+}
+
+function Resources({ app, name, workload, trace }: {
+  app: string
+  name: string
+  workload: Workload | undefined
+  trace: (id: string) => string
+}) {
+  if (!workload) {
     return (
       <Empty
         icon={<HardDriveIcon />}
@@ -287,61 +288,64 @@ export function ApplicationWorkloads({ app, trace, settings = false }: {
   }
 
   return (
-    <Skeleton loading={loading} label="Loading storage and schedules">
-      <div className="grid min-w-0 items-start gap-4 @min-[720px]:grid-cols-2">
-        {usage && <StorageUsage app={app} usage={usage} />}
-        {(jobs.length > 0 || history) && (
-          <ApplicationPanel
-            title="Background jobs"
-            icon={CalendarIcon}
-            action={loading
-              ? <Button size="sm" variant="secondary">History</Button>
-              : <WorkloadHistory runs={row?.runs} trace={trace} />}
-          >
-            {!jobs.length && <p className="p-4 text-xs text-fg-muted">No scheduled jobs</p>}
-            <ul className="divide-y divide-hairline">
-              {jobs.map((job) => (
-                <li key={job.id} className="flex min-h-[61px] items-center justify-between gap-3 px-4 py-3">
-                  <div className="grid min-w-0 gap-0.5">
-                    <span className="truncate" title={job.name}>{humanize(job.name)}</span>
-                    {job.paused ? <StatusValue name="Paused" /> : (
-                      <span className="text-xs text-fg-muted tabular-nums">
-                        {job.nextRun === null
-                          ? "Scheduled"
-                          : "Next run " + display("nextAt", job.nextRun).replace(/^Today /, "today ")}
-                      </span>
-                    )}
-                  </div>
-                  <Button
-                    size="sm"
-                    variant={job.paused ? "secondary" : "ghost"}
-                    aria-label={(job.paused ? "Resume " : "Pause ") + humanize(job.name)}
-                    loading={saving === job.id && change.result.waiting}
-                    disabled={change.result.waiting}
-                    onClick={() => {
-                      setSaving(job.id)
-                      change.submit({
-                        row: { app: id, id: job.id, revision: job.revision, paused: !job.paused },
-                        key: crypto.randomUUID(),
-                        value: ""
-                      })
-                    }}
-                  >
-                    {job.paused ? <PlayIcon /> : <PauseIcon />}
-                    {job.paused ? "Resume" : "Pause"}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            {change.result._tag === "Failure" && (
-              <p role="alert" className="px-4 pb-3 text-xs text-danger">
-                Couldn’t update{" "}
-                {humanize(jobs.find((job) => job.id === saving)?.name ?? "the schedule")}. Refresh and try again.
-              </p>
-            )}
-          </ApplicationPanel>
-        )}
-      </div>
-    </Skeleton>
+    <div className="grid min-w-0 items-start gap-4 @min-[720px]:grid-cols-2">
+      <StorageUsage app={app} name={name} usage={workload.storage} />
+      {(workload.schedules.length > 0 || workload.runs.length > 0) && (
+        <Schedules app={app} workload={workload} trace={trace} />
+      )}
+    </div>
+  )
+}
+
+/**
+ * An app's storage, schedules and recent runs. Controls address the installation ID, or the slug of a registered app.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ApplicationResources({ app }: { app: ApplicationRow }) {
+  const { href } = useScreen()
+  const id = policyId(app)
+  const trace = (key: string) => href("traces", key)
+
+  return (
+    <QueryState
+      atom={workloadAtom(id)}
+      name="resources"
+      pending={
+        <Skeleton loading label="Loading storage and schedules">
+          <Resources app={id} name={app.name} workload={placeholder} trace={trace} />
+        </Skeleton>
+      }
+    >
+      {(workload) => <Resources app={id} name={app.name} workload={workload} trace={trace} />}
+    </QueryState>
+  )
+}
+
+/**
+ * The capability switches of an app.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ApplicationAccess({ app }: { app: ApplicationRow }) {
+  const id = policyId(app)
+
+  return (
+    <QueryState
+      atom={workloadAtom(id)}
+      name="access settings"
+      pending={
+        <Skeleton loading label="Loading access settings">
+          <AccessControls app={id} workload={placeholder} />
+        </Skeleton>
+      }
+    >
+      {(workload) =>
+        workload
+          ? <AccessControls app={id} workload={workload} />
+          : <p>No access controls available for this app.</p>}
+    </QueryState>
   )
 }

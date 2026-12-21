@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Installed } from "@envoyos/api/Installations"
 import { AppMark } from "@envoyos/react-host/AppLabel"
-import { Schema } from "effect"
-import { type Entry, keyOf, title } from "../../../lib/records.ts"
+
+import type { ApplicationRow } from "../model/application.ts"
 
 /**
  * Display the application name and link only to available web origins.
@@ -14,17 +13,17 @@ import { type Entry, keyOf, title } from "../../../lib/records.ts"
  * @category components
  * @since 0.0.1
  */
-export function ApplicationIdentity({ app, detail }: { app: Entry; detail?: string }) {
-  const installed = Schema.is(Installed)(app.installation) ? app.installation : undefined
-  const host = typeof app.host === "string" ? app.host : ""
+export function ApplicationIdentity({ app, detail }: { app: ApplicationRow; detail?: string }) {
+  const installed = app.installation
+  const { host } = app
   return (
     <div className="flex min-w-0 max-w-full items-center gap-3">
-      <AppMark app={keyOf(app)} large />
+      <AppMark app={app.id} large />
       <div className="min-w-0">
         <h2 className="truncate font-semibold text-sm">
           {detail
-            ? <a data-record="" href={detail} className="after:absolute after:inset-0 after:rounded-xl">{title(app)}</a>
-            : title(app)}
+            ? <a data-record="" href={detail} className="after:absolute after:inset-0 after:rounded-xl">{app.name}</a>
+            : app.name}
         </h2>
         <p className="truncate text-xs text-fg-muted">
           {installed && (!installed.web || installed.status !== "active" || !installed.healthy) ? host : host
@@ -38,7 +37,7 @@ export function ApplicationIdentity({ app, detail }: { app: Entry; detail?: stri
                 {host}
               </a>
             )
-            : keyOf(app)}
+            : app.id}
         </p>
       </div>
     </div>

@@ -3,24 +3,27 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Collection } from "../../../components/Collection.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
+import { QueryState } from "../../../components/QueryState.tsx"
+import { ResourceList } from "../../../components/ResourceList.tsx"
+import { applicationsAtom } from "../atoms/applications.ts"
 import { ApplicationHost } from "../components/ApplicationHost.tsx"
-import { ApplicationScreen } from "../components/Applications.tsx"
+import { ApplicationsSkeleton } from "../components/ApplicationsSkeleton.tsx"
 
 /**
- * Resolve both the inventory and a registered application.
+ * Registered and installed apps, then the application host panel.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function ApplicationsScreen() {
-  const screen = useScreen()
-  if (screen.selected) return <ApplicationScreen {...screen} app={screen.selected} />
   return (
-    <>
-      <Collection {...screen} />
-      <ApplicationHost />
-    </>
+    <QueryState atom={applicationsAtom} name="applications" pending={<ApplicationsSkeleton />}>
+      {(rows) => (
+        <>
+          <ResourceList rows={rows} />
+          <ApplicationHost />
+        </>
+      )}
+    </QueryState>
   )
 }

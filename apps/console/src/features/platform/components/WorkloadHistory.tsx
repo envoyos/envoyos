@@ -1,25 +1,27 @@
+/**
+ * Recent background job attempts.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@envoyos/ui/dialog"
 import { HistoryIcon } from "@envoyos/ui/icons"
-import { Schema } from "effect"
 import { useState } from "react"
+
 import { StatusValue } from "../../../components/Status.tsx"
 import { attemptDuration } from "../../../lib/elapsed.ts"
 import { display, humanize } from "../../../lib/records.ts"
+import type { Workload } from "../model/workload.ts"
 
-const attempts = Schema.Array(Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  status: Schema.String,
-  startedAt: Schema.Int,
-  finishedAt: Schema.NullOr(Schema.Int),
-  trace: Schema.NullOr(Schema.String)
-}))
-
-/** @internal */
-export function WorkloadHistory({ runs, trace }: { runs: unknown; trace: (id: string) => string }) {
+/**
+ * The recent job attempts of one app, with an issues filter.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function WorkloadHistory({ runs, trace }: { runs: Workload["runs"]; trace: (id: string) => string }) {
   const [failed, setFailed] = useState(false)
-  if (!Schema.is(attempts)(runs) || !runs.length) return null
+  if (!runs.length) return null
   const issues = runs.filter((item) => item.status === "failed" || item.status === "timed_out")
   const visible = failed && issues.length ? issues : runs
   return (

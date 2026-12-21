@@ -6,6 +6,7 @@
 import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
 
 /**
+ * The Resources list skeleton.
  * @stability unstable
  * @category components
  * @since 0.0.1

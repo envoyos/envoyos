@@ -1215,7 +1215,7 @@ previewTest("MCP preview requires explicit consent and allows revocation", async
 
 previewTest("Console applies reviewed permissions immediately and respects operator locks", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
-  await page.goto(consoleOrigin + "/applications/journal?preview=workspace&tab=settings")
+  await page.goto(consoleOrigin + "/applications/journal/settings?preview=workspace")
   const dialog = page.getByRole("dialog")
   const check = page.getByRole("button", { name: "Check notifications.send" })
   await check.click()
@@ -1232,10 +1232,22 @@ previewTest("Console applies reviewed permissions immediately and respects opera
   await dialog.getByRole("button", { name: "Check access" }).click()
   await expect(dialog.getByRole("status")).toContainText(/allow/i)
 
-  await page.goto(consoleOrigin + "/applications/library?preview=workspace&tab=settings")
+  await page.goto(consoleOrigin + "/applications/library/settings?preview=workspace")
   await expect(page.getByText("Locked by operator")).toBeVisible()
   await expect(page.getByRole("button", { name: "Edit name" })).toHaveCount(0)
   await expect(page.getByRole("link", { name: "library.example.com" })).toHaveCount(0)
+})
+
+previewTest("Console opens an app's settings tab directly and after a reload", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/applications/journal/settings?preview=workspace")
+  const tab = page.getByRole("navigation", { name: "Application views" }).getByRole("link", { name: "Settings" })
+  await expect(tab).toHaveAttribute("aria-current", "page")
+  await expect(page.getByRole("button", { name: "Invite guest" })).toBeVisible()
+
+  await page.reload()
+  await expect(tab).toHaveAttribute("aria-current", "page")
+  await expect(page.getByRole("button", { name: "Invite guest" })).toBeVisible()
+  await expect(page).toHaveURL(/\/applications\/journal\/settings\?/)
 })
 
 previewTest("Console reviews the recipient and revokes a share after its last opening", async ({ page }) => {
@@ -1262,7 +1274,7 @@ previewTest("Console reviews the recipient and revokes a share after its last op
 previewTest("Console reviews guest access, checks the recipient and reduces an active grant", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
   const dialog = page.getByRole("dialog")
-  await page.goto(consoleOrigin + "/applications/journal?preview=workspace&tab=settings")
+  await page.goto(consoleOrigin + "/applications/journal/settings?preview=workspace")
   await page.getByRole("button", { name: "Invite guest" }).click()
   await dialog.getByLabel("Guest name").fill("Sam")
   await dialog.getByLabel("Access preset").selectOption("tester")

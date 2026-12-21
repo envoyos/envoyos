@@ -9,11 +9,11 @@ it("keeps an override without a mode on the default mode", () => {
     zone: "UTC",
     hour: "3",
     frequency: "6",
-    overrides: {
-      tide: { mode: "", repository: "envoyos/tide" },
-      notes: { mode: "beta", repository: "" },
-      drive: { mode: "", repository: "" }
-    }
+    overrides: [
+      { slug: "tide", mode: "", repository: "envoyos/tide" },
+      { slug: "notes", mode: "beta", repository: "" },
+      { slug: "drive", mode: "", repository: "" }
+    ]
   })
 
   assert.deepStrictEqual(policy.overrides, [

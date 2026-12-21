@@ -1,16 +1,26 @@
-import { Installed } from "@envoyos/api/Installations"
-import { useQuery } from "@envoyos/react/Requests"
-import { Schema } from "effect"
+/**
+ * Installed app identities for the shell, app pickers and app filters.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { useAtomValue } from "@envoyos/react/Runtime"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 
-import type { bind } from "../lib/atomRegistry.ts"
+import { applicationsAtom } from "../features/platform/atoms/applications.ts"
 
-/** @internal */
-export function useInstalledApps(operator: ReturnType<typeof bind>) {
-  const applications =
-    useQuery(operator.list({ page: "applications", id: "", before: "", mode: "all", since: "1h" })).result
-  const installed = applications._tag === "Success"
-    ? applications.value.map((row) => row.installation).filter(Schema.is(Installed))
-    : []
+/**
+ * Every app, the installed apps the owner can open, and each installed app's identity by slug and by installation
+ * ID.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useInstalledApps() {
+  const applications = useAtomValue(applicationsAtom)
+  const installed = Option.getOrElse(AsyncResult.value(applications), () => []).flatMap((row) =>
+    row.installation ? [row.installation] : []
+  )
   const available = installed.filter((app) => app.web && app.status === "active" && app.healthy)
   const identities = new Map<
     string,

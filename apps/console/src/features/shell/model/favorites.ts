@@ -17,7 +17,6 @@ const decode = Schema.decodeOption(Schema.fromJsonString(Schema.Array(Schema.Str
 
 const filters: Partial<Record<Page, ReadonlyArray<string>>> = {
   inbox: ["folder"],
-  applications: ["tab"],
   database: ["database"],
   usage: ["app", "provider", "role", "model", "agent"],
   budgets: ["app"],
@@ -43,7 +42,7 @@ export function favorite(view: Screen["view"], params: URLSearchParams, heading?
   const label = view.area === "delivery"
     ? "Delivery rules"
     : workspaceLinks.find(([key]) => key === area)?.[1] ?? pageInfo(page)[1]
-  const labels = ["app", "database", "level", "q", "folder", "tab", "mode", "provider", "role", "model", "agent"]
+  const labels = ["app", "database", "level", "q", "folder", "mode", "provider", "role", "model", "agent"]
   const parts = [heading ?? label, ...labels.map((key) => query.get(key))]
   if (query.has("trace")) parts.push(query.get("trace")!.slice(0, 8))
   if (query.has("since")) parts.push(since)

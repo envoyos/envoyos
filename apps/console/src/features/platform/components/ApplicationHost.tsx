@@ -5,7 +5,6 @@
  */
 import type { DeploymentRequest, HostStatus, Managed, Request, Review } from "@envoyos/protocol/Agent"
 import { restoreActive } from "@envoyos/protocol/AppPoints"
-import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -18,10 +17,13 @@ import { useEffect, useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/records.ts"
-import { hostStatusAtom } from "../atoms/host.ts"
+import { applicationsAtom } from "../atoms/applications.ts"
+import { hostStatusAtom, manageHost } from "../atoms/host.ts"
 import { restoring, runtimeState } from "../model/installation.ts"
-import { Settings, settings } from "./ApplicationSettings.tsx"
+import { SettingsForm } from "./ApplicationSettings.tsx"
 import { AppPoints } from "./AppPoints.tsx"
 import { AppUpdates } from "./AppUpdates.tsx"
 import { HostHealth } from "./HostHealth.tsx"
@@ -46,10 +48,106 @@ const labels = {
   export: "Export database"
 }
 
+function ActionDialog({ app, action, send, disabled, close }: {
+  app: App
+  action: Operation
+  send: Send
+  disabled: boolean
+  close: () => void
+}) {
+  const [confirm, setConfirm] = useState("")
+  const { id, slug, revision } = app
+  const target = { id, slug, revision }
+  const header = (
+    <DialogHeader>
+      <DialogTitle>{labels[action]} ({humanize(slug)})</DialogTitle>
+    </DialogHeader>
+  )
+  const footer = (ready: boolean) => (
+    <DialogFooter>
+      <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
+      <Button type="submit" disabled={disabled || !ready}>{labels[action]}</Button>
+    </DialogFooter>
+  )
+
+  if (action === "configure") {
+    return (
+      <SettingsForm
+        fields={app.fields}
+        configured={app.configured}
+        onSubmit={(settings) => {
+          if (disabled) return
+          send({ ...target, action, settings })
+          close()
+        }}
+      >
+        {({ inputs, canSubmit }) => (
+          <>
+            {header}
+            <DialogBody>
+              <div className="grid gap-3 text-sm">{inputs}</div>
+            </DialogBody>
+            {footer(canSubmit)}
+          </>
+        )}
+      </SettingsForm>
+    )
+  }
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (disabled) return
+        if (action === "purge") {
+          if (confirm !== slug) return
+          send({ ...target, action, confirm: slug })
+        } else send({ ...target, action })
+        close()
+      }}
+    >
+      {header}
+      <DialogBody>
+        <div className="grid gap-3 text-sm">
+          {action === "purge" ?
+            (
+              <label>
+                {"This permanently deletes " +
+                  (app.static
+                    ? "the host files."
+                    : "the database, app recovery points and host files. Core retires this app's files and cancels pending uploads. Backups remain.")}
+                {" "}
+                Type {slug} to confirm.<Input value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+              </label>
+            ) :
+            action === "remove" ?
+            app.static
+              ? "Remove the static site from the edge."
+              : "Remove the container and revoke grants. Keep the database and stored files for reinstall." :
+            action === "disable" ?
+            app.static
+              ? "Stop serving the static site."
+              : "Revoke access, stop the app and remove its route. The database stays in place." :
+            action === "export" ?
+            "Create a private database download for 15 minutes. Stored files are separate." :
+            action === "repair"
+            ? "Pull the approved image again and check the route and health."
+            : action === "restart"
+            ? "Restart the current version with its saved settings. No update or migration will run."
+            : action === "stop"
+            ? "Pause this workload and close its route. Keep the installation and its permissions."
+            : app.origin}
+        </div>
+      </DialogBody>
+      {footer(action !== "purge" || confirm === slug)}
+    </form>
+  )
+}
+
 function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boolean }) {
   const { operator } = useScreen()
   const [action, choose] = useState<Operation>()
-  const { id, slug, revision, status } = app
+  const { id, slug, status } = app
 
   const actions: Array<Operation> = status === "removed"
     ? ["export", "purge"]
@@ -97,67 +195,16 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
           if (!open) choose(undefined)
         }}
       >
-        {action && (
+        {action && actions.includes(action) && (
           <DialogContent>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (disabled || !actions.includes(action)) return
-
-                const form = new FormData(event.currentTarget)
-                const target = { id, slug, revision }
-
-                if (action === "purge") {
-                  if (form.get("confirm") !== slug) return
-                  send({ ...target, action, confirm: slug })
-                } else if (action === "configure") send({ ...target, action, settings: settings(form, app.fields) })
-                else send({ ...target, action })
-
-                choose(undefined)
-              }}
-            >
-              <DialogHeader>
-                <DialogTitle>{labels[action]} ({humanize(slug)})</DialogTitle>
-              </DialogHeader>
-              <DialogBody>
-                <div className="grid gap-3 text-sm">
-                  {action === "purge" ?
-                    (
-                      <label>
-                        {"This permanently deletes " +
-                          (app.static
-                            ? "the host files."
-                            : "the database, app recovery points and host files. Core retires this app's files and cancels pending uploads. Backups remain.")}
-                        {" "}
-                        Type {slug} to confirm.<Input name="confirm" required pattern={slug} />
-                      </label>
-                    ) :
-                    action === "configure" ?
-                    <Settings fields={app.fields} configured={app.configured} /> :
-                    action === "remove" ?
-                    app.static
-                      ? "Remove the static site from the edge."
-                      : "Remove the container and revoke grants. Keep the database and stored files for reinstall." :
-                    action === "disable" ?
-                    app.static
-                      ? "Stop serving the static site."
-                      : "Revoke access, stop the app and remove its route. The database stays in place." :
-                    action === "export" ?
-                    "Create a private database download for 15 minutes. Stored files are separate." :
-                    action === "repair"
-                    ? "Pull the approved image again and check the route and health."
-                    : action === "restart"
-                    ? "Restart the current version with its saved settings. No update or migration will run."
-                    : action === "stop"
-                    ? "Pause this workload and close its route. Keep the installation and its permissions."
-                    : app.origin}
-                </div>
-              </DialogBody>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => choose(undefined)}>Cancel</Button>
-                <Button type="submit" disabled={disabled}>{labels[action]}</Button>
-              </DialogFooter>
-            </form>
+            <ActionDialog
+              key={action}
+              app={app}
+              action={action}
+              send={send}
+              disabled={disabled}
+              close={() => choose(undefined)}
+            />
           </DialogContent>
         )}
       </Dialog>
@@ -175,32 +222,20 @@ function Approval(
 ) {
   const [grants, setGrants] = useState(plan.optional.filter((key) => plan.grants.includes(key)))
   const changed = plan.optional.some((key) => grants.includes(key) !== plan.grants.includes(key))
-  return (
-    <form
-      className="grid min-w-0 gap-3 border-t pt-3 wrap-anywhere"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (disabled) return
-
-        if (changed) {
-          send({
-            action: "review",
-            source: "review:" + plan.approval,
-            grants,
-            label: new URL(plan.origin).hostname.split(".")[0]
-          })
-          return
-        }
-        const form = new FormData(event.currentTarget)
-        if (!plan.official && form.get("publisher") !== plan.publisher) return
-        send({
-          action: "apply",
-          approval: plan.approval,
-          publisher: plan.publisher,
-          settings: settings(form, plan.fields)
-        })
-      }}
+  const decline = (
+    <Button
+      type="button"
+      variant="ghost"
+      className="justify-self-start"
+      disabled={disabled}
+      onClick={() => send({ action: "decline", approval: plan.approval })}
     >
+      Decline review
+    </Button>
+  )
+
+  return (
+    <div className="grid min-w-0 gap-3 border-t pt-3 wrap-anywhere">
       <strong>
         {plan.name} {plan.version}{" "}
         <span className="block text-xs font-normal text-fg-muted">
@@ -222,39 +257,52 @@ function Approval(
           <span title={key}>{humanize(key)} (optional)</span>
         </label>
       ))}
-      {!changed && (
-        <>
-          {!plan.official && (
-            <label>
-              Verify the publisher independently and enter its fingerprint<Input
-                required
-                name="publisher"
-                pattern={plan.publisher}
-              />
-            </label>
-          )}
-          <Settings fields={plan.fields} configured={configured} />
-        </>
-      )}
-      <Button type="submit" className="justify-self-start" disabled={disabled}>
-        {changed
-          ? "Review permissions"
-          : plan.reinstall
-          ? "Reinstall with retained data"
-          : plan.update
-          ? "Approve and redeploy"
-          : "Approve and install"}
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        className="justify-self-start"
-        disabled={disabled}
-        onClick={() => send({ action: "decline", approval: plan.approval })}
-      >
-        Decline review
-      </Button>
-    </form>
+      {changed ?
+        (
+          <>
+            <Button
+              className="justify-self-start"
+              disabled={disabled}
+              onClick={() =>
+                send({
+                  action: "review",
+                  source: "review:" + plan.approval,
+                  grants,
+                  label: new URL(plan.origin).hostname.split(".")[0]
+                })}
+            >
+              Review permissions
+            </Button>
+            {decline}
+          </>
+        ) :
+        (
+          <SettingsForm
+            className="grid min-w-0 gap-3"
+            fields={plan.fields}
+            configured={configured}
+            publisher={plan.official ? undefined : plan.publisher}
+            onSubmit={(settings) => {
+              if (disabled) return
+              send({ action: "apply", approval: plan.approval, publisher: plan.publisher, settings })
+            }}
+          >
+            {({ inputs, canSubmit }) => (
+              <>
+                {inputs}
+                <Button type="submit" className="justify-self-start" disabled={disabled || !canSubmit}>
+                  {plan.reinstall
+                    ? "Reinstall with retained data"
+                    : plan.update
+                    ? "Approve and redeploy"
+                    : "Approve and install"}
+                </Button>
+                {decline}
+              </>
+            )}
+          </SettingsForm>
+        )}
+    </div>
   )
 }
 
@@ -267,30 +315,35 @@ function Host(
     stale: boolean
   }
 ) {
-  const { operator, view, href } = useScreen()
-  const { submitExit, result } = useMutation(operator.command("manageHost"))
+  const { operator, href } = useScreen()
+  const write = useWrite(manageHost)
+  const refreshApplications = useAtomRefresh(applicationsAtom)
   const [pending, setPending] = useState("")
   const [commandId, setCommandId] = useState("")
   const [error, setError] = useState("")
   const [label, setLabel] = useState("")
   const latest = host.history[0]
   const receipt = host.history.find((item) => item.id === pending)
-  const busy = result.waiting || !!pending || latest?.phase === "running"
+  const busy = write.pending || !!pending || latest?.phase === "running"
   const offline = host.offline
+  // A finished host request can change the installed apps, so the list refetches once it settles.
   useEffect(() => {
     if (!receipt || receipt.phase === "running") return
     setPending("")
-    operator.list(view).invalidate()
-  }, [receipt, operator, view])
+    refreshApplications()
+  }, [receipt, refreshApplications])
   const send: Send = (request) => {
     setError("")
-    void submitExit({ row: request, key: crypto.randomUUID(), value: "" }).then((exit) => {
-      if (exit._tag === "Failure" || !exit.value || typeof exit.value !== "object" || !("id" in exit.value)) {
-        setError("Couldn’t queue this request. Refresh, check the host and sign in again if needed.")
+    void write.submit(request).then((exit) => {
+      if (exit._tag === "Failure") {
+        setError(
+          failureMessage(AsyncResult.fromExit(exit)) ??
+            "Couldn’t queue this request. Refresh, check the host and sign in again if needed."
+        )
         return
       }
-      setCommandId(String(exit.value.id))
-      setPending(String(exit.value.id))
+      setCommandId(exit.value.id)
+      setPending(exit.value.id)
       refresh()
     })
   }
@@ -451,7 +504,13 @@ function Host(
 
 const unchanged = () => {}
 
-/** @internal */
+/**
+ * The application host panel: installs, updates, health and per-app runtime controls. With `installationId`, only
+ * that app's runtime controls.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function ApplicationHost({ updatesOnly = false, installationId }: {
   updatesOnly?: boolean
   installationId?: string

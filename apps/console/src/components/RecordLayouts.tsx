@@ -3,12 +3,13 @@ import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Progress } from "@envoyos/ui/progress"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { Fragment, lazy, Suspense } from "react"
 import { Notification } from "../features/activity/components/Notification.tsx"
 import { RowActions } from "../features/intelligence/components/RowActions.tsx"
 import { ApplicationIdentity } from "../features/platform/components/ApplicationIdentity.tsx"
 import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
+import { ApplicationRow } from "../features/platform/model/application.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
 import { type Entry, humanize, keyedRows, keyOf, recordName, state, title } from "../lib/records.ts"
@@ -19,6 +20,8 @@ import { AppLink, RecordId } from "./RecordLinks.tsx"
 import { RecordTimeline } from "./RecordTimeline.tsx"
 import { statusKind } from "./Status.tsx"
 import { FilterValue } from "./ViewMenu.tsx"
+
+const decodeApplication = Schema.decodeUnknownOption(ApplicationRow)
 
 const MetricTrend = lazy(() => import("./MetricTrend.tsx").then(({ MetricTrend }) => ({ default: MetricTrend })))
 
@@ -180,7 +183,10 @@ export function RecordLayouts(
         </a>
       )
     }
-    if (view.page === "applications") return <ApplicationIdentity app={row} detail={href("applications", keyOf(row))} />
+    if (view.page === "applications") {
+      const app = decodeApplication(row)
+      if (Option.isSome(app)) return <ApplicationIdentity app={app.value} detail={href("applications", app.value.id)} />
+    }
     if (view.page === "usage" && row.app === title(row)) return <AppLink app={title(row)} />
     if (row.app === title(row)) return <AppLabel app={title(row)} />
     const name = recordName(view.page, row)

@@ -4,22 +4,27 @@
  * @since 0.0.1
  */
 import type { Agent, Request } from "@envoyos/protocol/Agent"
-import { UpdatePolicy } from "@envoyos/protocol/Updates"
+import type { UpdatePolicy } from "@envoyos/protocol/Updates"
 import { Button } from "@envoyos/ui/button"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
+import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
-import { useState } from "react"
-import { humanize } from "../../../lib/records.ts"
 
+import { fieldError } from "../../../lib/fieldError.ts"
+import { humanize } from "../../../lib/records.ts"
+import { AppUpdatesForm, type AppUpdatesValues, appUpdatesValues } from "../model/appUpdateOverrideForm.ts"
 import { restoring } from "../model/installation.ts"
 
 type Props = { host: typeof Agent.Type; send: (request: typeof Request.Type) => void; disabled: boolean }
 
-function Mode({ name, value }: { name: string; value: string }) {
+type Policy = typeof UpdatePolicy.Type
+
+function Mode({ value, change, inherit }: { value: string; change: (value: string) => void; inherit: boolean }) {
   return (
-    <NativeSelect name={name} defaultValue={value}>
-      {name !== "default" && <option value="">Use default</option>}
+    <NativeSelect value={value} onChange={(event) => change(event.currentTarget.value)}>
+      {inherit && <option value="">Use default</option>}
       <option value="manual">Ask first</option>
       <option value="pinned">Keep current version</option>
       <option value="patch">Automatic patches</option>
@@ -29,9 +34,143 @@ function Mode({ name, value }: { name: string; value: string }) {
   )
 }
 
-/** @internal */
+function PolicyForm({ policy, slugs, send, disabled }: {
+  policy: Policy
+  slugs: ReadonlyArray<string>
+  send: Props["send"]
+  disabled: boolean
+}) {
+  const defaultValues: typeof AppUpdatesValues.Encoded = appUpdatesValues(policy, slugs)
+  const form = useForm({
+    defaultValues,
+    validators: { onChange: Schema.toStandardSchemaV1(AppUpdatesForm) },
+    onSubmit: ({ value }) => send({ action: "policy", policy: Schema.decodeSync(AppUpdatesForm)(value) })
+  })
+
+  return (
+    <form
+      className="grid gap-3 pt-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void form.handleSubmit()
+      }}
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        <form.Field name="mode">
+          {(field) => (
+            <Field>
+              <FieldLabel>Default</FieldLabel>
+              <Mode value={field.state.value} change={field.handleChange} inherit={false} />
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="zone">
+          {(field) => {
+            const error = fieldError(field.state.meta)
+
+            return (
+              <Field invalid={!!error}>
+                <FieldLabel>Time zone</FieldLabel>
+                <Input
+                  value={field.state.value}
+                  placeholder="Asia/Kolkata"
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.currentTarget.value)}
+                />
+                {error && <FieldError>{error}</FieldError>}
+              </Field>
+            )
+          }}
+        </form.Field>
+        <form.Field name="hour">
+          {(field) => {
+            const error = fieldError(field.state.meta)
+
+            return (
+              <Field invalid={!!error}>
+                <FieldLabel>Hour (0–23)</FieldLabel>
+                <Input
+                  type="number"
+                  min={0}
+                  max={23}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.currentTarget.value)}
+                />
+                {error && <FieldError>{error}</FieldError>}
+              </Field>
+            )
+          }}
+        </form.Field>
+        <form.Field name="frequency">
+          {(field) => (
+            <Field>
+              <FieldLabel>Check every</FieldLabel>
+              <NativeSelect
+                value={field.state.value}
+                onChange={(event) => field.handleChange(event.currentTarget.value)}
+              >
+                {[1, 6, 12, 24].map((n) => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
+              </NativeSelect>
+            </Field>
+          )}
+        </form.Field>
+      </div>
+      {slugs.map((slug, index) => (
+        <div className="flex flex-wrap items-end gap-3" key={slug}>
+          <form.Field name={`overrides[${index}].mode`}>
+            {(field) => (
+              <Field>
+                <FieldLabel>{humanize(slug)}</FieldLabel>
+                <Mode value={field.state.value} change={field.handleChange} inherit />
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name={`overrides[${index}].repository`}>
+            {(field) => {
+              const error = fieldError(field.state.meta)
+
+              return (
+                <Field invalid={!!error}>
+                  <FieldLabel>Public GitHub repository</FieldLabel>
+                  <Input
+                    value={field.state.value}
+                    placeholder={slug === "tide" ? "envoyos/tide" : "owner/repository"}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => field.handleChange(event.currentTarget.value)}
+                  />
+                  {error && <FieldError>{error}</FieldError>}
+                </Field>
+              )
+            }}
+          </form.Field>
+        </div>
+      ))}
+      <p>
+        Automatic updates run one at a time. Permission or configuration changes need review. Saving clears the current
+        schedule and requests a new check.
+      </p>
+      <form.Subscribe selector={(state) => [state.canSubmit, state.errors.length > 0] as const}>
+        {([canSubmit, invalid]) => (
+          <>
+            {invalid && <p role="alert">Check the time zone, hour and owner/repository names.</p>}
+            <Button className="justify-self-start" type="submit" disabled={disabled || !canSubmit}>
+              Save update policy
+            </Button>
+          </>
+        )}
+      </form.Subscribe>
+    </form>
+  )
+}
+
+/**
+ * Update candidates, rollbacks and the update policy of the managed apps.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function AppUpdates({ host, send, disabled }: Props) {
-  const [invalid, setInvalid] = useState(false)
   const updates = host.updates
   if (!updates) return <p>Waiting for the first host inventory.</p>
   const { policy, scheduled, items, approval } = updates
@@ -71,80 +210,13 @@ export function AppUpdates({ host, send, disabled }: Props) {
       })}
       <details>
         <summary>Schedule and automatic updates</summary>
-        <form
+        <PolicyForm
           key={JSON.stringify(policy)}
-          className="grid gap-3 pt-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
-            const mode = form.get("default")
-            const next = {
-              mode,
-              zone: form.get("zone"),
-              hour: Number(form.get("hour")),
-              frequency: Number(form.get("frequency")),
-              overrides: host.managed.flatMap(({ slug }) => {
-                const chosen = form.get("mode." + slug)
-                const repository = String(form.get("repo." + slug) ?? "").trim()
-                return chosen || repository ? [{ slug, mode: chosen || mode, repository }] : []
-              })
-            }
-            if (!Schema.is(UpdatePolicy)(next)) return setInvalid(true)
-            setInvalid(false)
-            send({ action: "policy", policy: next })
-          }}
-        >
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="grid gap-1">
-              Default<Mode name="default" value={policy.mode} />
-            </label>
-            <label>
-              Time zone<Input name="zone" required defaultValue={policy.zone} placeholder="Asia/Kolkata" />
-            </label>
-            <label>
-              Hour (0–23)<Input
-                name="hour"
-                type="number"
-                min={0}
-                max={23}
-                required
-                defaultValue={String(policy.hour)}
-              />
-            </label>
-            <label className="grid gap-1">
-              Check every<NativeSelect
-                name="frequency"
-                defaultValue={policy.frequency}
-              >
-                {[1, 6, 12, 24].map((n) => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
-              </NativeSelect>
-            </label>
-          </div>
-          {host.managed.map(({ slug }) => {
-            const override = policy.overrides.find((row) => row.slug === slug)
-            return (
-              <div className="flex flex-wrap items-end gap-3" key={slug}>
-                <label className="grid gap-1">
-                  {humanize(slug)}
-                  <Mode name={"mode." + slug} value={override?.mode ?? ""} />
-                </label>
-                <label>
-                  Public GitHub repository<Input
-                    name={"repo." + slug}
-                    placeholder={slug === "tide" ? "envoyos/tide" : "owner/repository"}
-                    defaultValue={override?.repository ?? ""}
-                  />
-                </label>
-              </div>
-            )
-          })}
-          <p>
-            Automatic updates run one at a time. Permission or configuration changes need review. Saving clears the
-            current schedule and requests a new check.
-          </p>
-          {invalid && <p role="alert">Check the time zone, hour and owner/repository names.</p>}
-          <Button className="justify-self-start" type="submit" disabled={disabled}>Save update policy</Button>
-        </form>
+          policy={policy}
+          slugs={host.managed.map(({ slug }) => slug)}
+          send={send}
+          disabled={disabled}
+        />
       </details>
       {updates.errors.map((message) => <p role="alert" key={message}>{message}</p>)}
       {items.map((item) => {

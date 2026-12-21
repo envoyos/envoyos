@@ -1,6 +1,10 @@
-import { type Installed, Invitation, Invite } from "@envoyos/api/Installations"
+/**
+ * Invite a guest to one installed app.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Installed } from "@envoyos/api/Installations"
 import { origins } from "@envoyos/react/Branding"
-import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -13,44 +17,54 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@envoyos/ui/dialog"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
-import { Schema } from "effect"
-import { Atom } from "effect/reactivity"
+import { useForm } from "@tanstack/react-form"
+import { Option, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { GuestActions } from "../../access/components/GuestActions.tsx"
+import { inviteGuest } from "../atoms/installations.ts"
+import { guestInviteForm, type GuestInviteValues, readsRecords } from "../model/guestInviteForm.ts"
 
-type Preset = typeof Invite.Type["role"]
+type App = typeof Installed.Type
 
-/** @internal */
-export function GuestInvite(
-  { app, access }: { app: typeof Installed.Type; access: NonNullable<typeof Installed.Type.guestAccess> }
-) {
-  const { operator, href, view } = useScreen()
-  const command = operator.command("inviteGuest")
-  const { submit, result } = useMutation(command)
+/**
+ * The invite button of an installed app that offers guest access, with its form, review and one-time link.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function GuestInvite({ app, access }: { app: App; access: NonNullable<App["guestAccess"]> }) {
+  const { operator, href } = useScreen()
+  const write = useWrite(inviteGuest(app.id))
   const [visible, setVisible] = useState(false)
-  const [label, setLabel] = useState("")
-  const [role, setRole] = useState<Preset>("reader")
-  const [workspace, setWorkspace] = useState("")
-  const [days, setDays] = useState("7")
   const [review, setReview] = useState(false)
-  const read = access.actions.filter((action) => /\.(read|list)$/.test(action))
-  const [actions, setActions] = useState<ReadonlyArray<string>>(read)
-  const testing = role === "tester"
-
-  const payload = {
-    revision: app.revision,
-    label: label.trim(),
-    role,
-    workspace: testing ? "sandbox" : workspace.trim(),
-    actions,
-    days: Number(days)
+  const read = access.actions.filter(readsRecords)
+  const schema = guestInviteForm(app.revision)
+  const defaultValues: typeof GuestInviteValues.Encoded = {
+    label: "",
+    role: "reader",
+    workspace: "",
+    days: "7",
+    actions: read
   }
-  const valid = !!days && Schema.is(Invite)(payload)
-  const invitation = result._tag === "Success" && Schema.is(Invitation)(result.value) ? result.value : undefined
+  const form = useForm({
+    defaultValues,
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value }) => {
+      if (!review) return setReview(true)
+
+      void write.submit(Schema.decodeSync(schema)(value))
+    }
+  })
+  const invitation = Option.getOrUndefined(AsyncResult.value(write.result))
 
   if (!read.length) return <p className="text-sm text-fg-muted">Enable a guest read permission to invite people.</p>
 
@@ -58,21 +72,16 @@ export function GuestInvite(
     <Dialog
       open={visible}
       onOpenChange={(open) => {
-        if (result.waiting) return
+        if (write.pending) return
         setVisible(open)
         if (open) return
-        if (invitation && operator.preview) operator.list({ ...view, page: "guests", id: "", before: "" }).invalidate()
-        command.registry.set(command.atom, Atom.Reset)
-        setLabel("")
-        setDays("7")
-        setRole("reader")
-        setActions(read)
-        setWorkspace("")
+        write.reset()
+        form.reset(defaultValues)
         setReview(false)
       }}
     >
       <DialogTrigger render={<Button size="sm" variant="secondary" />}>Invite guest</DialogTrigger>
-      <DialogContent showClose={!result.waiting}>
+      <DialogContent showClose={!write.pending}>
         <DialogHeader>
           <DialogTitle>{invitation ? "Invitation link" : review ? "Review invitation" : "Invite a guest"}</DialogTitle>
           <DialogDescription>
@@ -106,116 +115,174 @@ export function GuestInvite(
               className="min-h-0 flex flex-col"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (!valid || result.waiting) return
-                if (!review) return setReview(true)
-                submit({ row: { ...payload, id: app.id }, value: "", key: crypto.randomUUID() })
+                if (!write.pending) void form.handleSubmit()
               }}
             >
               <DialogBody className="grid gap-3 text-left">
-                {review ?
-                  (
-                    <>
-                      <p>
-                        <strong className="wrap-anywhere">{payload.label}</strong> will have {role} access{" "}
-                        {payload.days ? "for " + days + (days === "1" ? " day" : " days") : "until revoked"}.
-                      </p>
-                      <p className="wrap-anywhere">
-                        {testing
-                          ? "The test workspace contains sample records only."
-                          : "They can read private records in the " + payload.workspace + " workspace."}
-                      </p>
-                      <p className="font-mono text-xs wrap-anywhere">{actions.join(", ")}</p>
-                      <p>
-                        Guests can’t spend AI credits, use connected accounts or send external messages. The link
-                        expires in 24 hours. You’ll need to approve the guest before they can enter.
-                      </p>
-                      {result._tag === "Failure" && (
-                        <p role="alert" className="text-danger">
-                          Couldn’t create the invitation. Refresh the app permissions and verify your owner session.
-                        </p>
+                <form.Subscribe selector={(state) => state.values}>
+                  {(values) =>
+                    review ?
+                      (
+                        <>
+                          <p>
+                            <strong className="wrap-anywhere">{values.label.trim()}</strong> will have {values.role}
+                            {" "}
+                            access {Number(values.days)
+                              ? "for " + values.days + (values.days === "1" ? " day" : " days")
+                              : "until revoked"}.
+                          </p>
+                          <p className="wrap-anywhere">
+                            {values.role === "tester"
+                              ? "The test workspace contains sample records only."
+                              : "They can read private records in the " + values.workspace.trim() + " workspace."}
+                          </p>
+                          <p className="font-mono text-xs wrap-anywhere">{values.actions.join(", ")}</p>
+                          <p>
+                            Guests can’t spend AI credits, use connected accounts or send external messages. The link
+                            expires in 24 hours. You’ll need to approve the guest before they can enter.
+                          </p>
+                          {write.failure && (
+                            <p role="alert" className="text-danger">
+                              {failureMessage(write.result) ??
+                                "Couldn’t create the invitation. Refresh the app permissions and verify your owner session."}
+                            </p>
+                          )}
+                        </>
+                      ) :
+                      (
+                        <>
+                          <form.Field name="label">
+                            {(field) => {
+                              const error = fieldError(field.state.meta)
+
+                              return (
+                                <Field invalid={!!error}>
+                                  <FieldLabel>Guest name</FieldLabel>
+                                  <Input
+                                    maxLength={100}
+                                    value={field.state.value}
+                                    onBlur={field.handleBlur}
+                                    onChange={(event) => field.handleChange(event.currentTarget.value)}
+                                  />
+                                  {error && <FieldError>{error}</FieldError>}
+                                </Field>
+                              )
+                            }}
+                          </form.Field>
+                          <form.Field name="role">
+                            {(field) => (
+                              <Field>
+                                <FieldLabel>Access preset</FieldLabel>
+                                <NativeSelect
+                                  value={field.state.value}
+                                  onChange={(event) => {
+                                    const next = event.currentTarget.value
+                                    field.handleChange(next)
+                                    form.setFieldValue("actions", next === "reader" ? read : access.actions)
+                                    if (next === "tester") form.setFieldValue("days", "7")
+                                  }}
+                                >
+                                  <option value="reader">Reader</option>
+                                  <option value="contributor">Contributor</option>
+                                  {access.tester && <option value="tester">Tester</option>}
+                                </NativeSelect>
+                              </Field>
+                            )}
+                          </form.Field>
+                          {values.role === "tester" ?
+                            <p>EnvoyOS creates a separate test workspace for this invitation.</p> :
+                            (
+                              <form.Field name="workspace">
+                                {(field) => {
+                                  const error = fieldError(field.state.meta)
+
+                                  return (
+                                    <Field invalid={!!error}>
+                                      <FieldLabel>Workspace ID</FieldLabel>
+                                      <Input
+                                        maxLength={48}
+                                        value={field.state.value}
+                                        placeholder="family"
+                                        onBlur={field.handleBlur}
+                                        onChange={(event) => field.handleChange(event.currentTarget.value)}
+                                      />
+                                      {error ? <FieldError>{error}</FieldError> : (
+                                        <FieldDescription>
+                                          Start with a lowercase letter. Use lowercase letters, digits and hyphens. The
+                                          test- prefix is reserved.
+                                        </FieldDescription>
+                                      )}
+                                    </Field>
+                                  )
+                                }}
+                              </form.Field>
+                            )}
+                          <form.Field name="days">
+                            {(field) => {
+                              const error = fieldError(field.state.meta)
+                              const testing = values.role === "tester"
+
+                              return (
+                                <Field invalid={!!error}>
+                                  <FieldLabel>Access duration in days</FieldLabel>
+                                  <Input
+                                    type="number"
+                                    min={testing ? 1 : 0}
+                                    max={testing ? 30 : 365}
+                                    value={field.state.value}
+                                    onBlur={field.handleBlur}
+                                    onChange={(event) => field.handleChange(event.currentTarget.value)}
+                                  />
+                                  {error ? <FieldError>{error}</FieldError> : (
+                                    <FieldDescription>
+                                      {testing
+                                        ? "Test access lasts 1 to 30 days."
+                                        : "Use 1 to 365 days, or 0 for ongoing access."}
+                                    </FieldDescription>
+                                  )}
+                                </Field>
+                              )
+                            }}
+                          </form.Field>
+                          <form.Field name="actions">
+                            {(field) => {
+                              const error = fieldError(field.state.meta)
+
+                              return (
+                                <>
+                                  <GuestActions
+                                    available={values.role === "reader" ? read : access.actions}
+                                    selected={field.state.value}
+                                    update={field.handleChange}
+                                  />
+                                  {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+                                </>
+                              )
+                            }}
+                          </form.Field>
+                        </>
                       )}
-                    </>
-                  ) :
-                  (
-                    <>
-                      <label className="grid gap-2">
-                        Guest name<Input
-                          required
-                          maxLength={100}
-                          value={label}
-                          onChange={(event) => setLabel(event.target.value)}
-                        />
-                      </label>
-                      <label className="grid gap-2">
-                        Access preset
-                        <NativeSelect
-                          value={role}
-                          onChange={(event) => {
-                            const next = Schema.decodeUnknownSync(Invite.fields.role)(event.target.value)
-                            setRole(next)
-                            setActions(next === "reader" ? read : access.actions)
-                            if (next === "tester") setDays("7")
-                          }}
-                        >
-                          <option value="reader">Reader</option>
-                          <option value="contributor">Contributor</option>
-                          {access.tester && <option value="tester">Tester</option>}
-                        </NativeSelect>
-                      </label>
-                      {testing ?
-                        <p>EnvoyOS creates a separate test workspace for this invitation.</p> :
-                        (
-                          <label className="grid gap-2">
-                            Workspace ID
-                            <Input
-                              required
-                              maxLength={48}
-                              value={workspace}
-                              onChange={(event) => setWorkspace(event.target.value)}
-                              placeholder="family"
-                            />
-                            <span className="text-xs text-fg-muted">
-                              Start with a lowercase letter. Use lowercase letters, digits and hyphens. The test- prefix
-                              is reserved.
-                            </span>
-                          </label>
-                        )}
-                      <label className="grid gap-2">
-                        Access duration in days<Input
-                          type="number"
-                          min={testing ? 1 : 0}
-                          max={testing ? 30 : 365}
-                          required
-                          value={days}
-                          onChange={(event) => setDays(event.target.value)}
-                        />
-                        <span className="text-xs text-fg-muted">
-                          {testing ? "Test access lasts 1 to 30 days." : "Use 1 to 365 days, or 0 for ongoing access."}
-                        </span>
-                      </label>
-                      <GuestActions
-                        available={role === "reader" ? read : access.actions}
-                        selected={actions}
-                        update={setActions}
-                      />
-                    </>
-                  )}
+                </form.Subscribe>
               </DialogBody>
               <DialogFooter>
                 {review ?
                   (
-                    <Button type="button" variant="ghost" disabled={result.waiting} onClick={() => setReview(false)}>
+                    <Button type="button" variant="ghost" disabled={write.pending} onClick={() => setReview(false)}>
                       Back
                     </Button>
                   ) :
                   (
-                    <DialogClose render={<Button type="button" disabled={result.waiting} variant="ghost" />}>
+                    <DialogClose render={<Button type="button" disabled={write.pending} variant="ghost" />}>
                       Cancel
                     </DialogClose>
                   )}
-                <Button type="submit" loading={result.waiting} disabled={result.waiting || !valid}>
-                  {review ? "Create invitation" : "Review invitation"}
-                </Button>
+                <form.Subscribe selector={(state) => state.canSubmit}>
+                  {(canSubmit) => (
+                    <Button type="submit" loading={write.pending} disabled={write.pending || !canSubmit}>
+                      {review ? "Create invitation" : "Review invitation"}
+                    </Button>
+                  )}
+                </form.Subscribe>
               </DialogFooter>
             </form>
           )}

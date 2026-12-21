@@ -6,6 +6,7 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import type { HostStatus, Request } from "@envoyos/protocol/Agent"
+import { Unavailable } from "@envoyos/sdk/Errors"
 import { Effect, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
@@ -73,5 +74,5 @@ export const manageHost = previewWrite(
       return yield* client.installations.submit({ payload }).pipe(endpointWrite(queryKeys.host.invalidate))
     })
   ),
-  () => Effect.fail("The preview has no host agent.")
+  () => Effect.fail(new Unavailable({}))
 )

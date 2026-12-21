@@ -51,8 +51,7 @@ export function McpScreen() {
 }
 
 function Review({ request, valid, close }: { request: string; valid: boolean; close: () => void }) {
-  const { operator } = useRouteContext({ from: "__root__" })
-  const { identities } = useInstalledApps(operator)
+  const { identities } = useInstalledApps()
 
   return (
     <main className="@container flex h-dvh flex-col overflow-auto bg-sidebar px-2 py-4 text-[13px] font-[450] text-fg tracking-[-.01em] sm:px-5 sm:py-10 [&_:is(button,summary)]:cursor-pointer">

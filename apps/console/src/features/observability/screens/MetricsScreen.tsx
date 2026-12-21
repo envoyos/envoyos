@@ -19,8 +19,8 @@ import type { MetricChart } from "../model/metrics.ts"
 
 /** @stability unstable */
 export function MetricsScreen() {
-  const { rows, view, href, operator } = useScreen()
-  const { applications } = useInstalledApps(operator)
+  const { rows, view, href } = useScreen()
+  const { applications } = useInstalledApps()
   const options = new Set([
     "",
     "system",

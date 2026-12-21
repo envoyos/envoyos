@@ -21,6 +21,7 @@ import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
 import { previewQuery, type PreviewSource, previewView, previewWrite } from "../../../atoms/preview.ts"
+import { guestsAtom } from "../../access/atoms/access.ts"
 import { applicationsAtom } from "./applications.ts"
 
 // Preview keeps each app's audit history on its row in the applications fixture.
@@ -122,7 +123,8 @@ export const inviteGuest = Atom.family((id: InstallationId) =>
     ),
     (payload, preview, get) =>
       preview.write("inviteGuest")({ row: { ...payload, id }, params: { id }, key: "", value: "" }, get).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Invitation))
+        Effect.flatMap(Schema.decodeUnknownEffect(Invitation)),
+        Effect.tap(() => Effect.sync(() => get.refresh(guestsAtom(""))))
       )
   ).pipe(Atom.setIdleTTL(0))
 )

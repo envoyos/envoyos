@@ -1,5 +1,9 @@
-import { Change, Decision, type Installed, Simulation } from "@envoyos/api/Installations"
-import { useMutation } from "@envoyos/react/Requests"
+/**
+ * Settings of one installed app: name, status, permissions and guest access.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Change, type Installed, Simulation } from "@envoyos/api/Installations"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -13,27 +17,30 @@ import {
 } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
 import { Switch } from "@envoyos/ui/switch"
-import { Schema } from "effect"
-import { Atom } from "effect/reactivity"
+import { Option, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
-import { StatusValue } from "../../../components/Status.tsx"
-import { humanize } from "../../../lib/records.ts"
 
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { humanize } from "../../../lib/records.ts"
+import { changeInstallation, simulateAccess } from "../atoms/installations.ts"
 import { GuestInvite } from "./GuestInvite.tsx"
+
+const decodeSimulation = Schema.decodeOption(Simulation)
+const decodeChange = Schema.decodeOption(Change)
 
 type App = typeof Installed.Type
 type Edit = typeof Change.Type
 
 function TestAccess({ app, operation, close }: { app: App; operation: string; close: () => void }) {
-  const { operator } = useScreen()
-  const command = operator.command("simulateAccess")
-  const { submit, result } = useMutation(command)
+  const check = useWrite(simulateAccess(app.id))
   const [resource, setResource] = useState(app.slug)
-  const decision = result._tag === "Success" && Schema.is(Decision)(result.value) ? result.value : undefined
-  const reset = () => command.registry.set(command.atom, Atom.Reset)
-  const payload = { operation, resource: resource.trim() }
+  const decision = Option.getOrUndefined(AsyncResult.value(check.result))
+  const { reset } = check
+  const payload = decodeSimulation({ operation, resource: resource.trim() })
   return (
     <Dialog
       open
@@ -55,9 +62,7 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            if (Schema.is(Simulation)(payload)) {
-              submit({ row: { ...payload, id: app.id }, key: crypto.randomUUID(), value: "" })
-            }
+            if (Option.isSome(payload)) void check.submit(payload.value)
           }}
         >
           <DialogBody className="grid gap-3">
@@ -65,7 +70,7 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
               Resource<Input
                 required
                 maxLength={256}
-                disabled={result.waiting}
+                disabled={check.pending}
                 value={resource}
                 onChange={(event) => {
                   reset()
@@ -82,13 +87,15 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
                 <p className="wrap-anywhere">{decision.reason}</p>
               </div>
             )}
-            {result._tag === "Failure" && (
-              <p role="alert" className="text-danger">Couldn’t check access. Verify the resource and try again.</p>
+            {check.failure && (
+              <p role="alert" className="text-danger">
+                {failureMessage(check.result) ?? "Couldn’t check access. Verify the resource and try again."}
+              </p>
             )}
           </DialogBody>
           <DialogFooter>
             <DialogClose render={<Button variant="ghost" type="button" />}>Close</DialogClose>
-            <Button type="submit" loading={result.waiting} disabled={!Schema.is(Simulation)(payload) || result.waiting}>
+            <Button type="submit" loading={check.pending} disabled={Option.isNone(payload) || check.pending}>
               Check access
             </Button>
           </DialogFooter>
@@ -99,11 +106,10 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
 }
 
 function ChangeReview({ app, change, close }: { app: App; change: Edit; close: () => void }) {
-  const { operator } = useScreen()
-  const command = operator.command("changeInstallation")
-  const { submit, result } = useMutation(command)
+  const { notify } = useScreen()
+  const write = useWrite(changeInstallation(app.id))
   const [name, setName] = useState(app.name)
-  const payload = change.action === "rename" ? { ...change, name: name.trim() } : change
+  const payload = decodeChange(change.action === "rename" ? { ...change, name: name.trim() } : change)
   const [title, description] = {
     disable: [
       "Disable app",
@@ -124,18 +130,17 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
     ]
   }[change.action]
   const dismiss = () => {
-    command.registry.set(command.atom, Atom.Reset)
+    write.reset()
     close()
   }
-  useSavedChange(result._tag === "Success" && !result.waiting, "Application updated", dismiss)
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !result.waiting) dismiss()
+        if (!open && !write.pending) dismiss()
       }}
     >
-      <DialogContent showClose={!result.waiting}>
+      <DialogContent showClose={!write.pending}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -143,9 +148,14 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            if (Schema.is(Change)(payload)) {
-              submit({ row: { ...payload, id: app.id }, key: crypto.randomUUID(), value: "" })
-            }
+            if (Option.isNone(payload)) return
+
+            void write.submit(payload.value).then((exit) => {
+              if (exit._tag === "Failure") return
+
+              notify("Application updated")
+              dismiss()
+            })
           }}
         >
           <DialogBody className="grid gap-3">
@@ -153,7 +163,7 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
               <label className="grid gap-2 text-left">
                 Display name<Input
                   required
-                  disabled={result.waiting}
+                  disabled={write.pending}
                   maxLength={128}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -176,21 +186,22 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
             <p className="text-xs text-fg-muted wrap-anywhere">
               {app.origin} <span className="block">Revision {change.revision}</span>
             </p>
-            {result._tag === "Failure" && (
+            {write.failure && (
               <p role="alert" className="text-danger">
-                Couldn’t save changes. Refresh the app and verify your owner session before retrying.
+                {failureMessage(write.result) ??
+                  "Couldn’t save changes. Refresh the app and verify your owner session before retrying."}
               </p>
             )}
           </DialogBody>
           <DialogFooter>
-            <DialogClose render={<Button variant="ghost" disabled={result.waiting} type="button" />}>
+            <DialogClose render={<Button variant="ghost" disabled={write.pending} type="button" />}>
               Cancel
             </DialogClose>
             <Button
               type="submit"
-              loading={result.waiting}
-              disabled={result.waiting || !Schema.is(Change)(payload) ||
-                (payload.action === "rename" && payload.name === app.name)}
+              loading={write.pending}
+              disabled={write.pending || Option.isNone(payload) ||
+                (payload.value.action === "rename" && payload.value.name === app.name)}
             >
               {change.action === "rename" ? "Save name" : title}
             </Button>
@@ -265,7 +276,12 @@ function Permissions({ app, review }: { app: App; review: (change: Edit) => void
   )
 }
 
-/** @internal */
+/**
+ * The settings panel of one installed app.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function InstallationPanel({ app }: { app: App }) {
   const [change, setChange] = useState<Edit>()
   const { status, revision } = app

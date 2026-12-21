@@ -4,14 +4,17 @@
  * @since 0.0.1
  */
 import type { Agent, Managed, Request } from "@envoyos/protocol/Agent"
-import { diagnosis, presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
+import { diagnosis, presets, type ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
 import { Button } from "@envoyos/ui/button"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
+import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
-import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/records.ts"
+import { connectionLimitsForm, connectionLimitsValues } from "../model/connectionLimitsForm.ts"
 import { restoring, runtimeState } from "../model/installation.ts"
 import { Readings } from "./Readings.tsx"
 
@@ -28,10 +31,6 @@ const fields = [
   { key: "connections", label: "PostgreSQL connections", min: 1, max: 64, step: 1 }
 ] as const
 
-function draft(limits: Limits) {
-  return { cpu: String(limits.cpu), memoryMiB: String(limits.memoryMiB), connections: String(limits.connections) }
-}
-
 function Resources(
   { app, expected, send, disabled, minimum, allowance }: Actions & {
     allowance: number
@@ -40,11 +39,23 @@ function Resources(
     expected: Limits
   }
 ) {
-  const [values, setValues] = useState(() => draft(expected))
-  const next = { cpu: Number(values.cpu), memoryMiB: Number(values.memoryMiB), connections: Number(values.connections) }
-  const shortfall = next.connections - allowance
-  const allowed = next.connections >= minimum && Schema.is(ResourceLimits)(next) &&
-    fields.some(({ key }) => expected[key] !== next[key])
+  const schema = connectionLimitsForm({ minimum, allowance, current: expected })
+  const form = useForm({
+    defaultValues: connectionLimitsValues(expected),
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value }) => {
+      if (disabled) return
+      send({
+        action: "resources",
+        id: app.id,
+        slug: app.slug,
+        revision: app.revision,
+        expected,
+        ...Schema.decodeSync(schema)(value)
+      })
+    }
+  })
+
   return (
     <details className="rounded-lg border border-hairline p-3">
       <summary className="cursor-pointer">
@@ -57,55 +68,75 @@ function Resources(
         className="mt-3 grid gap-3"
         onSubmit={(event) => {
           event.preventDefault()
-          if (allowed && !disabled) {
-            send({ action: "resources", id: app.id, slug: app.slug, revision: app.revision, expected, ...next })
-          }
+          void form.handleSubmit()
         }}
       >
         <div className="flex flex-wrap gap-2">
           {Object.entries(presets).map(([name, preset]) => (
-            <Button key={name} type="button" variant="outline" onClick={() => setValues(draft(preset))}>
+            <Button
+              key={name}
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const values = connectionLimitsValues(preset)
+                for (const { key } of fields) form.setFieldValue(key, values[key])
+              }}
+            >
               {humanize(name)}
             </Button>
           ))}
         </div>
         <div className="grid gap-2 @min-[580px]:grid-cols-3">
           {fields.map(({ key, label, ...bounds }) => (
-            <label key={key} className="grid gap-1">
-              {label}
-              <Input
-                type="number"
-                {...bounds}
-                min={key === "connections" ? minimum : bounds.min}
-                required
-                value={values[key]}
-                onChange={(event) => setValues({ ...values, [key]: event.target.value })}
-              />
-            </label>
+            <form.Field key={key} name={key}>
+              {(field) => {
+                const error = fieldError(field.state.meta)
+
+                return (
+                  <Field invalid={!!error}>
+                    <FieldLabel>{label}</FieldLabel>
+                    <Input
+                      type="number"
+                      {...bounds}
+                      min={key === "connections" ? minimum : bounds.min}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.currentTarget.value)}
+                    />
+                    {error && <FieldError>{error}</FieldError>}
+                  </Field>
+                )
+              }}
+            </form.Field>
           ))}
         </div>
-        {next.connections < minimum && <p role="alert">This version requires at least {minimum} connections.</p>}
-        {next.connections > expected.connections && shortfall > 0 && Number.isInteger(shortfall) && (
-          <p role="alert">
-            This limit exceeds the available capacity by {shortfall}{" "}
-            {shortfall === 1 ? "connection" : "connections"}. Lower another app’s limit or request fewer connections.
-          </p>
-        )}
         <p>
           Changing limits restarts a running app and can interrupt requests. A stopped app stays stopped. Lowering the
           connection limit affects new connections.
         </p>
-        <div>
-          <Button type="submit" disabled={!allowed || disabled}>
-            {app.running ? "Apply and restart" : "Apply limits"}
-          </Button>
-        </div>
+        <form.Subscribe
+          selector={(state) =>
+            [state.canSubmit, fields.some(({ key }) => Number(state.values[key]) !== expected[key])] as const}
+        >
+          {([canSubmit, changed]) => (
+            <div>
+              <Button type="submit" disabled={!canSubmit || !changed || disabled}>
+                {app.running ? "Apply and restart" : "Apply limits"}
+              </Button>
+            </div>
+          )}
+        </form.Subscribe>
       </form>
     </details>
   )
 }
 
-/** @internal */
+/**
+ * Host capacity, PostgreSQL connections, incidents and per-app resource limits.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function HostHealth({ host, send, disabled }: Actions & { host: typeof Agent.Type }) {
   const snapshot = host.diagnostics
   if (!snapshot) return <p className="text-sm">Host diagnostics unavailable. Check the host service and PostgreSQL.</p>

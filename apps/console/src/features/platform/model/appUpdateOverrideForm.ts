@@ -21,12 +21,13 @@ const choice = <S extends Schema.Top>(schema: S) =>
   }))
 
 /**
- * One app's override inputs. An empty `mode` means the app follows the default.
+ * One app's override inputs, by app slug. An empty `mode` means the app follows the default.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const AppUpdateOverrideValues = Schema.Struct({
+  slug: Schema.String,
   mode: choice(Schema.Union([Schema.Literal(""), mode])),
   repository: Schema.String.check(
     Schema.makeFilter((text) =>
@@ -37,7 +38,7 @@ export const AppUpdateOverrideValues = Schema.Struct({
 })
 
 /**
- * What the policy inputs hold. Overrides are keyed by app slug.
+ * What the policy inputs hold, with one override row per managed app.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -49,7 +50,7 @@ export const AppUpdatesValues = Schema.Struct({
     Schema.makeFilter((text) => /^(?:[0-9]|1[0-9]|2[0-3])$/.test(text.trim()) || "Enter an hour from 0 to 23.")
   ),
   frequency: choice(Schema.Literals(["1", "6", "12", "24"])),
-  overrides: Schema.Record(Schema.String, AppUpdateOverrideValues)
+  overrides: Schema.Array(AppUpdateOverrideValues)
 })
 
 /**
@@ -64,11 +65,11 @@ export function appUpdatesValues(policy: Policy, slugs: ReadonlyArray<string>): 
     zone: policy.zone,
     hour: String(policy.hour),
     frequency: frequencies[policy.frequency],
-    overrides: Object.fromEntries(slugs.map((slug) => {
+    overrides: slugs.map((slug) => {
       const saved = policy.overrides.find((row) => row.slug === slug)
 
-      return [slug, { mode: saved?.mode ?? "", repository: saved?.repository ?? "" }]
-    }))
+      return { slug, mode: saved?.mode ?? "", repository: saved?.repository ?? "" }
+    })
   }
 }
 
@@ -85,7 +86,7 @@ export function appUpdatesValues(policy: Policy, slugs: ReadonlyArray<string>): 
  *   zone: "UTC",
  *   hour: "3",
  *   frequency: "6",
- *   overrides: { tide: { mode: "", repository: "envoyos/tide" } }
+ *   overrides: [{ slug: "tide", mode: "", repository: "envoyos/tide" }]
  * }).overrides // [{ slug: "tide", repository: "envoyos/tide" }]
  * ```
  * @stability unstable
@@ -99,11 +100,11 @@ export const AppUpdatesForm = AppUpdatesValues.pipe(
       zone: values.zone.trim(),
       hour: Number(values.hour),
       frequency: hours[values.frequency],
-      overrides: Object.entries(values.overrides).flatMap(([slug, row]) => {
-        const repository = row.repository.trim()
-        if (!row.mode && !repository) return []
+      overrides: values.overrides.flatMap(({ slug, mode, repository }) => {
+        const repo = repository.trim()
+        if (!mode && !repo) return []
 
-        return [{ slug, repository, ...row.mode !== "" && { mode: row.mode satisfies Mode } }]
+        return [{ slug, repository: repo, ...mode !== "" && { mode: mode satisfies Mode } }]
       })
     })),
     encode: SchemaGetter.transform((policy) => appUpdatesValues(policy, policy.overrides.map(({ slug }) => slug)))

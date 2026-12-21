@@ -67,7 +67,7 @@ Effect.gen(function*() {
     const dir = "sites/" + id
     const manifestPath = "/assets/" + (id === "share" ? id : "app") + ".webmanifest"
     const root = "/srv/" + dir
-    const { release, files } = verifiedAssets(root)
+    const { release, files } = yield* verifiedAssets(root)
     const immutable = [...files.values()].filter((file) => file.immutable).map((file) => "/" + file.path)
     const site = "import site " + dir
     routes[0] = routes[0]!.replace(site, [site, release, ...immutable].join(" "))

@@ -4,18 +4,20 @@
  * @since 0.0.1
  */
 import { DocumentQuery, DocumentView } from "@envoyos/sdk/Sharing"
-import { Clock, Config, Effect, Layer, Redacted, Schema } from "effect"
+import { Clock, Config, Effect, Layer, Option, Redacted, Schema } from "effect"
 import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 
 const headers = { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow" }
 const missing = HttpServerResponse.empty({ status: 404, headers })
+const unavailable = HttpServerResponse.empty({ status: 503, headers })
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(DocumentQuery), { onExcessProperty: "error" })
 
 /**
  * Mount only in installed mode. Resolve a single eligible record by its stable UUID.
- * Return undefined for deleted or private records. Do not call back into the issuer.
+ * Return undefined for deleted or private records. Do not call back into the issuer. A failure of `resolve` is logged
+ * with its cause and answered with 503, so an outage never reads as a deleted record.
  * @stability unstable
  * @category routes
  * @since 0.0.1
@@ -42,13 +44,20 @@ export const documentResolver = <E, R>(
 
         if ("https://" + request.headers.host !== origin) return missing
 
+        // An unreadable, oversized or malformed request is a refusal, never a reason to log.
         const raw = yield* request.text.pipe(
-          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(4096))
+          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(4096)),
+          Effect.option
         )
-        const expected = createHmac("sha256", key).update("envoyos:document:1:" + raw).digest("base64url")
+        if (Option.isNone(raw)) return missing
+
+        const expected = createHmac("sha256", key).update("envoyos:document:1:" + raw.value).digest("base64url")
         if (!timingSafeEqual(Buffer.from(proof), Buffer.from(expected))) return missing
 
-        const { descriptor, at, nonce } = yield* decode(raw)
+        const query = yield* decode(raw.value).pipe(Effect.option)
+        if (Option.isNone(query)) return missing
+
+        const { descriptor, at, nonce } = query.value
         const now = yield* Clock.currentTimeMillis
         if (
           Math.abs(now - at) > 10000 || descriptor.expiresAt <= now ||
@@ -64,6 +73,10 @@ export const documentResolver = <E, R>(
           contentType: "application/json",
           headers: { ...headers, "x-envoyos-proof": signature }
         })
-      }).pipe(Effect.catch(() => Effect.succeed(missing)))
+      }).pipe(
+        // A failing resolver is an outage, not a missing document.
+        Effect.tapCause((cause) => Effect.logError("Document resolution failed", cause)),
+        Effect.catch(() => Effect.succeed(unavailable))
+      )
     )
   }))

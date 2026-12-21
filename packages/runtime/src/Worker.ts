@@ -29,7 +29,7 @@ import {
 import { randomUUID } from "node:crypto"
 import { configuredPool } from "./Database.ts"
 import { issuerClient } from "./IssuerTransport.ts"
-import { workers } from "./Readiness.ts"
+import { recordWorkerContact } from "./Readiness.ts"
 import { journal, StepFailure, Suspended } from "./Workflow.ts"
 
 import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
@@ -165,16 +165,8 @@ export const run = Effect.fn("Worker.run")(function*<R>(
 
       return response
     },
-    Effect.tap(() =>
-      Effect.sync(() => {
-        workers.set(manifest, { at: Date.now(), connected: true })
-      })
-    ),
-    Effect.tapError(() =>
-      Effect.sync(() => {
-        workers.set(manifest, { at: Date.now(), connected: false })
-      })
-    ),
+    Effect.tap(() => recordWorkerContact(true)),
+    Effect.tapError(() => recordWorkerContact(false)),
     Effect.mapError((error) => error instanceof WorkerError ? error : new WorkerError({ reason: "Unavailable" }))
   )
 
@@ -204,7 +196,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
         Stream.runForEach((chunk) =>
           Effect.gen(function*() {
             const at = yield* Clock.currentTimeMillis
-            workers.set(manifest, { at: Date.now(), connected: true })
+            yield* recordWorkerContact(true)
             if (chunk.trim() === "") granted = at
             body += chunk
           })

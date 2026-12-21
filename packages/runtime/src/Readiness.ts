@@ -5,17 +5,31 @@
  */
 import * as PgClient from "@effect/sql-pg/PgClient"
 import type { Manifest } from "@envoyos/sdk/Application"
-import { Clock, Config, Duration, Effect, Layer, Option, Schedule } from "effect"
+import { Clock, Config, Context, Duration, Effect, FileSystem, Layer, Option, Ref, Schedule } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
-import { renameSync, writeFileSync } from "node:fs"
 import type { MigrationError } from "./Database.ts"
 import { issuerTransport } from "./IssuerTransport.ts"
 
 /** @internal */
 type Capability = "unknown" | "disabled" | "available" | "unavailable"
 
+type Contact = { readonly at: number; readonly connected: boolean }
+
+/**
+ * The worker's last exchange with the issuer. The worker writes it and the health probe reads it, and both run in the
+ * application's one process.
+ * @internal
+ */
+export const WorkerContact = Context.Reference<Ref.Ref<Contact | undefined>>("@envoyos/runtime/WorkerContact", {
+  defaultValue: () => Ref.makeUnsafe<Contact | undefined>(undefined)
+})
+
 /** @internal */
-export const workers = new WeakMap<Manifest, { at: number; connected: boolean }>()
+export const recordWorkerContact = Effect.fnUntraced(function*(connected: boolean) {
+  const at = yield* Clock.currentTimeMillis
+
+  yield* Ref.set(yield* WorkerContact, { at, connected })
+})
 
 const reach = (issuer: string) =>
   Effect.tryPromise({
@@ -105,11 +119,13 @@ export function health(
         undefined
     )
     const startedAt = yield* Clock.currentTimeMillis
+    const fs = yield* FileSystem.FileSystem
+    const contact = yield* WorkerContact
     let written: number | undefined
     const check = Effect.gen(function*() {
       const status = yield* sample
       if (managed && written !== status.sampledAt) {
-        const last = workers.get(app)
+        const last = yield* Ref.get(contact)
         const worker = !app.jobs?.length || options?.local ? "disabled" : !last ?
           status.sampledAt - startedAt > 60000 ? "stopped" : "starting" :
           status.sampledAt - last.at > 60000
@@ -118,13 +134,14 @@ export function health(
           ? "available"
           : "unavailable"
         const details = { ...options?.capabilities?.(), ...status, transport: transport?.mode, worker }
-        yield* Effect.try(() => {
-          const path = "/tmp/envoyos-health"
-          writeFileSync(path + ".new", JSON.stringify(details), { mode: 0o600 })
-          renameSync(path + ".new", path)
-          writeFileSync(path + ".ready", (status.ready ? "1" : "0") + "\n", { mode: 0o600 })
+        const path = "/tmp/envoyos-health"
+
+        yield* Effect.gen(function*() {
+          yield* fs.writeFileString(path + ".new", JSON.stringify(details), { mode: 0o600 })
+          yield* fs.rename(path + ".new", path)
+          yield* fs.writeFileString(path + ".ready", (status.ready ? "1" : "0") + "\n", { mode: 0o600 })
           written = status.sampledAt
-        }).pipe(Effect.catch(() => Effect.logWarning("Cannot write application diagnostics")))
+        }).pipe(Effect.catch((error) => Effect.logWarning("Cannot write application diagnostics", error)))
       }
       return status.ready
     })

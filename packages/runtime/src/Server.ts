@@ -10,7 +10,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
 import { verifiedAssets } from "./Assets.ts"
-export { assetDelivery, verifiedAssets } from "./Assets.ts"
+export { assetDelivery, AssetError, verifiedAssets } from "./Assets.ts"
 
 /**
  * Bind to loopback until HOST is set. Closing the scope drains in-flight requests.
@@ -28,13 +28,17 @@ export const server = Layer.unwrap(Effect.gen(function*() {
 export { health } from "./Readiness.ts"
 
 /**
- * Serve a built Vite entry and its flat assets directory alongside same-origin API routes.
+ * Serve a built Vite entry and its flat assets directory alongside same-origin API routes. Building the layer fails with
+ * `AssetError` when `dist/web` does not match its asset manifest.
  * @stability unstable
  * @category routes
  * @since 0.0.1
  */
-export const web = ({ icon }: Manifest, options?: { readonly history?: ReadonlyArray<string> }) => Layer.suspend(() => {
-  const { files, release } = verifiedAssets("dist/web")
+export const web = (
+  { icon }: Manifest,
+  options?: { readonly history?: ReadonlyArray<string> }
+) => Layer.unwrap(Effect.gen(function*() {
+  const { files, release } = yield* verifiedAssets("dist/web")
   const serve = Effect.gen(function*() {
     const request = yield* HttpServerRequest.HttpServerRequest
     const path = new URL(request.url, "https://local").pathname
@@ -90,4 +94,4 @@ export const web = ({ icon }: Manifest, options?: { readonly history?: ReadonlyA
     )
   })
   return Layer.mergeAll(HttpRouter.add("GET", "/", serve), HttpRouter.add("GET", "/*", serve))
-})
+}))

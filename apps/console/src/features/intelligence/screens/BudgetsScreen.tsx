@@ -40,7 +40,7 @@ export function BudgetsScreen() {
 function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof BudgetStatus.Type>; create: () => void }) {
   const screen = useScreen()
   const [expanded, setExpanded] = useState<string>()
-  const { applications } = useInstalledApps(screen.operator)
+  const { applications } = useInstalledApps()
   // App names load separately. Until they do, a row names its app by the ID it was saved with.
   const names = new Map(
     applications._tag === "Success"

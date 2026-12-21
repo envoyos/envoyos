@@ -68,8 +68,8 @@ function scopeValue(name: string, value: string, labels: Map<string, string>) {
  * @since 0.0.1
  */
 export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type | undefined; close: () => void }) {
-  const { operator, view, notify } = useScreen()
-  const { applications: apps } = useInstalledApps(operator)
+  const { view, notify } = useScreen()
+  const { applications: apps } = useInstalledApps()
   const agents = useAtomValue(agentsAtom)
   const models = useAtomValue(profilesAtom)
   const budgets = Option.getOrElse(AsyncResult.value(useAtomValue(budgetsAtom)), () => [])

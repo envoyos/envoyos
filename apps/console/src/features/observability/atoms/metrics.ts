@@ -10,7 +10,7 @@ import { Atom } from "effect/reactivity"
 
 import { previewQuery, previewView } from "../../../atoms/preview.ts"
 import { sampleAtom } from "../../../atoms/samples.ts"
-import { installationsAtom } from "../../platform/atoms/platform.ts"
+import { installedAtom } from "../../platform/atoms/applications.ts"
 import { appMetricsPage, type MetricsPage, workspaceMetrics } from "../model/metricsPage.ts"
 import type { Signals } from "../model/signal.ts"
 import { deliveryAtom } from "./delivery.ts"
@@ -85,13 +85,13 @@ function appAtom(since: typeof window.Type, app: string) {
   const totals = sampleAtom("applications", since)
 
   return fromSources(
-    [traces, logs, totals, installationsAtom],
+    [traces, logs, totals, installedAtom],
     Effect.fnUntraced(function*(get) {
       const [sampled, logged, counted, installed] = yield* Effect.all([
         get.result(traces),
         get.result(logs),
         get.result(totals),
-        get.result(installationsAtom)
+        get.result(installedAtom)
       ], { concurrency: "unbounded", mode: "result" })
       if (Result.isFailure(sampled) && Result.isFailure(logged) && Result.isFailure(counted)) {
         return yield* Effect.fail(sampled.failure)

@@ -41,9 +41,9 @@ export function RoleAccessScreen() {
 }
 
 function RoleAccess({ profiles }: { profiles: ReadonlyArray<typeof profile.Type> }) {
-  const { operator, href } = useScreen()
+  const { href } = useScreen()
   const router = useRouter()
-  const { applications: result, refresh } = useInstalledApps(operator)
+  const { applications: result, refresh } = useInstalledApps()
   const requested = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("app") })
   const discovered = useAtomValue(rolesAtom)
   const refreshRoles = useAtomRefresh(rolesAtom)

@@ -87,7 +87,7 @@ function Performance({ days }: { days: UsageRange }) {
  */
 export function UsageScreen() {
   const screen = useScreen()
-  const { applications: apps } = useInstalledApps(screen.operator)
+  const { applications: apps } = useInstalledApps()
   const applications = apps._tag === "Success" ? apps.value.map(serviceApp) : []
   const names = new Map(applications.map(({ id, name }) => [id, name]))
   const slug = new Map(applications.map(({ id, slug }) => [id, slug]))

@@ -7,7 +7,6 @@ import { FilterMenu } from "@envoyos/ui/filter-menu"
 
 import { renderFilterValue } from "../../../components/ViewMenu.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
-import type { bind } from "../../../lib/atomRegistry.ts"
 import type { View } from "../../../lib/records.ts"
 
 const modes = { slow: "Slow", failures: "Failed" }
@@ -19,13 +18,12 @@ const allApps = "All applications"
  * @category components
  * @since 0.0.1
  */
-export function TraceFilters({ operator, view, traces, update }: {
-  operator: ReturnType<typeof bind>
+export function TraceFilters({ view, traces, update }: {
   view: View
   traces: boolean
   update: (key: string, value: string) => void
 }) {
-  const { identities } = useInstalledApps(operator)
+  const { identities } = useInstalledApps()
   const apps = new Set(["system", ...[...identities.values()].map(({ slug }) => slug)])
   const selected = view.app?.split(",") ?? []
   for (const app of selected) apps.add(app)

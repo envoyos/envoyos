@@ -9,6 +9,7 @@ import { resolve } from "node:path"
 import { build } from "vite"
 
 import { type Landing, landingCost } from "./Budget.ts"
+import { screensInLayout } from "./LayoutScreens.ts"
 
 /** @internal The live checkout serves Home, Console and Share through Vite. */
 export const buildKit = Effect.tryPromise(() => build({
@@ -41,7 +42,7 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
     {
       route: "/",
       document: "index.html",
-      modules: ["src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx", "src/lib/atomRegistry.ts"],
+      modules: ["src/App.tsx", "src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
       bytes: 764864,
       files: 20
     }
@@ -78,6 +79,14 @@ export const buildSystem = Effect.gen(function*() {
     }))
 
     if (!("output" in result)) return yield* Effect.fail("Expected a single build for " + name)
+
+    if (name === "console") {
+      const screens = ["features/data/screens/", "features/settings/screens/"].map((folder) =>
+        resolve("apps/console/src", folder)
+      )
+      const leaks = screensInLayout(result.output, resolve("apps/console/src/routes/_app.tsx"), screens)
+      if (leaks.length) failures.push("console _app loads page screens: " + leaks.join(", "))
+    }
 
     for (const landing of landings[name]) {
       const cost = landingCost(result.output, landing, resolve("apps/" + name))

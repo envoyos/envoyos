@@ -3,10 +3,10 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import viteReact from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-// Chunk groups for the build. Every signed-in page renders inside the `_app` layout, so the modules the layout reaches
-// through static imports load on every page. They form one `shell` chunk in place of about 90 shared micro-chunks, which
-// adds no bytes to any page. The entry's own modules form `start` first, so the shell group cannot pull them into a
-// chunk the entry would then load before sign-in. A module in an import cycle may be missed and stays automatic.
+// Chunk groups for the build. Every signed-in page loads `App.tsx` and renders inside the `_app` layout, so the modules
+// both reach through static imports load on every page. They form one `shell` chunk in place of about 90 shared
+// micro-chunks, which adds no bytes to any page. The entry's own modules form `start` first, so the shell group cannot
+// pull them into a chunk the entry would then load before sign-in. A module in an import cycle may be missed and stays automatic.
 const chunkGroups = () => {
   const reached = new Map<string, boolean>()
   const inShell = (
@@ -17,7 +17,8 @@ const chunkGroups = () => {
     if (known !== undefined) return known
 
     reached.set(id, false)
-    const result = id.split("?")[0]!.endsWith("/src/routes/_app.tsx") ||
+    const path = id.split("?")[0]!
+    const result = path.endsWith("/src/App.tsx") || path.endsWith("/src/routes/_app.tsx") ||
       (context.getModuleInfo(id)?.importers ?? []).some((importer) => inShell(importer, context))
     reached.set(id, result)
     return result

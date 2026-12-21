@@ -7,6 +7,9 @@ export default defineConfig({
     include: ["apps/server/test/database/*.test.ts"],
     globalSetup: ["apps/server/test/setup/Clusters.ts"],
     // Each worker owns one cluster; each file gets a fresh workspace database.
-    maxWorkers: Math.min(4, availableParallelism())
+    maxWorkers: Math.min(4, availableParallelism()),
+    // Files share evaluated modules. Each file still gets its own database, and the suite passes with files shuffled
+    // on one worker.
+    isolate: false
   }
 })

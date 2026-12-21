@@ -5,7 +5,6 @@
  */
 import { connectValkey } from "@envoyos/cache/CacheConfig"
 import { externalReports } from "@envoyos/recovery/External"
-import { summary } from "@envoyos/recovery/Health"
 import { externalStatus } from "@envoyos/search/External"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
@@ -36,7 +35,7 @@ const options = [
     smtp: ["EMAIL_FROM", "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"]
   }],
   ["Cache", "CACHE", { memory: [], redis, valkey: redis }],
-  ["Backups", "BACKUP", { off: [], isolated: [], external: [] }],
+  ["Backups", "BACKUP", { off: [], external: [] }],
   ["Embeddings", "EMBEDDINGS", { gateway: [], ollama: [], fixtures: ["AI_FIXTURE_ORIGIN"] }],
   ["Search", "SEARCH", {
     postgres: [],
@@ -107,7 +106,6 @@ export const infrastructure = Effect.gen(function*() {
   const mounted = yield* configured("STORAGE_FILE")
   const email = (yield* configured("EMAIL_FROM")) || (yield* configured("RESEND_API_KEY"))
   const reports = yield* configured("BACKUP_REPORTS")
-  const backup = yield* Config.Boolean("BACKUP_ENABLED").pipe(Config.withDefault(false))
   const usage = yield* serviceUsage(yield* configured("TELEGRAM_BOT_TOKEN"))
   const checks = yield* Effect.forEach(options, ([name, key, providers]) => Effect.gen(function*() {
     const fallback = key === "REALTIME" && cache !== "memory"
@@ -118,7 +116,7 @@ export const infrastructure = Effect.gen(function*() {
       ? "resend"
       : Object.keys(providers)[0]
     const provider = key === "BACKUP"
-      ? (reports ? "external" : backup ? "isolated" : "off")
+      ? (reports ? "external" : "off")
       : yield* Config.String(key + "_PROVIDER").pipe(
         Config.withDefault(fallback),
         // The processors treat an empty scanner or geocoder setting as off.
@@ -140,14 +138,6 @@ export const infrastructure = Effect.gen(function*() {
       return errors.length || !checks.length
         ? { ...row, status: "Incomplete", detail: "Inspect snapshot, repository and restore evidence in Backups" }
         : { ...row, status: "Reported", detail: "Scheduled recovery checks passed" }
-    }
-    if (key === "BACKUP") {
-      const health = yield* summary.pipe(Effect.timeout("4 seconds"), Effect.result)
-      if (health._tag === "Failure") return { ...row, status: "Unavailable", detail: "Read check failed" }
-      const age = health.success.backup_age_seconds
-      return age < 0
-        ? { ...row, status: "Incomplete", detail: "No verified backup" }
-        : { ...row, status: "Reported", detail: Math.floor(age / 3600) + "h since last verified backup" }
     }
     const requirements: ReadonlyArray<string> = Reflect.get(providers, provider)
     const missing = yield* Effect.filter(

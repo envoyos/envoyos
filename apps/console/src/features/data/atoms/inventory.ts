@@ -14,10 +14,6 @@ const recoveryStatusAtom = EnvoyosApiClient.query("recovery", "status", {
   reactivityKeys: queryKeys.inventory.list
 })
 
-const recoveryPointsAtom = EnvoyosApiClient.query("recovery", "points", {
-  reactivityKeys: queryKeys.inventory.list
-})
-
 const workspaceMaintenanceCacheAtom = EnvoyosApiClient.query("workspaceMaintenance", "cache", {
   reactivityKeys: queryKeys.inventory.list
 })
@@ -35,15 +31,10 @@ const workspaceMaintenanceStatusAtom = EnvoyosApiClient.query("workspaceMaintena
 export const inventoryQueries = {
   "storage": inventoryProjection("storage"),
   "uploads": inventoryProjection("uploads"),
-  "backups": Effect.fnUntraced(function*(_view, get) {
-    return [
-      ...rows(yield* get.result(recoveryStatusAtom)).map((item) => ({
-        ...item,
-        section: "Recovery"
-      })),
-      ...yield* get.result(recoveryPointsAtom)
-    ]
-  }),
+  "backups": (_view, get) =>
+    get.result(recoveryStatusAtom).pipe(
+      Effect.map((status) => rows(status).map((item) => ({ ...item, section: "Recovery" })))
+    ),
   "cache": (_view, get) => get.result(workspaceMaintenanceCacheAtom).pipe(Effect.map(rows)),
   "search": (_view, get) => get.result(workspaceMaintenanceStatusAtom).pipe(Effect.map(rows))
 } satisfies Record<string, Projection>

@@ -9,23 +9,28 @@ import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { elapsedSeconds } from "../../../lib/elapsed.ts"
 import type { Entry } from "../../../lib/records.ts"
+import { backupReports } from "../../data/model/backupReports.ts"
 import { thirtyDayUsage } from "../../intelligence/model/spend.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
 
 function backup(rows: ReadonlyArray<Entry>) {
-  const age = rows.find((row) => row.name === "backup_age_seconds")
+  const snapshots = backupReports(rows).flatMap((report) => report.checks.filter((check) => check.kind === "snapshot"))
 
-  if (!age || age.freshness === "unavailable" || typeof age.value !== "number") return "Unavailable"
-  if (age.value < 0) return "None yet"
-  if (age.value < 60) return "Just now"
+  if (!snapshots.length) return "Unavailable"
 
-  return elapsedSeconds(age.value).replace(/ 0[mhs]$/, "") + " ago"
+  const latest = Math.max(...snapshots.map((check) => check.passed ? check.at : check.last))
+  if (!(latest > 0)) return "None yet"
+
+  const age = Math.max(0, (Date.now() - latest) / 1000)
+  if (age < 60) return "Just now"
+
+  return elapsedSeconds(age).replace(/ 0[mhs]$/, "") + " ago"
 }
 
 const readings = [
   ["applications", "Registered apps", (rows: ReadonlyArray<Entry>) => rows.length.toLocaleString()],
   ["usage", "AI spend (30 days)", (rows: ReadonlyArray<Entry>) => thirtyDayUsage(rows).spend],
-  ["backups", "Last verified backup", backup]
+  ["backups", "Last backup", backup]
 ] as const
 
 function Summary({ reading: [page, label, describe] }: { reading: typeof readings[number] }) {

@@ -207,7 +207,7 @@ export const remoteCommands = [
         const api = yield* remote(flags.context)
         yield* print(yield* api.doctor, flags.json)
       })),
-      read("backup", "backup", "List recent recovery points.")
+      read("backup", "backup", "Show the latest backup reports.")
     ])
   ),
   Command.make("jobs").pipe(Command.withSubcommands([

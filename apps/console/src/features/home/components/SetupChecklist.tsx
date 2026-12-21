@@ -23,14 +23,6 @@ export function SetupChecklist() {
   const { result: services } = useQuery(operator.list({ ...view, page: "services", id: "", before: "" }))
   const { result: backups } = useQuery(operator.list({ ...view, page: "backups", id: "", before: "" }))
   const problems = services._tag === "Success" ? services.value.filter(providerNeedsAttention) : []
-  const recovery = new Map(
-    backups._tag === "Success"
-      ? backups.value.filter((row) => row.section === "Recovery").map((row) => [row.name, row.value])
-      : []
-  )
-  const archive = recovery.get("backup_archive_healthy") === 1
-  const restored = recovery.get("backup_drill_healthy") === 1
-  const verified = Number(recovery.get("backup_age_seconds")) >= 0
   const external = backups._tag === "Success" ? backupReports(backups.value) : []
   const pending = external.find((report) => report.checks.some((check) => !check.passed))
   const checks = [
@@ -49,20 +41,14 @@ export function SetupChecklist() {
       title: "Verify recovery",
       page: "backups",
       pending: backups._tag === "Initial",
-      ready: external.length ? !pending : verified && archive && restored,
+      ready: external.length > 0 && !pending,
       detail: backups._tag !== "Success" ?
         "Recovery checks unavailable"
         : pending ?
         "Review " + pending.name + ". " + pending.action
         : external.length ?
         "Scheduled recovery checks passed"
-        : !verified ?
-        "Create a verified checkpoint"
-        : !archive ?
-        "Check the PostgreSQL archive"
-        : !restored ?
-        "Run an isolated restore test"
-        : "Archive and restore checks passed"
+        : "Waiting for the first backup report"
     },
     {
       title: "Review installed apps",
@@ -88,7 +74,7 @@ export function SetupChecklist() {
           : external[0].remote || external[0].replicated
           ? "remote"
           : "local"}
-        verified={external.length ? !pending : verified && archive && restored}
+        verified={external.length > 0 && !pending}
       />
       <ul className="grid divide-y divide-hairline border-t border-hairline @min-[720px]:grid-cols-3 @min-[720px]:divide-x @min-[720px]:divide-y-0">
         {checks.map((check) => {

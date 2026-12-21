@@ -14,7 +14,6 @@ import { probe } from "@envoyos/integrations/Health"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
 import * as Notifications from "@envoyos/notifications/Dispatcher"
-import { collect as collectRecovery } from "@envoyos/recovery/Health"
 import { embedPass } from "@envoyos/search/Embedding"
 import { pendingBatch } from "@envoyos/search/External"
 import { retire } from "@envoyos/search/Models"
@@ -125,7 +124,6 @@ export const scheduler = (config: ServerConfig, settings: Config.Success<typeof 
     )
 
     const monitored = yield* Config.String("TELEMETRY_ENDPOINT").pipe(Config.withDefault(""))
-    const backups = yield* Config.Boolean("BACKUP_ENABLED").pipe(Config.withDefault(false))
     const reports = yield* Config.String("BACKUP_REPORTS").pipe(Config.withDefault(""))
     const storage = yield* Config.String("STORAGE_DIRECTORY").pipe(Config.withDefault(""))
 
@@ -155,7 +153,6 @@ export const scheduler = (config: ServerConfig, settings: Config.Success<typeof 
       cadence("Integrations.recover", sweep, "10 minutes"),
       cadence("Integrations.health", probe(apps, settings.integrationConcurrency), "10 minutes"),
       ...monitored ? [cadence("Telemetry.collect", collect(apps), "60 seconds")] : [],
-      ...monitored && backups ? [cadence("Recovery.health", collectRecovery, "60 seconds")] : [],
       ...reports ? [cadence("Recovery.reports", alertRecovery, "60 seconds")] : []
     ]
 

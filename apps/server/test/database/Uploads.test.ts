@@ -128,8 +128,6 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       assert.strictEqual(rows.find((row) => row.name === "SMS")?.status, "Invalid")
       assert.notInclude(JSON.stringify(rows), marker)
       assert.strictEqual(rows.find((row) => row.name === "Backups")?.status, "Off")
-      const enabled = yield* inspect({ BACKUP_ENABLED: "true" })
-      assert.strictEqual(enabled.find((row) => row.name === "Backups")?.status, "Incomplete")
       const local = yield* inspect({ SCAN_PROVIDER: "clamav", GEOCODING_PROVIDER: "", PATH: "" })
       assert.containsSubset(local.find((row) => row.name === "Upload scanning"), {
         status: "Incomplete",

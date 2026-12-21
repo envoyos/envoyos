@@ -278,40 +278,37 @@ export function createWorld(scenario: string) {
       }
     ],
     retention: [retentionWorld(now)],
-    backups: [
-      ...Object.entries({
-        backup_target_ms: now - 3 * 3600000,
-        backup_age_seconds: 10800,
-        backup_verified_age_seconds: 10732,
-        backup_objects: 1435,
-        backup_bytes: 3198485555,
-        backup_archive_age_seconds: 83,
-        backup_archive_healthy: 1,
-        backup_archive_observed_seconds: 24,
-        backup_pending_segments: 0,
-        backup_drill_age_seconds: 8930,
-        backup_drill_duration_ms: 93432,
-        backup_database_loss_ms: 1776568,
-        backup_object_loss_ms: 1776568,
-        backup_drill_healthy: 1,
-        backup_drill_passed: 1,
-        backup_drill_latest_point: 1
-      }).map(([name, value]) => ({ name, value, section: "Recovery" })),
-      ...Array.from({ length: 14 }, (_, i) => {
-        const started = now - (3 + i * 24) * 3600000 - 4000
-        const failed = i === 5
-        return {
-          id: "snapshot-" + i,
-          name: "Daily backup",
-          state: failed ? "Unusable" : "Verified",
-          started,
-          target: failed ? null : started + 4000,
-          verified: failed ? null : started + 72000,
-          count: failed ? null : 1435 - i * 6,
-          bytes: failed ? null : 3198485555 - i * 178431
-        }
-      })
-    ],
+    backups: Object.entries({
+      inventory_ms: now - 3 * 3600000 + 90000,
+      repository_bytes: 3198485555,
+      remote: 1,
+      database_envoyos_bytes: 412318720,
+      database_envoyos_connections: 14,
+      kit_status: 1,
+      objects_status: 1,
+      objects: 1435,
+      expected: 1435,
+      object_bytes: 2786166835,
+      listed: 1,
+      point_bytes: 412318720,
+      gap_seconds: 10800,
+      snapshot_ms: now - 3 * 3600000,
+      snapshot_last_ms: now - 3 * 3600000,
+      snapshot_seconds: 72,
+      snapshot_reason: 0,
+      snapshot_status: 1,
+      check_ms: now - 3 * 3600000 + 60000,
+      check_last_ms: now - 3 * 3600000 + 60000,
+      check_seconds: 41,
+      check_reason: 0,
+      check_status: 1,
+      restore_ms: now - 8930000,
+      restore_last_ms: now - 8930000,
+      restore_seconds: 93,
+      restore_reason: 0,
+      restore_status: 1,
+      restore_latest: 1
+    }).map(([name, value]) => ({ name: "external_core_" + name, value, section: "Recovery" })),
     providers: [
       {
         id: "28386ffa-ca50-4bca-8fbb-b315603e9c45",
@@ -795,7 +792,7 @@ export function createWorld(scenario: string) {
       ["Object storage", "r2", "Connected", "Bucket reachable"],
       ["Email", "resend", "Configured", "Configuration only"],
       ["Cache", "valkey", "Connected", "Broker reachable"],
-      ["Backups", "isolated", "Reported", "3h since last backup"],
+      ["Backups", "external", "Reported", "Scheduled recovery checks passed"],
       ["Embeddings", "gateway", "Configured", "Configuration only"],
       ["Search", "postgres", "Connected", "8,429 indexed documents"],
       ["Realtime", "valkey", "Connected", "Broker reachable"],

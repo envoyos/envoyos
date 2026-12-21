@@ -52,6 +52,5 @@ export const unindexedForeignKeys: Readonly<Record<string, string>> = {
   "events.attempts.subscriber": "the subscribers are a fixed seed list that is never deleted",
   "events.receipts.subscriber": "the subscribers are a fixed seed list that is never deleted",
   "notifications.challenges.destination": "cleared before its vault record is erased",
-  "recovery.checks.point": "one row per kind",
   "workflows.runs.grant": "invitations are revoked, never deleted"
 }

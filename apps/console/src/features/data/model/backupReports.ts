@@ -1,5 +1,5 @@
 /**
- * Project external receipts independently from joint recovery points.
+ * Project the backup service receipts for each repository.
  * @stability unstable
  * @since 0.0.1
  */
@@ -34,6 +34,7 @@ export function backupReports(rows: ReadonlyArray<Entry>) {
       const status = values.get(prefix + kind + "_status")
       const at = Number(values.get(prefix + kind + "_ms"))
       return {
+        kind,
         label,
         at,
         last: Number(values.get(prefix + kind + "_last_ms")),

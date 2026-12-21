@@ -37,8 +37,7 @@ export const descriptions = {
   uploads: "Track file transfers, inspect incomplete uploads and identify items that need attention in your workspace.",
   cache: "Review cache activity and maintenance statistics for the services running on your server.",
   search: "Check indexing progress and inspect the search index used to find records across your workspace.",
-  backups:
-    "Find the latest verified recovery point, compare backup sizes and inspect verification status before a restore.",
+  backups: "Check the latest snapshot, repository check and restore test of each backup repository before a restore.",
   retention: "Choose how long EnvoyOS keeps history. Older records are removed every hour.",
   providers: "Manage encrypted API keys and check which models each connection offers.",
   models: "Create reusable model profiles and check provider pricing availability.",

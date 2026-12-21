@@ -29,32 +29,17 @@ const allocations = Array.from({ length: 4 }, (_, index) => ({
   retained: 12000000
 }))
 
-const checkpoints = [
-  ...Object.entries({
-    backup_target_ms: 1700000000000,
-    backup_age_seconds: 3600,
-    backup_objects: 1700,
-    backup_bytes: 3200000000,
-    backup_archive_observed_seconds: 20,
-    backup_drill_age_seconds: 3600,
-    backup_drill_duration_ms: 90000,
-    backup_database_loss_ms: 600000,
-    backup_object_loss_ms: 600000
-  }).map(([name, value]) => ({ name, value, section: "Recovery" })),
-  ...Array.from({ length: 14 }, (_, index) => {
-    const started = 1700000000000 - index * 86400000
-    return {
-      id: String(index),
-      name: "Daily backup",
-      state: "Verified",
-      started,
-      target: started + 4000,
-      verified: started + 72000,
-      count: 1700,
-      bytes: 3200000000
-    }
-  })
-]
+const checkpoints = Object.entries({
+  inventory_ms: 1700000000000,
+  repository_bytes: 3200000000,
+  remote: 1,
+  snapshot_ms: 1700000000000,
+  snapshot_status: 1,
+  check_ms: 1700000000000,
+  check_status: 1,
+  restore_ms: 1700000000000,
+  restore_status: 1
+}).map(([name, value]) => ({ name: "external_core_" + name, value, section: "Recovery" }))
 
 const retention = [{
   policy: defaultRetention,

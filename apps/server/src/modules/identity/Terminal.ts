@@ -16,7 +16,7 @@ import { bindings, connections } from "@envoyos/integrations/Schema"
 import { clients } from "@envoyos/mcp/Schema"
 import type { Application } from "@envoyos/protocol/Application"
 import type { TerminalOptions, TerminalSubcommand } from "@envoyos/protocol/IdentityDevices"
-import { points } from "@envoyos/recovery/Schema"
+import { externalReports } from "@envoyos/recovery/External"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
@@ -31,13 +31,14 @@ import { runs } from "@envoyos/workflows/Schema"
 import { and, count, desc, eq, gt, inArray, max } from "drizzle-orm"
 import { Effect } from "effect"
 
-type Telemetry = "logs" | "traces" | "trace" | "metrics"
+// These read outside the database, so they run after the device check commits.
+type Deferred = "logs" | "traces" | "trace" | "metrics" | "backup"
 
 /**
  * Project only safe columns. The only write a paired terminal can request is self-revocation, and only that command
  * locks the device row. An unknown, revoked or expired terminal token fails `Unauthorized`, so the client pairs
  * again. A filter the request cannot use fails `Invalid`. Returns the snapshot as an effect to run after the device
- * check commits, so telemetry provider reads hold no transaction.
+ * check commits, so telemetry provider and backup report reads hold no transaction.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -77,6 +78,8 @@ export const terminal = Effect.fnUntraced(
         return Diagnostics.read({ kind: "trace", id: options.id }, options.since)
       case "metrics":
         return Summaries.read(call.apps, options.panel ?? "overview", options.since)
+      case "backup":
+        return externalReports
     }
 
     return Effect.succeed(yield* snapshot(call, { ...device, owner: device.owner }, command, apps, options))
@@ -87,7 +90,7 @@ const snapshot = Effect.fnUntraced(
   function*(
     call: Call,
     device: typeof devices.$inferSelect & { readonly owner: OwnerId },
-    command: Exclude<typeof TerminalSubcommand.Type, Telemetry>,
+    command: Exclude<typeof TerminalSubcommand.Type, Deferred>,
     apps: ReadonlyArray<Application>,
     options: typeof TerminalOptions.Type
   ) {
@@ -150,13 +153,6 @@ const snapshot = Effect.fnUntraced(
         }).from(connections).where(eq(connections.owner, owner)).orderBy(connections.label).limit(100)
       case "machines":
         return yield* tx.select().from(machines).limit(100)
-      case "backup":
-        return yield* tx.select({
-          id: points.id,
-          started: points.started,
-          state: points.state,
-          verified: points.verified
-        }).from(points).orderBy(desc(points.started)).limit(10)
       case "telemetry":
         return { provider: yield* provider }
       case "providers":

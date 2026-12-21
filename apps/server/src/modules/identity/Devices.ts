@@ -60,7 +60,7 @@ export const deviceRoutes = (config: ServerConfig) => {
             (call) => terminal(call, Redacted.value(token), payload.command, config.apps, payload.options)
           )
 
-          // The device check has committed, so telemetry provider reads hold no transaction.
+          // The device check has committed, so telemetry provider and backup report reads hold no transaction.
           return yield* snapshot
         }, deviceDeclared)
       })

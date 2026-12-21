@@ -5,22 +5,7 @@
  * @since 0.0.1
  */
 import * as NodeRedis from "@effect/platform-node/NodeRedis"
-import {
-  Config,
-  Context,
-  Deferred,
-  Effect,
-  Exit,
-  FileSystem,
-  Layer,
-  Metric,
-  Option,
-  Redacted,
-  Ref,
-  Schedule,
-  Schema,
-  Scope
-} from "effect"
+import { Context, Deferred, Effect, Exit, Layer, Metric, Option, Redacted, Ref, Schedule, Schema, Scope } from "effect"
 import * as Redis from "effect/persistence/Redis"
 
 /**
@@ -41,14 +26,6 @@ export class EmptyPassword extends Schema.TaggedError<EmptyPassword>()("EmptyVal
  * @since 0.0.1
  */
 export class CacheUnavailable extends Schema.TaggedError<CacheUnavailable>()("CacheUnavailable", {}) {}
-
-const password = Effect.gen(function*() {
-  const path = yield* Config.option(Config.String("VALKEY_PASSWORD_FILE"))
-  if (Option.isNone(path)) return yield* Config.Redacted("VALKEY_PASSWORD")
-
-  const fs = yield* FileSystem.FileSystem
-  return Redacted.make((yield* fs.readFileString(path.value)).trimEnd())
-})
 
 /**
  * Opens the connection in a background fiber and keeps retrying a failed attempt, from 1 second up to every
@@ -101,16 +78,19 @@ export const connectWith = Effect.fnUntraced(function*<E>(layer: Layer.Layer<Red
 
 /**
  * Opens an authenticated connection in the current scope, as `connectWith` describes. Node Redis reconnects an open
- * connection by itself and rejects commands while it does.
+ * connection by itself and rejects commands while it does. Fails with `EmptyPassword` when the secret is empty.
  *
  * @stability unstable
  * @category resource management
  * @since 0.0.1
  */
-export const connect = Effect.gen(function*() {
-  const host = yield* Config.String("VALKEY_HOST").pipe(Config.withDefault("127.0.0.1"))
-  const port = yield* Config.Port("VALKEY_PORT").pipe(Config.withDefault(6379))
-  const secret = yield* password
+export const connect = Effect.fnUntraced(function*(settings: {
+  readonly host: string
+  readonly port: number
+  readonly password: Redacted.Redacted<string>
+}) {
+  const { host, port } = settings
+  const secret = settings.password
   if (Redacted.value(secret).length === 0) return yield* new EmptyPassword()
 
   // An unavailable cache must not hold up server startup or queue commands during recovery.

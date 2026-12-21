@@ -4,7 +4,7 @@ set -eu
 export OS_DOMAIN=example.test OS_HOME_SUBDOMAIN=home
 project="envoyos-test-$(openssl rand -hex 10)"
 compose() {
-  docker compose --env-file /dev/null -p "$project" -f infrastructure/maintenance/compose.yaml "$@"
+  docker compose --env-file /dev/null -p "$project" -f infrastructure/dokploy/compose.yaml "$@"
 }
 trap 'compose down -v --timeout 10' EXIT
 compose up -d

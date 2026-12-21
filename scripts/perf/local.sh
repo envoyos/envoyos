@@ -10,7 +10,7 @@ context=$(docker context show)
 dir=${PERF_DIR:-research/scratchpad/perf/$project}
 [[ $dir == /* ]] || dir=$PWD/$dir
 compose() {
-  env -i DOCKER_CONTEXT="$context" PATH="$PATH" HOME="$HOME" BENCH_DIR="$dir" BENCH_ROOT="$PWD" docker compose --env-file "$dir/env" -p "$project" -f infrastructure/maintenance/compose.yaml -f scripts/perf/compose.yaml "$@"
+  env -i DOCKER_CONTEXT="$context" PATH="$PATH" HOME="$HOME" BENCH_DIR="$dir" BENCH_ROOT="$PWD" docker compose --env-file "$dir/env" -p "$project" -f infrastructure/dokploy/compose.yaml -f scripts/perf/compose.yaml "$@"
 }
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   test -f "$dir/env"

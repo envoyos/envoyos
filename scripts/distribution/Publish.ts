@@ -51,7 +51,7 @@ Effect.gen(function*() {
 
   const signed = yield* Effect.try(() => encodeRelease(release, Redacted.value(key)))
 
-  const template = yield* fs.readFileString("infrastructure/maintenance/compose.yaml")
+  const template = yield* fs.readFileString("infrastructure/dokploy/compose.yaml")
   const compose = template.replace(
     /\$\{(SERVER|WEB|MAINTENANCE|AGENT|COLLECTOR)_IMAGE:[^}]+\}/g,
     (_, role: string) =>

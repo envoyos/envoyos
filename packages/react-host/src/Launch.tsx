@@ -10,7 +10,6 @@ import { useNow } from "@envoyos/react/Browser"
 import { httpRuntime, launchMark } from "@envoyos/react/Runtime"
 import { bootstrap } from "@envoyos/sdk/Bootstrap"
 import { Forbidden } from "@envoyos/sdk/Errors"
-import { Button } from "@envoyos/ui/button"
 import { Cause, Clock, Data, Effect, Option, Predicate } from "effect"
 import { HttpClient, HttpClientError } from "effect/http"
 import { AsyncResult, Atom } from "effect/reactivity"
@@ -92,13 +91,19 @@ function launch(surface: Surface) {
   return httpRuntime.atom(read).pipe(Atom.refreshOnWindowFocus, retainOnOutage, Atom.setIdleTTL(0))
 }
 
+// The kit's secondary pill button, drawn without the kit component: these screens render from the entry chunk, and the
+// button primitive and class merging would add about 20 KB compressed to the Console entry.
+const buttonClass =
+  "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 " +
+  "text-xs font-medium select-none outline-none focus-ring press surface-control text-fg disabled:opacity-45"
+
 function RetryAfter({ until, retry }: { until: number; retry: () => void }) {
   const seconds = Math.ceil((until - useNow(1000).getTime()) / 1000)
 
   return (
-    <Button variant="secondary" disabled={seconds > 0} onClick={retry} className="min-w-28 tabular-nums">
+    <button type="button" disabled={seconds > 0} onClick={retry} className={buttonClass + " min-w-28 tabular-nums"}>
       {seconds > 0 ? "Retry in " + seconds + "s" : "Retry"}
-    </Button>
+    </button>
   )
 }
 
@@ -181,9 +186,9 @@ export function Launch({ surface, opening, signedOut, unavailable, children }: {
         {retryAt !== undefined ?
           <RetryAfter until={retryAt} retry={refresh} /> :
           !denied && (
-            <Button variant="secondary" onClick={stale ? () => location.reload() : refresh}>
+            <button type="button" className={buttonClass} onClick={stale ? () => location.reload() : refresh}>
               {stale ? "Reload" : "Retry"}
-            </Button>
+            </button>
           )}
       </main>
     )

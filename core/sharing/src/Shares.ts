@@ -27,6 +27,7 @@ import {
   Forbidden,
   FreshSignInRequired,
   Invalid,
+  Malformed,
   Missing,
   RateLimited,
   Unauthorized
@@ -160,8 +161,7 @@ export const createShare = Effect.fnUntraced(
     if (message === undefined) return yield* new Missing()
 
     if (descriptor) {
-      // `resolveDocument` checked the view, so a failure here is a defect.
-      const view = yield* Effect.orDie(decodeDocument(message))
+      const view = yield* decodeDocument(message).pipe(Effect.mapError(() => new Malformed()))
       if (view.revision !== descriptor.revision) return yield* new Conflict()
     }
 
@@ -289,8 +289,8 @@ const resource = Effect.fnUntraced(function*(row: Share, resolve: Resolve) {
     return Effect.succeed(matches ? current : undefined)
   }
 
-  // A stored row decoded when it was created, so a failure here is a defect.
-  const document = yield* Effect.orDie(describe(row))
+  // A stored row decoded when it was created, so a failure here means the row was changed outside this module.
+  const document = yield* describe(row).pipe(Effect.mapError(() => new Malformed()))
   if (documentVersion(document, row.snapshot) !== row.version) return Effect.succeed(undefined)
 
   // Even a frozen publication needs a successful source check after deletion or app disable.
@@ -347,7 +347,7 @@ const grant = Effect.fnUntraced(function*(call: Call, row: Share, fingerprint: s
     ...(row.resourceType === "document" ? { document: true } : {}),
     actions: row.actions,
     ...(row.resourceType === "file"
-      ? { file: yield* Effect.orDie(decodeFile(fingerprint)) }
+      ? { file: yield* decodeFile(fingerprint).pipe(Effect.mapError(() => new Malformed())) }
       : row.resourceType === "drop"
       ? { drop: true, dropId: row.id }
       : row.resourceType === "collection"
@@ -457,11 +457,11 @@ const check = Effect.fnUntraced(function*<E = never, R = never>(transact: Transa
   if (content === undefined) return yield* new Forbidden()
 
   if (row.resourceType === "file" && row.live) {
-    return { valid: true as const, file: yield* Effect.orDie(decodeFile(content)) }
+    return { valid: true as const, file: yield* decodeFile(content).pipe(Effect.mapError(() => new Malformed())) }
   }
   if (row.resourceType !== "document") return { valid: true as const }
 
-  const view = yield* Effect.orDie(decodeDocument(content))
+  const view = yield* decodeDocument(content).pipe(Effect.mapError(() => new Malformed()))
   return { valid: true as const, revision: view.revision }
 })
 
@@ -477,7 +477,7 @@ const act = Effect.fnUntraced(
     const viewed = input.action === "preview" || input.action === "download"
 
     if (row.resourceType === "document") {
-      const view = yield* Effect.orDie(decodeDocument(content))
+      const view = yield* decodeDocument(content).pipe(Effect.mapError(() => new Malformed()))
       if (viewed) return yield* transact((call) => Effect.as(audit(call, "share." + input.action, row.id), view))
       if (input.action !== "comment") return yield* new Forbidden()
       if (view.revision !== input.revision) return yield* new Conflict()

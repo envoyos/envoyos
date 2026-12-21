@@ -113,8 +113,11 @@ export const cluster = (address: RunnerAddress.RunnerAddress, groups: ReadonlyAr
           availableShardGroups: ["default", "scheduler"],
           assignedShardGroups: groups,
           shardsPerGroup: 64,
-          shardLockRefreshInterval: "3 seconds",
-          shardLockExpiration: "15 seconds",
+          // The runner refreshes at min(interval, expiration / 3), so a shorter expiry would silently shorten the
+          // interval. 30 s keeps three refresh attempts before a failing runner gives up its shards, and leaves 20 s
+          // between a missed refresh and expiry (12 s at the old 3 s and 15 s). Expiry bounds the failover pause.
+          shardLockRefreshInterval: "10 seconds",
+          shardLockExpiration: "30 seconds",
           runnerHealthCheckInterval: "5 seconds",
           entityMessagePollInterval: workerPollMs,
           refreshAssignmentsInterval: refresh,

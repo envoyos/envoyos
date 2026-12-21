@@ -13,7 +13,7 @@ One scheduler runs every durable job as a task. Each task records when its next 
 | `WORKER_POLL_MS`        |         5000 |     100–5000 | Cluster message polling                                        |
 | `ENGINE_REFRESH_MS`     |         5000 |   1000–15000 | Cluster shard assignment polling                               |
 
-Both cluster intervals only bound idle engine database load. A dispatch to a live runner goes over the runner socket and starts within milliseconds. After a runner dies, its shards move to another runner once their 15-second lock expires and the next assignment poll runs, so `ENGINE_REFRESH_MS` adds to the failover pause.
+Both cluster intervals only bound idle engine database load. A dispatch to a live runner goes over the runner socket and starts within milliseconds. After a runner dies, its shards move to another runner once their 30-second lock expires and the next assignment poll runs, so `ENGINE_REFRESH_MS` adds to the failover pause.
 
 Work written without a wake trigger waits up to `SCHEDULER_IDLE_MAX_MS`. Unpausing an automation rule or an event subscriber is one such case.
 
@@ -23,7 +23,7 @@ A failed task retries after 1 second, doubling up to the idle limit, with 20% ji
 
 ### Tasks and metrics
 
-The scheduler runs as the `workspace.scheduler` cluster singleton. If its process dies, another scheduler process takes over after the 15-second shard lock expires, with every task due.
+The scheduler runs as the `workspace.scheduler` cluster singleton. If its process dies, another scheduler process takes over after the 30-second shard lock expires, with every task due.
 
 | Task                                                                                                                                 | Runs                                                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |

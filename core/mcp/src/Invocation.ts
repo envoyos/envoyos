@@ -71,7 +71,11 @@ export function auditInvocation<A, E, R>(
     const result = yield* restore(operation((state) => {
       settled = state
     })).pipe(
-      Effect.onInterrupt(() => complete(settled ?? "cancelled").pipe(Effect.orDie)),
+      Effect.onInterrupt(() =>
+        complete(settled ?? "cancelled").pipe(
+          Effect.catchCause((cause) => Effect.logWarning("Could not record the cancelled invocation", cause))
+        )
+      ),
       Effect.tapError((error) => complete(settled ?? (refused(error) ? "denied" : "failed")))
     )
 

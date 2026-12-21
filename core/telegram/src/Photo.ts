@@ -5,8 +5,9 @@
  * @since 0.0.1
  */
 import * as TelegramBotApi from "@effect/chat-telegram/TelegramBotApi"
-import { Config, Effect, Schema, Stream } from "effect"
+import { Effect, Schema, Stream } from "effect"
 
+import { TelegramConfig } from "./TelegramConfig.ts"
 import { TelegramError } from "./TelegramError.ts"
 
 const file = Schema.Struct({
@@ -17,7 +18,10 @@ const file = Schema.Struct({
 /** @internal */
 export const readPhoto = Effect.fnUntraced(
   function*(id: string) {
-    const api = yield* TelegramBotApi.make({ token: yield* Config.Redacted("TELEGRAM_BOT_TOKEN") })
+    const { token } = yield* TelegramConfig
+    if (token === undefined) return yield* new TelegramError({ reason: "InvalidToken" })
+
+    const api = yield* TelegramBotApi.make({ token })
     const info = yield* api.call("getFile", { file_id: id }, { retry: false }).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(file))
     )

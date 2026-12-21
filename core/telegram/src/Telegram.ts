@@ -1,5 +1,5 @@
 import * as TelegramChat from "@effect/chat-telegram/TelegramChat"
-import { Config, Schedule } from "effect"
+import { Schedule } from "effect"
 import * as Chat from "effect/chat/Chat"
 import type * as ChatAdapter from "effect/chat/ChatAdapter"
 import type * as ChatInteraction from "effect/chat/ChatInteraction"
@@ -9,6 +9,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import type * as Redacted from "effect/Redacted"
 import { TelegramConfig } from "./TelegramConfig.ts"
+import { TelegramError } from "./TelegramError.ts"
 import { callbackPath as path } from "./Verification.ts"
 
 const adapterOf = (token: Redacted.Redacted<string>) =>
@@ -36,10 +37,6 @@ export const TelegramChatLive: Layer.Layer<
     Layer.provideMerge(Chat.layer)
   )
 
-const environment = Config.Literals(["development", "production"], "ENVIRONMENT").pipe(
-  Config.withDefault("production")
-)
-
 /** @internal */
 export const telegramWebhook = <D extends ChatInteraction.Definition>(
   commands: ChatInteraction.Group<D>,
@@ -47,8 +44,11 @@ export const telegramWebhook = <D extends ChatInteraction.Definition>(
 ) =>
   Layer.unwrap(Effect.gen(function*() {
     const config = yield* TelegramConfig
-    if (!config.token || (yield* environment) !== "production") return Layer.empty
-    const secretToken = yield* Config.Redacted("TELEGRAM_WEBHOOK_SECRET")
+    if (!config.token || config.environment !== "production") return Layer.empty
+    const secretToken = config.webhookSecret
+    if (secretToken === undefined) {
+      return yield* new TelegramError({ reason: "WebhookSecretMissing" })
+    }
     const register = Layer.effectDiscard(
       Effect.gen(function*() {
         yield* TelegramChat.setWebhook({ url: origin + path, secretToken })
@@ -70,7 +70,7 @@ export const telegramWebhook = <D extends ChatInteraction.Definition>(
 export const telegramPolling = <D extends ChatInteraction.Definition>(commands: ChatInteraction.Group<D>) =>
   Layer.unwrap(Effect.gen(function*() {
     const config = yield* TelegramConfig
-    if (config.token === undefined || (yield* environment) !== "development") return Layer.empty
+    if (config.token === undefined || config.environment !== "development") return Layer.empty
     return Singleton.make(
       "workspace.telegram.updates",
       Effect.gen(function*() {

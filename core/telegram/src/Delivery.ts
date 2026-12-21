@@ -1,14 +1,15 @@
-import { Config, Effect, Redacted } from "effect"
+import { Effect, Redacted } from "effect"
 import { HttpClientRequest } from "effect/http"
 
+import { TelegramConfig } from "./TelegramConfig.ts"
 import { TelegramError } from "./TelegramError.ts"
 
 /** @internal */
 export const sendMessage = Effect.fnUntraced(
   function*(chat: string, text: string, buttons?: ReadonlyArray<{ label: string; token: string }>) {
-    const token = yield* Config.Redacted("TELEGRAM_BOT_TOKEN")
+    const { token } = yield* TelegramConfig
 
-    if (!/^[0-9]+:[a-zA-Z0-9_-]+$/.test(Redacted.value(token))) {
+    if (token === undefined || !/^[0-9]+:[a-zA-Z0-9_-]+$/.test(Redacted.value(token))) {
       return yield* new TelegramError({ reason: "InvalidToken" })
     }
 

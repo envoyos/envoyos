@@ -14,7 +14,7 @@ import { Job } from "@envoyos/sdk/Processing"
 import { Grant } from "@envoyos/sdk/Sharing"
 import { Collection, Reservation } from "@envoyos/sdk/Storage"
 import { shares } from "@envoyos/sharing/Schema"
-import { createShare, sharing, type Transact } from "@envoyos/sharing/Shares"
+import { createShare, revokeShare, type Transact } from "@envoyos/sharing/Shares"
 import { type Access, UploadError } from "@envoyos/storage/Contract"
 import { lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -242,8 +242,6 @@ export const storageOperation = Effect.fn("Installed.storage")(
       return yield* runJob(call, current, row, payload)
     }
     if (operation === "storage.objects.share") {
-      const resolve = (_app: string, id: string, _actions: ReadonlyArray<string>, type: string, live: boolean) =>
-        resourceVersion(tx, app, id, type, now, live)
       if (Schema.is(revoke)(payload)) {
         const [row] = yield* tx.select({ id: shares.id }).from(shares).innerJoin(
           objects,
@@ -259,7 +257,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
           )
         )
         if (!row) return yield* new Missing()
-        yield* sharing(call, "share-revoke", row, resolve)
+        yield* revokeShare(call, row)
         return true
       }
       if (!Schema.is(grant)(payload)) return yield* new Invalid()

@@ -6,10 +6,10 @@ import type { Actor } from "@envoyos/identity/Contract"
 import { events } from "@envoyos/identity/Schema"
 import type { ShareAccess } from "@envoyos/protocol/Sharing"
 import { OwnerId, PrincipalId, ShareId } from "@envoyos/sdk/Identifiers"
-import { sharing, suspendShares } from "@envoyos/sharing/index"
+import { suspendShares } from "@envoyos/sharing/index"
 import { expireShares } from "@envoyos/sharing/Retention"
 import { shares, shareSessions, shareUploads } from "@envoyos/sharing/Schema"
-import { accessShare, createShare, redeemShare, type Transact } from "@envoyos/sharing/Shares"
+import { accessShare, createShare, redeemShare, revokeShare, type Transact } from "@envoyos/sharing/Shares"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq, sql } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
@@ -52,12 +52,19 @@ const example = Effect.gen(function*() {
   const transact = (actor: Actor | undefined, now: number): Transact<EffectDrizzleQueryError | SqlError> => (work) =>
     db.transaction((tx) => work(call(tx, actor, now), resolve(tx)))
 
-  const request = (actor: Actor | undefined, op: string, input: unknown, now = 0) =>
-    op === "create" ?
-      createShare(transact(actor, now), input) :
-      op === "redeem" ?
-      redeemShare(transact(actor, now), input) :
-      db.transaction((tx) => sharing(call(tx, actor, now), "share-" + op, input, resolve(tx)))
+  // Each step runs in its own transaction, as on the request paths.
+  const request = Effect.fnUntraced(
+    function*(actor: Actor | undefined, op: "create" | "redeem" | "revoke" | "access", input: unknown, now = 0) {
+      const steps = transact(actor, now)
+
+      if (op === "create") return yield* createShare(steps, input)
+      if (op === "redeem") return yield* redeemShare(steps, input)
+      if (op === "revoke") return yield* db.transaction((tx) => revokeShare(call(tx, actor, now), input))
+
+      const { session, ...rest } = input as typeof ShareAccess.Type & { readonly session: string }
+      return yield* accessShare(steps, session, rest)
+    }
+  )
 
   const create = (options: object) =>
     request(owner, "create", { app: "alpha", resourceId, actions: ["preview"], expiresAt: 100_000, ...options }).pipe(

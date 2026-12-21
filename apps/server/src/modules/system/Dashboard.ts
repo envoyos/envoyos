@@ -11,7 +11,7 @@ import { devices, invitations } from "@envoyos/identity/access/Schema"
 import { audit, type Call } from "@envoyos/identity/Contract"
 import { inbox } from "@envoyos/notifications/Schema"
 import { Missing } from "@envoyos/sdk/Errors"
-import { sharing } from "@envoyos/sharing/Shares"
+import { revokeShare } from "@envoyos/sharing/Shares"
 import { placementStatus, releaseStorage, requestPlacement } from "@envoyos/storage/maintenance/Placement"
 import { machines } from "@envoyos/workflows/machines/Schema"
 import { approvals, runs } from "@envoyos/workflows/Schema"
@@ -173,7 +173,7 @@ export function dashboardRoutes(config: ServerConfig) {
           if (payload.action === "revoke") {
             yield* deviceAccess(call, "revoke", params).pipe(Effect.catchTag("Unauthorized", () => new Missing()))
           } else if (payload.action === "unpublish") {
-            yield* sharing(call, "share-revoke", params, () => Effect.succeed(undefined)).pipe(
+            yield* revokeShare(call, params).pipe(
               Effect.catchTag("Unauthorized", () => new Missing())
             )
           } else {

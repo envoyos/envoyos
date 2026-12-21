@@ -20,7 +20,7 @@ import { inspect, quarantine, reconcile, reviewConnection } from "@envoyos/recov
 import { isolation } from "@envoyos/recovery/Schema"
 import { DeviceId, InstallationId, ObjectId, ShareId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
-import { sharing } from "@envoyos/sharing/Shares"
+import { redeemShare, type Transact } from "@envoyos/sharing/Shares"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import * as Uploads from "@envoyos/storage/uploads/Uploads"
@@ -31,7 +31,9 @@ import * as Machines from "@envoyos/workflows/Machines"
 import { reserve } from "@envoyos/workflows/Queue"
 import { get, submit } from "@envoyos/workflows/Runs"
 import { and, eq, inArray, sql } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, ConfigProvider, Effect, Redacted, Schema } from "effect"
+import type { SqlError } from "effect/sql/SqlError"
 import { randomBytes, randomUUID } from "node:crypto"
 
 import { replaceOwner } from "../../src/modules/recovery/Replacement.ts"
@@ -132,8 +134,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           expiresAt: now + 60000
         })
 
-        const redeem = db.transaction((tx) =>
-          sharing(call(tx), "share-redeem", { fragment: link + "." + token }, () => Effect.succeed("sample"))
+        const steps: Transact<EffectDrizzleQueryError | SqlError> = (work) =>
+          db.transaction((tx) => work(call(tx), () => Effect.succeed("sample")))
+        const redeem = redeemShare(
+          steps,
+          { fragment: link + "." + token }
         )
 
         assert.isTrue(yield* Effect.isSuccess(redeem))

@@ -539,33 +539,6 @@ export const accessShare = <E = never, R = never>(
 ) => access(transact, { ...input, session: token })
 
 /**
- * Handles grant management, redemption and access to shared resources. Every step runs in the caller's transaction,
- * including document reads, so request paths call `createShare`, `redeemShare` and `accessShare` instead.
- *
- * @stability unstable
- * @category running
- * @since 0.0.1
- */
-export const sharing = Effect.fn("Sharing.dispatch")(
-  function*(call: Call, op: string, input: unknown, resolve: Resolve) {
-    const transact: Transact = (work) => work(call, resolve)
-
-    switch (op) {
-      case "share-create":
-        return yield* createShare(transact, input)
-      case "share-revoke":
-        return yield* revokeShare(call, input)
-      case "share-redeem":
-        return yield* redeemShare(transact, input)
-      case "share-access":
-        return yield* access(transact, input)
-      default:
-        return yield* new Invalid({ field: "operation" })
-    }
-  }
-)
-
-/**
  * Revokes outstanding shares during account recovery.
  *
  * @stability unstable

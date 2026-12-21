@@ -10,14 +10,16 @@ import { InstalledSession } from "@envoyos/runtime/Installed"
 import * as Storage from "@envoyos/runtime/Storage"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { revisions } from "@envoyos/settings/Schema"
-import { sharing } from "@envoyos/sharing/Shares"
+import { accessShare, redeemShare, type Transact } from "@envoyos/sharing/Shares"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { head } from "@envoyos/storage/uploads/Multipart"
 import { uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, ConfigProvider, Deferred, Effect, Exit, Fiber, Ref, Schema, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
+import type { SqlError } from "effect/sql/SqlError"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import sharp from "sharp"
@@ -154,29 +156,23 @@ export const installedStorage = Effect.gen(function*() {
     )
   const fixed = yield* share(false)
   const live = yield* share(true)
-  const redeem = (fragment: string, installed: ReadonlyArray<Installation> = [installation]) =>
+  // Each share step runs in its own transaction, as on the request paths.
+  const steps = (installed: ReadonlyArray<Installation>): Transact<EffectDrizzleQueryError | SqlError> => (work) =>
     db.transaction((tx) =>
-      sharing(
+      work(
         { ...request, tx, installed },
-        "share-redeem",
-        { fragment },
         (app, id, _actions, type, follow) => resourceVersion(tx, app, id, type, now, follow)
       )
     )
+  const redeem = (fragment: string, installed: ReadonlyArray<Installation> = [installation]) =>
+    redeemShare(steps(installed), { fragment })
   const reader = yield* redeem(live.token).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({
     session: Schema.String,
     actions: Schema.Array(Schema.String)
   }))))
   assert.deepStrictEqual(reader.actions, ["preview"])
   const second = yield* put(first.id)
-  const checked = yield* db.transaction((tx) =>
-    sharing(
-      { ...request, tx, installed: [installation] },
-      "share-access",
-      { session: reader.session, check: true },
-      (app, id, _actions, type, follow) => resourceVersion(tx, app, id, type, now, follow)
-    )
-  )
+  const checked = yield* accessShare(steps([installation]), reader.session, { check: true })
   assert.containsSubset(checked, { valid: true, file: { id: second.id } })
   assert.strictEqual(second.version, 2)
   yield* reserve().pipe(expectFailure({ _tag: "UploadError", reason: "QuotaExceeded" }))

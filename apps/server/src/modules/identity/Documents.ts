@@ -13,7 +13,7 @@ import { Conflict, Forbidden, Invalid, Malformed, Missing } from "@envoyos/sdk/E
 import { ShareId } from "@envoyos/sdk/Identifiers"
 import { DocumentDescriptor, DocumentGrant, DocumentView } from "@envoyos/sdk/Sharing"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
-import { createShare, sharing, type Transact } from "@envoyos/sharing/Shares"
+import { createShare, revokeShare, type Transact } from "@envoyos/sharing/Shares"
 import { and, asc, desc, eq, gt, inArray, isNull, or } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Array, Clock, Effect, Schema, Stream } from "effect"
@@ -147,7 +147,7 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
   if (input.action === "revoke") {
     const [row] = yield* call.tx.select({ id: shares.id }).from(shares).where(and(source, eq(shares.id, input.shareId)))
     if (!row) return yield* new Missing()
-    yield* sharing(call, "share-revoke", row, () => Effect.succeed(undefined))
+    yield* revokeShare(call, row)
     return true
   }
 

@@ -4,19 +4,15 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { serviceDefaults, ServiceSettings } from "@envoyos/protocol/HostProviders"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Config, Console, Effect, Layer, Logger, Metric, Predicate, References, Schema, Tracer } from "effect"
+import { Console, Effect, Layer, Logger, Metric, Predicate, References, Tracer } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 import { attributes, failureCode, fields } from "./Attributes.ts"
 import { delivery } from "./export/Delivery.ts"
-import { logPolicy } from "./LogPolicy.ts"
 import { createHistory, LocalHistory } from "./operations/Local.ts"
-import { provider } from "./Provider.ts"
+import { TelemetryConfig } from "./TelemetryConfig.ts"
 import { waterfall } from "./tracing/Waterfall.ts"
-
-const enabledUrl = Schema.String.check(Schema.isPattern(/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/))
 
 // Errors and class instances can carry private text in their own fields. Only plain records pass.
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -133,7 +129,8 @@ export const observeHttp = (app: string, operation: string, status: number, ms: 
 }
 
 /**
- * Default to local structured output. Export only when the operator configures a collector.
+ * Default to local structured output. Export only when the operator configures a collector. The layer also provides
+ * the `TelemetryConfig` it read.
  *
  * @stability unstable
  * @category layers
@@ -141,24 +138,12 @@ export const observeHttp = (app: string, operation: string, status: number, ms: 
  */
 export const telemetry = (config: { revision: string; role: string }) =>
   Layer.unwrap(Effect.gen(function*() {
-    const mode = yield* provider
-    const collector = Config.schema(enabledUrl, "TELEMETRY_ENDPOINT")
-    const endpoint = mode === "local" ? "" : yield* collector
-    const levels = yield* logPolicy
-    const capacity = yield* Config.schema(
-      ServiceSettings.fields.historySize,
-      "TELEMETRY_HISTORY_SIZE"
-    ).pipe(Config.withDefault(serviceDefaults.historySize))
-    const history = createHistory(capacity)
-    const sample = yield* Config.schema(
-      Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
-      "TRACE_SAMPLE"
-    ).pipe(Config.withDefault(0.25))
-    const slowMs = yield* Config.schema(
-      Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 60000 })),
-      "SLOW_QUERY_MS"
-    ).pipe(Config.withDefault(100))
-    const environment = yield* Config.String("ENVIRONMENT").pipe(Config.withDefault("development"))
+    const settings = yield* TelemetryConfig
+    const { endpoint, environment } = settings
+    const levels = settings.logs
+    const history = createHistory(settings.historySize)
+    const sample = settings.traceSample
+    const slowMs = settings.slowQueryMs
     const resource = {
       "service.name": "workspace-server",
       "service.version": platformVersion,
@@ -167,7 +152,7 @@ export const telemetry = (config: { revision: string; role: string }) =>
       role: config.role
     }
 
-    const destination = endpoint ? yield* delivery(endpoint, resource) : undefined
+    const destination = endpoint ? yield* delivery(settings, resource) : undefined
     const context = yield* Effect.context<never>()
     const tracer = waterfall({
       service: config.role,
@@ -251,4 +236,4 @@ export const telemetry = (config: { revision: string; role: string }) =>
     const signals = Layer.merge(Layer.succeed(Tracer.Tracer, tracer), Logger.layer([logger]))
 
     return Layer.merge(signals, Layer.succeed(LocalHistory, history))
-  })).pipe(Layer.provide(FetchHttpClient.layer))
+  })).pipe(Layer.provide(FetchHttpClient.layer), Layer.provideMerge(TelemetryConfig.layer))

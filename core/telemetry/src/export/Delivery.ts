@@ -4,13 +4,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { serviceDefaults, ServiceSettings } from "@envoyos/protocol/HostProviders"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Clock, Config, Effect, Metric, Option, Redacted, Schema } from "effect"
+import { Clock, Effect, Metric, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { attributes } from "../Attributes.ts"
-import { dataset, domain } from "../operations/Axiom.ts"
+import type { TelemetryConfig } from "../TelemetryConfig.ts"
 import { snapshot } from "./Metrics.ts"
 
 const rejection = Schema.optionalKey(Schema.Union([Schema.Number, Schema.NumberFromString]))
@@ -29,48 +28,28 @@ const scope = { name: "@envoyos/telemetry", version: platformVersion }
  * @category constructors
  * @since 0.0.1
  */
-export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFields: Record<string, string>) {
-  const batchSize = yield* Config.schema(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4096 })),
-    "TELEMETRY_BATCH_SIZE"
-  ).pipe(Config.withDefault(512))
-  const flushMs = yield* Config.schema(
-    Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 60000 })),
-    "TELEMETRY_FLUSH_MS"
-  ).pipe(Config.withDefault(1000))
-  const metricsMs = yield* Config.schema(
-    Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 600000 })),
-    "TELEMETRY_METRICS_MS"
-  ).pipe(Config.withDefault(15000))
+export const delivery = Effect.fnUntraced(function*(
+  config: TelemetryConfig["Service"],
+  resourceFields: Record<string, string>
+) {
+  const { endpoint, direct } = config
+  const { batchSize, flushMs, metricsMs, perMinute } = config.export
   const resource = { attributes: attributes(resourceFields) }
-  const perMinute = yield* Config.schema(ServiceSettings.fields.exportPerMinute, "TELEMETRY_EXPORT_PER_MINUTE").pipe(
-    Config.withDefault(serviceDefaults.exportPerMinute)
-  )
   const started = String(yield* Clock.currentTimeNanos)
   const context = yield* Effect.context<never>()
   const client = HttpClient.filterStatusOk(HttpClient.withScope(yield* HttpClient.HttpClient))
-
-  const token = yield* Config.option(Config.Redacted("AXIOM_DIRECT_TOKEN"))
-  const direct = Option.isSome(token) && endpoint === "https://" + (yield* Config.schema(domain, "AXIOM_DOMAIN"))
-  const names = direct ?
-    {
-      logs: yield* Config.schema(dataset, "AXIOM_LOGS"),
-      traces: yield* Config.schema(dataset, "AXIOM_TRACES"),
-      metrics: yield* Config.schema(dataset, "AXIOM_METRICS")
-    } :
-    undefined
 
   const send = (signal: "logs" | "traces" | "metrics", body: object, size: number) =>
     client.execute(
       HttpClientRequest.post(endpoint + "/v1/" + signal).pipe(
         HttpClientRequest.bodyJsonUnsafe(body),
         (request) =>
-          names && Option.isSome(token) ?
+          direct ?
             request.pipe(
-              HttpClientRequest.bearerToken(Redacted.value(token.value)),
+              HttpClientRequest.bearerToken(direct.token),
               HttpClientRequest.setHeader(
                 signal === "metrics" ? "x-axiom-metrics-dataset" : "x-axiom-dataset",
-                names[signal]
+                direct[signal]
               )
             ) :
             request

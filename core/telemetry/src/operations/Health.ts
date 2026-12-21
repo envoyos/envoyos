@@ -5,7 +5,7 @@
  */
 import { Effect, Option } from "effect"
 
-import { errorProvider, provider } from "../Provider.ts"
+import { TelemetryConfig } from "../TelemetryConfig.ts"
 import { LocalHistory } from "./Local.ts"
 import { snapshot } from "./Process.ts"
 import { interval } from "./Query.ts"
@@ -17,8 +17,9 @@ import { interval } from "./Query.ts"
  * @since 0.0.1
  */
 export const deliveryHealth = Effect.fnUntraced(function*(period: Parameters<typeof interval>[0]) {
-  const mode = yield* provider
-  const errors = yield* errorProvider
+  const config = yield* TelemetryConfig
+  const mode = config.provider
+  const errors = config.errors.provider
   const { from, to } = yield* interval(period)
   const history = yield* Effect.serviceOption(LocalHistory)
   const reports = yield* snapshot("errors", [])

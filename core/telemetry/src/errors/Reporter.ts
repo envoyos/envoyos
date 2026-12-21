@@ -5,22 +5,9 @@
  * @since 0.0.1
  */
 import { errorType } from "@envoyos/protocol/BrowserTelemetry"
-import {
-  Cause,
-  Clock,
-  Config,
-  Context,
-  Effect,
-  Fiber,
-  Layer,
-  Metric,
-  Option,
-  Queue,
-  Result,
-  Schema,
-  Stream
-} from "effect"
+import { Cause, Clock, Context, Effect, Fiber, Layer, Metric, Option, Queue, Result, Schema, Stream } from "effect"
 
+import { TelemetryConfig } from "../TelemetryConfig.ts"
 import type { Fault } from "./Envelope.ts"
 import { resolveFrame, serverFrame } from "./Location.ts"
 import { ReportError } from "./ReportError.ts"
@@ -38,7 +25,7 @@ const make = Effect.fnUntraced(function*(revision: string) {
   // Only a running reporter can distinguish zero reports from missing coverage.
   yield* record("reported", 0)
 
-  const maps = yield* Config.String("ERROR_MAPS").pipe(Config.withDefault("dist/telemetry-maps"))
+  const maps = (yield* TelemetryConfig).errorMaps
   const queue = yield* Queue.dropping<{ fault: Fault; now: number }, Cause.Done>(32)
 
   const worker = yield* Stream.fromQueue(queue).pipe(

@@ -7,9 +7,9 @@
 import { outside } from "@envoyos/database/Isolation"
 import { reject } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
-import { Config, Effect, Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
-import { provider } from "../Provider.ts"
+import { TelemetryConfig } from "../TelemetryConfig.ts"
 import * as Axiom from "./Axiom.ts"
 import { LocalHistory } from "./Local.ts"
 import { interval } from "./Query.ts"
@@ -36,7 +36,8 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
     return yield* reject("Invalid")
   }
   const { from, to } = yield* interval(period)
-  if ((yield* provider) === "local") {
+  const config = yield* TelemetryConfig
+  if (config.provider === "local") {
     const history = yield* Effect.serviceOption(LocalHistory)
 
     if (Option.isNone(history)) return yield* reject("Unavailable")
@@ -49,9 +50,9 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
     } satisfies typeof Telemetry.records.Type
   }
 
-  const token = yield* Config.option(Config.Redacted("AXIOM_READ_TOKEN"))
-  if (Option.isNone(token)) return yield* reject("Unavailable")
-  const rows = yield* Axiom.read(selection, from, to, token.value)
+  const token = config.axiom.readToken
+  if (token === undefined) return yield* reject("Unavailable")
+  const rows = yield* Axiom.read(selection, from, to, token)
 
   return {
     source: "axiom",

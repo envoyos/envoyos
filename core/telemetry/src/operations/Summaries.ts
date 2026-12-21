@@ -7,10 +7,9 @@
 import { outside } from "@envoyos/database/Isolation"
 import { reject } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
-import { Config, Effect, Option } from "effect"
+import { Effect } from "effect"
 
-import { httpLogMode, logPolicy } from "../LogPolicy.ts"
-import { provider } from "../Provider.ts"
+import { TelemetryConfig } from "../TelemetryConfig.ts"
 import * as Axiom from "./Axiom.ts"
 import { panels } from "./Gauges.ts"
 import { snapshot } from "./Process.ts"
@@ -32,11 +31,10 @@ export const read = Effect.fn("Telemetry.summary")(function*(
 ) {
   const { from, to } = yield* interval(period)
   const source = Object.hasOwn(panels, panel) ? panels[panel as keyof typeof panels] : undefined
-  const mode = yield* provider
+  const config = yield* TelemetryConfig
   // A filtered stream would count only slow or failed requests and skew latency.
-  const hosted = mode === "axiom" && ["overview", "applications", "authentication"].includes(panel) &&
-    (yield* httpLogMode) === "all" && (yield* logPolicy).output === 9 &&
-    Option.isSome(yield* Config.option(Config.Redacted("AXIOM_READ_TOKEN")))
+  const hosted = config.provider === "axiom" && ["overview", "applications", "authentication"].includes(panel) &&
+    config.http.mode === "all" && config.logs.output === 9 && config.axiom.readToken !== undefined
   const scope = source ? "installation" : hosted ? "axiom" : "process"
   const query = Effect.gen(function*() {
     if (source) {

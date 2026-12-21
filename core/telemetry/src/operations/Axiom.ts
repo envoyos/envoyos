@@ -5,10 +5,11 @@
  * @since 0.0.1
  */
 import { reject } from "@envoyos/integrations/Authority"
-import { Config, DateTime, Effect, Option, type Redacted, Schema } from "effect"
+import { DateTime, Effect, Option, type Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 
 import { references } from "../Attributes.ts"
+import { TelemetryConfig } from "../TelemetryConfig.ts"
 import { execute } from "./Query.ts"
 import { record, type Selection } from "./Records.ts"
 
@@ -18,24 +19,6 @@ const table = Schema.Struct({
     columns: Schema.Array(Schema.Array(Schema.Json))
   }))
 })
-
-/**
- * Restrict names to valid dataset identifiers before URL or APL interpolation.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const dataset = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,128}$/))
-
-/**
- * Only Axiom edge deployments can receive the selected token.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const domain = Schema.Literals(["us-east-1.aws.edge.axiom.co", "eu-central-1.aws.edge.axiom.co"])
 
 // Native OTLP datasets store unmapped attributes in a map. Older datasets use flat columns.
 const custom = "extend custom=column_ifexists(\"attributes.custom\",dynamic({}))"
@@ -114,8 +97,12 @@ const query = Effect.fnUntraced(function*(
   to: number,
   token: Redacted.Redacted<string>
 ) {
-  const host = yield* Config.schema(domain, "AXIOM_DOMAIN")
-  const name = yield* Config.schema(dataset, kind === "logs" ? "AXIOM_LOGS" : "AXIOM_TRACES")
+  const { axiom } = yield* TelemetryConfig
+  const host = axiom.domain
+  const name = axiom[kind]
+
+  if (host === undefined || name === undefined) return yield* reject("Unavailable")
+
   const apl = ["['" + name + "']", ...stages].join(" | ")
   const request = HttpClientRequest.post("https://" + host + "/v1/query/_apl?format=tabular").pipe(
     HttpClientRequest.bearerToken(token),
@@ -171,7 +158,10 @@ export const requests = Effect.fnUntraced(function*(
   from: number,
   to: number
 ) {
-  const token = yield* Config.Redacted("AXIOM_READ_TOKEN")
+  const token = (yield* TelemetryConfig).axiom.readToken
+
+  if (token === undefined) return yield* reject("Unavailable")
+
   const byApp = panel === "applications"
   const stages = [
     custom,

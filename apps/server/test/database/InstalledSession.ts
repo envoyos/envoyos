@@ -18,6 +18,7 @@ import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { Decision } from "@envoyos/sdk/Installation"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { StorageConfig } from "@envoyos/storage/StorageConfig"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Effect, Layer, Result, Schema } from "effect"
@@ -50,6 +51,8 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     Layer.provideMerge([
       Layer.succeed(Database, db),
       Layer.succeed(StorageProvider, yield* StorageProvider),
+      Layer.succeed(StorageConfig, yield* StorageConfig),
+      Layer.succeed(TelegramConfig, yield* TelegramConfig),
       AccessRevocations.layer,
       FetchHttpClient.layer,
       NodeServices.layer,

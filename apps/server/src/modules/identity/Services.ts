@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import * as Runs from "@envoyos/agents/Runs"
+import type { AIConfig } from "@envoyos/ai/AIConfig"
 import * as Budgets from "@envoyos/ai/Budgets"
 import * as Connections from "@envoyos/ai/Connections"
 import { AIError } from "@envoyos/ai/Errors"
@@ -18,6 +19,7 @@ import type { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { deployment, IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import { search } from "@envoyos/integrations/Catalogue"
+import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import { submission } from "@envoyos/protocol/Agents"
 import { fromPrompt, request } from "@envoyos/protocol/AI"
@@ -249,7 +251,9 @@ export const serve = Effect.fn("Installed.service")(function*(
       return json(yield* Gateway.embed(principal, app, batch, source))
     }
     if (streaming) {
-      const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
+      const context = yield* Effect.context<
+        Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
+      >()
       return frames(Gateway.stream(principal, app, query, source).pipe(Stream.provideContext(context)))
     }
     return json(yield* Gateway.generate(principal, app, query, source))

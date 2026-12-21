@@ -1,5 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { AIConfig } from "@envoyos/ai/AIConfig"
 import type { Counts } from "@envoyos/ai/budgets/Price"
 import { validators } from "@envoyos/ai/generation/Structured"
 import type { Call, Profile } from "@envoyos/ai/Models"
@@ -130,22 +131,26 @@ const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: 
     streaming: true,
     revision: 1
   }
-  const settings = ConfigProvider.fromUnknown({
-    AI_CLOUDFLARE_ACCOUNT: account,
-    AI_COMPATIBLE_BASE: "https://private.example.org/custom"
-  })
+  const settings = Layer.fresh(AIConfig.layer).pipe(
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+      AI_CLOUDFLARE_ACCOUNT: account,
+      AI_COMPATIBLE_BASE: "https://private.example.org/custom"
+    }))),
+    Layer.orDie
+  )
 
   const input = { profile: profile.name, prompt: "hello", key: randomUUID(), ...options }
   const stream = Boolean(input.tools)
   const checks = yield* validators(input)
   const request = yield* prepare(profile, input, stream, provider === "ollama" ? undefined : Redacted.make(token)).pipe(
-    Effect.provide(ConfigProvider.layer(settings))
+    Effect.provide(settings)
   )
 
   const usage = yield* Ref.make<Counts | undefined>(undefined)
 
   return yield* dispatch(request, input, checks, usage, stream ? () => Effect.void : undefined).pipe(
-    Effect.provideService(FetchHttpClient.Fetch, forward)
+    Effect.provideService(FetchHttpClient.Fetch, forward),
+    Effect.provide(settings)
   )
 })
 
@@ -168,7 +173,7 @@ layer(receiver)("Model adapters", (it) => {
         discover("openrouter", Redacted.make(token)).pipe(Effect.provideService(FetchHttpClient.Fetch, forward))
       )
       assert.strictEqual(denied.reason, "Unavailable")
-    }).pipe(Effect.provide(FetchHttpClient.layer)))
+    }).pipe(Effect.provide([FetchHttpClient.layer, AIConfig.layer])))
 
   it.effect("uses provider-specific paths and credentials, including private inference without an API key", () =>
     Effect.gen(function*() {

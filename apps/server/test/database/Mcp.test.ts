@@ -36,6 +36,7 @@ import { createServer } from "node:http"
 
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { oauthClient } from "../fixtures/McpOAuth.ts"
+import { configs } from "../fixtures/ServerServices.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { verifyReleases } from "./ToolReleases.ts"
@@ -489,7 +490,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
       if (!address || typeof address === "string") return yield* Effect.die("Failed to start the metadata server")
 
       // Fixture mode sends outbound client document requests to the loopback metadata server.
-      const services = Credentials.optionalLayer.pipe(
+      const services = Layer.merge(Credentials.optionalLayer, Layer.fresh(configs)).pipe(
         Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
           FIXTURES: "true",
           DEV_VAULT_KEY: secretHex(),
@@ -575,7 +576,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
       const capture = Logger.make<unknown, void>(({ message, cause }) => {
         if (Cause.hasFails(cause)) failures.push(String(message))
       })
-      const services = Credentials.optionalLayer.pipe(
+      const services = Layer.merge(Credentials.optionalLayer, Layer.fresh(configs)).pipe(
         Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
           DEV_VAULT_KEY: secretHex(),
           ENVIRONMENT: "development"

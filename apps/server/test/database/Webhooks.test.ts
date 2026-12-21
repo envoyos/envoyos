@@ -23,6 +23,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto"
 import { webhookRelayRoutes, webhookRoutes } from "../../src/modules/webhooks/Http.ts"
 import { ownerSession, signedRelay } from "../../src/platform/http/Security.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
@@ -328,8 +329,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         assert.lengthOf(seen, 4)
         assert.notStrictEqual(seen[2], seen[3])
       }).pipe(
-        Effect.provide([runtime, secrets]),
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ WEBHOOK_DESTINATIONS: target })))
+        Effect.provide([runtime, secrets, configured({ WEBHOOK_DESTINATIONS: target })])
       )
     }))
 
@@ -435,8 +435,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         assert.include(yield* read(delayed), { state: "retry", failures: 0, due: yield* Clock.currentTimeMillis })
       }).pipe(
-        Effect.provide([runtime, secrets]),
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ WEBHOOK_DESTINATIONS: target })))
+        Effect.provide([runtime, secrets, configured({ WEBHOOK_DESTINATIONS: target })])
       )
     }))
 })

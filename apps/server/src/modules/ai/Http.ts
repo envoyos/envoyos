@@ -6,6 +6,7 @@
  */
 import * as Library from "@envoyos/agents/library/Context"
 import * as Memory from "@envoyos/agents/library/Memory"
+import type { AIConfig } from "@envoyos/ai/AIConfig"
 import * as Budgets from "@envoyos/ai/Budgets"
 import * as Connections from "@envoyos/ai/Connections"
 import { build } from "@envoyos/ai/context/Indexing"
@@ -21,6 +22,7 @@ import { listActive, visible } from "@envoyos/applications/Registry"
 import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
+import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { providers } from "@envoyos/protocol/AI"
 import type { query } from "@envoyos/protocol/Knowledge"
 import { Conflict, Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
@@ -189,7 +191,9 @@ export const applicationIntelligence = (apps: ReadonlyArray<string>, app: string
         owner((actor) => embed(actor, app, { ...fields, inputs: [prompt] })),
       stream: Effect.fnUntraced(function*({ payload }) {
         const actor = yield* scopedPrincipal(apps)
-        const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
+        const context = yield* Effect.context<
+          Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
+        >()
 
         return stream(actor, app, payload).pipe(Stream.provideContext(context))
       }),

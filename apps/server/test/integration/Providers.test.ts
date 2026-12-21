@@ -1,6 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { describe, search } from "@envoyos/integrations/Catalogue"
+import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { discover, execute, registered, validate } from "@envoyos/integrations/providers/Operations"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
@@ -73,10 +74,13 @@ const receiver = HttpRouter.serve(
 const fixture = HttpServer.addressFormattedWith((origin) => Effect.succeed({
   origin,
   token: Redacted.make("analytics-only"),
-  environment: ConfigProvider.layer(ConfigProvider.fromUnknown({
-    FIXTURES: "true",
-    PROVIDER_FIXTURE_ORIGIN: origin
-  }))
+  environment: Layer.fresh(IntegrationsConfig.layer).pipe(
+    Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
+      FIXTURES: "true",
+      PROVIDER_FIXTURE_ORIGIN: origin
+    }))),
+    Layer.orDie
+  )
 }))
 
 function operation(name: string) {

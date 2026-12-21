@@ -4,11 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { AIConfig } from "@envoyos/ai/AIConfig"
 import type { AIError } from "@envoyos/ai/Errors"
 import { embed } from "@envoyos/ai/Gateway"
 import { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { Embedder, EmbeddingError } from "@envoyos/search/Embedder"
 import { isNull } from "drizzle-orm"
 import { Effect, Layer } from "effect"
@@ -41,7 +43,9 @@ const reason = (error: AIError): EmbeddingError["reason"] => {
 export const searchEmbedder = Layer.effect(
   Embedder,
   Effect.gen(function*() {
-    const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
+    const context = yield* Effect.context<
+      Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
+    >()
 
     return Embedder.of({
       embed: Effect.fnUntraced(

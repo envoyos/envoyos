@@ -24,7 +24,7 @@ import { usage } from "@envoyos/storage/uploads/Quota"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
 import { interval } from "@envoyos/telemetry/operations/Query"
 import * as Summaries from "@envoyos/telemetry/operations/Summaries"
-import { provider } from "@envoyos/telemetry/Provider"
+import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { machines } from "@envoyos/workflows/machines/Schema"
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
 import { runs } from "@envoyos/workflows/Schema"
@@ -154,7 +154,7 @@ const snapshot = Effect.fnUntraced(
       case "machines":
         return yield* tx.select().from(machines).limit(100)
       case "telemetry":
-        return { provider: yield* provider }
+        return { provider: (yield* TelemetryConfig).provider }
       case "providers":
         return yield* Connections.list(principal)
       case "models":

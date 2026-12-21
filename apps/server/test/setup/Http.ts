@@ -4,7 +4,6 @@ import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { RelyingParty } from "@envoyos/identity/passkeys/WebAuthn"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
@@ -21,6 +20,7 @@ import { ProviderSuccesses } from "../../src/modules/workspace/Infrastructure.ts
 import { routes } from "../../src/Platform.ts"
 
 import { domain } from "../fixtures/Applications.ts"
+import { configs } from "../fixtures/ServerServices.ts"
 
 export const http = Effect.fnUntraced(
   function*(
@@ -62,10 +62,12 @@ export const http = Effect.fnUntraced(
           LiveUpdates.layer.pipe(Layer.provide(NodeServices.layer)),
           AccessRevocations.layer,
           ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
-          StorageProvider.layer.pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer])),
+          StorageProvider.layer.pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer, environment])),
           NodeServices.layer,
           FetchHttpClient.layer,
-          Layer.merge(RelyingParty.layer, TelegramConfig.layer).pipe(Layer.provide(environment)),
+          Layer.merge(RelyingParty.layer, Layer.fresh(configs)).pipe(
+            Layer.provide(environment)
+          ),
           Database.layer.pipe(
             Layer.provide([
               NodeServices.layer,

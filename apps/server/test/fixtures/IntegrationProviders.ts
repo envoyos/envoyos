@@ -13,6 +13,8 @@ import { FetchHttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
+import { configs } from "./ServerServices.ts"
+
 /**
  * Starts a scoped HTTP receiver and binds all provider traffic to its loopback port.
  *
@@ -263,7 +265,7 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
     PROVIDER_FIXTURE_ORIGIN: origin,
     ENVIRONMENT: "development"
   }))
-  const services = Credentials.optionalLayer.pipe(
+  const services = Layer.merge(Credentials.optionalLayer, Layer.fresh(configs)).pipe(
     Layer.provideMerge(settings),
     Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer])
   )

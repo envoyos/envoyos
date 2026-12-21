@@ -6,6 +6,8 @@ import { FetchHttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
+import { configs } from "./ServerServices.ts"
+
 // Synonyms share one bucket, so a search for "vehicle" finds a document about a car.
 const synonyms: Readonly<Record<string, string>> = {
   vehicle: "car",
@@ -173,7 +175,7 @@ export const receiver = Effect.gen(function*() {
     FIXTURES: "true",
     AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
   }))
-  const services = Credentials.optionalLayer.pipe(
+  const services = Layer.merge(Credentials.optionalLayer, Layer.fresh(configs)).pipe(
     Layer.provideMerge(settings),
     Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer])
   )

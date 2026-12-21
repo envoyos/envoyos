@@ -628,7 +628,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
         assert.isEmpty(yield* db.select().from(vault).where(eq(vault.id, credential)))
 
         const invite = yield* Pairing.invite(owner).pipe(
-          Effect.provideService(TelegramConfig, { token: Redacted.make("123:test"), username: "test_bot" })
+          Effect.provideService(TelegramConfig, {
+            token: Redacted.make("123:test"),
+            username: "test_bot",
+            environment: "production",
+            webhookSecret: undefined
+          })
         )
         const code = new URL(invite!.url).searchParams.get("start")!
         assert.strictEqual(yield* Pairing.redeem(code, { chatId: "42", telegramUserId: "42", name: null }), "linked")

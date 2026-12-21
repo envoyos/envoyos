@@ -1,5 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { discover, execute, identify, registered, validate } from "@envoyos/integrations/providers/Operations"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
@@ -80,10 +81,15 @@ const receiver = HttpRouter.serve(
 ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
 
 const environment = HttpServer.addressFormattedWith((origin) =>
-  Effect.succeed(ConfigProvider.layer(ConfigProvider.fromUnknown({
-    FIXTURES: "true",
-    PROVIDER_FIXTURE_ORIGIN: origin
-  })))
+  Effect.succeed(
+    Layer.fresh(IntegrationsConfig.layer).pipe(
+      Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        FIXTURES: "true",
+        PROVIDER_FIXTURE_ORIGIN: origin
+      }))),
+      Layer.orDie
+    )
+  )
 )
 
 function operation(name: string) {

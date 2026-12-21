@@ -22,6 +22,7 @@ import { DeviceId, InstallationId, ObjectId, ShareId } from "@envoyos/sdk/Identi
 import { shares } from "@envoyos/sharing/Schema"
 import { redeemShare, type Transact } from "@envoyos/sharing/Shares"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { StorageConfig } from "@envoyos/storage/StorageConfig"
 import { blobs, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import * as Uploads from "@envoyos/storage/uploads/Uploads"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -32,13 +33,14 @@ import { reserve } from "@envoyos/workflows/Queue"
 import { get, submit } from "@envoyos/workflows/Runs"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Clock, ConfigProvider, Effect, Redacted, Schema } from "effect"
+import { Clock, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import type { SqlError } from "effect/sql/SqlError"
 import { randomBytes, randomUUID } from "node:crypto"
 
 import { replaceOwner } from "../../src/modules/recovery/Replacement.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it) => {
@@ -46,6 +48,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
     Effect.gen(function*() {
       const { backup, runtime } = yield* Postgres
       const storage = yield* StorageProvider.pipe(Effect.provide(runtime))
+      const storageConfig = yield* StorageConfig.pipe(Effect.provide(runtime))
       const provider = yield* providerReceiver("https://api.os.localhost/integrations/google/callback")
       const account = provider.owner.owner
       const actor = { id: account, kind: "owner", fresh: true } as const
@@ -53,7 +56,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
       const now = yield* Clock.currentTimeMillis
       const call = (tx: Transaction) => ({ tx, actor, apps, origin: "local", now, traceId: randomUUID() })
       const destination = "https://relay.example.test/notify"
-      const approved = ConfigProvider.layer(ConfigProvider.fromUnknown({ WEBHOOK_DESTINATIONS: destination }))
+      const approved = configured({ WEBHOOK_DESTINATIONS: destination })
 
       yield* Effect.gen(function*() {
         const db = yield* Database
@@ -383,6 +386,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         yield* replaceOwner(Redacted.make({ ...Redacted.value(replacement), password: opaqueToken() })).pipe(
           expectFailure({ _tag: "Unauthorized" })
         )
-      }).pipe(Effect.provideService(StorageProvider, storage), Effect.provide([backup, provider.services]))
+      }).pipe(
+        Effect.provideService(StorageProvider, storage),
+        Effect.provideService(StorageConfig, storageConfig),
+        Effect.provide([backup, provider.services])
+      )
     }).pipe(Effect.provide(FetchHttpClient.layer)))
 })

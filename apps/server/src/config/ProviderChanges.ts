@@ -10,7 +10,7 @@ import {
   type ProviderRequest,
   runtimeDefaults
 } from "@envoyos/protocol/HostProviders"
-import { dataset, domain } from "@envoyos/telemetry/operations/Axiom"
+import { dataset, domain } from "@envoyos/telemetry/TelemetryConfig"
 import { Clock, Config, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 

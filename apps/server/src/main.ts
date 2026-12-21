@@ -5,11 +5,16 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { AIConfig } from "@envoyos/ai/AIConfig"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { RelyingParty } from "@envoyos/identity/passkeys/WebAuthn"
+import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import * as OutboundHttp from "@envoyos/integrations/OutboundHttp"
+import { NotificationsConfig } from "@envoyos/notifications/NotificationsConfig"
+import { RecoveryConfig } from "@envoyos/recovery/RecoveryConfig"
+import { SearchConfig } from "@envoyos/search/SearchConfig"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
@@ -43,11 +48,20 @@ serverConfig.pipe(
   ),
   Layer.unwrap,
   Layer.provide(searchEmbedder),
-  Layer.provide([localTools, Database.layer, Credentials.optionalLayer, applicationStorage, LiveUpdates.layer]),
+  // Local tools capture the storage settings that `applicationStorage` provides.
+  Layer.provide(localTools),
+  Layer.provide([Database.layer, Credentials.optionalLayer, applicationStorage, LiveUpdates.layer]),
   Layer.provide(ReadCache.layer),
   // Every outbound request of this process goes through the one policy client.
   Layer.provide([AccessRevocations.layer, OutboundHttp.layer, RelyingParty.layer, TelegramConfig.layer]),
   Layer.provide([settings, InstalledWindows.layer, ProviderSuccesses.layer]),
+  Layer.provide([
+    AIConfig.layer,
+    IntegrationsConfig.layer,
+    NotificationsConfig.layer,
+    RecoveryConfig.layer,
+    SearchConfig.layer
+  ]),
   Layer.launch,
   Effect.provide([
     NodeServices.layer,

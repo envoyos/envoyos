@@ -7,11 +7,14 @@ import { secretHex } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { platformWebhook } from "@envoyos/notifications/Bot"
+import { NotificationsConfig } from "@envoyos/notifications/NotificationsConfig"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { ConfigProvider, Effect, FileSystem, Layer, type Schema } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { createECDH, randomBytes } from "node:crypto"
 import { createServer } from "node:http"
+
+import { configs } from "./ServerServices.ts"
 
 const secrets = Credentials.layer.pipe(Layer.provide([
   FetchHttpClient.layer,
@@ -121,7 +124,7 @@ export const receiver = Effect.gen(function*() {
   const services = Layer.mergeAll(
     secrets,
     ConfigProvider.layer(settings),
-    TelegramConfig.layer.pipe(Layer.provide(ConfigProvider.layer(settings))),
+    Layer.fresh(configs).pipe(Layer.provide(ConfigProvider.layer(settings))),
     Layer.succeed(FetchHttpClient.Fetch, forward)
   )
 
@@ -134,7 +137,7 @@ export const webhook = Effect.fnUntraced(
     const origin = "https://api.example.com"
     const path = "/integrations/telegram/updates"
     const routes = platformWebhook(origin).pipe(
-      Layer.provide([FetchHttpClient.layer, TelegramConfig.layer]),
+      Layer.provide([FetchHttpClient.layer, NotificationsConfig.layer, TelegramConfig.layer]),
       Layer.provide([
         Layer.succeed(Database, db),
         Layer.succeed(FetchHttpClient.Fetch, forward),

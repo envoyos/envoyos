@@ -8,6 +8,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import * as Library from "@envoyos/agents/library/Context"
 import * as Memory from "@envoyos/agents/library/Memory"
 import * as Agents from "@envoyos/agents/Runs"
+import { AIConfig } from "@envoyos/ai/AIConfig"
 import * as Budgets from "@envoyos/ai/Budgets"
 import { AIError } from "@envoyos/ai/Errors"
 import * as Compare from "@envoyos/ai/evaluations/Compare"
@@ -30,6 +31,7 @@ import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import * as Health from "@envoyos/integrations/Health"
+import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import * as OutboundHttp from "@envoyos/integrations/OutboundHttp"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Webhooks from "@envoyos/integrations/webhooks/Endpoints"
@@ -42,8 +44,10 @@ import { platformVersion } from "@envoyos/protocol/Version"
 import { Missing } from "@envoyos/sdk/Errors"
 import { AgentRunId, BindingId, DeviceId, type OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { pendingRemoval } from "@envoyos/search/External"
+import { SearchConfig } from "@envoyos/search/SearchConfig"
 import { retireStorage } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { JobError, jobs } from "@envoyos/workflows/Jobs"
 import * as Machines from "@envoyos/workflows/Machines"
@@ -137,7 +141,7 @@ const ownerTransact =
       )
     })
 
-const withCall = <A, E>(work: (call: Call) => Effect.Effect<A, E>) =>
+const withCall = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
   asOwner((actor, apps) => ownerTransact(actor, apps)(work))
 
 const runs = Command.make("runs").pipe(Command.withSubcommands([
@@ -411,8 +415,11 @@ Command.make("operator").pipe(
         }))
       }
       const config = yield* serverConfig
+      const search = yield* SearchConfig
+      const removal = (...args: Parameters<typeof pendingRemoval>) =>
+        pendingRemoval(...args).pipe(Effect.provideService(SearchConfig, search))
       yield* withCall((call) =>
-        deployApplication(call, config.domain + config.suffix, request, pendingRemoval, retireStorage, Runs.pendingWork)
+        deployApplication(call, config.domain + config.suffix, request, removal, retireStorage, Runs.pendingWork)
       )
     })),
     ...telemetryCommands(asOwner),
@@ -439,6 +446,7 @@ Command.make("operator").pipe(
     mcp
   ]),
   Command.run({ version: platformVersion }),
+  Effect.provide([AIConfig.layer, IntegrationsConfig.layer, SearchConfig.layer, TelemetryConfig.layer]),
   Effect.provide([
     NodeServices.layer,
     OutboundHttp.layer,

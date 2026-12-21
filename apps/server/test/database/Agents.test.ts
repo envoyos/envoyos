@@ -6,6 +6,7 @@ import * as Memory from "@envoyos/agents/library/Memory"
 import { worker } from "@envoyos/agents/Runner"
 import * as Runs from "@envoyos/agents/Runs"
 import { pendingEvents, runs } from "@envoyos/agents/Schema"
+import { AIConfig } from "@envoyos/ai/AIConfig"
 import { usage } from "@envoyos/ai/Budgets"
 import { configure } from "@envoyos/ai/Models"
 import { Database } from "@envoyos/database/Database"
@@ -106,9 +107,11 @@ const model = Effect.gen(function*() {
 
   if (!address || typeof address === "string") return yield* Effect.die("Model receiver unavailable")
 
-  const settings = ConfigProvider.layerAdd(ConfigProvider.fromUnknown({
-    AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
-  }))
+  const settings = Layer.fresh(AIConfig.layer).pipe(
+    Layer.provideMerge(ConfigProvider.layerAdd(ConfigProvider.fromUnknown({
+      AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
+    })))
+  )
 
   return { prompts, settings, slow: { arrived, release: () => release() } }
 })

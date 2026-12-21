@@ -42,6 +42,7 @@ import { notify } from "../../src/modules/notifications/Installed.ts"
 import { recordRecovery } from "../../src/modules/recovery/Alerts.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { receiver, webhook } from "../fixtures/NotificationReceiver.ts"
+import { configured } from "../fixtures/ServerServices.ts"
 import { botApp } from "../fixtures/Telegram.ts"
 import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -61,7 +62,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
   it.effect("routes email and verified phone destinations through separate transports", () =>
     Effect.gen(function*() {
       const { forward, token, calls, mail } = yield* receiver
-      const provider = ConfigProvider.fromUnknown({
+      const provider = {
         EMAIL_PROVIDER: "postmark",
         POSTMARK_TOKEN: token,
         EMAIL_FROM: "owner@example.com",
@@ -69,19 +70,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         TWILIO_SID: "AC123",
         TWILIO_TOKEN: token,
         TWILIO_FROM: "+15555550101"
-      })
+      }
       const sent = yield* Effect.all([
         deliver({ kind: "email", address: "guest@example.com" }, { text: "notice" }, "1"),
         deliver({ kind: "sms", phone: "+15555550102" }, { text: "notice" }, "2")
-      ]).pipe(Effect.provideService(FetchHttpClient.Fetch, forward), Effect.provide(ConfigProvider.layer(provider)))
+      ]).pipe(Effect.provideService(FetchHttpClient.Fetch, forward), Effect.provide(configured(provider)))
       assert.deepStrictEqual(sent.map((s) => s.outcome), ["accepted", "accepted"])
       const disabled = yield* deliver({ kind: "email", address: "guest@example.com" }, { text: "notice" }, "3").pipe(
         Effect.provideService(FetchHttpClient.Fetch, forward),
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        Effect.provide(configured({
           EMAIL_PROVIDER: "off",
           EMAIL_FROM: "owner@example.com",
           RESEND_API_KEY: token
-        })))
+        }))
       )
       assert.strictEqual(disabled.outcome, "failed")
       assert.lengthOf(mail, 1)
@@ -93,7 +94,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       const chat = { chatId: "617", telegramUserId: "617" }
       const check = (url: string, id: number, refused = false) =>
         verifyBot(origin, chat).pipe(
-          Effect.provideService(TelegramConfig, { token: Redacted.make("123:test"), username: "test_bot" }),
+          Effect.provideService(TelegramConfig, {
+            token: Redacted.make("123:test"),
+            username: "test_bot",
+            environment: "production",
+            webhookSecret: undefined
+          }),
           Effect.provideService(FetchHttpClient.Fetch, async (target) => {
             if (refused) return new Response("{}", { status: 401 })
             const method = String(target).split("/").at(-1)
@@ -175,7 +181,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         ).pipe(Effect.flatten)
 
         const invite = yield* Pairing.invite(owner).pipe(
-          Effect.provideService(TelegramConfig, { token: Redacted.make("123:test"), username: "test_bot" })
+          Effect.provideService(TelegramConfig, {
+            token: Redacted.make("123:test"),
+            username: "test_bot",
+            environment: "production",
+            webhookSecret: undefined
+          })
         )
         assert.isNotNull(invite)
         const code = new URL(invite!.url).searchParams.get("start")!
@@ -298,7 +309,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         const scheduled = yield* Inbox.inspect(owner, repeated.id)
 
         assert.strictEqual(scheduled.history[0].due, Date.parse("2026-11-01T06:30Z"))
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("routes one linked chat to the selected job and expires replies on unlink", () => Effect.gen(function*() {
@@ -316,7 +327,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       yield* db.insert(installations).values([journal, tasks])
 
       const invite = yield* Pairing.invite(account).pipe(
-        Effect.provideService(TelegramConfig, { token: Redacted.make("123:test"), username: "test_bot" })
+        Effect.provideService(TelegramConfig, {
+          token: Redacted.make("123:test"),
+          username: "test_bot",
+          environment: "production",
+          webhookSecret: undefined
+        })
       )
       const code = new URL(invite!.url).searchParams.get("start")!
       yield* Pairing.redeem(code, { chatId: "617", telegramUserId: "617", name: null })
@@ -494,7 +510,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         { app: tasks.id, input: { command: "create", text: "Two" } },
         { app: tasks.id, input: { command: "create", text: "", interaction: "one" } }
       ])
-    }).pipe(Effect.provide([services, runtime]))
+    }).pipe(Effect.provide([runtime, services]))
   }))
 
   it.effect("a photo belongs to its linked worker lease and the file identifier stays with the issuer", () =>
@@ -508,7 +524,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         yield* db.insert(owner).values({ id: account }).onConflictDoNothing()
         yield* db.insert(installations).values(app)
         const invite = yield* Pairing.invite(account).pipe(
-          Effect.provideService(TelegramConfig, { token: Redacted.make("333:test"), username: "albums_test" })
+          Effect.provideService(TelegramConfig, {
+            token: Redacted.make("333:test"),
+            username: "albums_test",
+            environment: "production",
+            webhookSecret: undefined
+          })
         )
         yield* Pairing.redeem(new URL(invite!.url).searchParams.get("start")!, {
           chatId: "333",
@@ -561,7 +582,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         yield* Pairing.unlink(account)
         yield* poll(request).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
       }).pipe(
-        Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEGRAM_BOT_TOKEN: "333:test" }))])
+        Effect.provide([runtime, configured({ TELEGRAM_BOT_TOKEN: "333:test" })])
       )
     }))
 
@@ -570,7 +591,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       const fetchPhoto = (size: number) =>
         readPhoto("telegram-file").pipe(
           Effect.provide(
-            ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEGRAM_BOT_TOKEN: "123:" + secretHex() }))
+            configured({ TELEGRAM_BOT_TOKEN: "123:" + secretHex() })
           ),
           Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
             assert.strictEqual(init?.redirect, "manual")
@@ -658,7 +679,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         const pending = yield* db.select({ link: challenges.link, code: challenges.code }).from(challenges)
 
         assert.isTrue(pending.every((item) => item.link === null && item.code === null))
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("sends verification messages only after their records commit and frees the slot after a refusal", () =>
@@ -722,7 +743,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         assert.strictEqual(bounced.delivery, "rejected")
         assert.deepStrictEqual(yield* ask, { delivery: "rejected" })
         assert.deepStrictEqual(yield* ask, { delivery: "rejected" })
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("reports one recovery incident and one resolution across repeated polls", () => Effect.gen(function*() {

@@ -15,9 +15,11 @@ import * as Inbox from "@envoyos/notifications/Inbox"
 import { Unauthorized } from "@envoyos/sdk/Errors"
 import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { search } from "@envoyos/search/Documents"
+import { SearchConfig } from "@envoyos/search/SearchConfig"
 import { readUncached } from "@envoyos/settings/Settings"
 import { UploadError } from "@envoyos/storage/Contract"
 import * as Objects from "@envoyos/storage/Objects"
+import { StorageConfig } from "@envoyos/storage/StorageConfig"
 import * as Runs from "@envoyos/workflows/Runs"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpClient } from "effect/http"
@@ -126,11 +128,15 @@ export const localTools = Layer.effect(
     const cache = yield* ReadCache
     // 10A-C compile fix: platform operations that call out use the runtime's outbound client.
     const client = yield* HttpClient.HttpClient
+    const search = yield* SearchConfig
+    const storage = yield* StorageConfig
 
     return (call: LocalCall) =>
       execute(call).pipe(
         Effect.provideService(ReadCache, cache),
         Effect.provideService(HttpClient.HttpClient, client),
+        Effect.provideService(SearchConfig, search),
+        Effect.provideService(StorageConfig, storage),
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Json)),
         Effect.mapError((error) => {
           if (error instanceof ProviderError) return error

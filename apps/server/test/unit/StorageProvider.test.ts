@@ -99,9 +99,7 @@ it.effect("reports a second publication of an archived key as Exists", () =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped()
-    const archive = yield* filesystemArchive.pipe(
-      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ BACKUP_DIRECTORY: root })))
-    )
+    const archive = yield* filesystemArchive(root)
     const body = Stream.succeed(new TextEncoder().encode("snapshot"))
 
     yield* archive.publish("blobs/digest", body)
@@ -117,8 +115,8 @@ it.effect("verifies a local transfer grant in another process built from the sam
     yield* fs.writeFileString(root + "/vault.json", ring)
     const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({ VAULT_FILE: root + "/vault.json" }))
 
-    const signer = yield* localFiles(root + "/files").pipe(Effect.provide(settings))
-    const verifier = yield* localFiles(root + "/files").pipe(Effect.provide(settings))
+    const signer = yield* localFiles(root + "/files", "https://api.os.localhost").pipe(Effect.provide(settings))
+    const verifier = yield* localFiles(root + "/files", "https://api.os.localhost").pipe(Effect.provide(settings))
     const url = new URL(yield* signer.sign("alpha/staging/upload", 7))
 
     const grant = yield* verifier.authorize(url.searchParams.get("grant")!, "PUT")

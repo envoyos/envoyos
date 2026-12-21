@@ -12,6 +12,7 @@ import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { revisions } from "@envoyos/settings/Schema"
 import { accessShare, redeemShare, type Transact } from "@envoyos/sharing/Shares"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import type { StorageConfig } from "@envoyos/storage/StorageConfig"
 import { head } from "@envoyos/storage/uploads/Multipart"
 import { uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -34,7 +35,7 @@ import {
 } from "../../src/modules/storage/Installed.ts"
 import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 import { outsideTransaction } from "../fixtures/Isolation.ts"
-import { configured } from "../fixtures/ServerServices.ts"
+import { type Configs, configured } from "../fixtures/ServerServices.ts"
 
 /** @internal */
 export const installedContext = Effect.gen(function*() {
@@ -215,7 +216,9 @@ export const installedStorage = Effect.gen(function*() {
     | Credentials
     | ChildProcessSpawner.ChildProcessSpawner
     | HttpClient.HttpClient
+    | Configs
     | ProcessingSettings
+    | StorageConfig
   >()
   const session: typeof InstalledSession.Service = {
     installation: installation.id,
@@ -374,7 +377,9 @@ export const installedStorageIsolation = Effect.gen(function*() {
     | Credentials
     | ChildProcessSpawner.ChildProcessSpawner
     | HttpClient.HttpClient
+    | Configs
     | ProcessingSettings
+    | StorageConfig
   >()
   const aborting = StorageProvider.of({
     ...real,

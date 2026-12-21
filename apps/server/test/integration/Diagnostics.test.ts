@@ -7,6 +7,7 @@ import { requests } from "@envoyos/telemetry/operations/Axiom"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
 import { snapshot } from "@envoyos/telemetry/operations/Process"
 import { observeHttp, telemetry } from "@envoyos/telemetry/Telemetry"
+import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
@@ -16,6 +17,9 @@ import { createServer } from "node:http"
 
 import { emitInstalled, InstalledWindows } from "../../src/modules/telemetry/Installed.ts"
 import { traceTree } from "../../src/modules/telemetry/TraceTree.ts"
+
+const settings = (values: Record<string, string>) =>
+  Layer.fresh(TelemetryConfig.layer).pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(values))))
 
 it.effect("reads only projected Axiom fields for a trace", () =>
   Effect.gen(function*() {
@@ -62,8 +66,9 @@ it.effect("reads only projected Axiom fields for a trace", () =>
 
     yield* Effect.gen(function*() {
       const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
-      const hosted = ConfigProvider.fromUnknown({
+      const hosted = settings({
         TELEMETRY_PROVIDER: "axiom",
+        TELEMETRY_ENDPOINT: "https://us-east-1.aws.edge.axiom.co",
         AXIOM_DOMAIN: "us-east-1.aws.edge.axiom.co",
         AXIOM_READ_TOKEN: token,
         AXIOM_LOGS: "logs",
@@ -81,12 +86,12 @@ it.effect("reads only projected Axiom fields for a trace", () =>
       const lookup = (id: string) =>
         read({ kind: "trace", id }).pipe(
           Effect.provideService(FetchHttpClient.Fetch, forward),
-          Effect.provide(ConfigProvider.layer(hosted))
+          Effect.provide(hosted)
         )
 
       yield* lookup("invalid | query").pipe(expectFailure({ _tag: "IntegrationError", reason: "Invalid" }))
       yield* read({ kind: "search", mode: "all", app: "tide\" || true" }).pipe(
-        Effect.provide(ConfigProvider.layer(hosted)),
+        Effect.provide(hosted),
         expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
       )
 
@@ -103,14 +108,14 @@ it.effect("reads only projected Axiom fields for a trace", () =>
 
       yield* read({ kind: "search", mode: "all", app: "tide" }).pipe(
         Effect.provideService(FetchHttpClient.Fetch, forward),
-        Effect.provide(ConfigProvider.layer(hosted))
+        Effect.provide(hosted)
       )
       assert.include(queries[1], "where app ==")
       assert.notInclude(queries[1], "error == true")
 
       const summary = yield* requests("overview", ["tide"], at - 60000, at).pipe(
         Effect.provideService(FetchHttpClient.Fetch, forward),
-        Effect.provide(ConfigProvider.layer(hosted))
+        Effect.provide(hosted)
       )
       assert.deepStrictEqual(summary.values, { requests: 8, server_errors: 2, p95_seconds: 0.25 })
       assert.include(queries[2], "['logs']")
@@ -240,7 +245,7 @@ it.effect("keeps production failures and slow requests without logging ordinary 
     const logs = yield* read({ kind: "logs" })
     assert.deepStrictEqual(logs.rows.map((row) => row.outcome), ["Error", "Warn", "Warn"])
     const disabled = yield* httpLog.pipe(
-      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ HTTP_LOG_MODE: "off" })))
+      Effect.provide(settings({ HTTP_LOG_MODE: "off" }))
     )
     yield* disabled(500, 200)
     assert.lengthOf((yield* read({ kind: "logs" })).rows, 3)
@@ -349,14 +354,14 @@ it.effect("reports dropped exports locally when the collector refuses a bounded 
     ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
     const before = (yield* snapshot("telemetry", [])).values.logs_dropped ?? 0
     yield* HttpServer.addressFormattedWith((origin) => Effect.scoped(Effect.gen(function*() {
-      const queue = yield* delivery(origin, {})
+      const queue = yield* delivery({ ...(yield* TelemetryConfig), endpoint: origin }, {})
       queue.log({ body: { stringValue: "first" } })
       queue.log({ body: { stringValue: "excess" } })
     }))).pipe(
       Effect.provide([
         receiver,
         FetchHttpClient.layer,
-        ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEMETRY_EXPORT_PER_MINUTE: "1" }))
+        settings({ TELEMETRY_EXPORT_PER_MINUTE: "1" })
       ])
     )
     assert.lengthOf(received, 1)
@@ -384,13 +389,13 @@ it.effect("exports the metrics heartbeat while a log storm spends the log budget
     ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
 
     yield* HttpServer.addressFormattedWith((origin) => Effect.scoped(Effect.gen(function*() {
-      const queue = yield* delivery(origin, {})
+      const queue = yield* delivery({ ...(yield* TelemetryConfig), endpoint: origin }, {})
       for (let line = 0; line < 500; line++) queue.log({ body: { stringValue: "storm" } })
     }))).pipe(
       Effect.provide([
         receiver,
         FetchHttpClient.layer,
-        ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEMETRY_EXPORT_PER_MINUTE: "100" }))
+        settings({ TELEMETRY_EXPORT_PER_MINUTE: "100" })
       ])
     )
 

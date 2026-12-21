@@ -9,6 +9,7 @@ import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { Batch, Command, make } from "@envoyos/sdk/Jobs"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import type { StorageConfig } from "@envoyos/storage/StorageConfig"
 import { expectFailure } from "@envoyos/testing/Failures"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { cancel, inspect, inspectIn, submit } from "@envoyos/workflows/Installed"
@@ -30,6 +31,7 @@ import type { ProcessingSettings } from "../../src/config/ProcessingSettings.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { widgetResult } from "../../src/modules/system/Widgets.ts"
 import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
+import type { Configs } from "../fixtures/ServerServices.ts"
 import { wakes } from "../fixtures/Wakes.ts"
 import { exerciseJournal } from "./InstalledJournal.ts"
 import { exerciseRestore, exerciseTimers } from "./InstalledTimers.ts"
@@ -221,8 +223,10 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
     | StorageProvider
     | ChildProcessSpawner.ChildProcessSpawner
     | HttpClient.HttpClient
+    | Configs
     | IntelligenceSettings
     | ProcessingSettings
+    | StorageConfig
   >()
   const post = (operation: typeof Command.Encoded["operation"]) =>
     Effect.promise(() =>
@@ -573,11 +577,13 @@ export const exerciseWorker: (
   void,
   unknown,
   | ChildProcessSpawner.ChildProcessSpawner
+  | Configs
   | Database
   | HttpClient.HttpClient
   | IntelligenceSettings
   | ProcessingSettings
   | Scope.Scope
+  | StorageConfig
   | StorageProvider
 > = exercise
 

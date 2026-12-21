@@ -1,5 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { discover, execute, identify, registered, validate } from "@envoyos/integrations/providers/Operations"
 import { ConfigProvider, Deferred, Effect, Fiber, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
@@ -71,10 +72,15 @@ const receiver = HttpRouter.serve(
 )
 
 const environment = HttpServer.addressFormattedWith((origin) =>
-  Effect.succeed(ConfigProvider.layer(ConfigProvider.fromUnknown({
-    FIXTURES: "true",
-    PROVIDER_FIXTURE_ORIGIN: origin
-  })))
+  Effect.succeed(
+    Layer.fresh(IntegrationsConfig.layer).pipe(
+      Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        FIXTURES: "true",
+        PROVIDER_FIXTURE_ORIGIN: origin
+      }))),
+      Layer.orDie
+    )
+  )
 )
 
 layer(receiver)("Email and model bindings", (it) => {

@@ -5,11 +5,15 @@ import { transport } from "@envoyos/telemetry/errors/Transport"
 import { deliveryHealth } from "@envoyos/telemetry/operations/Health"
 import { createHistory, LocalHistory } from "@envoyos/telemetry/operations/Local"
 import { telemetry } from "@envoyos/telemetry/Telemetry"
+import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Cause, ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
+
+const settings = (values: Record<string, string>) =>
+  Layer.fresh(TelemetryConfig.layer).pipe(Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown(values))))
 
 it.effect("sends grouped defects and private mapped coordinates without credentials or expected failures", () =>
   Effect.gen(function*() {
@@ -49,11 +53,7 @@ it.effect("sends grouped defects and private mapped coordinates without credenti
       const dsn = new URL("/7", origin)
       dsn.username = marker
 
-      const provider = ConfigProvider.fromUnknown({
-        ERROR_PROVIDER: "sentry",
-        ERROR_DSN: dsn.href,
-        ERROR_MAPS: root
-      })
+      const provider = settings({ ERROR_PROVIDER: "sentry", ERROR_DSN: dsn.href, ERROR_MAPS: root })
 
       yield* Effect.gen(function*() {
         const reporter = yield* ErrorReporter
@@ -70,7 +70,7 @@ it.effect("sends grouped defects and private mapped coordinates without credenti
         })
       }).pipe(
         Effect.withSpan("test"),
-        Effect.provide(ErrorReporter.layer("release").pipe(Layer.provide(ConfigProvider.layer(provider))))
+        Effect.provide(ErrorReporter.layer("release").pipe(Layer.provide(provider)))
       )
     }).pipe(Effect.provide(receiver))
 
@@ -117,7 +117,7 @@ it.effect("sends only sanitized fault fields to the Axiom error dataset and hono
       }
       const report = (mode: string) =>
         reportCause(Cause.die(new TypeError(marker)), "alpha").pipe(
-          Effect.provide(ErrorReporter.layer("release")),
+          Effect.provide(ErrorReporter.layer("release").pipe(Layer.provide(Layer.fresh(TelemetryConfig.layer)))),
           Effect.provideService(FetchHttpClient.Fetch, receive),
           Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
             ERROR_PROVIDER: mode,
@@ -129,7 +129,7 @@ it.effect("sends only sanitized fault fields to the Axiom error dataset and hono
         )
 
       const internal = transport("release").pipe(
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ERROR_PROVIDER: "internal" })))
+        Effect.provide(settings({ ERROR_PROVIDER: "internal" }))
       )
       const fault = { app: "alpha", platform: "server", type: "TypeError" } as const
       const missing = yield* internal
@@ -173,13 +173,13 @@ it.effect("retains internal errors with a remote collector and accounts for thro
 
     yield* Effect.gen(function*() {
       const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
-      const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+      const collector = settings({
         TELEMETRY_PROVIDER: "axiom",
         TELEMETRY_ENDPOINT: origin,
         ERROR_PROVIDER: "internal",
         TRACE_SAMPLE: "1"
-      }))
-      const before = yield* deliveryHealth("5m").pipe(Effect.provide(settings))
+      })
+      const before = yield* deliveryHealth("5m").pipe(Effect.provide(collector))
 
       const faults = yield* Effect.gen(function*() {
         const reporter = yield* ErrorReporter
@@ -191,10 +191,10 @@ it.effect("retains internal errors with a remote collector and accounts for thro
         Effect.withSpan("Telegram.send"),
         Effect.provide(ErrorReporter.layer("test")),
         Effect.andThen(deliveryHealth("5m")),
-        Effect.provide(telemetry({ revision: "test", role: "scheduler" }).pipe(Layer.provideMerge(settings)))
+        Effect.provide(telemetry({ revision: "test", role: "scheduler" }).pipe(Layer.provideMerge(collector)))
       )
 
-      const after = yield* deliveryHealth("5m").pipe(Effect.provide(settings))
+      const after = yield* deliveryHealth("5m").pipe(Effect.provide(collector))
 
       assert.lengthOf(faults.faults, 5)
       assert.isAbove(after.counts.redacted_messages, before.counts.redacted_messages ?? 0)

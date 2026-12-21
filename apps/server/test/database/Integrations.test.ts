@@ -11,6 +11,7 @@ import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import { probe } from "@envoyos/integrations/Health"
+import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import * as ApiAuthorization from "@envoyos/integrations/providers/ApiAuthorization"
 import * as ApiClients from "@envoyos/integrations/providers/ApiClients"
 import * as OAuth from "@envoyos/integrations/providers/OAuth"
@@ -360,7 +361,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           expectFailure({ _tag: "IntegrationError", reason: "Denied" })
         )
         assert.deepStrictEqual(writes, ["work"])
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("keeps a connection through token rate limits and missing records until consent is lost", () =>
@@ -492,7 +493,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         const [stored] = yield* (yield* Database).select().from(bindings).where(eq(bindings.id, slot.id))
 
         assert.include(stored, { active: false, connectionRevision: 3 })
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("uses the valid token during another refresh and wakes waiters when the refresh ends", () =>
@@ -565,7 +566,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual(waits, 1)
         assert.strictEqual(Redacted.value(woken.token), Redacted.value(valid.token))
         assert.strictEqual(refreshes.length, issued)
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("rotates an Anthropic key by reconnecting and lets a long Claude reply run", () =>
@@ -631,7 +632,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* Executions.sweep
 
         assert.deepStrictEqual(yield* state, [{ state: "unknown" }])
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("binds imported OpenAPI routes to their reviewed host, input and approval", () => Effect.gen(function*() {
@@ -751,7 +752,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       yield* Connections.disconnect(owner, account.id)
       assert.isEmpty(yield* Catalogue.imported(owner.owner))
       yield* read("42", "").pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
-    }).pipe(Effect.provide([services, runtime]))
+    }).pipe(Effect.provide([runtime, services]))
   }))
 
   it.effect("binds imported OAuth to the reviewed issuer and rotates only the selected account", () =>
@@ -879,11 +880,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.notEqual(registration.callback, setup.callback)
         assert.isFalse(registration.saved)
         const secret = randomUUID()
-        const configured = ConfigProvider.layerAdd(ConfigProvider.fromUnknown({
-          OPENAPI_OAUTH_CLIENTS: JSON.stringify({
-            [registration.callback]: { id: "configured", secret, method: "client_secret_post" }
-          })
-        }))
+        const configured = Layer.fresh(IntegrationsConfig.layer).pipe(
+          Layer.provide(ConfigProvider.layerAdd(ConfigProvider.fromUnknown({
+            OPENAPI_OAUTH_CLIENTS: JSON.stringify({
+              [registration.callback]: { id: "configured", secret, method: "client_secret_post" }
+            })
+          })))
+        )
 
         yield* connect({
           ...args,
@@ -921,7 +924,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.deepStrictEqual((yield* call()).data, { title: "Ocean" })
         assert.equal((yield* Connections.disconnect(owner, account.id)).revocation, "confirmed")
         assert.equal((yield* Connections.list(owner.owner, other.id))[0].state, "active")
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("checks per-file Google access when granting, listing and using Drive operations", () =>
@@ -981,7 +984,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.notInclude(ownerSlots.find((row) => row.id === file.id)?.allowedOperations ?? [], rename)
 
         yield* grant(yield* connect("full-drive"), "other")
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("enforces a slot ceiling across concurrent requests and expires projected access", () =>
@@ -1040,7 +1043,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* TestClock.adjust("1 milli")
         yield* report().pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
         assert.deepStrictEqual(yield* Bindings.list(owner, "alpha"), [])
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("pins PostHog reports to discovered projects and stops calls after a rate limit or revoked key", () =>
@@ -1141,7 +1144,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
           inArray(outbox.resourceId, failed.map((row) => row.id))
         )).orderBy(outbox.occurred, outbox.revision)
 
-        const invitation = yield* Pairing.invite(recipient.id).pipe(Effect.provide(TelegramConfig.layer))
+        const invitation = yield* Pairing.invite(recipient.id).pipe(Effect.provide(Layer.fresh(TelegramConfig.layer)))
         const code = new URL(invitation!.url).searchParams.get("start")!
         const chat = { chatId: "123", telegramUserId: "123", name: null }
 
@@ -1163,6 +1166,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.lengthOf(events, 4)
         assert.sameMembers(items.map((item) => item.count), [2, 2])
         assert.sameMembers(history.map((row) => row.reason), ["Grouped with an unread alert", "Ready"])
-      }).pipe(Effect.provide([services, runtime]))
+      }).pipe(Effect.provide([runtime, services]))
     }))
 })

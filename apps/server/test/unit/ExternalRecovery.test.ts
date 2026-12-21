@@ -1,18 +1,21 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { externalReports } from "@envoyos/recovery/External"
-import { ConfigProvider, Effect, FileSystem } from "effect"
+import { RecoveryConfig } from "@envoyos/recovery/RecoveryConfig"
+import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { TestClock } from "effect/testing"
 
 it.effect("distinguishes an uploaded snapshot from matching checks and a fresh isolated restore", () =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped()
-    const status = externalReports.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
-      BACKUP_REPORT_DIR: root,
-      BACKUP_REPORTS: "core,tide",
-      ARCHIVE_ACCESS_KEY_ID: "managed"
-    }))))
+    const status = externalReports.pipe(Effect.provide(RecoveryConfig.layer.pipe(Layer.provide(ConfigProvider.layer(
+      ConfigProvider.fromUnknown({
+        BACKUP_REPORT_DIR: root,
+        BACKUP_REPORTS: "core,tide",
+        ARCHIVE_ACCESS_KEY_ID: "managed"
+      })
+    )))))
     const now = 1797265551000
     yield* TestClock.setTime(now)
     yield* fs.makeDirectory(root + "/core")

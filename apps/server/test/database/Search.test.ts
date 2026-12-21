@@ -32,7 +32,7 @@ import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
 import { fixtureVector, receiver } from "../fixtures/Model.ts"
-import { serverServices } from "../fixtures/ServerServices.ts"
+import { configured, serverServices } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 // The SQLSTATE PostgreSQL raised under a failed Drizzle query.
@@ -170,12 +170,12 @@ const meilisearch = Effect.gen(function*() {
 
   const address = server.address()
   const port = typeof address === "object" && address ? address.port : 0
-  const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+  const settings = configured({
     SEARCH_PROVIDER: "meilisearch",
     SEARCH_URL: "http://127.0.0.1:" + port,
     SEARCH_KEY: "test",
     SEARCH_INDEX: "documents"
-  }))
+  })
   return { batches, deletions, hold, settings }
 })
 

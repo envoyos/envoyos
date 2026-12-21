@@ -1,8 +1,11 @@
 import { assert, it } from "@effect/vitest"
+import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { destination } from "@envoyos/integrations/providers/OpenApi"
-import { ConfigProvider, Effect } from "effect"
+import { ConfigProvider, Effect, Layer } from "effect"
 
-const production = ConfigProvider.layer(ConfigProvider.fromUnknown({ FIXTURES: "false" }))
+const production = IntegrationsConfig.layer.pipe(
+  Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ FIXTURES: "false" })))
+)
 
 it.effect("connects to the port in a provider URL and defaults to 443", () =>
   Effect.gen(function*() {

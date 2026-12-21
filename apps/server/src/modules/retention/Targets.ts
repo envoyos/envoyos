@@ -21,6 +21,7 @@ import * as Sharing from "@envoyos/sharing/Retention"
 import * as Reclaim from "@envoyos/storage/maintenance/Reclaim"
 import * as Storage from "@envoyos/storage/maintenance/Retention"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import type { StorageConfig } from "@envoyos/storage/StorageConfig"
 import { checkUsage } from "@envoyos/storage/uploads/Quota"
 import * as Workflows from "@envoyos/workflows/Retention"
 
@@ -41,7 +42,7 @@ const day = 24 * hour
 export interface Target {
   readonly name: string
   readonly category: RetentionCategory | number
-  readonly prune: Prune<unknown, Database | StorageProvider>
+  readonly prune: Prune<unknown, Database | StorageProvider | StorageConfig>
   readonly remote?: true
 }
 

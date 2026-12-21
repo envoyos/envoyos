@@ -14,6 +14,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { consumers } from "../../src/modules/events/Dispatch.ts"
+import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const apps = ["alpha"]
@@ -65,7 +66,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
   it.effect("separates lifetime readings from a missing error collector", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEMETRY_PROVIDER: "axiom" }))
+      const settings = configured({
+        TELEMETRY_PROVIDER: "axiom",
+        TELEMETRY_ENDPOINT: "https://collector.example"
+      })
 
       yield* Effect.gen(function*() {
         const health = yield* read(apps, "health")
@@ -127,13 +131,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         assert.strictEqual(local.scope, "process")
         assert.strictEqual(local.values["alpha.errors"], 2)
 
-        const filtered = yield* read(apps, "applications").pipe(Effect.provide(ConfigProvider.layer(
-          ConfigProvider.fromUnknown({
-            TELEMETRY_PROVIDER: "axiom",
-            AXIOM_READ_TOKEN: randomUUID(),
-            TELEMETRY_LOG_LEVEL: "WARN"
-          })
-        )))
+        const filtered = yield* read(apps, "applications").pipe(Effect.provide(configured({
+          TELEMETRY_PROVIDER: "axiom",
+          TELEMETRY_ENDPOINT: "https://collector.example",
+          AXIOM_READ_TOKEN: randomUUID(),
+          TELEMETRY_LOG_LEVEL: "WARN"
+        })))
         assert.strictEqual(filtered.scope, "process")
         assert.strictEqual(filtered.values["alpha.errors"], 2)
 

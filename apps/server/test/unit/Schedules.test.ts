@@ -1,14 +1,17 @@
 import { assert, it } from "@effect/vitest"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { Wakeups } from "@envoyos/database/Wakeups"
-import { searchBatchSize } from "@envoyos/search/External"
-import { enginePoolConfig } from "@envoyos/workflows/engine/Cluster"
+import { SearchConfig } from "@envoyos/search/SearchConfig"
+import { enginePoolConfig } from "@envoyos/workflows/engine/EngineConfig"
 import { due, preview, type Rule } from "@envoyos/workflows/scheduling/Recurrence"
 import { openAt, opensAt } from "@envoyos/workflows/WorkerPolicies"
 import { Clock, ConfigProvider, Deferred, Duration, Effect, Layer, Logger, Queue } from "effect"
 import { TestClock } from "effect/testing"
 
 import { executionSettings } from "../../src/config/ExecutionSettings.ts"
+
+const searchConfig = (settings: ConfigProvider.ConfigProvider) =>
+  Layer.fresh(SearchConfig.layer).pipe(Layer.provide(ConfigProvider.layer(settings)))
 
 it.effect("limits polling, provider fan-out and engine pool waits before work starts", () =>
   Effect.gen(function*() {
@@ -27,7 +30,7 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
     assert.strictEqual(execution.workerPollMs, 5000)
     assert.strictEqual(execution.workerClaimHoldMs, 240000)
     assert.strictEqual(execution.webhookConcurrency, 1)
-    assert.strictEqual(yield* searchBatchSize.parse(settings), 25)
+    assert.strictEqual((yield* SearchConfig.pipe(Effect.provide(searchConfig(settings)))).batchSize, 25)
     assert.strictEqual(Duration.toMillis(pool.acquireTimeout), 250)
     assert.strictEqual(Duration.toMillis(pool.idleTimeout), 60000)
     assert.strictEqual(Duration.toMillis(pool.statementTimeout), 15000)
@@ -67,7 +70,10 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
 
     const invalid = ConfigProvider.fromUnknown({ SEARCH_BATCH_SIZE: "201", ENGINE_IDLE_TIMEOUT: "0 seconds" })
 
-    assert.strictEqual((yield* Effect.flip(searchBatchSize.parse(invalid)))._tag, "ConfigError")
+    assert.strictEqual(
+      (yield* Effect.flip(SearchConfig.pipe(Effect.provide(searchConfig(invalid)))))._tag,
+      "ConfigError"
+    )
     assert.strictEqual((yield* Effect.flip(enginePoolConfig.parse(invalid)))._tag, "ConfigError")
   }))
 

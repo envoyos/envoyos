@@ -3,6 +3,32 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import viteReact from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
+// Chunk groups for the build. Every signed-in page renders inside the `_app` layout, so the modules the layout reaches
+// through static imports load on every page. They form one `shell` chunk in place of about 90 shared micro-chunks, which
+// adds no bytes to any page. The entry's own modules form `start` first, so the shell group cannot pull them into a
+// chunk the entry would then load before sign-in. A module in an import cycle may be missed and stays automatic.
+const chunkGroups = () => {
+  const reached = new Map<string, boolean>()
+  const inShell = (
+    id: string,
+    context: { getModuleInfo(id: string): { readonly importers: ReadonlyArray<string> } | null }
+  ): boolean => {
+    const known = reached.get(id)
+    if (known !== undefined) return known
+
+    reached.set(id, false)
+    const result = id.split("?")[0]!.endsWith("/src/routes/_app.tsx") ||
+      (context.getModuleInfo(id)?.importers ?? []).some((importer) => inShell(importer, context))
+    reached.set(id, result)
+    return result
+  }
+
+  return [
+    { name: "start", tags: ["$initial"], priority: 2 },
+    { name: (id: string, context: Parameters<typeof inShell>[1]) => inShell(id, context) ? "shell" : null, priority: 1 }
+  ]
+}
+
 export default defineConfig({
   envDir: false,
   resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
@@ -12,5 +38,13 @@ export default defineConfig({
     viteReact()
   ],
   server: { host: "localhost", port: 4004, strictPort: true },
-  build: { outDir: "dist/web", emptyOutDir: true }
+  build: {
+    outDir: "dist/web",
+    emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: chunkGroups() }
+      }
+    }
+  }
 })

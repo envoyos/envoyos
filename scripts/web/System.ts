@@ -42,7 +42,8 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx", "src/lib/atomRegistry.ts"],
-      bytes: 764864
+      bytes: 764864,
+      files: 20
     }
   ],
   share: [{ route: "/", document: "index.html", modules: ["src/features/share/share.ts"], bytes: 208611 }],

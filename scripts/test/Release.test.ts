@@ -11,6 +11,7 @@ import { createHash, createHmac, generateKeyPairSync, randomBytes } from "node:c
 import { createServer } from "node:http"
 import process from "node:process"
 
+import { HostDirectories } from "../../apps/server/src/config/HostDirectories.ts"
 import { requestInstallationChange } from "../../apps/server/src/modules/workspace/Installation.ts"
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
@@ -388,7 +389,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
         CONTROL_KEY_FILE: path.join(cwd, "secrets/control_key")
       })
       yield* requestInstallationChange({ action: "apply", version: "1.1.0", approval }).pipe(
-        Effect.provide(ConfigProvider.layer(server))
+        Effect.provide(HostDirectories.layer.pipe(Layer.provide(ConfigProvider.layer(server))))
       )
       assert.strictEqual(yield* run, 0)
       assert.strictEqual(JSON.parse(yield* status).version, "1.1.0")

@@ -2,11 +2,12 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { apiPolicy, referencePolicy } from "@envoyos/protocol/SecurityPolicy"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
-import { ConfigProvider, Effect, FileSystem, Tracer } from "effect"
+import { Effect, FileSystem, Layer, Option, Tracer } from "effect"
 import { HttpBody } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { HostDirectories } from "../../src/config/HostDirectories.ts"
 import { installationStatus, requestInstallationChange } from "../../src/modules/workspace/Installation.ts"
 import { domain } from "../fixtures/Applications.ts"
 import { http } from "../setup/Http.ts"
@@ -157,9 +158,10 @@ it.effect("queues one reviewed release and refuses stale or competing installati
     const directory = yield* fs.makeTempDirectoryScoped()
     const key = (yield* fs.makeTempDirectoryScoped()) + "/control_key"
     yield* fs.writeFileString(key, "c".repeat(64))
-    const environment = ConfigProvider.layer(
-      ConfigProvider.fromUnknown({ OS_CONTROL_DIR: directory, CONTROL_KEY_FILE: key })
-    )
+    const environment = Layer.succeed(HostDirectories, {
+      agent: Option.none(),
+      control: Option.some({ directory, keyFile: key })
+    })
     const approval = "a".repeat(64)
     const request = (version: string, digest = approval) =>
       requestInstallationChange({ action: "apply", version, approval: digest }).pipe(Effect.provide(environment))

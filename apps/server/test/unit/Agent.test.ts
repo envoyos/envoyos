@@ -5,10 +5,13 @@ import { secretHex } from "@envoyos/crypto/Random"
 import { Ticket } from "@envoyos/protocol/Agent"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Clock, ConfigProvider, Effect, FileSystem, Schema } from "effect"
+import { Clock, Effect, FileSystem, Layer, Option, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { HostDirectories } from "../../src/config/HostDirectories.ts"
 import { queue, reviewConfiguration } from "../../src/modules/system/Agent.ts"
+
+const agent = (root: string) => Layer.succeed(HostDirectories, { agent: Option.some(root), control: Option.none() })
 
 it.effect("queues only a fresh owner's request and refuses replacement or tampering", () =>
   Effect.gen(function*() {
@@ -41,7 +44,7 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
     const owner = OwnerId.make(randomUUID())
     const submit = (fresh: boolean) =>
       queue({ actor: { kind: "owner", id: owner, fresh } }, request).pipe(
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_AGENT_DIR: root })))
+        Effect.provide(agent(root))
       )
     yield* submit(false).pipe(expectFailure({ _tag: "Conflict" }))
     const { id } = yield* submit(true)
@@ -79,6 +82,6 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
       const status = JSON.parse(yield* fs.readFileString(root + "/out/status.json"))
       yield* fs.writeFileString(root + "/out/status.json", JSON.stringify({ ...status, at: status.at - 91000 }))
       yield* reviewConfiguration(edit).pipe(expectFailure({ _tag: "Conflict" }))
-    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_AGENT_DIR: root }))))
+    }).pipe(Effect.provide(agent(root)))
     assert.throws(() => unseal(key, envelope.slice(0, 30) + (envelope[30] === "a" ? "b" : "a") + envelope.slice(31)))
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

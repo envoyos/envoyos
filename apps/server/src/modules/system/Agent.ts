@@ -11,11 +11,13 @@ import { type ConfigurationEdit, configurationPlan } from "@envoyos/protocol/Hos
 import { Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { contentDisposition } from "@envoyos/storage/ContentDisposition"
-import { Clock, Config, Effect, FileSystem, Option, Schema } from "effect"
+import { Clock, Effect, FileSystem, Option, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 
-const directory = Config.option(Config.NonEmptyString("OS_AGENT_DIR"))
+import { HostDirectories } from "../../config/HostDirectories.ts"
+
+const directory = HostDirectories.useSync(({ agent }) => agent)
 
 /** @internal */
 export const readAgent = Effect.gen(function*() {

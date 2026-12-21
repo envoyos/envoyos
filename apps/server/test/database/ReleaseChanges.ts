@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto"
 import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { serverServices } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 export const exerciseReleaseFreshness = Effect.gen(function*() {
@@ -38,6 +39,9 @@ export const exerciseReleaseFreshness = Effect.gen(function*() {
     })
   )
 
+  const control = ConfigProvider.layer(
+    ConfigProvider.fromUnknown({ OS_CONTROL_DIR: directory, CONTROL_KEY_FILE: directory + "/control_key" })
+  )
   const { group, layer: routes } = operations([])
   const server = HttpRouter.serve(
     HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(
@@ -47,12 +51,13 @@ export const exerciseReleaseFreshness = Effect.gen(function*() {
     { disableListenLog: true, disableLogger: true }
   ).pipe(
     Layer.provide(searchEmbedder),
+    Layer.provide(serverServices.pipe(Layer.provide(control))),
     Layer.provideMerge(NodeHttpServer.layerTest),
     Layer.provideMerge(runtime),
     Layer.provide([
       Credentials.optionalLayer.pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer])),
       ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
-      ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_CONTROL_DIR: directory }))
+      control
     ])
   )
 

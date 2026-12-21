@@ -9,7 +9,7 @@ import type { DomainStatus } from "@envoyos/protocol/Domains"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, FileSystem, Layer } from "effect"
+import { Clock, Effect, FileSystem, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { randomUUID } from "node:crypto"
@@ -17,6 +17,7 @@ import { randomUUID } from "node:crypto"
 import { consumeDomainProof } from "../../src/modules/system/DomainAccess.ts"
 import { installationRoutes } from "../../src/modules/system/Installations.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 export const exerciseConfiguration = Effect.gen(function*() {
@@ -48,7 +49,12 @@ export const exerciseConfiguration = Effect.gen(function*() {
       Layer.provide([ownerSession([]), freshSignIn])
     ),
     { disableListenLog: true, disableLogger: true }
-  ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(runtime))
+  ).pipe(
+    // The agent directory replaces the runtime's settings, which have none.
+    Layer.provide(configured({ OS_AGENT_DIR: root })),
+    Layer.provideMerge(NodeHttpServer.layerTest),
+    Layer.provideMerge(runtime)
+  )
 
   yield* Effect.gen(function*() {
     const db = yield* Database
@@ -159,7 +165,5 @@ export const exerciseConfiguration = Effect.gen(function*() {
     yield* db.delete(families).where(eq(families.id, family.id))
     assert.strictEqual((yield* post("/plan", edit)).status, 401)
     assert.strictEqual((yield* post("", request)).status, 401)
-  }).pipe(
-    Effect.provide(server.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_AGENT_DIR: root })))))
-  )
+  }).pipe(Effect.provide(server))
 }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))

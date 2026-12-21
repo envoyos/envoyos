@@ -4,27 +4,30 @@
  * @since 0.0.1
  */
 import { type releaseAction, releaseStatus } from "@envoyos/protocol/Installation"
-import { Config, Effect, FileSystem, Option, Redacted, Schema } from "effect"
+import { Effect, FileSystem, Option, Redacted, Schema } from "effect"
 import { createHmac } from "node:crypto"
 import { join } from "node:path"
+
+import { HostDirectories } from "../../config/HostDirectories.ts"
 
 /** @internal */
 export class InstallationConflict extends Schema.TaggedError<InstallationConflict>()("InstallationConflict", {}) {}
 
 const readStatus = Schema.decodeUnknownEffect(Schema.fromJsonString(releaseStatus))
 const current = Effect.gen(function*() {
-  const directory = yield* Config.option(Config.NonEmptyString("OS_CONTROL_DIR"))
-  if (Option.isNone(directory)) return null
+  const { control } = yield* HostDirectories
+  if (Option.isNone(control)) return null
 
+  const { directory, keyFile } = control.value
   const fs = yield* FileSystem.FileSystem
-  const path = join(directory.value, "status.json")
+  const path = join(directory, "status.json")
   if (!(yield* fs.exists(path))) return null
 
   const status = yield* readStatus(yield* fs.readFileString(path))
-  const request = join(directory.value, "request.json")
+  const request = join(directory, "request.json")
   const pending = Boolean(status.progress) || (yield* fs.exists(request))
 
-  return { directory: directory.value, request, status: { ...status, pending } }
+  return { directory, keyFile, request, status: { ...status, pending } }
 })
 
 /** @internal */
@@ -35,7 +38,7 @@ export const requestInstallationChange = Effect.fnUntraced(function*(payload: ty
   const control = yield* current
   if (!control || control.status.pending) return yield* new InstallationConflict()
 
-  const { status, directory, request } = control
+  const { status, directory, keyFile, request } = control
   if (payload.action === "apply" || payload.action === "schedule") {
     if (status.scheduled || payload.version !== status.available || payload.approval !== status.approval) {
       return yield* new InstallationConflict()
@@ -55,8 +58,7 @@ export const requestInstallationChange = Effect.fnUntraced(function*(payload: ty
   }
 
   const fs = yield* FileSystem.FileSystem
-  const file = yield* Config.NonEmptyString("CONTROL_KEY_FILE")
-  const key = Redacted.make(Buffer.from((yield* fs.readFileString(file)).trim(), "hex"))
+  const key = Redacted.make(Buffer.from((yield* fs.readFileString(keyFile)).trim(), "hex"))
 
   // Other local accounts can write to the control directory. The MAC proves the request came from the server.
   const body = JSON.stringify(payload)

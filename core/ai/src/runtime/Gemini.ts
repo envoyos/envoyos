@@ -98,7 +98,7 @@ export const geminiClient = Effect.fnUntraced(function*(binding: Binding) {
             Effect.suspend(() =>
               settle(usage ? counts(usage, tools.size) : undefined, usage ? undefined : "Interrupted")
             ).pipe(
-              Effect.orDie
+              Effect.catchCause((cause) => Effect.logError("AI usage settlement failed", cause))
             )
           )
         )

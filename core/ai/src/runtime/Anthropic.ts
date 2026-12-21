@@ -87,7 +87,7 @@ export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
           })),
           Stream.ensuring(
             Effect.suspend(() => settle(normalizeUsage(usage, tools), complete ? undefined : "Interrupted")).pipe(
-              Effect.orDie
+              Effect.catchCause((cause) => Effect.logError("AI usage settlement failed", cause))
             )
           )
         )

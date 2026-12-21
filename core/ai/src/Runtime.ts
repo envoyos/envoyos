@@ -43,18 +43,15 @@ export const languageModel = Effect.fn("AI.languageModel")(function*(
           strictJsonSchema: false
         }
       }).pipe(
-        Layer.provide(Layer.succeed(AnthropicClient.AnthropicClient, yield* meteredClient(binding))),
-        Layer.orDie
+        Layer.provide(Layer.succeed(AnthropicClient.AnthropicClient, yield* meteredClient(binding)))
       )
     case "openai":
       return OpenAiLanguageModel.layer({ model, config: { ...config, store: false } }).pipe(
-        Layer.provide(Layer.succeed(OpenAiClient.OpenAiClient, yield* openAiClient(binding))),
-        Layer.orDie
+        Layer.provide(Layer.succeed(OpenAiClient.OpenAiClient, yield* openAiClient(binding)))
       )
     case "google":
       return CompatibleLanguageModel.layer({ model, config }).pipe(
-        Layer.provide(Layer.succeed(CompatibleClient.OpenAiClient, yield* geminiClient(binding))),
-        Layer.orDie
+        Layer.provide(Layer.succeed(CompatibleClient.OpenAiClient, yield* geminiClient(binding)))
       )
     default:
       return undefined

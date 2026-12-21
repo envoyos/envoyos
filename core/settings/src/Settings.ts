@@ -6,7 +6,6 @@
  */
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { publish } from "@envoyos/events/Outbox"
@@ -269,6 +268,14 @@ export const flags = Effect.fn("Settings.flags")(
       apps,
       (app) => Effect.forEach(keys, (key) => subject(call, app, device, key, true))
     ).pipe(Effect.map((rows) => rows.flat()))
+
+    return yield* evaluate(call, apps, keys, subjects)
+  }
+)
+
+// Every subject belongs to one owner, so the head revisions are read once for all of them.
+const evaluate = Effect.fnUntraced(
+  function*(call: Reader, apps: ReadonlyArray<string>, keys: ReadonlyArray<Flag>, subjects: ReadonlyArray<Subject>) {
     const [first] = subjects
     if (!first) return Effect.succeed<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
 
@@ -446,15 +453,26 @@ export const ownerValue = Effect.fn("Settings.ownerValue")(
 )
 
 /**
- * Checks the installation owner's effective search policy for an enabled app.
+ * Selects the enabled apps whose installation owner turned search on, for a caller without an actor such as the
+ * share host. In the caller's transaction, reads the owner, the blocked apps and the head revision once each. Returns
+ * the lookup to run after that transaction commits, as `flags` does.
  *
  * @stability unstable
  * @category predicates
  * @since 0.0.1
  */
-export const publicSearchEnabled = Effect.fn("Settings.publicSearchEnabled")(function*(call: Call, app: string) {
-  if (!call.apps.includes(app) || (yield* blocked(call.tx, "search", [app]))) return false
+export const publicSearchEnabled = Effect.fn("Settings.publicSearchEnabled")(
+  function*(call: Call, apps: ReadonlyArray<string>) {
+    const definition = definitions.get("search.enabled")
+    if (!definition) return yield* new SettingsError({ reason: "Invalid" })
 
-  const result = yield* ownerValue(call.tx, "search.enabled", app)
-  return result?.value === true
-})
+    const enabled = apps.filter((app) => call.apps.includes(app))
+    const [account] = yield* call.tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
+    if (!account || !enabled.length) return Effect.succeed<ReadonlyArray<string>>([])
+
+    const subjects = enabled.map((app): Subject => ({ kind: "owner", id: account.id, app, device: "", definition }))
+    const lookup = yield* evaluate(call, enabled, ["search.enabled"], subjects)
+
+    return Effect.map(lookup, (flags) => enabled.filter((app) => flags.get(app)?.has("search.enabled") === true))
+  }
+)

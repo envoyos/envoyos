@@ -280,13 +280,14 @@ export const directory = (apps: ReadonlyArray<string>) => {
         "published",
         Effect.fnUntraced(function*({ payload, request }) {
           const db = yield* Database
+          // The lookup may use a remote cache, so it runs after the transaction commits.
           const allowed = db.transaction((tx) =>
             Effect.gen(function*() {
               const call = yield* context(tx, request, apps)
 
-              return yield* Effect.filter(apps, (app) => Settings.publicSearchEnabled(call, app))
+              return yield* Settings.publicSearchEnabled(call, apps)
             })
-          )
+          ).pipe(Effect.flatten)
 
           const enabled = yield* allowed
           if (!enabled.length) return { items: [], count: 0 }

@@ -615,10 +615,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
 
         const notes = yield* submit({ ...echo(account), app: "notes" })
         const listed = yield* client.execute(HttpClientRequest.get("/system/runs?app=notes", { headers: fresh }))
-        const page = yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: Schema.String })))(
-          yield* listed.json
-        )
-        assert.deepStrictEqual(page.map((run) => run.id), [notes.id])
+        const page = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            items: Schema.Array(Schema.Struct({ id: Schema.String })),
+            next: Schema.NullOr(Schema.String)
+          })
+        )(yield* listed.json)
+        assert.deepStrictEqual(page.items.map((run) => run.id), [notes.id])
 
         assert.strictEqual((yield* decide(fresh, 2)).status, 409)
         assert.strictEqual((yield* decide(fresh)).status, 200)

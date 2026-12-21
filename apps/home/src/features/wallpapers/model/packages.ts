@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { entryFormats, type Manifest } from "@envoyos/protocol/Wallpaper"
-import { encodePackage, maxBytes, unpack } from "@envoyos/protocol/WallpaperArchive"
+import { encodePackage, maxBytes, unpackAsync } from "@envoyos/protocol/WallpaperArchive"
 import { decodeScene } from "@envoyos/protocol/WallpaperScene"
 import { Effect, Result } from "effect"
 
@@ -47,9 +47,10 @@ export const restore = Effect.fnUntraced(function*(blob: Blob, name: string, id:
   if (blob.size > maxBytes) return yield* Effect.fail("Choose a wallpaper under 64 MiB.")
 
   const bytes = yield* read(blob)
+  const unpacked = yield* unpackAsync(bytes, name).pipe(Effect.mapError((error) => error.message.slice(0, 180)))
 
   const artwork = Result.gen(function*() {
-    const { manifest, files: entries } = yield* unpack(bytes, name)
+    const { manifest, files: entries } = unpacked
     const files = new Map<string, Blob>()
 
     for (const [path, content] of Object.entries(entries)) {

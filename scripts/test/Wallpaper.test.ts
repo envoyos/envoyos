@@ -1,8 +1,8 @@
 import { assert, it } from "@effect/vitest"
 import type { PackageError } from "@envoyos/protocol/Wallpaper"
-import { encodePackage, pack, unpack } from "@envoyos/protocol/WallpaperArchive"
-import { unpackWidget, widgetBytes } from "@envoyos/protocol/WidgetArchive"
-import { Result } from "effect"
+import { encodePackage, pack, unpack, unpackAsync } from "@envoyos/protocol/WallpaperArchive"
+import { unpackWidget, unpackWidgetAsync, widgetBytes } from "@envoyos/protocol/WidgetArchive"
+import { Effect, Result } from "effect"
 
 const encode = (text: string) => new TextEncoder().encode(text)
 
@@ -104,3 +104,18 @@ it("checks desktop widget packages before accepting scripts or custom settings",
   rejects(unpackWidget(Result.getOrThrow(pack({ ...files, ...extras }, "Demo")), "Demo"), "Entries", "64")
   rejects(unpackWidget(new Uint8Array(widgetBytes + 1), "Demo"), "ArchiveSize", "4")
 })
+
+it.effect("reads archives asynchronously with the same files and limits as the synchronous reader", () =>
+  Effect.gen(function*() {
+    const files = { "index.html": encode("<canvas></canvas>"), "images/sky.webp": new Uint8Array([1, 2]) }
+    const archive = Result.getOrThrow(pack(files, "Evening"))
+
+    assert.deepStrictEqual(yield* unpackAsync(archive, "renamed"), Result.getOrThrow(unpack(archive, "renamed")))
+
+    const extras = Object.fromEntries(Array.from({ length: 64 }, (_, i) => ["asset-" + i, encode("")]))
+    const crowded = Result.getOrThrow(pack({ ...files, ...extras }, "Demo"))
+    const error = yield* Effect.flip(unpackWidgetAsync(crowded, "Demo"))
+
+    rejects(Result.fail(error), "Entries", "64")
+    rejects(unpackWidget(crowded, "Demo"), "Entries", "64")
+  }))

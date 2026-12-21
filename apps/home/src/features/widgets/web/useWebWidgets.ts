@@ -23,7 +23,7 @@ export interface LocalWidget {
 }
 
 const inspect = Effect.fnUntraced(function*(file: File) {
-  const { unpackWidget, widgetBytes } = yield* Effect.tryPromise({
+  const { unpackWidgetAsync, widgetBytes } = yield* Effect.tryPromise({
     try: () => import("@envoyos/protocol/WidgetArchive"),
     catch: () => "Couldn’t open the widget reader. Reload and try again."
   })
@@ -40,8 +40,9 @@ const inspect = Effect.fnUntraced(function*(file: File) {
     catch: () => "Couldn’t load package support. Reload and try again."
   })
 
-  const { manifest, description, files } = yield* Effect.fromResult(
-    unpackWidget(new Uint8Array(buffer), file.name.replace(/\.[^.]+$/, ""))
+  const { manifest, description, files } = yield* unpackWidgetAsync(
+    new Uint8Array(buffer),
+    file.name.replace(/\.[^.]+$/, "")
   ).pipe(Effect.mapError((error) => error.message.slice(0, 180)))
 
   const assets = new Map<string, Blob>()

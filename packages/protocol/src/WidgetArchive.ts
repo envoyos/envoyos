@@ -3,11 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Option, Result, Schema } from "effect"
+import { Effect, Option, Result, Schema } from "effect"
 import { strFromU8 } from "fflate"
 
 import { Manifest, PackageError, validateManifest } from "./Wallpaper.ts"
-import { readArchive } from "./WallpaperArchive.ts"
+import { readArchive, readArchiveAsync } from "./WallpaperArchive.ts"
 
 /**
  * Largest widget archive accepted, in bytes.
@@ -16,6 +16,8 @@ import { readArchive } from "./WallpaperArchive.ts"
  * @since 0.0.1
  */
 export const widgetBytes = 4 * 1024 * 1024
+
+const widgetEntries = 64
 
 const metadata = Schema.Struct({
   schemaVersion: Manifest.fields.schemaVersion,
@@ -37,8 +39,23 @@ const decodeMetadata = Schema.decodeUnknownOption(Schema.fromJsonString(metadata
  * @since 0.0.1
  */
 export function unpackWidget(bytes: Uint8Array, title: string) {
+  return readArchive(bytes, widgetBytes, widgetEntries).pipe(Result.flatMap((files) => checked(files, title)))
+}
+
+/**
+ * Read one widget ZIP like `unpackWidget` without blocking the page. Fails with the same `PackageError`.
+ * @stability unstable
+ * @category decoding
+ * @since 0.0.1
+ */
+export function unpackWidgetAsync(bytes: Uint8Array, title: string) {
+  return readArchiveAsync(bytes, widgetBytes, widgetEntries).pipe(
+    Effect.flatMap((files) => Effect.fromResult(checked(files, title)))
+  )
+}
+
+function checked(files: Record<string, Uint8Array>, title: string) {
   return Result.gen(function*() {
-    const files = yield* readArchive(bytes, widgetBytes, 64)
     const source = files["widget.json"]
 
     if (source && source.length > 16384) return yield* Result.fail(new PackageError({ reason: "WidgetManifestSize" }))

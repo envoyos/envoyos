@@ -3,13 +3,14 @@ import { secretHex } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { events, vault } from "@envoyos/identity/Schema"
+import { resumeService, suspendedServices } from "@envoyos/identity/SuspendedCredentials"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 
-import { asRequest } from "../fixtures/Request.ts"
+import { asRequest, transactAs } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const ring = (current: string, keys: Record<string, string>) => Credentials.layer.pipe(Layer.provide([
@@ -105,5 +106,52 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
         assert.strictEqual((yield* Effect.flip(use(id)))._tag, "Reauthorize")
         assert.strictEqual((yield* Effect.flip(use(randomUUID())))._tag, "Missing")
       }).pipe(Effect.provide([ring("a", { a: secretHex() }), runtime]))
+    }))
+
+  it.effect("resumes the reviewed suspended credentials of one service and leaves the others suspended", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const owner = OwnerId.make(randomUUID())
+      const actor = { id: owner, kind: "owner", fresh: true } as const
+      const record = (service: string) => ({
+        id: randomUUID(),
+        owner,
+        service,
+        purpose: "fixture",
+        version: "a",
+        createdAt: 0,
+        rotatedAt: 0,
+        suspended: true,
+        ciphertext: "sealed"
+      })
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* db.insert(vault).values(["agent", "agent", "memory", "integrations"].map(record))
+        const suspended = (service: string) =>
+          db.$count(vault, and(eq(vault.owner, owner), eq(vault.service, service), eq(vault.suspended, true)))
+        const resume = (service: "agent" | "sync", count: number) =>
+          resumeService(service, count).pipe(transactAs(actor), Effect.flip, Effect.map((error) => error._tag))
+
+        const listed = yield* suspendedServices().pipe(transactAs(actor))
+        const stale = yield* resume("agent", 1)
+        const unchanged = yield* suspended("agent")
+        const none = yield* resume("sync", 1)
+        const resumed = yield* resumeService("agent", 2).pipe(transactAs(actor))
+        const audited = yield* db.select({ target: events.target }).from(events).where(
+          and(eq(events.actor, owner), eq(events.action, "credential.resume-service"))
+        )
+
+        assert.deepStrictEqual(listed, [{ service: "agent", suspended: 2 }, { service: "memory", suspended: 1 }])
+        assert.strictEqual(stale, "Conflict")
+        assert.strictEqual(unchanged, 2)
+        assert.strictEqual(none, "Missing")
+        assert.deepStrictEqual(resumed, { service: "agent", resumed: 2 })
+        assert.deepStrictEqual(
+          [yield* suspended("agent"), yield* suspended("memory"), yield* suspended("integrations")],
+          [0, 1, 1]
+        )
+        assert.deepStrictEqual(audited, [{ target: "agent" }])
+      }).pipe(Effect.provide(runtime))
     }))
 })

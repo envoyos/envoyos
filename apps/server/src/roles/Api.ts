@@ -67,7 +67,7 @@ export const apiContract = (config: ServerConfig) => {
     dashboardBootstrapRoutes(config),
     dashboardRoutes(config),
     telemetryRoutes(ids),
-    recoveryRoutes(),
+    recoveryRoutes(ids),
     ...ids.map((app) => browserTelemetry(app, revision)),
     agentRoutes(ids),
     ...ids.map((app) => applicationAgents(ids, app)),

@@ -7,10 +7,11 @@
 import { cacheConfig, connectValkey } from "@envoyos/cache/CacheConfig"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { capacity } from "@envoyos/limits/Policy"
-import { Config, Effect, Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import type { HttpServerRequest } from "effect/http"
 import { isIP, SocketAddress } from "node:net"
 
+import { type rateLimitBuckets, RateLimitSettings } from "../../config/RateLimitSettings.ts"
 import { charge } from "./Sensitive.ts"
 
 const defaults = {
@@ -24,7 +25,7 @@ const defaults = {
   mcp: 120,
   oauth: 30,
   installed: 1200
-}
+} satisfies Record<typeof rateLimitBuckets[number], number>
 
 function bucket(method: string, path: string) {
   if (
@@ -49,9 +50,8 @@ function bucket(method: string, path: string) {
 }
 
 /** @internal */
-export const clientKey = Config.Literals(["peer", "forwarded", "cloudflare"], "RATE_LIMIT_CLIENT").pipe(
-  Config.withDefault("peer"),
-  Config.map((source) => (request: HttpServerRequest.HttpServerRequest) => {
+export const clientKey = RateLimitSettings.useSync(
+  ({ client: source }) => (request: HttpServerRequest.HttpServerRequest) => {
     const peer = Option.getOrElse(request.peerAddress, () => "unknown")
     const value = source === "cloudflare" ?
       request.headers["cf-connecting-ip"]
@@ -63,7 +63,7 @@ export const clientKey = Config.Literals(["peer", "forwarded", "cloudflare"], "R
       ? new SocketAddress({ family: "ipv6", address }).address.replace(/^::ffff:(?=\d+\.)/, "")
       : address
     return sha256Hex(normalized)
-  })
+  }
 )
 
 /**
@@ -123,19 +123,12 @@ export class AdmissionUnavailable extends Schema.TaggedError<AdmissionUnavailabl
  * @since 0.0.1
  */
 export const admissionLayer = Effect.fnUntraced(function*(localDevelopment: boolean) {
-  const mode = yield* Config.Literals(["memory", "valkey", "postgres"], "RATE_LIMIT_PROVIDER").pipe(
-    Config.withDefault("memory")
-  )
+  const settings = yield* RateLimitSettings
+  const mode = settings.provider
   const remote = mode === "valkey" ? yield* connectValkey : undefined
   const { environment } = yield* cacheConfig
   // A full reload in dev reopens the live stream and refreshes every mounted query.
-  const limits = { ...defaults, read: localDevelopment ? 1800 : defaults.read }
-  for (const key of Object.keys(defaults) as Array<keyof typeof defaults>) {
-    limits[key] = yield* Config.schema(
-      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000000 })),
-      "RATE_LIMIT_" + key.toUpperCase() + "_RPM"
-    ).pipe(Config.withDefault(limits[key]))
-  }
+  const limits = { ...defaults, read: localDevelopment ? 1800 : defaults.read, ...settings.limits }
   const local = admission(limits)
   const demo = admission(limits)
   const totals = admission(limits, { clients: false })

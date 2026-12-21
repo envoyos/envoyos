@@ -11,7 +11,7 @@ import { events, families } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, like, sql } from "drizzle-orm"
-import { ConfigProvider, Deferred, Effect, Fiber, Schema } from "effect"
+import { Deferred, Effect, Fiber, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { authorize } from "../../src/modules/fixtures/Authority.ts"
@@ -19,6 +19,7 @@ import { demoRecords, resetDemo } from "../../src/modules/fixtures/Demo.ts"
 import { admissionLayer } from "../../src/platform/ratelimit/Admission.ts"
 import { limits } from "../../src/platform/ratelimit/Schema.ts"
 import { RateClient, retryAfter } from "../../src/platform/ratelimit/Sensitive.ts"
+import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const owner = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
@@ -148,9 +149,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
       const { runtime } = yield* Postgres
       const admit = yield* admissionLayer(false).pipe(
         Effect.provide([
-          ConfigProvider.layer(
-            ConfigProvider.fromUnknown({ RATE_LIMIT_PROVIDER: "postgres", RATE_LIMIT_READ_RPM: "5" })
-          ),
+          configured({ RATE_LIMIT_PROVIDER: "postgres", RATE_LIMIT_READ_RPM: "5" }),
           NodeServices.layer
         ])
       )

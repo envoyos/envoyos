@@ -59,7 +59,7 @@ import { Route as AppWorkflowsRouteImport } from "./routes/_app/workflows"
 import { Route as AppAccountsConnectionIdRouteImport } from "./routes/_app/accounts/$connectionId"
 import { Route as AppAgentRunsRunIdRouteImport } from "./routes/_app/agent-runs/$runId"
 import { Route as AppApplicationsIndexRouteImport } from "./routes/_app/applications/index"
-import { Route as AppApplicationsAppIdRouteImport } from "./routes/_app/applications/$appId"
+import { Route as AppApplicationsAppIdRouteRouteImport } from "./routes/_app/applications/$appId/route"
 import { Route as AppBindingsBindingIdRouteImport } from "./routes/_app/bindings/$bindingId"
 import { Route as AppDeploymentsDeploymentIdRouteImport } from "./routes/_app/deployments/$deploymentId"
 import { Route as AppDevicesDeviceIdRouteImport } from "./routes/_app/devices/$deviceId"
@@ -72,6 +72,11 @@ import { Route as AppTracesIndexRouteImport } from "./routes/_app/traces/index"
 import { Route as AppTracesTraceIdRouteImport } from "./routes/_app/traces/$traceId"
 import { Route as AppWebhooksWebhookIdRouteImport } from "./routes/_app/webhooks/$webhookId"
 import { Route as AppWorkflowsJobNameRouteImport } from "./routes/_app/workflows/$jobName"
+import { Route as AppApplicationsAppIdIndexRouteImport } from "./routes/_app/applications/$appId/index"
+import { Route as AppApplicationsAppIdDeploymentsRouteImport } from "./routes/_app/applications/$appId/deployments"
+import { Route as AppApplicationsAppIdIntelligenceRouteImport } from "./routes/_app/applications/$appId/intelligence"
+import { Route as AppApplicationsAppIdResourcesRouteImport } from "./routes/_app/applications/$appId/resources"
+import { Route as AppApplicationsAppIdSettingsRouteImport } from "./routes/_app/applications/$appId/settings"
 
 const AppRoute = AppRouteImport.update({
   id: "/_app",
@@ -322,11 +327,12 @@ const AppApplicationsIndexRoute = AppApplicationsIndexRouteImport.update({
   path: "/applications/",
   getParentRoute: () => AppRoute,
 } as any)
-const AppApplicationsAppIdRoute = AppApplicationsAppIdRouteImport.update({
-  id: "/applications/$appId",
-  path: "/applications/$appId",
-  getParentRoute: () => AppRoute,
-} as any)
+const AppApplicationsAppIdRouteRoute =
+  AppApplicationsAppIdRouteRouteImport.update({
+    id: "/applications/$appId",
+    path: "/applications/$appId",
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppBindingsBindingIdRoute = AppBindingsBindingIdRouteImport.update({
   id: "/$bindingId",
   path: "/$bindingId",
@@ -388,6 +394,36 @@ const AppWorkflowsJobNameRoute = AppWorkflowsJobNameRouteImport.update({
   path: "/$jobName",
   getParentRoute: () => AppWorkflowsRoute,
 } as any)
+const AppApplicationsAppIdIndexRoute =
+  AppApplicationsAppIdIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => AppApplicationsAppIdRouteRoute,
+  } as any)
+const AppApplicationsAppIdDeploymentsRoute =
+  AppApplicationsAppIdDeploymentsRouteImport.update({
+    id: "/deployments",
+    path: "/deployments",
+    getParentRoute: () => AppApplicationsAppIdRouteRoute,
+  } as any)
+const AppApplicationsAppIdIntelligenceRoute =
+  AppApplicationsAppIdIntelligenceRouteImport.update({
+    id: "/intelligence",
+    path: "/intelligence",
+    getParentRoute: () => AppApplicationsAppIdRouteRoute,
+  } as any)
+const AppApplicationsAppIdResourcesRoute =
+  AppApplicationsAppIdResourcesRouteImport.update({
+    id: "/resources",
+    path: "/resources",
+    getParentRoute: () => AppApplicationsAppIdRouteRoute,
+  } as any)
+const AppApplicationsAppIdSettingsRoute =
+  AppApplicationsAppIdSettingsRouteImport.update({
+    id: "/settings",
+    path: "/settings",
+    getParentRoute: () => AppApplicationsAppIdRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof AppIndexRoute
@@ -436,9 +472,9 @@ export interface FileRoutesByFullPath {
   "/usage": typeof AppUsageRoute
   "/webhooks": typeof AppWebhooksRouteWithChildren
   "/workflows": typeof AppWorkflowsRouteWithChildren
+  "/applications/$appId": typeof AppApplicationsAppIdRouteRouteWithChildren
   "/accounts/$connectionId": typeof AppAccountsConnectionIdRoute
   "/agent-runs/$runId": typeof AppAgentRunsRunIdRoute
-  "/applications/$appId": typeof AppApplicationsAppIdRoute
   "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
   "/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
   "/devices/$deviceId": typeof AppDevicesDeviceIdRoute
@@ -452,6 +488,11 @@ export interface FileRoutesByFullPath {
   "/applications/": typeof AppApplicationsIndexRoute
   "/runs/": typeof AppRunsIndexRoute
   "/traces/": typeof AppTracesIndexRoute
+  "/applications/$appId/deployments": typeof AppApplicationsAppIdDeploymentsRoute
+  "/applications/$appId/intelligence": typeof AppApplicationsAppIdIntelligenceRoute
+  "/applications/$appId/resources": typeof AppApplicationsAppIdResourcesRoute
+  "/applications/$appId/settings": typeof AppApplicationsAppIdSettingsRoute
+  "/applications/$appId/": typeof AppApplicationsAppIdIndexRoute
 }
 export interface FileRoutesByTo {
   "/accounts": typeof AppAccountsRouteWithChildren
@@ -502,7 +543,6 @@ export interface FileRoutesByTo {
   "/": typeof AppIndexRoute
   "/accounts/$connectionId": typeof AppAccountsConnectionIdRoute
   "/agent-runs/$runId": typeof AppAgentRunsRunIdRoute
-  "/applications/$appId": typeof AppApplicationsAppIdRoute
   "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
   "/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
   "/devices/$deviceId": typeof AppDevicesDeviceIdRoute
@@ -516,6 +556,11 @@ export interface FileRoutesByTo {
   "/applications": typeof AppApplicationsIndexRoute
   "/runs": typeof AppRunsIndexRoute
   "/traces": typeof AppTracesIndexRoute
+  "/applications/$appId/deployments": typeof AppApplicationsAppIdDeploymentsRoute
+  "/applications/$appId/intelligence": typeof AppApplicationsAppIdIntelligenceRoute
+  "/applications/$appId/resources": typeof AppApplicationsAppIdResourcesRoute
+  "/applications/$appId/settings": typeof AppApplicationsAppIdSettingsRoute
+  "/applications/$appId": typeof AppApplicationsAppIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -566,9 +611,9 @@ export interface FileRoutesById {
   "/_app/webhooks": typeof AppWebhooksRouteWithChildren
   "/_app/workflows": typeof AppWorkflowsRouteWithChildren
   "/_app/": typeof AppIndexRoute
+  "/_app/applications/$appId": typeof AppApplicationsAppIdRouteRouteWithChildren
   "/_app/accounts/$connectionId": typeof AppAccountsConnectionIdRoute
   "/_app/agent-runs/$runId": typeof AppAgentRunsRunIdRoute
-  "/_app/applications/$appId": typeof AppApplicationsAppIdRoute
   "/_app/bindings/$bindingId": typeof AppBindingsBindingIdRoute
   "/_app/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
   "/_app/devices/$deviceId": typeof AppDevicesDeviceIdRoute
@@ -582,6 +627,11 @@ export interface FileRoutesById {
   "/_app/applications/": typeof AppApplicationsIndexRoute
   "/_app/runs/": typeof AppRunsIndexRoute
   "/_app/traces/": typeof AppTracesIndexRoute
+  "/_app/applications/$appId/deployments": typeof AppApplicationsAppIdDeploymentsRoute
+  "/_app/applications/$appId/intelligence": typeof AppApplicationsAppIdIntelligenceRoute
+  "/_app/applications/$appId/resources": typeof AppApplicationsAppIdResourcesRoute
+  "/_app/applications/$appId/settings": typeof AppApplicationsAppIdSettingsRoute
+  "/_app/applications/$appId/": typeof AppApplicationsAppIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -632,9 +682,9 @@ export interface FileRouteTypes {
     | "/usage"
     | "/webhooks"
     | "/workflows"
+    | "/applications/$appId"
     | "/accounts/$connectionId"
     | "/agent-runs/$runId"
-    | "/applications/$appId"
     | "/bindings/$bindingId"
     | "/deployments/$deploymentId"
     | "/devices/$deviceId"
@@ -648,6 +698,11 @@ export interface FileRouteTypes {
     | "/applications/"
     | "/runs/"
     | "/traces/"
+    | "/applications/$appId/deployments"
+    | "/applications/$appId/intelligence"
+    | "/applications/$appId/resources"
+    | "/applications/$appId/settings"
+    | "/applications/$appId/"
   fileRoutesByTo: FileRoutesByTo
   to:
     | "/accounts"
@@ -698,7 +753,6 @@ export interface FileRouteTypes {
     | "/"
     | "/accounts/$connectionId"
     | "/agent-runs/$runId"
-    | "/applications/$appId"
     | "/bindings/$bindingId"
     | "/deployments/$deploymentId"
     | "/devices/$deviceId"
@@ -712,6 +766,11 @@ export interface FileRouteTypes {
     | "/applications"
     | "/runs"
     | "/traces"
+    | "/applications/$appId/deployments"
+    | "/applications/$appId/intelligence"
+    | "/applications/$appId/resources"
+    | "/applications/$appId/settings"
+    | "/applications/$appId"
   id:
     | "__root__"
     | "/_app"
@@ -761,9 +820,9 @@ export interface FileRouteTypes {
     | "/_app/webhooks"
     | "/_app/workflows"
     | "/_app/"
+    | "/_app/applications/$appId"
     | "/_app/accounts/$connectionId"
     | "/_app/agent-runs/$runId"
-    | "/_app/applications/$appId"
     | "/_app/bindings/$bindingId"
     | "/_app/deployments/$deploymentId"
     | "/_app/devices/$deviceId"
@@ -777,6 +836,11 @@ export interface FileRouteTypes {
     | "/_app/applications/"
     | "/_app/runs/"
     | "/_app/traces/"
+    | "/_app/applications/$appId/deployments"
+    | "/_app/applications/$appId/intelligence"
+    | "/_app/applications/$appId/resources"
+    | "/_app/applications/$appId/settings"
+    | "/_app/applications/$appId/"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1139,7 +1203,7 @@ declare module "@tanstack/react-router" {
       id: "/_app/applications/$appId"
       path: "/applications/$appId"
       fullPath: "/applications/$appId"
-      preLoaderRoute: typeof AppApplicationsAppIdRouteImport
+      preLoaderRoute: typeof AppApplicationsAppIdRouteRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/bindings/$bindingId": {
@@ -1225,6 +1289,41 @@ declare module "@tanstack/react-router" {
       fullPath: "/workflows/$jobName"
       preLoaderRoute: typeof AppWorkflowsJobNameRouteImport
       parentRoute: typeof AppWorkflowsRoute
+    }
+    "/_app/applications/$appId/": {
+      id: "/_app/applications/$appId/"
+      path: "/"
+      fullPath: "/applications/$appId/"
+      preLoaderRoute: typeof AppApplicationsAppIdIndexRouteImport
+      parentRoute: typeof AppApplicationsAppIdRouteRoute
+    }
+    "/_app/applications/$appId/deployments": {
+      id: "/_app/applications/$appId/deployments"
+      path: "/deployments"
+      fullPath: "/applications/$appId/deployments"
+      preLoaderRoute: typeof AppApplicationsAppIdDeploymentsRouteImport
+      parentRoute: typeof AppApplicationsAppIdRouteRoute
+    }
+    "/_app/applications/$appId/intelligence": {
+      id: "/_app/applications/$appId/intelligence"
+      path: "/intelligence"
+      fullPath: "/applications/$appId/intelligence"
+      preLoaderRoute: typeof AppApplicationsAppIdIntelligenceRouteImport
+      parentRoute: typeof AppApplicationsAppIdRouteRoute
+    }
+    "/_app/applications/$appId/resources": {
+      id: "/_app/applications/$appId/resources"
+      path: "/resources"
+      fullPath: "/applications/$appId/resources"
+      preLoaderRoute: typeof AppApplicationsAppIdResourcesRouteImport
+      parentRoute: typeof AppApplicationsAppIdRouteRoute
+    }
+    "/_app/applications/$appId/settings": {
+      id: "/_app/applications/$appId/settings"
+      path: "/settings"
+      fullPath: "/applications/$appId/settings"
+      preLoaderRoute: typeof AppApplicationsAppIdSettingsRouteImport
+      parentRoute: typeof AppApplicationsAppIdRouteRoute
     }
   }
 }
@@ -1349,6 +1448,29 @@ const AppWorkflowsRouteWithChildren = AppWorkflowsRoute._addFileChildren(
   AppWorkflowsRouteChildren,
 )
 
+interface AppApplicationsAppIdRouteRouteChildren {
+  AppApplicationsAppIdDeploymentsRoute: typeof AppApplicationsAppIdDeploymentsRoute
+  AppApplicationsAppIdIntelligenceRoute: typeof AppApplicationsAppIdIntelligenceRoute
+  AppApplicationsAppIdResourcesRoute: typeof AppApplicationsAppIdResourcesRoute
+  AppApplicationsAppIdSettingsRoute: typeof AppApplicationsAppIdSettingsRoute
+  AppApplicationsAppIdIndexRoute: typeof AppApplicationsAppIdIndexRoute
+}
+
+const AppApplicationsAppIdRouteRouteChildren: AppApplicationsAppIdRouteRouteChildren =
+  {
+    AppApplicationsAppIdDeploymentsRoute: AppApplicationsAppIdDeploymentsRoute,
+    AppApplicationsAppIdIntelligenceRoute:
+      AppApplicationsAppIdIntelligenceRoute,
+    AppApplicationsAppIdResourcesRoute: AppApplicationsAppIdResourcesRoute,
+    AppApplicationsAppIdSettingsRoute: AppApplicationsAppIdSettingsRoute,
+    AppApplicationsAppIdIndexRoute: AppApplicationsAppIdIndexRoute,
+  }
+
+const AppApplicationsAppIdRouteRouteWithChildren =
+  AppApplicationsAppIdRouteRoute._addFileChildren(
+    AppApplicationsAppIdRouteRouteChildren,
+  )
+
 interface AppRouteChildren {
   AppAccountsRoute: typeof AppAccountsRouteWithChildren
   AppActivityRoute: typeof AppActivityRoute
@@ -1396,7 +1518,7 @@ interface AppRouteChildren {
   AppWebhooksRoute: typeof AppWebhooksRouteWithChildren
   AppWorkflowsRoute: typeof AppWorkflowsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
-  AppApplicationsAppIdRoute: typeof AppApplicationsAppIdRoute
+  AppApplicationsAppIdRouteRoute: typeof AppApplicationsAppIdRouteRouteWithChildren
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppTracesTraceIdRoute: typeof AppTracesTraceIdRoute
   AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
@@ -1451,7 +1573,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppWebhooksRoute: AppWebhooksRouteWithChildren,
   AppWorkflowsRoute: AppWorkflowsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
-  AppApplicationsAppIdRoute: AppApplicationsAppIdRoute,
+  AppApplicationsAppIdRouteRoute: AppApplicationsAppIdRouteRouteWithChildren,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppTracesTraceIdRoute: AppTracesTraceIdRoute,
   AppApplicationsIndexRoute: AppApplicationsIndexRoute,

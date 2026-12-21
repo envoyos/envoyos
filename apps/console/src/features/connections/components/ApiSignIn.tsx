@@ -4,20 +4,24 @@
  * @since 0.0.1
  */
 import type { importApi, Route } from "@envoyos/protocol/OpenApi"
-import { apiSignIn, type discovery, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
-import { useMutation } from "@envoyos/react/Requests"
+import { apiSignIn, discovery, type providerSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { DialogBody, DialogFooter } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
-import { Redacted, Schema } from "effect"
-import { Atom } from "effect/reactivity"
-import { useState } from "react"
+import { useForm } from "@tanstack/react-form"
+import { Exit, Option, Redacted, Schema } from "effect"
+import { type ComponentProps, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { authorizeApi, discoverApi } from "../atoms/accounts.ts"
 import { rememberSetup } from "../model/setupReturn.ts"
+
+const decodeSignIn = Schema.decodeUnknownOption(apiSignIn)
+
+const decodeDiscovery = Schema.decodeUnknownOption(discovery)
 
 type Setup = typeof providerSetup.Type
 
@@ -29,37 +33,45 @@ const methods = [
   { id: "client_secret_post", name: "Client secret in form" }
 ]
 
-/** @internal */
+/**
+ * Start OAuth sign-in for an imported API and leave for the provider. `done` runs with the account when preview
+ * signs in at once.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
 export function useApiSignIn(done: (id: string) => void, setup = false) {
   const { operator } = useScreen()
-  const command = operator.command("authorizeApi")
-  const { result, submit } = useMutation(command)
-  const [error, show] = useState(false)
-
-  useSavedChange(result._tag === "Success" && !result.waiting, undefined, () => {
-    if (result._tag !== "Success") return
-
-    command.registry.set(command.atom, Atom.Reset)
-
-    if (typeof result.value === "string" && !operator.preview) {
-      rememberSetup("provider", setup ? location.pathname + location.hash : "")
-      location.assign(result.value)
-    } else if (Schema.is(Schema.Struct({ id: Schema.String }))(result.value)) done(result.value.id)
-  })
+  const write = useWrite(authorizeApi)
+  const [invalid, setInvalid] = useState(false)
 
   return {
-    waiting: result.waiting,
-    failed: error || result._tag === "Failure",
+    waiting: write.pending,
+    failed: invalid || write.failure !== undefined,
     signIn: (input: unknown, reviewed?: string) => {
-      if (!Schema.is(apiSignIn)(input)) return show(true)
-      show(false)
-      // The payload schema drops `reviewed`; the command reads it to pin the sign-in origin the owner saw.
-      submit({ key: crypto.randomUUID(), value: "", row: { ...input, reviewed } })
+      const signIn = decodeSignIn(input)
+
+      setInvalid(Option.isNone(signIn))
+      if (Option.isNone(signIn)) return
+
+      void write.submit({ signIn: signIn.value, reviewed }).then((exit) => {
+        if (Exit.isFailure(exit)) return
+
+        if ("url" in exit.value && !operator.preview) {
+          rememberSetup("provider", setup ? location.pathname + location.hash : "")
+          location.assign(exit.value.url)
+        } else if ("id" in exit.value) done(exit.value.id)
+      })
     }
   }
 }
 
-/** @internal */
+/**
+ * Review the provider's OAuth endpoints, choose a client and permissions, then sign in.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function ApiSignIn({ source, routes, back, done, setup }: {
   source: Source
   routes: ReadonlyArray<Route>
@@ -68,12 +80,12 @@ export function ApiSignIn({ source, routes, back, done, setup }: {
   setup: boolean
 }) {
   const { operator } = useScreen()
-  const command = operator.command("discoverApi")
-  const { result, submit } = useMutation(command)
+  const discover = useWrite(discoverApi)
   const { signIn, waiting, failed } = useApiSignIn(done, setup)
   const [manual, setManual] = useState(false)
   const [review, setReview] = useState<Setup>()
   const [request, setRequest] = useState<typeof discovery.Type>()
+  const [invalid, setInvalid] = useState(false)
   const [mode, setMode] = useState("")
   const [method, setMethod] = useState("none")
   const [extra, setExtra] = useState<Array<string>>([])
@@ -83,56 +95,81 @@ export function ApiSignIn({ source, routes, back, done, setup }: {
   const available = [...new Set([...(scheme?.scopes ?? []), ...review?.scopes ?? []])].filter((s) =>
     !required.includes(s)
   )
-  const loading = waiting || result.waiting
+  const loading = waiting || discover.pending
+  const form = useForm({
+    defaultValues: {
+      issuer: scheme?.issuer ?? "",
+      authorization: scheme?.authorization ?? "",
+      token: scheme?.token ?? "",
+      revocation: "",
+      clientId: "",
+      clientSecret: "",
+      scopes: ""
+    },
+    onSubmit: ({ value }) => {
+      const field = (key: keyof typeof value) => value[key].trim()
 
-  useSavedChange(!!request && result._tag === "Success" && !result.waiting, undefined, () => {
-    if (result._tag !== "Success" || !Schema.is(providerSetup)(result.value)) return
+      if (!review) {
+        const endpoints = decodeDiscovery({
+          origin,
+          issuer: field("issuer"),
+          authorization: manual ? field("authorization") : "",
+          token: manual ? field("token") : "",
+          revocation: manual ? field("revocation") : ""
+        })
 
-    const config = result.value
+        setInvalid(Option.isNone(endpoints))
+        if (Option.isNone(endpoints)) return
 
-    setReview(config)
-    setMode(config.saved ? "saved" : config.metadata ? "metadata" : config.registration ? "register" : "manual")
-    setMethod(methods.find((m) => config.methods.includes(m.id))?.id ?? "none")
-    setExtra([])
+        setRequest(endpoints.value)
 
-    command.registry.set(command.atom, Atom.Reset)
+        return discover.submit(endpoints.value).then((exit) => {
+          if (Exit.isFailure(exit)) return
+
+          const config = exit.value
+
+          setReview(config)
+          setMode(config.saved ? "saved" : config.metadata ? "metadata" : config.registration ? "register" : "manual")
+          setMethod(methods.find((m) => config.methods.includes(m.id))?.id ?? "none")
+          setExtra([])
+        })
+      }
+
+      signIn({
+        source,
+        discovery: request,
+        callback: review.callback,
+        mode,
+        method: mode === "metadata" ? "none" : method,
+        scopes: [...new Set([...required, ...extra, ...field("scopes").split(/\s+/).filter(Boolean)])],
+        ...mode === "manual" &&
+          {
+            clientId: field("clientId"),
+            ...method !== "none" && { clientSecret: Redacted.make(field("clientSecret")) }
+          }
+      }, review.authorization)
+    }
   })
+
+  const input = (name: keyof typeof form.state.values, props: Omit<ComponentProps<typeof Input>, "name">) => (
+    <form.Field name={name}>
+      {(field) => (
+        <Input
+          {...props}
+          value={field.state.value}
+          onBlur={field.handleBlur}
+          onChange={(event) => field.handleChange(event.currentTarget.value)}
+        />
+      )}
+    </form.Field>
+  )
 
   return (
     <form
       className="flex min-h-0 flex-col"
       onSubmit={(event) => {
         event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        const field = (key: string) => String(form.get(key) ?? "").trim()
-
-        if (!review) {
-          const row = {
-            origin,
-            issuer: field("issuer"),
-            authorization: field("authorization"),
-            token: field("token"),
-            revocation: field("revocation")
-          }
-
-          setRequest(row)
-          submit({ row, key: crypto.randomUUID(), value: "" })
-          return
-        }
-
-        signIn({
-          source,
-          discovery: request,
-          callback: review.callback,
-          mode,
-          method: mode === "metadata" ? "none" : method,
-          scopes: [...new Set([...required, ...extra, ...field("scopes").split(/\s+/).filter(Boolean)])],
-          ...mode === "manual" &&
-            {
-              clientId: field("clientId"),
-              ...method !== "none" && { clientSecret: Redacted.make(field("clientSecret")) }
-            }
-        }, review.authorization)
+        void form.handleSubmit()
       }}
     >
       <DialogBody className="grid grid-cols-1 gap-4">
@@ -158,22 +195,22 @@ export function ApiSignIn({ source, routes, back, done, setup }: {
                 change={(v) => setManual(v === "manual")}
               />
               <label className="grid gap-1.5">
-                Issuer URL (optional)<Input name="issuer" placeholder={origin} defaultValue={scheme?.issuer ?? ""} />
+                Issuer URL (optional){input("issuer", { placeholder: origin })}
               </label>
               {manual && (
                 <>
                   <label className="grid gap-1.5">
-                    Authorization URL<Input name="authorization" required defaultValue={scheme?.authorization ?? ""} />
+                    Authorization URL{input("authorization", { required: true })}
                   </label>
                   <label className="grid gap-1.5">
-                    Token URL<Input name="token" required defaultValue={scheme?.token ?? ""} />
+                    Token URL{input("token", { required: true })}
                   </label>
                   <label className="grid gap-1.5">
-                    Revocation URL (optional)<Input name="revocation" />
+                    Revocation URL (optional){input("revocation", {})}
                   </label>
                 </>
               )}
-              {result._tag === "Failure" && (
+              {(invalid || discover.failure !== undefined) && (
                 <p role="alert" className="text-danger">
                   Couldn’t verify these settings. Check the issuer or enter the provider’s HTTPS endpoints.
                 </p>
@@ -218,7 +255,7 @@ export function ApiSignIn({ source, routes, back, done, setup }: {
                     Register this redirect URI with your provider. EnvoyOS saves the client for future sign-ins.
                   </p>
                   <label className="grid gap-1.5">
-                    Client ID<Input name="clientId" autoComplete="off" required maxLength={2048} />
+                    Client ID{input("clientId", { autoComplete: "off", required: true, maxLength: 2048 })}
                   </label>
                 </>
               )}
@@ -227,13 +264,12 @@ export function ApiSignIn({ source, routes, back, done, setup }: {
               )}
               {mode === "manual" && method !== "none" && (
                 <label className="grid gap-1.5">
-                  Client secret<Input
-                    type="password"
-                    name="clientSecret"
-                    autoComplete="new-password"
-                    required
-                    maxLength={2048}
-                  />
+                  Client secret{input("clientSecret", {
+                    type: "password",
+                    autoComplete: "new-password",
+                    required: true,
+                    maxLength: 2048
+                  })}
                 </label>
               )}
               <section className="grid gap-2">
@@ -253,7 +289,7 @@ export function ApiSignIn({ source, routes, back, done, setup }: {
                   ))}
                 </div>
                 <label className="grid gap-1.5">
-                  Additional scopes<Input name="scopes" placeholder="Separate with spaces" />
+                  Additional scopes{input("scopes", { placeholder: "Separate with spaces" })}
                 </label>
                 <p className="text-xs text-fg-muted">
                   EnvoyOS renews access when the provider issues a refresh token. Some providers require offline_access.

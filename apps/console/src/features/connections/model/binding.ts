@@ -1,0 +1,74 @@
+/**
+ * App access to connected accounts as the Console reads it.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { bindingPolicy, environment } from "@envoyos/protocol/Integrations"
+import { Schema } from "effect"
+
+/**
+ * One app slot bound to an account target, with the operations it may call.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const Binding = Schema.Struct({
+  id: Schema.String,
+  app: Schema.String,
+  slot: Schema.String,
+  provider: Schema.String,
+  connection: Schema.String,
+  environment,
+  kind: Schema.String,
+  target: Schema.String,
+  revision: Schema.Int,
+  active: Schema.Boolean,
+  operations: Schema.Array(Schema.String),
+  policy: Schema.optionalKey(bindingPolicy),
+  allowedOperations: Schema.optionalKey(Schema.Array(Schema.String))
+})
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Binding = typeof Binding.Type
+
+/**
+ * One page of the targets an account can reach. `next` is `null` on the last page.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const TargetPage = Schema.Struct({
+  targets: Schema.Array(Schema.Struct({
+    id: Schema.String,
+    label: Schema.String,
+    allowedOperations: Schema.optionalKey(Schema.Array(Schema.String))
+  })),
+  next: Schema.NullOr(Schema.String)
+})
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type TargetPage = typeof TargetPage.Type
+
+/**
+ * One binding with the columns the grant list shows: the slot as its name, its operations, expiry and status.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function bindingRow(binding: Binding) {
+  return {
+    ...binding,
+    name: binding.slot,
+    access: binding.operations.join(", "),
+    expires: binding.policy?.expiresAt,
+    status: binding.active ? "Active" : "Revoked"
+  }
+}

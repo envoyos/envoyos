@@ -11,11 +11,12 @@ import {
   DatePickerInput,
   DatePickerTrigger
 } from "@envoyos/ui/date-picker"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { ChevronRightIcon, ClockIcon, GaugeIcon, SlidersHorizontalIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Switch } from "@envoyos/ui/switch"
 import { TimePicker } from "@envoyos/ui/time-picker"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 
 const lists = [
   ["inputFields", "Input fields"],
@@ -25,40 +26,77 @@ const lists = [
 
 const localDay = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 
-/** @internal */
-export function readLimits(form: FormData) {
-  const daily = form.get("daily")
-  const fields = Object.fromEntries(lists.flatMap(([key]) => {
-    const value = String(form.get(key) ?? "").trim()
-    return value ? [[key, value === "-" ? [] : value.split(/[,\s]+/)]] : []
-  }))
-  const policy = { ...fields, ...(daily && { dailyCalls: Number(daily) }) }
-  if (!form.has("expiryDay")) return policy
+/**
+ * A limit the access dialog's form holds as text.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type LimitName = "daily" | (typeof lists)[number][0]
 
-  const day = String(form.get("expiryDay"))
-  const minutes = Number(form.get("expiryTime"))
+/**
+ * One form field as the limits section renders it.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface LimitField {
+  readonly value: string
+  readonly error: string | undefined
+  readonly change: (value: string) => void
+  readonly blur: () => void
+}
+
+// Unix milliseconds as text, empty for no expiry, or `invalid` when the pickers name no local time.
+function expiryText(enabled: boolean, day: string | null, minutes: number) {
+  if (!enabled) return ""
+  if (!day) return "invalid"
+
   const date = new Date(day + "T00:00")
   date.setMinutes(minutes)
 
-  if (
-    !day || !Number.isFinite(date.getTime()) || localDay(date) !== day ||
-    date.getHours() * 60 + date.getMinutes() !== minutes
-  ) return undefined
-
-  return { ...policy, expiresAt: date.getTime() }
+  return Number.isFinite(date.getTime()) && localDay(date) === day &&
+      date.getHours() * 60 + date.getMinutes() === minutes
+    ? String(date.getTime())
+    : "invalid"
 }
 
-/** @internal */
-export function BindingLimits({ policy, destinations }: {
+/**
+ * The daily limit, expiry and field restrictions of one grant. `field` renders a form field, and `onExpiry` receives
+ * the expiry as Unix milliseconds text, empty for none or `invalid`. The restrictions open by themselves once
+ * recipient emails apply.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function BindingLimits({ policy, destinations, field, onExpiry, expiryError }: {
   policy: typeof bindingPolicy.Type | undefined
   destinations: boolean
+  field: (name: LimitName, render: (field: LimitField) => ReactNode) => ReactNode
+  onExpiry: (expiresAt: string) => void
+  expiryError: string | undefined
 }) {
   const expiry = policy?.expiresAt ? new Date(policy.expiresAt) : null
   const [enabled, setEnabled] = useState(!!expiry)
   const [day, setDay] = useState(expiry ? localDay(expiry) : null)
   const [minutes, setMinutes] = useState(expiry ? expiry.getHours() * 60 + expiry.getMinutes() : 12 * 60)
+  const [open, setOpen] = useState(!!policy?.inputFields || !!policy?.outputFields || destinations)
+  const [recipients, setRecipients] = useState(destinations)
   const now = new Date()
   const today = localDay(now)
+
+  if (destinations !== recipients) {
+    setRecipients(destinations)
+    if (destinations) setOpen(true)
+  }
+
+  function expire(next: { enabled?: boolean; day?: string | null; minutes?: number }) {
+    const state = { enabled, day, minutes, ...next }
+    if (next.enabled !== undefined) setEnabled(next.enabled)
+    if (next.day !== undefined) setDay(next.day)
+    if (next.minutes !== undefined) setMinutes(next.minutes)
+    onExpiry(expiryText(state.enabled, state.day, state.minutes))
+  }
 
   return (
     <section className="grid gap-3 border-t border-hairline pt-4">
@@ -66,21 +104,26 @@ export function BindingLimits({ policy, destinations }: {
         <span className="flex items-center gap-2">
           <GaugeIcon className="text-icon" size={16} />Daily call limit (UTC)
         </span>
-        <Input
-          type="number"
-          min={1}
-          max={2147483647}
-          name="daily"
-          className="w-32"
-          defaultValue={String(policy?.dailyCalls ?? "")}
-          placeholder="Unlimited"
-        />
+        {field("daily", (daily) => (
+          <Input
+            type="number"
+            min={1}
+            max={2147483647}
+            className="w-32"
+            aria-invalid={!!daily.error}
+            value={daily.value}
+            onBlur={daily.blur}
+            onChange={(event) => daily.change(event.currentTarget.value)}
+            placeholder="Unlimited"
+          />
+        ))}
       </label>
+      {field("daily", (daily) => daily.error && <p role="alert" className="text-xs text-danger">{daily.error}</p>)}
       <label className="flex cursor-pointer items-center justify-between gap-3">
         <span className="flex items-center gap-2">
           <ClockIcon className="text-icon" size={16} />Set expiration
         </span>
-        <Switch checked={enabled} onCheckedChange={setEnabled} />
+        <Switch checked={enabled} onCheckedChange={(checked) => expire({ enabled: checked })} />
       </label>
       {enabled && (
         <div className="grid gap-3 rounded-lg bg-panel p-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
@@ -90,7 +133,7 @@ export function BindingLimits({ policy, destinations }: {
               className="max-w-none"
               value={day}
               min={today}
-              onValueChange={(date) => setDay(typeof date === "string" ? date : null)}
+              onValueChange={(date) => expire({ day: typeof date === "string" ? date : null })}
             >
               <DatePickerInput aria-label="Expiration date" placeholder="Choose date" />
               <DatePickerClear aria-label="Clear expiration date" />
@@ -105,15 +148,14 @@ export function BindingLimits({ policy, destinations }: {
               aria-label="Expiration time"
               step={minutes % 15 ? 1 : 15}
               value={minutes}
-              onValueChange={setMinutes}
+              onValueChange={(value) => expire({ minutes: value })}
               isDisabled={(value) => day === today && value <= now.getHours() * 60 + now.getMinutes()}
             />
           </div>
-          <input type="hidden" name="expiryDay" value={day ?? ""} />
-          <input type="hidden" name="expiryTime" value={minutes} />
+          {expiryError && <p role="alert" className="text-xs text-danger sm:col-span-2">{expiryError}</p>}
         </div>
       )}
-      <details className="group" open={!!policy?.inputFields || !!policy?.outputFields || destinations}>
+      <details className="group" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary className="focus-ring flex cursor-pointer list-none items-center gap-2 rounded-sm">
           <SlidersHorizontalIcon className="text-icon" size={16} />
           Field and recipient restrictions
@@ -126,14 +168,20 @@ export function BindingLimits({ policy, destinations }: {
           {lists.map(([key, label]) =>
             key !== "destinations" || destinations ?
               (
-                <label key={key} className="grid gap-1.5">
-                  {label}
-                  <Input
-                    name={key}
-                    placeholder="Allow all"
-                    defaultValue={policy?.[key]?.length === 0 ? "-" : policy?.[key]?.join(", ") ?? ""}
-                  />
-                </label>
+                <div key={key}>
+                  {field(key, (list) => (
+                    <Field invalid={!!list.error}>
+                      <FieldLabel>{label}</FieldLabel>
+                      <Input
+                        placeholder="Allow all"
+                        value={list.value}
+                        onBlur={list.blur}
+                        onChange={(event) => list.change(event.currentTarget.value)}
+                      />
+                      {list.error && <FieldError>{list.error}</FieldError>}
+                    </Field>
+                  ))}
+                </div>
               ) :
               null
           )}

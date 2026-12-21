@@ -211,8 +211,8 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
           item.id === row.id
             ? {
               ...item,
-              enabled: action === "changeWebhook" ? !item.enabled : item.enabled,
-              version: Number(item.version) + 1
+              enabled: action === "changeWebhook" ? row.enabled === true : item.enabled,
+              version: Number(item.version) + (action === "rotateWebhook" ? 1 : 0)
             }
             : item
         )

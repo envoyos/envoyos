@@ -29,8 +29,9 @@ export const liveKeys = {
   machine: (id) => queryKeys.machines.changed(id),
   notification: () => queryKeys.notifications.invalidate,
   connection: (id) => queryKeys.connections.changed(id),
-  binding: (id) => [...queryKeys.bindings.changed(id), ...queryKeys.connections.invalidate],
-  integration: () => [...queryKeys.tools.invalidate, ...queryKeys.connections.invalidate],
+  binding: (id) => queryKeys.bindings.changed(id),
+  // A tool call completed, failed or awaits approval: its receipt and the workflows that ran it.
+  integration: (id) => [...queryKeys.executions.changed(id), ...queryKeys.flows.invalidate],
   webhook: (id) => queryKeys.webhooks.changed(id),
   application: (id) => queryKeys.platform.changed(id),
   invitation: (id) => queryKeys.access.changed(id),

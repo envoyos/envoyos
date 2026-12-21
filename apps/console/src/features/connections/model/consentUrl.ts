@@ -21,7 +21,7 @@ export class UntrustedConsentUrl extends Schema.TaggedError<UntrustedConsentUrl>
  * @category models
  * @since 0.0.1
  */
-export const consentUrl = (url: string, reviewed?: string) => {
+export const consentUrl = (url: string, reviewed?: string): Effect.Effect<string, UntrustedConsentUrl> => {
   const consent = URL.parse(url)
   const trusted = reviewed === undefined || URL.parse(reviewed)?.origin === consent?.origin
 

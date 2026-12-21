@@ -636,7 +636,16 @@ export function createWorld(scenario: string) {
       id: "hook-1",
       rejected: 1,
       lastFailure: "Invalid signature",
-      events: ["issue.updated"]
+      events: ["issue.updated"],
+      deliveries: [{ id: "delivery-1", state: "failed", created: now - 5 * minute, direction: "outgoing" }]
+    }, {
+      label: "Release events",
+      provider: "github",
+      version: 1,
+      enabled: true,
+      id: "hook-2",
+      events: ["release.published"],
+      deliveries: []
     }],
     notifications: [{ name: "Personal email", kind: "email", verified: now - minute, disabled: null, id: "email" }],
     logs: runs.map((run, i) => ({

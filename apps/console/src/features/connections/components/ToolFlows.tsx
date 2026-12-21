@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useMutation } from "@envoyos/react/Requests"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -17,18 +16,26 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { ClockIcon, PlusIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { useForm } from "@tanstack/react-form"
+import { Exit, Schema } from "effect"
+import { AsyncResult, type Atom } from "effect/reactivity"
 import { useState } from "react"
+
 import { Choice } from "../../../components/Choice.tsx"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/records.ts"
-import { flowInput, flows } from "../atoms/connections.ts"
+import { controlFlow, flowInputAtom, flowReceiptsAtom, flowsAtom, saveFlow } from "../atoms/flows.ts"
+import { flowForm, type FlowFormValues, type FlowSchedule } from "../model/flowForm.ts"
 
 function InputReview({ id }: { id: string }) {
   const { operator } = useScreen()
-  const input = useAtomValue(operator.toolPreview?.input(id) ?? flowInput(id))
+  const input = useAtomValue(operator.toolPreview?.input(id) ?? flowInputAtom(id))
   if (input._tag !== "Success") {
     return (
       <p role="status">
@@ -47,27 +54,56 @@ function InputReview({ id }: { id: string }) {
   )
 }
 
+const schedules: ReadonlyArray<{ readonly id: typeof FlowSchedule.Type; readonly name: string }> = [
+  { id: "manual", name: "On demand" },
+  { id: "hourly", name: "Every hour" },
+  { id: "daily", name: "Every 24 hours" },
+  { id: "webhook.received", name: "Any verified webhook" },
+  { id: "storage.upload.completed", name: "First app finishes an upload" },
+  { id: "sync.updated", name: "First app finishes a sync" }
+]
+
 function CreateFlow({ close }: { close: () => void }) {
-  const { rows, operator } = useScreen()
-  const save = useMutation(operator.command("saveFlow"))
+  const { notify } = useScreen()
+  const save = useWrite(saveFlow)
   const [id] = useState(() => crypto.randomUUID())
-  const [receipts, set] = useState<Array<string>>([])
-  const [name, rename] = useState("")
-  const [when, schedule] = useState("manual")
-  const [failure, policy] = useState("pause")
-  const [background, grant] = useState(false)
-  const options = rows.filter((row) => row.source === "owner" && row.state === "completed").map((row) => ({
-    id: String(row.id),
-    name: humanize(String(row.operation)) + " / " + String(row.target) + " / " +
-      new Date(Number(row.started)).toLocaleString()
-  }))
-  const app = String(rows.find((row) => row.id === receipts[0])?.app)
-  const trigger = when === "manual"
-    ? { kind: when }
-    : when === "daily" || when === "hourly"
-    ? { kind: "interval", everyMs: when === "daily" ? 86400000 : 3600000 }
-    : { kind: "event", event: when, app: when === "webhook.received" ? "system" : app }
-  useSavedChange(save.result._tag === "Success" && !save.result.waiting, "Workflow saved", close)
+  const [app, setApp] = useState("")
+  const receipts = useAtomValue(flowReceiptsAtom(app))
+  const calls = AsyncResult.isSuccess(receipts) ? receipts.value : []
+  const defaultValues: FlowFormValues = {
+    name: "",
+    app: "",
+    receipts: [],
+    schedule: "manual",
+    onFailure: "pause",
+    background: false
+  }
+  const form = useForm({
+    defaultValues,
+    validators: { onChange: Schema.toStandardSchemaV1(flowForm(id)) },
+    onSubmit: ({ value }) =>
+      save.submit(Schema.decodeSync(flowForm(id))(value)).then((exit) => {
+        if (Exit.isFailure(exit)) return
+        notify("Workflow saved")
+        close()
+      })
+  })
+  const label = (receipt: string) => {
+    const call = calls.find((item) => item.id === receipt)
+
+    return call && humanize(call.operation) + " / " + (call.target ?? "") + " / " +
+        new Date(call.started).toLocaleString()
+  }
+
+  // The first step sets the workflow's app. Removing every step lets another app's calls back in.
+  function steps(next: ReadonlyArray<string>) {
+    const first = next.length ? app || calls.find((item) => item.id === next[0])?.app || "" : ""
+    setApp(first)
+    form.setFieldValue("app", first)
+    form.setFieldValue("receipts", next)
+    form.setFieldValue("background", false)
+  }
+
   return (
     <Dialog
       open
@@ -84,106 +120,205 @@ function CreateFlow({ close }: { close: () => void }) {
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-4">
-          <label className="grid gap-1.5">
-            Workflow name<Input
-              value={name}
-              maxLength={128}
-              onChange={(event) => rename(event.target.value)}
-              placeholder="Daily inbox check"
-            />
-          </label>
-          {receipts.map((receipt, index) => (
-            <section key={index} className="grid min-w-0 gap-2 rounded-lg border border-hairline p-3">
-              <div className="flex items-center justify-between gap-3">
-                <span>{index + 1}. {options.find((item) => item.id === receipt)?.name}</span>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    set(receipts.filter((_, i) => i !== index))
-                    grant(false)
-                  }}
-                >
-                  Remove
-                </Button>
-              </div>
-              <InputReview id={receipt} />
-            </section>
-          ))}
-          <Choice
-            label="Add a step"
-            value=""
-            options={options}
-            disabled={receipts.length >= 20}
-            change={(receipt) => {
-              set([...receipts, receipt])
-              grant(false)
-            }}
-          />
+          <form.Field name="name">
+            {(field) => (
+              <Field invalid={!!fieldError(field.state.meta)}>
+                <FieldLabel>Workflow name</FieldLabel>
+                <Input
+                  value={field.state.value}
+                  maxLength={128}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.currentTarget.value)}
+                  placeholder="Daily inbox check"
+                />
+                {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="receipts">
+            {(field) => (
+              <>
+                {field.state.value.map((receipt, index) => (
+                  <section key={receipt} className="grid min-w-0 gap-2 rounded-lg border border-hairline p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span>{index + 1}. {label(receipt)}</span>
+                      <Button
+                        variant="ghost"
+                        onClick={() => steps(field.state.value.filter((_, i) => i !== index))}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                    <InputReview id={receipt} />
+                  </section>
+                ))}
+                <Choice
+                  label="Add a step"
+                  value=""
+                  loading={AsyncResult.isInitial(receipts)}
+                  options={calls.filter((call) => !field.state.value.includes(call.id)).map((call) => ({
+                    id: call.id,
+                    name: label(call.id) ?? call.id
+                  }))}
+                  disabled={field.state.value.length >= 20}
+                  change={(receipt) => steps([...field.state.value, receipt])}
+                />
+                {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+              </>
+            )}
+          </form.Field>
+          <form.Field name="app">
+            {(field) => fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+          </form.Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Choice
-              label="Run"
-              options={[
-                { id: "manual", name: "On demand" },
-                { id: "hourly", name: "Every hour" },
-                { id: "daily", name: "Every 24 hours" },
-                { id: "webhook.received", name: "Any verified webhook" },
-                { id: "storage.upload.completed", name: "First app finishes an upload" },
-                { id: "sync.updated", name: "First app finishes a sync" }
-              ]}
-              value={when}
-              change={(value) => {
-                schedule(value)
-                grant(false)
-              }}
-            />
-            <Choice
-              label="If a step fails"
-              options={[{ id: "pause", name: "Pause workflow" }, { id: "continue", name: "Wait for next run" }]}
-              value={failure}
-              change={policy}
-            />
+            <form.Field name="schedule">
+              {(field) => (
+                <Choice
+                  label="Run"
+                  options={schedules}
+                  value={field.state.value}
+                  change={(value) => {
+                    const chosen = schedules.find((item) => item.id === value)
+                    if (!chosen) return
+                    field.handleChange(chosen.id)
+                    form.setFieldValue("background", false)
+                  }}
+                />
+              )}
+            </form.Field>
+            <form.Field name="onFailure">
+              {(field) => (
+                <Choice
+                  label="If a step fails"
+                  options={[{ id: "pause", name: "Pause workflow" }, { id: "continue", name: "Wait for next run" }]}
+                  value={field.state.value}
+                  change={(value) => field.handleChange(value === "continue" ? "continue" : "pause")}
+                />
+              )}
+            </form.Field>
           </div>
-          <label className="flex items-start gap-2">
-            <Checkbox checked={background} onCheckedChange={(value) => grant(value === true)} />
-            <span>
-              Allow these calls to run in the background.<span className="block text-xs text-fg-muted">
-                Writes still need your approval in execution history.
-              </span>
-            </span>
-          </label>
+          <form.Field name="background">
+            {(field) => (
+              <label className="flex items-start gap-2">
+                <Checkbox
+                  checked={field.state.value}
+                  onCheckedChange={(value) => field.handleChange(value === true)}
+                />
+                <span>
+                  Allow these calls to run in the background.<span className="block text-xs text-fg-muted">
+                    Writes still need your approval in execution history.
+                  </span>
+                </span>
+              </label>
+            )}
+          </form.Field>
+          {AsyncResult.isFailure(receipts) && <p role="alert">Couldn’t load recent calls. Refresh to try again.</p>}
           {save.result._tag === "Failure" && (
-            <p role="alert">Couldn’t save. Verify access and use calls with current inputs.</p>
+            <p role="alert">
+              {failureMessage(save.result) ?? "Couldn’t save. Verify access and use calls with current inputs."}
+            </p>
           )}
         </DialogBody>
         <DialogFooter>
           <DialogClose>Cancel</DialogClose>
-          <Button
-            loading={save.result.waiting}
-            disabled={save.result.waiting || !name.trim() || !background || !receipts.length}
-            onClick={() =>
-              save.submit({ key: id, row: { id, name, receipts, background, trigger, onFailure: failure }, value: "" })}
+          <form.Subscribe
+            selector={(state) => !state.values.name.trim() || !state.values.background || !state.values.receipts.length}
           >
-            Save workflow
-          </Button>
+            {(incomplete) => (
+              <Button
+                loading={save.pending}
+                disabled={save.pending || incomplete}
+                onClick={() => void form.handleSubmit()}
+              >
+                Save workflow
+              </Button>
+            )}
+          </form.Subscribe>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
 
-/** @internal */
+type Flow = Atom.Success<typeof flowsAtom>[number]
+
+function FlowCard({ flow }: { flow: Flow }) {
+  const { notify } = useScreen()
+  const control = useWrite(controlFlow(flow.id))
+  const [remove, confirm] = useState(false)
+  const run = (action: "run" | "pause" | "enable" | "delete") => {
+    confirm(false)
+    void control.submit({ key: crypto.randomUUID(), action }).then((exit) => {
+      if (Exit.isSuccess(exit)) notify("Workflow updated")
+    })
+  }
+
+  return (
+    <details className="rounded-xl border border-hairline bg-panel">
+      <summary className="cursor-pointer px-4 py-3">
+        <span className="font-medium">{flow.name}</span>
+        <span className="ml-3 text-xs text-fg-muted">
+          {flow.enabled
+            ? flow.nextAt
+              ? "Next run " + new Date(flow.nextAt).toLocaleString()
+              : flow.trigger.kind === "event"
+              ? humanize(flow.trigger.event)
+              : "On demand"
+            : "Paused"}
+        </span>
+        {flow.runs[0] && <span className="float-right text-xs">{humanize(flow.runs[0].status)}</span>}
+      </summary>
+      <div className="grid gap-3 border-t border-hairline p-4">
+        {flow.steps.map((step, i) => (
+          <p key={i}>
+            {i + 1}. {humanize(step.operation)}{" "}
+            <span className="ml-2 text-fg-muted">{step.account} / {step.target}</span>
+          </p>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={!flow.enabled || control.pending} onClick={() => run("run")}>Run now</Button>
+          <Button
+            variant="secondary"
+            disabled={control.pending}
+            onClick={() => run(flow.enabled ? "pause" : "enable")}
+          >
+            {flow.enabled ? "Pause" : "Enable"}
+          </Button>
+          <Button variant="ghost" disabled={control.pending} onClick={() => remove ? run("delete") : confirm(true)}>
+            {remove ? "Confirm deletion" : "Delete"}
+          </Button>
+        </div>
+        {control.result._tag === "Failure" && (
+          <p role="alert">
+            {failureMessage(control.result) ?? "Couldn’t update the workflow. Verify your session and try again."}
+          </p>
+        )}
+        {flow.runs.map((item) => (
+          <div className="grid gap-1 border-t border-hairline pt-2 text-xs" key={item.id}>
+            <p>
+              {new Date(item.updated).toLocaleString()} {humanize(item.status)} {item.reason && humanize(item.reason)}
+            </p>
+            {item.receipts.map((receipt) => (
+              <code className="text-fg-muted wrap-anywhere" key={receipt}>{receipt}</code>
+            ))}
+          </div>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+/**
+ * The owner's saved workflows, each with its controls, and the dialog that saves a new one.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function ToolFlows() {
   const { operator } = useScreen()
-  const list = useAtomValue(operator.toolPreview?.flows ?? flows)
+  const list = useAtomValue(operator.toolPreview?.flows ?? flowsAtom)
   const [creating, create] = useState(false)
-  const [remove, confirm] = useState("")
-  const control = useMutation(operator.command("controlFlow"))
-  useSavedChange(control.result._tag === "Success" && !control.result.waiting, "Workflow updated")
-  const run = (id: string, action: string) => {
-    const key = crypto.randomUUID()
-    control.submit({ row: { key, id, action }, key, value: "" })
-    confirm("")
-  }
+
   return (
     <section className="mb-4 grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -195,70 +330,13 @@ export function ToolFlows() {
         </Button>
       </div>
       {creating && <CreateFlow close={() => create(false)} />}
-      {list._tag === "Success" ?
-        list.value.map((flow) => (
-          <details key={flow.id} className="rounded-xl border border-hairline bg-panel">
-            <summary className="cursor-pointer px-4 py-3">
-              <span className="font-medium">{flow.name}</span>
-              <span className="ml-3 text-xs text-fg-muted">
-                {flow.enabled
-                  ? flow.nextAt
-                    ? "Next run " + new Date(flow.nextAt).toLocaleString()
-                    : flow.trigger.kind === "event"
-                    ? humanize(flow.trigger.event)
-                    : "On demand"
-                  : "Paused"}
-              </span>
-              {flow.runs[0] && <span className="float-right text-xs">{humanize(flow.runs[0].status)}</span>}
-            </summary>
-            <div className="grid gap-3 border-t border-hairline p-4">
-              {flow.steps.map((step, i) => (
-                <p key={i}>
-                  {i + 1}. {humanize(step.operation)}{" "}
-                  <span className="ml-2 text-fg-muted">{step.account} / {step.target}</span>
-                </p>
-              ))}
-              <div className="flex flex-wrap gap-2">
-                <Button disabled={!flow.enabled || control.result.waiting} onClick={() => run(flow.id, "run")}>
-                  Run now
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={control.result.waiting}
-                  onClick={() => run(flow.id, flow.enabled ? "pause" : "enable")}
-                >
-                  {flow.enabled ? "Pause" : "Enable"}
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={control.result.waiting}
-                  onClick={() => remove === flow.id ? run(flow.id, "delete") : confirm(flow.id)}
-                >
-                  {remove === flow.id ? "Confirm deletion" : "Delete"}
-                </Button>
-              </div>
-              {flow.runs.map((item) => (
-                <div className="grid gap-1 border-t border-hairline pt-2 text-xs" key={item.id}>
-                  <p>
-                    {new Date(item.updated).toLocaleString()} {humanize(item.status)}{" "}
-                    {item.reason && humanize(item.reason)}
-                  </p>
-                  {item.receipts.map((receipt) => (
-                    <code className="text-fg-muted wrap-anywhere" key={receipt}>{receipt}</code>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </details>
-        )) :
+      {AsyncResult.isSuccess(list) ?
+        list.value.map((flow) => <FlowCard key={flow.id} flow={flow} />) :
         (
           <p role="status">
-            {list._tag === "Failure" ? "Couldn’t load workflows. Refresh to try again." : "Loading workflows…"}
+            {AsyncResult.isFailure(list) ? "Couldn’t load workflows. Refresh to try again." : "Loading workflows…"}
           </p>
         )}
-      {control.result._tag === "Failure" && (
-        <p role="alert">Couldn’t update the workflow. Verify your session and try again.</p>
-      )}
     </section>
   )
 }

@@ -1,42 +1,61 @@
 /**
- * Binding details for the selected record.
+ * One app grant: edit or remove it, check a call through it, and its recent requests.
  * @stability unstable
  * @since 0.0.1
  */
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useParams } from "@tanstack/react-router"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
-import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
+
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { bindingsAtom } from "../atoms/bindings.ts"
 import { BindingDialog } from "../components/BindingDialog.tsx"
 import { OperationPreview } from "../components/OperationPreview.tsx"
+import { RecentRequests } from "../components/RecentRequests.tsx"
+import { RevokeBinding } from "../components/RevokeBinding.tsx"
+import type { Binding } from "../model/binding.ts"
+import { bindingActions } from "../model/bindingActions.ts"
+
+function Details({ binding }: { binding: Binding }) {
+  const { href } = useScreen()
+  const [open, setOpen] = useState<"edit" | "revoke">()
+
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <Button size="sm" variant="secondary" onClick={() => setOpen("edit")}>
+          {binding.active ? "Edit access" : "Restore access"}
+        </Button>
+        {bindingActions.revoke.available(binding) && (
+          <Button size="sm" variant="ghost" onClick={() => setOpen("revoke")}>{bindingActions.revoke.label}</Button>
+        )}
+        {open === "edit" && <BindingDialog current={binding} close={() => setOpen(undefined)} />}
+        {open === "revoke" && <RevokeBinding binding={binding} close={() => setOpen(undefined)} />}
+      </div>
+      {binding.active && <OperationPreview key={binding.revision} binding={binding} />}
+      <a className="mb-3 inline-block text-accent-700 hover:underline" href={href("accounts", binding.connection)}>
+        View connected account
+      </a>
+      <RecentRequests match={(request) => request.binding === binding.id} />
+    </>
+  )
+}
 
 /**
+ * The grant the route names. The list route renders its pending and failure states.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function BindingScreen() {
-  const [open, setOpen] = useState(false)
-  const screen = useScreen()
-  const row = screen.selected
+  const { bindingId } = useParams({ from: "/_app/bindings/$bindingId" })
+  const bindings = Option.getOrElse(AsyncResult.value(useAtomValue(bindingsAtom)), () => [])
+  const binding = bindings.find(({ id }) => id === bindingId)
 
-  if (!row) return null
+  if (!binding) return null
 
-  return (
-    <>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
-          {row.active ? "Edit access" : "Restore access"}
-        </Button>
-        {open && <BindingDialog current={row} close={() => setOpen(false)} />}
-      </div>
-      {row.active === true && <OperationPreview key={String(row.revision)} binding={row} />}
-      {typeof row.connection === "string" && (
-        <a className="mb-3 inline-block text-accent-700 hover:underline" href={screen.href("accounts", row.connection)}>
-          View connected account
-        </a>
-      )}
-      <RelatedActivity {...screen} page="executions" match={(request) => request.binding === row.id} />
-    </>
-  )
+  return <Details key={binding.id} binding={binding} />
 }

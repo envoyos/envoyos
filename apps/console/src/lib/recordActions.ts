@@ -116,9 +116,6 @@ export interface Change {
 export const receipts: Partial<Record<Change["action"], string>> = {
   drain: "Machine is draining",
   enable: "Machine resumed",
-  test: "Connection check complete",
-  disconnect: "Account disconnected",
-  unbind: "Access removed",
   revoke: "Device revoked",
   unpublish: "Share revoked",
   confirm: "Invitation approved",
@@ -127,8 +124,7 @@ export const receipts: Partial<Record<Change["action"], string>> = {
   remove: "Invitation revoked",
   close: "Session closed",
   revokeClient: "Client revoked",
-  stop: "Cancellation requested",
-  redeliver: "Delivery retry requested"
+  stop: "Cancellation requested"
 }
 
 /**
@@ -142,14 +138,6 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
   switch (page) {
     case "machines":
       return row.revoked ? [] : [row.draining ? "enable" : "drain"]
-    case "accounts":
-      if (row.provider === "openapi") return row.state === "disconnected" ? [] : ["disconnect"]
-      if (String(row.provider).toLowerCase() === "google") {
-        return row.state === "disconnected" ? ["reconnect"] : ["test", "reconnect", "disconnect"]
-      }
-      return row.state === "disconnected" ? [] : ["test", "disconnect"]
-    case "bindings":
-      return row.active ? ["unbind"] : []
     case "mcp":
       if (row.section === "Clients" && !row.revoked) return ["revokeClient"]
       return row.section === "Sessions" && !row.closed ? ["close"] : []

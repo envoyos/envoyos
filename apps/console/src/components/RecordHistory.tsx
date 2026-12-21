@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Button } from "@envoyos/ui/button"
 
 import { HistoryIcon } from "@envoyos/ui/icons"
 import { ExecutionRows } from "../features/execution/components/ExecutionRows.tsx"
@@ -20,7 +19,7 @@ import { TimelineStep } from "./TimelineStep.tsx"
  * @since 0.0.1
  */
 export function RecordHistory(
-  { entries, view: { page }, href, act }: Pick<Screen, "view" | "href" | "act"> & { entries: ReadonlyArray<Entry> }
+  { entries, view: { page }, href }: Pick<Screen, "view" | "href"> & { entries: ReadonlyArray<Entry> }
 ) {
   const history = entries.filter((item) => fields(item).some(([key]) => !["id", "trace", "key"].includes(key)))
 
@@ -63,7 +62,7 @@ export function RecordHistory(
   return (
     <section className="my-5">
       <h3 className="mb-3 font-medium">
-        {page === "accounts" ? "App access" : "Activity"}
+        Activity
       </h3>
       <ol className="ml-1 border-l border-hairline">
         {history.map((item, index) => {
@@ -95,12 +94,6 @@ export function RecordHistory(
               </div>
               <div className="flex flex-wrap gap-3 [&_a]:mt-1 [&_a:hover]:underline">
                 {machine && <a href={href("machines", machine)}>View machine</a>}
-                {page === "accounts" && typeof item.id === "string" && (
-                  <a href={href("bindings", item.id)}>View app access</a>
-                )}
-                {page === "webhooks" && item.state === "failed" && (
-                  <Button variant="ghost" onClick={() => act("redeliver", item)}>Retry delivery</Button>
-                )}
               </div>
             </li>
           )

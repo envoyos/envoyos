@@ -1,13 +1,22 @@
-import { ResourceList } from "../../../components/ResourceList.tsx"
-import { BindingDialog } from "../components/BindingDialog.tsx"
-import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
-
 /**
+ * App grants to connected accounts, with the open grant beside the list.
  * @stability unstable
- * @category components
  * @since 0.0.1
  */
-export function BindingsScreen() {
+import { useParams } from "@tanstack/react-router"
+
+import { QueryState } from "../../../components/QueryState.tsx"
+import { ResourceList } from "../../../components/ResourceList.tsx"
+import { bindingsAtom } from "../atoms/bindings.ts"
+import { BindingDialog } from "../components/BindingDialog.tsx"
+import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
+import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
+import { type Binding, bindingRow } from "../model/binding.ts"
+
+function Bindings({ bindings }: { bindings: ReadonlyArray<Binding> }) {
+  const { bindingId } = useParams({ strict: false })
+  const rows = bindings.map(bindingRow)
+
   return (
     <ResourceList
       header={
@@ -15,6 +24,22 @@ export function BindingsScreen() {
           {(close) => <BindingDialog close={close} />}
         </ConnectionHeader>
       }
+      rows={rows}
+      selected={rows.find(({ id }) => id === bindingId)}
     />
+  )
+}
+
+/**
+ * List the owner's app grants. The open grant's route renders its controls.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function BindingsScreen() {
+  return (
+    <QueryState atom={bindingsAtom} name="app access" pending={<ConnectionsSkeleton />}>
+      {(bindings) => <Bindings bindings={bindings} />}
+    </QueryState>
   )
 }

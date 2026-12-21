@@ -5,7 +5,7 @@
  */
 import { Effect } from "effect"
 
-import { connectionsQueries } from "../features/connections/atoms/connections.ts"
+import { connectionsQueries } from "../features/connections/atoms/pageQueries.ts"
 import { recoveryStatusAtom } from "../features/data/atoms/recovery.ts"
 import { intelligenceQueries } from "../features/intelligence/atoms/intelligence.ts"
 import { telemetryQueries } from "../features/observability/atoms/telemetry.ts"

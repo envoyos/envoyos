@@ -20,8 +20,8 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, humanize } from "../../../lib/records.ts"
-import { registrations } from "../../connections/atoms/connections.ts"
-import { accountProviders } from "../../connections/providerName.ts"
+import { registrationsAtom } from "../../connections/atoms/accounts.ts"
+import { accountProviders } from "../../connections/model/accountProviders.ts"
 import { hostStatusAtom } from "../../platform/atoms/host.ts"
 import type { Page } from "../../shell/model/pages.ts"
 import { infrastructureAtom, type ServiceCheck } from "../atoms/services.ts"
@@ -285,7 +285,7 @@ function LiveInventory({ rows }: { rows: ReadonlyArray<ServiceCheck> }) {
 
 function OAuthClients() {
   const { operator, notify } = useScreen()
-  const query = operator.toolPreview?.registrations ?? registrations
+  const query = operator.toolPreview?.registrations ?? registrationsAtom
   const clients = useAtomValue(query)
   const refresh = useAtomRefresh(query)
 

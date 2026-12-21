@@ -33,6 +33,8 @@ const resources = {
   bindings: resource("bindings"),
   tools: resource("tools"),
   webhooks: resource("webhooks"),
+  executions: resource("executions"),
+  flows: resource("flows"),
   storage: resource("storage"),
   uploads: resource("uploads"),
   access: resource("access"),

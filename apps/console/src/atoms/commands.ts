@@ -4,9 +4,6 @@
  * @since 0.0.1
  */
 import { notificationsCommands } from "../features/activity/atoms/inboxCommands.ts"
-import { connectionsCommands } from "../features/connections/atoms/connectionsActions.ts"
-import { deliveriesCommands } from "../features/connections/atoms/deliveriesActions.ts"
-import { grantCommands } from "../features/connections/atoms/grants.ts"
 import { executionCommands } from "../features/execution/atoms/executionActions.ts"
 import { intelligenceCommands } from "../features/intelligence/atoms/intelligenceActions.ts"
 import type { Change } from "../lib/recordActions.ts"
@@ -21,9 +18,6 @@ import type { Operation } from "./operation.ts"
  */
 export const commands: Partial<Record<Change["action"], Operation>> = {
   ...executionCommands,
-  ...deliveriesCommands,
-  ...connectionsCommands,
-  ...grantCommands,
   ...intelligenceCommands,
   ...notificationsCommands
 }

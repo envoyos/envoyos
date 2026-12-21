@@ -5,13 +5,11 @@
  */
 import { Effect } from "effect"
 
-import { connectionsDetails } from "../features/connections/atoms/connections.ts"
 import { intelligenceDetails } from "../features/intelligence/atoms/intelligence.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import type { Projection } from "./context.ts"
 
 const details: Partial<Record<Page, Projection>> = {
-  ...connectionsDetails,
   ...intelligenceDetails
 }
 

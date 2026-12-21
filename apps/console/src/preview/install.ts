@@ -231,8 +231,6 @@ export function preview(scenario: string) {
             { kind: "Generation", operation: "Summarize results", created: now - 20000 }
           ]
         }
-        if (page === "accounts") return fixtures.bindings.filter((item) => item.connection === id)
-        if (page === "webhooks") return [{ id: "delivery-1", state: "failed", name: "Issue updated" }]
         if (page === "events") return [{ subscriber: "Search index", state: "Delivered" }]
         if (page === "queues" && id === "policies") {
           return scenario === "empty" ? [] : fixtures.queues.map((row) => ({ ...row }))

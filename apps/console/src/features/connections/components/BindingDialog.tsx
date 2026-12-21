@@ -4,9 +4,8 @@
  * @since 0.0.1
  */
 import type { Requirement } from "@envoyos/protocol/Integrations"
-import { bind, bindingPolicy } from "@envoyos/protocol/Integrations"
 import { AppMark } from "@envoyos/react-host/AppLabel"
-import { useMutation, useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import {
@@ -19,31 +18,29 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { CodeXmlIcon, GlobeIcon, SearchIcon, ServerIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
-import { Schema } from "effect"
+import { useForm } from "@tanstack/react-form"
+import { Exit, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
-import { type Entry, humanize } from "../../../lib/records.ts"
-import { serviceApp } from "../../platform/model/serviceApp.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
+import { humanize } from "../../../lib/records.ts"
+import { accountsAtom } from "../atoms/accounts.ts"
+import { canUseAccounts, serviceAppsAtom } from "../atoms/apps.ts"
+import { assignBinding, discoverTargets } from "../atoms/bindings.ts"
+import { operationsAtom } from "../atoms/tools.ts"
+import type { Binding } from "../model/binding.ts"
+import { bindingForm, BindingFormValues, type BindingSelection, listText } from "../model/bindingForm.ts"
 import { AccountMark } from "./AccountMark.tsx"
-import { BindingLimits, readLimits } from "./BindingLimits.tsx"
-
-const permissions = Schema.Array(Schema.String)
-
-const targets = Schema.Struct({
-  targets: Schema.Array(Schema.Struct({
-    id: Schema.String,
-    label: Schema.String,
-    allowedOperations: Schema.optionalKey(permissions)
-  })),
-  next: Schema.NullOr(Schema.String)
-})
+import { BindingLimits } from "./BindingLimits.tsx"
 
 function Target(
   { account, kind, value, change }: {
@@ -53,25 +50,22 @@ function Target(
     change: (id: string, allowed?: ReadonlyArray<string>) => void
   }
 ) {
-  const { operator } = useScreen()
-  const { submit, result } = useMutation(operator.command("discoverTargets"))
+  const discover = useWrite(discoverTargets(account))
   const [options, setOptions] = useState<
     Array<{ id: string; name: string; allowedOperations?: ReadonlyArray<string> }>
   >([])
   const [cursor, setCursor] = useState<string | null>()
-  const [started, setStarted] = useState(false)
 
-  useSavedChange(started && result._tag === "Success" && !result.waiting, undefined, () => {
-    if (result._tag === "Success" && Schema.is(targets)(result.value)) {
-      const rows = result.value.targets.map(({ label, ...item }) => ({ ...item, name: label }))
+  function more() {
+    void discover.submit({ kind, ...cursor && { cursor } }).then((exit) => {
+      if (Exit.isFailure(exit)) return
+      const rows = exit.value.targets.map(({ label, ...item }) => ({ ...item, name: label }))
       const selected = rows.find((item) => item.id === value)
       if (selected) change(selected.id, selected.allowedOperations)
-      const choices = [...new Map([...options, ...rows].map((item) => [item.id, item])).values()]
-      setOptions(choices)
-      setCursor(result.value.next)
-    }
-    setStarted(false)
-  })
+      setOptions((previous) => [...new Map([...previous, ...rows].map((item) => [item.id, item])).values()])
+      setCursor(exit.value.next)
+    })
+  }
 
   return (
     <div className="grid gap-1.5">
@@ -89,21 +83,18 @@ function Target(
             type="button"
             variant="secondary"
             className="h-8"
-            loading={result.waiting}
-            disabled={!account || !kind || result.waiting}
-            onClick={() => {
-              setStarted(true)
-              submit({ row: { id: account, kind, cursor }, key: crypto.randomUUID(), value: "" })
-            }}
+            loading={discover.pending}
+            disabled={!account || !kind || discover.pending}
+            onClick={more}
           >
             <SearchIcon />
             {cursor ? "More" : "Discover"}
           </Button>
         )}
       </div>
-      {started && result._tag === "Failure" && (
+      {AsyncResult.isFailure(discover.result) && (
         <p role="alert" className="text-danger">
-          {failureMessage(result) ?? "Could not discover targets. Check account access."}
+          {failureMessage(discover.result) ?? "Could not discover targets. Check account access."}
         </p>
       )}
       {cursor === null && !options.length && <p className="text-fg-muted">No accessible targets found.</p>}
@@ -111,61 +102,66 @@ function Target(
   )
 }
 
-/** @internal */
+/**
+ * Grant an app access to one account target, or edit the grant `current`. A `request` is an app's setup ticket: it
+ * fixes the app, slot and provider, and `rows` are the app's grants, so a slot keeps its revision.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function BindingDialog(
   { current, close, request, initialAccount }: {
     initialAccount?: string
-    request?: { rows: ReadonlyArray<Entry>; app: string; id: string; requirement: typeof Requirement.Type }
-    current?: Entry | undefined
+    request?: {
+      rows: ReadonlyArray<Binding>
+      app: string
+      id: string
+      requirement: typeof Requirement.Type
+    }
+    current?: Binding | undefined
     close: (saved?: boolean) => void
   }
 ) {
-  const { operator, view } = useScreen()
-  const list = { ...view, id: "", before: "" }
-  const { result: apps, refresh: refreshApps } = useQuery(operator.list({ ...list, page: "applications" }))
-  const { result: accounts, refresh: refreshAccounts } = useQuery(operator.list({ ...list, page: "accounts" }))
-  const { result: catalog, refresh: refreshCatalog } = useQuery(operator.list({ ...list, page: "integrations" }))
-  const { submit, result } = useMutation(operator.command("assignBinding"))
-  const [app, setApp] = useState(String(request?.app ?? current?.app ?? ""))
-  const stage = String(
-    current?.environment ?? (accounts._tag === "Success" ? accounts.value[0]?.environment ?? "" : "")
-  )
-  const [account, setAccount] = useState(String(initialAccount ?? current?.connection ?? ""))
-  const [kind, setKind] = useState(
-    String(request?.requirement.kind ?? current?.kind ?? (initialAccount ? "server" : ""))
-  )
-  const [target, setTarget] = useState(initialAccount ? "" : String(current?.target ?? ""))
+  const { notify } = useScreen()
+  const apps = useAtomValue(serviceAppsAtom)
+  const refreshApps = useAtomRefresh(serviceAppsAtom)
+  const accounts = useAtomValue(accountsAtom)
+  const refreshAccounts = useAtomRefresh(accountsAtom)
+  const catalog = useAtomValue(operationsAtom)
+  const refreshCatalog = useAtomRefresh(operationsAtom)
+  const write = useWrite(assignBinding)
+  const [app, setApp] = useState(request?.app ?? current?.app ?? "")
+  const [account, setAccount] = useState(initialAccount ?? current?.connection ?? "")
+  const [kind, setKind] = useState(request?.requirement.kind ?? current?.kind ?? (initialAccount ? "server" : ""))
+  const [target, setTarget] = useState(initialAccount ? "" : current?.target ?? "")
   const [allowed, setAllowed] = useState<ReadonlyArray<string> | undefined>(
-    !initialAccount && Schema.is(permissions)(current?.allowedOperations) ? current.allowedOperations : undefined
+    initialAccount ? undefined : current?.allowedOperations
   )
-  const [operations, setOperations] = useState<Array<string>>(
-    !initialAccount && Array.isArray(current?.operations) ? current.operations.map(String) : []
+  const [operations, setOperations] = useState<ReadonlyArray<string>>(
+    initialAccount ? [] : current?.operations ?? []
   )
-  const [error, setError] = useState("")
-  const choices = apps._tag === "Success" ?
-    apps.value.map(serviceApp).filter(({ installation }) =>
-      !installation ||
-      installation.status === "active" && installation.healthy && installation.grants.includes("connections.execute")
-    ) :
-    []
-  const active = accounts._tag === "Success"
+  const choices = AsyncResult.isSuccess(apps) ? apps.value.filter(canUseAccounts) : []
+  const active = AsyncResult.isSuccess(accounts)
     ? accounts.value.filter((item) =>
       item.state === "active" && (!request || item.provider === request.requirement.provider)
     )
     : []
-  const provider = active.find((item) => item.id === account)?.provider
-  const available = catalog._tag === "Success" ? catalog.value.filter((item) => item.provider === provider) : []
-  const kinds = [...new Set(available.map((item) => String(item.target)))]
+  const chosen = active.find((item) => item.id === account)
+  const provider = chosen?.provider
+  // The environment is the deployment's, which every account row carries.
+  const stage = current?.environment ?? chosen?.environment ?? active[0]?.environment
+  const available = AsyncResult.isSuccess(catalog) ? catalog.value.filter((item) => item.provider === provider) : []
+  const kinds = [...new Set(available.map((item) => item.target))]
   const needed = request?.requirement
   const matching = available.filter((item) =>
     item.target === kind &&
-    (!needed || needed.operations.includes(String(item.name)) || needed.optionalOperations?.includes(String(item.name)))
+    (!needed || needed.operations.includes(item.name) || needed.optionalOperations?.includes(item.name))
   )
   const insufficient = needed?.operations.some((name) => allowed && !allowed.includes(name))
-  const grantable = allowed ? matching.filter((item) => allowed.includes(String(item.name))) : matching
-  const sources = [apps, accounts, catalog]
-  const pending = sources.some((source) => source._tag === "Initial")
-  const unavailable = sources.some((source) => source._tag === "Failure")
+  const grantable = allowed ? matching.filter((item) => allowed.includes(item.name)) : matching
+  const sources: ReadonlyArray<AsyncResult.AsyncResult<unknown, unknown>> = [apps, accounts, catalog]
+  const pending = sources.some((source) => AsyncResult.isInitial(source))
+  const unavailable = sources.some((source) => AsyncResult.isFailure(source))
   const blocked = unavailable ?
     "Couldn’t load apps, accounts or operations. Try again."
     : pending ?
@@ -181,21 +177,62 @@ export function BindingDialog(
     : provider && !available.length ?
     "This account has no available operations."
     : undefined
-  const policy = Schema.is(bindingPolicy)(current?.policy) ? current.policy : undefined
+  const policy = current?.policy
   const destinations = operations.some((name) =>
     ["google.gmail.messages.send", "google.gmail.drafts.create", "resend.emails.send"].includes(name)
   )
 
-  useSavedChange(result._tag === "Success" && !result.waiting, "Access saved", () => close(true))
+  function selection(slot: string): BindingSelection | undefined {
+    if (!stage) return undefined
+    const prior = request?.rows.find((row) => row.slot === slot && row.environment === stage) ?? current
+
+    return {
+      app,
+      environment: stage,
+      connection: account,
+      kind,
+      target,
+      operations,
+      setup: request?.id,
+      revision: prior?.revision
+    }
+  }
+
+  // A setup ticket fixes the slot; a slot that takes several accounts gets one per account.
+  const slotOf = (typed: string) => needed ? needed.slot + (needed.multiple ? "." + account : "") : typed
+  const chosenSelection = selection(slotOf(needed?.slot ?? current?.slot ?? ""))
+  const schema = chosenSelection ? bindingForm(chosenSelection, Date.now()) : BindingFormValues
+  const form = useForm({
+    defaultValues: {
+      slot: needed?.slot ?? current?.slot ?? "",
+      daily: policy?.dailyCalls === undefined ? "" : String(policy.dailyCalls),
+      inputFields: listText(policy?.inputFields),
+      outputFields: listText(policy?.outputFields),
+      destinations: listText(policy?.destinations),
+      expiresAt: policy?.expiresAt === undefined ? "" : String(policy.expiresAt)
+    } satisfies BindingFormValues,
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value }) => {
+      const values = { ...value, slot: slotOf(value.slot) }
+      const chosen = selection(values.slot)
+      if (write.pending || pending || blocked || !chosen) return
+
+      return write.submit(Schema.decodeSync(bindingForm(chosen, Date.now()))(values)).then((exit) => {
+        if (Exit.isFailure(exit)) return
+        notify("Access saved")
+        close(true)
+      })
+    }
+  })
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !result.waiting) close()
+        if (!open && !write.pending) close()
       }}
     >
-      <DialogContent className="sm:w-[580px]" showClose={!result.waiting}>
+      <DialogContent className="sm:w-[580px]" showClose={!write.pending}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheckIcon size={17} className="text-icon" />
@@ -209,32 +246,7 @@ export function BindingDialog(
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            if (result.waiting || pending || blocked) return
-
-            const form = new FormData(event.currentTarget)
-            const policy = readLimits(form)
-            if (!policy) return setError("Choose a valid expiration date and local time.")
-
-            const slot = needed ? needed.slot + (needed.multiple ? "." + account : "") : String(form.get("slot"))
-            const prior = request?.rows.find((row) => row.slot === slot && row.environment === stage) ?? current
-            const row = {
-              app,
-              environment: stage,
-              connection: account,
-              kind,
-              target,
-              slot,
-              ...(request && { setup: request.id }),
-              operations,
-              ...(prior && { revision: prior.revision }),
-              ...(Object.keys(policy).length && { policy })
-            }
-            if (!Schema.is(bind)(row)) return setError("Check the slot, permissions and recipient addresses.")
-            if (row.policy?.expiresAt && row.policy.expiresAt <= Date.now()) {
-              return setError("Choose a future expiration.")
-            }
-            setError("")
-            submit({ row, key: crypto.randomUUID(), value: "" })
+            void form.handleSubmit()
           }}
         >
           <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
@@ -249,9 +261,9 @@ export function BindingDialog(
                     type="button"
                     size="sm"
                     onClick={() => {
-                      if (apps._tag === "Failure") refreshApps()
-                      if (accounts._tag === "Failure") refreshAccounts()
-                      if (catalog._tag === "Failure") refreshCatalog()
+                      if (AsyncResult.isFailure(apps)) refreshApps()
+                      if (AsyncResult.isFailure(accounts)) refreshAccounts()
+                      if (AsyncResult.isFailure(catalog)) refreshCatalog()
                     }}
                   >
                     Retry
@@ -262,7 +274,7 @@ export function BindingDialog(
             <div className="grid gap-3 sm:grid-cols-2">
               <Choice
                 label="Application"
-                loading={apps._tag === "Initial"}
+                loading={AsyncResult.isInitial(apps)}
                 options={choices.map((item) => ({ ...item, icon: <AppMark app={item.slug} /> }))}
                 value={app}
                 change={setApp}
@@ -270,11 +282,11 @@ export function BindingDialog(
               />
               <Choice
                 label="Account"
-                loading={accounts._tag === "Initial"}
+                loading={AsyncResult.isInitial(accounts)}
                 options={active.map((item) => ({
-                  id: String(item.id),
-                  name: String(item.label),
-                  icon: <AccountMark provider={String(item.provider)} />
+                  id: item.id,
+                  name: item.label,
+                  icon: <AccountMark provider={item.provider} />
                 }))}
                 value={account}
                 change={(id) => {
@@ -296,21 +308,27 @@ export function BindingDialog(
                   {stage ? humanize(stage) : "Loading…"}
                 </span>
               </div>
-              <label className="grid gap-1.5">
-                Slot<Input
-                  name="slot"
-                  placeholder="research"
-                  defaultValue={String(needed?.slot ?? current?.slot ?? "")}
-                  readOnly={!!current || !!request}
-                  required
-                />
-              </label>
+              <form.Field name="slot">
+                {(field) => (
+                  <Field invalid={!!fieldError(field.state.meta)}>
+                    <FieldLabel>Slot</FieldLabel>
+                    <Input
+                      placeholder="research"
+                      value={field.state.value}
+                      readOnly={!!current || !!request}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.currentTarget.value)}
+                    />
+                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  </Field>
+                )}
+              </form.Field>
             </div>
             {account && (
               <div className="grid gap-3 border-t border-hairline pt-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
                 <Choice
                   label="Target type"
-                  loading={catalog._tag === "Initial" || accounts._tag === "Initial"}
+                  loading={AsyncResult.isInitial(catalog) || AsyncResult.isInitial(accounts)}
                   options={kinds}
                   disabled={!!needed}
                   value={kind}
@@ -353,7 +371,7 @@ export function BindingDialog(
                   </div>
                 )}
                 {grantable.map((item) => {
-                  const name = String(item.name)
+                  const name = item.name
                   return (
                     <label
                       key={name}
@@ -365,9 +383,9 @@ export function BindingDialog(
                         onCheckedChange={(checked) =>
                           setOperations(checked ? [...operations, name] : operations.filter((value) => value !== name))}
                       />
-                      <span className="flex-1 wrap-anywhere">{String(item.description ?? name)}</span>
+                      <span className="flex-1 wrap-anywhere">{item.description || name}</span>
                       <span className="text-fg-muted">
-                        {item.approval ? "Approval required" : humanize(String(item.risk))}
+                        {item.approval ? "Approval required" : humanize(item.risk)}
                       </span>
                     </label>
                   )
@@ -377,21 +395,40 @@ export function BindingDialog(
             {insufficient && (
               <p role="alert" className="text-danger">Reconnect this account to grant the required operations.</p>
             )}
-            <BindingLimits policy={policy} destinations={destinations} />
-            {error && <p role="alert" className="text-danger">{error}</p>}
-            {result._tag === "Failure" && (
+            <form.Field name="expiresAt">
+              {(expiry) => (
+                <BindingLimits
+                  policy={policy}
+                  destinations={destinations}
+                  onExpiry={(value) => expiry.handleChange(value)}
+                  expiryError={fieldError(expiry.state.meta)}
+                  field={(name, render) => (
+                    <form.Field name={name}>
+                      {(field) =>
+                        render({
+                          value: field.state.value,
+                          error: fieldError(field.state.meta),
+                          change: field.handleChange,
+                          blur: field.handleBlur
+                        })}
+                    </form.Field>
+                  )}
+                />
+              )}
+            </form.Field>
+            {write.result._tag === "Failure" && (
               <p role="alert" className="text-danger">
-                {failureMessage(result) ??
+                {failureMessage(write.result) ??
                   "Check the selected account and target. Refresh if this grant changed."}
               </p>
             )}
           </DialogBody>
           <DialogFooter>
-            <DialogClose disabled={result.waiting}>Cancel</DialogClose>
+            <DialogClose disabled={write.pending}>Cancel</DialogClose>
             <Button
               type="submit"
-              loading={result.waiting}
-              disabled={insufficient || result.waiting || pending || !!blocked || !app || !target ||
+              loading={write.pending}
+              disabled={insufficient || write.pending || !stage || pending || !!blocked || !app || !target ||
                 !operations.length || !provider}
             >
               Save access

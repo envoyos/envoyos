@@ -235,7 +235,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("targets", "/system/connections/:id/targets", {
     error,
     params,
-    payload: Schema.Struct({ kind: Schema.String, cursor: Schema.optionalKey(Schema.String) }),
+    payload: Integrations.targetPage,
     success: Schema.Struct({
       targets: Schema.Array(Schema.Struct({
         kind: Schema.String,
@@ -252,10 +252,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   }).annotate(OpenApi.Summary, "List application bindings and their granted operations"),
   HttpApiEndpoint.post("setupAccount", "/system/bindings/setup", {
     error,
-    payload: Schema.Struct({
-      app: Uuid,
-      request: Schema.Union([Schema.Struct({ setup: Schema.String }), Schema.Struct({ status: Uuid })])
-    }),
+    payload: Integrations.setupRequest,
     success: Setup
   }).annotate(OpenApi.Summary, "Request or check an application's account setup"),
   HttpApiEndpoint.post("denySetup", "/system/bindings/setup/:id/deny", {

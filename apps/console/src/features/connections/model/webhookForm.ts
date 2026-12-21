@@ -1,0 +1,103 @@
+/**
+ * The webhook dialog's values: a new endpoint, or a new signing key for one.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { CommaList } from "@envoyos/protocol/CommaList"
+import { signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
+import { Option, Schema, SchemaGetter } from "effect"
+
+const readKey = Schema.decodeUnknownOption(signingKey)
+
+const key = Schema.String.check(
+  Schema.makeFilter((text) =>
+    Option.isSome(readKey(text.trim())) || "Use a whsec_ key containing 32 base64-encoded bytes."
+  )
+)
+
+const eventName = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/
+
+/**
+ * What the dialog's inputs hold. `scope` is the account of an incoming relay or the app of an outgoing
+ * subscription. `events` is a comma-separated list.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const WebhookFormValues = Schema.Struct({
+  label: Schema.String,
+  direction: Schema.Literals(["incoming", "outgoing"]),
+  scope: Schema.String,
+  destination: Schema.String,
+  events: Schema.String,
+  key: Schema.String
+})
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type WebhookFormValues = typeof WebhookFormValues.Type
+
+/**
+ * Values to the registration payload. Each issue sits on the field it names.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const WebhookForm = Schema.Struct({
+  label: Schema.String.check(
+    Schema.makeFilter((text) => /^[^\r\n]{1,80}$/.test(text.trim()) || "Enter a name of up to 80 characters.")
+  ),
+  direction: WebhookFormValues.fields.direction,
+  scope: Schema.String.check(Schema.makeFilter((text) => text !== "" || "Choose where events come from or go.")),
+  destination: Schema.String,
+  events: Schema.String.check(Schema.makeFilter((text) => {
+    const names = Schema.decodeSync(CommaList)(text)
+
+    return names.length > 0 && names.length <= 100 && names.every((name) => eventName.test(name)) ||
+      "Separate event names with commas, such as issue.created, issue.updated."
+  })),
+  key
+}).check(
+  Schema.makeFilter((values) =>
+    values.direction === "incoming" || URL.parse(values.destination.trim())?.protocol === "https:" ||
+    { path: ["destination"], issue: "Enter an address starting with https://." }
+  )
+).pipe(
+  Schema.decodeTo(webhookRegistration, {
+    decode: SchemaGetter.transform((values) => {
+      const common = {
+        label: values.label.trim(),
+        events: Schema.decodeSync(CommaList)(values.events),
+        key: values.key.trim()
+      }
+
+      return values.direction === "incoming"
+        ? { ...common, direction: "incoming" as const, connection: values.scope }
+        : { ...common, direction: "outgoing" as const, app: values.scope, destination: values.destination.trim() }
+    }),
+    encode: SchemaGetter.transform((registration) => ({
+      label: registration.label,
+      direction: registration.direction,
+      scope: registration.direction === "incoming" ? registration.connection : registration.app,
+      destination: registration.direction === "outgoing" ? registration.destination : "",
+      events: registration.events.join(", "),
+      key: registration.key
+    }))
+  })
+)
+
+/**
+ * The rotate dialog's one value, decoded to the new signing key.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const SigningKeyForm = Schema.Struct({ key }).pipe(
+  Schema.decodeTo(Schema.Struct({ key: signingKey }), {
+    decode: SchemaGetter.transform(({ key }) => ({ key: key.trim() })),
+    encode: SchemaGetter.passthrough()
+  })
+)

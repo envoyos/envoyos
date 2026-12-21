@@ -1,42 +1,37 @@
 /**
- * Ask for the exact pending operation only when the owner opens its review.
+ * Tool call history, with the review of a pending call and the run of an approved one.
  * @stability unstable
  * @since 0.0.1
  */
-import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
-import { Schema } from "effect"
-import { Atom } from "effect/reactivity"
+import { Exit } from "effect"
+import { AsyncResult } from "effect/reactivity"
 
+import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import type { Entry } from "../../../lib/records.ts"
-
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { decideOperation, executionsAtom, resumeTool, reviewOperation } from "../atoms/approvals.ts"
+import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
 import { ToolFlows } from "../components/ToolFlows.tsx"
+import type { Execution } from "../model/toolOperation.ts"
 
-const reviewed = Schema.Struct({
-  receipt: Schema.Struct({ id: Schema.String, digest: Schema.String }),
-  request: Schema.Struct({ input: Schema.JsonObject })
-})
+const settle = [["confirmed", "Already completed"], ["absent", "Allow retry"]] as const
 
-function Review({ row }: { row: Entry }) {
-  const { operator } = useScreen()
-  const command = operator.command("reviewOperation")
-  const { submit, result } = useMutation(command)
-  const decision = useMutation(operator.command("decideOperation"))
-  const unknown = row.state === "unknown"
-  const inspection =
-    result._tag === "Success" && Schema.is(reviewed)(result.value) && result.value.receipt.digest === row.digest &&
-      result.value.receipt.id === row.id
-      ? result.value
-      : undefined
+const decide = [["approve", "Approve"], ["reject", "Reject"]] as const
 
-  useSavedChange(
-    decision.result._tag === "Success" && !decision.result.waiting,
-    "Decision recorded",
-    () => command.registry.set(command.atom, Atom.Reset)
-  )
+// Ask for the exact pending input only when the owner opens its review.
+function Review({ execution }: { execution: Execution }) {
+  const { notify } = useScreen()
+  const review = useWrite(reviewOperation(execution.id))
+  const decision = useWrite(decideOperation(execution.id))
+  const unknown = execution.state === "unknown"
+  const inspection = AsyncResult.isSuccess(review.result) &&
+      review.result.value.receipt.digest === execution.digest && review.result.value.receipt.id === execution.id
+    ? review.result.value
+    : undefined
+  const digest = execution.digest ?? ""
 
   return (
     <section className="grid gap-3 rounded-lg border border-hairline p-4">
@@ -48,9 +43,9 @@ function Review({ row }: { row: Entry }) {
       {!unknown && !inspection && (
         <Button
           className="justify-self-start"
-          loading={result.waiting}
-          disabled={result.waiting}
-          onClick={() => submit({ row, key: crypto.randomUUID(), value: "" })}
+          loading={review.pending}
+          disabled={review.pending}
+          onClick={() => void review.submit()}
         >
           Inspect request
         </Button>
@@ -58,65 +53,94 @@ function Review({ row }: { row: Entry }) {
       {inspection && (
         <pre className="max-h-64 overflow-auto rounded-md bg-field p-3 text-xs whitespace-pre-wrap wrap-anywhere">{JSON.stringify(inspection.request.input, null, 2)}</pre>
       )}
-      {(unknown || inspection) && (
+      {(unknown || inspection) && digest && (
         <div className="flex flex-wrap gap-2">
-          {(unknown
-            ? [["confirmed", "Already completed"], ["absent", "Allow retry"]]
-            : [["approve", "Approve"], ["reject", "Reject"]]).map(([action, label]) => (
-              <Button
-                key={action}
-                variant="secondary"
-                disabled={decision.result.waiting}
-                onClick={() =>
-                  decision.submit({
-                    row: { id: row.id, digest: row.digest, action },
-                    key: crypto.randomUUID(),
-                    value: ""
-                  })}
-              >
-                {label}
-              </Button>
-            ))}
+          {(unknown ? settle : decide).map(([action, label]) => (
+            <Button
+              key={action}
+              variant="secondary"
+              loading={decision.pending}
+              disabled={decision.pending}
+              onClick={() =>
+                void decision.submit({ digest, action }).then((exit) => {
+                  if (Exit.isFailure(exit)) return
+                  notify("Decision recorded")
+                  review.reset()
+                })}
+            >
+              {label}
+            </Button>
+          ))}
         </div>
       )}
-      {(result._tag === "Failure" || decision.result._tag === "Failure") && (
-        <p role="alert" className="text-danger">
-          Couldn’t update this request. Refresh to check whether it still needs a decision.
-        </p>
+      {[review.result, decision.result].map((result, index) =>
+        result._tag === "Failure" && (
+          <p key={index} role="alert" className="text-danger">
+            {failureMessage(result) ??
+              "Couldn’t update this request. Refresh to check whether it still needs a decision."}
+          </p>
+        )
       )}
     </section>
   )
 }
 
-function Resume({ row }: { row: Entry }) {
-  const { operator } = useScreen()
-  const { result, submit } = useMutation(operator.command("resumeTool"))
-  useSavedChange(result._tag === "Success" && !result.waiting, "Request completed")
+function Resume({ execution }: { execution: Execution }) {
+  const { notify } = useScreen()
+  const resume = useWrite(resumeTool(execution.id))
+
   return (
     <>
       <Button
-        loading={result.waiting}
-        disabled={result.waiting}
-        onClick={() => submit({ row, key: crypto.randomUUID(), value: "" })}
+        loading={resume.pending}
+        disabled={resume.pending}
+        onClick={() =>
+          void resume.submit({ app: execution.app, binding: execution.binding }).then((exit) => {
+            if (Exit.isSuccess(exit)) notify("Request completed")
+          })}
       >
         Run approved request
       </Button>
-      {result._tag === "Failure" && <p role="alert">Refresh history and check access before trying again.</p>}
+      {resume.result._tag === "Failure" && (
+        <p role="alert">
+          {failureMessage(resume.result) ?? "Refresh history and check access before trying again."}
+        </p>
+      )}
     </>
   )
 }
 
-/** @internal */
-export function ExecutionsScreen() {
-  const { selected } = useScreen()
+function Inspector({ execution }: { execution: Execution }) {
+  if (execution.source === "owner" && execution.state === "approved") return <Resume execution={execution} />
+  if (execution.state === "pending" || execution.state === "unknown") return <Review execution={execution} />
+
+  return null
+}
+
+function Executions({ executions }: { executions: ReadonlyArray<Execution> }) {
+  const { view } = useScreen()
+  const selected = view.id ? executions.find(({ id }) => id === view.id) : undefined
+
   return (
     <ResourceList
       header={<ToolFlows />}
-      inspector={selected?.source === "owner" && selected.state === "approved" ?
-        <Resume row={selected} /> :
-        selected && (selected.state === "pending" || selected.state === "unknown")
-        ? <Review key={String(selected.id)} row={selected} />
-        : undefined}
+      rows={executions}
+      selected={selected}
+      inspector={selected && <Inspector key={selected.id} execution={selected} />}
     />
+  )
+}
+
+/**
+ * List tool calls, newest first. The open call's review sits beside the list, keyed by the call.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ExecutionsScreen() {
+  return (
+    <QueryState atom={executionsAtom} name="request history" pending={<ConnectionsSkeleton />}>
+      {(executions) => <Executions executions={executions} />}
+    </QueryState>
   )
 }

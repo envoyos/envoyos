@@ -4,11 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { authorize } from "@envoyos/protocol/Integrations"
 import { useMutation } from "@envoyos/react/Requests"
-import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
-import { Schema } from "effect"
 import { useEffect, useState } from "react"
 
 import { useScreen } from "../hooks/useScreen.ts"
@@ -18,11 +15,6 @@ import { type Change, labels } from "../lib/recordActions.ts"
 import { recordName, title } from "../lib/records.ts"
 import { Confirm } from "./Confirm.tsx"
 
-const operations = Schema.String.check(
-  Schema.makeFilter((value) =>
-    Schema.is(authorize.fields.operations)(value.trim().split(/[,\s]+/)) || "Enter operation names."
-  )
-)
 /**
  * Preserve the operation key when retrying an interrupted submission.
  * @stability unstable
@@ -55,8 +47,6 @@ export function LegacyConfirm(
   const danger = [
     "removeBudget",
     "revokeClient",
-    "disconnect",
-    "unbind",
     "stop",
     "close"
   ].includes(action)
@@ -90,40 +80,8 @@ export function LegacyConfirm(
           <small className="ml-2 text-fg-muted">{String(row.id)}</small>
         )}
       </p>
-      {action === "disconnect" && (
-        <p>Apps using this account will lose access. Check the app list before continuing.</p>
-      )}
-      {action === "unbind" && (
-        <p>
-          Agents using this access will pause at their next automatic run. Review and save each affected agent to resume
-          it.
-        </p>
-      )}
       {action === "removeBudget" && (
         <p>Removing this {String(row.period)} limit allows spending up to any other applicable limits.</p>
-      )}
-      {action === "reconnect" && <p>Enter operation names separated by commas. Review the permissions in Google.</p>}
-      {action === "reconnect" && (
-        <form.Field
-          name="value"
-          validators={{ onChange: Schema.toStandardSchemaV1(operations) }}
-        >
-          {(field) => (
-            <label>
-              Google operations
-              <Input
-                name={field.name}
-                readOnly={result.waiting}
-                value={field.state.value}
-                aria-invalid={!field.state.meta.isValid}
-                onBlur={field.handleBlur}
-                onChange={(event) => field.handleChange(event.target.value)}
-                required
-              />
-              {!field.state.meta.isValid && <span role="alert">Enter valid operation names.</span>}
-            </label>
-          )}
-        </form.Field>
       )}
     </Confirm>
   )

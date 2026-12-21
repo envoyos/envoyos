@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
+
+import { RouteFailure } from "../../components/RouteFailure.tsx"
+import { executionsAtom } from "../../features/connections/atoms/approvals.ts"
+import { ConnectionsSkeleton } from "../../features/connections/components/ConnectionsSkeleton.tsx"
 import { ExecutionsScreen } from "../../features/connections/screens/ExecutionsScreen.tsx"
-import { preloadView } from "../../lib/routeView.ts"
+import { preload } from "../../lib/preload.ts"
 
 /**
  * @stability unstable
@@ -8,7 +12,9 @@ import { preloadView } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/executions")({
-  staticData: { page: "executions", detailPage: true },
-  loader: preloadView("executions"),
+  staticData: { page: "executions", detailPage: true, ownsData: true },
+  loader: ({ context }) => preload(context.registry, executionsAtom),
+  pendingComponent: ConnectionsSkeleton,
+  errorComponent: RouteFailure,
   component: ExecutionsScreen
 })

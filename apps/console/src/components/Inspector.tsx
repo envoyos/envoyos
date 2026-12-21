@@ -114,7 +114,6 @@ export function Inspector(
             <Button
               key={action}
               variant="secondary"
-              disabled={view.page === "accounts" && result._tag !== "Success"}
               onClick={() => act(action, row)}
             >
               {labels[action]}
@@ -146,7 +145,7 @@ export function Inspector(
           data={result._tag === "Success" ? activity : undefined}
           sample={["Request received", "Processing", "Completed"].map((name) => ({ name, at: Date.now() }))}
         >
-          {(entries) => <RecordHistory entries={entries} view={view} href={href} act={act} />}
+          {(entries) => <RecordHistory entries={entries} view={view} href={href} />}
         </Skeleton>
       )}
       {view.page !== "machines" && result._tag === "Failure" && (

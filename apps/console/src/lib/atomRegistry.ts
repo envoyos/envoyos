@@ -15,13 +15,9 @@ import { inspect } from "../atoms/details.ts"
 import type { Operation } from "../atoms/operation.ts"
 import { queries } from "../atoms/pages.ts"
 import { previewSourceAtom } from "../atoms/preview.ts"
-import type {
-  flowInput,
-  flows,
-  registrations,
-  toolPackages,
-  toolSchema
-} from "../features/connections/atoms/connections.ts"
+import type { registrationsAtom } from "../features/connections/atoms/accounts.ts"
+import type { flowInputAtom, flowsAtom } from "../features/connections/atoms/flows.ts"
+import type { toolPackagesAtom, toolSchemaAtom } from "../features/connections/atoms/tools.ts"
 import type { SearchModelSource } from "../features/data/atoms/searchModels.ts"
 import type { DomainPreview } from "../features/settings/model/domain.ts"
 import type { Change } from "./recordActions.ts"
@@ -53,11 +49,11 @@ function trackReads(get: Atom.AtomContext, reads: Set<Atom.Atom<any>>): Atom.Ato
 
 interface Source {
   toolPreview?: {
-    flows: typeof flows
-    releases: typeof toolPackages
-    input: typeof flowInput
-    schema: typeof toolSchema
-    registrations: typeof registrations
+    flows: typeof flowsAtom
+    releases: typeof toolPackagesAtom
+    input: typeof flowInputAtom
+    schema: typeof toolSchemaAtom
+    registrations: typeof registrationsAtom
   }
   settingsPreview?: {
     connected: boolean

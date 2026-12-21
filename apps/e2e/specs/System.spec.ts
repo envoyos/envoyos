@@ -1114,6 +1114,19 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
   expect(await cards.last().boundingBox()).toEqual(position)
 })
 
+previewTest("a webhook's write result stays with that webhook", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/webhooks?preview")
+  await page.getByRole("link", { name: /Repository events/ }).click()
+  await expect(page).toHaveURL(/webhooks\/hook-1\?/)
+  await page.getByRole("button", { name: "Retry delivery" }).click()
+  await expect(page.getByRole("status").filter({ hasText: "Delivery retry requested" })).toBeVisible()
+
+  await page.goto(origins.api.replace("api.", "console.") + "/webhooks/hook-2?preview")
+  await expect(page.getByText("No deliveries")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Retry delivery" })).toHaveCount(0)
+  await expect(page.locator("main [role=alert]")).toHaveCount(0)
+})
+
 previewTest("machine attempts link to the run and preserve preview on reload", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/machines?preview")
   await page.getByRole("link", { name: /vps-primary/ }).click()

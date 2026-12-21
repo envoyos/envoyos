@@ -3,42 +3,50 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Textarea } from "@envoyos/ui/textarea"
 import { Option, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
-import { type Entry, humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/records.ts"
+import { previewOperation, runTool } from "../atoms/tools.ts"
+import type { Binding } from "../model/binding.ts"
 import { ToolFields } from "./ToolFields.tsx"
 
-const preview = Schema.Struct({
-  operation: Schema.String,
-  provider: Schema.String,
-  target: Schema.String,
-  inputFields: Schema.Array(Schema.String),
-  approval: Schema.Boolean,
-  dailyRemaining: Schema.NullOr(Schema.Number)
-})
+const readInput = Schema.decodeOption(Schema.fromJsonString(Schema.JsonObject))
 
-/** @internal */
-export function OperationPreview({ binding }: { binding: Entry }) {
-  const { operator, href } = useScreen()
-  const run = useMutation(operator.command("runTool"))
+/**
+ * Check a call through `binding`, then run it. Key the component by the binding's revision, so a changed grant
+ * starts over.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function OperationPreview({ binding }: { binding: Binding }) {
+  const { href } = useScreen()
+  const run = useWrite(runTool(binding.id))
+  const check = useWrite(previewOperation(binding.id))
   const [retry, setRetry] = useState("")
   const [submitted, setSubmitted] = useState("")
-  const operations = Array.isArray(binding.operations) ? binding.operations.map(String) : []
-  const [operation, setOperation] = useState(operations[0] ?? "")
+  const [operation, setOperation] = useState(binding.operations[0] ?? "")
   const [value, setValue] = useState("{}")
-  const [started, setStarted] = useState(false)
-  const { submit, result } = useMutation(operator.command("previewOperation"))
-  const input = Schema.decodeOption(Schema.fromJsonString(Schema.JsonObject))(value)
-  const review = started && result._tag === "Success" && !result.waiting && Schema.is(preview)(result.value)
-    ? result.value
-    : undefined
+  const input = readInput(value)
+  const review = AsyncResult.isSuccess(check.result) && !check.pending ? check.result.value : undefined
+
+  function edited() {
+    setSubmitted("")
+    check.reset()
+  }
+
+  function call(key: string) {
+    return Option.isSome(input) &&
+      { app: binding.app, call: { revision: binding.revision, operation, key, input: input.value } }
+  }
 
   return (
     <details className="mb-3 min-w-0 rounded-lg border border-hairline p-4">
@@ -50,12 +58,11 @@ export function OperationPreview({ binding }: { binding: Entry }) {
         <Choice
           label="Operation"
           value={operation}
-          options={operations.map((id) => ({ id, name: humanize(id) }))}
+          options={binding.operations.map((id) => ({ id, name: humanize(id) }))}
           change={(name) => {
             setOperation(name)
             setValue("{}")
-            setSubmitted("")
-            setStarted(false)
+            edited()
           }}
         />
         {operation && (
@@ -65,8 +72,7 @@ export function OperationPreview({ binding }: { binding: Entry }) {
             value={Option.getOrUndefined(input) ?? {}}
             change={(next) => {
               setValue(JSON.stringify(next, null, 2))
-              setStarted(false)
-              setSubmitted("")
+              edited()
             }}
           />
         )}
@@ -80,8 +86,7 @@ export function OperationPreview({ binding }: { binding: Entry }) {
             value={value}
             onChange={(event) => {
               setValue(event.target.value)
-              setSubmitted("")
-              setStarted(false)
+              edited()
             }}
           />
         </label>
@@ -90,28 +95,15 @@ export function OperationPreview({ binding }: { binding: Entry }) {
         </p>
         <Button
           className="justify-self-start"
-          loading={result.waiting}
-          disabled={!operation || result.waiting || Option.isNone(input)}
+          loading={check.pending}
+          disabled={!operation || check.pending || Option.isNone(input)}
           onClick={() => {
-            if (Option.isNone(input)) {
-              return
-            }
-            setStarted(true)
             const key = crypto.randomUUID()
+            const request = call(key)
+            if (!request) return
             setRetry(key)
             setSubmitted("")
-            submit({
-              key,
-              value: "",
-              row: {
-                app: binding.app,
-                binding: binding.id,
-                revision: binding.revision,
-                operation,
-                key,
-                input: input.value
-              }
-            })
+            void check.submit(request)
           }}
         >
           Check request
@@ -133,38 +125,29 @@ export function OperationPreview({ binding }: { binding: Entry }) {
         {review && Option.isSome(input) && (
           <Button
             className="justify-self-start"
-            disabled={run.result.waiting || submitted === retry && run.result._tag === "Success"}
+            disabled={run.pending || submitted === retry && AsyncResult.isSuccess(run.result)}
             onClick={() => {
+              const request = call(retry)
+              if (!request) return
               setSubmitted(retry)
-              run.submit({
-                key: retry,
-                value: "",
-                row: {
-                  app: binding.app,
-                  binding: binding.id,
-                  revision: binding.revision,
-                  operation,
-                  key: retry,
-                  input: input.value
-                }
-              })
+              void run.submit(request)
             }}
           >
             {review.approval ? "Request approval" : submitted === retry ? "Retry same request" : "Run tool"}
           </Button>
         )}
-        {submitted === retry && submitted && run.result._tag === "Success" && !run.result.waiting && (
+        {submitted === retry && submitted && AsyncResult.isSuccess(run.result) && !run.pending && (
           <div className="grid gap-2">
             <pre className="max-h-72 overflow-auto rounded-lg bg-field p-3 text-xs whitespace-pre-wrap wrap-anywhere">{JSON.stringify(run.result.value,null,2)}</pre>
             <a className="text-accent-700" href={href("executions")}>Open history and approvals</a>
           </div>
         )}
-        {submitted && run.result._tag === "Failure" && (
+        {submitted && AsyncResult.isFailure(run.result) && (
           <p role="alert">Check history before retrying. Retry keeps the same request ID.</p>
         )}
-        {started && result._tag === "Failure" && (
+        {AsyncResult.isFailure(check.result) && (
           <p role="alert" className="text-danger">
-            {failureMessage(result) ?? "Check app permissions, the destination and the required fields."}
+            {failureMessage(check.result) ?? "Check app permissions, the destination and the required fields."}
           </p>
         )}
       </div>

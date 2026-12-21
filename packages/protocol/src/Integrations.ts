@@ -149,6 +149,27 @@ export const bind = Schema.Struct({
 })
 
 /**
+ * One page of the targets an account can reach for a target kind. Omit `cursor` for the first page.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const targetPage = Schema.Struct({ kind: name, cursor: Schema.optionalKey(Schema.String) })
+
+/**
+ * Start an app's account setup for one slot, or read the state of a setup ticket the app sent the owner.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const setupRequest = Schema.Struct({
+  app: id,
+  request: Schema.Union([Schema.Struct({ setup: name }), Schema.Struct({ status: id })])
+})
+
+/**
  * A stable request key pins one invocation, including an approval resume.
  *
  * @stability unstable

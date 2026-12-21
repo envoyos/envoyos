@@ -1,6 +1,6 @@
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
-import { accountProviders } from "../features/connections/providerName.ts"
+import { providerLabel } from "../features/connections/model/accountProviders.ts"
 import { providerName } from "../features/intelligence/model/providerName.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { humanize } from "../lib/records.ts"
@@ -19,7 +19,7 @@ export function FilterValue({ label, value }: { label: string; value: string }) 
         </span>
         <span className="capitalize">
           {["accounts", "integrations", "bindings", "executions", "webhooks"].includes(view.page)
-            ? accountProviders[value] ?? value
+            ? providerLabel(value)
             : providerName(value)}
         </span>
       </>

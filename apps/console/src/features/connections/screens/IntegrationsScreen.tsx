@@ -1,22 +1,33 @@
-import { useQuery } from "@envoyos/react/Requests"
+/**
+ * The operations connected accounts offer, signed tool releases, and a check of one call.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { useAtomValue } from "@envoyos/react/Runtime"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
+
 import { Choice } from "../../../components/Choice.tsx"
 import { Collection } from "../../../components/Collection.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { bindingsAtom } from "../atoms/bindings.ts"
+import { operationsAtom } from "../atoms/tools.ts"
 import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
+import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
 import { OpenApiDialog } from "../components/OpenApiDialog.tsx"
 import { OperationPreview } from "../components/OperationPreview.tsx"
 import { ToolReleases } from "../components/ToolReleases.tsx"
+import type { ToolOperation } from "../model/toolOperation.ts"
 
-/** @stability unstable */
-export function IntegrationsScreen() {
+function Integrations({ operations }: { operations: ReadonlyArray<ToolOperation> }) {
   const screen = useScreen()
-  const items = screen.rows.map((item) => ({ ...item, access: item.approval ? "Approval required" : "Read access" }))
-
+  const items = operations.map((item) => ({ ...item, access: item.approval ? "Approval required" : "Read access" }))
   const [binding, setBinding] = useState("")
-  const { result } = useQuery(screen.operator.list({ ...screen.view, page: "bindings", id: "", before: "" }))
-  const slots = result._tag === "Success" ? result.value.filter((row) => row.active) : []
+  const bindings = useAtomValue(bindingsAtom)
+  const slots = AsyncResult.isSuccess(bindings) ? bindings.value.filter((row) => row.active) : []
   const selected = slots.find((row) => row.id === binding)
+
   return (
     <>
       <ConnectionHeader title="Tools" label="Import OpenAPI">
@@ -27,10 +38,7 @@ export function IntegrationsScreen() {
           <div className="w-full max-w-md">
             <Choice
               label="Run a connected tool"
-              options={slots.map((row) => ({
-                id: String(row.id),
-                name: [row.slot, row.provider, row.target].join(" / ")
-              }))}
+              options={slots.map((row) => ({ id: row.id, name: [row.slot, row.provider, row.target].join(" / ") }))}
               value={binding}
               change={setBinding}
             />
@@ -39,9 +47,23 @@ export function IntegrationsScreen() {
           <a href={screen.href("executions")} className="py-2 text-accent-700">History</a>
         </div>
         <ToolReleases />
-        {selected && <OperationPreview key={binding + String(selected.revision)} binding={selected} />}
+        {selected && <OperationPreview key={selected.id + selected.revision} binding={selected} />}
       </section>
       <Collection {...screen} rows={items} />
     </>
+  )
+}
+
+/**
+ * List every operation the connected accounts offer.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function IntegrationsScreen() {
+  return (
+    <QueryState atom={operationsAtom} name="tools" pending={<ConnectionsSkeleton />}>
+      {(operations) => <Integrations operations={operations} />}
+    </QueryState>
   )
 }

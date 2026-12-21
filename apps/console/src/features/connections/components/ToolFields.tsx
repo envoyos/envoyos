@@ -5,34 +5,41 @@
  */
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Input } from "@envoyos/ui/input"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
+
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/records.ts"
-import { toolSchema } from "../atoms/connections.ts"
+import { toolSchemaAtom } from "../atoms/tools.ts"
 
-/** @internal */
+const readObject = Schema.decodeUnknownOption(Schema.JsonObject)
+
+const jsonObject = (value: unknown) => Option.getOrUndefined(readObject(value))
+
+/**
+ * Inputs for the scalar properties of operation `name`, edited into `value`.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function ToolFields(
   { name, value, change }: { name: string; value: Schema.JsonObject; change: (value: Schema.JsonObject) => void }
 ) {
   const { operator } = useScreen()
-  const result = useAtomValue(operator.toolPreview?.schema(name) ?? toolSchema(name))
+  const result = useAtomValue(operator.toolPreview?.schema(name) ?? toolSchemaAtom(name))
   if (result._tag !== "Success") {
     return (
       <p role="status">{result._tag === "Failure" ? "Use JSON while the schema is unavailable." : "Loading fields…"}</p>
     )
   }
-  const schema = result.value.input.schema
-  const fields = Schema.is(Schema.JsonObject)(schema) ? schema.properties : undefined
+  const fields = jsonObject(jsonObject(result.value.input.schema)?.properties)
   return (
     <>
-      {Schema.is(Schema.JsonObject)(fields) && (
+      {fields && (
         <div className="grid gap-2 @min-[540px]:grid-cols-2">
-          {Object.entries(fields).map(([key, field]) => {
-            if (
-              !Schema.is(Schema.JsonObject)(field) ||
-              !["integer", "number", "boolean", "string"].includes(String(field.type))
-            ) return null
+          {Object.entries(fields).map(([key, property]) => {
+            const field = jsonObject(property)
+            if (!field || !["integer", "number", "boolean", "string"].includes(String(field.type))) return null
             const set = (input: string) => {
               const next = { ...value }
               if (!input) delete next[key]

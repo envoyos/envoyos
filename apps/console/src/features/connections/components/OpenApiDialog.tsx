@@ -4,9 +4,8 @@
  * @since 0.0.1
  */
 import type { Requirement } from "@envoyos/protocol/Integrations"
-import { importApi } from "@envoyos/protocol/OpenApi"
+import type { importApi } from "@envoyos/protocol/OpenApi"
 import { inspectApi, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
-import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import {
@@ -19,18 +18,23 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { GlobeIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Textarea } from "@envoyos/ui/textarea"
-import { Redacted, Result, Schema } from "effect"
-import { Atom } from "effect/reactivity"
+import { useForm } from "@tanstack/react-form"
+import { Exit, Option, Result, Schema } from "effect"
 import { useState } from "react"
 import { parse } from "yaml"
+
 import { Choice } from "../../../components/Choice.tsx"
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
+import { importOpenApi } from "../atoms/accounts.ts"
 import { oauthExample, sample } from "../model/apiExamples.ts"
+import { openApiImportForm, OpenApiImportValues } from "../model/openApiImportForm.ts"
 import { ApiSignIn } from "./ApiSignIn.tsx"
 import { BindingDialog } from "./BindingDialog.tsx"
 
@@ -38,6 +42,10 @@ const metadata = Schema.Struct({
   info: Schema.optionalKey(Schema.Struct({ title: Schema.String })),
   servers: Schema.optionalKey(Schema.Array(Schema.Struct({ url: Schema.String })))
 })
+const readMetadata = Schema.decodeUnknownOption(metadata)
+
+const readJsonObject = Schema.decodeUnknownOption(Schema.JsonObject)
+
 type Review = Result.Result.Success<ReturnType<typeof inspectApi>> & { document: Schema.JsonObject; server: string }
 
 /** @internal */
@@ -49,8 +57,7 @@ export function OpenApiDialog(
   }
 ) {
   const { operator } = useScreen()
-  const command = operator.command("importOpenApi")
-  const { result, submit } = useMutation(command)
+  const write = useWrite(importOpenApi)
   const [source, setSource] = useState("")
   const [server, setServer] = useState("")
   const [review, setReview] = useState<Review>()
@@ -65,50 +72,73 @@ export function OpenApiDialog(
   const chosen = routes.filter((r) => selected.includes(r.id))
   const requiredOAuth = chosen.some((r) => r.oauth)
   const signIn = auth.length === 1 && auth[0] === "Authorization" && (requiredOAuth || useOAuth)
-  const info = review && Schema.is(metadata)(review.document) ? review.document.info?.title ?? "" : ""
+  const keyed = auth.length === 1 && !signIn
+  const schema = review ? openApiImportForm({ ...review, selected }, keyed) : OpenApiImportValues
+  const form = useForm({
+    defaultValues: { label: "", namespace: "", secret: "" } satisfies OpenApiImportValues,
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value }) => {
+      if (!review) return
+      const row = Schema.decodeSync(openApiImportForm({ ...review, selected }, keyed))(value)
+      const selection = selectRoutes(row, signIn)
+      if (Result.isFailure(selection)) return setError("Choose operations that use the same credential.")
+      if (requirement?.operations.some((name) => !selection.success.routes.some((route) => route.id === name))) {
+        return setError("Include the app’s required operations and use its requested namespace.")
+      }
+      setError("")
+      if (signIn) return setOauth(row)
 
-  function dismiss() {
-    command.registry.set(command.atom, Atom.Reset)
-    close()
-  }
-
-  useSavedChange(result._tag === "Success" && !result.waiting, undefined, () => {
-    if (result._tag === "Success" && Schema.is(Schema.Struct({ id: Schema.String }))(result.value)) {
-      setAccount(result.value.id)
-      setSource("")
-      setReview(undefined)
-      command.registry.set(command.atom, Atom.Reset)
+      return write.submit(row).then((exit) => {
+        if (Exit.isFailure(exit)) return
+        connected(exit.value.id)
+        write.reset()
+      })
     }
   })
 
+  function connected(id: string) {
+    setAccount(id)
+    setSource("")
+    setReview(undefined)
+  }
+
   function inspect() {
     if (source.length > 1048576) return setError("Use a document up to 1 MiB.")
-    let doc: unknown
+    let parsed: unknown
     try {
-      doc = parse(source, { maxAliasCount: 0, schema: "core" })
-      if (!Schema.is(Schema.JsonObject)(doc)) return setError("Paste an OpenAPI JSON or YAML object.")
+      parsed = parse(source, { maxAliasCount: 0, schema: "core" })
     } catch {
       return setError("Check the JSON or YAML syntax. YAML aliases are disabled.")
     }
-    const url = server.trim() || (Schema.is(metadata)(doc) ? doc.servers?.[0]?.url : "") || ""
+    const doc = Option.getOrUndefined(readJsonObject(parsed))
+    if (!doc) return setError("Paste an OpenAPI JSON or YAML object.")
+    const described = Option.getOrUndefined(readMetadata(doc))
+    const url = server.trim() || described?.servers?.[0]?.url || ""
     setServer(url)
     const inspected = inspectApi(doc, url)
     if (Result.isFailure(inspected)) return setError(inspected.failure.message)
 
+    const title = described?.info?.title ?? ""
     setReview({ ...inspected.success, document: doc, server: url })
     setSelected([])
     setError("")
+    form.reset({
+      label: title,
+      namespace: requirement?.operations[0]?.split(".")[1] ??
+        title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40),
+      secret: ""
+    })
   }
 
-  if (grant) return <BindingDialog initialAccount={account} close={dismiss} />
+  if (grant) return <BindingDialog initialAccount={account} close={close} />
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !result.waiting) dismiss()
+        if (!open && !write.pending) close()
       }}
     >
-      <DialogContent className="sm:w-[600px]" showClose={!result.waiting}>
+      <DialogContent className="sm:w-[600px]" showClose={!write.pending}>
         <DialogHeader>
           <DialogTitle>
             {oauth
@@ -136,9 +166,7 @@ export function OpenApiDialog(
               back={() => setOauth(undefined)}
               done={(id) => {
                 setOauth(undefined)
-                setAccount(id)
-                setSource("")
-                setReview(undefined)
+                connected(id)
               }}
             />
           ) :
@@ -149,7 +177,7 @@ export function OpenApiDialog(
               <Button
                 onClick={() => {
                   if (!grantImported) return setGrant(true)
-                  dismiss()
+                  close()
                   grantImported(account)
                 }}
               >
@@ -163,29 +191,7 @@ export function OpenApiDialog(
               onSubmit={(event) => {
                 event.preventDefault()
                 if (!review) return inspect()
-                const form = new FormData(event.currentTarget)
-                const key = String(form.get("secret") ?? "").trim()
-                const row = {
-                  document: review.document,
-                  server: review.server,
-                  namespace: String(form.get("namespace")).trim(),
-                  label: String(form.get("label")).trim(),
-                  selected,
-                  ...(key && { key: Redacted.make(key) })
-                }
-                if (!Schema.is(importApi)(row)) {
-                  return setError("Check the account name, namespace, selection and credential.")
-                }
-                const selection = selectRoutes(row, signIn)
-                if (Result.isFailure(selection)) return setError("Choose operations that use the same credential.")
-                if (
-                  requirement?.operations.some((name) => !selection.success.routes.some((route) => route.id === name))
-                ) {
-                  return setError("Include the app’s required operations and use its requested namespace.")
-                }
-                setError("")
-                if (signIn) return setOauth(row)
-                submit({ row, key: crypto.randomUUID(), value: "" })
+                void form.handleSubmit()
               }}
             >
               <DialogBody className="grid grid-cols-1 gap-4">
@@ -250,20 +256,34 @@ export function OpenApiDialog(
                         <code className="text-xs wrap-anywhere">{review.server}</code>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="grid gap-1.5">
-                          Account name<Input name="label" required maxLength={128} defaultValue={info} />
-                        </label>
-                        <label className="grid gap-1.5">
-                          Namespace<Input
-                            name="namespace"
-                            required
-                            pattern="[a-z][a-z0-9\x2d]*"
-                            maxLength={40}
-                            title="Start with a lowercase letter. Use lowercase letters, digits and hyphens."
-                            defaultValue={requirement?.operations[0]?.split(".")[1] ??
-                              info.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}
-                          />
-                        </label>
+                        <form.Field name="label">
+                          {(field) => (
+                            <Field invalid={!!fieldError(field.state.meta)}>
+                              <FieldLabel>Account name</FieldLabel>
+                              <Input
+                                maxLength={128}
+                                value={field.state.value}
+                                onBlur={field.handleBlur}
+                                onChange={(event) => field.handleChange(event.currentTarget.value)}
+                              />
+                              {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                            </Field>
+                          )}
+                        </form.Field>
+                        <form.Field name="namespace">
+                          {(field) => (
+                            <Field invalid={!!fieldError(field.state.meta)}>
+                              <FieldLabel>Namespace</FieldLabel>
+                              <Input
+                                maxLength={40}
+                                value={field.state.value}
+                                onBlur={field.handleBlur}
+                                onChange={(event) => field.handleChange(event.currentTarget.value)}
+                              />
+                              {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                            </Field>
+                          )}
+                        </form.Field>
                       </div>
                       <div className="grid min-w-0 gap-2">
                         <div className="flex flex-wrap items-center gap-2">
@@ -334,24 +354,38 @@ export function OpenApiDialog(
                         />
                       )}
                       {auth.length === 1 && !signIn && (
-                        <label key={auth[0]} className="grid gap-1.5">
-                          {auth[0] === "Authorization" ? "Bearer token" : "API key for " + auth[0]}
-                          <Input name="secret" type="password" autoComplete="new-password" required maxLength={2048} />
-                          <span className="text-xs text-fg-muted">
-                            {operator.preview
-                              ? "Use a dummy value in preview."
-                              : "Only enter a key intended for " + review.origin + "."}
-                          </span>
-                        </label>
+                        <form.Field key={auth[0]} name="secret">
+                          {(field) => (
+                            <Field invalid={!!fieldError(field.state.meta)}>
+                              <FieldLabel>
+                                {auth[0] === "Authorization" ? "Bearer token" : "API key for " + auth[0]}
+                              </FieldLabel>
+                              <Input
+                                type="password"
+                                autoComplete="new-password"
+                                maxLength={2048}
+                                value={field.state.value}
+                                onBlur={field.handleBlur}
+                                onChange={(event) => field.handleChange(event.currentTarget.value)}
+                              />
+                              <span className="text-xs text-fg-muted">
+                                {operator.preview
+                                  ? "Use a dummy value in preview."
+                                  : "Only enter a key intended for " + review.origin + "."}
+                              </span>
+                              {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                            </Field>
+                          )}
+                        </form.Field>
                       )}
                       {auth.length > 1 && <p role="alert">Select one authentication method per import.</p>}
                       {selected.length > 250 && <p role="alert">Select up to 250 operations.</p>}
                     </>
                   )}
                 {error && <p role="alert" className="text-danger">{error}</p>}
-                {result._tag === "Failure" && (
+                {write.result._tag === "Failure" && (
                   <p role="alert" className="text-danger">
-                    {failureMessage(result) ??
+                    {failureMessage(write.result) ??
                       "Import failed. Check for a duplicate operation or account and try again."}
                   </p>
                 )}
@@ -361,11 +395,11 @@ export function OpenApiDialog(
                   ? (
                     <Button
                       type="button"
-                      disabled={result.waiting}
+                      disabled={write.pending}
                       onClick={() => {
                         setReview(undefined)
                         setError("")
-                        command.registry.set(command.atom, Atom.Reset)
+                        write.reset()
                       }}
                     >
                       Back
@@ -374,8 +408,8 @@ export function OpenApiDialog(
                   : <DialogClose>Cancel</DialogClose>}
                 <Button
                   type="submit"
-                  loading={result.waiting}
-                  disabled={result.waiting ||
+                  loading={write.pending}
+                  disabled={write.pending ||
                     !!review && (!selected.length || selected.length > 250 || auth.length > 1)}
                 >
                   {signIn ? "Set up OAuth" : review ? "Import tools" : "Review operations"}

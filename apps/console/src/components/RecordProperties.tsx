@@ -9,7 +9,7 @@ import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
 import { use } from "react"
 
-import { accountProviders } from "../features/connections/providerName.ts"
+import { accountProviders, isAccountProvider } from "../features/connections/model/accountProviders.ts"
 import { usd } from "../features/intelligence/model/spend.ts"
 import { type Page, pages } from "../features/shell/model/pages.ts"
 import { bytes } from "../lib/collection.ts"
@@ -128,7 +128,7 @@ export function RecordProperties(
                       (key === "bytes" || view.page === "storage" && ["reserved", "limit", "used"].includes(key))
                   ? <span title={value.toLocaleString() + " bytes"}>{bytes(value)}</span>
                   : key === "provider" && typeof value === "string"
-                  ? accountProviders[value] ?? humanize(value)
+                  ? isAccountProvider(value) ? accountProviders[value] : humanize(value)
                   : typeof value === "string" && ["health", "state", "status", "decision"].includes(key)
                   ? <StatusValue name={value} />
                   : typeof value === "string" && ["kind", "role", "section", "resource"].includes(key)

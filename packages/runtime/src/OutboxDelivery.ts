@@ -6,11 +6,12 @@
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { protocol } from "@envoyos/sdk/Installation"
-import { Config, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { issuerClient } from "./IssuerTransport.ts"
 import { type Intent, OutboxError, run } from "./Outbox.ts"
+import * as RuntimeConfig from "./RuntimeConfig.ts"
 import { type IssuerFailure, readFailure } from "./ServiceResponse.ts"
 
 // Only a limit or an outage is retried. Every other refusal ends the intent, because resending it fails the same way.
@@ -46,9 +47,9 @@ const outboxReason = (failure: IssuerFailure): OutboxError["reason"] => {
  * @since 0.0.1
  */
 export const sender = Effect.fn("Outbox.sender")(function*(manifest: Manifest) {
-  const issuer = yield* Config.schema(Schema.NonEmptyString, "ENVOYOS_ISSUER")
-  const installation = yield* Config.schema(Uuid, "ENVOYOS_INSTALLATION")
-  const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
+  const issuer = yield* RuntimeConfig.issuer
+  const installation = yield* RuntimeConfig.installation
+  const credential = yield* RuntimeConfig.credential
   if (!URL.canParse(issuer) || new URL(issuer).origin !== issuer || !issuer.startsWith("https://api.")) {
     return yield* new OutboxError({ reason: "Invalid" })
   }

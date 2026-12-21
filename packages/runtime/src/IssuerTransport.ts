@@ -3,16 +3,17 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Config, Effect, type Redacted } from "effect"
+import { Effect, type Redacted } from "effect"
+
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import * as RuntimeConfig from "./RuntimeConfig.ts"
 
 /** @internal */
 export const issuerTransport = Effect.fnUntraced(function*(issuer: string) {
-  const mode = yield* Config.Literals(["public", "private"], "ENVOYOS_TRANSPORT").pipe(Config.withDefault("public"))
+  const mode = yield* RuntimeConfig.transport
   if (mode === "public") return { mode, address: issuer }
 
-  const id = yield* Config.schema(Uuid, "ENVOYOS_INSTALLATION")
+  const id = yield* RuntimeConfig.installation
   return { mode, address: "http://" + id + ".issuer.invalid:8081" }
 })
 

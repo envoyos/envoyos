@@ -5,10 +5,11 @@
  */
 import * as PgClient from "@effect/sql-pg/PgClient"
 import type { Manifest } from "@envoyos/sdk/Application"
-import { Clock, Config, Context, Duration, Effect, FileSystem, Layer, Option, Ref, Schedule } from "effect"
+import { Clock, Context, Duration, Effect, FileSystem, Layer, Option, Ref, Schedule } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import type { MigrationError } from "./Database.ts"
 import { issuerTransport } from "./IssuerTransport.ts"
+import * as RuntimeConfig from "./RuntimeConfig.ts"
 
 /** @internal */
 type Capability = "unknown" | "disabled" | "available" | "unavailable"
@@ -102,9 +103,9 @@ export function health(
   return Layer.unwrap(Effect.gen(function*() {
     const sql = yield* PgClient.PgClient
     const client = yield* HttpClient.HttpClient
-    const issuer = yield* Config.option(Config.NonEmptyString("ENVOYOS_ISSUER"))
+    const issuer = yield* RuntimeConfig.optionalIssuer
     const transport = Option.isSome(issuer) ? yield* issuerTransport(issuer.value) : undefined
-    const managed = yield* Config.Boolean("ENVOYOS_PROBE_FILE").pipe(Config.withDefault(false))
+    const managed = yield* RuntimeConfig.probeFile
     const { id, version, format } = app
     const sample = yield* probe(
       verify.pipe(Effect.provideService(PgClient.PgClient, sql)),

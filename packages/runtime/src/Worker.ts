@@ -6,30 +6,15 @@
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { protocol } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { type Assignment, type Availability, Batch, Command, type Lease, leaseMs } from "@envoyos/sdk/Jobs"
 import { Receipt } from "@envoyos/sdk/Notifications"
-import {
-  Cause,
-  Clock,
-  Config,
-  Context,
-  Effect,
-  Exit,
-  Option,
-  Queue,
-  Random,
-  Redacted,
-  Schema,
-  Stream,
-  Tracer
-} from "effect"
+import { Cause, Clock, Context, Effect, Exit, Option, Queue, Random, Redacted, Schema, Stream, Tracer } from "effect"
 import { randomUUID } from "node:crypto"
-import { configuredPool } from "./Database.ts"
 import { issuerClient } from "./IssuerTransport.ts"
 import { recordWorkerContact } from "./Readiness.ts"
+import * as RuntimeConfig from "./RuntimeConfig.ts"
 import { journal, StepFailure, Suspended } from "./Workflow.ts"
 
 import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
@@ -120,12 +105,12 @@ export const run = Effect.fn("Worker.run")(function*<E, R>(
   handlers: Readonly<Record<string, Work<E, R>>>,
   requested = 2
 ) {
-  const issuer = yield* Config.schema(Schema.NonEmptyString, "ENVOYOS_ISSUER")
-  const installation = yield* Config.schema(InstallationId, "ENVOYOS_INSTALLATION")
-  const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
+  const issuer = yield* RuntimeConfig.issuer
+  const installation = yield* RuntimeConfig.installation
+  const credential = yield* RuntimeConfig.credential
   const post = yield* issuerClient(issuer, credential)
   const worker = randomUUID()
-  const origin = Option.getOrUndefined(yield* Config.option(Config.NonEmptyString("ENVOYOS_ORIGIN")))
+  const origin = Option.getOrUndefined(yield* RuntimeConfig.optionalOrigin)
   const binding = { issuer, installation, origin, application: manifest.id }
 
   if (
@@ -140,7 +125,7 @@ export const run = Effect.fn("Worker.run")(function*<E, R>(
   const client = yield* Effect.serviceOption(PgClient.PgClient)
   const maximum = Option.isSome(client)
     ? (yield* client.value.poolStats).max
-    : Option.getOrUndefined(yield* configuredPool)
+    : Option.getOrUndefined(yield* RuntimeConfig.poolMax)
   if (maximum !== undefined && maximum < (manifest.database?.minimum ?? 1)) {
     return yield* new WorkerError({ reason: "Configuration" })
   }

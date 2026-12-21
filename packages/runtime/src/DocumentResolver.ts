@@ -4,10 +4,12 @@
  * @since 0.0.1
  */
 import { DocumentQuery, DocumentView } from "@envoyos/sdk/Sharing"
-import { Clock, Config, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { Clock, Effect, Layer, Option, Redacted, Schema } from "effect"
 import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHash, createHmac, timingSafeEqual } from "node:crypto"
+
+import * as RuntimeConfig from "./RuntimeConfig.ts"
 
 const headers = { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow" }
 const missing = HttpServerResponse.empty({ status: 404, headers })
@@ -26,9 +28,9 @@ export const documentResolver = <E, R>(
   resolve: (resource: string, id: string) => Effect.Effect<typeof DocumentView.Type | undefined, E, R>
 ) =>
   Layer.unwrap(Effect.gen(function*() {
-    const origin = yield* Config.NonEmptyString("ENVOYOS_ORIGIN")
-    const installation = yield* Config.NonEmptyString("ENVOYOS_INSTALLATION")
-    const secret = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
+    const origin = yield* RuntimeConfig.origin
+    const installation = yield* RuntimeConfig.installation
+    const secret = yield* RuntimeConfig.credential
     const key = createHash("sha256").update(Redacted.value(secret)).digest("base64url")
 
     return HttpRouter.add(

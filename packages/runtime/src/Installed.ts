@@ -7,13 +7,11 @@
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Discovery } from "@envoyos/sdk/Capability"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { type BrowserSession, type Decision, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
 import type { Measured } from "@envoyos/sdk/Telemetry"
 import {
   Cache,
   Clock,
-  Config,
   Context,
   Duration,
   Effect,
@@ -33,6 +31,7 @@ import { createHash, randomBytes } from "node:crypto"
 
 import { verify } from "./Decision.ts"
 import { issuerClient } from "./IssuerTransport.ts"
+import * as RuntimeConfig from "./RuntimeConfig.ts"
 import {
   failureStatus,
   IssuerUnavailable,
@@ -89,10 +88,6 @@ export class InstalledSession extends Context.Service<
   }
 >()("@envoyos/runtime/InstalledSession") {}
 
-const originSchema = Schema.NonEmptyString.check(
-  Schema.makeFilter((value) => URL.canParse(value) && value.startsWith("https://") && new URL(value).origin === value)
-)
-
 const cookie = (name: string, value: string, maxAge: "5 minutes" | "7 days" | 0) =>
   HttpServerResponse.setCookieUnsafe(name, value, { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge })
 
@@ -109,10 +104,10 @@ const failure = (error: AccessDenied | IssuerUnavailable | Refusal) =>
  */
 export const installed = Effect.fn("App.installed")(function*(manifest: Manifest, options?: { allowGuests?: boolean }) {
   const clock = yield* Clock.Clock
-  const issuer = yield* Config.schema(originSchema, "ENVOYOS_ISSUER")
-  const origin = yield* Config.schema(originSchema, "ENVOYOS_ORIGIN")
-  const installation = yield* Config.schema(InstallationId, "ENVOYOS_INSTALLATION")
-  const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
+  const issuer = yield* RuntimeConfig.issuer
+  const origin = yield* RuntimeConfig.origin
+  const installation = yield* RuntimeConfig.installation
+  const credential = yield* RuntimeConfig.credential
   if (!issuer.startsWith("https://api.") || issuer === origin || !/^[\w.-]{32,256}$/.test(Redacted.value(credential))) {
     return yield* new AccessDenied()
   }

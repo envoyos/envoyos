@@ -5,14 +5,10 @@
  */
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { applicationId } from "@envoyos/sdk/Identifiers"
-import { Config, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import { createHash } from "node:crypto"
 
-/** @internal */
-export const configuredPool = Config.option(Config.schema(
-  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 })),
-  "DATABASE_POOL_MAX"
-))
+import * as RuntimeConfig from "./RuntimeConfig.ts"
 
 /**
  * Read a dedicated application URL from the current ConfigProvider. The Layer owns the pool.
@@ -21,8 +17,8 @@ export const configuredPool = Config.option(Config.schema(
  * @since 0.0.1
  */
 export const database = Layer.unwrap(Effect.gen(function*() {
-  const url = yield* Config.Redacted("DATABASE_URL")
-  const maxConnections = Option.getOrElse(yield* configuredPool, () => 3)
+  const url = yield* RuntimeConfig.databaseUrl
+  const maxConnections = Option.getOrElse(yield* RuntimeConfig.poolMax, () => 3)
 
   return PgClient.layer({
     url,

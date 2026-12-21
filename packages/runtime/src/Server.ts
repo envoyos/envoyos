@@ -5,11 +5,12 @@
  */
 import { NodeHttpServer } from "@effect/platform-node"
 import type { Manifest } from "@envoyos/sdk/Application"
-import { Config, Effect, Layer } from "effect"
+import { Effect, Layer } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
 import { verifiedAssets } from "./Assets.ts"
+import * as RuntimeConfig from "./RuntimeConfig.ts"
 export { assetDelivery, AssetError, verifiedAssets } from "./Assets.ts"
 
 /**
@@ -19,8 +20,7 @@ export { assetDelivery, AssetError, verifiedAssets } from "./Assets.ts"
  * @since 0.0.1
  */
 export const server = Layer.unwrap(Effect.gen(function*() {
-  const host = yield* Config.NonEmptyString("HOST").pipe(Config.withDefault("127.0.0.1"))
-  const port = yield* Config.Port("PORT").pipe(Config.withDefault(4100))
+  const { host, port } = yield* RuntimeConfig.listener
 
   return NodeHttpServer.layer(createServer, { host, port })
 }))

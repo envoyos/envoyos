@@ -9,14 +9,15 @@ import { Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 
 import { reject } from "../Errors.ts"
 
-const compile = (schema: Schema.JsonObject) => {
-  if (Buffer.byteLength(JSON.stringify(schema)) > 65536) throw reject("Invalid")
+const compile = Effect.fnUntraced(function*(schema: Schema.JsonObject) {
+  if (Buffer.byteLength(JSON.stringify(schema)) > 65536) return yield* reject("Invalid")
 
-  const document = JsonSchema.fromSchemaDraft2020_12(schema)
-  const validator = SchemaRepresentation.fromJsonSchemaDocument(document)
-
-  return Schema.is(validator)
-}
+  // The JSON Schema readers throw on a document they cannot represent.
+  return yield* Effect.try({
+    try: () => Schema.is(SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(schema))),
+    catch: () => reject("Invalid")
+  })
+})
 
 /**
  * Compile a stored prompt contract before accepting it or using it for an invocation.
@@ -25,8 +26,7 @@ const compile = (schema: Schema.JsonObject) => {
  * @category operations
  * @since 0.0.1
  */
-export const contract = (schema: Schema.JsonObject) =>
-  Effect.try({ try: () => compile(schema), catch: () => reject("Invalid") })
+export const contract = (schema: Schema.JsonObject) => compile(schema)
 
 /**
  * Reject invalid schemas and duplicate tool names before dispatch.
@@ -35,13 +35,14 @@ export const contract = (schema: Schema.JsonObject) =>
  * @category operations
  * @since 0.0.1
  */
-export const validators = (input: typeof AI.request.Type) => Effect.try({
-  try: () => {
-    const tools = new Map(input.tools?.map((tool) => [tool.name, compile(tool.input)]))
+export const validators = Effect.fnUntraced(function*(input: typeof AI.request.Type) {
+  const tools = new Map<string, (input: unknown) => boolean>()
 
-    if (tools.size !== (input.tools?.length ?? 0)) throw reject("Invalid")
+  for (const tool of input.tools ?? []) {
+    if (tools.has(tool.name)) return yield* reject("Invalid")
 
-    return { schema: input.schema ? compile(input.schema) : undefined, tools }
-  },
-  catch: () => reject("Invalid")
+    tools.set(tool.name, yield* compile(tool.input))
+  }
+
+  return { schema: input.schema ? yield* compile(input.schema) : undefined, tools }
 })

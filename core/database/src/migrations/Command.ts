@@ -7,13 +7,12 @@
 import * as PgClient from "@effect/sql-pg/PgClient"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
 
-import { migratorConnection } from "../DatabaseConfig.ts"
+import { localMigratorUrl, migrationsConfig, migratorConnection } from "../DatabaseConfig.ts"
 import { databaseReason } from "../DatabaseError.ts"
 import { MigrationError, runMigrations } from "./Runner.ts"
 
@@ -27,7 +26,7 @@ import { MigrationError, runMigrations } from "./Runner.ts"
  */
 export const executeMigrations = Effect.fn("Database.executeMigrations")(
   function*(mode: "migrate" | "check" | "status", options?: { readonly fixtures?: boolean | undefined }) {
-    const fixtures = options?.fixtures || (yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false)))
+    const fixtures = options?.fixtures || (yield* migrationsConfig).fixtures
     const client = PgClient.layer({
       ...yield* migratorConnection,
       maxConnections: 1,
@@ -59,15 +58,10 @@ const operation = (mode: "migrate" | "status" | "check") =>
     ({ local, fixtures }) => Effect.gen(function*() {
       if (!local) return yield* executeMigrations(mode, { fixtures })
 
-      const provider = yield* ConfigProvider.fromDotEnv({ path: ".env.dev.local" })
-      const port = yield* Config.Port("PG_PORT").parse(provider)
-      const password = yield* Config.Redacted("MIGRATOR_PASSWORD").parse(provider)
-
-      const url = new URL("postgresql://migrator@127.0.0.1:" + port + "/workspace")
-      url.password = Redacted.value(password)
+      const url = yield* localMigratorUrl
 
       // The environment still supplies the migration directories and the database name.
-      const settings = ConfigProvider.fromUnknown({ DATABASE_MIGRATION_URL: url.href }).pipe(
+      const settings = ConfigProvider.fromUnknown({ DATABASE_MIGRATION_URL: Redacted.value(url) }).pipe(
         ConfigProvider.orElse(ConfigProvider.fromEnv())
       )
 

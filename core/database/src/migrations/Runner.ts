@@ -9,12 +9,10 @@ import * as PgDrizzle from "drizzle-orm/effect-postgres"
 import { migrate } from "drizzle-orm/effect-postgres/migrator"
 import { readMigrationFiles } from "drizzle-orm/migrator"
 import { getMigrationsToRun } from "drizzle-orm/migrator.utils"
-import * as Config from "effect/Config"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import * as Path from "effect/Path"
 
-import { databaseName } from "../DatabaseConfig.ts"
+import { databaseName, migrationsConfig } from "../DatabaseConfig.ts"
 import { databaseReason } from "../DatabaseError.ts"
 
 /**
@@ -40,20 +38,16 @@ interface Journal {
 const extensions = ["vector", "pg_trgm"]
 
 const journals = Effect.gen(function*() {
-  const path = yield* Path.Path
-  const application = yield* Config.String("MIGRATIONS_DIRECTORY").pipe(Config.withDefault("apps/server/drizzle"))
-  const examples = yield* Config.String("FIXTURE_MIGRATIONS_DIRECTORY").pipe(
-    Config.withDefault("apps/server/drizzle-fixtures")
-  )
+  const { application, examples } = yield* migrationsConfig
 
   return {
     application: {
-      migrationsFolder: path.resolve(application),
+      migrationsFolder: application,
       migrationsSchema: "metadata",
       migrationsTable: "migrations"
     },
     examples: {
-      migrationsFolder: path.resolve(examples),
+      migrationsFolder: examples,
       migrationsSchema: "metadata",
       migrationsTable: "fixture_migrations"
     }

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Duration, Effect, FileSystem, Option, Redacted, Schema } from "effect"
+import { Config, ConfigProvider, Duration, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect"
 
 const boundedDuration = Schema.DurationFromString.check(Schema.makeFilter((duration) => {
   const ms = Duration.toMillis(duration)
@@ -107,4 +107,40 @@ export const databaseConfig = Effect.gen(function*() {
       idle_in_transaction_session_timeout: "30s"
     }
   }
+})
+
+/**
+ * Where migrations live and whether fixture migrations run: `MIGRATIONS_DIRECTORY`,
+ * `FIXTURE_MIGRATIONS_DIRECTORY` and `FIXTURES`. Both directories resolve against the working directory.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const migrationsConfig = Effect.gen(function*() {
+  const path = yield* Path.Path
+  const application = yield* Config.String("MIGRATIONS_DIRECTORY").pipe(Config.withDefault("apps/server/drizzle"))
+  const examples = yield* Config.String("FIXTURE_MIGRATIONS_DIRECTORY").pipe(
+    Config.withDefault("apps/server/drizzle-fixtures")
+  )
+  const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
+
+  return { application: path.resolve(application), examples: path.resolve(examples), fixtures }
+})
+
+/**
+ * The migrator URL of the local development database, from `PG_PORT` and `MIGRATOR_PASSWORD` in
+ * `.env.dev.local`.
+ *
+ * @internal
+ */
+export const localMigratorUrl = Effect.gen(function*() {
+  const provider = yield* ConfigProvider.fromDotEnv({ path: ".env.dev.local" })
+  const port = yield* Config.Port("PG_PORT").parse(provider)
+  const password = yield* Config.Redacted("MIGRATOR_PASSWORD").parse(provider)
+
+  const url = new URL("postgresql://migrator@127.0.0.1:" + port + "/workspace")
+  url.password = Redacted.value(password)
+
+  return Redacted.make(url.href)
 })

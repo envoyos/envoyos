@@ -23,7 +23,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
-import { storageInventory } from "../storage/Inventory.ts"
+import { storagePage, uploadsPage } from "../storage/Inventory.ts"
 import * as WorkflowsFailure from "../workflows/Failure.ts"
 import { accessInventory } from "./AccessInventory.ts"
 import { bootstrap } from "./Bootstrap.ts"
@@ -161,17 +161,9 @@ export function dashboardRoutes(config: ServerConfig) {
           })
         ).pipe(failure),
 
-      inventory: ({ params, query }) =>
-        transact(
-          apps,
-          Effect.gen(function*() {
-            if (params.section === "storage" || params.section === "uploads") {
-              return yield* storageInventory(params.section)
-            }
-
-            return yield* accessInventory(params.section, query.before)
-          })
-        ).pipe(failure),
+      inventory: ({ params, query }) => transact(apps, accessInventory(params.section, query.before)).pipe(failure),
+      storage: ({ query }) => transact(apps, storagePage(query.before)).pipe(failure),
+      uploads: ({ query }) => transact(apps, uploadsPage(query.before)).pipe(failure),
 
       storagePlacement: () =>
         transact(

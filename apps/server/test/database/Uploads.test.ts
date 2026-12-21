@@ -40,7 +40,7 @@ import sharp from "sharp"
 import { checkObject } from "../../src/config/ObjectDestination.ts"
 import { applicationStorage, prepareUpload } from "../../src/modules/processing/Uploads.ts"
 import { transfers } from "../../src/modules/storage/http.ts"
-import { storageInventory } from "../../src/modules/storage/Inventory.ts"
+import { uploadsPage } from "../../src/modules/storage/Inventory.ts"
 import { infrastructure } from "../../src/modules/workspace/Infrastructure.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
@@ -49,7 +49,12 @@ import { providerContract } from "../fixtures/Provider.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
-import { installedStorage, installedStorageIsolation, installedStoragePool } from "./InstalledStorage.ts"
+import {
+  allAllocations,
+  installedStorage,
+  installedStorageIsolation,
+  installedStoragePool
+} from "./InstalledStorage.ts"
 import { nativeReservation, wallpaperStorage } from "./WallpaperStorage.ts"
 
 const owner = (): Access => ({
@@ -602,9 +607,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           origin: "https://api.os.localhost"
         }
         const inspect = db.transaction((tx) => workloads().pipe(asRequest({ ...operator, tx })))
-        const allocation = yield* db.transaction((tx) =>
-          storageInventory("storage").pipe(asRequest({ ...operator, tx }))
-        )
+        const allocation = yield* allAllocations(operator)
         assert.containsSubset(allocation.find((row) => row.id === app), {
           principals: [
             { principal: "Owner", used: 0, reserved: 0 },
@@ -664,6 +667,36 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         const [expired] = yield* db.select().from(uploads).where(eq(uploads.id, retry.id))
         assert.strictEqual(expired.state, "expired")
         assert.isNotNull(expired.cleanedAt)
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("pages held uploads newest first with a cursor until the last page", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = owner()
+        yield* db.insert(quotas).values({ app: actor.app, owner: actor.owner, limitBytes: 1000 })
+        yield* Effect.forEach(Array.from({ length: 120 }), () => start(actor, proposal(body)), { discard: true })
+
+        const operator = {
+          actor: { kind: "owner" as const, id: actor.owner, fresh: true },
+          apps: [actor.app],
+          now: 0,
+          traceId: randomUUID(),
+          origin: "https://api.os.localhost"
+        }
+        const read = (before: string | undefined) =>
+          db.transaction((tx) => uploadsPage(before).pipe(asRequest({ ...operator, tx })))
+        const first = yield* read(undefined)
+        const second = yield* read(first.next ?? undefined)
+
+        assert.strictEqual(first.items.length, 100)
+        assert.isNotNull(first.next)
+        assert.strictEqual(second.items.length, 20)
+        assert.isNull(second.next)
+        assert.strictEqual(new Set([...first.items, ...second.items].map((item) => item.id)).size, 120)
       }).pipe(Effect.provide(runtime))
     }))
 

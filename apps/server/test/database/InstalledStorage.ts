@@ -35,10 +35,27 @@ import {
   storageAvailability,
   storageOperation
 } from "../../src/modules/storage/Installed.ts"
-import { storageInventory } from "../../src/modules/storage/Inventory.ts"
+import { storagePage, uploadsPage } from "../../src/modules/storage/Inventory.ts"
 import { outsideTransaction } from "../fixtures/Isolation.ts"
-import { asRequest } from "../fixtures/Request.ts"
+import { asRequest, type RequestValues } from "../fixtures/Request.ts"
 import { type Configs, configured } from "../fixtures/ServerServices.ts"
+
+/**
+ * Every page of storage use. Other cases install apps into the same database, so one page may not hold this case's.
+ * @internal
+ */
+export const allAllocations = Effect.fnUntraced(function*(request: Omit<RequestValues, "tx">) {
+  const db = yield* Database
+  const items: Array<Effect.Success<ReturnType<typeof storagePage>>["items"][number]> = []
+  let before: string | undefined
+  do {
+    const page = yield* db.transaction((tx) => storagePage(before).pipe(asRequest({ ...request, tx })))
+    items.push(...page.items)
+    before = page.next ?? undefined
+  } while (before !== undefined)
+
+  return items
+})
 
 /** @internal */
 export const installedContext = Effect.gen(function*() {
@@ -207,7 +224,7 @@ export const installedStorage = Effect.gen(function*() {
   const availability = (operation: string) =>
     db.transaction((tx) => storageAvailability(installation, "entry", operation).pipe(asRequest({ ...request, tx })))
   assert.strictEqual((yield* availability("storage.objects.read"))._tag, "Available")
-  const rows = yield* db.transaction((tx) => storageInventory("storage").pipe(asRequest({ ...request, tx })))
+  const rows = yield* allAllocations(request)
   // Other cases install apps of their own into the same database, so read this installation's row.
   assert.containsSubset(rows.find((row) => row.app === installation.slug), {
     principals: [{ principal: "Owner", used: 6, reserved: 0 }]
@@ -276,22 +293,22 @@ export const installedStorage = Effect.gen(function*() {
   assert.containsSubset(yield* scan(true, {}), { state: "retry", attempts: 1 })
   yield* TestClock.adjust("1 second")
   assert.containsSubset(yield* scan(true, { clean: false }), { state: "rejected", attempts: 2 })
-  const overview = yield* db.transaction((tx) => storageInventory("uploads").pipe(asRequest({ ...request, tx })))
+  const overview = (yield* db.transaction((tx) => uploadsPage(undefined).pipe(asRequest({ ...request, tx })))).items
   const scanJob = overview.find((row) => "name" in row && row.name === "scan")
   assert.containsSubset(scanJob, { section: "Processing", state: "rejected", attempts: 2 })
   assert.notProperty(scanJob, "output")
   assert.isEmpty(
-    yield* db.transaction((tx) =>
-      storageInventory("uploads").pipe(
+    (yield* db.transaction((tx) =>
+      uploadsPage(undefined).pipe(
         asRequest({ ...request, actor: { ...actor, id: OwnerId.make(randomUUID()) }, tx })
       )
-    )
+    )).items
   )
   yield* redeem(live.token).pipe(expectFailure({ _tag: "Missing" }))
   yield* invoke("objects.read", { id: second.id }).pipe(expectFailure({ _tag: "Missing" }))
   yield* invoke("objects.delete", read)
   assert.containsSubset(yield* invoke("objects.read", { capacity: true }), { used: 0, reserved: 0, retained: 3 })
-  const inventory = yield* db.transaction((tx) => storageInventory("storage").pipe(asRequest({ ...request, tx })))
+  const inventory = yield* allAllocations(request)
   assert.containsSubset(inventory.find((row) => row.id === installation.id), {
     id: installation.id,
     retained: 3,

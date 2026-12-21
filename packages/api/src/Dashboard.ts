@@ -44,10 +44,68 @@ const inventory = Schema.Literals([
   "credentials",
   "guests",
   "shares",
-  "audit",
-  "storage",
-  "uploads"
+  "audit"
 ])
+
+/**
+ * One application's storage use for the owner. Bytes are byte counts: `bytes` is stored, `reserved` is held for
+ * pending uploads, `limit` is the quota and `retained` is deleted content not yet reclaimed. `principals` splits
+ * stored and reserved bytes between the owner and each anonymous uploader.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const StorageAllocation = Schema.Struct({
+  id: text,
+  app: text,
+  objects: Schema.Int,
+  bytes: Schema.Int,
+  reserved: Schema.Int,
+  limit: Schema.Int,
+  retained: Schema.Int,
+  principals: Schema.Array(Schema.Struct({ principal: text, used: Schema.Int, reserved: Schema.Int }))
+})
+
+/**
+ * A pending upload reservation (`Transfer`) or the last attempt of a processing job (`Processing`). `app` is the
+ * application's slug and `scope` its installation ID. Times are Unix milliseconds. A job's `bytes` are its units.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const UploadActivity = Schema.Union([
+  Schema.Struct({
+    section: Schema.Literal("Transfer"),
+    id: text,
+    app: text,
+    scope: text,
+    bytes: Schema.Int,
+    state: text,
+    name: text,
+    created: Schema.Int,
+    expires: Schema.Int
+  }),
+  Schema.Struct({
+    section: Schema.Literal("Processing"),
+    id: text,
+    app: text,
+    scope: text,
+    bytes: Schema.Int,
+    state: text,
+    kind: text,
+    name: text,
+    implementation: text,
+    attempts: Schema.Int,
+    version: Schema.Int,
+    consent: Schema.Boolean,
+    updated: Schema.Int
+  })
+])
+
+// Cursors are opaque to clients. The server checks their shape so a malformed one is a 400.
+const storageCursor = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._:-]{1,128}$/))
+const uploadsCursor = Schema.String.check(Schema.isPattern(/^[0-9]{1,16}\.[0-9a-f-]{36}$/))
+const page = <S extends Schema.Top>(item: S) => Schema.Struct({ items: Schema.Array(item), next: Schema.NullOr(text) })
 
 /**
  * Startup state for Home and Console. A guest may read the Home surface and only the owner the Console surface.
@@ -104,12 +162,21 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
           Schema.Number,
           Schema.Boolean,
           Schema.Null,
-          Schema.Array(text),
-          Schema.Array(Schema.Struct({ principal: text, used: Schema.Int, reserved: Schema.Int }))
+          Schema.Array(text)
         ])
       )
     )
   }).annotate(OpenApi.Summary, "List one inventory section"),
+  HttpApiEndpoint.get("storage", "/system/storage/allocations", {
+    query: { before: Schema.optionalKey(storageCursor) },
+    error: operationErrors,
+    success: page(StorageAllocation)
+  }).annotate(OpenApi.Summary, "List storage use by application, 100 per page"),
+  HttpApiEndpoint.get("uploads", "/system/storage/uploads", {
+    query: { before: Schema.optionalKey(uploadsCursor) },
+    error: operationErrors,
+    success: page(UploadActivity)
+  }).annotate(OpenApi.Summary, "List pending uploads and processing jobs, newest first, 100 per page"),
   HttpApiEndpoint.get("storagePlacement", "/system/storage/placement", {
     error: operationErrors,
     success: Schema.Struct({

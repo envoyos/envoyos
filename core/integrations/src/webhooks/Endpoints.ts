@@ -98,14 +98,15 @@ export const create = Effect.fn("Webhooks.create")(function*(request: typeof web
 })
 
 /**
- * Atomically switches signing keys or changes admission. Existing in-flight requests may finish.
+ * Atomically switches signing keys or changes admission. Existing in-flight requests may finish. An admission change
+ * names the endpoint version the owner reviewed and fails with `Conflict` once the key was rotated since.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const change = Effect.fn("Webhooks.change")(
-  function*(id: string, request: { key: string } | { enabled: boolean }) {
+  function*(id: string, request: { key: string } | { enabled: boolean; version: number }) {
     const { now } = yield* RequestContext
 
     const actor = yield* CurrentActor
@@ -132,6 +133,8 @@ export const change = Effect.fn("Webhooks.change")(
 
       return { id, version: endpoint.version + 1 }
     }
+
+    if (request.version !== endpoint.version) return yield* new WebhookError({ reason: "Conflict" })
 
     if (request.enabled !== endpoint.enabled) {
       yield* tx.update(endpoints).set({ enabled: request.enabled, since: now }).where(eq(endpoints.id, id))

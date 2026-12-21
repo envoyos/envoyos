@@ -300,6 +300,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         yield* deliver(receiver, ["alpha"])
         yield* db.transaction((tx) => Endpoints.change(endpoint.id, { key: second }).pipe(asRequest(call(tx))))
+
+        const reviewed = yield* Effect.flip(
+          db.transaction((tx) =>
+            Endpoints.change(endpoint.id, { enabled: false, version: 1 }).pipe(asRequest(call(tx)))
+          )
+        )
+
+        assert.deepInclude(reviewed, { _tag: "WebhookError", reason: "Conflict" })
+
         yield* TestClock.adjust("59 seconds")
         yield* deliver(receiver, ["alpha"])
 

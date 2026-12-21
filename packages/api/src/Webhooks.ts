@@ -81,9 +81,10 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
   HttpApiEndpoint.post("configure", "/system/webhooks/:id/configure", {
     error: fresh,
     params,
-    payload: Schema.Struct({ enabled: Schema.Boolean }),
+    payload: Schema.Struct({ enabled: Schema.Boolean, version: Schema.Int }),
     success: receipt
-  }).annotate(OpenApi.Summary, "Enable or disable a webhook endpoint"),
+  }).annotate(OpenApi.Summary, "Enable or disable a webhook endpoint")
+    .annotate(OpenApi.Description, "Send the version the owner reviewed. A changed endpoint fails with Conflict."),
   HttpApiEndpoint.post("rotate", "/system/webhooks/:id/rotate", {
     error: fresh,
     params,

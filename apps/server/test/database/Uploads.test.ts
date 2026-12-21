@@ -348,7 +348,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         // The object store stamps keys with wall time, so the sweep runs past it, not past the test clock. The
         // listing sweep runs only in its weekly hour.
         const week = 7 * 86400000
-        const future = Math.ceil((Date.now() + 9 * 86400000) / week) * week
+        const future = Math.ceil(((yield* TestClock.withLive(Clock.currentTimeMillis)) + 9 * 86400000) / week) * week
         const clock = yield* Clock.Clock
         const later = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
           effect.pipe(Effect.provideService(Clock.Clock, {

@@ -117,12 +117,12 @@ const exists = Effect.fnUntraced(function*(event: string) {
   return (yield* db.select({ id: outbox.id }).from(outbox).where(eq(outbox.id, event))).length > 0
 })
 
-// The audit floor runs on the database's clock, so each case starts the test clock at the wall clock. It moves before
-// the runtime layer starts, so the pool's own timers never jump.
+// Each case sets the test clock before the runtime layer starts, so the pool's own timers never jump. The audit floor
+// runs on the database's clock, so the audit cases start at the live clock and the others at a fixed instant.
 layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
   it.effect("prunes completed events older than the activity window", () =>
     Effect.gen(function*() {
-      yield* TestClock.setTime(Date.now())
+      yield* TestClock.setTime(Date.UTC(2100, 0, 1))
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         yield* start
@@ -152,7 +152,7 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
 
   it.effect("keeps events with an unfinished delivery or a running automation", () =>
     Effect.gen(function*() {
-      yield* TestClock.setTime(Date.now())
+      yield* TestClock.setTime(Date.UTC(2100, 0, 1))
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         yield* start
@@ -181,7 +181,7 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
 
   it.effect("keeps a failing target from stopping the others", () =>
     Effect.gen(function*() {
-      yield* TestClock.setTime(Date.now())
+      yield* TestClock.setTime(Date.UTC(2100, 0, 1))
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         yield* start
@@ -207,7 +207,7 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
 
   it.effect("reads the owner's window", () =>
     Effect.gen(function*() {
-      yield* TestClock.setTime(Date.now())
+      yield* TestClock.setTime(Date.UTC(2100, 0, 1))
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         yield* start
@@ -228,7 +228,7 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
 
   it.effect("prunes audit records only past the floor", () =>
     Effect.gen(function*() {
-      yield* TestClock.setTime(Date.now())
+      yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         yield* start
@@ -282,7 +282,7 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
 
   it.effect("refuses an audit cut inside 365 days", () =>
     Effect.gen(function*() {
-      yield* TestClock.setTime(Date.now())
+      yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         yield* start
@@ -301,7 +301,7 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
   it.effect("changes the policy with the current revision and refuses a stale one", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      yield* TestClock.setTime(Date.now())
+      yield* TestClock.setTime(Date.UTC(2100, 0, 1))
       const now = yield* Clock.currentTimeMillis
       const maintenance = operations([])
       const server = HttpRouter.serve(

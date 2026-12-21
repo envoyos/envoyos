@@ -209,7 +209,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File reclaim", (it) => {
     Effect.gen(function*() {
       const { runtime, backup } = yield* Postgres
       const pin = randomUUID()
-      const addPin = Effect.flatMap(Database, (db) => db.insert(pins).values({ id: pin, expiresAt: Date.now() + day }))
+      const addPin = Effect.flatMap(
+        Database,
+        (db) => db.insert(pins).values({ id: pin, expiresAt: Date.UTC(2100, 0, 1) })
+      )
       const removePin = Effect.flatMap(Database, (db) => db.delete(pins).where(eq(pins.id, pin)))
 
       yield* Effect.gen(function*() {

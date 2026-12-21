@@ -79,7 +79,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
       Effect.gen(function*() {
         const { runtime } = yield* Postgres
         const { calls, traces, step } = yield* processors
-        yield* TestClock.setTime(Date.now())
+        yield* TestClock.setTime(Date.UTC(2100, 0, 1))
         yield* Effect.gen(function*() {
           const { db, actor, installation, invoke } = yield* installedContext
           const journal = InstallationId.make(randomUUID())

@@ -44,7 +44,7 @@ it.effect("starts a new reservation when the saved one is gone", () =>
           sha256: "03fffb8510e0e948bc68ba8efb893d63695f7dd5ec998f6710d9635afee14b53",
           partSize: 5 * 1024 ** 2,
           received: [],
-          expiresAt: Date.now() + 60000,
+          expiresAt: Date.UTC(2100, 0, 1),
           state: "pending"
         })
       }

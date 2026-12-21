@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest"
-import { ConfigProvider, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
+import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -20,6 +20,8 @@ it.effect("runs at most WORKER_CAPACITY attempts when the server hands out more"
     let claims = 0
     let running = 0
     let most = 0
+    const full = yield* Deferred.make<void>()
+    const exhausted = yield* Deferred.make<void>()
 
     // The server would hand out capacity + 2 attempts if the worker kept asking.
     const send = ((action: string, payload: unknown, schema: Schema.Top) => {
@@ -31,12 +33,15 @@ it.effect("runs at most WORKER_CAPACITY attempts when the server hands out more"
           : null
         : { run: (payload as { run: string }).run }
 
+      if (action === "claim" && claims === 5) Deferred.doneUnsafe(exhausted, Effect.void)
+
       return Schema.decodeUnknownEffect(schema as Schema.Codec<unknown>)(reply).pipe(Effect.orDie)
     }) as Send
 
     const download = (() => {
       running++
       most = Math.max(most, running)
+      if (running === 2) Deferred.doneUnsafe(full, Effect.void)
 
       return released.then(() => {
         running--
@@ -50,13 +55,12 @@ it.effect("runs at most WORKER_CAPACITY attempts when the server hands out more"
       Effect.provide(settings({ WORKER_CAPACITY: "2" })),
       Effect.forkChild
     )
-    yield* TestClock.withLive(Effect.sleep("50 millis"))
+    yield* Deferred.await(full)
 
     assert.strictEqual(claims, 2)
-    assert.strictEqual(running, 2)
 
     release()
-    yield* TestClock.withLive(Effect.sleep("50 millis"))
+    yield* Deferred.await(exhausted)
     yield* Fiber.interrupt(worker)
 
     assert.strictEqual(most, 2)

@@ -9,7 +9,8 @@ import { RunId } from "@envoyos/sdk/Identifiers"
 import { Effect, Layer, Schema } from "effect"
 import { Workflow } from "effect/workflow"
 
-import { cluster, runnerAddress } from "./engine/Cluster.ts"
+import { cluster } from "./engine/Cluster.ts"
+import { runnerAddress } from "./engine/EngineConfig.ts"
 
 /**
  * A workflow attempt failed. The engine logged its cause, which never enters the engine database.

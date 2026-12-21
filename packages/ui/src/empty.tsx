@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from "react"
 
-import { Illustration, type IllustrationName } from "./illustration.tsx"
 import { cn } from "./lib/cn.ts"
 
 /** An icon in a soft circle: what an empty state is about, at a glance. */
@@ -27,8 +26,9 @@ export function EmptyIcon({ children, className }: { readonly children: ReactNod
 export type EmptyProps = Omit<ComponentProps<"div">, "title"> & {
   readonly title: ReactNode
   readonly description?: ReactNode
+  /** A drawing such as `<IllustrationInbox />`, shown above a start-aligned title. */
+  readonly illustration?: ReactNode
   /** An icon, shown in a soft circle above the title. */
-  readonly illustration?: IllustrationName
   readonly icon?: ReactNode
   readonly actions?: ReactNode
 }
@@ -58,7 +58,7 @@ export function Empty({
       )}
     >
       {illustration
-        ? <Illustration name={illustration} className="mb-3" />
+        ? <div className="mb-3 flex">{illustration}</div>
         : icon === undefined
         ? null
         : <EmptyIcon className="mb-0.5">{icon}</EmptyIcon>}

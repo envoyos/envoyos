@@ -14,6 +14,7 @@ import {
   UnplugIcon,
   UploadIcon
 } from "@envoyos/ui/icons"
+import { IllustrationProjects } from "@envoyos/ui/illustrations/workspace"
 import { InputClear, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
 import { toast } from "@envoyos/ui/toast"
 
@@ -72,7 +73,7 @@ function Projects() {
   if (projects.length === 0) {
     return (
       <Empty
-        illustration="Projects"
+        illustration={<IllustrationProjects />}
         title="Projects"
         description="Group related tasks and documents in a project."
         actions={actions}
@@ -215,8 +216,8 @@ const PROPS = [
   { name: "description", type: "ReactNode", description: "Only if the fix isn't obvious." },
   {
     name: "illustration",
-    type: "IllustrationName",
-    description: "Use a drawing and left-aligned copy in a full-page state."
+    type: "ReactNode",
+    description: "A drawing such as <IllustrationProjects />, with left-aligned copy, in a full-page state."
   },
   { name: "icon", type: "ReactNode", description: "An icon in a soft circle, where it helps." },
   { name: "actions", type: "ReactNode", description: "The next step." }
@@ -228,7 +229,7 @@ export default function EmptyPage() {
       <Section title="With actions">
         <Preview
           height="xl"
-          code={`<Empty illustration="Projects" title="Projects" description="Group related tasks and documents in a project." actions={<Button onClick={create}><PlusIcon /> New project</Button>} />`}
+          code={`<Empty illustration={<IllustrationProjects />} title="Projects" description="Group related tasks and documents in a project." actions={<Button onClick={create}><PlusIcon /> New project</Button>} />`}
         >
           <Projects />
         </Preview>

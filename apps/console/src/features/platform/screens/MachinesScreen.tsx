@@ -1,4 +1,4 @@
-import { Illustration } from "@envoyos/ui/illustration"
+import { IllustrationServers } from "@envoyos/ui/illustrations/infrastructure"
 
 import { Breakdown } from "../../../components/Breakdown.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
@@ -17,7 +17,7 @@ export function MachinesScreen() {
   if (view.id && !selected) {
     return (
       <section className="grid min-h-[min(45dvh,24rem)] content-center justify-items-center gap-3 p-5 text-center text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
-        <Illustration name="Servers" />
+        <IllustrationServers />
         <h2>Machine not found</h2>
         <p className="max-w-sm text-xs leading-relaxed">
           It may have been revoked, or the link is incomplete. Check the list of paired machines.

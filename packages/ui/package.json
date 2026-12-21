@@ -208,6 +208,41 @@
       "types": "./dist/illustration.d.ts",
       "default": "./dist/illustration.js"
     },
+    "./illustrations/catalog": {
+      "workspace-source": "./src/illustrations/catalog.ts",
+      "types": "./dist/illustrations/catalog.d.ts",
+      "default": "./dist/illustrations/catalog.js"
+    },
+    "./illustrations/identity": {
+      "workspace-source": "./src/illustrations/identity.tsx",
+      "types": "./dist/illustrations/identity.d.ts",
+      "default": "./dist/illustrations/identity.js"
+    },
+    "./illustrations/infrastructure": {
+      "workspace-source": "./src/illustrations/infrastructure.tsx",
+      "types": "./dist/illustrations/infrastructure.d.ts",
+      "default": "./dist/illustrations/infrastructure.js"
+    },
+    "./illustrations/library": {
+      "workspace-source": "./src/illustrations/library.tsx",
+      "types": "./dist/illustrations/library.d.ts",
+      "default": "./dist/illustrations/library.js"
+    },
+    "./illustrations/lifecycle": {
+      "workspace-source": "./src/illustrations/lifecycle.tsx",
+      "types": "./dist/illustrations/lifecycle.d.ts",
+      "default": "./dist/illustrations/lifecycle.js"
+    },
+    "./illustrations/operations": {
+      "workspace-source": "./src/illustrations/operations.tsx",
+      "types": "./dist/illustrations/operations.d.ts",
+      "default": "./dist/illustrations/operations.js"
+    },
+    "./illustrations/workspace": {
+      "workspace-source": "./src/illustrations/workspace.tsx",
+      "types": "./dist/illustrations/workspace.d.ts",
+      "default": "./dist/illustrations/workspace.js"
+    },
     "./input": {
       "workspace-source": "./src/input.tsx",
       "types": "./dist/input.d.ts",

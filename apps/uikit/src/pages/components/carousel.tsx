@@ -19,7 +19,14 @@ import {
   PlayIcon,
   ReceiptIcon
 } from "@envoyos/ui/icons"
-import { Illustration } from "@envoyos/ui/illustration"
+import {
+  IllustrationBackups,
+  IllustrationDeployments,
+  IllustrationDocuments,
+  IllustrationProjects,
+  IllustrationViews,
+  IllustrationWorkflows
+} from "@envoyos/ui/illustrations/workspace"
 import { useReducedMotion } from "motion/react"
 import { useState } from "react"
 
@@ -36,9 +43,9 @@ export const meta: PageMeta = {
 }
 
 const WORKSPACES = [
-  { name: "Design", detail: "8 projects", illustration: "Views", update: "Updated 12m ago" },
-  { name: "Engineering", detail: "14 projects", illustration: "Deployments", update: "Updated 1h ago" },
-  { name: "Operations", detail: "5 projects", illustration: "Workflows", update: "Updated yesterday" }
+  { name: "Design", detail: "8 projects", Illustration: IllustrationViews, update: "Updated 12m ago" },
+  { name: "Engineering", detail: "14 projects", Illustration: IllustrationDeployments, update: "Updated 1h ago" },
+  { name: "Operations", detail: "5 projects", Illustration: IllustrationWorkflows, update: "Updated yesterday" }
 ] as const
 
 function Workspaces() {
@@ -50,7 +57,7 @@ function Workspaces() {
             <CarouselItem key={item.name}>
               <div className="overflow-hidden rounded-[10px] border border-hairline bg-panel">
                 <div className="grid h-32 place-items-center bg-linear-to-b from-bg-3 to-bg-2">
-                  <Illustration name={item.illustration} className="size-24" />
+                  <item.Illustration className="size-24" />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline px-4 py-3 text-xs text-fg-muted">
                   <div className="grid gap-0.5">
@@ -83,9 +90,17 @@ const FEATURES = [
 ] as const
 
 const UPDATES = [
-  { title: "Project views", detail: "Save a filter to return to the same set of projects.", icon: "Projects" },
-  { title: "File history", detail: "Restore a previous version from the file menu.", icon: "Documents" },
-  { title: "Scheduled backups", detail: "Choose when to back up each workspace.", icon: "Backups" }
+  {
+    title: "Project views",
+    detail: "Save a filter to return to the same set of projects.",
+    Illustration: IllustrationProjects
+  },
+  {
+    title: "File history",
+    detail: "Restore a previous version from the file menu.",
+    Illustration: IllustrationDocuments
+  },
+  { title: "Scheduled backups", detail: "Choose when to back up each workspace.", Illustration: IllustrationBackups }
 ] as const
 
 function Updates() {
@@ -105,8 +120,8 @@ function Updates() {
         <CarouselContent>
           {UPDATES.map((item) => (
             <CarouselItem key={item.title}>
-              <div className="flex h-full items-center gap-4 rounded-lg border border-hairline bg-panel p-4">
-                <Illustration name={item.icon} className="size-14 sm:size-20" />
+              <div className="flex h-full items-center gap-4 rounded-lg border border-hairline bg-panel p-4 [--surface:var(--color-panel)]">
+                <item.Illustration className="size-14 sm:size-20" />
                 <div>
                   <strong className="font-medium">{item.title}</strong>
                   <p className="mt-1 text-[13px] text-fg-muted">{item.detail}</p>

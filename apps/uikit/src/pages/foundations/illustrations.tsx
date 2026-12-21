@@ -1,8 +1,9 @@
 import { SearchField } from "@envoyos/ui/input"
-import { useRef, useState } from "react"
+import { type ComponentType, useRef, useState } from "react"
 
 import { Empty } from "@envoyos/ui/empty"
-import { Illustration, illustrationGroups, type IllustrationName } from "@envoyos/ui/illustration"
+import type { IllustrationProps } from "@envoyos/ui/illustration"
+import { catalog, type IllustrationName } from "@envoyos/ui/illustrations/catalog"
 import { Meter } from "@envoyos/ui/meter"
 import { Progress } from "@envoyos/ui/progress"
 
@@ -14,6 +15,15 @@ export const meta: PageMeta = {
   group: "Basics",
   order: 6,
   lead: "Choose a drawing to see how it fits a workspace, setup flow or system message."
+}
+
+const drawings: Record<IllustrationName, ComponentType<IllustrationProps>> = {
+  ...catalog.Workspace,
+  ...catalog.Infrastructure,
+  ...catalog.Operations,
+  ...catalog.Identity,
+  ...catalog.Library,
+  ...catalog.Lifecycle
 }
 
 const examples: Record<IllustrationName, string> = {
@@ -119,7 +129,7 @@ export default function IllustrationPage() {
   const [query, setQuery] = useState("")
   const [selected, select] = useState<IllustrationName>("Quota")
 
-  const groups = Object.entries(illustrationGroups).map(([group, art]) => ({
+  const groups = Object.entries(catalog).map(([group, art]) => ({
     group,
     names: (Object.keys(art) as Array<IllustrationName>).filter((name) =>
       (group + " " + name + " " + examples[name]).toLowerCase().includes(query.trim().toLowerCase())
@@ -127,19 +137,22 @@ export default function IllustrationPage() {
   })).filter(({ names }) => names.length > 0)
   const reading = readings[selected]
   const task = tasks[selected]
-  const compact = selected in illustrationGroups.Lifecycle || selected in illustrationGroups.Identity
+  const compact = selected in catalog.Lifecycle || selected in catalog.Identity
+  const Selected = drawings[selected]
+  const source = Object.entries(catalog).find(([, art]) => selected in art)![0].toLowerCase()
+  const drawing = `import { Illustration${selected} } from "@envoyos/ui/illustrations/${source}"`
 
   return (
     <>
       <Preview
         height="lg"
         code={reading ?
-          `import { Illustration } from "@envoyos/ui/illustration"\nimport { Meter } from "@envoyos/ui/meter"\n\n<Illustration name="${selected}" />\n<Meter label="${reading.label}" value={${reading.value}} />` :
+          `${drawing}\nimport { Meter } from "@envoyos/ui/meter"\n\n<Illustration${selected} />\n<Meter label="${reading.label}" value={${reading.value}} />` :
           task ?
-          `import { Illustration } from "@envoyos/ui/illustration"\nimport { Progress } from "@envoyos/ui/progress"\n\n<Illustration name="${selected}" />\n<Progress label="${task}" value={64} showValue />` :
+          `${drawing}\nimport { Progress } from "@envoyos/ui/progress"\n\n<Illustration${selected} />\n<Progress label="${task}" value={64} showValue />` :
           compact ?
-          `import { Illustration } from "@envoyos/ui/illustration"\n\n<Illustration name="${selected}" />` :
-          `import { Empty } from "@envoyos/ui/empty"\nimport { Illustration } from "@envoyos/ui/illustration"\n\n<Illustration name="${selected}" />\n<Empty illustration="${selected}" title="${selected}" description="${
+          `${drawing}\n\n<Illustration${selected} />` :
+          `import { Empty } from "@envoyos/ui/empty"\n${drawing}\n\n<Empty illustration={<Illustration${selected} />} title="${selected}" description="${
             examples[selected]
           }" />`}
       >
@@ -148,7 +161,7 @@ export default function IllustrationPage() {
             (
               <div className="grid gap-4 rounded-xl border border-hairline p-5">
                 <div className="flex items-center gap-4">
-                  <Illustration name={selected} className="size-16" />
+                  <Selected className="size-16" />
                   <div>
                     <h3 className="text-[15px] font-medium">{selected}</h3>
                     <p className="mt-1 text-[13px] text-fg-muted">{examples[selected]}</p>
@@ -162,12 +175,12 @@ export default function IllustrationPage() {
             compact
             ? (
               <div className="flex flex-col items-center gap-2 text-center">
-                <Illustration name={selected} className="mb-2" />
+                <Selected className="mb-2" />
                 <h3 className="text-[15px] font-medium">{selected}</h3>
                 <p className="max-w-72 text-[13px] text-fg-muted">{examples[selected]}</p>
               </div>
             )
-            : <Empty illustration={selected} title={selected} description={examples[selected]} className="py-2" />}
+            : <Empty illustration={<Selected />} title={selected} description={examples[selected]} className="py-2" />}
         </div>
       </Preview>
       <SearchField
@@ -180,24 +193,25 @@ export default function IllustrationPage() {
       {groups.map(({ group, names }) => (
         <Section key={group} title={group}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {names.map((name) => (
-              <button
-                type="button"
-                key={name}
-                aria-pressed={selected === name}
-                onClick={() => {
-                  select(name)
-                  sample.current?.scrollIntoView({ block: "nearest" })
-                }}
-                className="group flex flex-col items-center gap-3 rounded-xl border border-transparent py-5 text-xs font-medium text-fg-muted transition-colors hover:border-border hover:text-ink focus-ring aria-pressed:border-accent-400"
-              >
-                <Illustration
-                  name={name}
-                  className="motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5"
-                />
-                {name}
-              </button>
-            ))}
+            {names.map((name) => {
+              const Drawing = drawings[name]
+
+              return (
+                <button
+                  type="button"
+                  key={name}
+                  aria-pressed={selected === name}
+                  onClick={() => {
+                    select(name)
+                    sample.current?.scrollIntoView({ block: "nearest" })
+                  }}
+                  className="group flex flex-col items-center gap-3 rounded-xl border border-transparent py-5 text-xs font-medium text-fg-muted transition-colors hover:border-border hover:text-ink focus-ring aria-pressed:border-accent-400"
+                >
+                  <Drawing className="motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5" />
+                  {name}
+                </button>
+              )
+            })}
           </div>
         </Section>
       ))}

@@ -1,4 +1,4 @@
-import { Illustration } from "@envoyos/ui/illustration"
+import { IllustrationCompute } from "@envoyos/ui/illustrations/infrastructure"
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
 import { SampleStatus } from "../../../components/RecordLinks.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -20,7 +20,7 @@ export function InfrastructureScreen() {
   if (!rows.length) {
     return (
       <section className="grid min-h-[45vh] place-content-center justify-items-center gap-3">
-        <Illustration name="Compute" />
+        <IllustrationCompute />
         <h2>No resource readings</h2>
         <p className="max-w-xs px-4 text-center text-xs text-fg-muted">
           Check that the metrics collector is running, then refresh.

@@ -245,3 +245,28 @@ test("a trigger rendered as a secondary button looks like one", async ({ page })
 
   expect(rendered).toEqual(plain)
 })
+
+test("an illustration on a card covers its own lines with the card colour, not the page background", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" })
+  await page.goto(kit + "/components/carousel")
+  const drawing = page.getByLabel("Release notes").locator("svg[viewBox=\"0 0 96 96\"]").first()
+  await expect(drawing).toBeVisible()
+
+  const { fills, card, background } = await drawing.evaluate((svg) => {
+    const probe = document.createElementNS("http://www.w3.org/2000/svg", "path")
+    probe.setAttribute("fill", "var(--color-bg)")
+    svg.append(probe)
+    const background = getComputedStyle(probe).fill
+    probe.remove()
+
+    return {
+      fills: Array.from(svg.querySelectorAll("[fill]:not([fill=none])"), (shape) => getComputedStyle(shape).fill),
+      card: getComputedStyle(svg.parentElement!).backgroundColor,
+      background
+    }
+  })
+
+  expect(fills.length).toBeGreaterThan(0)
+  expect(fills).not.toContain(background)
+  expect(new Set(fills)).toEqual(new Set([card]))
+})

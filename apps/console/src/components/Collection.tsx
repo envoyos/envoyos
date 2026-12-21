@@ -4,10 +4,56 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import { Illustration, type IllustrationName } from "@envoyos/ui/illustration"
+import type { IllustrationProps } from "@envoyos/ui/illustration"
+import {
+  IllustrationAudit,
+  IllustrationInvites,
+  IllustrationPeople,
+  IllustrationPermissions,
+  IllustrationSecrets,
+  IllustrationSessions
+} from "@envoyos/ui/illustrations/identity"
+import {
+  IllustrationCache,
+  IllustrationCompute,
+  IllustrationQueue,
+  IllustrationReplicas,
+  IllustrationRouting,
+  IllustrationServers
+} from "@envoyos/ui/illustrations/infrastructure"
+import { IllustrationSharing, IllustrationUploads } from "@envoyos/ui/illustrations/library"
+import {
+  IllustrationBilling,
+  IllustrationFailed,
+  IllustrationProcessing,
+  IllustrationSetup
+} from "@envoyos/ui/illustrations/lifecycle"
+import {
+  IllustrationAlerts,
+  IllustrationEvents,
+  IllustrationMetrics,
+  IllustrationMonitoring,
+  IllustrationSchedules,
+  IllustrationTraces
+} from "@envoyos/ui/illustrations/operations"
+import {
+  IllustrationAccess,
+  IllustrationActivity,
+  IllustrationAnalytics,
+  IllustrationBackups,
+  IllustrationConnections,
+  IllustrationDeployments,
+  IllustrationInbox,
+  IllustrationLogs,
+  IllustrationProjects,
+  IllustrationSearch,
+  IllustrationStorage,
+  IllustrationTerminal,
+  IllustrationWorkflows
+} from "@envoyos/ui/illustrations/workspace"
 import { SearchField } from "@envoyos/ui/input"
 import { useDebouncedValue } from "@tanstack/react-pacer"
-import { type ReactNode, useState } from "react"
+import { type ComponentType, type ReactNode, useState } from "react"
 
 import { usePreference } from "@envoyos/react/Access"
 import { Equal, Option, Schema } from "effect"
@@ -33,55 +79,55 @@ import { RecordLayouts } from "./RecordLayouts.tsx"
 
 const decodeFilters = Schema.decodeOption(Schema.fromJsonString(ruleSet))
 
-const artwork: Record<Page, IllustrationName> = {
-  overview: "Monitoring",
-  automations: "Workflows",
-  inbox: "Inbox",
-  activity: "Activity",
-  applications: "Projects",
-  deployments: "Deployments",
-  machines: "Servers",
-  infrastructure: "Compute",
-  workflows: "Workflows",
-  runs: "Processing",
-  schedules: "Schedules",
-  queues: "Queue",
-  events: "Events",
-  approvals: "Permissions",
-  database: "Replicas",
-  storage: "Storage",
-  uploads: "Uploads",
-  cache: "Cache",
-  search: "Search",
-  backups: "Backups",
-  retention: "Audit",
-  providers: "Compute",
-  "ai-access": "Compute",
-  models: "Compute",
-  agents: "People",
-  "agent-runs": "Processing",
-  mcp: "Terminal",
-  usage: "Analytics",
-  budgets: "Billing",
-  accounts: "Connections",
-  bindings: "Permissions",
-  integrations: "Connections",
-  executions: "Activity",
-  webhooks: "Routing",
-  notifications: "Alerts",
-  logs: "Logs",
-  traces: "Traces",
-  metrics: "Metrics",
-  errors: "Failed",
-  guests: "Invites",
-  shares: "Sharing",
-  sessions: "Sessions",
-  devices: "Access",
-  credentials: "Secrets",
-  audit: "Audit",
-  updates: "Deployments",
-  services: "Compute",
-  settings: "Setup"
+const artwork: Record<Page, ComponentType<IllustrationProps>> = {
+  overview: IllustrationMonitoring,
+  automations: IllustrationWorkflows,
+  inbox: IllustrationInbox,
+  activity: IllustrationActivity,
+  applications: IllustrationProjects,
+  deployments: IllustrationDeployments,
+  machines: IllustrationServers,
+  infrastructure: IllustrationCompute,
+  workflows: IllustrationWorkflows,
+  runs: IllustrationProcessing,
+  schedules: IllustrationSchedules,
+  queues: IllustrationQueue,
+  events: IllustrationEvents,
+  approvals: IllustrationPermissions,
+  database: IllustrationReplicas,
+  storage: IllustrationStorage,
+  uploads: IllustrationUploads,
+  cache: IllustrationCache,
+  search: IllustrationSearch,
+  backups: IllustrationBackups,
+  retention: IllustrationAudit,
+  providers: IllustrationCompute,
+  "ai-access": IllustrationCompute,
+  models: IllustrationCompute,
+  agents: IllustrationPeople,
+  "agent-runs": IllustrationProcessing,
+  mcp: IllustrationTerminal,
+  usage: IllustrationAnalytics,
+  budgets: IllustrationBilling,
+  accounts: IllustrationConnections,
+  bindings: IllustrationPermissions,
+  integrations: IllustrationConnections,
+  executions: IllustrationActivity,
+  webhooks: IllustrationRouting,
+  notifications: IllustrationAlerts,
+  logs: IllustrationLogs,
+  traces: IllustrationTraces,
+  metrics: IllustrationMetrics,
+  errors: IllustrationFailed,
+  guests: IllustrationInvites,
+  shares: IllustrationSharing,
+  sessions: IllustrationSessions,
+  devices: IllustrationAccess,
+  credentials: IllustrationSecrets,
+  audit: IllustrationAudit,
+  updates: IllustrationDeployments,
+  services: IllustrationCompute,
+  settings: IllustrationSetup
 }
 
 const emptyTitles: Partial<Record<Page, string>> = {
@@ -240,6 +286,7 @@ export function Collection(
   const filtered = range || term || conditions.rules.length > 0
   const guidance = !filtered && !view.before ? emptyGuidance[page] : undefined
   const more = rows.length === pageSizes[page]
+  const Artwork = artwork[page]
 
   return (
     <>
@@ -274,7 +321,7 @@ export function Collection(
       {records.length === 0 ?
         (
           <section className="grid min-h-[min(45dvh,24rem)] justify-items-center content-center gap-3 p-5 text-center text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
-            <Illustration name={filtered ? "Search" : artwork[page]} />
+            {filtered ? <IllustrationSearch /> : <Artwork />}
             <h2>
               {filtered
                 ? "No matches"

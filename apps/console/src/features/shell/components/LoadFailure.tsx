@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import { Illustration } from "@envoyos/ui/illustration"
+import { IllustrationFailed, IllustrationOffline } from "@envoyos/ui/illustrations/lifecycle"
 
 /**
  * Say why a page is empty and offer to load it again.
@@ -16,7 +16,7 @@ import { Illustration } from "@envoyos/ui/illustration"
 export function LoadFailure({ name, offline, retry }: { name: string; offline: boolean; retry: () => void }) {
   return (
     <div role="alert" className="grid min-h-[50dvh] content-center justify-items-center gap-3 p-6 text-center">
-      <Illustration name={offline ? "Offline" : "Failed"} />
+      {offline ? <IllustrationOffline /> : <IllustrationFailed />}
       <h2 className="text-sm font-medium">{offline ? "You’re offline" : "Couldn’t load " + name}</h2>
       <p className="max-w-xs text-pretty text-[13px] text-fg-muted">
         {offline

@@ -1,4 +1,4 @@
-import { Illustration } from "@envoyos/ui/illustration"
+import { IllustrationInbox } from "@envoyos/ui/illustrations/workspace"
 import { useRouterState } from "@tanstack/react-router"
 
 import { ResourceList } from "../../../components/ResourceList.tsx"
@@ -18,7 +18,7 @@ export function InboxScreen() {
       {view.inbox === "unread" && !rows.length ?
         (
           <section className="grid min-h-[45vh] content-center justify-items-center gap-3 p-5 text-center">
-            <Illustration name="Inbox" />
+            <IllustrationInbox />
             <h2 className="font-medium">{view.before ? "No older unread messages" : "No unread messages"}</h2>
             <a
               className="text-xs text-fg-muted hover:underline"

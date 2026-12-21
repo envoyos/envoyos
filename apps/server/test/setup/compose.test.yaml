@@ -1,0 +1,19 @@
+# Applied over infrastructure/compose.dev.yaml for the database test clusters only. Test data is thrown away with the
+# cluster, so PostgreSQL skips durability work and keeps its data in memory. Never use these settings elsewhere.
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_timeout=1h
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql

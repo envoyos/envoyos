@@ -51,7 +51,9 @@ export const command = Effect.fnUntraced(function*(
   return stdout.trim()
 }, Effect.scoped)
 
-/** Runs `docker compose` against the development Compose file for one test project. */
+/**
+ * Runs `docker compose` for one test project: the development Compose file with the test-only PostgreSQL override.
+ */
 export const compose = (
   cluster: Pick<Cluster, "project" | "env">,
   step: string,
@@ -66,6 +68,8 @@ export const compose = (
     "/dev/null",
     "-f",
     "infrastructure/compose.dev.yaml",
+    "-f",
+    "apps/server/test/setup/compose.test.yaml",
     ...args
   ], { env: cluster.env, ...(input === undefined ? {} : { input }) })
 

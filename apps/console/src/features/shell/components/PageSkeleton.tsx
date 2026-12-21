@@ -4,32 +4,27 @@
  * @since 0.0.1
  */
 import { SkeletonBox } from "@envoyos/ui/skeleton"
-import type { ComponentType } from "react"
+import { type ComponentType, lazy, Suspense } from "react"
 
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import {
-  BackupsSkeleton,
-  CacheSkeleton,
-  DatabaseSkeleton,
-  RetentionSkeleton,
-  SearchSkeleton,
-  StorageSkeleton,
-  UploadsSkeleton
-} from "../../data/components/DataSkeletons.tsx"
+import type * as DataSkeletons from "../../data/components/DataSkeletons.tsx"
 import { AutomationsSkeleton } from "../../execution/components/AutomationsSkeleton.tsx"
 import { WorkerPoliciesSkeleton } from "../../execution/components/WorkerPoliciesSkeleton.tsx"
 import { BudgetCardsSkeleton } from "../../intelligence/components/BudgetCardsSkeleton.tsx"
 import { RoleAccessSkeleton } from "../../intelligence/components/RoleAccessSkeleton.tsx"
 import { UsageSkeleton } from "../../intelligence/components/UsageSkeleton.tsx"
 import { MetricCards, SignalCharts } from "../../observability/components/SignalSkeletons.tsx"
-import {
-  NotificationsSkeleton,
-  ServicesSkeleton,
-  SettingsSkeleton,
-  UpdatesSkeleton
-} from "../../settings/components/SettingsSkeleton.tsx"
+import type * as SettingsSkeletons from "../../settings/components/SettingsSkeleton.tsx"
 import type { Page } from "../model/pages.ts"
+
+// These skeletons render their real screen around sample rows, so they load on demand with that page instead of
+// with the shell.
+const dataSkeleton = (name: keyof typeof DataSkeletons) =>
+  lazy(() => import("../../data/components/DataSkeletons.tsx").then((module) => ({ default: module[name] })))
+
+const settingsSkeleton = (name: keyof typeof SettingsSkeletons) =>
+  lazy(() => import("../../settings/components/SettingsSkeleton.tsx").then((module) => ({ default: module[name] })))
 
 const pages: Partial<Record<Page, ComponentType>> = {
   guests: AccessSkeleton,
@@ -37,17 +32,17 @@ const pages: Partial<Record<Page, ComponentType>> = {
   devices: AccessSkeleton,
   sessions: AccessSkeleton,
   credentials: AccessSkeleton,
-  cache: CacheSkeleton,
-  search: SearchSkeleton,
-  uploads: UploadsSkeleton,
-  notifications: NotificationsSkeleton,
-  updates: UpdatesSkeleton,
-  database: DatabaseSkeleton,
-  storage: StorageSkeleton,
-  backups: BackupsSkeleton,
-  retention: RetentionSkeleton,
-  settings: SettingsSkeleton,
-  services: ServicesSkeleton,
+  cache: dataSkeleton("CacheSkeleton"),
+  search: dataSkeleton("SearchSkeleton"),
+  uploads: dataSkeleton("UploadsSkeleton"),
+  notifications: settingsSkeleton("NotificationsSkeleton"),
+  updates: settingsSkeleton("UpdatesSkeleton"),
+  database: dataSkeleton("DatabaseSkeleton"),
+  storage: dataSkeleton("StorageSkeleton"),
+  backups: dataSkeleton("BackupsSkeleton"),
+  retention: dataSkeleton("RetentionSkeleton"),
+  settings: settingsSkeleton("SettingsSkeleton"),
+  services: settingsSkeleton("ServicesSkeleton"),
   automations: AutomationsSkeleton,
   "ai-access": RoleAccessSkeleton,
   budgets: BudgetCardsSkeleton,
@@ -144,13 +139,28 @@ function AccessSkeleton() {
   )
 }
 
+function GenericPageSkeleton() {
+  return (
+    <>
+      <Summary compact={false} />
+      <CollectionSkeleton />
+    </>
+  )
+}
+
 /** @internal */
 export function PageSkeleton({ detail }: { detail: boolean }) {
   const { view } = useScreen()
   const { page } = view
   if (detail && page !== "traces") return <InspectorSkeleton fullPage />
   const Layout = pages[page]
-  if (Layout) return <Layout />
+  if (Layout) {
+    return (
+      <Suspense fallback={<GenericPageSkeleton />}>
+        <Layout />
+      </Suspense>
+    )
+  }
 
   if (page === "metrics" || page === "errors") return <MetricCards />
   if (page === "infrastructure") return <ResourceCards />

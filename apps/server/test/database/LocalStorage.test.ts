@@ -156,7 +156,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         yield* guard
         yield* move("primary").pipe(expectFailure({ _tag: "StorageMigrationError", reason: "Conflict" }))
       }).pipe(Effect.provide(services))
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)).pipe(Effect.provide(FetchHttpClient.layer)))
+    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, FetchHttpClient.layer])))
 })
 
 const day = 86_400_000

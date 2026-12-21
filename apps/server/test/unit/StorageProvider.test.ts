@@ -20,6 +20,7 @@ const location = {
 }
 
 const configured = (settings: ReadonlyArray<typeof location>) => StorageProvider.layer.pipe(Layer.provide([
+  FetchHttpClient.layer,
   ConfigProvider.layer(ConfigProvider.fromUnknown({ STORAGE_FILE: "test" })),
   FileSystem.layerNoop({ readFileString: () => Effect.succeed(JSON.stringify(settings)) })
 ]))
@@ -43,9 +44,7 @@ it.effect("signs R2 requests for the configured bucket and isolates locations by
 
     assert.strictEqual(yield* download(86400), "300")
     assert.strictEqual(yield* download(0.5), "1")
-  }).pipe(Effect.provide(configured([location, { ...location, id: "archive" }]))).pipe(
-    Effect.provide(FetchHttpClient.layer)
-  ))
+  }).pipe(Effect.provide(configured([location, { ...location, id: "archive" }]))))
 
 it.effect("rejects ambiguous or insecure storage configuration without printing credentials", () =>
   Effect.gen(function*() {
@@ -56,7 +55,7 @@ it.effect("rejects ambiguous or insecure storage configuration without printing 
     const insecure = yield* load([{ ...location, endpoint: "http://public.example" }])
     assert.strictEqual(insecure._tag, "ProviderError")
     assert.isFalse(JSON.stringify(insecure).includes(location.secretAccessKey))
-  }).pipe(Effect.provide(FetchHttpClient.layer)))
+  }))
 
 it.effect("selects S3 virtual hosts and MinIO or R2 path signing separately from backup storage", () =>
   Effect.gen(function*() {
@@ -124,4 +123,4 @@ it.effect("verifies a local transfer grant in another process built from the sam
 
     const grant = yield* verifier.authorize(url.searchParams.get("grant")!, "PUT")
     assert.deepInclude(grant, { method: "PUT", key: "alpha/staging/upload", size: 7 })
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)).pipe(Effect.provide(FetchHttpClient.layer)))
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, FetchHttpClient.layer])))

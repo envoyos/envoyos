@@ -18,8 +18,8 @@ const flaky = (failures: number) => {
   return { agents, transport }
 }
 
-const send = (request: HttpClientRequest.HttpClientRequest, transport: ReturnType<typeof flaky>["transport"]) =>
-  Effect.gen(function*() {
+const send = Effect.fnUntraced(
+  function*(request: HttpClientRequest.HttpClientRequest, transport: ReturnType<typeof flaky>["transport"]) {
     const fiber = yield* HttpClient.execute(request).pipe(
       Effect.map((response) => response.status),
       Effect.provideService(FetchHttpClient.Fetch, transport),
@@ -31,7 +31,8 @@ const send = (request: HttpClientRequest.HttpClientRequest, transport: ReturnTyp
     yield* TestClock.adjust("10 seconds")
 
     return yield* Fiber.join(fiber)
-  })
+  }
+)
 
 it.effect.each(
   [

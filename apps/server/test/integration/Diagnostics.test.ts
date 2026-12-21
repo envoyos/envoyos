@@ -215,7 +215,7 @@ it.effect("serves correlated local logs and traces even with stale remote settin
     })
     assert.notInclude(JSON.stringify(observed), marker)
   }).pipe(
-    Effect.provide(
+    Effect.provide([
       telemetry({ revision: "test", role: "server" }).pipe(
         Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
           TELEMETRY_PROVIDER: "local",
@@ -223,9 +223,10 @@ it.effect("serves correlated local logs and traces even with stale remote settin
           AXIOM_READ_TOKEN: randomUUID(),
           TRACE_SAMPLE: "1"
         })))
-      )
-    )
-  ).pipe(Effect.provide(FetchHttpClient.layer)))
+      ),
+      FetchHttpClient.layer
+    ])
+  ))
 
 it.effect("keeps production failures and slow requests without logging ordinary traffic", () =>
   Effect.gen(function*() {
@@ -256,7 +257,7 @@ it.effect("keeps production failures and slow requests without logging ordinary 
       "Notifications.poll"
     ])
   }).pipe(
-    Effect.provide(
+    Effect.provide([
       telemetry({ revision: "test", role: "server" }).pipe(
         Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
           ENVIRONMENT: "production",
@@ -264,9 +265,10 @@ it.effect("keeps production failures and slow requests without logging ordinary 
           LOG_LEVEL: "OFF",
           TELEMETRY_LOG_LEVEL: "WARN"
         })))
-      )
-    )
-  ).pipe(Effect.provide(FetchHttpClient.layer)))
+      ),
+      FetchHttpClient.layer
+    ])
+  ))
 
 it.effect("exports one heartbeat role and only approved operational messages over OTLP", () =>
   Effect.gen(function*() {

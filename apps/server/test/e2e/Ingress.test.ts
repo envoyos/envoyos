@@ -231,9 +231,9 @@ it.effect("refuses a local upload whose declared size differs from its grant wit
         return StorageProvider.layer.pipe(
           Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ STORAGE_DIRECTORY: root, DOMAIN: domain })))
         )
-      })).pipe(Layer.provide(NodeServices.layer))
+      })).pipe(Layer.provide([NodeServices.layer, FetchHttpClient.layer]))
     )
-  ).pipe(Effect.provide(FetchHttpClient.layer)))
+  ))
 
 // Guard for E05-20: not reproduced, because Ingress marks every API response, local downloads included.
 it.effect("serves a local storage download with nosniff", () =>
@@ -279,4 +279,4 @@ it.effect("serves a local storage download with nosniff", () =>
     assert.strictEqual(download.status, 200)
     assert.strictEqual(download.headers["x-content-type-options"], "nosniff")
     assert.strictEqual(yield* download.text, "one")
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)).pipe(Effect.provide(FetchHttpClient.layer)))
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, FetchHttpClient.layer])))

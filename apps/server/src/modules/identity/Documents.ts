@@ -110,7 +110,6 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
 
     return JSON.stringify(view)
   },
-  Effect.provide(FetchHttpClient.layer),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", credentials: "omit", cache: "no-store" }),
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.timeout("2 seconds"),
@@ -181,20 +180,27 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
 
   // Each transaction reads the installation again, so a new release during the document read refuses the share. The
   // read itself runs between the transactions, after the installed request commits.
-  const transact: Transact<Conflict | Missing | EffectDrizzleQueryError | SqlError, Database> = (work) =>
-    Effect.flatMap(Database, (db) =>
-      db.transaction((tx) =>
-        Effect.gen(function*() {
-          const current = yield* active({ ...scope, tx }, app.id)
-          if (current.revision !== app.revision) return yield* new Conflict()
+  type Refusal = Conflict | Missing | EffectDrizzleQueryError | SqlError
+  const transact: Transact<Refusal, Database | HttpClient.HttpClient> = (work) =>
+    Effect.flatMap(
+      // The core `Resolve` contract carries no services, so the runtime's client travels with the resolver.
+      Effect.all([Database, HttpClient.HttpClient]),
+      ([db, client]) =>
+        db.transaction((tx) =>
+          Effect.gen(function*() {
+            const current = yield* active({ ...scope, tx }, app.id)
+            if (current.revision !== app.revision) return yield* new Conflict()
 
-          return yield* work(
-            { ...scope, tx },
-            (_app, _id, _actions, _type, _live, descriptor) =>
-              descriptor ? resolveDocument(app, descriptor) : Effect.succeed(undefined)
-          )
-        })
-      ))
+            return yield* work(
+              { ...scope, tx },
+              (_app, _id, _actions, _type, _live, descriptor) =>
+                descriptor
+                  ? resolveDocument(app, descriptor).pipe(Effect.provideService(HttpClient.HttpClient, client))
+                  : Effect.succeed(undefined)
+            )
+          })
+        )
+    )
 
   return createShare(
     transact,

@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { processingLimit } from "@envoyos/storage/Contract"
@@ -82,14 +81,22 @@ export const prepareUpload = Effect.fn("Processing.upload")(
  * @since 0.0.1
  */
 export const applicationStorage = StorageProvider.layer.pipe(
-  Layer.provide(Layer.succeed(UploadScanner, (bytes) =>
-    scan(bytes).pipe(
-      Effect.provide(NodeServices.layer),
-      Effect.mapError((error) =>
-        // A missing or disabled scanner never rejects a file as unsafe. It keeps the transfer pending.
-        new ProviderError({
-          reason: error.reason === "Unavailable" || error.reason === "Unconfigured" ? "Unavailable" : "Denied"
-        })
-      )
-    )))
+  Layer.provide(Layer.effect(
+    UploadScanner,
+    Effect.gen(function*() {
+      // The scanner runs inside storage calls, so it keeps the runtime's process and HTTP services.
+      const services = yield* Effect.context<Effect.Services<ReturnType<typeof scan>>>()
+
+      return (bytes) =>
+        scan(bytes).pipe(
+          Effect.provide(services),
+          Effect.mapError((error) =>
+            // A missing or disabled scanner never rejects a file as unsafe. It keeps the transfer pending.
+            new ProviderError({
+              reason: error.reason === "Unavailable" || error.reason === "Unconfigured" ? "Unavailable" : "Denied"
+            })
+          )
+        )
+    })
+  ))
 )

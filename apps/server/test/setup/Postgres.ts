@@ -3,6 +3,7 @@ import { inject } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Config, ConfigProvider, Context, Effect, FileSystem, Layer } from "effect"
+import { FetchHttpClient } from "effect/http"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
 import { compose, DatabaseSetupError, loopback, superuser } from "./Compose.ts"
@@ -39,9 +40,11 @@ ${provision}`
     ...(endpoint ? { S3_PORT: endpoint.split(":")[1], S3_SECRET: env.S3_SECRET } : {}),
     DATABASE_URL: "postgresql://runtime:" + env.RUNTIME_PASSWORD + "@" + address + "/workspace"
   }
+  // The runtime services a server role provides once: the database, storage, process services and outbound HTTP.
   const runtime = Layer.merge(Items.layer, StorageProvider.layer).pipe(
     Layer.provideMerge(Database.layer),
-    Layer.provide([ConfigProvider.layer(ConfigProvider.fromUnknown(connection)), NodeServices.layer])
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(connection))),
+    Layer.provideMerge([NodeServices.layer, FetchHttpClient.layer])
   )
 
   const backup = Database.layer.pipe(

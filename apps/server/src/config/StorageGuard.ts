@@ -12,4 +12,7 @@ export const canDetachStorage = Effect.gen(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   yield* db.transaction((tx) => releaseStorage(tx, now))
-}).pipe(Effect.provide(Database.layer))
+}).pipe(
+  // The one-shot provider probe opens a pool only for this step, so changes to other providers never need the database.
+  Effect.provide(Database.layer)
+)

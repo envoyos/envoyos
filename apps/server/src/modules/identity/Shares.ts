@@ -24,7 +24,7 @@ import {
 import { accessShare, redeemShare, type Transact } from "@envoyos/sharing/Shares"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Redacted } from "effect"
-import { HttpServerRequest } from "effect/http"
+import { type HttpClient, HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { SqlError } from "effect/sql/SqlError"
 
@@ -83,9 +83,14 @@ const shareTransaction = Effect.fnUntraced(function*<A, E, R>(
  */
 export const shareRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
-  const transact: Transact<EffectDrizzleQueryError | SqlError, Database | HttpServerRequest.HttpServerRequest> = (
-    work
-  ) => shareTransaction(apps, (call, installed) => work(call, sharedResource(call, installed)))
+  const transact: Transact<
+    EffectDrizzleQueryError | SqlError,
+    Database | HttpClient.HttpClient | HttpServerRequest.HttpServerRequest
+  > = (work) =>
+    shareTransaction(
+      apps,
+      (call, installed) => Effect.flatMap(sharedResource(call, installed), (resolve) => work(call, resolve))
+    )
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(identityShare),

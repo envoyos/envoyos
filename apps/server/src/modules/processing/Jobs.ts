@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Call } from "@envoyos/identity/Contract"
@@ -114,8 +113,7 @@ const perform = Effect.fnUntraced(
     })
     if (row.state === "pending") yield* provider.put(row.location, row.key, body)
     return (yield* complete(access, row.id)).id
-  },
-  Effect.provide(NodeServices.layer)
+  }
 )
 
 /** @internal */

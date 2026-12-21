@@ -18,7 +18,8 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, ConfigProvider, Deferred, Effect, Exit, Fiber, Ref, Schema, Stream } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { FetchHttpClient, type HttpClient } from "effect/http"
+import type { ChildProcessSpawner } from "effect/process"
 import type { SqlError } from "effect/sql/SqlError"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -206,7 +207,9 @@ export const installedStorage = Effect.gen(function*() {
   const rows = yield* db.transaction((tx) => storageInventory({ ...request, tx }, "storage"))
   assert.containsSubset(rows[0], { principals: [{ principal: "Owner", used: 6, reserved: 0 }] })
   assert.strictEqual((yield* availability("storage.objects.reserve"))._tag, "QuotaExceeded")
-  const ctx = yield* Effect.context<Database | StorageProvider | Credentials>()
+  const ctx = yield* Effect.context<
+    Database | StorageProvider | Credentials | ChildProcessSpawner.ChildProcessSpawner | HttpClient.HttpClient
+  >()
   const session: typeof InstalledSession.Service = {
     installation: installation.id,
     name: "Receipts",
@@ -360,7 +363,9 @@ export const installedStorageIsolation = Effect.gen(function*() {
 
   // An abort that commits while the put runs leaves the late object behind unless the write removes it again.
   const raced = yield* reserve()
-  const context = yield* Effect.context<Database | StorageProvider | Credentials>()
+  const context = yield* Effect.context<
+    Database | StorageProvider | Credentials | ChildProcessSpawner.ChildProcessSpawner | HttpClient.HttpClient
+  >()
   const aborting = StorageProvider.of({
     ...real,
     put: (...input) =>

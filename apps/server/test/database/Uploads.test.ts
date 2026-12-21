@@ -192,7 +192,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         GOOGLE_VISION_KEY: randomUUID()
       }))
       const services = Layer.mergeAll(Credentials.optionalLayer, Database.layer, applicationStorage).pipe(
-        Layer.provideMerge([NodeServices.layer, settings])
+        Layer.provideMerge([NodeServices.layer, FetchHttpClient.layer, settings])
       )
 
       yield* Effect.gen(function*() {
@@ -279,7 +279,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           PROCESSING_TOKEN: randomUUID()
         }))
         const services = Layer.mergeAll(Credentials.optionalLayer, Database.layer, applicationStorage).pipe(
-          Layer.provideMerge([NodeServices.layer, settings])
+          Layer.provideMerge([NodeServices.layer, FetchHttpClient.layer, settings])
         )
 
         yield* Effect.gen(function*() {

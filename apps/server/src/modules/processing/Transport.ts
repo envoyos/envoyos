@@ -94,7 +94,6 @@ export const request = Effect.fnUntraced(
 
     return yield* collect(response.stream)
   },
-  Effect.provide(FetchHttpClient.layer),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.timeout("15 seconds"),

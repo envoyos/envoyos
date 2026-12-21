@@ -26,6 +26,7 @@ it.effect("requires positive scanner clearance and never follows a redirect with
     assert.strictEqual((yield* Effect.flip(check({ status: "ok" }))).reason, "Unavailable")
   }).pipe(Effect.provide([
     NodeServices.layer,
+    FetchHttpClient.layer,
     ConfigProvider.layer(ConfigProvider.fromUnknown({
       SCAN_PROVIDER: "managed",
       PROCESSING_URL: "https://worker.example",
@@ -50,7 +51,7 @@ it.effect("reports a disabled provider or missing tool as unconfigured instead o
     }
     assert.strictEqual(yield* reason(local("envoyos-missing-processor", [], bytes), {}), "Unconfigured")
     assert.strictEqual(yield* reason(preview("thumbnail", bytes), {}), "InvalidInput")
-  }).pipe(Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.provide([NodeServices.layer, FetchHttpClient.layer])))
 
 it.effect("strips image metadata and scales previews proportionally", () =>
   Effect.gen(function*() {
@@ -64,7 +65,9 @@ it.effect("strips image metadata and scales previews proportionally", () =>
     assert.strictEqual(image.width, 512)
     assert.strictEqual(image.height, 128)
     assert.isUndefined(image.exif)
-  }).pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromUnknown({}))])))
+  }).pipe(
+    Effect.provide([NodeServices.layer, FetchHttpClient.layer, ConfigProvider.layer(ConfigProvider.fromUnknown({}))])
+  ))
 
 it.effect("keeps signed object URLs off public CDN hosts", () =>
   Effect.gen(function*() {

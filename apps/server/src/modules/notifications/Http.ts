@@ -13,7 +13,6 @@ import { preferences } from "@envoyos/notifications/Schema"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { Conflict, Forbidden, Unavailable } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { eq } from "drizzle-orm"
 import { Clock, Config, Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
@@ -77,7 +76,7 @@ export const notifications = (apps: ReadonlyArray<string>) => {
             if (!link) return yield* new Unavailable()
 
             return link
-          }).pipe(Effect.provide(TelegramConfig.layer))
+          })
         ),
       // The verification code goes out after the channel commits.
       register: ({ payload }) => write((call) => Channels.register(call, payload, call.origin)).pipe(Effect.flatten),

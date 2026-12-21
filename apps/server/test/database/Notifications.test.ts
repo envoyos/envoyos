@@ -754,7 +754,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         ),
         { disableListenLog: true, disableLogger: true }
       ).pipe(
-        Layer.provide(Credentials.optionalLayer.pipe(Layer.provide(FileSystem.layerNoop({})))),
+        Layer.provide([TelegramConfig.layer, Credentials.optionalLayer.pipe(Layer.provide(FileSystem.layerNoop({})))]),
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(runtime)
       )

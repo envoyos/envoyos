@@ -10,6 +10,7 @@ import type { Call } from "@envoyos/identity/Contract"
 import type { ShareResource } from "@envoyos/protocol/Sharing"
 import type { DocumentDescriptor } from "@envoyos/sdk/Sharing"
 import { Effect } from "effect"
+import { HttpClient } from "effect/http"
 
 import { resourceVersion } from "../storage/Access.ts"
 import { resolveDocument } from "./Documents.ts"
@@ -23,8 +24,11 @@ import { ShareSources } from "./ShareSources.ts"
  * @category queries
  * @since 0.0.1
  */
-export const sharedResource = (call: Call, installed: ReadonlyArray<Installation>) =>
-  Effect.fnUntraced(function*(
+export const sharedResource = Effect.fnUntraced(function*(call: Call, installed: ReadonlyArray<Installation>) {
+  // The core `Resolve` contract carries no services, so the runtime's client travels with the resolver.
+  const client = yield* HttpClient.HttpClient
+
+  return Effect.fnUntraced(function*(
     app: string,
     id: string,
     _actions: ReadonlyArray<string>,
@@ -32,7 +36,11 @@ export const sharedResource = (call: Call, installed: ReadonlyArray<Installation
     live: boolean,
     descriptor?: typeof DocumentDescriptor.Type
   ) {
-    if (descriptor) return yield* resolveDocument(installed.find((item) => item.id === app), descriptor)
+    if (descriptor) {
+      return yield* resolveDocument(installed.find((item) => item.id === app), descriptor).pipe(
+        Effect.provideService(HttpClient.HttpClient, client)
+      )
+    }
     if (type !== "text") return yield* resourceVersion(call.tx, app, id, type, call.now, live)
 
     const source = (yield* ShareSources).get(app)
@@ -40,3 +48,4 @@ export const sharedResource = (call: Call, installed: ReadonlyArray<Installation
 
     return yield* source(call, id)
   })
+})

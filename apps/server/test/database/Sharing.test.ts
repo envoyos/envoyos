@@ -336,7 +336,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
               work(
                 { ...request, now, tx, installed, actor: undefined },
                 (_app, _id, _actions, _type, _live, descriptor) =>
-                  descriptor ? resolveDocument(app, descriptor) : Effect.succeed(undefined)
+                  descriptor
+                    ? resolveDocument(app, descriptor).pipe(Effect.provide(FetchHttpClient.layer))
+                    : Effect.succeed(undefined)
               )
             )
         // Requests are decoded at run time, and some cases here send ones the schema refuses.

@@ -20,7 +20,8 @@ import { approvals, policies } from "@envoyos/workflows/Schema"
 import { change, inspect as workerStatus } from "@envoyos/workflows/WorkerPolicies"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber, FileSystem, Layer, Schema, type Scope } from "effect"
-import { HttpRouter } from "effect/http"
+import { type HttpClient, HttpRouter } from "effect/http"
+import type { ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -213,7 +214,9 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
   const api = HttpRouter.toWebHandler(routes, { disableLogger: true })
   yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
 
-  const context = yield* Effect.context<Database | StorageProvider>()
+  const context = yield* Effect.context<
+    Database | StorageProvider | ChildProcessSpawner.ChildProcessSpawner | HttpClient.HttpClient
+  >()
   const post = (operation: typeof Command.Encoded["operation"]) =>
     Effect.promise(() =>
       api.handler(
@@ -559,7 +562,11 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
 // Leases keeps its Restoring failure private, so the inferred failure union cannot be named in this export.
 export const exerciseWorker: (
   account: OwnerId
-) => Effect.Effect<void, unknown, Database | Scope.Scope | StorageProvider> = exercise
+) => Effect.Effect<
+  void,
+  unknown,
+  ChildProcessSpawner.ChildProcessSpawner | Database | HttpClient.HttpClient | Scope.Scope | StorageProvider
+> = exercise
 
 /** An idle claim of an hourly job parks until the next hour, not the next minute. */
 export const exerciseHourly = Effect.fnUntraced(function*() {

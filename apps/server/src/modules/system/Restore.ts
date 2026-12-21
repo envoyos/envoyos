@@ -82,7 +82,6 @@ const missingFiles = Effect.fnUntraced(function*(
 
   // A provider outage holds only work that depends on its files.
   const available = yield* check.pipe(
-    Effect.provide(StorageProvider.layer),
     Effect.timeout("10 seconds"),
     Effect.tapCause((cause) => Effect.logWarning("Restore file review fell back", cause)),
     Effect.orElseSucceed(() => [])

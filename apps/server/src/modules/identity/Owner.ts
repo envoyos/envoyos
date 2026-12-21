@@ -37,7 +37,7 @@ import { createShare, revokeShare, type Transact } from "@envoyos/sharing/Shares
 import { and, desc, eq, gt, isNotNull } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect } from "effect"
-import { HttpServerRequest } from "effect/http"
+import { type HttpClient, HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { SqlError } from "effect/sql/SqlError"
 
@@ -109,12 +109,16 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
   // Share creation hashes a passphrase between two of these transactions.
   const shareTransact: Transact<
     EffectDrizzleQueryError | SqlError,
-    CurrentActor | Database | HttpServerRequest.HttpServerRequest
+    CurrentActor | Database | HttpClient.HttpClient | HttpServerRequest.HttpServerRequest
   > = (work) =>
     transact(
       apps,
       (call) =>
-        Effect.flatMap(listActive(call), (installed) => work({ ...call, installed }, sharedResource(call, installed)))
+        Effect.flatMap(
+          listActive(call),
+          (installed) =>
+            Effect.flatMap(sharedResource(call, installed), (resolve) => work({ ...call, installed }, resolve))
+        )
     )
 
   const layer = HttpApiBuilder.group(

@@ -1,3 +1,4 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert } from "@effect/vitest"
 import { save } from "@envoyos/agents/Definitions"
 import { worker } from "@envoyos/agents/Runner"
@@ -19,7 +20,7 @@ import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Effect, Layer, Schema } from "effect"
-import { HttpRouter } from "effect/http"
+import { FetchHttpClient, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
 import { createHmac, randomUUID } from "node:crypto"
@@ -48,6 +49,8 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
       Layer.succeed(Database, db),
       Layer.succeed(StorageProvider, yield* StorageProvider),
       AccessRevocations.layer,
+      FetchHttpClient.layer,
+      NodeServices.layer,
       services
     ])
   )

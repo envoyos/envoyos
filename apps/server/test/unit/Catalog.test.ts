@@ -110,4 +110,4 @@ it.effect("allows disabled drafts during a catalog outage without enabling unpri
     const price = { revision: 1, input: 1000, output: 3000 }
     const explicit = { ...config, enabled: true, pricing: price }
     assert.deepStrictEqual(yield* resolveProfile(explicit, offline), explicit)
-  }))
+  }).pipe(Effect.provide(FetchHttpClient.layer)))

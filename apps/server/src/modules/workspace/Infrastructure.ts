@@ -3,7 +3,6 @@
  * @stability experimental
  * @since 0.0.1
  */
-import { NodeServices } from "@effect/platform-node"
 import { connectValkey } from "@envoyos/cache/CacheConfig"
 import { externalReports } from "@envoyos/recovery/External"
 import { summary } from "@envoyos/recovery/Health"
@@ -93,7 +92,7 @@ const installed = Effect.fnUntraced(function*(name: string) {
   )
 
   return Option.isSome(found)
-}, Effect.provide(NodeServices.layer))
+})
 
 const configured = Effect.fnUntraced(function*(key: string) {
   const value = yield* Config.option(Config.Redacted(key))

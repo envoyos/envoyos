@@ -1,7 +1,7 @@
 import { AIError } from "@envoyos/ai/Errors"
 import { catalogEntry, catalogModel, type profile } from "@envoyos/protocol/AI"
 import { Clock, Effect, Schema } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
+import { HttpClient, HttpClientResponse } from "effect/http"
 
 const provider = Schema.Struct({ models: Schema.Record(Schema.String, Schema.Unknown) })
 const catalog = Schema.Struct({
@@ -117,8 +117,7 @@ export const catalogPrices = HttpClient.get("https://models.dev/api.json").pipe(
   Effect.flatMap(HttpClientResponse.filterStatusOk),
   Effect.flatMap((response) => response.json),
   Effect.flatMap(pricesFrom),
-  Effect.timeout("8 seconds"),
-  Effect.provide(FetchHttpClient.layer)
+  Effect.timeout("8 seconds")
 )
 
 /**

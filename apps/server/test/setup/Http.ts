@@ -3,8 +3,9 @@ import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { ConfigProvider, Effect, Layer } from "effect"
-import { HttpRouter, HttpServer } from "effect/http"
+import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
@@ -59,6 +60,8 @@ export const http = Effect.fnUntraced(
           ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
           StorageProvider.layer.pipe(Layer.provide(NodeServices.layer)),
           NodeServices.layer,
+          FetchHttpClient.layer,
+          TelegramConfig.layer,
           Database.layer.pipe(
             Layer.provide([
               NodeServices.layer,

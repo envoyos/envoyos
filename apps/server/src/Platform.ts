@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { NodeHttpServer } from "@effect/platform-node"
-import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
 import { Config, Effect, Layer, Ref, Schema } from "effect"
@@ -16,7 +15,6 @@ import type { ServerConfig } from "./config/ServerConfig.ts"
 import { Items } from "./modules/fixtures/Items.ts"
 import { identityRoutes } from "./modules/identity/http.ts"
 import { endpoint } from "./modules/mcp/Http.ts"
-import { applicationStorage } from "./modules/processing/Uploads.ts"
 import { workerDispatch } from "./modules/workflows/Availability.ts"
 import { ingress } from "./platform/http/Ingress.ts"
 import { apiRoutes } from "./roles/Api.ts"
@@ -94,7 +92,7 @@ export const platform = <E = never, R = never>(
       disableLogger: true,
       disableListenLog: true
     }).pipe(
-      Layer.provide([Items.layer, applicationStorage, ReadCache.layer]),
+      Layer.provide(Items.layer),
       Layer.provide(NodeHttpServer.layer(() => {
         const server = createServer({ requestTimeout, headersTimeout })
         server.setTimeout(idle)

@@ -11,7 +11,6 @@ import { platformBot, platformWebhook } from "@envoyos/notifications/Bot"
 import { admit } from "@envoyos/recovery/restore/Isolation"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Effect, Layer, Queue } from "effect"
-import { FetchHttpClient } from "effect/http"
 
 import { executionSettings } from "./config/ExecutionSettings.ts"
 import type { ServerConfig } from "./config/ServerConfig.ts"
@@ -45,9 +44,7 @@ export const runtime = (config: ServerConfig, storage: StorageProvider["Service"
     const serving = Effect.gen(function*() {
       const { idleTimeout, platform } = yield* Effect.promise(() => import("./Platform.ts"))
       const { wakeInstallation } = yield* Effect.promise(() => import("./modules/system/Agent.ts"))
-      const webhook = platformWebhook("https://api." + config.domain + config.suffix).pipe(
-        Layer.provide(FetchHttpClient.layer)
-      )
+      const webhook = platformWebhook("https://api." + config.domain + config.suffix)
 
       // A parked claim pulses well inside the socket idle timeout, so neither the server nor a proxy closes it.
       const workers = workerDispatch({
@@ -84,9 +81,7 @@ export const runtime = (config: ServerConfig, storage: StorageProvider["Service"
       ? Layer.empty
       : (yield* Effect.promise(() => import("./roles/Scheduler.ts"))).scheduler(config, settings)
 
-    const bot = config.role === "worker"
-      ? Layer.empty
-      : platformBot.pipe(Layer.provide(FetchHttpClient.layer))
+    const bot = config.role === "worker" ? Layer.empty : platformBot
 
     return Layer.mergeAll(bot, config.role === "all" ? yield* serving : Layer.empty, poolMetrics).pipe(
       Layer.provide(execution(config, config.role, storage, tasks, settings.workerPollMs)),

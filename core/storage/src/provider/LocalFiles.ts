@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { derivedKey } from "@envoyos/identity/Credentials"
+import { derivedKey } from "@envoyos/identity/Vault"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Clock, Effect, FileSystem, Option, type PlatformError, Redacted, Schema, Stream } from "effect"
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"

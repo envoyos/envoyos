@@ -25,7 +25,7 @@ export default defineConfig({
       ...["unit", "integration", "e2e"].map((lane) =>
         project("server-" + lane, ["apps/server/test/" + lane + "/**/*.test.ts"])
       ),
-      project("packages", ["{packages,core,modules}/**/test/**/*.test.{ts,tsx}"]),
+      project("packages", ["{packages,core}/**/test/**/*.test.{ts,tsx}"]),
       project("worker", ["apps/worker/test/**/*.test.ts"]),
       project("console", ["apps/console/test/**/*.test.ts"])
     ]

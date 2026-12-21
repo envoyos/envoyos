@@ -79,7 +79,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
       Effect.gen(function*() {
         const { runtime } = yield* Postgres
         const { calls, traces, step } = yield* processors
-        yield* TestClock.setTime(Date.UTC(2100, 0, 1))
+        // Event times come from the database's clock, so the test clock starts at the live clock.
+        yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
         yield* Effect.gen(function*() {
           const { db, actor, installation, invoke } = yield* installedContext
           const journal = InstallationId.make(randomUUID())

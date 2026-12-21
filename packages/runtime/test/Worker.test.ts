@@ -488,3 +488,65 @@ it.effect("waits through the server's claim hold and keeps the lease of the work
     assert.deepStrictEqual(yield* Fiber.join(worker), new WorkerError({ reason: "Denied" }))
     assert.deepStrictEqual(operations, ["Claim", "Complete", "Claim"])
   }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+it.effect("backs off and claims again after a malformed claim reply", () =>
+  Effect.gen(function*() {
+    const installation = randomUUID()
+    const operations: Array<string> = []
+    const job = make({
+      name: "document.create",
+      version: 1,
+      timeout: 60000,
+      attempts: 2,
+      concurrency: 1,
+      input: Schema.String,
+      output: Schema.String
+    })
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      HttpRouter.add(
+        "POST",
+        "/installed/worker",
+        Effect.gen(function*() {
+          const { operation } = yield* HttpServerRequest.schemaBodyJson(Command)
+          operations.push(operation._tag)
+
+          if (operations.length === 1) return HttpServerResponse.text("{\"generation\":", { status: 200 })
+          if (operations.length === 2) return HttpServerResponse.jsonUnsafe({ generation: 1, assignments: [] })
+          return HttpServerResponse.empty({ status: 403 })
+        }).pipe(Effect.orDie)
+      ),
+      { disableLogger: true }
+    )
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
+    const worker = yield* run(
+      {
+        id: "notes",
+        version: "1.0.0",
+        format: 1,
+        name: "Notes",
+        description: "Test",
+        jobs: [job],
+        capabilities: { required: ["jobs.run"], optional: [] }
+      },
+      { [job.name]: (assignment) => Effect.succeed(assignment.input) },
+      1
+    ).pipe(
+      Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_INSTALLATION: installation,
+        ENVOYOS_CREDENTIAL: randomUUID(),
+        ENVOYOS_ISSUER: "https://api.example.org"
+      }))),
+      Effect.flip,
+      Effect.forkChild
+    )
+
+    while (worker.pollUnsafe() === undefined) {
+      yield* TestClock.withLive(Effect.sleep("1 millis"))
+      yield* TestClock.adjust("1 second")
+    }
+
+    assert.deepStrictEqual(yield* Fiber.join(worker), new WorkerError({ reason: "Denied" }))
+    assert.deepStrictEqual(operations, ["Claim", "Claim", "Claim"])
+  }).pipe(Effect.provide(FetchHttpClient.layer)))

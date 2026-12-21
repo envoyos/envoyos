@@ -108,8 +108,9 @@ export const service = Effect.fn("Worker.service")(
 export type Work<R = never> = (assignment: typeof Assignment.Type) => Effect.Effect<Schema.Json, unknown, R>
 
 /**
- * Claim jobs over outbound HTTPS with one cancellable wait per worker. Interrupt the effect to shut down. A refused claim stops
- * every slot with `Denied`. A refusal for one run ends only that run's lease.
+ * Claim jobs over outbound HTTPS with one cancellable wait per worker. Interrupt the effect to shut down. An outage or a
+ * malformed claim reply backs off for 2 to 5 seconds and claims again. A refused claim stops every slot with `Denied`,
+ * and a manifest mismatch with `Configuration`. A refusal for one run ends only that run's lease.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -213,8 +214,9 @@ export const run = Effect.fn("Worker.run")(function*<R>(
 
       return { granted, batch: yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Batch))(body) }
     },
+    // A malformed reply is a broken hop, not a refusal, so the dispatcher backs off and claims again.
     Effect.catchIf(
-      (error) => !(error instanceof WorkerError) && !Schema.isSchemaError(error),
+      (error) => !(error instanceof WorkerError),
       () => Effect.fail(new WorkerError({ reason: "Unavailable" }))
     )
   )

@@ -189,3 +189,33 @@ previewTest("Home paints the last wallpaper before its pack list loads", async (
 
   await expect(wallpaper).toHaveAttribute("src", /\S/)
 })
+
+previewTest("a wallpaper playlist advances at its slot boundary", async ({ page }) => {
+  const homePage = origins.api.replace("api.", "")
+  const time = new Date("2026-12-22T09:00:00Z").getTime()
+  const photo = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=="
+
+  await page.clock.install({ time })
+  // One-minute slots that started 30 seconds ago: the bundled still now, the device photo from 09:00:30.
+  await page.addInitScript(({ start, photo }) => {
+    sessionStorage.setItem("home.picture.preview.background", photo)
+    sessionStorage.setItem(
+      "workspace.preview.home",
+      JSON.stringify({
+        "home.wallpaperMode": "Playlist",
+        "home.rotation": { playlist: ["Dusk", "Photo"], schedule: [], interval: 1, random: false, start, dark: "Dusk" }
+      })
+    )
+  }, { start: time - 30_000, photo })
+  await page.goto(homePage + "/?preview=home")
+
+  const desktop = page.locator("[data-desktop]")
+  await expect(desktop.locator("[data-scene='Dusk'] img")).toBeVisible()
+
+  await page.clock.runFor(20_000)
+  await expect(desktop.locator("[data-scene='Dusk'] img")).toBeVisible()
+
+  await page.clock.runFor(15_000)
+  await expect(desktop.locator(`img[src='${photo}']`)).toHaveCount(1)
+  await expect(desktop.locator("[data-scene='Dusk']")).toHaveCount(0)
+})

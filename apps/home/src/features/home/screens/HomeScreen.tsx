@@ -13,7 +13,7 @@ import { BookOpen, Boxes, LayersIcon, LayoutGridIcon, MonitorIcon, UserRound } f
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { lazy, Suspense, useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 
 import { exampleAtom, homeAtom, signedOut } from "../../../atoms/home.ts"
 import { resumeHome } from "../../../lib/homeGrant.ts"
@@ -71,38 +71,40 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const query = scenario ? exampleAtom(scenario) : scope === "local" ? signedOut : homeAtom
   const dashboard = useAtomValue(query)
   const summary = Option.getOrUndefined(AsyncResult.value(dashboard)) ?? null
-  const identities = new Map(summary?.apps.map((app) => [app.id, app]))
-  const products = new Map(
-    Object.values(scope === "local" ? {} : installation?.apps ?? {}).map((
-      { id, name, origin }
-    ) => [id, { id, name, origin }])
-  )
-  if (summary) {
-    for (const app of summary.apps) {
+  const identities = useMemo(() => new Map(summary?.apps.map((app) => [app.id, app])), [summary])
+  const apps = useMemo(() => {
+    const products = new Map(
+      Object.values(scope === "local" ? {} : installation?.apps ?? {}).map((
+        { id, name, origin }
+      ) => [id, { id, name, origin }])
+    )
+
+    for (const app of summary?.apps ?? []) {
       products.set(app.id, {
         id: app.id,
         name: app.name,
         origin: app.origin ?? products.get(app.id)?.origin ?? "https://" + app.host
       })
     }
-  }
-  for (const id of ["home", "auth", "console", "share", "ui"]) products.delete(id)
-  const apps = [
-    ...developer ? [{ id: "ui", name: "UI kit", icon: Boxes, href: kit }] : [],
-    ...[...products.values()].map(({ id, name, origin }) => ({ id, name, href: origin, icon: undefined })),
-    {
-      id: "console",
-      name: installation?.apps.console?.name ?? "Console",
-      icon: MonitorIcon,
-      href: consoleUrl + suffix
-    },
-    {
-      id: "auth",
-      name: installation?.apps.auth?.name ?? "Account",
-      icon: UserRound,
-      href: hosts.account + suffix
-    }
-  ]
+    for (const id of ["home", "auth", "console", "share", "ui"]) products.delete(id)
+
+    return [
+      ...developer ? [{ id: "ui", name: "UI kit", icon: Boxes, href: kit }] : [],
+      ...[...products.values()].map(({ id, name, origin }) => ({ id, name, href: origin, icon: undefined })),
+      {
+        id: "console",
+        name: installation?.apps.console?.name ?? "Console",
+        icon: MonitorIcon,
+        href: consoleUrl + suffix
+      },
+      {
+        id: "auth",
+        name: installation?.apps.auth?.name ?? "Account",
+        icon: UserRound,
+        href: hosts.account + suffix
+      }
+    ]
+  }, [summary, scope, developer, kit, consoleUrl, suffix])
   const customMark = (id: string) => installation?.apps[id]?.icon || installation?.apps[id]?.logo
   const resources = [
     ...developer ?

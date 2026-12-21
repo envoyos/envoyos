@@ -6,6 +6,7 @@
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { Schema } from "effect"
+import { useMemo } from "react"
 
 import type { Wallpaper } from "../model/gallery.ts"
 
@@ -19,8 +20,11 @@ const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Sc
 /** @internal */
 export function useMotion(scene: Wallpaper) {
   const [value, save] = usePreference("home.motion", "{}", "json")
-  const saved = decode(value)
-  const all = saved._tag === "Some" ? saved.value : {}
+  const all = useMemo(() => {
+    const saved = decode(value)
+
+    return saved._tag === "Some" ? saved.value : {}
+  }, [value])
   const previous = scene.id === "horizon" ? all["Event horizon"] : scene.id === "orbit" ? all["Far orbit"] : undefined
   const current = all[scene.name] ?? previous ??
     { paused: installation?.defaults?.wallpaperMotion === false, speed: 100, disabled: [] }

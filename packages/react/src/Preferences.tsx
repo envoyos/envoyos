@@ -33,12 +33,15 @@ export function usePreference(key: string, fallback: string, format: "text" | "l
     set(key, value)
   }, [key, set, format])
   const value = values[key]
-  const current = format === "list" ?
-    Array.isArray(value) && value.every((item) => typeof item === "string") ? value.join(",") : fallback
-    : format === "json" ?
-    value == null ? fallback : JSON.stringify(value)
-    : typeof value === "string"
-    ? value
-    : fallback
+  // JSON mode stringifies the stored document. Do it once per stored value, not on every render.
+  const current = useMemo(() =>
+    format === "list" ?
+      Array.isArray(value) && value.every((item) => typeof item === "string") ? value.join(",") : fallback
+      : format === "json" ?
+      value == null ? fallback : JSON.stringify(value)
+      : typeof value === "string"
+      ? value
+      : fallback, [value, format, fallback])
+
   return [current, update] as const
 }

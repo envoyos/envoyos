@@ -2,7 +2,7 @@ import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { Schema } from "effect"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { picture } from "./artwork.ts"
 
 /** @internal */
@@ -38,17 +38,25 @@ export function useDesktop(preview: boolean, installed: Array<App>) {
   const scope = useHomeScope()
   const [saved, write] = usePreference("home.v2.layout", "", "json")
   const [icons, refresh] = useState<Record<string, string>>({})
-  const state = Schema.decodeUnknownOption(Schema.fromJsonString(layout))(saved)
-  const current: typeof layout.Type = state._tag === "Some" ? state.value : initial
+  const current: typeof layout.Type = useMemo(() => {
+    const state = Schema.decodeUnknownOption(Schema.fromJsonString(layout))(saved)
+
+    return state._tag === "Some" ? state.value : initial
+  }, [saved])
   function update(next: Partial<typeof layout.Type>) {
     write(JSON.stringify({ ...current, ...next }))
   }
-  const apps = [...installed, ...current.items.filter((item) => item.folder || safeLink(item.href))].map((
-    item: App
-  ) => ({
+  const entries = [...installed, ...current.items.filter((item) => item.folder || safeLink(item.href))]
+  const ids = entries.map((item) => item.id).join("\n")
+  // Custom icons live in browser storage. Read each once per set of apps, not on every desktop render.
+  const pictures = useMemo(
+    () => new Map(ids.split("\n").map((id) => [id, picture("icon." + id, preview, scope)])),
+    [ids, preview, scope]
+  )
+  const apps = entries.map((item: App) => ({
     ...item,
     name: current.names[item.id] || item.name,
-    src: (icons[item.id] ?? picture("icon." + item.id, preview, scope)) || item.src
+    src: (icons[item.id] ?? pictures.get(item.id)) || item.src
   }))
   const [favorite] = usePreference(
     preview ? "home.demo.v1.favorite" : "home.v1.favorite",

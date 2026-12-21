@@ -33,6 +33,41 @@ export function frame(manifest: Manifest, dark: boolean, now: Date) {
   return scheduled(manifest.schedule ?? [], now) ?? manifest.entry
 }
 
+/**
+ * The next moment a rotation can show a different entry, in Unix milliseconds, or `Infinity` when none can.
+ * `interval` is the playlist length of one entry in minutes from `start`. `times` are local `HH:MM` slots. A daily
+ * rotation changes at local midnight.
+ * @internal
+ */
+export function nextRotation(now: Date, rule: {
+  readonly interval: number | undefined
+  readonly start: number
+  readonly times: ReadonlyArray<string>
+  readonly daily: boolean
+}) {
+  const at = now.getTime()
+  const boundaries: Array<number> = []
+
+  if (rule.interval) {
+    const length = rule.interval * 60000
+
+    boundaries.push(rule.start + (Math.floor((at - rule.start) / length) + 1) * length)
+  }
+
+  for (const time of rule.times) {
+    const [hours = 0, minutes = 0] = time.split(":").map(Number)
+    const next = new Date(now)
+
+    next.setHours(hours, minutes, 0, 0)
+    if (next.getTime() <= at) next.setDate(next.getDate() + 1)
+    boundaries.push(next.getTime())
+  }
+
+  if (rule.daily) boundaries.push(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime())
+
+  return Math.min(Infinity, ...boundaries)
+}
+
 /** @internal */
 export function playlistEntry(items: ReadonlyArray<string>, step: number, shuffle: boolean, seed: number) {
   if (!shuffle) return items[step % items.length]

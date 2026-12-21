@@ -7,12 +7,12 @@
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
-import { useNow } from "@envoyos/react/Browser"
 import { useTheme } from "@envoyos/ui/theme"
-import { useLayoutEffect, useState } from "react"
+import { useLayoutEffect, useMemo, useState } from "react"
 
 import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
 import { usePacks } from "../../wallpapers/hooks/usePacks.ts"
+import { useRotationSlot } from "../../wallpapers/hooks/useRotationSlot.ts"
 import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
 import { useSound } from "../../wallpapers/sound/Playback.tsx"
 import { picture } from "../model/artwork.ts"
@@ -69,7 +69,6 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   const [blur, setBlur] = usePreference("home.blur", "0")
   const [accent, setAccent] = usePreference("accent", "blue")
   const { resolved } = useTheme()
-  const now = useNow(mode === "Schedule" || mode === "Playlist" ? 1000 : 15000)
   const library = useLibrary(scope)
   const packs = usePacks(preview, (id) => {
     const name = gallery.find((entry) => entry.id === id)?.name
@@ -79,29 +78,43 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
     }
   })
   const [rotationValue, saveRotation] = usePreference("home.rotation", "{}", "json")
-  const decoded = decodeRotation(rotationValue)
-  const rotation = decoded._tag === "Some"
-    ? {
-      ...decoded.value,
-      dark: migrateScene(decoded.value.dark),
-      playlist: decoded.value.playlist.map(migrateScene),
-      schedule: decoded.value.schedule.map((slot) => ({ ...slot, entry: migrateScene(slot.entry) }))
-    }
-    : { playlist: [], schedule: [], dark: gallery[1].name, random: false, interval: 30, start: 0 }
+  const saved = useMemo(() => {
+    const decoded = decodeRotation(rotationValue)
+
+    return decoded._tag === "Some"
+      ? {
+        ...decoded.value,
+        dark: migrateScene(decoded.value.dark),
+        playlist: decoded.value.playlist.map(migrateScene),
+        schedule: decoded.value.schedule.map((slot) => ({ ...slot, entry: migrateScene(slot.entry) }))
+      }
+      : { playlist: [], schedule: [], dark: gallery[1].name, random: false, interval: 30, start: 0 }
+  }, [rotationValue])
   const dark = resolved === "dark"
-  const bundled: ReadonlyArray<Wallpaper> = [
+  const bundled: ReadonlyArray<Wallpaper> = useMemo(() => [
     ...photo ? [{ name: "Photo", thumbnail: photo, layers: [] }] : [],
     ...gallery.map((entry) => {
       const installed = packs.installed.get(entry.id)
 
       return { ...entry, files: installed?.files, version: installed?.version }
     })
-  ]
+  ], [photo, packs.installed])
   const available = [
     ...bundled.filter((item) => !item.layers.length || item.files).map((item) => item.name),
     ...library.items.filter((item) => item.manifest.type !== "web" || item.trusted).map((item) => item.id)
   ]
-  if (!available.includes(rotation.dark)) rotation.dark = defaultScene.name
+  const rotation = available.includes(saved.dark) ? saved : { ...saved, dark: defaultScene.name }
+
+  // Rotation modes change the wallpaper at slot boundaries, so the desktop renders at those moments only.
+  const now = useRotationSlot({
+    interval: mode === "Playlist" ? rotation.interval : undefined,
+    start: rotation.start,
+    times: [
+      ...mode === "Schedule" ? rotation.schedule.map((slot) => slot.at) : [],
+      ...library.items.flatMap((item) => item.manifest.schedule?.map((frame) => frame.at) ?? [])
+    ],
+    daily: mode === "Daily"
+  })
 
   const playlist = rotation.playlist.filter((id) => available.includes(id))
   const step = Math.max(0, Math.floor((now.getTime() - rotation.start) / (rotation.interval * 60000)))
@@ -118,9 +131,8 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   const artwork = library.items.find((item) => item.id === active)
   const scenePending = packs.loading || library.loading &&
       (mode === "Daily" || mode === "Playlist" || (!artwork && requested.startsWith("wall-")))
-  const scene: Wallpaper = artwork
-    ? { name: artwork.id, thumbnail: "", layers: [] }
-    : bundled.find((item) => item.name === active) ?? defaultScene
+  const artworkScene = useMemo(() => artwork && { name: artwork.id, thumbnail: "", layers: [] }, [artwork])
+  const scene: Wallpaper = artworkScene ?? bundled.find((item) => item.name === active) ?? defaultScene
   const [power, setPower] = usePreference("home.wallpaperPower", "Normal")
   const [rate, setRate] = usePreference("home.wallpaperRate", "30")
   const fps = rate === "15" || rate === "60" ? Number(rate) : 30

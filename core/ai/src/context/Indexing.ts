@@ -9,7 +9,7 @@ import { deployment, fresh, type Principal } from "@envoyos/integrations/Authori
 import type { index } from "@envoyos/protocol/Knowledge"
 import { digest, fingerprint, type Provider, type Resolved, type Viewer } from "@envoyos/search/Providers"
 import { documents, embeddings, models } from "@envoyos/search/Schema"
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, ne, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -94,7 +94,8 @@ export const build = Effect.fn("Knowledge.build")(
 
     const model = digest([environment, actor.owner, app, profile, revision, dimension, privacy])
 
-    // Stored vectors reference their model row, so it exists before the first vector and becomes active below.
+    // Stored vectors reference their model row, so it exists before the first vector and becomes active below. A
+    // rebuild of a superseded configuration marks it building again, so retention keeps its vectors.
     yield* db.insert(models).values({
       key: model,
       purpose: "knowledge",
@@ -105,7 +106,7 @@ export const build = Effect.fn("Knowledge.build")(
       privacy,
       state: "building",
       created: yield* Clock.currentTimeMillis
-    }).onConflictDoNothing()
+    }).onConflictDoUpdate({ target: models.key, set: { state: "building" }, setWhere: eq(models.state, "retiring") })
 
     const registered = sources.filter((source) => source.app === app)
     const filter = missing(actor, app, model, registered.map((source) => source.kind))
@@ -184,6 +185,10 @@ export const build = Effect.fn("Knowledge.build")(
       const scope = match(actor, environment, app)
       const created = yield* Clock.currentTimeMillis
 
+      const superseded = tx.select({ model: indexes.model }).from(indexes).where(
+        and(scope, eq(indexes.active, true), ne(indexes.model, model))
+      )
+      yield* tx.update(models).set({ state: "retiring" }).where(inArray(models.key, superseded))
       yield* tx.update(indexes).set({ active: false }).where(scope)
       yield* tx.insert(indexes).values({ owner: actor.owner, app, environment, model, active: true, config, created })
         .onConflictDoUpdate({

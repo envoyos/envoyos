@@ -14,7 +14,7 @@ Enable search and semantic indexing for the app. Choose an embedding profile bef
 { "profile": "desktop", "revision": 1, "privacy": "private", "dimension": 768, "batch": 10 }
 ```
 
-Repeat until `complete` is true. Repeat after document changes. A partial replacement leaves the previous index active. To roll back, submit the previous configuration while its profile revision is still available.
+Repeat until `complete` is true. Repeat after document changes. A partial replacement leaves the previous index active. To roll back, submit the previous configuration while its profile revision is still available. Retention keeps the vectors of the two newest configurations of each index and deletes older ones, so rolling back further rebuilds from scratch.
 
 Use `POST /<app>/ai/retrieve` to inspect evidence. Choose lexical, semantic or hybrid retrieval. Hybrid search can fall back to lexical matches. The active embedding profile receives the query for semantic search.
 

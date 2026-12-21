@@ -6,7 +6,7 @@
  * @since 0.0.1
  */
 import * as Agents from "@envoyos/agents/Retention"
-import { pruneRequests, pruneUsageDays } from "@envoyos/ai/Retention"
+import { pruneKnowledgeModels, pruneRequests, pruneUsageDays } from "@envoyos/ai/Retention"
 import type { Database } from "@envoyos/database/Database"
 import { type Prune, pruneIdempotency } from "@envoyos/database/Retention"
 import { idempotencyTtl } from "@envoyos/database/schema/Idempotency"
@@ -87,6 +87,8 @@ export const targets: ReadonlyArray<Target> = [
   { name: "storage.uploads", category: 30 * day, prune: Storage.pruneUploads },
   { name: "storage.moves", category: 30 * day, prune: Storage.pruneMoves },
   { name: "storage.expireTemporary", category: 0, prune: Reclaim.expireTemporary },
+  // Keeps the two newest configurations of each knowledge index, whatever their age.
+  { name: "knowledge.models", category: 0, prune: pruneKnowledgeModels },
   { name: "storage.expireUploads", category: 0, prune: Reclaim.expireUploads, remote: true },
   // The write timeout of a native object. A reservation still pending after it belongs to a crashed write.
   { name: "storage.releaseNative", category: hour, prune: Reclaim.releaseNative, remote: true },

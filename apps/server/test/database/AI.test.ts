@@ -11,7 +11,7 @@ import * as Compare from "@envoyos/ai/evaluations/Compare"
 import { estimate, generate, stream } from "@envoyos/ai/Gateway"
 import * as Models from "@envoyos/ai/Models"
 import { costs, usage } from "@envoyos/ai/Reports"
-import { pruneRequests } from "@envoyos/ai/Retention"
+import { pruneKnowledgeModels, pruneRequests } from "@envoyos/ai/Retention"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
 import { requests } from "@envoyos/ai/Schema"
@@ -26,7 +26,7 @@ import type * as AI from "@envoyos/protocol/AI"
 import { evaluation } from "@envoyos/protocol/Knowledge"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
-import { embeddings } from "@envoyos/search/Schema"
+import { embeddings, models } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Redacted, Schema, Stream } from "effect"
@@ -816,6 +816,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         assert.strictEqual((yield* Indexing.active(actor, "alpha")).model, index.model)
 
+        // Retention ranks configurations by activation time, so each activation happens a minute after the last.
+        yield* TestClock.adjust("1 minute")
         yield* Indexing.build(actor, "alpha", [source], replacement)
 
         assert.notStrictEqual((yield* Indexing.active(actor, "alpha")).model, index.model)
@@ -837,6 +839,29 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         })
 
         assert.strictEqual(comparison.report[0]?.success, true)
+
+        // Retention keeps the two newest configurations. A rebuild in progress keeps its own.
+        const second = (yield* Indexing.active(actor, "alpha")).model
+        yield* Models.configure(actor, { ...profile, name: "third", aliases: [] })
+        const third = { ...candidate, profile: "third" }
+        yield* TestClock.adjust("1 minute")
+        yield* Indexing.build(actor, "alpha", [source], third)
+        const latest = yield* Indexing.build(actor, "alpha", [source], third)
+
+        records.splice(0, records.length, ...records.map((row) => ({ ...row, revision: 2, text: row.text + " again" })))
+        for (const row of records) yield* upsert(source, row)
+        assert.isFalse((yield* Indexing.build(actor, "alpha", [source], candidate)).complete)
+        assert.strictEqual(yield* pruneKnowledgeModels(Number.MAX_SAFE_INTEGER, 10), 0)
+
+        yield* TestClock.adjust("1 minute")
+        assert.isTrue((yield* Indexing.build(actor, "alpha", [source], candidate)).complete)
+        assert.strictEqual(yield* pruneKnowledgeModels(Number.MAX_SAFE_INTEGER, 10), 1)
+
+        const db = yield* Database
+        const kept = yield* db.select({ key: models.key }).from(models).where(eq(models.purpose, "knowledge"))
+        assert.sameMembers(kept.map((row) => row.key), [index.model, latest.model])
+        assert.isEmpty(yield* db.select().from(embeddings).where(eq(embeddings.model, second)))
+        assert.strictEqual((yield* Indexing.active(actor, "alpha")).model, index.model)
       }).pipe(Effect.provide([runtime, services, cache]))
     }))
 

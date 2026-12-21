@@ -75,7 +75,7 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "integrations.targets": ["SELECT", "INSERT", "UPDATE"],
   "integrations.tool_packages": ["SELECT", "INSERT", "UPDATE"],
   "knowledge.evaluations": ["SELECT", "INSERT"],
-  "knowledge.indexes": ["SELECT", "INSERT", "UPDATE"],
+  "knowledge.indexes": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "library.instructions": ["SELECT", "INSERT", "UPDATE"],
   "library.memories": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "mcp.clients": ["SELECT", "INSERT", "UPDATE"],

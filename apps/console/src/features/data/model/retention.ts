@@ -67,6 +67,7 @@ export const targetNames: Readonly<Record<string, string>> = {
   "storage.uploads": "Finished uploads",
   "storage.moves": "Finished file moves",
   "storage.expireTemporary": "Expired temporary files",
+  "knowledge.models": "Old knowledge index versions",
   "storage.expireUploads": "Abandoned uploads",
   "storage.releaseNative": "Interrupted file writes",
   "storage.sweepOrphans": "Leftover files in storage",

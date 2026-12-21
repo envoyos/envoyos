@@ -102,6 +102,7 @@ Fixed windows are protocol and security lifetimes the owner cannot change. Each 
 | `storage.uploads` cleaned, `storage.moves` closed        | 30 and 30 days     |
 | Expired temporary files and uploads, and the quota check | Every pass         |
 | Native reservations left pending by a crashed write      | 1 hour             |
+| Knowledge configurations beyond the two newest per index | Every pass         |
 
 To add a growing table:
 

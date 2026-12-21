@@ -7,8 +7,10 @@
 import { LiveHint } from "@envoyos/api/Live"
 import { cacheConfig, connectValkey } from "@envoyos/cache/CacheConfig"
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Config, Effect, Metric, Option, Queue, Schedule, Schema, type Scope } from "effect"
+import { Effect, Metric, Option, Queue, Schedule, Schema, type Scope } from "effect"
 import { randomUUID } from "node:crypto"
+
+import { LiveSettings } from "../../config/LiveSettings.ts"
 
 const packet = Schema.fromJsonString(
   Schema.Struct({ source: Uuid, hint: Schema.optionalKey(LiveHint) })
@@ -27,10 +29,11 @@ const encode = Schema.encodeSync(packet)
 export const transport = Effect.fnUntraced(
   function*(deliver: (hint: typeof LiveHint.Type | "refresh") => Effect.Effect<void>) {
     const { profile, environment } = yield* cacheConfig
-    const mode = yield* Config.Literals(["in-process", "valkey", "nats"], "REALTIME_PROVIDER").pipe(
-      Config.withDefault(profile === "local" ? "in-process" : "valkey")
+    const selected = Option.getOrElse(
+      (yield* LiveSettings).transport,
+      () => ({ mode: profile === "local" ? "in-process" as const : "valkey" as const })
     )
-    if (mode === "in-process") return
+    if (selected.mode === "in-process") return
 
     const channel = "workspace:" + environment + ":live:v1"
     const source = randomUUID()
@@ -39,8 +42,8 @@ export const transport = Effect.fnUntraced(
       subscribe: (
         channel: string
       ) => Effect.Effect<Queue.Dequeue<{ readonly message: string }, unknown>, unknown, Scope.Scope>
-    } = mode === "nats"
-      ? yield* Effect.flatMap(Effect.promise(() => import("./NatsTransport.ts")), (module) => module.nats)
+    } = selected.mode === "nats"
+      ? yield* Effect.flatMap(Effect.promise(() => import("./NatsTransport.ts")), (module) => module.nats(selected.url))
       : yield* connectValkey
     let interrupted = false
 

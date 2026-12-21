@@ -1,14 +1,19 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { Unauthorized } from "@envoyos/sdk/Errors"
-import { ConfigProvider, Effect, Fiber, Layer, Queue, Stream } from "effect"
+import { ConfigProvider, Effect, Fiber, Layer, Option, Queue, Stream } from "effect"
 import { TestClock } from "effect/testing"
 
+import { LiveSettings } from "../../src/config/LiveSettings.ts"
 import { follow } from "../../src/modules/live/Http.ts"
 import { LiveUpdates } from "../../src/modules/live/LiveUpdates.ts"
 
 const local = LiveUpdates.layer.pipe(
-  Layer.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromUnknown({}))])
+  Layer.provide([
+    NodeServices.layer,
+    ConfigProvider.layer(ConfigProvider.fromUnknown({})),
+    Layer.succeed(LiveSettings, { transport: Option.none() })
+  ])
 )
 
 it.effect("coalesces revisions and refreshes only the slow browser after overflow", () =>

@@ -6,7 +6,7 @@
  * @since 0.0.1
  */
 import { connect } from "@nats-io/transport-node"
-import { type Cause, Config, Effect, Fiber, Queue, Redacted, Schedule, Schema, Stream } from "effect"
+import { type Cause, Effect, Fiber, Queue, Redacted, Schedule, Schema, Stream } from "effect"
 
 /**
  * A NATS client call that threw or rejected: connecting to the broker, publishing a hint or opening a subscription.
@@ -28,8 +28,7 @@ export class NatsError extends Schema.TaggedError<NatsError>()("NatsError", {
  * @category resource management
  * @since 0.0.1
  */
-export const nats = Effect.gen(function*() {
-  const url = yield* Config.Redacted("NATS_URL")
+export const nats = Effect.fnUntraced(function*(url: Redacted.Redacted<string>) {
   // Keep the retry delay interruptible when the broker is down during shutdown.
   const fiber = yield* Effect.forkScoped(
     Effect.acquireRelease(

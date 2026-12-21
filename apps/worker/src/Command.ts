@@ -20,7 +20,15 @@ const run = Effect.gen(function*() {
   }))
 })
 
-/** @internal */
+/**
+ * The `worker` command group the CLI mounts as `envoyos worker`: `pair` enrolls this machine for an app, `status`
+ * prints its approval and heartbeat, and `start` runs registered workloads, retrying every 10 seconds while the
+ * installation is unavailable. Reads `WorkerConfig` from the environment.
+ *
+ * @stability unstable
+ * @category commands
+ * @since 0.0.1
+ */
 export const worker = Command.make("worker").pipe(
   Command.withSubcommands([
     Command.make(

@@ -5,9 +5,9 @@
   "type": "module",
   "exports": {
     "./Command": {
-      "workspace-source": "./src/Main.ts",
-      "types": "./dist/Main.d.ts",
-      "default": "./dist/Main.js"
+      "workspace-source": "./src/Command.ts",
+      "types": "./dist/Command.d.ts",
+      "default": "./dist/Command.js"
     }
   },
   "dependencies": {

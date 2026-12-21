@@ -19,7 +19,7 @@ it("rejects forbidden imports through re-exports, relative paths and deferred im
       ["apps/console/src/App.ts", "import(\"@envoyos/database\")"],
       ["fixtures/apps/alpha/main.ts", "import \"@envoyos/client/Client\"; import \"@envoyos/database\""],
       ["fixtures/apps/Request.ts", "import \"../../apps/server/src/main.ts\""],
-      ["apps/home/src/Worker.ts", "import \"../../worker/src/Main.ts\""],
+      ["apps/home/src/Worker.ts", "import \"../../worker/src/Command.ts\""],
       ["apps/home/src/Schema.ts", "import { Schema as Short } from \"effect\"; import * as E from \"effect/Effect\""],
       ["apps/home/src/Page.ts", "import \"@envoyos/client\""]
     ]),
@@ -43,7 +43,7 @@ it("rejects forbidden imports through re-exports, relative paths and deferred im
     "apps/console/src/App.ts imports @envoyos/database",
     "fixtures/apps/alpha/main.ts imports @envoyos/database",
     "fixtures/apps/Request.ts imports ../../apps/server/src/main.ts",
-    "apps/home/src/Worker.ts imports ../../worker/src/Main.ts",
+    "apps/home/src/Worker.ts imports ../../worker/src/Command.ts",
     "apps/home/src/Schema.ts imports Schema as Short",
     "apps/home/src/Schema.ts imports Effect as E"
   ])

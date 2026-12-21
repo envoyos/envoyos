@@ -496,7 +496,6 @@
     "core/ai/src/runtime/Usage.ts": 1,
     "core/storage/src/uploads/Native.ts": 1,
     "fixtures/apps/Request.ts": 1,
-    "fixtures/apps/Uploads.ts": 1,
     "fixtures/apps/alpha/Details.ts": 1,
     "fixtures/apps/beta/Details.ts": 1,
     "packages/protocol/src/Application.ts": 1,

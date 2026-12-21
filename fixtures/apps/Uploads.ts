@@ -2,12 +2,19 @@ import { abortUpload, upload, UploadError, type UploadOptions } from "@envoyos/c
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FiberSet from "effect/FiberSet"
+import type * as HttpClient from "effect/http/HttpClient"
 
+/**
+ * Mount the resumable upload controls. Requires an `HttpClient` from the page's runtime.
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
 export const mountUploads = Effect.fnUntraced(function*(
   base: URL,
   session: Effect.Effect<{ readonly csrf: string; readonly actor: { readonly id: string } }, unknown>
 ) {
-  const run = yield* FiberSet.makeRuntime<never, void, never>()
+  const run = yield* FiberSet.makeRuntime<HttpClient.HttpClient, void, never>()
   const file = document.createElement("input")
   file.type = "file"
   file.setAttribute("aria-label", "Source file")

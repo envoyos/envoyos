@@ -58,7 +58,10 @@ it.effect("starts a new reservation when the saved one is gone", () =>
       return reply(404, { _tag: "Missing" })
     }
 
-    const result = yield* upload(file, options).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch))
+    const result = yield* upload(file, options).pipe(
+      Effect.provide(FetchHttpClient.layer),
+      Effect.provideService(FetchHttpClient.Fetch, fetch)
+    )
 
     assert.deepStrictEqual(result, { id: fresh.objectId })
     assert.strictEqual(checkpoint, fresh.id)

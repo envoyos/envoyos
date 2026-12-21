@@ -39,7 +39,7 @@ const uploaded = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String })
 
 const main = Effect.gen(function*() {
   const client = yield* HttpClient.HttpClient
-  const run = yield* FiberSet.makeRuntime<never, void, never>()
+  const run = yield* FiberSet.makeRuntime<HttpClient.HttpClient, void, never>()
   const controls = document.querySelector<HTMLFieldSetElement>("#controls")!
   const message = document.querySelector<HTMLElement>("#message")!
   const passphrase = document.querySelector<HTMLInputElement>("#passphrase")!
@@ -124,7 +124,7 @@ const main = Effect.gen(function*() {
 
   const submit = (
     pending: string,
-    request: Effect.Effect<void, unknown>,
+    request: Effect.Effect<void, unknown, HttpClient.HttpClient>,
     failure = "Check your connection and try again."
   ) => {
     if (signal.aborted || controls.disabled) return

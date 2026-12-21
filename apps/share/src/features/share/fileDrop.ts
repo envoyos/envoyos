@@ -11,6 +11,7 @@ import {
   type UploadOptions
 } from "@envoyos/client/Uploads"
 import * as Effect from "effect/Effect"
+import type * as HttpClient from "effect/http/HttpClient"
 
 import { uploadFailure } from "./presentation.ts"
 
@@ -24,7 +25,7 @@ export function bindFileDrop(
   session: string,
   dropId: string,
   message: HTMLElement,
-  submit: (pending: string, request: Effect.Effect<void, unknown>) => void
+  submit: (pending: string, request: Effect.Effect<void, unknown, HttpClient.HttpClient>) => void
 ) {
   const form = document.querySelector<HTMLFormElement>("#drop")!
   const source = document.querySelector<HTMLInputElement>("#source")!

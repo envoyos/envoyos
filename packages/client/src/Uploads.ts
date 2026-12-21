@@ -85,8 +85,7 @@ const fetchOptions = <A, E, R>(effect: Effect.Effect<A, E, R>, credentials: "omi
       credentials,
       referrerPolicy: "no-referrer",
       redirect: "error"
-    }),
-    Effect.provide(FetchHttpClient.layer)
+    })
   )
 
 // Signed part URLs must never enter tracing or receive application credentials.
@@ -166,7 +165,7 @@ const command = <A, E>(
     Effect.catchTag("TimeoutError", () => Effect.fail(new UploadError({ reason: "network" })))
   )
 
-const retry = (signedPart = false) => <A>(effect: Effect.Effect<A, UploadError>) => Effect.retry(effect, {
+const retry = (signedPart = false) => <A, R>(effect: Effect.Effect<A, UploadError, R>) => Effect.retry(effect, {
   times: 3,
   schedule: Schedule.exponential("250 millis"),
   while: ({ reason, status }: UploadError) =>
@@ -224,7 +223,7 @@ const transfer = Effect.fnUntraced(function*(
   file: File,
   options: UploadOptions,
   digest: string,
-  reserve: () => Effect.Effect<typeof uploadAttempt.Type, UploadError>
+  reserve: () => Effect.Effect<typeof uploadAttempt.Type, UploadError, HttpClient.HttpClient>
 ) {
   const saved = yield* pendingUpload(options)
   const resumed = saved
@@ -303,7 +302,7 @@ const transfer = Effect.fnUntraced(function*(
 /**
  * Uploads and verifies a file. Use a separate slot for each transfer. Interrupt the fiber to pause and reuse the same
  * file and slot to resume. A saved reservation that is gone or has ended is forgotten, and the upload starts a new
- * reservation once.
+ * reservation once. Requires an `HttpClient`, provided once by the caller's runtime.
  *
  * @stability unstable
  * @category operations
@@ -337,7 +336,7 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
 })
 
 /**
- * Aborts the saved reservation and clears its slot. Interrupt the transfer first.
+ * Aborts the saved reservation and clears its slot. Interrupt the transfer first. Requires an `HttpClient`.
  *
  * @stability unstable
  * @category operations

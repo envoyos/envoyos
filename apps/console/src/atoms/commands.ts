@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { inventoryCommands } from "../features/access/atoms/inventoryActions.ts"
+import { notificationsCommands } from "../features/activity/atoms/inboxCommands.ts"
 import { connectionsCommands } from "../features/connections/atoms/connectionsActions.ts"
 import { deliveriesCommands } from "../features/connections/atoms/deliveriesActions.ts"
 import { grantCommands } from "../features/connections/atoms/grants.ts"
@@ -16,7 +17,6 @@ import {
   simulateAccess
 } from "../features/platform/atoms/installations.ts"
 import { setCapability, setQuota, setSchedule } from "../features/platform/atoms/workloads.ts"
-import { notificationsCommands } from "../features/settings/atoms/notificationsActions.ts"
 import type { Change } from "../lib/recordActions.ts"
 import type { Operation } from "./operation.ts"
 

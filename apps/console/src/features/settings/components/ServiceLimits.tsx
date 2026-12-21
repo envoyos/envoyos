@@ -7,19 +7,23 @@ import {
   type ConfigurationEdit,
   configurationPlan,
   type HostProviders,
-  serviceDefaults,
-  ServiceSettings
+  serviceDefaults
 } from "@envoyos/protocol/HostProviders"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
-import { useState } from "react"
+import { useEffect } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { deliveryStatusAtom } from "../../observability/atoms/telemetry.ts"
+import { ServiceLimitsForm } from "../model/hostSettingsForm.ts"
+import { StaleDraft } from "./StaleDraft.tsx"
 
 function ExportStatus() {
   const result = useAtomValue(deliveryStatusAtom)
@@ -51,73 +55,104 @@ function ExportStatus() {
   )
 }
 
+type Values = typeof ServiceLimitsForm.Encoded
+
 /** @internal */
-export function ServiceLimits({ status, disabled, review }: {
+export function ServiceLimits({ status, disabled, draft, edited, discard, compare, review }: {
   status: typeof HostProviders.Type
   disabled: boolean
+  /** The revision the open draft started at, if there is one. */
+  draft: number | undefined
+  edited: () => void
+  discard: () => void
+  compare: () => void
   review: (edit: typeof ConfigurationEdit.Type) => void
 }) {
   const { operator } = useScreen()
   const current = status.services ?? serviceDefaults
-  const [cache, setCache] = useState(current.cache)
-  const [history, setHistory] = useState(String(current.historySize))
-  const [exports, setExports] = useState(String(current.exportPerMinute))
-  const settings = { cache, historySize: Number(history), exportPerMinute: Number(exports) }
-  const edit = { action: "services", revision: status.revision, settings } as const
-  const valid = Schema.is(ServiceSettings)(settings) && !!configurationPlan(status, edit)
+  const stale = draft !== undefined && draft !== status.revision
+  const form = useForm({
+    defaultValues: Schema.encodeSync(ServiceLimitsForm)(current),
+    validators: { onChange: Schema.toStandardSchemaV1(ServiceLimitsForm) },
+    onSubmit: ({ value }) => {
+      const edit = {
+        action: "services",
+        revision: status.revision,
+        settings: Schema.decodeSync(ServiceLimitsForm)(value)
+      } as const
+      if (!disabled && !stale && configurationPlan(status, edit)) review(edit)
+    }
+  })
+
+  // Without a draft the form follows the applied values.
+  useEffect(() => {
+    if (draft === undefined) form.reset(Schema.encodeSync(ServiceLimitsForm)(current))
+  }, [current, draft, form])
+
+  const limit = (name: "historySize" | "exportPerMinute", label: string) => (
+    <form.Field name={name}>
+      {(field) => {
+        const error = fieldError(field.state.meta)
+        return (
+          <Field className="grid gap-1" invalid={!!error}>
+            <FieldLabel>{label}</FieldLabel>
+            <Input
+              type="number"
+              value={field.state.value}
+              disabled={disabled}
+              onBlur={field.handleBlur}
+              onChange={(event) => {
+                field.handleChange(event.target.value)
+                edited()
+              }}
+            />
+            {error && <FieldError>{error}</FieldError>}
+          </Field>
+        )
+      }}
+    </form.Field>
+  )
+
   return (
     <form
       className="grid gap-3 border-t border-hairline pt-4 text-sm"
       onSubmit={(event) => {
         event.preventDefault()
-        if (valid && !disabled) review(edit)
+        void form.handleSubmit()
       }}
     >
       <h3 className="font-medium text-ink">Cache and telemetry</h3>
-      <label className="grid gap-1">
-        Read cache
-        <NativeSelect
-          value={cache}
-          disabled={disabled}
-          onChange={(event) => {
-            setCache(Schema.decodeUnknownSync(ServiceSettings.fields.cache)(event.target.value))
-          }}
-        >
-          <option value="environment">Deployment default</option>
-          <option value="disabled">In memory</option>
-          <option value="managed">Private Valkey</option>
-        </NativeSelect>
-      </label>
-      <p className="text-xs text-fg-muted">
-        {cache === "managed" ?
-          "EnvoyOS starts Valkey on a private network with a 128 MB memory limit and generates its password." :
-          "A fresh installation caches reads in memory. Switching away from private Valkey discards its cache."}
-      </p>
+      <form.Field name="cache">
+        {(field) => (
+          <label className="grid gap-1">
+            Read cache
+            <NativeSelect
+              value={field.state.value}
+              disabled={disabled}
+              onChange={(event) => {
+                field.handleChange(event.target.value as Values["cache"])
+                edited()
+              }}
+            >
+              <option value="environment">Deployment default</option>
+              <option value="disabled">In memory</option>
+              <option value="managed">Private Valkey</option>
+            </NativeSelect>
+          </label>
+        )}
+      </form.Field>
+      <form.Subscribe selector={(state) => state.values.cache}>
+        {(cache) => (
+          <p className="text-xs text-fg-muted">
+            {cache === "managed" ?
+              "EnvoyOS starts Valkey on a private network with a 128 MB memory limit and generates its password." :
+              "A fresh installation caches reads in memory. Switching away from private Valkey discards its cache."}
+          </p>
+        )}
+      </form.Subscribe>
       <div className="grid gap-3 @min-[520px]:grid-cols-2">
-        <label className="grid gap-1">
-          Local records per signal
-          <Input
-            type="number"
-            required
-            min={100}
-            max={50000}
-            value={history}
-            disabled={disabled}
-            onChange={(event) => setHistory(event.target.value)}
-          />
-        </label>
-        <label className="grid gap-1">
-          Export limit per minute
-          <Input
-            type="number"
-            required
-            min={1}
-            max={1000000}
-            value={exports}
-            disabled={disabled}
-            onChange={(event) => setExports(event.target.value)}
-          />
-        </label>
+        {limit("historySize", "Local records per signal")}
+        {limit("exportPerMinute", "Export limit per minute")}
       </div>
       <div className="grid gap-1 text-xs text-fg-muted">
         <p>
@@ -126,9 +161,17 @@ export function ServiceLimits({ status, disabled, review }: {
         </p>
         {!operator.preview && <ExportStatus />}
       </div>
-      <Button className="justify-self-start" type="submit" variant="secondary" disabled={disabled || !valid}>
-        Review service settings
-      </Button>
+      {stale && <StaleDraft revision={status.revision} compare={compare} />}
+      <form.Subscribe selector={(state) => state.canSubmit}>
+        {(valid) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" variant="secondary" disabled={disabled || stale || !valid}>
+              Review service settings
+            </Button>
+            {draft !== undefined && <Button type="button" variant="ghost" onClick={discard}>Discard draft</Button>}
+          </div>
+        )}
+      </form.Subscribe>
     </form>
   )
 }

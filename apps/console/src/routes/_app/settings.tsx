@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
+
+import { RouteFailure } from "../../components/RouteFailure.tsx"
+import { hostStatusAtom } from "../../features/platform/atoms/host.ts"
+import { preferencesAtom } from "../../features/settings/atoms/delivery.ts"
+import { SettingsSkeleton } from "../../features/settings/components/SettingsSkeleton.tsx"
 import { SettingsScreen } from "../../features/settings/screens/SettingsScreen.tsx"
-import { preloadView } from "../../lib/routeView.ts"
+import { preload } from "../../lib/preload.ts"
 
 /**
  * @stability unstable
@@ -8,7 +13,9 @@ import { preloadView } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/settings")({
-  staticData: { page: "settings", detailPage: true },
-  loader: preloadView("settings"),
+  staticData: { page: "settings", detailPage: true, ownsData: true },
+  loader: ({ context }) => preload(context.registry, hostStatusAtom, preferencesAtom),
+  pendingComponent: SettingsSkeleton,
+  errorComponent: RouteFailure,
   component: SettingsScreen
 })

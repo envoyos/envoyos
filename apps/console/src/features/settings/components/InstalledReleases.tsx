@@ -3,21 +3,21 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Installed } from "@envoyos/api/Installations"
 import { AppMark } from "@envoyos/react-host/AppLabel"
-import { useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { ArrowRightIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import { Schema } from "effect"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { installedAppsAtom } from "../atoms/installation.ts"
 
 /** @internal */
 export function InstalledReleases() {
-  const { operator, view, href } = useScreen()
-  const { result, refresh } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
+  const { href } = useScreen()
+  const result = useAtomValue(installedAppsAtom)
+  const refresh = useAtomRefresh(installedAppsAtom)
 
   if (result._tag === "Failure") {
     return (
@@ -38,7 +38,7 @@ export function InstalledReleases() {
       status: "active",
       healthy: true
     }]
-    : result.value.map((row) => row.installation).filter(Schema.is(Installed))
+    : result.value
 
   if (!apps.length) return null
 

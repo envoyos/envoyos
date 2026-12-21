@@ -3,15 +3,20 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type Address, type DomainRequest, hostsFor, problem, recordsFor } from "@envoyos/protocol/Domains"
+import { type Address, type DomainRequest, hostsFor, recordsFor } from "@envoyos/protocol/Domains"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
-import { useState } from "react"
+import { useForm } from "@tanstack/react-form"
+import { Schema } from "effect"
+import { type ReactNode, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import type { DomainHost } from "../model/domain.ts"
+import { domainAddress, domainForm, domainRequest, domainValues, managesDns } from "../model/domainForm.ts"
 
 /** @internal */
 export function Records({ address, labels }: { address: Address; labels: ReadonlyArray<string> }) {
@@ -66,168 +71,160 @@ export function DomainDraft(
   { host, busy, submit }: {
     host: DomainHost
     busy: boolean
-    submit: (request: DomainRequest, automatic: boolean) => void
+    /** Resolves `true` once the host accepted the step. */
+    submit: (request: DomainRequest, automatic: boolean) => Promise<boolean>
   }
 ) {
   const { operator } = useScreen()
   const preview = operator.preview
-
-  const [domain, setDomain] = useState("")
-  const [subdomain, setSubdomain] = useState(false)
-  const [wildcard, setWildcard] = useState(false)
-  const [automatic, setAutomatic] = useState(false)
-  const [target, setTarget] = useState("")
-  const [bind, setBind] = useState("")
-  const [transport, setTransport] = useState<Address["transport"]>(
-    host.setup?.method === "portable" ? "managed" : "proxy"
-  )
-  const [review, setReview] = useState(false)
-
-  const current = host.setup!.hosts[0]!
-  const before = {
+  const home = host.setup!.hosts[0]!
+  const current = {
     domain: host.domain,
-    subdomain: current !== host.domain,
-    wildcard: host.setup?.routing === "wildcard",
-    target: "existing",
-    transport
+    subdomain: home !== host.domain,
+    wildcard: host.setup?.routing === "wildcard"
   }
-
-  const address = {
-    domain: domain.trim().toLowerCase(),
-    target: target.trim().toLowerCase(),
-    transport,
-    subdomain,
-    wildcard,
-    ...(transport === "managed" && bind ? { bind: bind.trim() } : {})
-  }
-
   const labels = host.managed.map((app) => new URL(app.origin).hostname.split(".")[0]!)
-  const issue = problem(before, address, labels)
-  const cloudflare = automatic && address.domain !== before.domain
+  const initial = domainValues(host.setup?.method === "portable" ? "managed" : "proxy")
+  // Made once when review starts and kept across retries, so the host records one move.
+  const [operation, setOperation] = useState<string>()
+  const schema = domainForm(current, labels, preview)
+
+  const form = useForm({
+    defaultValues: initial,
+    validators: { onChange: Schema.toStandardSchemaV1(schema), onSubmit: Schema.toStandardSchemaV1(schema) },
+    onSubmit: ({ value, formApi }) => {
+      if (busy) return
+      if (value.step === "draft") {
+        setOperation(crypto.randomUUID())
+        formApi.setFieldValue("step", "review")
+        return
+      }
+      const request = domainRequest(value, {
+        operation: operation ?? crypto.randomUUID(),
+        current,
+        home,
+        labels,
+        preview
+      })
+      return submit(request, managesDns(value, current)).then((accepted) => {
+        // A failure keeps the draft, the secrets and the operation id for the retry.
+        if (!accepted) return
+        setOperation(undefined)
+        formApi.reset(initial)
+      })
+    }
+  })
+
+  const text = (name: "domain" | "target" | "bind" | "zone" | "token" | "connector", label: string, props: {
+    placeholder?: string
+    secret?: boolean
+  } = {}) => (
+    <form.Field name={name}>
+      {(field) => {
+        const error = fieldError(field.state.meta)
+        return (
+          <Field className="grid gap-1" invalid={!!error}>
+            <FieldLabel>{label}</FieldLabel>
+            <Input
+              value={field.state.value}
+              placeholder={props.placeholder}
+              type={props.secret ? "password" : "text"}
+              autoComplete={props.secret ? "off" : undefined}
+              onBlur={field.handleBlur}
+              onChange={(event) => field.handleChange(event.target.value)}
+            />
+            {error && <FieldError>{error}</FieldError>}
+          </Field>
+        )
+      }}
+    </form.Field>
+  )
+
+  const check = (name: "subdomain" | "wildcard" | "automatic", label: ReactNode) => (
+    <form.Field name={name}>
+      {(field) => (
+        <label className="flex items-center gap-2">
+          <Checkbox checked={field.state.value} onCheckedChange={(checked) => field.handleChange(checked === true)} />
+          {" "}
+          {label}
+        </label>
+      )}
+    </form.Field>
+  )
 
   return (
     <form
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        if (issue || busy) return
-        if (!review) return setReview(true)
-        const form = new FormData(event.currentTarget)
-        const value = (key: string) => String(form.get(key) ?? "").trim()
-        submit({
-          action: "domain",
-          step: "stage",
-          operation: crypto.randomUUID(),
-          address,
-          current,
-          labels,
-          ...(!preview && cloudflare ? { cloudflare: { zone: value("zone"), token: value("token") } } : {}),
-          ...(!preview && transport === "tunnel" ? { connector: value("connector") } : {})
-        }, cloudflare)
-        event.currentTarget.reset()
-        setReview(false)
+        void form.handleSubmit()
       }}
     >
-      {!review ?
-        (
-          <>
-            <label className="grid gap-1">
-              Domain<Input
-                required
-                placeholder="example.com"
-                value={domain}
-                onChange={(e) => setDomain(e.target.value)}
-              />
-            </label>
-            <label className="flex items-center gap-2">
-              <Checkbox checked={subdomain} onCheckedChange={(checked) => setSubdomain(checked === true)} />{" "}
-              Use home.{domain || "example.com"} instead of the root
-            </label>
-            <label className="grid gap-1">
-              Connection
-              <NativeSelect
-                value={transport}
-                onChange={(event) => {
-                  const value = event.target.value as Address["transport"]
-                  setTransport(value)
-                  if (value === "managed") {
-                    setWildcard(false)
-                  }
-                }}
-              >
-                {host.setup?.method === "portable" && <option value="managed">Managed HTTPS</option>}
-                <option value="proxy">Existing HTTPS proxy</option>
-                <option value="tunnel">Cloudflare Tunnel</option>
-              </NativeSelect>
-            </label>
-            <label className="grid gap-1">
-              {transport === "tunnel" ? "Tunnel DNS target" : "DNS target"}
-              <Input
-                required
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                placeholder={transport === "tunnel" ? "UUID.cfargotunnel.com" : "Server IP or proxy hostname"}
-              />
-            </label>
-            {transport === "managed" && (
-              <label className="grid gap-1">
-                Server IPv4 if different from the DNS target
-                <Input value={bind} onChange={(e) => setBind(e.target.value)} placeholder="Same as DNS target" />
-              </label>
-            )}
-            {transport !== "managed" && (
-              <label className="flex items-center gap-2">
-                <Checkbox checked={wildcard} onCheckedChange={(checked) => setWildcard(checked === true)} />{" "}
-                Use a wildcard record and certificate
-              </label>
-            )}
-            {address.domain !== before.domain && (
-              <label className="flex items-center gap-2">
-                <Checkbox checked={automatic} onCheckedChange={(checked) => setAutomatic(checked === true)} />{" "}
-                Manage DNS with Cloudflare
-              </label>
-            )}
-            {domain && target && issue && <p role="alert" className="text-warning-fg">{issue}</p>}
-            <Button type="submit" disabled={!!issue || busy}>Review addresses</Button>
-          </>
-        ) :
-        (
-          <>
-            <Records address={address} labels={labels} />
-            {!preview && cloudflare && (
+      <form.Subscribe selector={(state) => ({ values: state.values, valid: state.canSubmit })}>
+        {({ values, valid }) => {
+          const cloudflare = managesDns(values, current)
+
+          return values.step === "draft" ?
+            (
               <>
-                <p>
-                  Use a token with DNS Edit for this zone only. You’ll review any changes before EnvoyOS writes them.
-                </p>
-                <label>
-                  Zone ID<Input name="zone" required pattern="[a-f0-9]{32}" />
-                </label>
-                <label>
-                  DNS token<Input type="password" name="token" autoComplete="off" required />
-                </label>
+                {text("domain", "Domain", { placeholder: "example.com" })}
+                {check("subdomain", <>Use home.{values.domain || "example.com"} instead of the root</>)}
+                <form.Field name="transport">
+                  {(field) => (
+                    <label className="grid gap-1">
+                      Connection
+                      <NativeSelect
+                        value={field.state.value}
+                        onChange={(event) => field.handleChange(event.target.value as Address["transport"])}
+                      >
+                        {host.setup?.method === "portable" && <option value="managed">Managed HTTPS</option>}
+                        <option value="proxy">Existing HTTPS proxy</option>
+                        <option value="tunnel">Cloudflare Tunnel</option>
+                      </NativeSelect>
+                    </label>
+                  )}
+                </form.Field>
+                {text("target", values.transport === "tunnel" ? "Tunnel DNS target" : "DNS target", {
+                  placeholder: values.transport === "tunnel" ? "UUID.cfargotunnel.com" : "Server IP or proxy hostname"
+                })}
+                {values.transport === "managed" &&
+                  text("bind", "Server IPv4 if different from the DNS target", { placeholder: "Same as DNS target" })}
+                {values.transport !== "managed" && check("wildcard", "Use a wildcard record and certificate")}
+                {domainAddress(values).domain !== current.domain &&
+                  check("automatic", "Manage DNS with Cloudflare")}
+                <Button type="submit" disabled={!valid || busy}>Review addresses</Button>
               </>
-            )}
-            {!preview && transport === "tunnel" && (
-              <label>
-                Connector token for your remotely managed tunnel<Input
-                  type="password"
-                  name="connector"
-                  required
-                  autoComplete="off"
-                />
-              </label>
-            )}
-            <p>
-              You can return to Settings during verification. The move expires after 24 hours.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="secondary" onClick={() => setReview(false)}>Back</Button>
-              <Button type="submit" disabled={busy || !!issue}>
-                {cloudflare ? "Preview DNS changes" : "Start verification"}
-              </Button>
-            </div>
-          </>
-        )}
+            ) :
+            (
+              <>
+                <Records address={domainAddress(values)} labels={labels} />
+                {!preview && cloudflare && (
+                  <>
+                    <p>
+                      Use a token with DNS Edit for this zone only. You’ll review any changes before EnvoyOS writes
+                      them.
+                    </p>
+                    {text("zone", "Zone ID")}
+                    {text("token", "DNS token", { secret: true })}
+                  </>
+                )}
+                {!preview && values.transport === "tunnel" &&
+                  text("connector", "Connector token for your remotely managed tunnel", { secret: true })}
+                <p>
+                  You can return to Settings during verification. The move expires after 24 hours.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="secondary" onClick={() => form.setFieldValue("step", "draft")}>
+                    Back
+                  </Button>
+                  <Button type="submit" disabled={busy || !valid}>
+                    {cloudflare ? "Preview DNS changes" : "Start verification"}
+                  </Button>
+                </div>
+              </>
+            )
+        }}
+      </form.Subscribe>
     </form>
   )
 }

@@ -435,7 +435,7 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
         narrow: { actions: row.actions, revision: Number(row.revision) + 1 },
         reset: { status: "Reset" },
         unpublish: { revoked: Date.now(), status: "Revoked" },
-        disable: { disabled: true, status: "Disabled" },
+        disable: { disabled: Date.now(), status: "Disabled" },
         stop: { status: "Cancelled" },
         close: { closed: true, status: "Closed" },
         replay: { status: "Replayed" },

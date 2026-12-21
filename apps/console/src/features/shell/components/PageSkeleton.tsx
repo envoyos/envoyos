@@ -15,16 +15,12 @@ import { BudgetCardsSkeleton } from "../../intelligence/components/BudgetCardsSk
 import { RoleAccessSkeleton } from "../../intelligence/components/RoleAccessSkeleton.tsx"
 import { UsageSkeleton } from "../../intelligence/components/UsageSkeleton.tsx"
 import { MetricCards, SignalCharts } from "../../observability/components/SignalSkeletons.tsx"
-import type * as SettingsSkeletons from "../../settings/components/SettingsSkeleton.tsx"
 import type { Page } from "../model/pages.ts"
 
 // These skeletons render their real screen around sample rows, so they load on demand with that page instead of
 // with the shell.
 const dataSkeleton = (name: keyof typeof DataSkeletons) =>
   lazy(() => import("../../data/components/DataSkeletons.tsx").then((module) => ({ default: module[name] })))
-
-const settingsSkeleton = (name: keyof typeof SettingsSkeletons) =>
-  lazy(() => import("../../settings/components/SettingsSkeleton.tsx").then((module) => ({ default: module[name] })))
 
 const pages: Partial<Record<Page, ComponentType>> = {
   guests: AccessSkeleton,
@@ -35,14 +31,10 @@ const pages: Partial<Record<Page, ComponentType>> = {
   cache: dataSkeleton("CacheSkeleton"),
   search: dataSkeleton("SearchSkeleton"),
   uploads: dataSkeleton("UploadsSkeleton"),
-  notifications: settingsSkeleton("NotificationsSkeleton"),
-  updates: settingsSkeleton("UpdatesSkeleton"),
   database: dataSkeleton("DatabaseSkeleton"),
   storage: dataSkeleton("StorageSkeleton"),
   backups: dataSkeleton("BackupsSkeleton"),
   retention: dataSkeleton("RetentionSkeleton"),
-  settings: settingsSkeleton("SettingsSkeleton"),
-  services: settingsSkeleton("ServicesSkeleton"),
   automations: AutomationsSkeleton,
   "ai-access": RoleAccessSkeleton,
   budgets: BudgetCardsSkeleton,

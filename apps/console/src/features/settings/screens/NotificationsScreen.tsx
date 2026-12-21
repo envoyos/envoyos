@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { rule } from "@envoyos/protocol/Notifications"
-import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -27,15 +25,22 @@ import {
   TestTubeIcon
 } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import { Schema } from "effect"
-import { Atom } from "effect/reactivity"
 import { useState } from "react"
 
+import { Confirm } from "../../../components/Confirm.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { humanize, keyOf, title } from "../../../lib/records.ts"
-import { RowActions } from "../../intelligence/components/RowActions.tsx"
-import { DeliveryRule, time } from "../components/DeliveryRule.tsx"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
+import { channelsAtom, checkTelegram, disableChannel, inviteTelegram, testNotification } from "../atoms/channels.ts"
+import { preferencesAtom } from "../atoms/delivery.ts"
+import { DeliveryRule } from "../components/DeliveryRule.tsx"
+import { NotificationsSkeleton } from "../components/SettingsSkeleton.tsx"
+import { type Channel, verifiedKinds } from "../model/channel.ts"
+import type { Preference } from "../model/deliveryRuleForm.ts"
+import { channelLabel, time } from "../model/schedule.ts"
+import { channelActions } from "../model/settingsActions.ts"
 
 const states = {
   unconfigured: "Add a Telegram bot in Services, then check the connection.",
@@ -49,18 +54,12 @@ const states = {
 
 function DeliveryCheck() {
   const { operator, href } = useScreen()
-  const check = useMutation(operator.command("checkTelegram"))
-  const test = useMutation(operator.command("testNotification"))
+  const check = useWrite(checkTelegram)
+  const test = useWrite(testNotification)
 
-  const response = check.result._tag === "Success" &&
-      Schema.is(Schema.Struct({ state: Schema.String, checkedAt: Schema.Int }))(check.result.value)
-    ? check.result.value
-    : undefined
+  const response = check.result._tag === "Success" ? check.result.value : undefined
   const state = response && Object.hasOwn(states, response.state) ? response.state as keyof typeof states : undefined
-  const item = test.result._tag === "Success" && Schema.is(Schema.Struct({ id: Schema.String }))(test.result.value)
-    ? test.result.value.id
-    : undefined
-  const submit = () => ({ key: crypto.randomUUID(), value: "", row: {} })
+  const item = test.result._tag === "Success" ? test.result.value.id : undefined
 
   return (
     <section className="grid gap-4 text-xs @min-[660px]:grid-cols-2">
@@ -90,7 +89,7 @@ function DeliveryCheck() {
             className="min-w-28"
             loading={check.result.waiting}
             disabled={check.result.waiting}
-            onClick={() => check.submit(submit())}
+            onClick={() => void check.submit()}
           >
             {check.result._tag === "Failure" || state && state !== "ready" ? "Retry check" : "Check Telegram"}
           </Button>
@@ -123,12 +122,128 @@ function DeliveryCheck() {
           className="min-w-40"
           loading={test.result.waiting}
           disabled={test.result.waiting}
-          onClick={() => test.submit(submit())}
+          onClick={() => void test.submit()}
         >
           {test.result._tag === "Failure" ? "Retry test" : "Send test notification"}
         </Button>
       </div>
     </section>
+  )
+}
+
+function ChannelIcon({ kind }: { kind: Channel["kind"] }) {
+  const Icon = kind === "email" ? MailIcon : kind === "telegram" ? SendIcon : MessageCircleIcon
+  return <Icon size={18} />
+}
+
+function DisableChannel({ channel, close }: { channel: Channel; close: () => void }) {
+  const { notify } = useScreen()
+  const disable = useWrite(disableChannel(channel.id))
+  const action = channelActions.disable
+
+  return (
+    <Confirm
+      title={action.label + "?"}
+      action={action.label}
+      danger={action.danger}
+      pending={disable.pending}
+      failure={disable.result._tag === "Failure" && !disable.pending
+        ? failureMessage(disable.result) ?? "Couldn’t disable the channel. Check your connection and try again."
+        : undefined}
+      onCancel={close}
+      onConfirm={() =>
+        void disable.submit().then((exit) => {
+          if (exit._tag !== "Success") return
+
+          notify(action.receipt)
+          close()
+        })}
+    >
+      <p className="wrap-anywhere">{channel.label}</p>
+      <p>Alerts stop going to this channel. Your inbox still receives them.</p>
+    </Confirm>
+  )
+}
+
+function ChannelRow({ channel }: { channel: Channel }) {
+  const [confirming, confirm] = useState(false)
+
+  return (
+    <article className="flex flex-wrap items-center gap-3 p-4">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300">
+        <ChannelIcon kind={channel.kind} />
+      </span>
+      <div className="min-w-0 flex-[1_1_7rem]">
+        <h3 className="font-medium wrap-anywhere">{channel.label}</h3>
+        <p className="mt-1 text-xs text-fg-muted">{channelLabel(channel.kind)}</p>
+      </div>
+      <Status
+        row={{
+          status: channel.disabled !== null
+            ? "Disabled"
+            : channel.verified !== null
+            ? "Verified"
+            : channel.kind === "telegram"
+            ? "Reconnect"
+            : "Pending verification"
+        }}
+      />
+      {channelActions.disable.available(channel) && (
+        <Button variant="ghost" size="sm" onClick={() => confirm(true)}>{channelActions.disable.label}</Button>
+      )}
+      {confirming && <DisableChannel channel={channel} close={() => confirm(false)} />}
+    </article>
+  )
+}
+
+function ConnectTelegram() {
+  const { operator } = useScreen()
+  const { result, submit, reset } = useWrite(inviteTelegram)
+  const invite = result._tag === "Success" ? result.value : undefined
+
+  return (
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) reset()
+      }}
+    >
+      <DialogTrigger render={<Button variant="secondary" />}>
+        <SendIcon size={15} />Connect Telegram
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Connect Telegram</DialogTitle>
+          <DialogDescription>
+            We’ll check the bot and its callback before creating a link. Open it in your own private chat. Pressing
+            Start replaces the previous chat for every app.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {operator.preview ?
+            <p>Pairing requires a live Telegram bot. You can test delivery in the preview inbox.</p> :
+            invite ?
+            (
+              <div className="space-y-3">
+                <p>Press Start before {new Date(invite.expires).toLocaleTimeString()}. Keep this link private.</p>
+                <a className="text-accent underline" href={invite.url} target="_blank" rel="noreferrer">
+                  Open Telegram
+                </a>
+                <p>After pressing Start, close this dialog and choose Check Telegram to verify the chat.</p>
+              </div>
+            ) :
+            (
+              <>
+                <Button loading={result.waiting} disabled={result.waiting} onClick={() => void submit()}>
+                  Create private link
+                </Button>
+                {result._tag === "Failure" && !result.waiting && (
+                  <p role="alert">Check Telegram and refresh your owner session, then retry.</p>
+                )}
+              </>
+            )}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -138,135 +253,100 @@ function DeliveryCheck() {
  * @since 0.0.1
  */
 export function NotificationsScreen() {
-  const { operator, rows, href } = useScreen()
-  const command = operator.command("inviteTelegram")
-  const { result, submit } = useMutation(command)
-  const invite =
-    result._tag === "Success" && Schema.is(Schema.Struct({ url: Schema.String, expires: Schema.Int }))(result.value)
-      ? result.value
-      : undefined
+  const { href } = useScreen()
 
   return (
-    <section className="mx-auto grid max-w-4xl gap-6 px-4 pt-6 pb-20 @min-[720px]:px-8 @min-[720px]:pt-9">
-      <section className="grid gap-3">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-medium text-ink">Delivery channels</h2>
-          <Dialog
-            onOpenChange={(open) => {
-              if (!open) command.registry.set(command.atom, Atom.Reset)
-            }}
-          >
-            <DialogTrigger render={<Button variant="secondary" />}>
-              <SendIcon size={15} />Connect Telegram
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Connect Telegram</DialogTitle>
-                <DialogDescription>
-                  We’ll check the bot and its callback before creating a link. Open it in your own private chat.
-                  Pressing Start replaces the previous chat for every app.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogBody>
-                {operator.preview ?
-                  <p>Pairing requires a live Telegram bot. You can test delivery in the preview inbox.</p> :
-                  invite ?
-                  (
-                    <div className="space-y-3">
-                      <p>Press Start before {new Date(invite.expires).toLocaleTimeString()}. Keep this link private.</p>
-                      <a className="text-accent underline" href={invite.url} target="_blank" rel="noreferrer">
-                        Open Telegram
-                      </a>
-                      <p>After pressing Start, close this dialog and choose Check Telegram to verify the chat.</p>
-                    </div>
-                  ) :
-                  (
-                    <>
-                      <Button
-                        loading={result.waiting}
-                        disabled={result.waiting}
-                        onClick={() => submit({ key: crypto.randomUUID(), value: "", row: {} })}
-                      >
-                        Create private link
-                      </Button>
-                      {result._tag === "Success" && !result.waiting && (
-                        <p role="alert">No pairing link returned. Try again.</p>
-                      )}
-                      {result._tag === "Failure" && (
-                        <p role="alert">Check Telegram and refresh your owner session, then retry.</p>
-                      )}
-                    </>
-                  )}
-              </DialogBody>
-            </DialogContent>
-          </Dialog>
-        </header>
-        <div className="rounded-xl border border-hairline divide-y divide-hairline">
-          <a href={href("inbox")} className="focus-ring flex items-center gap-3 rounded-t-xl p-4 hover:bg-hover">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-solid/10 text-accent">
-              <InboxIcon size={18} />
-            </span>
-            <span className="grid flex-1 gap-1 font-medium">
-              Inbox<span className="text-xs font-normal text-fg-muted">
-                Every alert appears here, even during quiet hours.
-              </span>
-            </span>
-            <ArrowRightIcon size={16} className="text-fg-muted" />
-          </a>
-          {rows.map((row) => {
-            const Icon = row.kind === "email" ? MailIcon : row.kind === "telegram" ? SendIcon : MessageCircleIcon
-
-            return (
-              <article key={keyOf(row)} className="flex flex-wrap items-center gap-3 p-4">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300">
-                  <Icon size={18} />
+    <QueryState atom={channelsAtom} name="delivery channels" pending={<NotificationsSkeleton />}>
+      {(channels) => (
+        <section className="mx-auto grid max-w-4xl gap-6 px-4 pt-6 pb-20 @min-[720px]:px-8 @min-[720px]:pt-9">
+          <section className="grid gap-3">
+            <header className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-medium text-ink">Delivery channels</h2>
+              <ConnectTelegram />
+            </header>
+            <div className="rounded-xl border border-hairline divide-y divide-hairline">
+              <a href={href("inbox")} className="focus-ring flex items-center gap-3 rounded-t-xl p-4 hover:bg-hover">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-solid/10 text-accent">
+                  <InboxIcon size={18} />
                 </span>
-                <div className="min-w-0 flex-[1_1_7rem]">
-                  <h3 className="font-medium wrap-anywhere">{title(row)}</h3>
-                  <p className="mt-1 text-xs text-fg-muted">{humanize(String(row.kind ?? ""))}</p>
-                </div>
-                <Status
-                  row={{
-                    status: row.disabled
-                      ? "Disabled"
-                      : row.verified != null
-                      ? "Verified"
-                      : row.kind === "telegram"
-                      ? "Reconnect"
-                      : "Pending verification"
-                  }}
-                />
-                <RowActions row={row} />
-              </article>
-            )
-          })}
-          {!rows.length && (
-            <p className="p-4 text-fg-muted">
-              Inbox still receives alerts. Connect a channel to receive copies outside Console.
-            </p>
-          )}
-        </div>
-      </section>
-      <DeliverySummary />
-      <DeliveryCheck />
-    </section>
+                <span className="grid flex-1 gap-1 font-medium">
+                  Inbox<span className="text-xs font-normal text-fg-muted">
+                    Every alert appears here, even during quiet hours.
+                  </span>
+                </span>
+                <ArrowRightIcon size={16} className="text-fg-muted" />
+              </a>
+              {channels.map((channel) => <ChannelRow key={channel.id} channel={channel} />)}
+              {!channels.length && (
+                <p className="p-4 text-fg-muted">
+                  Inbox still receives alerts. Connect a channel to receive copies outside Console.
+                </p>
+              )}
+            </div>
+          </section>
+          <DeliverySummary verified={verifiedKinds(channels)} />
+          <DeliveryCheck />
+        </section>
+      )}
+    </QueryState>
   )
 }
 
-function DeliverySummary() {
-  const { operator, view, href, rows } = useScreen()
-  const [editing, edit] = useState(false)
-  const { result, refresh } = useQuery(
-    operator.list({ ...view, page: "settings", area: "delivery", id: "", before: "" })
-  )
-
-  const defaults = result._tag === "Success"
-    ? result.value.find((row) => row.app === "*" && row.category === "*")
-    : undefined
-  const preference = Schema.is(rule)(defaults?.preference) ? defaults.preference : undefined
+function SummaryCards({ preference, verified, edit }: {
+  preference: Preference["rule"] | undefined
+  verified: ReadonlySet<string>
+  edit: () => void
+}) {
   const quiet = preference?.quiet
-  const verified = new Set(rows.filter((row) => row.verified != null && !row.disabled).map((row) => String(row.kind)))
   const missing = preference?.channels.filter((channel) => !verified.has(channel)) ?? []
+
+  return (
+    <div className="grid divide-y divide-hairline rounded-xl border border-hairline @min-[660px]:grid-cols-2 @min-[660px]:divide-x @min-[660px]:divide-y-0">
+      <div className="grid content-start gap-2 p-4">
+        <h3 className="flex items-center gap-2 text-xs text-fg-muted">
+          <BellIcon size={15} className="text-accent" />Default channels
+        </h3>
+        <p className="font-medium">{["Inbox", ...preference?.channels.map(channelLabel) ?? []].join(", ")}</p>
+        <p className="text-xs text-fg-muted">
+          {missing.length === 0
+            ? "Only verified channels can receive copies."
+            : (
+              <span className="text-warning-fg">
+                Connect {missing.map(channelLabel).join(", ")} to receive alerts there.
+              </span>
+            )}
+        </p>
+      </div>
+      <div className="grid content-start gap-2 p-4">
+        <h3 className="flex items-center gap-2 text-xs text-fg-muted">
+          <MoonIcon size={15} className="text-accent" />Quiet hours
+          <button
+            className="focus-ring ml-auto text-fg hover:underline"
+            aria-label="Edit quiet hours"
+            type="button"
+            onClick={edit}
+          >
+            Edit
+          </button>
+        </h3>
+        <p className="font-medium tabular-nums">
+          {quiet ? time(quiet.start) + " to " + time(quiet.end) + " " + preference?.timezone : "Off"}
+        </p>
+        <p className="text-xs text-fg-muted">
+          {quiet
+            ? preference?.urgentBypass
+              ? "Urgent alerts can still reach you."
+              : "Alerts wait until quiet hours end."
+            : "Alerts can arrive at any time."}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function DeliverySummary({ verified }: { verified: ReadonlySet<string> }) {
+  const { href } = useScreen()
+  const [editing, edit] = useState<{ defaults: Preference | undefined; saved: ReadonlyArray<Preference> }>()
 
   return (
     <section className="grid gap-3">
@@ -279,67 +359,34 @@ function DeliverySummary() {
           Manage delivery rules <ArrowRightIcon size={14} />
         </a>
       </div>
-      {result._tag === "Failure" ?
-        (
-          <div role="alert">
-            Couldn’t load rules. <Button onClick={refresh} variant="secondary">Retry</Button>
-          </div>
-        ) :
-        (
-          <Skeleton loading={result._tag === "Initial"} label="Loading delivery rules">
-            <div className="grid divide-y divide-hairline rounded-xl border border-hairline @min-[660px]:grid-cols-2 @min-[660px]:divide-x @min-[660px]:divide-y-0">
-              <div className="grid content-start gap-2 p-4">
-                <h3 className="flex items-center gap-2 text-xs text-fg-muted">
-                  <BellIcon size={15} className="text-accent" />Default channels
-                </h3>
-                <p className="font-medium">
-                  {["Inbox", ...preference?.channels.map((kind) => kind === "sms" ? "SMS" : humanize(kind)) ?? []].join(
-                    ", "
-                  )}
-                </p>
-                <p className="text-xs text-fg-muted">
-                  {missing.length === 0
-                    ? "Only verified channels can receive copies."
-                    : (
-                      <span className="text-warning-fg">
-                        Connect {missing.map(humanize).join(", ")} to receive alerts there.
-                      </span>
-                    )}
-                </p>
-              </div>
-              <div className="grid content-start gap-2 p-4">
-                <h3 className="flex items-center gap-2 text-xs text-fg-muted">
-                  <MoonIcon size={15} className="text-accent" />Quiet hours
-                  <button
-                    className="focus-ring ml-auto text-fg hover:underline"
-                    aria-label="Edit quiet hours"
-                    type="button"
-                    onClick={() => edit(true)}
-                  >
-                    Edit
-                  </button>
-                </h3>
-                <p className="font-medium tabular-nums">
-                  {quiet ? time(quiet.start) + " to " + time(quiet.end) + " " + preference?.timezone : "Off"}
-                </p>
-                <p className="text-xs text-fg-muted">
-                  {quiet
-                    ? preference?.urgentBypass
-                      ? "Urgent alerts can still reach you."
-                      : "Alerts wait until quiet hours end."
-                    : "Alerts can arrive at any time."}
-                </p>
-              </div>
-            </div>
+      <QueryState
+        atom={preferencesAtom}
+        name="delivery rules"
+        pending={
+          <Skeleton loading label="Loading delivery rules">
+            <SummaryCards preference={undefined} verified={verified} edit={() => undefined} />
           </Skeleton>
-        )}
+        }
+      >
+        {(saved) => {
+          const defaults = saved.find((row) => row.app === "*" && row.category === "*")
+          return (
+            <SummaryCards
+              preference={defaults?.rule ?? undefined}
+              verified={verified}
+              edit={() => edit({ defaults, saved })}
+            />
+          )
+        }}
+      </QueryState>
       {editing && (
         <DeliveryRule
           quiet
           apps={new Map([["*", "All applications"]])}
-          initial={defaults}
+          initial={editing.defaults}
           verified={verified}
-          close={() => edit(false)}
+          existing={editing.saved}
+          close={() => edit(undefined)}
         />
       )}
     </section>

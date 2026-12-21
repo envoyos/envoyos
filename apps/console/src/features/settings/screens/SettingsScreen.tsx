@@ -3,26 +3,43 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { rule } from "@envoyos/protocol/Notifications"
 import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
-import { useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { BellIcon, ChevronRightIcon, PlugIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import { Schema } from "effect"
 import { useState } from "react"
 
+import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type Entry, humanize } from "../../../lib/records.ts"
-import { serviceApp } from "../../platform/model/serviceApp.ts"
-import { DeliveryRule, time } from "../components/DeliveryRule.tsx"
+import { humanize } from "../../../lib/records.ts"
+import { channelsAtom } from "../atoms/channels.ts"
+import { preferencesAtom } from "../atoms/delivery.ts"
+import { installedAppsAtom } from "../atoms/installation.ts"
+import { ClearRule } from "../components/ClearRule.tsx"
+import { DeliveryRule } from "../components/DeliveryRule.tsx"
 import { HostSettings } from "../components/HostSettings.tsx"
+import { DeliveryRulesSkeleton } from "../components/SettingsSkeleton.tsx"
+import { verifiedKinds } from "../model/channel.ts"
+import type { Preference } from "../model/deliveryRuleForm.ts"
+import { channelLabel, time, weekdays } from "../model/schedule.ts"
 
-/** @stability unstable */
+/**
+ * Workspace settings, or the delivery rules when the URL asks for `area=delivery`.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function SettingsScreen() {
   const { view, href, operator } = useScreen()
 
-  if (view.area === "delivery") return <DeliveryRules />
+  if (view.area === "delivery") {
+    return (
+      <QueryState atom={preferencesAtom} name="delivery rules" pending={<DeliveryRulesSkeleton />}>
+        {(rules) => <DeliveryRules rules={rules} />}
+      </QueryState>
+    )
+  }
 
   const home = operator.settingsPreview?.domain.host.setup?.hosts[0] ??
     new URL(identity?.origins.home ?? location.origin).hostname
@@ -76,20 +93,20 @@ export function SettingsScreen() {
   )
 }
 
-function DeliveryRules() {
-  const { rows, href, act, operator, view } = useScreen()
-  const [editing, setEditing] = useState<{ initial?: Entry | undefined; quiet: boolean }>()
-  const { result, refresh: retryApps } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
-  const { result: destinations, refresh: retryChannels } = useQuery(
-    operator.list({ ...view, page: "notifications", id: "", before: "" })
-  )
-  const verified = destinations._tag === "Success"
-    ? new Set(destinations.value.filter((row) => row.verified != null && !row.disabled).map((row) => String(row.kind)))
-    : undefined
+function DeliveryRules({ rules }: { rules: ReadonlyArray<Preference> }) {
+  const { href } = useScreen()
+  const [editing, setEditing] = useState<{ initial?: Preference | undefined; quiet: boolean }>()
+  const [clearing, setClearing] = useState<{ rule: Preference; name: string }>()
+  const result = useAtomValue(installedAppsAtom)
+  const retryApps = useAtomRefresh(installedAppsAtom)
+  const destinations = useAtomValue(channelsAtom)
+  const retryChannels = useAtomRefresh(channelsAtom)
+  const verified = destinations._tag === "Success" ? verifiedKinds(destinations.value) : undefined
   const apps = new Map([["*", "All applications"]])
-  if (result._tag === "Success") { for (const app of result.value.map(serviceApp)) apps.set(app.id, app.name) }
+  if (result._tag === "Success") { for (const app of result.value) apps.set(app.id, app.name) }
 
-  const defaults = rows.find((row) => row.app === "*" && row.category === "*")
+  const saved = rules.filter((item) => item.rule !== null)
+  const defaults = saved.find((item) => item.app === "*" && item.category === "*")
   return (
     <section className="mx-auto grid max-w-3xl gap-3 p-3 @min-[720px]:px-[22px] @min-[720px]:py-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -118,42 +135,35 @@ function DeliveryRules() {
           <Button size="sm" variant="secondary" onClick={retryApps}>Retry</Button>
         </div>
       )}
-      {!rows.length && (
+      {!saved.length && (
         <p className="rounded-lg border border-hairline p-5 text-fg-muted">
           Alerts go to Inbox. Add a rule to send them to other channels.
         </p>
       )}
-      {rows.map((row) => {
-        if (!Schema.is(rule)(row.preference)) return null
-        const { channels, quiet, timezone, digest, dailyLimit, urgentBypass } = row.preference
-        const name = (row.category === "*" ? "All categories" : humanize(String(row.category))) + " for " +
-          (row.app === "*" ? "all applications" : apps.get(String(row.app)) ?? String(row.app))
+      {saved.map((item) => {
+        if (!item.rule) return null
+        const { channels, quiet, timezone, digest, dailyLimit, urgentBypass } = item.rule
+        const name = (item.category === "*" ? "All categories" : humanize(item.category)) + " for " +
+          (item.app === "*" ? "all applications" : apps.get(item.app) ?? item.app)
         const missing = channels.filter((kind) => verified && !verified.has(kind))
         const entries = [
-          [
-            "Channels",
-            channels.map((kind) => kind === "sms" ? "SMS" : kind[0]!.toUpperCase() + kind.slice(1)).join(", ") ||
-            "Inbox only"
-          ],
-          ["Quiet hours", quiet ? time(quiet.start) + " – " + time(quiet.end) : "Off"],
+          ["Channels", channels.map(channelLabel).join(", ") || "Inbox only"],
+          ["Quiet hours", quiet ? time(quiet.start) + " to " + time(quiet.end) : "Off"],
           [
             "Digest",
             digest
-              ? (digest.weekday === undefined
-                ? "Daily"
-                : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][digest.weekday]) +
-                " at " + time(digest.minute)
+              ? (digest.weekday === undefined ? "Daily" : weekdays[digest.weekday]) + " at " + time(digest.minute)
               : "Off"
           ],
           ["Limit per 24 hours", dailyLimit?.toLocaleString() ?? "Unlimited"]
         ]
         return (
           <article
-            key={JSON.stringify([row.app, row.category])}
+            key={JSON.stringify([item.app, item.category])}
             className="overflow-hidden rounded-lg border border-hairline"
           >
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-panel px-4 py-3">
-              {row.app !== "*" && result._tag === "Initial"
+              {item.app !== "*" && result._tag === "Initial"
                 ? (
                   <Skeleton loading label="Loading application name">
                     <h3 className="font-medium">Delivery rule for application</h3>
@@ -161,10 +171,10 @@ function DeliveryRules() {
                 )
                 : <h3 className="wrap-anywhere font-medium">{name}</h3>}
               <div className="flex gap-1">
-                <Button size="sm" variant="ghost" onClick={() => act("clear", { ...row, name })}>
-                  {row === defaults ? "Reset" : "Remove"}
+                <Button size="sm" variant="ghost" onClick={() => setClearing({ rule: item, name })}>
+                  {item === defaults ? "Reset" : "Remove"}
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => setEditing({ quiet: false, initial: row })}>
+                <Button size="sm" variant="secondary" onClick={() => setEditing({ quiet: false, initial: item })}>
                   Edit
                 </Button>
               </div>
@@ -179,7 +189,7 @@ function DeliveryRules() {
             </dl>
             {missing.length > 0 && (
               <p className="px-4 pb-4 text-xs text-warning-fg">
-                No verified destination for {missing.join(", ")}.{" "}
+                No verified destination for {missing.map(channelLabel).join(", ")}.{" "}
                 <a href={href("notifications")} className="underline">Review channels</a>
               </p>
             )}
@@ -192,7 +202,16 @@ function DeliveryRules() {
           </article>
         )
       })}
-      {editing && <DeliveryRule {...editing} verified={verified} apps={apps} close={() => setEditing(undefined)} />}
+      {editing && (
+        <DeliveryRule
+          {...editing}
+          existing={saved}
+          verified={verified}
+          apps={apps}
+          close={() => setEditing(undefined)}
+        />
+      )}
+      {clearing && <ClearRule {...clearing} close={() => setClearing(undefined)} />}
     </section>
   )
 }

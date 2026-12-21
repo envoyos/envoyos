@@ -70,7 +70,6 @@ export function LegacyConfirm(
   const danger = [
     "disableGuest",
     "narrow",
-    "clear",
     "removeBudget",
     "cancel",
     "retryStep",
@@ -83,7 +82,6 @@ export function LegacyConfirm(
     "disconnect",
     "unbind",
     "stop",
-    "disable",
     "reject",
     "close"
   ].includes(action)
@@ -208,13 +206,6 @@ export function LegacyConfirm(
       )}
       {action === "cancelWorkflow" && (
         <p>Stop the remaining work. This cannot undo an action the provider already completed.</p>
-      )}
-      {action === "clear" && (
-        <p>
-          {row.app === "*" && row.category === "*"
-            ? "This removes your default delivery schedule and limits."
-            : "Notifications will follow the next matching rule."}
-        </p>
       )}
       {action === "disconnect" && (
         <p>Apps using this account will lose access. Check the app list before continuing.</p>

@@ -6,6 +6,7 @@
 import { runtimeKeys, runtimeLabels, type RuntimeSettings } from "@envoyos/protocol/HostProviders"
 import { LayoutGridIcon, PlugIcon, RefreshCwIcon, WebhookIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import type { ReactNode } from "react"
 
 type Settings = typeof RuntimeSettings.Type
 
@@ -20,12 +21,16 @@ const fieldsByKey = {
   installed: [LayoutGridIcon, "Installed apps", "Requests to apps running on this host."]
 } as const
 
-/** @internal */
-export function RuntimeFields({ current, fields, change, disabled }: {
+/**
+ * The host settings rows. `input` renders each row's control and its error; without it, each row shows the current
+ * value in a disabled input, as the pending state does.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function RuntimeFields({ current, input }: {
   current: Settings
-  fields?: Partial<Record<keyof Settings, string>> | undefined
-  change?: (key: keyof Settings, value: string) => void
-  disabled: boolean
+  input?: ((key: keyof Settings, label: string) => ReactNode) | undefined
 }) {
   return (
     <div className="grid gap-6">
@@ -35,35 +40,26 @@ export function RuntimeFields({ current, fields, change, disabled }: {
           <div className="divide-y divide-hairline rounded-xl border border-hairline bg-panel/40">
             {runtimeKeys.filter((key) => (key === "refreshSeconds") === (index === 0)).map((key) => {
               const [Icon, name, description] = fieldsByKey[key]
-              const refresh = key === "refreshSeconds"
 
               return (
-                <label key={key} className="flex flex-wrap items-center gap-3 px-4 py-4">
+                <div key={key} className="flex flex-wrap items-start gap-3 px-4 py-4">
                   <span className="flex flex-[1_1_15rem] items-start gap-3">
                     <Icon className="mt-0.5 shrink-0 text-fg-muted" size={17} />
                     <span className="grid gap-1">
                       <span className="font-medium">{name}</span>
                       <span className="text-xs leading-5 text-fg-muted">{description}</span>
-                      {fields?.[key] !== undefined && fields[key] !== String(current[key]) && (
-                        <span className="text-xs text-accent">Currently {current[key]}</span>
-                      )}
                     </span>
                   </span>
-                  <span className="flex items-center gap-2 text-xs text-fg-muted">
+                  {input?.(key, runtimeLabels[key]) ?? (
                     <Input
                       className="w-24 text-right tabular-nums"
                       aria-label={runtimeLabels[key]}
-                      type="number"
-                      required
-                      min={refresh ? 30 : 1}
-                      max={refresh ? 300 : 1000000}
-                      value={fields?.[key] ?? String(current[key])}
-                      disabled={disabled}
-                      onChange={(event) => change?.(key, event.target.value)}
+                      value={String(current[key])}
+                      disabled
+                      readOnly
                     />
-                    <span className="w-14">{refresh ? "seconds" : "per min"}</span>
-                  </span>
-                </label>
+                  )}
+                </div>
               )
             })}
             {index === 1 && (
@@ -76,4 +72,14 @@ export function RuntimeFields({ current, fields, change, disabled }: {
       ))}
     </div>
   )
+}
+
+/**
+ * The unit shown after a runtime setting's input.
+ * @stability unstable
+ * @category formatting
+ * @since 0.0.1
+ */
+export function runtimeUnit(key: keyof Settings) {
+  return key === "refreshSeconds" ? "seconds" : "per min"
 }

@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import { configurationPlan, runtimeDefaults } from "@envoyos/protocol/HostProviders"
-import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Skeleton } from "@envoyos/ui/skeleton"
@@ -13,20 +12,22 @@ import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { failureTag } from "../../../lib/failureMessage.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
 import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
-import { apply, review } from "../atoms/configuration.ts"
+import { planConfiguration, submitConfiguration } from "../atoms/host.ts"
+import type { ServiceCheck } from "../atoms/services.ts"
 import { DomainSettings, PreviewDomains } from "./DomainSettings.tsx"
 import { HostControls } from "./HostControls.tsx"
 import { ReadOnlySettings } from "./ReadOnlySettings.tsx"
 import { RuntimeFields } from "./RuntimeFields.tsx"
 
-function LiveSettings() {
-  const { operator, view } = useScreen()
-  const registry = operator.runtime.registry
-  const planning = useMutation({ registry, atom: review })
-  const applying = useMutation({ registry, atom: apply })
+type Props = { readonly services: boolean; readonly checks: ReadonlyArray<ServiceCheck> }
+
+function LiveSettings({ services, checks }: Props) {
+  const { view } = useScreen()
+  const planning = useWrite(planConfiguration)
+  const applying = useWrite(submitConfiguration)
   const [queued, queue] = useState<{ readonly id: string; readonly checkedAt: number }>()
   const result = useAtomValue(hostStatusAtom)
   const refresh = useAtomRefresh(hostStatusAtom)
@@ -54,10 +55,10 @@ function LiveSettings() {
       <Skeleton loading label="Loading host settings">
         <section className="grid min-w-0 gap-3 rounded-lg border border-hairline p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-medium">{view.page === "services" ? "Service settings" : "Host settings"}</h2>
+            <h2 className="font-medium">{services ? "Service settings" : "Host settings"}</h2>
             <span className="text-xs">Applied revision</span>
           </div>
-          <RuntimeFields current={runtimeDefaults} disabled />
+          <RuntimeFields current={runtimeDefaults} />
           <Button className="justify-self-end" disabled>Review changes</Button>
         </section>
       </Skeleton>
@@ -75,7 +76,7 @@ function LiveSettings() {
   }
 
   if (!host?.providers || view.area === "domains") {
-    return <ReadOnlySettings refresh={refresh} failed={result._tag === "Failure"} />
+    return <ReadOnlySettings services={services} refresh={refresh} failed={result._tag === "Failure"} />
   }
 
   return (
@@ -84,19 +85,21 @@ function LiveSettings() {
       <HostControls
         host={host}
         status={host.providers}
+        services={services}
+        checks={checks}
         refresh={refresh}
         offline={offline}
-        verify={failureTag(planning.result) === "FreshSignInRequired" ||
-          failureTag(applying.result) === "FreshSignInRequired"}
+        verify={planning.failure?._tag === "FreshSignInRequired" ||
+          applying.failure?._tag === "FreshSignInRequired"}
         plan={(payload, receive) => {
-          void planning.submitExit({ payload }).then((exit) => {
+          void planning.submit(payload).then((exit) => {
             if (exit._tag === "Success") return receive(exit.value)
             refresh()
             receive()
           })
         }}
         submit={(payload, complete) => {
-          void applying.submitExit({ payload }).then((exit) => {
+          void applying.submit(payload).then((exit) => {
             if (host) queue({ id: payload.operation, checkedAt: host.checkedAt })
             refresh()
             complete(exit._tag === "Success")
@@ -107,20 +110,28 @@ function LiveSettings() {
   )
 }
 
-/** @internal */
-export function HostSettings() {
+/**
+ * Host settings, or the service settings when `services` is set, or the domain card when the URL asks for
+ * `area=domains`. `checks` are the service checks the Services page lists, for the provider forms.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function HostSettings({ services = false, checks = [] }: Partial<Props>) {
   const { operator, view } = useScreen()
   const simulation = operator.settingsPreview
   const [status, set] = useState(simulation?.current)
 
-  if (!operator.preview) return <LiveSettings />
+  if (!operator.preview) return <LiveSettings services={services} checks={checks} />
   if (!simulation || !status) return null
-  if (!simulation.connected) return <ReadOnlySettings />
+  if (!simulation.connected) return <ReadOnlySettings services={services} />
   if (view.area === "domains") return <PreviewDomains simulation={simulation.domain} />
 
   return (
     <HostControls
       status={status}
+      services={services}
+      checks={checks}
       plan={(edit, receive) => receive(configurationPlan(status, edit))}
       submit={(request, complete) => {
         const next = simulation.apply(request)

@@ -16,14 +16,17 @@ import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useRef, useState } from "react"
 
+import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, type Entry, humanize } from "../../../lib/records.ts"
+import { display, humanize } from "../../../lib/records.ts"
 import { registrations } from "../../connections/atoms/connections.ts"
 import { accountProviders } from "../../connections/providerName.ts"
 import { hostStatusAtom } from "../../platform/atoms/host.ts"
 import type { Page } from "../../shell/model/pages.ts"
+import { infrastructureAtom, type ServiceCheck } from "../atoms/services.ts"
 import { HostSettings } from "../components/HostSettings.tsx"
+import { ServicesSkeleton } from "../components/SettingsSkeleton.tsx"
 import { providerNeedsAttention } from "../model/providerStatus.ts"
 
 const links: Record<string, readonly [Page, string]> = {
@@ -95,39 +98,44 @@ function description(detail: string) {
   return detail
 }
 
-function state(row: Entry, validating: boolean) {
+function state(row: ServiceCheck, validating: boolean) {
   if (validating || row.status === "Pending") return "Validating"
   if (row.status === "Off" || row.status === "Configured") return row.status
   if (row.status === "Unavailable") return "Degraded"
   return providerNeedsAttention(row) ? "Blocked" : "Ready"
 }
 
-function Inventory({ host, loading = false }: { host?: typeof Agent.Type; loading?: boolean }) {
-  const { rows, href, operator, view, pending } = useScreen()
+function Inventory({ rows, host, loading = false }: {
+  rows: ReadonlyArray<ServiceCheck>
+  host?: typeof Agent.Type
+  loading?: boolean
+}) {
+  const { href } = useScreen()
+  const recheck = useAtomRefresh(infrastructureAtom)
+  const checking = useAtomValue(infrastructureAtom).waiting
   const [filter, setFilter] = useState("All")
   const [search, setSearch] = useState("")
 
   const revision = host?.providers?.revision
   const previous = useRef(revision)
 
+  // A new settings revision reruns the checks on the server, so read them again.
   useEffect(() => {
     const changed = previous.current !== undefined && previous.current !== revision
     previous.current = revision
 
-    if (changed && !pending) operator.list(view).invalidate()
-  }, [revision, operator, view, pending])
+    if (changed) recheck()
+  }, [revision, recheck])
 
   const checks = rows.map((row) => {
-    const name = String(row.name)
+    const name = row.name
     const source = sources[name]
     const receipt = source && host?.history.find((item) => item.action.split(" ")[1] === source)
     const label = state(row, !!receipt && receipt.phase === "running")
     const group = providerNeedsAttention(row) ? "Needs attention" : label
-    const provider = typeof row.provider === "string" && row.provider !== "off"
-      ? providerNames.get(row.provider) ?? humanize(row.provider)
-      : ""
-    const detail = typeof row.detail === "string" ? description(row.detail) : ""
-    const apps = Array.isArray(row.apps) ? row.apps.map((app) => humanize(String(app))).join(", ") : ""
+    const provider = row.provider !== "off" ? providerNames.get(row.provider) ?? humanize(row.provider) : ""
+    const detail = description(row.detail)
+    const apps = row.apps.map(humanize).join(", ")
 
     return { name, source, provider, label, group, detail, apps, row }
   })
@@ -151,7 +159,7 @@ function Inventory({ host, loading = false }: { host?: typeof Agent.Type; loadin
         >
           <Icons.SettingsIcon size={14} /> Service settings
         </a>
-        <Button variant="secondary" disabled={pending} onClick={() => operator.list(view).invalidate()}>
+        <Button variant="secondary" disabled={checking} onClick={recheck}>
           <Icons.RefreshCwIcon size={14} /> Check again
         </Button>
       </header>
@@ -207,9 +215,9 @@ function Inventory({ host, loading = false }: { host?: typeof Agent.Type; loadin
               {label === "Configured" ? <Status kind="neutral">Configured</Status> : <StatusValue name={label} />}
               <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs text-fg-muted wrap-anywhere empty:hidden">
                 {detail && row.detail !== "Configuration only" && row.detail !== "Not enabled" && (
-                  <span title={String(row.detail)}>{detail}</span>
+                  <span title={row.detail}>{detail}</span>
                 )}
-                {typeof row.lastSuccess === "number" && (
+                {row.lastSuccess !== null && (
                   <span title={new Date(row.lastSuccess).toLocaleString()}>
                     Last passed {display("checked", row.lastSuccess)}
                   </span>
@@ -268,11 +276,11 @@ function Inventory({ host, loading = false }: { host?: typeof Agent.Type; loadin
   )
 }
 
-function LiveInventory() {
+function LiveInventory({ rows }: { rows: ReadonlyArray<ServiceCheck> }) {
   const result = useAtomValue(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
 
-  return <Inventory loading={result._tag === "Initial"} {...host ? { host } : {}} />
+  return <Inventory rows={rows} loading={result._tag === "Initial"} {...host ? { host } : {}} />
 }
 
 function OAuthClients() {
@@ -327,17 +335,26 @@ function OAuthClients() {
   )
 }
 
-/** @internal */
-export function ProviderChecks() {
+/**
+ * The shared service checks, the OAuth client setup and the service settings.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ServicesScreen() {
   const { operator } = useScreen()
 
   return (
-    <section className="mx-auto grid max-w-5xl gap-7 px-3 pt-3 pb-16 @min-[720px]:px-[22px] @min-[720px]:pt-5">
-      {operator.preview ? <Inventory /> : <LiveInventory />}
-      <OAuthClients />
-      <div id="service-settings" className="grid gap-3 scroll-mt-4">
-        <HostSettings />
-      </div>
-    </section>
+    <QueryState atom={infrastructureAtom} name="services" pending={<ServicesSkeleton />}>
+      {(rows) => (
+        <section className="mx-auto grid max-w-5xl gap-7 px-3 pt-3 pb-16 @min-[720px]:px-[22px] @min-[720px]:pt-5">
+          {operator.preview ? <Inventory rows={rows} /> : <LiveInventory rows={rows} />}
+          <OAuthClients />
+          <div id="service-settings" className="grid gap-3 scroll-mt-4">
+            <HostSettings services checks={rows} />
+          </div>
+        </section>
+      )}
+    </QueryState>
   )
 }

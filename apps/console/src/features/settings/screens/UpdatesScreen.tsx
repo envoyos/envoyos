@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installation, type releaseAction } from "@envoyos/protocol/Installation"
+import type { installation, releaseAction } from "@envoyos/protocol/Installation"
 import { origins } from "@envoyos/react/Branding"
-import { useMutation } from "@envoyos/react/Requests"
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -26,16 +26,17 @@ import {
   ServerIcon
 } from "@envoyos/ui/icons"
 import { NativeSelect } from "@envoyos/ui/native-select"
-import { Schema } from "effect"
-import { Atom } from "effect/reactivity"
 import { useState } from "react"
 
-import { useSavedChange } from "../../../hooks/useSavedChange.ts"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureTag } from "../../../lib/failureMessage.ts"
 import { display } from "../../../lib/records.ts"
 import { ApplicationHost } from "../../platform/components/ApplicationHost.tsx"
+import { installationAtom, requestRelease } from "../atoms/installation.ts"
 import { InstalledReleases } from "../components/InstalledReleases.tsx"
+import { UpdatesSkeleton } from "../components/SettingsSkeleton.tsx"
 
 type Change = typeof releaseAction.Type
 
@@ -47,9 +48,9 @@ interface Review {
 }
 
 function Release({ status }: { status: typeof installation.Type }) {
-  const { operator, pending: loading } = useScreen()
-  const command = operator.command("installationChange")
-  const { submit, result } = useMutation(command)
+  const { operator, notify } = useScreen()
+  const loading = useAtomValue(installationAtom).waiting
+  const { submit, result, reset } = useWrite(requestRelease)
   const [review, setReview] = useState<Review>()
 
   const { available, approval, version, migrations, pending, checkedAt, scheduled, rollback } = status
@@ -62,16 +63,16 @@ function Release({ status }: { status: typeof installation.Type }) {
 
   const close = () => {
     setReview(undefined)
-    command.registry.set(command.atom, Atom.Reset)
+    reset()
   }
 
-  const send = (row: Change) => submit({ row, value: "", key: crypto.randomUUID() })
+  const send = (change: Change) =>
+    void submit(change).then((exit) => {
+      if (exit._tag !== "Success") return
 
-  useSavedChange(
-    !loading && result._tag === "Success" && !result.waiting,
-    operator.preview ? "Preview updated" : "Request queued",
-    close
-  )
+      notify(operator.preview ? "Preview updated" : "Request queued")
+      close()
+    })
 
   const problem = verify ?
     (
@@ -323,11 +324,14 @@ export function UpdatesScreen() {
 }
 
 function PlatformUpdates() {
-  const { rows } = useScreen()
-  const status = rows[0]
+  return (
+    <QueryState atom={installationAtom} name="updates" pending={<UpdatesSkeleton />}>
+      {(status) => status ? <Release status={status} /> : <HostManaged />}
+    </QueryState>
+  )
+}
 
-  if (Schema.is(installation)(status)) return <Release status={status} />
-
+function HostManaged() {
   return (
     <div className="mx-auto grid max-w-[900px] gap-6 px-3 py-5 @min-[720px]:px-[22px]">
       <section className="grid justify-items-center gap-2 rounded-xl border border-hairline px-4 py-10 text-center">

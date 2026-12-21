@@ -1,0 +1,16 @@
+/**
+ * The notice a draft shows once another settings revision was applied.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Button } from "@envoyos/ui/button"
+
+/** @internal */
+export function StaleDraft({ revision, compare }: { revision: number; compare: () => void }) {
+  return (
+    <p role="alert">
+      Another change was applied. Your edited values are still here.
+      <Button type="button" variant="secondary" onClick={compare}>Compare with revision {revision}</Button>
+    </p>
+  )
+}

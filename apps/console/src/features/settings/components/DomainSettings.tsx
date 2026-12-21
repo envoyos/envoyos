@@ -5,17 +5,16 @@
  */
 import { type DomainRequest, hostsFor, pendingDomain } from "@envoyos/protocol/Domains"
 import { origins } from "@envoyos/react/Branding"
-import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { GlobeIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
-import { useScreen } from "../../../hooks/useScreen.ts"
+import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureTag } from "../../../lib/failureMessage.ts"
 import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
-import { domainLink, move } from "../atoms/configuration.ts"
-import type { DomainHost, DomainPreview } from "../model/domain.ts"
+import { domainLink, submitDomainStep } from "../atoms/host.ts"
+import { type DomainHost, type DomainPreview, workspaceAddress } from "../model/domain.ts"
 import { DomainAddresses } from "./DomainAddresses.tsx"
 import { DomainDraft, Records } from "./DomainDraft.tsx"
 
@@ -52,10 +51,8 @@ export function DomainSettings(
       simulate: (request: DomainRequest, automatic?: boolean) => void
     })
 ) {
-  const { operator } = useScreen()
-  const registry = operator.runtime.registry
-  const change = useMutation({ registry, atom: move })
-  const link = useMutation({ registry, atom: domainLink })
+  const change = useWrite(submitDomainStep)
+  const link = useWrite(domainLink)
   const [editing, edit] = useState(false)
   const [queued, queue] = useState<{ readonly id: string; readonly checkedAt: number }>()
   const [sending, send] = useState(false)
@@ -71,24 +68,25 @@ export function DomainSettings(
   const verify = failureTag(change.result) === "FreshSignInRequired" ||
     failureTag(link.result) === "FreshSignInRequired"
 
-  function submit(payload: DomainRequest, automatic = false) {
+  function submit(payload: DomainRequest, automatic = false): Promise<boolean> {
     if (simulate) {
       simulate(payload, automatic)
       edit(false)
-      return
+      return Promise.resolve(true)
     }
 
     send(true)
     report("")
-    void change.submitExit({ payload }).then((exit) => {
+    return change.submit(payload).then((exit) => {
       send(false)
       refresh()
-      if (exit._tag === "Success") {
-        queue({ id: exit.value.id, checkedAt: host.checkedAt ?? 0 })
-        edit(false)
-      } else {
+      if (exit._tag !== "Success") {
         report("Couldn’t start this step. Refresh the plan and check that your owner password is set.")
+        return false
       }
+      queue({ id: exit.value.id, checkedAt: host.checkedAt ?? 0 })
+      edit(false)
+      return true
     })
   }
 
@@ -99,7 +97,7 @@ export function DomainSettings(
       return simulate({ action: "domain", step: "activate", operation: pending.operation, revision: pending.revision })
     }
     report("")
-    void link.submitExit({ payload: { operation: pending.operation } }).then((exit) => {
+    void link.submit({ operation: pending.operation }).then((exit) => {
       if (exit._tag !== "Success") return report("The link expired. Check the addresses again.")
       const { host, proof } = exit.value
       if (host === hostsFor(pending.address)[0]) location.assign("https://" + host + "/_envoyos/move#" + proof)
@@ -109,7 +107,7 @@ export function DomainSettings(
   if (!host.setup) return null
 
   const decision = (step: "approve" | "cancel" | "check" | "confirm") => {
-    if (pending) submit({ action: "domain", operation: pending.operation, revision: pending.revision, step })
+    if (pending) void submit({ action: "domain", operation: pending.operation, revision: pending.revision, step })
   }
 
   const approval = pending?.automatic && !pending.approved && pending.changes.length > 0
@@ -197,7 +195,10 @@ export function DomainSettings(
           failure && <p role="alert" className="text-warning-fg">{failure}</p>}
         {waiting && <p role="status">Waiting for the installation agent…</p>}
       </div>
-      <DomainAddresses hosts={host.setup.hosts} apps={host.managed.map((app) => new URL(app.origin).hostname)} />
+      <DomainAddresses
+        workspace={host.setup.hosts.map(workspaceAddress)}
+        apps={host.managed.map((app) => new URL(app.origin).hostname)}
+      />
     </section>
   )
 }

@@ -10,21 +10,26 @@ import {
   type ConfigurationRequest,
   type HostProviders,
   runtimeDefaults,
-  runtimeKeys,
-  RuntimeSettings
+  runtimeKeys
 } from "@envoyos/protocol/HostProviders"
 import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import { Field, FieldError } from "@envoyos/ui/field"
+import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useEffect, useState } from "react"
 
-import { useScreen } from "../../../hooks/useScreen.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/records.ts"
 import { ProviderSettings } from "../../platform/components/ProviderSettings.tsx"
-import { RuntimeFields } from "./RuntimeFields.tsx"
+import type { ServiceCheck } from "../atoms/services.ts"
+import { RuntimeSettingsForm } from "../model/hostSettingsForm.ts"
+import { RuntimeFields, runtimeUnit } from "./RuntimeFields.tsx"
 import { ServiceLimits } from "./ServiceLimits.tsx"
+import { StaleDraft } from "./StaleDraft.tsx"
 
 type Edit = typeof ConfigurationEdit.Type
 type Plan = typeof ConfigurationPlan.Type
@@ -32,6 +37,9 @@ type Status = typeof HostProviders.Type
 type Request = typeof ConfigurationRequest.Type
 type Props = {
   status: Status
+  /** Show the provider and service limit forms instead of the runtime form. */
+  services: boolean
+  checks: ReadonlyArray<ServiceCheck>
   host?: typeof Agent.Type
   offline?: boolean
   refresh?: () => void
@@ -40,13 +48,15 @@ type Props = {
   submit: (request: Request, complete: (accepted: boolean) => void) => void
 }
 
+// The revision each form's draft was started at, kept apart from the values so a newer revision can show the stale
+// banner without losing the edit.
+type Drafts = { readonly runtime?: number | undefined; readonly services?: number | undefined }
+
 /** @internal */
-export function HostControls({ status, host, offline, refresh, verify, plan, submit }: Props) {
-  const { view, rows } = useScreen()
-  const services = view.page === "services"
+export function HostControls({ status, services, checks, host, offline, refresh, verify, plan, submit }: Props) {
   const { revision, history = [] } = status
   const current = status.runtime ?? runtimeDefaults
-  const [draft, update] = useState<{ revision: number; fields: Partial<Record<keyof typeof current, string>> }>()
+  const [drafts, setDrafts] = useState<Drafts>({})
   const [reviewing, show] = useState<{ edit: Edit; operation: string; proposal?: Plan }>()
   const [busy, wait] = useState(false)
   const [error, report] = useState("")
@@ -58,11 +68,30 @@ export function HostControls({ status, host, offline, refresh, verify, plan, sub
   const running = host?.history[0]?.phase === "running"
   const missing = pending && !receipt && host && host.at - pending.at > 90000
   const disabled = busy || offline || running || (!!pending && !receipt && !missing)
-  const stale = draft && draft.revision !== revision
+  const stale = drafts.runtime !== undefined && drafts.runtime !== revision
+  const edited = (form: keyof Drafts) =>
+    setDrafts((open) => open[form] === undefined ? { ...open, [form]: revision } : open)
+  const discard = (form: keyof Drafts) => setDrafts((open) => ({ ...open, [form]: undefined }))
+
+  const runtime = useForm({
+    defaultValues: Schema.encodeSync(RuntimeSettingsForm)(current),
+    validators: { onChange: Schema.toStandardSchemaV1(RuntimeSettingsForm) },
+    onSubmit: ({ value }) => {
+      if (stale || disabled) return
+
+      inspect({ action: "runtime", settings: Schema.decodeSync(RuntimeSettingsForm)(value), revision })
+    }
+  })
+
+  // Without a draft the form follows the applied values.
+  useEffect(() => {
+    if (drafts.runtime === undefined) runtime.reset(Schema.encodeSync(RuntimeSettingsForm)(current))
+  }, [current, drafts.runtime, runtime])
 
   useEffect(() => {
     if (!pending || !receipt || receipt.phase === "running") return
-    if (receipt.phase === "complete" && receipt.action === "configuration runtime") update(undefined)
+    if (receipt.phase === "complete" && receipt.action === "configuration runtime") discard("runtime")
+    if (receipt.phase === "complete" && receipt.action === "configuration services") discard("services")
     track(undefined)
   }, [pending, receipt])
 
@@ -98,7 +127,7 @@ export function HostControls({ status, host, offline, refresh, verify, plan, sub
       }
 
       if (host) track({ id: operation, at: host.at })
-      else update(undefined)
+      else if (edit.action === "runtime" || edit.action === "services") discard(edit.action)
       show(undefined)
     })
   }
@@ -158,40 +187,59 @@ export function HostControls({ status, host, offline, refresh, verify, plan, sub
               className="grid gap-3"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (!draft || stale || disabled) return
-                const settings = Object.fromEntries(
-                  runtimeKeys.map((key) => [key, Number(draft.fields[key] ?? current[key])])
-                )
-                if (Schema.is(RuntimeSettings)(settings)) inspect({ action: "runtime", settings, revision })
+                void runtime.handleSubmit()
               }}
             >
               <RuntimeFields
                 current={current}
-                disabled={!!pending && !missing}
-                fields={draft?.fields}
-                change={(key, value) =>
-                  update({ revision: draft?.revision ?? revision, fields: { ...draft?.fields, [key]: value } })}
-              />
-              {stale && (
-                <p role="alert">
-                  Another change was applied. Your edited values are still here.
-                  <Button type="button" variant="secondary" onClick={() => update({ ...draft, revision })}>
-                    Compare with revision {revision}
-                  </Button>
-                </p>
-              )}
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {draft && (
-                  <Button type="button" variant="ghost" onClick={() => update(undefined)}>Discard draft</Button>
+                input={(key, label) => (
+                  <runtime.Field name={key}>
+                    {(field) => {
+                      const error = fieldError(field.state.meta)
+
+                      return (
+                        <Field className="grid justify-items-end gap-1" invalid={!!error}>
+                          <span className="flex items-center gap-2 text-xs text-fg-muted">
+                            <Input
+                              className="w-24 text-right tabular-nums"
+                              aria-label={label}
+                              type="number"
+                              value={field.state.value}
+                              disabled={!!pending && !missing}
+                              onBlur={field.handleBlur}
+                              onChange={(event) => {
+                                field.handleChange(event.target.value)
+                                edited("runtime")
+                              }}
+                            />
+                            <span className="w-14">{runtimeUnit(key)}</span>
+                          </span>
+                          {field.state.value !== String(current[key]) && (
+                            <span className="text-xs text-accent">Currently {current[key]}</span>
+                          )}
+                          {error && <FieldError>{error}</FieldError>}
+                        </Field>
+                      )
+                    }}
+                  </runtime.Field>
                 )}
-                <Button
-                  type="submit"
-                  disabled={disabled || stale ||
-                    !runtimeKeys.some((key) => Number(draft?.fields[key] ?? current[key]) !== current[key])}
-                >
-                  Review changes
-                </Button>
-              </div>
+              />
+              {stale && <StaleDraft revision={revision} compare={() => setDrafts({ ...drafts, runtime: revision })} />}
+              <runtime.Subscribe selector={(state) => state.values}>
+                {(values) => (
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {drafts.runtime !== undefined && (
+                      <Button type="button" variant="ghost" onClick={() => discard("runtime")}>Discard draft</Button>
+                    )}
+                    <Button
+                      type="submit"
+                      disabled={disabled || stale || runtimeKeys.every((key) => values[key] === String(current[key]))}
+                    >
+                      Review changes
+                    </Button>
+                  </div>
+                )}
+              </runtime.Subscribe>
             </form>
           )}
           {services &&
@@ -201,15 +249,18 @@ export function HostControls({ status, host, offline, refresh, verify, plan, sub
                   <ProviderSettings
                     status={status}
                     history={host.history}
-                    rows={rows}
+                    rows={checks}
                     disabled={!!disabled}
                     send={(edit) => inspect(edit)}
                   />
                 )}
                 <ServiceLimits
-                  key={status.revision}
                   status={status}
                   disabled={!!disabled}
+                  draft={drafts.services}
+                  edited={() => edited("services")}
+                  discard={() => discard("services")}
+                  compare={() => setDrafts({ ...drafts, services: revision })}
                   review={(edit) => inspect(edit)}
                 />
               </>

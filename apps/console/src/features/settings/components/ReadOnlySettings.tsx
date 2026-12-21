@@ -11,26 +11,34 @@ import { GlobeIcon, ServerIcon } from "@envoyos/ui/icons"
 import { use } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { type WorkspaceAddress, workspaceAddress } from "../model/domain.ts"
 import { DomainAddresses } from "./DomainAddresses.tsx"
 
 /** @internal */
-export function ReadOnlySettings({ refresh, failed = false }: { refresh?: () => void; failed?: boolean }) {
+export function ReadOnlySettings(
+  { services = false, refresh, failed = false }: { services?: boolean; refresh?: () => void; failed?: boolean }
+) {
   const { operator, view } = useScreen()
   const installed = use(AppIdentities)
   const preview = operator.settingsPreview?.domain.host
   const addresses = origins("app")
-  const hosts = preview?.setup?.hosts ?? [
-    addresses.home,
-    addresses.api,
-    addresses.console,
-    ...identity ? [identity.origins.share, identity.origins.mcp] : []
-  ].map((url) => new URL(url).hostname)
+  const hostname = (url: string) => new URL(url).hostname
+  const workspace: ReadonlyArray<WorkspaceAddress> = preview?.setup?.hosts.map(workspaceAddress) ?? [
+    { label: "Home", host: hostname(addresses.home) },
+    { label: "API", host: hostname(addresses.api) },
+    { label: "Console", host: hostname(addresses.console) },
+    ...identity ?
+      [
+        { label: "Sharing", host: hostname(identity.origins.share) },
+        { label: "MCP", host: hostname(identity.origins.mcp) }
+      ] as const :
+      []
+  ]
   const apps = preview
     ? preview.managed.map((app) => new URL(app.origin).hostname)
     : [...new Set([...installed.values()].flatMap(({ origin }) => origin ? [new URL(origin).hostname] : []))]
 
   const domains = view.area === "domains"
-  const services = view.page === "services"
   const Icon = domains ? GlobeIcon : ServerIcon
 
   return (
@@ -42,7 +50,7 @@ export function ReadOnlySettings({ refresh, failed = false }: { refresh?: () => 
         <div className="grid flex-1 basis-48 gap-1">
           <h2 className="font-medium text-ink">
             {domains
-              ? preview?.domain ?? identity?.domain ?? hosts[0]
+              ? preview?.domain ?? identity?.domain ?? workspace[0]?.host
               : services
               ? "Service settings"
               : "Host settings"}
@@ -57,7 +65,7 @@ export function ReadOnlySettings({ refresh, failed = false }: { refresh?: () => 
         </div>
         {refresh && <Button variant="secondary" onClick={refresh}>{failed ? "Retry" : "Check agent"}</Button>}
       </div>
-      {!services && <DomainAddresses hosts={hosts} apps={domains ? apps : []} />}
+      {!services && <DomainAddresses workspace={workspace} apps={domains ? apps : []} />}
     </section>
   )
 }

@@ -1483,6 +1483,91 @@ policyTest("Console repairs the exact blocked restore even when the app inventor
   expect(requests).toEqual([{ ...target, action: "repairRestore", confirm: "tide" }])
 })
 
+policyTest("Console resends a failed domain step with the same operation id", async ({ page }) => {
+  const origin = origins.api.replace("api.", "console.")
+  const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true" }
+  const at = Date.now()
+  const domain = "example.com"
+  const requests: Array<{ readonly operation?: unknown }> = []
+  let resolveRetry = () => {}
+  const retried = new Promise<void>((resolve) => {
+    resolveRetry = resolve
+  })
+
+  await page.route(origins.api + "/**", (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          ...headers,
+          "access-control-allow-methods": "GET, POST",
+          "access-control-allow-headers": request.headers()["access-control-request-headers"] ?? ""
+        }
+      })
+    }
+    if (path === "/system/bootstrap/console") {
+      return route.fulfill({
+        headers,
+        json: {
+          version: 1,
+          origin: origins.api,
+          revision: "test",
+          grants: ["console"],
+          csrf: "fixture",
+          actor: { id: crypto.randomUUID(), kind: "owner", fresh: true },
+          display: { revision: 1, values: {} }
+        }
+      })
+    }
+    if (path !== "/system/application-host") return route.fulfill({ status: 503, headers })
+
+    if (request.method() === "POST") {
+      requests.push(request.postDataJSON())
+      // The first attempt fails, so the owner retries the same reviewed step.
+      if (requests.length === 1) return route.fulfill({ status: 503, headers })
+      resolveRetry()
+      return route.fulfill({ headers, json: { id: requests[0]?.operation } })
+    }
+
+    return route.fulfill({
+      headers,
+      json: {
+        at,
+        domain,
+        setup: {
+          method: "dokploy",
+          routing: "explicit",
+          hosts: [domain, ...["api", "console", "share", "mcp"].map((label) => label + "." + domain)]
+        },
+        capacity: 5,
+        review: null,
+        managed: [],
+        history: [],
+        catalog: [],
+        offline: false,
+        checkedAt: at
+      }
+    })
+  })
+
+  await page.goto(origin + "/settings?area=domains&preview=off")
+  await page.getByRole("button", { name: "Change domain" }).click()
+  await page.getByPlaceholder("example.com").fill("house.example.org")
+  await page.getByLabel("DNS target", { exact: true }).fill("192.0.2.8")
+  await page.getByRole("button", { name: "Review addresses" }).click()
+  const start = page.getByRole("button", { name: "Start verification" })
+  await start.click()
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn’t start this step" })).toBeVisible()
+  await start.click()
+
+  await retried
+  expect(requests).toHaveLength(2)
+  expect(requests[0]?.operation).toEqual(expect.any(String))
+  expect(requests[1]?.operation).toBe(requests[0]?.operation)
+})
+
 previewTest(
   "host settings review and restore distinguish live changes and server restarts",
   async ({ page, baseURL }) => {

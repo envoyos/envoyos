@@ -201,8 +201,6 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
       return row.section === "Sessions" && !row.closed ? ["close"] : []
     case "agent-runs":
       return ["running", "waiting", "queued", "waiting_children", "waiting_approval"].includes(status) ? ["stop"] : []
-    case "notifications":
-      return row.disabled ? [] : ["disable"]
     case "events":
       return ["replay"]
     default:

@@ -148,6 +148,16 @@ export const Receipt = Schema.Struct({
 })
 
 /**
+ * A host receipt as the server reports it. `claimed` is true once the single download of a recovery kit happened,
+ * which the server records with its `in/claimed-<id>` marker. The host does not know about claims, so only the server
+ * sets it, and it is false for every other action.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const HostReceipt = Schema.Struct({ ...Receipt.fields, claimed: Schema.Boolean })
+
+/**
  * How the host was installed and routes its hosts.
  * @stability unstable
  * @category schemas
@@ -196,13 +206,14 @@ export const Agent = Schema.Struct({
 /**
  * The host agent state as the server reads it. `offline` is true when the host has not rewritten its state for 90
  * seconds by the server clock. `checkedAt` is that server time, in Unix milliseconds, so the browser never compares
- * `at` with its own clock.
+ * `at` with its own clock. Each receipt in `history` says whether its kit was claimed.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const HostStatus = Schema.Struct({
   ...Agent.fields,
+  history: Schema.Array(HostReceipt),
   offline: Schema.Boolean,
   checkedAt: Schema.Int
 })

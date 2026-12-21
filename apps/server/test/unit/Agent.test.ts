@@ -1,4 +1,5 @@
 import { NodeServices } from "@effect/platform-node"
+import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform"
 import { assert, it } from "@effect/vitest"
 import { unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
@@ -12,6 +13,7 @@ import { randomUUID } from "node:crypto"
 
 import { HostDirectories } from "../../src/config/HostDirectories.ts"
 import { queue, readHostStatus, reviewConfiguration } from "../../src/modules/system/Agent.ts"
+import { downloadKit } from "../../src/modules/system/KitDownload.ts"
 
 const agent = (root: string) => Layer.succeed(HostDirectories, { agent: Option.some(root), control: Option.none() })
 
@@ -114,3 +116,40 @@ it.effect("reports the host offline after 90 seconds without a status write, by 
     assert.deepStrictEqual([stale?.offline, stale?.checkedAt], [true, 1_000_000])
     assert.strictEqual(fresh?.offline, false)
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+
+it.effect("reports a recovery kit as claimed after its one download", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    yield* fs.makeDirectory(root + "/out")
+    yield* fs.makeDirectory(root + "/in")
+    const owner = OwnerId.make(randomUUID())
+    const id = randomUUID()
+    yield* fs.writeFileString(root + "/out/kit-" + id, "sealed kit")
+    yield* fs.writeFileString(
+      root + "/out/status.json",
+      JSON.stringify({
+        at: 0,
+        domain: "test.example",
+        managed: [],
+        catalog: [],
+        capacity: 1,
+        review: null,
+        history: [{ id, owner, at: 0, action: "kit", message: "Kit ready", phase: "complete" }]
+      })
+    )
+    const claimed = readHostStatus.pipe(
+      Effect.map((status) => status?.history.map((receipt) => receipt.claimed)),
+      Effect.provide(agent(root))
+    )
+
+    const before = yield* claimed
+    yield* downloadKit(id).pipe(
+      Effect.provideService(CurrentActor, { kind: "owner", id: owner, fresh: true }),
+      Effect.provide(agent(root))
+    )
+    const after = yield* claimed
+
+    assert.deepStrictEqual(before, [false])
+    assert.deepStrictEqual(after, [true])
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeHttpPlatform.layer])))

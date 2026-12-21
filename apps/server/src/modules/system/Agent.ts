@@ -33,16 +33,23 @@ export const readAgent = Effect.gen(function*() {
 })
 
 /**
- * The host state with its liveness judged by the server clock. `null` when this server has no host agent.
+ * The host state with its liveness judged by the server clock and each kit receipt's claim. `null` when this server has
+ * no host agent.
  * @internal
  */
 export const readHostStatus = Effect.gen(function*() {
   const state = yield* readAgent
   if (!state) return null
 
+  const root = yield* directory
+  const fs = yield* FileSystem.FileSystem
   const checkedAt = yield* Clock.currentTimeMillis
+  const history = yield* Effect.forEach(state.history, (receipt) =>
+    receipt.action === "kit" && Option.isSome(root)
+      ? fs.exists(root.value + "/in/claimed-" + receipt.id).pipe(Effect.map((claimed) => ({ ...receipt, claimed })))
+      : Effect.succeed({ ...receipt, claimed: false }))
 
-  return { ...state, offline: checkedAt - state.at > hostSilence, checkedAt }
+  return { ...state, history, offline: checkedAt - state.at > hostSilence, checkedAt }
 })
 
 /**

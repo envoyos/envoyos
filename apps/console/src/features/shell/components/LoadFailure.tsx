@@ -1,7 +1,18 @@
+/**
+ * A page that could not load, with a retry. Kept apart from the opening frame, which the entry loads before the
+ * illustrations.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import { Illustration } from "@envoyos/ui/illustration"
 
-// Kept apart from the opening frame, which the entry loads before the illustrations.
+/**
+ * Say why a page is empty and offer to load it again.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function LoadFailure({ name, offline, retry }: { name: string; offline: boolean; retry: () => void }) {
   return (
     <div role="alert" className="grid min-h-[50dvh] content-center justify-items-center gap-3 p-6 text-center">

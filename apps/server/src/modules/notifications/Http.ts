@@ -14,10 +14,11 @@ import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { Conflict, Forbidden, Unavailable } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
-import { Clock, Config, Effect } from "effect"
+import { Clock, Effect, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
+import { PushSettings } from "../../config/PushSettings.ts"
 import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 
@@ -103,7 +104,12 @@ export const pushRegistration = (apps: ReadonlyArray<string>, app: string) => {
     group.identifier,
     (handlers) =>
       handlers.handleAll({
-        key: () => Effect.map(Config.NonEmptyString("VAPID_PUBLIC_KEY"), (publicKey) => ({ publicKey })).pipe(failure),
+        key: () =>
+          Effect.flatMap(PushSettings, ({ publicKey }) =>
+            Option.match(publicKey, {
+              onNone: () => Effect.fail(new Unavailable()),
+              onSome: (publicKey) => Effect.succeed({ publicKey })
+            })).pipe(failure),
         subscribe: ({ payload }) =>
           transact(
             apps,

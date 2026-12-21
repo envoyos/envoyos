@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { Effect, type Redacted } from "effect"
-
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+
 import * as RuntimeConfig from "./RuntimeConfig.ts"
 
 /** @internal */

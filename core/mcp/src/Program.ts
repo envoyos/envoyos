@@ -18,7 +18,7 @@ import { Current, recheck } from "./Access.ts"
 import type { Entry } from "./Catalogue.ts"
 import { programs } from "./Schema.ts"
 
-const refusals = new Set<IntegrationError["reason"]>([
+const refusals: ReadonlySet<IntegrationError["reason"]> = new Set([
   "Denied",
   "Missing",
   "Reauthorize",

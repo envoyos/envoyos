@@ -18,7 +18,7 @@ import type { Call, Profile } from "../../Models.ts"
 export const endpoint = Effect.succeed("https://api.openai.com/v1")
 
 // Only these accept `dimensions`. Ollama, Google and Cloudflare must return the declared length on their own.
-const resizable = new Set<Profile["provider"]>(["openai", "openrouter", "compatible"])
+const resizable: ReadonlySet<Profile["provider"]> = new Set(["openai", "openrouter", "compatible"])
 
 /**
  * Builds the wire body for an approved model and mode. An embedding body sends every input of the batch.

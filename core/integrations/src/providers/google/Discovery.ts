@@ -72,7 +72,7 @@ export const nextPage = Effect.fnUntraced(
 
 const rows = Schema.Array(Schema.JsonObject)
 
-const mimeTypes = new Map([
+const mimeTypes: ReadonlyMap<string, string> = new Map([
   ["document", "application/vnd.google-apps.document"],
   ["presentation", "application/vnd.google-apps.presentation"],
   ["spreadsheet", "application/vnd.google-apps.spreadsheet"]

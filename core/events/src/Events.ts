@@ -79,7 +79,7 @@ export const catalogue = lifecycle.map(({ name, resource, search, webhooks, inbo
 }))
 
 // Only the search projection can be rebuilt. Every consumer deduplicates by event ID, so interrupted work retries.
-const consumers = new Map<string, { source: string; rebuild: boolean }>(
+const consumers: ReadonlyMap<string, { readonly source: string; readonly rebuild: boolean }> = new Map(
   [
     ["live", { source: "live", rebuild: false }],
     ["search", { source: "search", rebuild: false }],

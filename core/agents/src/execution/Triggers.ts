@@ -151,7 +151,7 @@ const trigger = Effect.fnUntraced(function*(
 
 // Reasons that no retry can fix. The agent waits for its owner instead. `Denied` is not one: an offline account denies
 // until the owner reconnects it, and then the same revision may run again.
-const permanent = new Set(["Missing", "Invalid"])
+const permanent: ReadonlySet<string> = new Set(["Missing", "Invalid"])
 
 // A failed event waits 30 s, doubling to at most an hour, and the fifth failure parks the agent.
 const retryDelay = (attempts: number) => Math.min(3_600_000, 30_000 * 2 ** attempts)

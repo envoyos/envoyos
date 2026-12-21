@@ -21,7 +21,7 @@ export const ResponseTimeout = Context.Reference<Duration.Input>("@envoyos/integ
 })
 
 // Only safe methods retry. A repeated write could charge, send or create twice.
-const retried = new Set(["GET", "HEAD", "OPTIONS"])
+const retried: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"])
 
 const backoff = Schedule.exponential("200 millis").pipe(Schedule.jittered)
 

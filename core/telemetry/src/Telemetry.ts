@@ -63,7 +63,7 @@ const polls = [
 export type PollOperation = typeof polls[number]
 
 // Console reads only the operation attribute because provider log bodies can contain private text.
-const messages = new Map<string, string>([
+const messages: ReadonlyMap<string, string> = new Map([
   ...polls.map((name) => [name + " failed", name] as const),
   ["http", "http"],
   ["application measurement", "Applications.measure"],

@@ -71,7 +71,7 @@ export const prepare = Effect.fnUntraced(
 )
 
 // Each code means the socket never connected, so the provider cannot have received the prompt.
-const unconnected = new Set([
+const unconnected: ReadonlySet<string> = new Set([
   "ECONNREFUSED",
   "ENOTFOUND",
   "EAI_AGAIN",

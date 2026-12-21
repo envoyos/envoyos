@@ -21,7 +21,7 @@ import { revokeWorkspaces } from "./Workspaces.ts"
  */
 export { demoAllowed, guestActive } from "./Invitations.ts"
 
-const deviceOps = new Set(["pair", "poll", "inspect", "approve", "devices", "rotate", "revoke"])
+const deviceOps: ReadonlySet<string> = new Set(["pair", "poll", "inspect", "approve", "devices", "rotate", "revoke"])
 
 /**
  * Routes delegated access commands to device or invitation operations.

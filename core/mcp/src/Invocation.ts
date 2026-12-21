@@ -23,9 +23,16 @@ export function unavailable() {
   return new McpSchema.InvalidParams({ message: "Operation unavailable" })
 }
 
-const refusals = new Set(["Denied", "Missing", "Invalid", "IdentityChanged", "UnsupportedScope"])
+const refusals: ReadonlySet<string> = new Set(["Denied", "Missing", "Invalid", "IdentityChanged", "UnsupportedScope"])
 
-const refusedTags = new Set(["Unauthorized", "Forbidden", "FreshSignInRequired", "Missing", "Invalid", "SchemaError"])
+const refusedTags: ReadonlySet<string> = new Set([
+  "Unauthorized",
+  "Forbidden",
+  "FreshSignInRequired",
+  "Missing",
+  "Invalid",
+  "SchemaError"
+])
 
 // Grant and input refusals are denials. Provider, limit and infrastructure errors are failures.
 const refused = (error: unknown) => {

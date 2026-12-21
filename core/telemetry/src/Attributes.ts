@@ -7,7 +7,7 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Cause, Option, Schema } from "effect"
 
-const codes = new Set([
+const codes: ReadonlySet<string> = new Set([
   "Invalid",
   "Missing",
   "Denied",
@@ -89,7 +89,7 @@ export const references = [
 
 const validId = Schema.is(Uuid)
 
-const counters = new Set([
+const counters: ReadonlySet<string> = new Set([
   "measuredMs",
   "durationMs",
   "status",
@@ -100,7 +100,7 @@ const counters = new Set([
   "bytes",
   "count"
 ])
-const dimensions = new Set([
+const dimensions: ReadonlySet<string> = new Set([
   "app",
   "role",
   "service",

@@ -13,7 +13,11 @@ import { IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { publicAddress } from "../PublicAddress.ts"
 import { type Credential, type Operation, ProviderError } from "./Contract.ts"
 
-/** @internal */
+/**
+ * The reviewed route behind each compiled OpenAPI operation. It is weakly keyed, so an entry lives only as long as its
+ * operation and needs no other bound.
+ * @internal
+ */
 export const compiled = new WeakMap<Operation, Route>()
 
 /** @internal */

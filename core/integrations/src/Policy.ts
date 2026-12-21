@@ -78,7 +78,11 @@ export const authorized = Effect.fnUntraced(function*(
  * @category constants
  * @since 0.0.1
  */
-export const addressed = new Set(["google.gmail.messages.send", "google.gmail.drafts.create", "resend.emails.send"])
+export const addressed: ReadonlySet<string> = new Set([
+  "google.gmail.messages.send",
+  "google.gmail.drafts.create",
+  "resend.emails.send"
+])
 
 /**
  * Reject additional input before asking for approval, charging a call or storing a scheduled input.

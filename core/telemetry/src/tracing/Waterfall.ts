@@ -8,7 +8,7 @@ import { Exit, Option, Tracer } from "effect"
 
 import { attributes, failureCode, fields, references } from "../Attributes.ts"
 
-const domains = new Set([
+const domains: ReadonlySet<string> = new Set([
   "AI",
   "Installed",
   "Registry",
@@ -136,7 +136,7 @@ const domains = new Set([
   "Workspace"
 ])
 
-const background = new Set([
+const background: ReadonlySet<string> = new Set([
   "Workflows.expire",
   "Workflows.recoverInstalled",
   "Workflows.recover",

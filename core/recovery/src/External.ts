@@ -5,8 +5,10 @@
  * @since 0.0.1
  */
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Clock, Config, Effect, FileSystem, Schema } from "effect"
+import { Clock, Effect, FileSystem, Schema } from "effect"
 import { join } from "node:path"
+
+import { RecoveryConfig } from "./RecoveryConfig.ts"
 
 const reasons = ["none", "space", "kit", "objects", "database", "permissions", "repository"] as const
 const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -83,19 +85,14 @@ const read = Effect.fnUntraced(function*(path: string, now: number, maximumAge: 
  * @since 0.0.1
  */
 export const externalReports = Effect.gen(function*() {
-  const repositories = yield* Config.schema(
-    Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,31}(,[a-z][a-z0-9-]{0,31}){0,31}$/)),
-    "BACKUP_REPORTS"
-  ).pipe(Config.withDefault(""))
+  const { repositories, reportDirectory: root, managedArchive: managed } = yield* RecoveryConfig
 
   const values: Record<string, number> = {}
-  if (!repositories) return values
+  if (!repositories.length) return values
 
-  const root = yield* Config.NonEmptyString("BACKUP_REPORT_DIR").pipe(Config.withDefault("/run/backup-reports"))
   const now = yield* Clock.currentTimeMillis
 
-  const managed = yield* Config.String("ARCHIVE_ACCESS_KEY_ID").pipe(Config.withDefault(""), Config.map(Boolean))
-  for (const name of new Set(repositories.split(","))) {
+  for (const name of repositories) {
     const prefix = "external_" + name + "_"
     const details = yield* readInventory(join(root, name, "inventory.json")).pipe(Effect.result)
     const info = details._tag === "Success" && details.success && details.success.at <= now

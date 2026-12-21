@@ -29,7 +29,7 @@ import { blobs, collections, nativeObjects, objects, quotas, uploads } from "@en
 import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Layer } from "effect"
+import { Clock, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
 import { TestClock } from "effect/testing"
@@ -46,6 +46,7 @@ import { providers } from "../../src/modules/workspace/Providers.ts"
 import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { ownerSession } from "../../src/platform/http/Security.ts"
 import { providerContract } from "../fixtures/Provider.ts"
+import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { installedStorage, installedStorageIsolation, installedStoragePool } from "./InstalledStorage.ts"
 import { nativeReservation, wallpaperStorage } from "./WallpaperStorage.ts"
@@ -110,11 +111,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       const marker = randomUUID()
       const inspect = (settings: Record<string, string>) =>
         infrastructure.pipe(
-          Effect.provide([
-            runtime,
-            NodeServices.layer,
-            ConfigProvider.layer(ConfigProvider.fromUnknown({ ...connection, ...settings }))
-          ])
+          Effect.provide(configured({ ...connection, ...settings })),
+          Effect.provide([runtime, NodeServices.layer])
         )
 
       const rows = yield* inspect({ EMAIL_PROVIDER: "postmark", EMAIL_FROM: marker, SMS_PROVIDER: marker })
@@ -183,7 +181,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
   it.effect("requires clean uploads and publishes protected derivatives exactly once within quota", () =>
     Effect.gen(function*() {
       const { connection } = yield* Postgres
-      const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+      const settings = configured({
         ...connection,
         SCAN_PROVIDER: "managed",
         PROCESSING_URL: "https://worker.example",
@@ -192,7 +190,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         UPLOAD_OCR: "true",
         OCR_PROVIDER: "google",
         GOOGLE_VISION_KEY: randomUUID()
-      }))
+      })
       const services = Layer.mergeAll(Credentials.optionalLayer, Database.layer, applicationStorage).pipe(
         Layer.provideMerge([NodeServices.layer, FetchHttpClient.layer, settings])
       )
@@ -274,12 +272,12 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
     () =>
       Effect.gen(function*() {
         const { connection } = yield* Postgres
-        const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+        const settings = configured({
           ...connection,
           SCAN_PROVIDER: "managed",
           PROCESSING_URL: "https://worker.example",
           PROCESSING_TOKEN: randomUUID()
-        }))
+        })
         const services = Layer.mergeAll(Credentials.optionalLayer, Database.layer, applicationStorage).pipe(
           Layer.provideMerge([NodeServices.layer, FetchHttpClient.layer, settings])
         )

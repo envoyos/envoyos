@@ -160,7 +160,7 @@ export function createRuntime(scope: Grant) {
  * @category hooks
  * @since 0.0.1
  */
-export { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+export { useAtomMount, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 
 /**
  * Mark the first committed interactive surface once per navigation.

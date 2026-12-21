@@ -38,8 +38,6 @@ export function preview(scenario: string) {
   }
   const tools = toolPreview(fixtures, empty)
   const revision = Atom.make(0).pipe(Atom.keepAlive)
-  // The header's Refresh reloads every mounted read, as the live invalidation does.
-  const reload = Atom.make(0).pipe(Atom.keepAlive)
 
   // "refresh" answers each read once and fails every later one, like a network blip after the first load.
   const served = new Set<string>()
@@ -58,7 +56,6 @@ export function preview(scenario: string) {
 
   return bind("preview", "local", {
     list: (view, get) => {
-      get(reload)
       if (pages.includes(view.page)) get(revision)
       return (scenario === "loading"
         ? Effect.never
@@ -145,9 +142,7 @@ export function preview(scenario: string) {
           }, ...metricCharts(traces, logs)]
         })).pipe(delay, failRefresh("list", view))
     },
-    detail: (view, get) => {
-      get(reload)
-
+    detail: (view) => {
       return Effect.sync(() => {
         const { page, id, journalGeneration } = view
 
@@ -271,7 +266,6 @@ export function preview(scenario: string) {
         return []
       }).pipe(delay, failRefresh("detail", view))
     },
-    refresh: Atom.fn<void>()((_, get) => Effect.sync(() => get.set(reload, get(reload) + 1))),
     settingsPreview: {
       ...previewHostSettings(empty ? [] : fixtures.applications),
       connected: scenario !== "partial"

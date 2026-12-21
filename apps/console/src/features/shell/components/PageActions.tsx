@@ -1,4 +1,3 @@
-import { useLive } from "@envoyos/react/Live"
 import { Button } from "@envoyos/ui/button"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { IconButton } from "@envoyos/ui/icon-button"
@@ -9,25 +8,10 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { windows } from "../../../lib/routeView.ts"
 import { TraceFilters } from "../../observability/components/TraceFilters.tsx"
 
-function Watch({ origin, refresh }: { origin: string; refresh: () => void }) {
-  const connection = useLive({ baseUrl: origin + "/system", app: "system" }, refresh)
-  return connection === "disconnected"
-    ? (
-      <div
-        className="popup-surface pointer-events-none fixed bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-lg px-3 py-2 text-xs text-fg-muted"
-        role="status"
-      >
-        Reconnecting…
-      </div>
-    )
-    : null
-}
-
 /** @internal */
-export function PageActions({ collapsed, search, origin, refresh, update }: {
+export function PageActions({ collapsed, search, refresh, update }: {
   collapsed: boolean
   search: () => void
-  origin: string
   refresh: () => void
   update: (key: string, value: string) => void
 }) {
@@ -35,7 +19,6 @@ export function PageActions({ collapsed, search, origin, refresh, update }: {
   const { page, id, since } = view
   return (
     <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 text-xs">
-      {!operator.preview && <Watch origin={origin} refresh={refresh} />}
       {pending && page === "inbox" && <SkeletonBox width={104} height={24} radius={12} />}
       {page === "inbox" && !selected &&
         rows.some((row) => row.status === "Unread") && (

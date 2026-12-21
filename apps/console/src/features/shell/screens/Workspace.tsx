@@ -25,6 +25,7 @@ import type { bind } from "../../../lib/atomRegistry.ts"
 import { type Change, receipts } from "../../../lib/recordActions.ts"
 import { type Entry, keyOf, recordName, title } from "../../../lib/records.ts"
 import { ScreenContext } from "../../../providers/ScreenContext.tsx"
+import { LiveUpdates } from "../components/LiveUpdates.tsx"
 import { LoadFailure } from "../components/LoadFailure.tsx"
 import { Navigation } from "../components/Navigation.tsx"
 import { PageActions } from "../components/PageActions.tsx"
@@ -64,7 +65,7 @@ function internalAnchor(target: EventTarget | null) {
  * @since 0.0.1
  */
 export function Workspace(
-  { operator, scenario, origin }: { operator: ReturnType<typeof bind>; scenario: string | null; origin: string }
+  { operator, scenario }: { operator: ReturnType<typeof bind>; scenario: string | null }
 ) {
   useEffect(() => {
     launchMark("navigation")
@@ -266,6 +267,7 @@ export function Workspace(
             router.history.push(anchor.pathname + anchor.search + anchor.hash)
           }}
         >
+          {!operator.preview && <LiveUpdates principal={operator.runtime.scope.principal} />}
           <Navigation
             sidebar={sidebar}
             collapsed={collapsed}
@@ -314,7 +316,7 @@ export function Workspace(
                   : heading}
                 href={href}
               />
-              <PageActions collapsed={collapsed} search={search} origin={origin} refresh={refresh} update={update} />
+              <PageActions collapsed={collapsed} search={search} refresh={refresh} update={update} />
             </header>
             {!detailRoute && <SectionTabs page={page} href={href} params={params} />}
             <div className="relative flex min-h-0 flex-1">

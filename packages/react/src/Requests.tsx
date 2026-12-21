@@ -31,15 +31,17 @@ function useBoundAtom<T>(operation: Bound<T>) {
 }
 
 /**
- * Subscribe to the same read a route loader preloaded. Refresh preserves the previous result.
+ * Subscribe to the same read a route loader preloaded. `refresh` reads this one atom again and keeps the previous
+ * result while it loads. It never invalidates other queries.
  * @stability unstable
  * @category hooks
  * @since 0.0.1
  */
 export function useQuery<A, E>(query: Query<A, E>) {
-  const result = useAtomValue(useBoundAtom(query))
+  const atom = useBoundAtom(query)
+  const result = useAtomValue(atom)
 
-  return { result, refresh: () => query.invalidate() }
+  return { result, refresh: () => query.registry.refresh(atom) }
 }
 
 /**

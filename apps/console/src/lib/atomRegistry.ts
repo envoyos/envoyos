@@ -4,13 +4,12 @@
  * @since 0.0.1
  */
 import type { SystemBootstrap } from "@envoyos/api/Bootstrap"
-import { apiConnectionAtom, EnvoyosApiClient } from "@envoyos/client/Atoms"
-import { queryKeys } from "@envoyos/client/QueryKeys"
+import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import type { Agent } from "@envoyos/protocol/Agent"
 import type { ConfigurationRequest, HostProviders } from "@envoyos/protocol/HostProviders"
 import { createRuntime } from "@envoyos/react/Runtime"
 import { Data, Effect } from "effect"
-import { Atom, Reactivity } from "effect/reactivity"
+import { Atom } from "effect/reactivity"
 
 import { inspect } from "../atoms/details.ts"
 import type { Operation } from "../atoms/operation.ts"
@@ -29,6 +28,28 @@ import type { Entry, View } from "./records.ts"
 import { listView, unreadView } from "./routeView.ts"
 
 class RouteKey extends Data.Class<View> {}
+
+const tracked = new Set<PropertyKey>(["get", "result", "resultOnce", "once"])
+
+// Every method runs on the real context, so finalizers and dependencies stay with the projection's build.
+function trackReads(get: Atom.AtomContext, reads: Set<Atom.Atom<any>>): Atom.AtomContext {
+  return new Proxy(get, {
+    apply: (_target, _this, [atom]: [Atom.Atom<unknown>]) => {
+      reads.add(atom)
+      return get(atom)
+    },
+    get: (_target, key) => {
+      const value = Reflect.get(get, key)
+      if (typeof value !== "function") return value
+      if (!tracked.has(key)) return value.bind(get)
+
+      return (atom: Atom.Atom<unknown>, ...rest: Array<unknown>) => {
+        reads.add(atom)
+        return value.call(get, atom, ...rest)
+      }
+    }
+  })
+}
 
 interface Source {
   toolPreview?: {
@@ -50,7 +71,6 @@ interface Source {
   detail: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
   write: (action: Change["action"]) => Operation
   connection?: { origin: string; csrf: string }
-  refresh?: Atom.AtomResultFn<void, void, never>
 }
 
 /**
@@ -66,7 +86,24 @@ export function bind(principal: string, grantRevision: string, source: Source) {
   if (source.connection) registry.set(apiConnectionAtom, { ...source.connection, onUnauthorized: runtime.revoke })
 
   function collection(resource: string, read: Source["list"]) {
-    const family = Atom.family((view: View) => Atom.make((get) => read(view, get)))
+    const family = Atom.family((view: View) => {
+      // A projection reads endpoint atoms through `get`, and refreshing the projection alone would reuse their
+      // cached results. Refresh the read-only atoms the last build read, so Refresh and Retry refetch only this
+      // page's endpoints. Writable atoms hold local state, which a refresh would reset.
+      const reads = new Set<Atom.Atom<any>>()
+      const projection = Atom.make((get) => {
+        reads.clear()
+
+        return read(view, source.connection ? trackReads(get, reads) : get)
+      })
+
+      return Atom.readable((get) => get(projection), (refresh) => {
+        for (const atom of reads) {
+          if (!Atom.isWritable(atom)) refresh(atom)
+        }
+        refresh(projection)
+      })
+    })
 
     return (view: View) => {
       const atom = family(new RouteKey(view))
@@ -77,8 +114,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
         app: "system",
         resource,
         invalidate() {
-          if (source.refresh) registry.set(source.refresh, undefined)
-          else registry.refresh(atom)
+          registry.refresh(atom)
         }
       }
     }
@@ -141,7 +177,6 @@ export function connect(origin: string, { actor, csrf, revision }: SystemBootstr
     write: (action) => (input, get) =>
       Effect.tryPromise(() => import("../atoms/commands.ts")).pipe(
         Effect.flatMap(({ commands }) => commands[action](input, get))
-      ),
-    refresh: EnvoyosApiClient.runtime.fn<void>()(() => Reactivity.invalidate(queryKeys.reconnect))
+      )
   })
 }

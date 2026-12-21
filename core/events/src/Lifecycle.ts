@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { LiveResource } from "@envoyos/sdk/Live"
 
 /**
  * Routes stable references to live views and, where available, a search provider. Every event goes to `live`.
@@ -75,4 +76,10 @@ export const lifecycle = [
   { name: "demo.resource.created", resource: "demo", search: true, webhooks: false, inbox: false },
   { name: "demo.resource.updated", resource: "demo", search: true, webhooks: false, inbox: false },
   { name: "demo.resource.deleted", resource: "demo", search: true, webhooks: false, inbox: false }
-] as const
+] as const satisfies ReadonlyArray<{
+  readonly name: string
+  readonly resource: LiveResource
+  readonly search: boolean
+  readonly webhooks: boolean
+  readonly inbox: boolean
+}>

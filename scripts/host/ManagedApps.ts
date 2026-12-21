@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { Agent, DeploymentRequest, Managed } from "@envoyos/protocol/Agent"
+import { sleeps } from "@envoyos/sdk/Application"
 import { Clock, Effect, FileSystem, Option, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
@@ -17,6 +18,7 @@ import { readSigned } from "./AppRelease.ts"
 import { defaults, review } from "./AppReview.ts"
 import { container, route } from "./AppRoutes.ts"
 import { environment, saved } from "./AppSettings.ts"
+import { settle } from "./AppSleep.ts"
 import { start } from "./AppStartup.ts"
 import { active, recover, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
@@ -251,6 +253,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, us
       })
       let cpu = ""
       let memory = ""
+      let sleeping = false
       if (app.static) {
         if (!row.pending) {
           running = row.status === "active" && !stopped
@@ -261,12 +264,18 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, us
           }
         }
       } else if (!row.pending && row.status === "active" && !stopped) {
-        if (!running) {
+        sleeping = yield* settle(path, dir, app, {
+          eligible: sleeps(release.manifest) && exportUntil === 0,
+          running,
+          work: row.work ?? { busy: false, wakeAt: null }
+        })
+        if (sleeping) running = false
+        else if (!running) {
           yield* attach(postgres, app)
           running = yield* restartStopped(host, dir, app)
           if (running) id = Option.getOrUndefined(yield* Effect.option(container(app)))
         }
-        if (id !== undefined) {
+        if (running && id !== undefined) {
           const state = yield* routed(postgres, id, String(row.revision))
           if (!state.same) {
             yield* attach(postgres, app)
@@ -281,8 +290,9 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, us
         yield* runCompose(dir, app, row.status === "removed" ? "down" : "stop")
         running = false
       }
-      let healthy = false
-      if (!row.pending && row.status === "active") {
+      // A sleeping app keeps its routes and the health of its last wake.
+      let healthy = sleeping && row.healthy
+      if (!row.pending && row.status === "active" && !sleeping) {
         healthy = running && !stopped && (yield* Effect.isSuccess(checkOrigin(app)))
         if (healthy !== row.healthy) {
           yield* host.request({ action: "health", slug: row.slug, revision: row.revision, healthy })
@@ -305,6 +315,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, us
       }
       managed.push({
         paused: stopped,
+        ...sleeping ? { sleeping } : {},
         ...rollback ? { rollback } : {},
         ...app.static ? { static: true as const } : {},
         id: row.id,

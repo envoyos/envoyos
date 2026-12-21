@@ -9,6 +9,7 @@ import type { Call } from "@envoyos/identity/Contract"
 import { Agent, type Request, Ticket } from "@envoyos/protocol/Agent"
 import { type ConfigurationEdit, configurationPlan } from "@envoyos/protocol/HostProviders"
 import { Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { Clock, Config, Effect, FileSystem, Option, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
@@ -24,6 +25,22 @@ export const readAgent = Effect.gen(function*() {
   const file = root.value + "/out/status.json"
   if (!(yield* fs.exists(file))) return null
   return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Agent))(yield* fs.readFileString(file))
+})
+
+/**
+ * Ask the host agent to start a sleeping installation. The agent reads `/exchange/in/wake-<installation>` within its
+ * two-second loop and deletes it. A marker that already exists is the same request.
+ * @internal
+ */
+export const wakeInstallation = Effect.fnUntraced(function*(installation: string) {
+  const root = yield* directory
+  if (Option.isNone(root) || !Schema.is(Uuid)(installation)) return
+
+  const fs = yield* FileSystem.FileSystem
+
+  yield* fs.writeFileString(root.value + "/in/wake-" + installation, "", { flag: "wx" }).pipe(
+    Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.void)
+  )
 })
 
 /** @internal */

@@ -44,6 +44,7 @@ export const runtime = (config: ServerConfig, storage: StorageProvider["Service"
 
     const serving = Effect.gen(function*() {
       const { idleTimeout, platform } = yield* Effect.promise(() => import("./Platform.ts"))
+      const { wakeInstallation } = yield* Effect.promise(() => import("./modules/system/Agent.ts"))
       const webhook = platformWebhook("https://api." + config.domain + config.suffix).pipe(
         Layer.provide(FetchHttpClient.layer)
       )
@@ -54,12 +55,20 @@ export const runtime = (config: ServerConfig, storage: StorageProvider["Service"
         keepalive: Math.min(20000, Math.floor((yield* idleTimeout) / 2))
       })
 
-      // Parked worker claims wake on `worker:<app>`. The database stays the source of truth for every claim.
+      // Parked worker claims wake on `worker:<app>`. The database stays the source of truth for every claim. With no
+      // parked claim here the app may sleep, so the hint becomes a wake marker for the host agent.
       const claims = Layer.effectDiscard(Effect.gen(function*() {
         const payloads = yield* (yield* Wakeups).subscribe("worker")
+        const route = Effect.fnUntraced(function*(app: string) {
+          if (yield* workers.wake(app)) return
+
+          yield* wakeInstallation(app).pipe(
+            Effect.catch((error) => Effect.logWarning("Could not write the application wake marker", error))
+          )
+        })
 
         yield* Queue.take(payloads).pipe(
-          Effect.flatMap((payload) => workers.wake(payload.slice("worker:".length))),
+          Effect.flatMap((payload) => route(payload.slice("worker:".length))),
           Effect.forever,
           Effect.forkScoped
         )

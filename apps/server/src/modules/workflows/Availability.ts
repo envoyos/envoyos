@@ -48,12 +48,15 @@ export const workerDispatch = (options?: {
   let closing = false
   let pending = 0
 
+  // Answers whether a parked claim of the installation saw the wake.
   const wake = Effect.fnUntraced(function*(app: string) {
     const group = groups.get(app)
-    if (!group) return
+    if (!group) return false
 
     group.generation = (group.generation + 1) % Number.MAX_SAFE_INTEGER
     for (const signal of group.workers.values()) yield* Deferred.succeed(signal, undefined)
+
+    return true
   })
 
   const close = Effect.gen(function*() {

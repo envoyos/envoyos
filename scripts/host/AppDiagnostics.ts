@@ -78,7 +78,7 @@ export const inspectApp = Effect.fnUntraced(function*(
   const now = yield* Clock.currentTimeMillis
   const reason = diagnosis(sample, now)
 
-  if (app.status === "active" && !(yield* fs.exists(path + "/stopped"))) {
+  if (app.status === "active" && !app.sleeping && !(yield* fs.exists(path + "/stopped"))) {
     if (!app.running) {
       issues.set(
         "app." + app.slug,

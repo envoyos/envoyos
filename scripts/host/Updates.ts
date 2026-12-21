@@ -91,7 +91,7 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
       const fields = release.manifest.settings ?? []
       const reason = mode === "pinned" ?
         "Pinned to the installed version" :
-        !app.healthy || !app.running ?
+        !app.healthy || !(app.running || app.sleeping) ?
         "Start the app first" :
         !compatible(release) ?
         "Update EnvoyOS to a compatible version first" :
@@ -149,7 +149,7 @@ const nextPlan = Effect.fnUntraced(function*(host: OperatorHost, state: State, i
   const app = state.managed.find((row) => row.id === id)
   const row = yield* Schema.decodeUnknownEffect(lock)(yield* host.request({ action: "doctor", slug }))
   if (
-    !app?.healthy || !app.running || app.version !== item.current || row.status !== "active" ||
+    !app?.healthy || !(app.running || app.sleeping) || app.version !== item.current || row.status !== "active" ||
     revision !== row.revision || item.reason
   ) {
     return yield* Effect.fail("Installation changed. Check updates again.")

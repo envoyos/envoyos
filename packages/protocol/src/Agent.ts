@@ -107,7 +107,8 @@ export const Review = Schema.Struct({
 })
 
 /**
- * An application the host agent manages and its health.
+ * An application the host agent manages and its health. `paused` means the owner stopped it. `sleeping` means the host
+ * stopped an idle background app and starts it again when a job is due.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -118,6 +119,7 @@ export const Managed = Schema.Struct({
   healthy: Schema.Boolean,
   running: Schema.Boolean,
   paused: Schema.optionalKey(Schema.Boolean),
+  sleeping: Schema.optionalKey(Schema.Boolean),
   rollback: Schema.optionalKey(Schema.Struct({ version: Schema.String, digest, grants: names })),
   status: Schema.String,
   version: Schema.String,

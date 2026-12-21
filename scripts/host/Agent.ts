@@ -16,6 +16,7 @@ import { Clock, Config, ConfigProvider, Effect, FileSystem, type Path, Schedule,
 import { docker, operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
 import { catalog } from "./AppReview.ts"
+import { wakeSleeping } from "./AppSleep.ts"
 import { expireKit, runKit } from "./BrowserKit.ts"
 import { containerUsage, diagnostics, setResources } from "./DiagnosticsHost.ts"
 import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
@@ -254,6 +255,7 @@ const initial = Effect.gen(function*() {
   })
   yield* publish()
   yield* Effect.gen(function*() {
+    yield* wakeSleeping("state/applications/" + project, "/exchange/in", operatorHost(project, domain, true))
     if ((yield* Clock.currentTimeMillis) >= next || (yield* fs.exists(inbox))) return yield* withAgentSlot(tick)
     if ((yield* Clock.currentTimeMillis) - state.at > 20000) yield* publish()
   }).pipe(

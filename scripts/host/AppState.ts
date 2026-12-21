@@ -19,6 +19,7 @@ export const summary = Schema.Struct({
   restoring: Schema.optionalKey(Schema.NullOr(Schema.String.check(Schema.isUUID()))),
   restoreGeneration: Schema.optionalKey(Schema.Int),
   cleanupPending: Schema.optionalKey(Schema.Boolean),
+  work: Schema.optionalKey(Schema.Struct({ busy: Schema.Boolean, wakeAt: Schema.NullOr(Schema.Int) })),
   digest: fingerprint,
   revision: Schema.Int,
   version: Schema.String,

@@ -5,10 +5,10 @@
  */
 import { active, type Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Database } from "@envoyos/database/Database"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
 import { guests } from "@envoyos/identity/access/Schema"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor, provideRequest, RequestContext } from "@envoyos/identity/Contract"
 import { Conflict, Forbidden, Invalid, Malformed, Missing } from "@envoyos/sdk/Errors"
 import { ShareId } from "@envoyos/sdk/Identifiers"
 import { DocumentDescriptor, DocumentGrant, DocumentView } from "@envoyos/sdk/Sharing"
@@ -129,13 +129,17 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
  * effect that the installed route runs after its transaction commits. @internal
  */
 export const documentOperation = Effect.fn("Sharing.documents")(function*(
-  call: Call,
   app: Installation,
   resource: string,
   payload: Schema.Json,
   origin: string
 ) {
-  if (call.actor?.kind !== "owner" || !app.grants.includes("sharing.documents")) return yield* new Forbidden()
+  const transaction = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const request = yield* RequestContext
+  const { now } = request
+
+  if (actor?.kind !== "owner" || !app.grants.includes("sharing.documents")) return yield* new Forbidden()
   if (!app.release.manifest.resources?.some((item) => item.name === resource)) {
     return yield* new Invalid({ field: "resource" })
   }
@@ -150,14 +154,16 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
   )
 
   if (input.action === "revoke") {
-    const [row] = yield* call.tx.select({ id: shares.id }).from(shares).where(and(source, eq(shares.id, input.shareId)))
+    const [row] = yield* transaction.select({ id: shares.id }).from(shares).where(
+      and(source, eq(shares.id, input.shareId))
+    )
     if (!row) return yield* new Missing()
-    yield* revokeShare(call, row)
+    yield* revokeShare(row)
     return true
   }
 
   if (input.action === "list") {
-    const rows = yield* call.tx.select({
+    const rows = yield* transaction.select({
       id: shares.id,
       live: shares.live,
       expiresAt: shares.expiresAt,
@@ -166,12 +172,12 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
     }).from(shares).leftJoin(guests, eq(shares.guestId, guests.id)).where(and(
       source,
       eq(shares.installationRevision, app.revision),
-      gt(shares.expiresAt, call.now),
+      gt(shares.expiresAt, now),
       or(isNull(shares.guestId), eq(guests.disabled, false))
     ))
       .orderBy(desc(shares.createdAt))
     if (!rows.length) return []
-    const responses = yield* call.tx.select().from(shareUploads)
+    const responses = yield* transaction.select().from(shareUploads)
       .where(inArray(shareUploads.shareId, rows.map((row) => row.id))).orderBy(asc(shareUploads.id))
 
     const byShare = Array.groupBy(responses, (comment) => comment.shareId)
@@ -182,8 +188,6 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
   }
 
   const { options } = input
-  const scope = { ...call, apps: [app.id] }
-
   // Each transaction reads the installation again, so a new release during the document read refuses the share. The
   // read itself runs between the transactions, after the installed request commits.
   type Refusal = Conflict | Missing | EffectDrizzleQueryError | SqlError
@@ -194,17 +198,19 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
       ([db, client]) =>
         db.transaction((tx) =>
           Effect.gen(function*() {
-            const current = yield* active({ ...scope, tx }, app.id)
+            const current = yield* active(app.id)
             if (current.revision !== app.revision) return yield* new Conflict()
 
             return yield* work(
-              { ...scope, tx },
               (_app, _id, _actions, _type, _live, descriptor) =>
                 descriptor
                   ? resolveDocument(app, descriptor).pipe(Effect.provideService(HttpClient.HttpClient, client))
                   : Effect.succeed(undefined)
             )
-          })
+          }).pipe(
+            // The share commits after this request, so it keeps the caller it was authorized for.
+            provideRequest(tx, actor, { ...request, apps: [app.id] })
+          )
         )
     )
 

@@ -6,9 +6,9 @@
 import type { Installation } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
 import { blocked } from "@envoyos/database/Capabilities"
-import { Database } from "@envoyos/database/Database"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor } from "@envoyos/identity/Contract"
 import { Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Projection } from "@envoyos/sdk/Search"
 import { write } from "@envoyos/search/Indexing"
@@ -16,23 +16,26 @@ import type { Provider } from "@envoyos/search/Providers"
 import { documents } from "@envoyos/search/Schema"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
+
 import { providers } from "./Providers.ts"
 
 /** @internal */
 export const project = Effect.fn("Installed.project")(
-  function*(call: Call, row: Installation, kind: string, payload: Schema.Json) {
-    if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  function*(row: Installation, kind: string, payload: Schema.Json) {
+    const actor = yield* CurrentActor
+
+    if (actor?.kind !== "owner") return yield* new Forbidden()
     if (!Schema.is(Projection)(payload) || payload.kind !== kind) return yield* new Invalid({ field: "payload" })
     if (!row.release.manifest.resources?.some((resource) => resource.name === kind)) return yield* new Missing()
 
-    const { tx } = call
+    const tx = yield* CurrentTransaction
     if (yield* blocked(tx, "search", [row.id])) return false
     const { id, revision, title, text, deleted, path } = payload
     const content = row.grants.includes("search.content")
     yield* write(
       tx,
       { app: row.id, kind },
-      { id, revision, title, text: content ? text : "", deleted, owner: call.actor.id },
+      { id, revision, title, text: content ? text : "", deleted, owner: actor.id },
       { path: deleted ? "" : path, semantic: content && row.grants.includes("search.semantic") }
     )
     return true
@@ -46,10 +49,14 @@ const allowed = and(
 )
 
 /** @internal */
-export const searchGrants = (call: Call) =>
-  call.tx.select({ id: installations.id, revision: installations.revision }).from(installations).where(allowed).orderBy(
+export const searchGrants = Effect.fnUntraced(function*() {
+  const tx = yield* CurrentTransaction
+  return yield* tx.select({ id: installations.id, revision: installations.revision }).from(installations).where(
+    allowed
+  ).orderBy(
     installations.id
   )
+})
 
 /** @internal */
 export const installedProviders = Effect.gen(function*() {

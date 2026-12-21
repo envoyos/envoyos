@@ -4,11 +4,12 @@
  * @since 0.0.1
  */
 import { SystemBootstrap } from "@envoyos/api/Dashboard"
-import { CurrentActor } from "@envoyos/api/Security"
+import { SessionActor } from "@envoyos/api/Security"
 import { guestLauncher } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { readUncached } from "@envoyos/settings/Settings"
 import { desc } from "drizzle-orm"
@@ -16,18 +17,22 @@ import { Effect, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { transact } from "../../platform/http/Call.ts"
+import { transact } from "../../platform/http/Request.ts"
 import { deviceCookie } from "../identity/BrowserSession.ts"
 import { currentGrant } from "../workspace/Providers.ts"
 
-const launcher = Effect.fnUntraced(function*(config: ServerConfig, call: Call) {
-  if (call.actor?.kind !== "guest") return yield* new Forbidden()
+const launcher = Effect.fnUntraced(function*(config: ServerConfig) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now } = yield* RequestContext
+
+  if (actor?.kind !== "guest") return yield* new Forbidden()
   const guestApps: Array<NonNullable<SystemBootstrap["guestApps"]>[number]> = []
   const versions: Array<string> = []
 
   for (const app of config.apps) {
-    const [demo] = yield* call.tx.select({ id: invitations.id, expires: invitations.expires, role: invitations.role })
-      .from(invitations).where(currentGrant(app.id, call.actor.id, call.now)).orderBy(
+    const [demo] = yield* tx.select({ id: invitations.id, expires: invitations.expires, role: invitations.role })
+      .from(invitations).where(currentGrant(app.id, actor.id, now)).orderBy(
         desc(invitations.expires),
         invitations.id
       ).limit(1)
@@ -42,7 +47,7 @@ const launcher = Effect.fnUntraced(function*(config: ServerConfig, call: Call) {
     })
   }
 
-  for (const { version, expires, ...entry } of yield* guestLauncher(call)) {
+  for (const { version, expires, ...entry } of yield* guestLauncher()) {
     versions.push(version)
     guestApps.push({ ...entry, expires: expires === 253402300799999 ? null : expires })
   }
@@ -61,27 +66,30 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
   surface: "home" | "console"
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest
-  const { csrf, ...actor } = yield* CurrentActor
+  const { csrf, ...actor } = yield* SessionActor
   if (actor.kind !== "owner" && surface === "console") return yield* new Forbidden()
 
-  return yield* transact(apps, (call) => Effect.gen(function*() {
-    const record = yield* readUncached(call, "system", request.cookies[deviceCookie] ?? "", "ui." + surface)
-    const { values } = yield* Schema.decodeUnknownEffect(Schema.Struct({
-      version: Schema.Literal(1),
-      values: SystemBootstrap.fields.display.fields.values
-    }))(record.value)
+  return yield* transact(
+    apps,
+    Effect.gen(function*() {
+      const record = yield* readUncached("system", request.cookies[deviceCookie] ?? "", "ui." + surface)
+      const { values } = yield* Schema.decodeUnknownEffect(Schema.Struct({
+        version: Schema.Literal(1),
+        values: SystemBootstrap.fields.display.fields.values
+      }))(record.value)
 
-    const launch = {
-      version: 1 as const,
-      actor,
-      csrf,
-      origin: config.branding.origins.api,
-      grants: [surface],
-      revision: config.revision,
-      display: { revision: record.revision, values }
-    }
-    if (actor.kind === "guest") return { ...launch, ...yield* launcher(config, call) }
+      const launch = {
+        version: 1 as const,
+        actor,
+        csrf,
+        origin: config.branding.origins.api,
+        grants: [surface],
+        revision: config.revision,
+        display: { revision: record.revision, values }
+      }
+      if (actor.kind === "guest") return { ...launch, ...yield* launcher(config) }
 
-    return launch
-  }))
+      return launch
+    })
+  )
 })

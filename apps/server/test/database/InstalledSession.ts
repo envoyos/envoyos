@@ -26,9 +26,11 @@ import { FetchHttpClient, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
 import { createHmac, randomUUID } from "node:crypto"
+
 import { installedProviders } from "../../src/modules/workspace/InstalledSearch.ts"
 import { agentPass } from "../fixtures/AgentStages.ts"
 import { receiver } from "../fixtures/Model.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { serverServices } from "../fixtures/ServerServices.ts"
 import { verifyInbox } from "./InstalledInbox.ts"
 
@@ -109,9 +111,9 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
       origin: flow.home,
       apps: []
     }
-    const family = yield* resolve(call, yield* login(call, actor, undefined))
+    const family = yield* resolve(yield* login(actor, undefined).pipe(asRequest(call))).pipe(asRequest(call))
     assert.isDefined(family)
-    const url = new URL((yield* issueCode(call, flow.state, family.id)).location)
+    const url = new URL((yield* issueCode(flow.state, family.id).pipe(asRequest(call))).location)
     assert.strictEqual(url.origin + url.pathname, binding.origin + "/auth/callback")
     return url.searchParams.get("code")
   }))
@@ -365,10 +367,10 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
       origin: flow.home,
       apps: []
     }
-    const owner = { ...base, installed: yield* listActive(base) }
-    const row = yield* requireCredential(owner, journal.id, journal.credential)
+    const owner = { ...base, installed: yield* listActive().pipe(asRequest(base)) }
+    const row = yield* requireCredential(journal.id, journal.credential).pipe(asRequest(owner))
     const guest = { ...owner, actor: { kind: "guest" as const, id: PrincipalId.make(randomUUID()), fresh: true } }
-    const invitation = yield* invite(owner, {
+    const invitation = yield* invite({
       app: "journal",
       role: "reader",
       workspace: "family",
@@ -376,20 +378,23 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
       days: 1,
       redeemHours: 1,
       label: "Guest"
-    })
-    yield* invitationAccess(guest, "claim", { invitation: invitation.invitation })
-    assert.isFalse(yield* allowsLogin(guest, row))
-    assert.deepStrictEqual(yield* guestLauncher(guest), [])
-    yield* invitationAccess(owner, "confirm", { id: invitation.id, guestId: guest.actor.id })
-    const list = yield* invitationAccess(owner, "invitations", {})
+    }).pipe(asRequest(owner))
+    yield* invitationAccess("claim", { invitation: invitation.invitation }).pipe(asRequest(guest))
+    assert.isFalse(yield* allowsLogin(row).pipe(asRequest(guest)))
+    assert.deepStrictEqual(yield* guestLauncher().pipe(asRequest(guest)), [])
+    yield* invitationAccess("confirm", { id: invitation.id, guestId: guest.actor.id }).pipe(asRequest(owner))
+    const list = yield* invitationAccess("invitations", {}).pipe(asRequest(owner))
     assert.containsSubset(list, { invitations: [{ app: "journal", label: "Guest", confirmed: true }] })
-    assert.isTrue(yield* allowsLogin(guest, row))
-    assert.deepStrictEqual((yield* guestLauncher(guest)).map((app) => app.id), [journal.id])
-    assert.strictEqual((yield* decide(guest, row, read)).decision, "allow")
-    assert.strictEqual((yield* decide(guest, row, { ...read, operation: "entries.write" })).decision, "deny")
-    const family = yield* resolve(guest, yield* login(guest, guest.actor, undefined))
+    assert.isTrue(yield* allowsLogin(row).pipe(asRequest(guest)))
+    assert.deepStrictEqual((yield* guestLauncher().pipe(asRequest(guest))).map((app) => app.id), [journal.id])
+    assert.strictEqual((yield* decide(row, read).pipe(asRequest(guest))).decision, "allow")
+    assert.strictEqual(
+      (yield* decide(row, { ...read, operation: "entries.write" }).pipe(asRequest(guest))).decision,
+      "deny"
+    )
+    const family = yield* resolve(yield* login(guest.actor, undefined).pipe(asRequest(guest))).pipe(asRequest(guest))
     assert.isDefined(family)
-    const url = new URL((yield* issueCode(guest, pending.state, family.id)).location)
+    const url = new URL((yield* issueCode(pending.state, family.id).pipe(asRequest(guest))).location)
     return { code: url.searchParams.get("code"), now: base.now, actor: guest.actor, id: invitation.id }
   }))
   const opened = yield* post({ ...exchange, state: pending.state, code: claimed.code })
@@ -401,18 +406,20 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   assert.isAtMost(guestDecision.ttl, guestDecision.grant!.expires - guestDecision.issued)
   yield* db.transaction((tx) => Effect.gen(function*() {
     const current = { tx, now: claimed.now, actor, traceId: randomUUID(), origin: flow.home, apps: [] }
-    const owner = { ...current, installed: yield* listActive(current) }
-    yield* invitationAccess(owner, "cancel", { id: claimed.id })
-    const next = yield* invite(owner, {
+    const owner = { ...current, installed: yield* listActive().pipe(asRequest(current)) }
+    yield* invitationAccess("cancel", { id: claimed.id }).pipe(asRequest(owner))
+    const next = yield* invite({
       app: "journal",
       role: "tester",
       days: 7,
       redeemHours: 1,
       label: "Sandbox",
       actions: ["entries.read"]
-    })
-    yield* invitationAccess({ ...owner, actor: claimed.actor }, "claim", { invitation: next.invitation })
-    yield* invitationAccess(owner, "confirm", { id: next.id, guestId: claimed.actor.id })
+    }).pipe(asRequest(owner))
+    yield* invitationAccess("claim", { invitation: next.invitation }).pipe(
+      asRequest({ ...owner, actor: claimed.actor })
+    )
+    yield* invitationAccess("confirm", { id: next.id, guestId: claimed.actor.id }).pipe(asRequest(owner))
   }))
   assert.strictEqual((yield* send(guestToken)).status, 401)
   assert.strictEqual((yield* send({ ...read, token: opened.token })).status, 401)

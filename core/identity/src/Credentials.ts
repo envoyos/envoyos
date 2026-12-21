@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Reauthorize, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, ne, sql } from "drizzle-orm"
@@ -12,7 +13,7 @@ import { Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "ef
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } from "node:crypto"
 
-import { audit, type Call } from "./Contract.ts"
+import { audit, CurrentActor, RequestContext } from "./Contract.ts"
 import { vaultConfig } from "./IdentityConfig.ts"
 import { events, vault } from "./Schema.ts"
 
@@ -240,29 +241,34 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
   })
 
   const save = Effect.fn("Credentials.store")(
-    function*(call: Call, service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
-      if (!call.actor) return yield* new Unauthorized()
-      if (call.actor.kind !== "owner") return yield* new Forbidden()
+    function*(service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
+      const tx = yield* CurrentTransaction
+      const actor = yield* CurrentActor
+      const { now } = yield* RequestContext
 
-      const row = { id: randomUUID(), owner: call.actor.id, service, purpose, version: current }
+      if (!actor) return yield* new Unauthorized()
+      if (actor.kind !== "owner") return yield* new Forbidden()
+
+      const row = { id: randomUUID(), owner: actor.id, service, purpose, version: current }
       const ciphertext = yield* seal(row, value)
-      yield* call.tx.insert(vault).values({ ...row, ciphertext, createdAt: call.now })
-      yield* audit(call, "credential.store", row.id)
+      yield* tx.insert(vault).values({ ...row, ciphertext, createdAt: now })
+      yield* audit("credential.store", row.id)
 
       return row.id
     }
   )
 
   const store = Effect.fnUntraced(
-    function*(call: Call, service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
-      if (call.actor?.kind === "owner" && !call.actor.fresh) return yield* new FreshSignInRequired()
+    function*(service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
+      const actor = yield* CurrentActor
 
-      return yield* save(call, service, purpose, value)
+      if (actor?.kind === "owner" && !actor.fresh) return yield* new FreshSignInRequired()
+
+      return yield* save(service, purpose, value)
     }
   )
 
   const storeManaged = Effect.fnUntraced(function*(
-    call: Call,
     service: Extract<VaultService, "agent" | "approval" | "program">,
     purpose: string,
     value: Redacted.Redacted<string>
@@ -271,22 +277,24 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
       return yield* new Invalid({ field: "service" })
     }
 
-    return yield* save(call, service, purpose, value)
+    return yield* save(service, purpose, value)
   })
 
   const use = Effect.fn("Credentials.use")(
     function*<A, E, R>(
-      call: Call,
       id: string,
       service: VaultService,
       purpose: string,
       operation: (value: Redacted.Redacted<string>) => Effect.Effect<A, E, R>
     ) {
-      if (!call.actor) return yield* new Unauthorized()
-      if (call.actor.kind !== "owner") return yield* new Forbidden()
+      const tx = yield* CurrentTransaction
+      const actor = yield* CurrentActor
 
-      const [row] = yield* call.tx.select().from(vault).where(
-        and(eq(vault.id, id), eq(vault.owner, call.actor.id), eq(vault.service, service), eq(vault.purpose, purpose))
+      if (!actor) return yield* new Unauthorized()
+      if (actor.kind !== "owner") return yield* new Forbidden()
+
+      const [row] = yield* tx.select().from(vault).where(
+        and(eq(vault.id, id), eq(vault.owner, actor.id), eq(vault.service, service), eq(vault.purpose, purpose))
       ).for("share")
 
       // Neither case means the session is gone, so neither may answer 401 and sign the browser out. Restore suspends
@@ -294,43 +302,50 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
       if (!row) return yield* new Missing()
       if (row.suspended) return yield* new Reauthorize()
 
-      yield* audit(call, "credential.use", id)
+      yield* audit("credential.use", id)
 
       return yield* operation(yield* open(row))
     }
   )
 
-  const rotate = Effect.fn("Credentials.rotate")(function*(call: Call) {
-    if (!call.actor) return yield* new Unauthorized()
-    if (call.actor.kind !== "owner") return yield* new Forbidden()
-    if (!call.actor.fresh) return yield* new FreshSignInRequired()
+  const rotate = Effect.fn("Credentials.rotate")(function*() {
+    const tx = yield* CurrentTransaction
+    const actor = yield* CurrentActor
+    const { now } = yield* RequestContext
 
-    const [row] = yield* call.tx.select().from(vault).where(
-      and(eq(vault.owner, call.actor.id), ne(vault.version, current))
+    if (!actor) return yield* new Unauthorized()
+    if (actor.kind !== "owner") return yield* new Forbidden()
+    if (!actor.fresh) return yield* new FreshSignInRequired()
+
+    const [row] = yield* tx.select().from(vault).where(
+      and(eq(vault.owner, actor.id), ne(vault.version, current))
     ).limit(1).for("update")
 
     if (!row) return { complete: true }
 
     const ciphertext = yield* seal(row, yield* open(row))
-    yield* call.tx.update(vault).set({ version: current, ciphertext, rotatedAt: call.now }).where(eq(vault.id, row.id))
-    yield* audit(call, "credential.rotate", row.id)
+    yield* tx.update(vault).set({ version: current, ciphertext, rotatedAt: now }).where(eq(vault.id, row.id))
+    yield* audit("credential.rotate", row.id)
 
     return { complete: false, id: row.id }
   })
 
   const replace = Effect.fn("Credentials.replace")(function*(
-    call: Call,
     id: string,
     service: VaultService,
     purpose: string,
     value: Redacted.Redacted<string>
   ) {
-    if (!call.actor) return yield* new Unauthorized()
-    if (call.actor.kind !== "owner") return yield* new Forbidden()
+    const tx = yield* CurrentTransaction
+    const actor = yield* CurrentActor
+    const { now } = yield* RequestContext
 
-    const [row] = yield* call.tx.select().from(vault).where(and(
+    if (!actor) return yield* new Unauthorized()
+    if (actor.kind !== "owner") return yield* new Forbidden()
+
+    const [row] = yield* tx.select().from(vault).where(and(
       eq(vault.id, id),
-      eq(vault.owner, call.actor.id),
+      eq(vault.owner, actor.id),
       eq(vault.service, service),
       eq(vault.purpose, purpose),
       eq(vault.suspended, false)
@@ -340,8 +355,8 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
 
     const ciphertext = yield* seal(row, value)
 
-    yield* call.tx.update(vault).set({ ciphertext, version: current, rotatedAt: call.now }).where(eq(vault.id, id))
-    yield* audit(call, "credential.replace", row.id)
+    yield* tx.update(vault).set({ ciphertext, version: current, rotatedAt: now }).where(eq(vault.id, id))
+    yield* audit("credential.replace", row.id)
   })
 
   const sealRecord = Effect.fn("Credentials.seal")(
@@ -352,13 +367,17 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
   )
 
   // The caller fences the write with its own row. This only checks that the record still exists for the actor.
-  const replaceSealed = Effect.fn("Credentials.replaceSealed")(function*(call: Call, sealed: Sealed) {
-    if (!call.actor) return yield* new Unauthorized()
-    if (call.actor.kind !== "owner") return yield* new Forbidden()
-    if (call.actor.id !== sealed.owner) return yield* new Missing()
+  const replaceSealed = Effect.fn("Credentials.replaceSealed")(function*(sealed: Sealed) {
+    const tx = yield* CurrentTransaction
+    const actor = yield* CurrentActor
+    const { now } = yield* RequestContext
+
+    if (!actor) return yield* new Unauthorized()
+    if (actor.kind !== "owner") return yield* new Forbidden()
+    if (actor.id !== sealed.owner) return yield* new Missing()
     if (!material.has(sealed.version)) return yield* new VaultError()
 
-    const [row] = yield* call.tx.select({ id: vault.id }).from(vault).where(and(
+    const [row] = yield* tx.select({ id: vault.id }).from(vault).where(and(
       eq(vault.id, sealed.id),
       eq(vault.owner, sealed.owner),
       eq(vault.service, sealed.service),
@@ -368,9 +387,9 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
 
     if (!row) return yield* new Missing()
 
-    yield* call.tx.update(vault).set({ ciphertext: sealed.ciphertext, version: sealed.version, rotatedAt: call.now })
+    yield* tx.update(vault).set({ ciphertext: sealed.ciphertext, version: sealed.version, rotatedAt: now })
       .where(eq(vault.id, row.id))
-    yield* audit(call, "credential.replace", row.id)
+    yield* audit("credential.replace", row.id)
   })
 
   return { store, storeManaged, use, rotate, replace, seal: sealRecord, replaceSealed }

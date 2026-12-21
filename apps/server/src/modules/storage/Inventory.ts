@@ -4,7 +4,8 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction } from "@envoyos/database/Database"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { heldReservation, inventory, liveObject } from "@envoyos/storage/uploads/Quota"
 import { blobs, objects, processingJobs, quotas, uploads } from "@envoyos/storage/uploads/Schema"
@@ -12,10 +13,13 @@ import { and, count, desc, eq, isNotNull, isNull, sum } from "drizzle-orm"
 import { Effect } from "effect"
 
 /** @internal */
-export const storageInventory = Effect.fn("Storage.inventory")(function*(call: Call, section: "storage" | "uploads") {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
-  const { tx } = call
-  const owner = call.actor.id
+export const storageInventory = Effect.fn("Storage.inventory")(function*(section: "storage" | "uploads") {
+  const actor = yield* CurrentActor
+  const request = yield* RequestContext
+
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  const tx = yield* CurrentTransaction
+  const owner = actor.id
   const apps = yield* tx.select({ id: installations.id, slug: installations.slug }).from(installations)
   const names = new Map<string, string>(apps.map((row) => [row.id, row.slug]))
   if (section === "uploads") {
@@ -27,7 +31,7 @@ export const storageInventory = Effect.fn("Storage.inventory")(function*(call: C
       name: uploads.name,
       created: uploads.createdAt,
       expires: uploads.expiresAt
-    }).from(uploads).where(and(eq(uploads.owner, owner), heldReservation(call.now))).orderBy(desc(uploads.createdAt))
+    }).from(uploads).where(and(eq(uploads.owner, owner), heldReservation(request.now))).orderBy(desc(uploads.createdAt))
       .limit(100)
     const jobs = yield* tx.select({
       id: processingJobs.id,
@@ -53,10 +57,10 @@ export const storageInventory = Effect.fn("Storage.inventory")(function*(call: C
     ]
   }
   const existing = yield* tx.select({ app: quotas.app }).from(quotas).where(eq(quotas.owner, owner))
-  const ids = [...new Set([...call.apps, ...apps.map((row) => row.id), ...existing.map((row) => row.app)])]
+  const ids = [...new Set([...request.apps, ...apps.map((row) => row.id), ...existing.map((row) => row.app)])]
   const usage = yield* inventory(tx, ids, owner)
   const counts = yield* tx.select({ app: objects.app, total: count() }).from(objects).where(
-    and(eq(objects.owner, owner), liveObject(call.now))
+    and(eq(objects.owner, owner), liveObject(request.now))
   ).groupBy(objects.app)
   const retired = yield* tx.select({ app: blobs.app, total: sum(blobs.bytes).mapWith(Number) }).from(blobs).where(
     and(eq(blobs.owner, owner), isNotNull(blobs.deletedAt), isNull(blobs.reclaimedAt))
@@ -67,7 +71,7 @@ export const storageInventory = Effect.fn("Storage.inventory")(function*(call: C
     bytes: sum(objects.bytes).mapWith(Number)
   })
     .from(objects).leftJoin(uploads, eq(uploads.objectId, objects.id)).where(
-      and(eq(objects.owner, owner), liveObject(call.now))
+      and(eq(objects.owner, owner), liveObject(request.now))
     )
     .groupBy(objects.app, uploads.principal)
   const pending = yield* tx.select({
@@ -75,7 +79,7 @@ export const storageInventory = Effect.fn("Storage.inventory")(function*(call: C
     principal: uploads.principal,
     bytes: sum(uploads.bytes).mapWith(Number)
   })
-    .from(uploads).where(and(eq(uploads.owner, owner), heldReservation(call.now))).groupBy(
+    .from(uploads).where(and(eq(uploads.owner, owner), heldReservation(request.now))).groupBy(
       uploads.app,
       uploads.principal
     )

@@ -11,7 +11,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { context, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
 import type { mcpRegistration } from "@envoyos/protocol/Mcp"
 import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
@@ -66,14 +66,15 @@ export const approve = Effect.fn("Mcp.approve")(
     }
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* context(tx, principal)
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
       const consent = yield* pending(tx, audience, request, true)
       const entries = yield* catalogue(tx)
       const scopes = []
       for (const scope of input.scopes) {
         if (!principal.apps.includes(scope.app)) return yield* reject("Denied")
         const installed = Schema.is(Uuid)(scope.app)
-          ? yield* active(call, scope.app)
+          ? yield* asPrincipal(active(scope.app))
           : undefined
         if (installed && scope.revision !== undefined && installed.revision !== scope.revision) {
           return yield* reject("Conflict")
@@ -114,16 +115,16 @@ export const approve = Effect.fn("Mcp.approve")(
         redirect: consent.redirect,
         challenge: consent.challenge,
         code: sha256Base64Url(code),
-        created: call.now,
-        expires: call.now + 60000,
-        window: call.now
+        created: now,
+        expires: now + 60000,
+        window: now
       }).returning()
 
       if (grants.length > 0) {
         yield* tx.insert(Tables.grants).values(grants.map((grant) => ({ ...grant, client: row.id })))
       }
 
-      yield* audit(call, "mcp.approve", row.id)
+      yield* asPrincipal(audit("mcp.approve", row.id))
 
       return callback(consent, code)
     }))
@@ -158,7 +159,7 @@ export const revoke = Effect.fn("Mcp.revoke")(function*(principal: Principal, id
     yield* tx.update(sessions).set({ closed: true }).where(
       kind === "client" ? eq(sessions.client, id) : eq(sessions.id, id)
     )
-    yield* audit(yield* context(tx, principal), "mcp.revoke." + kind, id)
+    yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("mcp.revoke." + kind, id))
 
     return { id }
   }))

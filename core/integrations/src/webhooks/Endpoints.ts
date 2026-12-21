@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { catalogue } from "@envoyos/events/Events"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { type replayAction, signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
@@ -37,8 +38,11 @@ export class WebhookError extends Schema.TaggedError<WebhookError>()("WebhookErr
  * @category operations
  * @since 0.0.1
  */
-export const create = Effect.fn("Webhooks.create")(function*(call: Call, request: typeof webhookRegistration.Type) {
-  const { actor, tx } = call
+export const create = Effect.fn("Webhooks.create")(function*(request: typeof webhookRegistration.Type) {
+  const { apps, now } = yield* RequestContext
+
+  const actor = yield* CurrentActor
+  const tx = yield* CurrentTransaction
 
   if (actor?.kind !== "owner") return yield* new Forbidden()
   if (!actor.fresh) return yield* new FreshSignInRequired()
@@ -64,7 +68,7 @@ export const create = Effect.fn("Webhooks.create")(function*(call: Call, request
       return account
     }
 
-    if (request.app !== "system" && !(yield* authorized(tx, request.app, call.apps))) return yield* new Forbidden()
+    if (request.app !== "system" && !(yield* authorized(tx, request.app, apps))) return yield* new Forbidden()
 
     if (
       !(yield* destination(request.destination)) ||
@@ -76,7 +80,7 @@ export const create = Effect.fn("Webhooks.create")(function*(call: Call, request
     return { app: request.app, destination: request.destination }
   })
 
-  const credential = yield* (yield* Credentials).store(call, "webhooks", id, Redacted.make(request.key))
+  const credential = yield* (yield* Credentials).store("webhooks", id, Redacted.make(request.key))
 
   yield* tx.insert(endpoints).values({
     ...route,
@@ -85,10 +89,10 @@ export const create = Effect.fn("Webhooks.create")(function*(call: Call, request
     label: request.label,
     events: [...request.events],
     credential,
-    since: call.now
+    since: now
   })
 
-  yield* audit(call, "webhook.create", id)
+  yield* audit("webhook.create", id)
 
   return { id, version: 1 }
 })
@@ -101,8 +105,11 @@ export const create = Effect.fn("Webhooks.create")(function*(call: Call, request
  * @since 0.0.1
  */
 export const change = Effect.fn("Webhooks.change")(
-  function*(call: Call, id: string, request: { key: string } | { enabled: boolean }) {
-    const { actor, tx } = call
+  function*(id: string, request: { key: string } | { enabled: boolean }) {
+    const { now } = yield* RequestContext
+
+    const actor = yield* CurrentActor
+    const tx = yield* CurrentTransaction
 
     if (actor?.kind !== "owner") return yield* new Forbidden()
     if (!actor.fresh) return yield* new FreshSignInRequired()
@@ -116,20 +123,20 @@ export const change = Effect.fn("Webhooks.change")(
     if ("key" in request) {
       if (!Schema.is(signingKey)(request.key)) return yield* new WebhookError({ reason: "Invalid" })
 
-      const credential = yield* (yield* Credentials).store(call, "webhooks", id, Redacted.make(request.key))
+      const credential = yield* (yield* Credentials).store("webhooks", id, Redacted.make(request.key))
 
       yield* tx.update(vault).set({ suspended: true }).where(eq(vault.id, endpoint.credential))
       yield* tx.update(endpoints).set({ version: endpoint.version + 1, credential }).where(eq(endpoints.id, id))
 
-      yield* audit(call, "webhook.rotate", id)
+      yield* audit("webhook.rotate", id)
 
       return { id, version: endpoint.version + 1 }
     }
 
     if (request.enabled !== endpoint.enabled) {
-      yield* tx.update(endpoints).set({ enabled: request.enabled, since: call.now }).where(eq(endpoints.id, id))
+      yield* tx.update(endpoints).set({ enabled: request.enabled, since: now }).where(eq(endpoints.id, id))
 
-      yield* audit(call, request.enabled ? "webhook.enable" : "webhook.disable", id)
+      yield* audit(request.enabled ? "webhook.enable" : "webhook.disable", id)
     }
 
     return { id, version: endpoint.version }
@@ -143,10 +150,13 @@ export const change = Effect.fn("Webhooks.change")(
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Webhooks.list")(function*(call: Call) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+export const list = Effect.fn("Webhooks.list")(function*() {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
 
-  return yield* call.tx.select({
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+
+  return yield* tx.select({
     id: endpoints.id,
     label: endpoints.label,
     provider: endpoints.provider,
@@ -159,7 +169,7 @@ export const list = Effect.fn("Webhooks.list")(function*(call: Call) {
     rejected: endpoints.rejected,
     lastFailure: endpoints.lastFailure,
     lastRejected: endpoints.lastRejected
-  }).from(endpoints).where(eq(endpoints.owner, call.actor.id)).orderBy(endpoints.id)
+  }).from(endpoints).where(eq(endpoints.owner, actor.id)).orderBy(endpoints.id)
 })
 
 /**
@@ -169,13 +179,15 @@ export const list = Effect.fn("Webhooks.list")(function*(call: Call) {
  * @category operations
  * @since 0.0.1
  */
-export const history = Effect.fn("Webhooks.history")(function*(call: Call, id: string) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+export const history = Effect.fn("Webhooks.history")(function*(id: string) {
+  const actor = yield* CurrentActor
 
-  const { tx } = call
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+
+  const tx = yield* CurrentTransaction
 
   const [endpoint] = yield* tx.select({ id: endpoints.id }).from(endpoints).where(
-    and(eq(endpoints.id, id), eq(endpoints.owner, call.actor.id))
+    and(eq(endpoints.id, id), eq(endpoints.owner, actor.id))
   )
 
   if (!endpoint) return yield* new WebhookError({ reason: "Missing" })
@@ -212,18 +224,22 @@ export const history = Effect.fn("Webhooks.history")(function*(call: Call, id: s
  * @category operations
  * @since 0.0.1
  */
-export const replay = Effect.fn("Webhooks.replay")(function*(call: Call, id: string, action: typeof replayAction.Type) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+export const replay = Effect.fn("Webhooks.replay")(function*(id: string, action: typeof replayAction.Type) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { apps, now } = yield* RequestContext
 
-  const [row] = yield* call.tx.select({
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
+
+  const [row] = yield* tx.select({
     state: deliveries.state,
     enabled: endpoints.enabled,
     app: endpoints.app,
     destination: endpoints.destination
   }).from(deliveries)
     .innerJoin(endpoints, eq(endpoints.id, deliveries.endpoint)).where(
-      and(eq(deliveries.id, id), eq(endpoints.owner, call.actor.id))
+      and(eq(deliveries.id, id), eq(endpoints.owner, actor.id))
     ).for("update")
 
   if (!row) return yield* new WebhookError({ reason: "Missing" })
@@ -234,14 +250,14 @@ export const replay = Effect.fn("Webhooks.replay")(function*(call: Call, id: str
 
   if (
     action !== "confirmed" && (!row.app || !row.destination || !(yield* destination(row.destination)) ||
-      (row.app !== "system" && !(yield* authorized(call.tx, row.app, call.apps))))
+      (row.app !== "system" && !(yield* authorized(tx, row.app, apps))))
   ) return yield* new Forbidden()
 
   const state = action === "confirmed" ? "accepted" : "pending"
 
-  yield* call.tx.update(deliveries).set({ state, due: call.now, failures: 0 }).where(eq(deliveries.id, id))
+  yield* tx.update(deliveries).set({ state, due: now, failures: 0 }).where(eq(deliveries.id, id))
 
-  yield* audit(call, "webhook." + action, id)
+  yield* audit("webhook." + action, id)
 
   return { id, state }
 })

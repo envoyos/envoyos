@@ -23,6 +23,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto"
 import { webhookRelayRoutes, webhookRoutes } from "../../src/modules/webhooks/Http.ts"
 import { ownerSession, signedRelay } from "../../src/platform/http/Security.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -89,7 +90,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
           const secret = key()
 
           return yield* db.transaction((tx) => Effect.gen(function*() {
-            const credential = yield* credentials.store(call(tx), "integrations", "oauth", Redacted.make(randomUUID()))
+            const credential = yield* credentials.store("integrations", "oauth", Redacted.make(randomUUID())).pipe(
+              asRequest(call(tx))
+            )
             const [account] = yield* tx.insert(connections).values({
               owner: actor.id,
               provider: "google",
@@ -100,13 +103,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
               credential
             }).returning()
 
-            const endpoint = yield* Endpoints.create(call(tx), {
+            const endpoint = yield* Endpoints.create({
               direction: "incoming",
               connection: account.id,
               label: "Calendar",
               events: ["calendar.changed"],
               key: secret
-            })
+            }).pipe(asRequest(call(tx)))
 
             return { endpoint: endpoint.id, secret, connection: account.id }
           }))
@@ -162,7 +165,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         assert.lengthOf(facts, 2)
 
-        const history = yield* db.transaction((tx) => Endpoints.history(call(tx), first.endpoint))
+        const history = yield* db.transaction((tx) => Endpoints.history(first.endpoint).pipe(asRequest(call(tx))))
 
         assert.strictEqual(history.incoming[0].kind, "calendar.changed")
         assert.notInclude(JSON.stringify([facts, history]), "private")
@@ -189,13 +192,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
             const actor = { id: owner.owner, kind: "owner", fresh: true } as const
             const context = { tx, actor, apps: owner.apps, origin: "local", now, traceId: randomUUID() }
 
-            return yield* Endpoints.create(context, {
+            return yield* Endpoints.create({
               direction: "incoming",
               connection: connection.id,
               label: "Metrics",
               events: ["calendar.changed"],
               key: secret
-            })
+            }).pipe(asRequest(context))
           })
         )
 
@@ -237,13 +240,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         } as const
 
         const rejected = yield* Effect.flip(
-          db.transaction((tx) => Endpoints.create(call(tx), { ...registration, destination: target + "/unapproved" }))
+          db.transaction((tx) =>
+            Endpoints.create({ ...registration, destination: target + "/unapproved" }).pipe(asRequest(call(tx)))
+          )
         )
 
         assert.instanceOf(rejected, Endpoints.WebhookError)
 
-        const endpoint = yield* db.transaction((tx) => Endpoints.create(call(tx), registration))
-        const history = db.transaction((tx) => Endpoints.history(call(tx), endpoint.id))
+        const endpoint = yield* db.transaction((tx) => Endpoints.create(registration).pipe(asRequest(call(tx))))
+        const history = db.transaction((tx) => Endpoints.history(endpoint.id).pipe(asRequest(call(tx))))
 
         const push = Effect.fnUntraced(function*() {
           const id = yield* db.transaction((tx) =>
@@ -278,7 +283,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         })
 
         yield* deliver(receiver, ["alpha"])
-        yield* db.transaction((tx) => Endpoints.change(call(tx), endpoint.id, { key: second }))
+        yield* db.transaction((tx) => Endpoints.change(endpoint.id, { key: second }).pipe(asRequest(call(tx))))
         yield* TestClock.adjust("59 seconds")
         yield* deliver(receiver, ["alpha"])
 
@@ -305,15 +310,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         const current = (yield* history).outgoing[0]
         assert.strictEqual(current.state, "unknown")
 
-        const retry = yield* Effect.flip(db.transaction((tx) => Endpoints.replay(call(tx), current.id, "retry")))
+        const retry = yield* Effect.flip(
+          db.transaction((tx) => Endpoints.replay(current.id, "retry").pipe(asRequest(call(tx))))
+        )
 
         assert.instanceOf(retry, Endpoints.WebhookError)
 
-        const stale = db.transaction((tx) => Endpoints.replay({ ...call(tx), apps: [] }, current.id, "absent"))
+        const stale = db.transaction((tx) =>
+          Endpoints.replay(current.id, "absent").pipe(asRequest({ ...call(tx), apps: [] }))
+        )
 
         assert.strictEqual((yield* Effect.flip(stale))._tag, "Forbidden")
 
-        yield* db.transaction((tx) => Endpoints.replay(call(tx), current.id, "confirmed"))
+        yield* db.transaction((tx) => Endpoints.replay(current.id, "confirmed").pipe(asRequest(call(tx))))
         yield* deliver(receiver, ["alpha"])
 
         assert.lengthOf(seen, 2)
@@ -342,14 +351,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
       yield* Effect.gen(function*() {
         const db = yield* Database
         const endpoint = yield* db.transaction((tx) =>
-          Endpoints.create(call(tx), {
+          Endpoints.create({
             direction: "outgoing",
             destination: target,
             app: "alpha",
             events: ["settings.updated"],
             key: key(),
             label: "Retries"
-          })
+          }).pipe(asRequest(call(tx)))
         )
         const push = Effect.fnUntraced(function*() {
           const id = yield* db.transaction((tx) =>

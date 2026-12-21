@@ -6,6 +6,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { DeviceTarget, Pair, PairingCode, Poll } from "@envoyos/protocol/IdentityDevices"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, RateLimited, Unauthorized } from "@envoyos/sdk/Errors"
 import { DeviceId } from "@envoyos/sdk/Identifiers"
@@ -13,7 +14,7 @@ import { and, desc, eq, gt, isNotNull, isNull, lt } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomBytes, randomUUID } from "node:crypto"
 
-import { audit, type Call } from "../Contract.ts"
+import { audit, CurrentActor, RequestContext } from "../Contract.ts"
 import { devices } from "./Schema.ts"
 
 const details = {
@@ -34,18 +35,22 @@ const details = {
  * @category mutations
  * @since 0.0.1
  */
-export const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
-  if (call.actor?.kind === "guest") return yield* new Forbidden()
+export const pair = Effect.fnUntraced(function*(input: unknown) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { apps, now } = yield* RequestContext
+
+  if (actor?.kind === "guest") return yield* new Forbidden()
   if (!Schema.is(Pair)(input)) return yield* new Invalid()
-  if (input.kind !== "terminal" && !call.apps.includes(input.app)) return yield* new Invalid({ field: "app" })
+  if (input.kind !== "terminal" && !apps.includes(input.app)) return yield* new Invalid({ field: "app" })
 
   const id = DeviceId.make(randomUUID())
   const code = randomBytes(8).toString("hex").toUpperCase().replace(/(.{4})(?=.)/g, "$1-")
   const poll = opaqueToken()
-  const pairUntil = call.now + 600_000
+  const pairUntil = now + 600_000
 
-  yield* call.tx.delete(devices).where(and(isNull(devices.owner), lt(devices.pairUntil, call.now)))
-  yield* call.tx.insert(devices).values({
+  yield* tx.delete(devices).where(and(isNull(devices.owner), lt(devices.pairUntil, now)))
+  yield* tx.insert(devices).values({
     id,
     label: input.label,
     kind: input.kind,
@@ -55,7 +60,7 @@ export const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
     pairUntil,
     codeDigest: sha256Base64Url(code),
     pollDigest: sha256Base64Url(poll),
-    nextPoll: call.now
+    nextPoll: now
   })
 
   return { id, code, poll, pairUntil }
@@ -70,33 +75,36 @@ export const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
  * @category mutations
  * @since 0.0.1
  */
-export const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
+export const poll = Effect.fnUntraced(function*(input: unknown) {
+  const tx = yield* CurrentTransaction
+  const { now, apps } = yield* RequestContext
+
   if (!Schema.is(Poll)(input)) return yield* new Invalid()
 
-  const [request] = yield* call.tx.select().from(devices).where(and(
+  const [request] = yield* tx.select().from(devices).where(and(
     eq(devices.pollDigest, sha256Base64Url(input.poll)),
     eq(devices.revoked, false),
-    gt(devices.pairUntil, call.now),
+    gt(devices.pairUntil, now),
     lt(devices.polls, 120)
   )).for("update")
 
-  if (!request || (request.kind !== "terminal" && !call.apps.includes(request.app))) return yield* new Missing()
+  if (!request || (request.kind !== "terminal" && !apps.includes(request.app))) return yield* new Missing()
 
   const match = eq(devices.id, request.id)
   if (!request.owner) {
-    if (request.nextPoll > call.now) {
-      return yield* new RateLimited({ retryAfter: Math.max(1, Math.ceil((request.nextPoll - call.now) / 1000)) })
+    if (request.nextPoll > now) {
+      return yield* new RateLimited({ retryAfter: Math.max(1, Math.ceil((request.nextPoll - now) / 1000)) })
     }
 
-    yield* call.tx.update(devices).set({ polls: request.polls + 1, nextPoll: call.now + 5_000 }).where(match)
+    yield* tx.update(devices).set({ polls: request.polls + 1, nextPoll: now + 5_000 }).where(match)
     return { status: "pending" as const, id: request.id }
   }
 
   const token = opaqueToken()
-  const expires = call.now + 30 * 86_400_000
+  const expires = now + 30 * 86_400_000
 
-  yield* call.tx.update(devices).set({ pollDigest: null, tokenDigest: sha256Base64Url(token), expires }).where(match)
-  yield* audit(call, "device.issue", request.id)
+  yield* tx.update(devices).set({ pollDigest: null, tokenDigest: sha256Base64Url(token), expires }).where(match)
+  yield* audit("device.issue", request.id)
 
   return { status: "approved" as const, id: request.id, token, expires }
 })
@@ -108,17 +116,20 @@ export const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
  * @category queries
  * @since 0.0.1
  */
-export const listDevices = Effect.fnUntraced(function*(call: Call) {
-  if (!call.actor) return yield* new Unauthorized()
-  if (call.actor.kind !== "owner") return yield* new Forbidden()
+export const listDevices = Effect.fnUntraced(function*() {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+
+  if (!actor) return yield* new Unauthorized()
+  if (actor.kind !== "owner") return yield* new Forbidden()
 
   return {
-    devices: yield* call.tx.select({
+    devices: yield* tx.select({
       ...details,
       expires: devices.expires,
       lastUse: devices.lastUse,
       revoked: devices.revoked
-    }).from(devices).where(eq(devices.owner, call.actor.id)).orderBy(desc(devices.pairUntil))
+    }).from(devices).where(eq(devices.owner, actor.id)).orderBy(desc(devices.pairUntil))
   }
 })
 
@@ -130,24 +141,28 @@ export const listDevices = Effect.fnUntraced(function*(call: Call) {
  * @category mutations
  * @since 0.0.1
  */
-export const reviewPairing = Effect.fnUntraced(function*(call: Call, input: unknown, approve: boolean) {
-  if (!call.actor) return yield* new Unauthorized()
-  if (call.actor.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+export const reviewPairing = Effect.fnUntraced(function*(input: unknown, approve: boolean) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now, apps } = yield* RequestContext
+
+  if (!actor) return yield* new Unauthorized()
+  if (actor.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(PairingCode)(input)) return yield* new Invalid()
 
-  const [request] = yield* call.tx.select(details).from(devices).where(and(
+  const [request] = yield* tx.select(details).from(devices).where(and(
     eq(devices.codeDigest, sha256Base64Url(input.code)),
     isNull(devices.owner),
     eq(devices.revoked, false),
-    gt(devices.pairUntil, call.now),
+    gt(devices.pairUntil, now),
     lt(devices.polls, 120)
   )).for("update")
-  if (!request || (request.kind !== "terminal" && !call.apps.includes(request.app))) return yield* new Missing()
+  if (!request || (request.kind !== "terminal" && !apps.includes(request.app))) return yield* new Missing()
 
   if (approve) {
-    yield* call.tx.update(devices).set({ owner: call.actor.id, codeDigest: null }).where(eq(devices.id, request.id))
-    yield* audit(call, "device.approve", request.id)
+    yield* tx.update(devices).set({ owner: actor.id, codeDigest: null }).where(eq(devices.id, request.id))
+    yield* audit("device.approve", request.id)
   }
 
   return request
@@ -161,25 +176,29 @@ export const reviewPairing = Effect.fnUntraced(function*(call: Call, input: unkn
  * @category mutations
  * @since 0.0.1
  */
-export const rotateDevice = Effect.fnUntraced(function*(call: Call, input: unknown) {
-  if (!call.actor) return yield* new Unauthorized()
-  if (call.actor.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+export const rotateDevice = Effect.fnUntraced(function*(input: unknown) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now } = yield* RequestContext
+
+  if (!actor) return yield* new Unauthorized()
+  if (actor.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(DeviceTarget)(input)) return yield* new Invalid()
 
   const token = opaqueToken()
-  const [row] = yield* call.tx.update(devices).set({ tokenDigest: sha256Base64Url(token) })
+  const [row] = yield* tx.update(devices).set({ tokenDigest: sha256Base64Url(token) })
     .where(and(
-      eq(devices.owner, call.actor.id),
+      eq(devices.owner, actor.id),
       eq(devices.id, input.id),
       eq(devices.revoked, false),
       isNotNull(devices.tokenDigest),
-      gt(devices.expires, call.now)
+      gt(devices.expires, now)
     ))
     .returning({ id: devices.id, expires: devices.expires })
   if (!row) return yield* new Missing()
 
-  yield* audit(call, "device.rotate", input.id)
+  yield* audit("device.rotate", input.id)
   return { ...row, token }
 })
 
@@ -190,18 +209,21 @@ export const rotateDevice = Effect.fnUntraced(function*(call: Call, input: unkno
  * @category mutations
  * @since 0.0.1
  */
-export const revokeDevice = Effect.fnUntraced(function*(call: Call, input: unknown) {
-  if (!call.actor) return yield* new Unauthorized()
-  if (call.actor.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+export const revokeDevice = Effect.fnUntraced(function*(input: unknown) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+
+  if (!actor) return yield* new Unauthorized()
+  if (actor.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(DeviceTarget)(input)) return yield* new Invalid()
 
-  const owned = and(eq(devices.owner, call.actor.id), eq(devices.id, input.id))
-  const [row] = yield* call.tx.update(devices).set({ revoked: true, tokenDigest: null, pollDigest: null })
+  const owned = and(eq(devices.owner, actor.id), eq(devices.id, input.id))
+  const [row] = yield* tx.update(devices).set({ revoked: true, tokenDigest: null, pollDigest: null })
     .where(and(owned, eq(devices.revoked, false))).returning({ id: devices.id })
 
   if (!row) {
-    const [revoked] = yield* call.tx.select({ id: devices.id }).from(devices).where(
+    const [revoked] = yield* tx.select({ id: devices.id }).from(devices).where(
       and(owned, eq(devices.revoked, true))
     )
 
@@ -209,7 +231,7 @@ export const revokeDevice = Effect.fnUntraced(function*(call: Call, input: unkno
     return revoked
   }
 
-  yield* audit(call, "device.revoke", input.id)
+  yield* audit("device.revoke", input.id)
 
   return row
 })
@@ -221,21 +243,21 @@ export const revokeDevice = Effect.fnUntraced(function*(call: Call, input: unkno
  * @category running
  * @since 0.0.1
  */
-export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, input: unknown) {
+export const deviceAccess = Effect.fnUntraced(function*(op: string, input: unknown) {
   switch (op) {
     case "pair":
-      return yield* pair(call, input)
+      return yield* pair(input)
     case "poll":
-      return yield* poll(call, input)
+      return yield* poll(input)
     case "devices":
-      return yield* listDevices(call)
+      return yield* listDevices()
     case "inspect":
     case "approve":
-      return yield* reviewPairing(call, input, op === "approve")
+      return yield* reviewPairing(input, op === "approve")
     case "rotate":
-      return yield* rotateDevice(call, input)
+      return yield* rotateDevice(input)
     case "revoke":
-      return yield* revokeDevice(call, input)
+      return yield* revokeDevice(input)
     default:
       return yield* new Invalid({ field: "operation" })
   }

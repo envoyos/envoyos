@@ -6,7 +6,7 @@
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { context, deployment, type Principal } from "@envoyos/integrations/Authority"
+import { authority, deployment, type Principal } from "@envoyos/integrations/Authority"
 import { assess, calendar } from "@envoyos/limits/Policy"
 import { send } from "@envoyos/notifications/Inbox"
 import type * as AI from "@envoyos/protocol/AI"
@@ -93,7 +93,7 @@ export const configure = Effect.fn("AI.budget")(function*(principal: Principal, 
         set: { config }
       }).returning()
 
-    yield* audit(yield* context(tx, principal), "ai.budget", row.id)
+    yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("ai.budget", row.id))
 
     return {
       id: row.id,
@@ -124,7 +124,7 @@ export const remove = Effect.fn("AI.removeBudget")(function*(principal: Principa
 
     if (!removed) return yield* reject("Conflict")
 
-    yield* audit(yield* context(tx, principal), "ai.budget.remove", id)
+    yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("ai.budget.remove", id))
 
     return removed
   }))
@@ -372,7 +372,7 @@ export const reconcile = Effect.fn("AI.reconcile")(function*(principal: Principa
 
     yield* record(tx, { ...scope, ...row }, { ...scope, ...updated })
 
-    yield* audit(yield* context(tx, principal), "ai.reconcile", row.id)
+    yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("ai.reconcile", row.id))
 
     return updated
   }))

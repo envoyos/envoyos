@@ -4,8 +4,9 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { devices, guests, invitations } from "@envoyos/identity/access/Schema"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { shares } from "@envoyos/sharing/Schema"
@@ -34,13 +35,15 @@ const shareTerms = {
 
 /** @internal */
 export const accessInventory = Effect.fn("Access.inventory")(function*(
-  call: Call,
   section: "sessions" | "devices" | "guests" | "credentials" | "shares" | "audit",
   before?: string
 ) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now, apps } = yield* RequestContext
 
-  const { tx, actor } = call
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+
   const page = (table: Table & { id: SQLWrapper }, time: SQLWrapper, scope?: SQL) => {
     const cursor = before
       ? sql`(${time}, ${table.id}) < (
@@ -57,7 +60,7 @@ export const accessInventory = Effect.fn("Access.inventory")(function*(
       const { where, order } = page(
         families,
         families.verified,
-        and(eq(families.subject, actor.id), gt(families.expires, call.now))
+        and(eq(families.subject, actor.id), gt(families.expires, now))
       )
 
       return yield* tx.select({
@@ -94,7 +97,7 @@ export const accessInventory = Effect.fn("Access.inventory")(function*(
         name: invitations.label,
         app: sql<string>`coalesce(${installations.slug}, ${invitations.app})`,
         // Demo invitations target a registered app. Installed-app invitations hold the installation ID.
-        demo: sql<boolean>`${inArray(invitations.app, [...call.apps])}`,
+        demo: sql<boolean>`${inArray(invitations.app, [...apps])}`,
         role: invitations.role,
         workspace: invitations.workspace,
         actions: invitations.actions,
@@ -148,8 +151,8 @@ export const accessInventory = Effect.fn("Access.inventory")(function*(
         const row = { ...grant, app, name }
 
         if (grant.revoked !== null) return { ...row, status: "Revoked" }
-        if (grant.expires <= call.now) return { ...row, status: "Expired" }
-        if (unavailable || (grant.installationRevision === null && !call.apps.includes(grant.app))) {
+        if (grant.expires <= now) return { ...row, status: "Expired" }
+        if (unavailable || (grant.installationRevision === null && !apps.includes(grant.app))) {
           return { ...row, status: "Unavailable" }
         }
         if (grant.limit !== null && grant.uses >= grant.limit) return { ...row, status: "Limit reached" }

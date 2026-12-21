@@ -7,12 +7,12 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { context, deployment, type Principal } from "@envoyos/integrations/Authority"
+import { authority, deployment, type Principal } from "@envoyos/integrations/Authority"
 import { credential } from "@envoyos/integrations/Connections"
 import * as AI from "@envoyos/protocol/AI"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Clock, Effect, Schema } from "effect"
 
 import { AIConfig } from "./AIConfig.ts"
 import { reject } from "./Errors.ts"
@@ -58,11 +58,8 @@ export const connect = Effect.fn("AI.connect")(function*(principal: Principal, s
   const environment = yield* deployment
 
   const id = yield* db.transaction((tx) => Effect.gen(function*() {
-    return yield* credentials.store(
-      yield* context(tx, principal),
-      "ai",
-      environment + ":" + secret.provider,
-      secret.key
+    return yield* authority(tx, principal, yield* Clock.currentTimeMillis)(
+      credentials.store("ai", environment + ":" + secret.provider, secret.key)
     )
   }))
 
@@ -151,7 +148,8 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
     if (previous) yield* tx.update(profiles).set({ current: false }).where(eq(profiles.id, previous.id))
 
     const revision = (previous?.revision ?? 0) + 1
-    const call = yield* context(tx, principal)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
     const [stored] = yield* tx.insert(profiles).values({
       owner,
       environment,
@@ -159,10 +157,10 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
       revision,
       config: { ...config, revision },
       current: true,
-      created: call.now
+      created: now
     }).returning()
 
-    yield* audit(call, "ai.configure", stored.id)
+    yield* asPrincipal(audit("ai.configure", stored.id))
 
     return stored.config
   }))
@@ -380,12 +378,8 @@ export const access = Effect.fnUntraced(function*(principal: Principal, profile:
   const environment = yield* deployment
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    return yield* credentials.use(
-      yield* context(tx, principal),
-      id,
-      "ai",
-      environment + ":" + profile.provider,
-      Effect.succeed
+    return yield* authority(tx, principal, yield* Clock.currentTimeMillis)(
+      credentials.use(id, "ai", environment + ":" + profile.provider, Effect.succeed)
     )
   }))
 })

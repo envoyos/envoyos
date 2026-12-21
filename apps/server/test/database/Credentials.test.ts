@@ -9,6 +9,7 @@ import { ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 
+import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const ring = (current: string, keys: Record<string, string>) => Credentials.layer.pipe(Layer.provide([
@@ -39,24 +40,20 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
         const store = Effect.gen(function*() {
           const service = yield* Credentials
           return yield* db.transaction((tx) =>
-            service.store(call(tx), "integrations", "fixture", Redacted.make(marker))
+            service.store("integrations", "fixture", Redacted.make(marker)).pipe(asRequest(call(tx)))
           )
         })
         const ids = yield* Effect.all([store, store]).pipe(Effect.provide(ring("a", { a })))
         const rotate = Effect.gen(function*() {
           const service = yield* Credentials
-          return yield* db.transaction((tx) => service.rotate(call(tx)))
+          return yield* db.transaction((tx) => service.rotate().pipe(asRequest(call(tx))))
         }).pipe(Effect.provide(ring("b", { a, b })))
         const read = Effect.gen(function*() {
           const service = yield* Credentials
           for (const id of ids) {
             const matches = yield* db.transaction((tx) =>
-              service.use(
-                call(tx),
-                id,
-                "integrations",
-                "fixture",
-                (key) => Effect.succeed(Redacted.value(key) === marker)
+              service.use(id, "integrations", "fixture", (key) => Effect.succeed(Redacted.value(key) === marker)).pipe(
+                asRequest(call(tx))
               )
             )
             assert.isTrue(matches)
@@ -95,9 +92,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
       yield* Effect.gen(function*() {
         const db = yield* Database
         const service = yield* Credentials
-        const id = yield* db.transaction((tx) => service.store(call(tx), "integrations", "fixture", Redacted.make("k")))
+        const id = yield* db.transaction((tx) =>
+          service.store("integrations", "fixture", Redacted.make("k")).pipe(asRequest(call(tx)))
+        )
         const use = (id: string) =>
-          db.transaction((tx) => service.use(call(tx), id, "integrations", "fixture", () => Effect.void))
+          db.transaction((tx) =>
+            service.use(id, "integrations", "fixture", () => Effect.void).pipe(asRequest(call(tx)))
+          )
 
         yield* db.update(vault).set({ suspended: true }).where(eq(vault.id, id))
 

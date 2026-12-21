@@ -6,8 +6,8 @@
 import { active, type Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
-import { Database, type Transaction } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction, Database, type Transaction } from "@envoyos/database/Database"
+import { CurrentActor, provideRequest, RequestContext } from "@envoyos/identity/Contract"
 import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { ObjectId, ShareId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Job } from "@envoyos/sdk/Processing"
@@ -56,13 +56,17 @@ const revoke = Schema.Struct({ revoke: ShareId })
  * @internal
  */
 export const storageOperation = Effect.fn("Installed.storage")(
-  function*(call: Call, installation: Installation, operation: string, resource: string, payload: Schema.Json) {
-    if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  function*(installation: Installation, operation: string, resource: string, payload: Schema.Json) {
+    const actor = yield* CurrentActor
+    const request = yield* RequestContext
+    const { traceId, now } = request
+
+    if (actor?.kind !== "owner") return yield* new Forbidden()
     if (!installation.release.manifest.resources?.some((item) => item.name === resource)) return yield* new Missing()
     const app = installation.id
-    const owner = call.actor.id
+    const owner = actor.id
     const collection = collectionId(app, resource)
-    const { tx, now } = call
+    const tx = yield* CurrentTransaction
     const access: Access = {
       app,
       owner,
@@ -77,11 +81,11 @@ export const storageOperation = Effect.fn("Installed.storage")(
       ...access,
       check: Effect.fnUntraced(function*(transaction, mode, bytes) {
         const span = yield* Effect.currentSpan.pipe(Effect.option)
-        const origin = Option.match(span, { onNone: () => "", onSome: ({ spanId }) => call.traceId + ":" + spanId })
-        yield* transaction.execute(sql`select set_config('workspace.trace',${call.traceId},true),
+        const origin = Option.match(span, { onNone: () => "", onSome: ({ spanId }) => traceId + ":" + spanId })
+        yield* transaction.execute(sql`select set_config('workspace.trace',${traceId},true),
           set_config('workspace.originating_span',${origin},true)`)
         yield* access.check(transaction, mode, bytes)
-        const live = yield* active({ ...call, tx: transaction }, app)
+        const live = yield* active(app).pipe(Effect.provideService(CurrentTransaction, transaction))
         if (live.revision !== installation.revision) return yield* new Conflict()
       })
     }
@@ -241,7 +245,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
       const row = yield* file(payload.id)
       if (row.sourceId && payload.kind !== "scan" && payload.kind !== "metadata") return yield* new Invalid()
 
-      return yield* runJob(call, current, row, payload)
+      return yield* runJob(current, row, payload)
     }
     if (operation === "storage.objects.share") {
       if (Schema.is(revoke)(payload)) {
@@ -259,7 +263,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
           )
         )
         if (!row) return yield* new Missing()
-        yield* revokeShare(call, row)
+        yield* revokeShare(row)
         return true
       }
       if (!Schema.is(grant)(payload)) return yield* new Invalid()
@@ -275,13 +279,20 @@ export const storageOperation = Effect.fn("Installed.storage")(
       > = (
         work
       ) =>
-        Effect.flatMap(Database, (db) =>
-          db.transaction((transaction) =>
-            guard(transaction).pipe(Effect.andThen(work(
-              { ...call, tx: transaction, apps: [app] },
-              (_app, id, _actions, type, live) => resourceVersion(transaction, app, id, type, now, live)
-            )))
-          ))
+        Effect.flatMap(
+          Database,
+          (db) =>
+            db.transaction((transaction) =>
+              guard(transaction).pipe(
+                Effect.andThen(
+                  work((_app, id, _actions, type, live) => resourceVersion(transaction, app, id, type, now, live)).pipe(
+                    // The share commits after this request, so it keeps the caller it was authorized for.
+                    provideRequest(transaction, actor, { ...request, apps: [app] })
+                  )
+                )
+              )
+            )
+        )
       return Effect.gen(function*() {
         const result = yield* createShare(
           transact,
@@ -304,21 +315,24 @@ export const storageOperation = Effect.fn("Installed.storage")(
 
 /** Presentation hint only. Reservation, publication and reads check current authority again. @internal */
 export const storageAvailability = Effect.fnUntraced(
-  function*(call: Call, installation: Installation, resource: string | undefined, operation: string) {
+  function*(installation: Installation, resource: string | undefined, operation: string) {
+    const tx = yield* CurrentTransaction
+    const actor = yield* CurrentActor
+
     const { id: app, release } = installation
     if (
-      call.actor?.kind !== "owner" || !installation.grants.includes(operation) ||
+      actor?.kind !== "owner" || !installation.grants.includes(operation) ||
       (resource !== undefined && !release.manifest.resources?.some((item) => item.name === resource))
     ) return { _tag: "Denied" } as const
-    if (yield* blocked(call.tx, "storage", [app])) return { _tag: "Disabled" } as const
+    if (yield* blocked(tx, "storage", [app])) return { _tag: "Disabled" } as const
     if (usesProvider(operation) && !(yield* StorageProvider).locations.length) return { _tag: "NotConfigured" } as const
 
     if (operation === "storage.objects.reserve") {
-      const usage = (yield* inventory(call.tx, [app], call.actor.id))(app)
+      const usage = (yield* inventory(tx, [app], actor.id))(app)
       if (usage.stored + usage.reserved >= usage.limit) return { _tag: "QuotaExceeded" } as const
       if (resource !== undefined) {
-        const scope = { app, owner: call.actor.id, collectionId: collectionId(app, resource) }
-        const full = yield* checkCollection(call.tx, scope, undefined, 1).pipe(
+        const scope = { app, owner: actor.id, collectionId: collectionId(app, resource) }
+        const full = yield* checkCollection(tx, scope, undefined, 1).pipe(
           Effect.as(false),
           Effect.catchTag("UploadError", () => Effect.succeed(true))
         )
@@ -332,9 +346,9 @@ export const storageAvailability = Effect.fnUntraced(
 
 /** Return expected transfer failures as data on the installed application channel only. @internal */
 export const installedStorageOperation = Effect.fnUntraced(
-  function*(call: Call, installation: Installation, operation: string, resource: string, payload: Schema.Json) {
+  function*(installation: Installation, operation: string, resource: string, payload: Schema.Json) {
     const failure = (error: UploadError) => Effect.succeed({ storageFailure: error.reason })
-    const value = yield* storageOperation(call, installation, operation, resource, payload).pipe(
+    const value = yield* storageOperation(installation, operation, resource, payload).pipe(
       Effect.catchTag("UploadError", failure)
     )
 

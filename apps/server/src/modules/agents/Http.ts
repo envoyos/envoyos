@@ -8,14 +8,14 @@ import * as Definitions from "@envoyos/agents/Definitions"
 import * as Runs from "@envoyos/agents/Runs"
 import { agents, forApplication } from "@envoyos/api/Agents"
 import { listActive } from "@envoyos/applications/Registry"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor } from "@envoyos/identity/Contract"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Forbidden, Unauthorized } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
+import { transact } from "../../platform/http/Request.ts"
 import { ownerPrincipal } from "../integrations/Principal.ts"
 
 const failed = Failure.declare((error) => Failure.integration(error) ?? Failure.job(error))
@@ -27,11 +27,13 @@ const authorized = (apps: ReadonlyArray<string>) => <A, E, R>(work: (actor: Prin
  * Only active installations with both execution grants may offer templates to the owner.
  * @internal
  */
-export const setup = Effect.fnUntraced(function*(call: Call) {
-  if (!call.actor) return yield* new Unauthorized()
-  if (call.actor.kind !== "owner") return yield* new Forbidden()
+export const setup = Effect.fnUntraced(function*() {
+  const actor = yield* CurrentActor
 
-  const installed = yield* listActive(call)
+  if (!actor) return yield* new Unauthorized()
+  if (actor.kind !== "owner") return yield* new Forbidden()
+
+  const installed = yield* listActive()
 
   return installed.filter((app) =>
     app.credential && !app.restoring && app.grants.includes("agents.run") && app.grants.includes("intelligence.use")
@@ -58,7 +60,7 @@ export const agentRoutes = (apps: ReadonlyArray<string>) => {
   const owner = authorized(apps)
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(agents), "agents", (handlers) => handlers.handleAll({
     setup: () =>
-      transact(apps, setup).pipe(
+      transact(apps, setup()).pipe(
         Effect.map((installed) => [
           ...installed,
           ...apps.map((id) => ({ id, name: id, installed: false, tools: true, templates: [] }))

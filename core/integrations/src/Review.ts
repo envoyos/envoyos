@@ -10,9 +10,9 @@ import { vault } from "@envoyos/identity/Schema"
 import { invocation } from "@envoyos/protocol/Integrations"
 import { type BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
-import { Effect, Redacted, Schema } from "effect"
+import { Clock, Effect, Redacted, Schema } from "effect"
 
-import { context, fresh, type Principal, reject } from "./Authority.ts"
+import { authority, fresh, type Principal, reject } from "./Authority.ts"
 import { executions, type executionSources } from "./Schema.ts"
 
 /**
@@ -39,7 +39,8 @@ export const stored = Effect.fnUntraced(
 
     if (!Schema.is(ReceiptId)(id)) return yield* reject("Missing")
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* context(tx, principal)
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
       const [row] = yield* tx.select().from(executions).where(and(
         eq(executions.owner, principal.owner),
         eq(executions.id, id),
@@ -53,7 +54,7 @@ export const stored = Effect.fnUntraced(
           : undefined
       )).for("share")
 
-      if (!row || row.updated + 900000 <= call.now) return yield* reject("Missing")
+      if (!row || row.updated + 900000 <= now) return yield* reject("Missing")
 
       const [key] = yield* tx.select({ id: vault.id }).from(vault).where(and(
         eq(vault.owner, principal.owner),
@@ -63,12 +64,13 @@ export const stored = Effect.fnUntraced(
 
       if (!key) return yield* reject("Missing")
 
-      const request = yield* credentials.use(
-        call,
-        key.id,
-        "approval",
-        id,
-        (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
+      const request = yield* asPrincipal(
+        credentials.use(
+          key.id,
+          "approval",
+          id,
+          (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
+        )
       )
 
       return { receipt: row, request }

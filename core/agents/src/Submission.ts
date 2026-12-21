@@ -9,11 +9,11 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { submission } from "@envoyos/protocol/Agents"
 import { type AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
-import { Effect } from "effect"
+import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { children, current } from "./Definitions.ts"
@@ -38,7 +38,8 @@ export const enqueue = Effect.fnUntraced(function*(
   source: "manual" | "event" | "schedule"
 ) {
   const environment = yield* deployment
-  const call = yield* context(tx, principal)
+  const now = yield* Clock.currentTimeMillis
+  const asPrincipal = authority(tx, principal, now)
   const owner = principal.owner
   const key = sha256Base64Url(JSON.stringify([source, input.key]))
   const hash = sha256Base64Url(JSON.stringify([agent, input]))
@@ -72,7 +73,7 @@ export const enqueue = Effect.fnUntraced(function*(
 
   const { selected, reserved } = yield* children(tx, principal, app, row.policy, grants)
   const root = AgentRunId.make(randomUUID())
-  const deadline = call.now + row.policy.timeout
+  const deadline = now + row.policy.timeout
 
   const insert = Effect.fnUntraced(function*(definition: Definition, task: string, position: number) {
     const child = position >= 0
@@ -88,8 +89,8 @@ export const enqueue = Effect.fnUntraced(function*(
     })
 
     const payload = yield* encode({ task, context: text, observations: [] })
-    const state = yield* credentials.storeManaged(call, "agent", id, payload)
-    const until = Math.min(deadline, call.now + policy.timeout)
+    const state = yield* asPrincipal(credentials.storeManaged("agent", id, payload))
+    const until = Math.min(deadline, now + policy.timeout)
     const waiting = child ? position >= (row.policy.parallelism ?? 1) : selected.length > 0
 
     const [created] = yield* tx.insert(runs).values({
@@ -109,9 +110,9 @@ export const enqueue = Effect.fnUntraced(function*(
       grants: permitted,
       pins: revisions,
       status: waiting ? "waiting_children" : "queued",
-      created: call.now,
-      updated: call.now,
-      due: call.now,
+      created: now,
+      updated: now,
+      due: now,
       deadline: until,
       expires: until + Math.min(row.policy.retention, policy.retention),
       budget: child ? policy.maxCost : policy.maxCost - reserved
@@ -125,7 +126,7 @@ export const enqueue = Effect.fnUntraced(function*(
   const parent = yield* insert(row, input.task, -1)
 
   yield* Effect.forEach(selected, (child, index) => insert(child, child.task, index))
-  yield* audit(call, "agent.submit", root)
+  yield* asPrincipal(audit("agent.submit", root))
 
   return { id: root, status: parent.status }
 })

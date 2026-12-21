@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { retentionRuns } from "@envoyos/database/schema/Retention"
-import type { Call } from "@envoyos/identity/Contract"
 import { defaultRetention, RetentionPolicy } from "@envoyos/protocol/Retention"
 import * as Settings from "@envoyos/settings/Settings"
 import { Effect, Schema } from "effect"
@@ -22,10 +22,12 @@ const day = 86_400_000
  * @category operations
  * @since 0.0.1
  */
-export const retentionStatus = Effect.fn("Retention.status")(function*(call: Call) {
-  const setting = yield* Settings.readUncached(call, "system", "", "retention")
+export const retentionStatus = Effect.fn("Retention.status")(function*() {
+  const tx = yield* CurrentTransaction
+
+  const setting = yield* Settings.readUncached("system", "", "retention")
   const policy = yield* Schema.decodeUnknownEffect(RetentionPolicy)(setting.value)
-  const rows = yield* call.tx.select().from(retentionRuns).orderBy(retentionRuns.target)
+  const rows = yield* tx.select().from(retentionRuns).orderBy(retentionRuns.target)
 
   const fixed = targets.flatMap(({ name, category }) =>
     typeof category === "number" ? [{ target: name, days: category / day }] : []
@@ -50,8 +52,8 @@ export const retentionStatus = Effect.fn("Retention.status")(function*(call: Cal
  * @since 0.0.1
  */
 export const changeRetention = Effect.fn("Retention.change")(
-  function*(call: Call, change: { readonly revision: number; readonly policy: RetentionPolicy }) {
-    const result = yield* Settings.write(call, "system", "", "retention", {
+  function*(change: { readonly revision: number; readonly policy: RetentionPolicy }) {
+    const result = yield* Settings.write("system", "", "retention", {
       scope: "owner",
       revision: change.revision,
       value: change.policy

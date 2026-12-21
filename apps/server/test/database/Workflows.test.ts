@@ -23,6 +23,8 @@ import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/ht
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
+
+import { asRequest } from "../fixtures/Request.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
 import { wakes } from "../fixtures/Wakes.ts"
 
@@ -73,12 +75,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
           traceId: randomUUID(),
           origin: "https://api.os.localhost"
         }
-        const toggle = (blocked: boolean, fresh = true) => db.transaction((tx) =>
-          changeCapability(
-            { ...operator, tx, actor: { ...operator.actor, fresh } },
-            { app, capability: "storage", blocked }
+        const toggle = (blocked: boolean, fresh = true) =>
+          db.transaction((tx) =>
+            changeCapability({ app, capability: "storage", blocked }).pipe(
+              asRequest({ ...operator, tx, actor: { ...operator.actor, fresh } })
+            )
           )
-        )
         const item = { app, owner: account, key: "example" }
         const write = charge(db, item, 50, Effect.void, Effect.void)
 
@@ -89,7 +91,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
           "interrupted"
         )
         yield* toggle(true)
-        const [installation] = yield* db.transaction((tx) => workloads({ ...operator, tx }))
+        const [installation] = yield* db.transaction((tx) => workloads().pipe(asRequest({ ...operator, tx })))
         assert.deepStrictEqual(installation.blocked, ["storage"])
         assert.strictEqual(installation.storage.stored, 50)
         yield* write.pipe(expectFailure({ _tag: "Forbidden" }))

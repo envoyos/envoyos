@@ -9,6 +9,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { terminal } from "../../src/modules/identity/Terminal.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Terminal", (it) => {
@@ -40,7 +41,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Terminal", (it) => {
         const open = yield* db.transaction((tx) =>
           Effect.gen(function*() {
             const call = { tx, now, apps: [], origin: "local", traceId: randomUUID(), actor: undefined }
-            const snapshot = yield* terminal(call, token, "whoami", [])
+            const snapshot = yield* terminal(token, "whoami", []).pipe(asRequest(call))
             yield* Deferred.succeed(read, void 0)
             yield* Deferred.await(release)
             return yield* snapshot

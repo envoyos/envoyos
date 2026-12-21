@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { AIError } from "@envoyos/ai/Errors"
+import { InstallationConflict, QuotaConflict } from "@envoyos/applications/Conflicts"
 import { Conflict as RegistryConflict } from "@envoyos/applications/Registry"
 import { EventError } from "@envoyos/events/Events"
 import { IntegrationError } from "@envoyos/integrations/Authority"
@@ -15,8 +16,6 @@ import { JobError } from "@envoyos/workflows/Jobs"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { Cause, Effect, Exit } from "effect"
 
-import { InstallationConflict } from "../../src/modules/workspace/Installation.ts"
-import { QuotaConflict } from "../../src/modules/workspace/Workloads.ts"
 import * as Failure from "../../src/platform/http/Failure.ts"
 
 const map = (error: unknown) =>

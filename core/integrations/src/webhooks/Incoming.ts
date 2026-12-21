@@ -5,8 +5,9 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { relayEvent } from "@envoyos/protocol/Webhooks"
 import { and, eq, sql } from "drizzle-orm"
@@ -28,12 +29,13 @@ const decode = Schema.decodeUnknownOption(Schema.fromJsonString(relayEvent))
  * @since 0.0.1
  */
 export const receive = Effect.fn("Webhooks.receive")(
-  function*(call: Call, name: string, id: string, message: Message, signature: string) {
+  function*(name: string, id: string, message: Message, signature: string) {
+    const tx = yield* CurrentTransaction
+    const { now, traceId } = yield* RequestContext
+
     const provider = providers.find((item) => item === name)
 
     if (!provider || message.body.byteLength > 65536) return false
-
-    const { tx, now } = call
 
     const [row] = yield* tx.select({ endpoint: endpoints, connection: connections.id }).from(endpoints)
       .innerJoin(
@@ -57,7 +59,6 @@ export const receive = Effect.fn("Webhooks.receive")(
 
     const vault = yield* Credentials
     const valid = yield* vault.use(
-      { ...call, actor: { id: endpoint.owner, kind: "owner", fresh: false } },
       endpoint.credential,
       "webhooks",
       id,
@@ -66,7 +67,7 @@ export const receive = Effect.fn("Webhooks.receive")(
           Effect.map((secret) => verifies(message, secret, signature, now) ? "valid" as const : "rejected" as const),
           Effect.orElseSucceed(() => "malformed" as const)
         )
-    )
+    ).pipe(Effect.provideService(CurrentActor, { id: endpoint.owner, kind: "owner", fresh: false }))
 
     if (valid === "malformed") return yield* reject("InvalidKey")
     if (valid === "rejected") return yield* reject("SignatureOrTime")
@@ -99,7 +100,7 @@ export const receive = Effect.fn("Webhooks.receive")(
       return previous?.digest === digest ? true : yield* reject("ChangedPayload")
     }
 
-    yield* publish(tx, { app: "system", name: "webhook.received", id: saved.id, trace: call.traceId })
+    yield* publish(tx, { app: "system", name: "webhook.received", id: saved.id, trace: traceId })
 
     return true
   }

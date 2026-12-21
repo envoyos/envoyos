@@ -5,10 +5,11 @@
  * @since 0.0.1
  */
 import { currentTraceId } from "@envoyos/database/TraceContext"
+import { RequestContext } from "@envoyos/identity/Contract"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Effect } from "effect"
 
-import { currentOwner, transact } from "../../platform/http/Call.ts"
+import { currentOwner, transact } from "../../platform/http/Request.ts"
 import { availableApps } from "./Installed.ts"
 
 /**
@@ -21,13 +22,18 @@ import { availableApps } from "./Installed.ts"
 export const ownerPrincipal = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
   const { id, fresh } = yield* currentOwner
 
-  return yield* transact(apps, (call) =>
-    Effect.map(availableApps(call, apps), (available): Principal => ({
-      owner: id,
-      fresh,
-      apps: available,
-      trace: call.traceId
-    })))
+  return yield* transact(
+    apps,
+    Effect.gen(function*() {
+      const { traceId } = yield* RequestContext
+      return yield* Effect.map(availableApps(apps), (available): Principal => ({
+        owner: id,
+        fresh,
+        apps: available,
+        trace: traceId
+      }))
+    })
+  )
 })
 
 /**

@@ -5,8 +5,8 @@
  * @since 0.0.1
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { Database } from "@envoyos/database/Database"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
+import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { destinationRegistration } from "@envoyos/protocol/Notifications"
@@ -65,22 +65,26 @@ export const list = Effect.fn("Notifications.channels")(function*(owner: OwnerId
  * @since 0.0.1
  */
 export const register = Effect.fn("Notifications.register")(
-  function*(call: Call, input: typeof destinationRegistration.Type, origin: string) {
-    if (call.actor?.kind !== "owner") return yield* new Forbidden()
-    if (!call.actor.fresh) return yield* new FreshSignInRequired()
+  function*(input: typeof destinationRegistration.Type, origin: string) {
+    const tx = yield* CurrentTransaction
+    const actor = yield* CurrentActor
+    const { now } = yield* RequestContext
+
+    if (actor?.kind !== "owner") return yield* new Forbidden()
+    if (!actor.fresh) return yield* new FreshSignInRequired()
     if (!Schema.is(destinationRegistration)(input)) return yield* new Invalid()
 
-    const owner = call.actor.id
+    const owner = actor.id
     const target = input.destination
     const push = target.kind === "push"
     const fingerprint = sha256Base64Url(JSON.stringify(push ? [origin, target.device] : target))
 
-    const [previous] = yield* call.tx.select().from(channels).where(
+    const [previous] = yield* tx.select().from(channels).where(
       and(eq(channels.owner, owner), eq(channels.fingerprint, fingerprint))
     ).for("update")
 
-    if (previous && previous.created + 60000 > call.now) {
-      return yield* new RateLimited({ retryAfter: Math.ceil((previous.created + 60000 - call.now) / 1000) })
+    if (previous && previous.created + 60000 > now) {
+      return yield* new RateLimited({ retryAfter: Math.ceil((previous.created + 60000 - now) / 1000) })
     }
 
     const id = previous?.id ?? randomUUID()
@@ -88,7 +92,6 @@ export const register = Effect.fn("Notifications.register")(
 
     const credentials = yield* Credentials
     const credential = yield* credentials.store(
-      call,
       "notifications",
       "destination",
       Redacted.make(JSON.stringify(target))
@@ -102,21 +105,21 @@ export const register = Effect.fn("Notifications.register")(
       fingerprint,
       origin: push ? origin : null,
       device: push ? target.device : null,
-      created: call.now,
-      verified: push ? call.now : null,
+      created: now,
+      verified: push ? now : null,
       disabled: null,
       code: push ? null : sha256Base64Url(id + challenge),
-      expires: push ? null : call.now + 600000,
+      expires: push ? null : now + 600000,
       attempts: 0
     }
 
     if (previous) {
-      yield* call.tx.update(channels).set(details).where(eq(channels.id, id))
+      yield* tx.update(channels).set(details).where(eq(channels.id, id))
 
-      if (previous.credential) yield* call.tx.delete(vault).where(eq(vault.id, previous.credential))
-    } else yield* call.tx.insert(channels).values({ id, ...details })
+      if (previous.credential) yield* tx.delete(vault).where(eq(vault.id, previous.credential))
+    } else yield* tx.insert(channels).values({ id, ...details })
 
-    yield* audit(call, "notification.register", id)
+    yield* audit("notification.register", id)
 
     return Effect.gen(function*() {
       if (push) return { id, verification: "verified" as const }
@@ -138,17 +141,21 @@ export const register = Effect.fn("Notifications.register")(
  * @category operations
  * @since 0.0.1
  */
-export const verify = Effect.fn("Notifications.verify")(function*(call: Call, id: string, proof: string) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+export const verify = Effect.fn("Notifications.verify")(function*(id: string, proof: string) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now } = yield* RequestContext
 
-  const [row] = yield* call.tx.select().from(channels).where(
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
+
+  const [row] = yield* tx.select().from(channels).where(
     and(
       eq(channels.id, id),
-      eq(channels.owner, call.actor.id),
+      eq(channels.owner, actor.id),
       isNull(channels.verified),
       isNull(channels.disabled),
-      gt(channels.expires, call.now),
+      gt(channels.expires, now),
       lt(channels.attempts, 5)
     )
   ).for("update")
@@ -157,10 +164,10 @@ export const verify = Effect.fn("Notifications.verify")(function*(call: Call, id
 
   const verified = sha256Base64Url(id + proof) === row.code
 
-  yield* call.tx.update(channels).set(verified ? { code: null, verified: call.now } : { attempts: row.attempts + 1 })
+  yield* tx.update(channels).set(verified ? { code: null, verified: now } : { attempts: row.attempts + 1 })
     .where(eq(channels.id, id))
 
-  yield* audit(call, "notification.verify", id, verified ? "allow" : "deny")
+  yield* audit("notification.verify", id, verified ? "allow" : "deny")
 
   return { verified }
 })
@@ -172,21 +179,25 @@ export const verify = Effect.fn("Notifications.verify")(function*(call: Call, id
  * @category operations
  * @since 0.0.1
  */
-export const disable = Effect.fn("Notifications.disable")(function*(call: Call, id: string) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+export const disable = Effect.fn("Notifications.disable")(function*(id: string) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now } = yield* RequestContext
 
-  const [row] = yield* call.tx.update(channels).set({ disabled: call.now, code: null }).where(
-    and(eq(channels.owner, call.actor.id), eq(channels.id, id), isNull(channels.disabled))
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
+
+  const [row] = yield* tx.update(channels).set({ disabled: now, code: null }).where(
+    and(eq(channels.owner, actor.id), eq(channels.id, id), isNull(channels.disabled))
   ).returning()
 
   // The channel is disabled first, so erasing its target satisfies `channels_target` when the reference clears.
   if (row?.link) {
-    yield* call.tx.delete(telegramLinks).where(eq(telegramLinks.id, row.link))
-    yield* call.tx.delete(telegramCodes).where(eq(telegramCodes.owner, row.owner))
-  } else if (row?.credential) yield* call.tx.delete(vault).where(eq(vault.id, row.credential))
+    yield* tx.delete(telegramLinks).where(eq(telegramLinks.id, row.link))
+    yield* tx.delete(telegramCodes).where(eq(telegramCodes.owner, row.owner))
+  } else if (row?.credential) yield* tx.delete(vault).where(eq(vault.id, row.credential))
 
-  yield* audit(call, "notification.disable", id)
+  yield* audit("notification.disable", id)
 
   return { id }
 })

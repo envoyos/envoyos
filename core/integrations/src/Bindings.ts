@@ -14,7 +14,7 @@ import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { context, deployment, fresh, type Principal, reject } from "./Authority.ts"
+import { authority, deployment, fresh, type Principal, reject } from "./Authority.ts"
 import { addressed, allowedOperations, authorized, available } from "./Policy.ts"
 import { bindings, connections, grants, targets } from "./Schema.ts"
 import { authorizeSlot } from "./Setup.ts"
@@ -106,7 +106,7 @@ export const assign = Effect.fn("Bindings.assign")(function*(principal: Principa
     yield* tx.insert(grants).values(
       names.map((operation) => ({ binding: row.id, principal: owner, operation, revision: row.revision }))
     )
-    yield* audit(yield* context(tx, principal), "integration.bind", row.id)
+    yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("integration.bind", row.id))
     yield* publish(tx, { name: "binding.changed", id: row.id, app, trace: principal.trace })
 
     return row
@@ -284,7 +284,7 @@ export const revoke = Effect.fn("Bindings.revoke")(
 
       if (operation && !removed.length) return yield* reject("Missing")
 
-      yield* audit(yield* context(tx, principal), "integration.revoke", id)
+      yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("integration.revoke", id))
       yield* publish(tx, { name: "binding.changed", id, app: row.app, trace: principal.trace })
 
       return row

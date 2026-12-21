@@ -21,6 +21,7 @@ import { randomUUID } from "node:crypto"
 
 import { restore } from "../../src/modules/system/Restore.ts"
 import { jobs } from "../../src/modules/workflows/Jobs.ts"
+import { inRequest } from "../fixtures/Request.ts"
 
 type Operation = typeof Command.Encoded["operation"]
 
@@ -198,17 +199,7 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   const operator = Effect.fnUntraced(function*(input: typeof RestoreCommand.Type, fresh = true) {
     const at = yield* Clock.currentTimeMillis
     return yield* restore(
-      (work) =>
-        db.transaction((tx) =>
-          work({
-            tx,
-            origin: "local",
-            apps: [],
-            actor: { kind: "owner", id: account, fresh },
-            traceId: randomUUID(),
-            now: at
-          })
-        ),
+      (work) => db.transaction((tx) => inRequest(tx, { kind: "owner", id: account, fresh }, { now: at })(work)),
       input
     ).pipe(Effect.provide(NodeServices.layer))
   })

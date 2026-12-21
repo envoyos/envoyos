@@ -5,8 +5,9 @@
  * @since 0.0.1
  */
 import { liveGroup, type LiveHint, type LiveMessage, systemLive } from "@envoyos/api/Live"
-import type { Database } from "@envoyos/database/Database"
+import { CurrentTransaction, type Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { desc } from "drizzle-orm"
 import { Clock, Effect, Queue, Stream } from "effect"
@@ -24,20 +25,23 @@ const refresh: Message = { refresh: true }
 const revoked: Message = { revoked: true }
 
 const audience = (apps: ReadonlyArray<string>, app: string, resource?: string, id?: string) =>
-  session(apps, app, (call) => Effect.gen(function*() {
-    if (!call.actor) return yield* new Unauthorized()
-    if (call.actor.kind === "owner") {
+  session(apps, app, () => Effect.gen(function*() {
+    const tx = yield* CurrentTransaction
+    const actor = yield* CurrentActor
+    const { now } = yield* RequestContext
+    if (!actor) return yield* new Unauthorized()
+    if (actor.kind === "owner") {
       if (resource === "demo") return yield* new Forbidden()
-      return { kind: "owner", principal: call.actor.id } as const
+      return { kind: "owner", principal: actor.id } as const
     }
     if (resource && resource !== "demo") return yield* new Forbidden()
 
-    const [grant] = yield* call.tx.select({ id: invitations.id }).from(invitations).where(
-      currentGrant(app, call.actor.id, call.now)
+    const [grant] = yield* tx.select({ id: invitations.id }).from(invitations).where(
+      currentGrant(app, actor.id, now)
     ).orderBy(desc(invitations.expires), invitations.id).limit(1)
     if (!grant) return yield* new Forbidden()
 
-    const allowed = yield* (yield* DemoRecords).visible(call, grant.id)
+    const allowed = yield* (yield* DemoRecords).visible(grant.id)
     if (id && !allowed.has(id)) return yield* new Missing()
     return { kind: "guest", principal: grant.id, allowed } as const
   })).pipe(Effect.withSpan("Live.authorize"))

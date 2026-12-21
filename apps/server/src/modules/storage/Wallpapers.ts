@@ -6,6 +6,7 @@
  */
 import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
+import { CurrentActor } from "@envoyos/identity/Contract"
 import { maxBytes } from "@envoyos/protocol/WallpaperArchive"
 import { Unauthorized } from "@envoyos/sdk/Errors"
 import { contentDisposition } from "@envoyos/storage/ContentDisposition"
@@ -37,7 +38,7 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
       const owner = yield* session(
         apps,
         "system",
-        ({ actor }) => actor ? Effect.succeed(actor.id) : Effect.fail(new Unauthorized())
+        () => CurrentActor.use((actor) => actor ? Effect.succeed(actor.id) : Effect.fail(new Unauthorized()))
       )
       const db = yield* Database
       const storage = (yield* StorageProvider).product("system")
@@ -80,7 +81,11 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
 
       // A slow upload can outlive the session that started it. The quota reservation and the provider write each
       // run after this check commits.
-      yield* session(apps, "system", ({ actor }) => actor?.id === owner ? Effect.void : Effect.fail(new Unauthorized()))
+      yield* session(
+        apps,
+        "system",
+        () => CurrentActor.use((actor) => actor?.id === owner ? Effect.void : Effect.fail(new Unauthorized()))
+      )
       yield* charge(db, target, body.byteLength, storage.put(key, body, contentType), storage.remove(key))
 
       return HttpServerResponse.jsonUnsafe({ id }, { status: 201 })

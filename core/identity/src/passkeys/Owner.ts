@@ -6,14 +6,14 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import { Database, type Transaction } from "@envoyos/database/Database"
+import { CurrentTransaction, Database, type Transaction } from "@envoyos/database/Database"
 import { Conflict, Unauthorized } from "@envoyos/sdk/Errors"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { eq, isNotNull, isNull, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { audit, type Call } from "../Contract.ts"
+import { audit } from "../Contract.ts"
 import { challenges, credentials, owner, recoveryCodes } from "./Schema.ts"
 
 /**
@@ -68,12 +68,14 @@ export const issueBootstrap = Effect.gen(function*() {
  * @category mutations
  * @since 0.0.1
  */
-export const replaceCodes = Effect.fnUntraced(function*(call: Call, ownerId: string) {
+export const replaceCodes = Effect.fnUntraced(function*(ownerId: string) {
+  const tx = yield* CurrentTransaction
+
   const codes = Array.from({ length: 8 }, () => opaqueToken())
 
-  yield* call.tx.delete(recoveryCodes)
-  yield* call.tx.insert(recoveryCodes).values(codes.map((code) => ({ digest: sha256Base64Url(code) })))
-  yield* audit(call, "recovery.codes", ownerId)
+  yield* tx.delete(recoveryCodes)
+  yield* tx.insert(recoveryCodes).values(codes.map((code) => ({ digest: sha256Base64Url(code) })))
+  yield* audit("recovery.codes", ownerId)
 
   return codes
 })
@@ -85,8 +87,10 @@ export const replaceCodes = Effect.fnUntraced(function*(call: Call, ownerId: str
  * @category validation
  * @since 0.0.1
  */
-export const checkRecoveryCode = Effect.fnUntraced(function*(call: Call, proof: string) {
-  const [valid] = yield* call.tx.select().from(recoveryCodes).where(eq(recoveryCodes.digest, proof))
+export const checkRecoveryCode = Effect.fnUntraced(function*(proof: string) {
+  const tx = yield* CurrentTransaction
+
+  const [valid] = yield* tx.select().from(recoveryCodes).where(eq(recoveryCodes.digest, proof))
   if (!valid) return yield* new Unauthorized()
 })
 
@@ -97,9 +101,11 @@ export const checkRecoveryCode = Effect.fnUntraced(function*(call: Call, proof: 
  * @category mutations
  * @since 0.0.1
  */
-export const resetOwner = Effect.fnUntraced(function*(call: Call, ownerId: OwnerId, proof: string) {
-  yield* checkRecoveryCode(call, proof)
-  yield* call.tx.update(owner).set({ username: null, passwordHash: null }).where(eq(owner.id, ownerId))
-  yield* call.tx.delete(challenges)
-  yield* call.tx.delete(credentials).where(eq(credentials.subject, ownerId))
+export const resetOwner = Effect.fnUntraced(function*(ownerId: OwnerId, proof: string) {
+  const tx = yield* CurrentTransaction
+
+  yield* checkRecoveryCode(proof)
+  yield* tx.update(owner).set({ username: null, passwordHash: null }).where(eq(owner.id, ownerId))
+  yield* tx.delete(challenges)
+  yield* tx.delete(credentials).where(eq(credentials.subject, ownerId))
 })

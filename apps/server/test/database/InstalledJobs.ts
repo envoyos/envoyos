@@ -31,6 +31,7 @@ import type { ProcessingSettings } from "../../src/config/ProcessingSettings.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { widgetResult } from "../../src/modules/system/Widgets.ts"
 import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import type { Configs } from "../fixtures/ServerServices.ts"
 import { wakes } from "../fixtures/Wakes.ts"
 import { exerciseJournal } from "./InstalledJournal.ts"
@@ -113,36 +114,33 @@ const exercise = Effect.fnUntraced(function*(account: OwnerId) {
     const operation = yield* Schema.decodeUnknownEffect(Command.fields.operation)(wire).pipe(Effect.orDie)
     const now = yield* Clock.currentTimeMillis
     return yield* db.transaction((tx) =>
-      exchange({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] }, secret, {
+      exchange(secret, {
         protocol: 1,
         installation: app,
         worker,
         release: "1.0.0",
         application: "notes",
         operation
-      }, allowedTool)
+      }, allowedTool).pipe(asRequest({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] }))
     )
   })
   const claim = poll({ _tag: "Claim" })
   const key = randomUUID()
   const goal = (action: string, revision = 1) =>
     db.transaction((tx) =>
-      widgetResult(
-        {
-          tx,
-          actor: { id: account, kind: "owner", fresh: true },
-          origin: "local",
-          traceId: randomUUID(),
-          now: 1,
-          apps: []
-        },
-        {
-          installation: app,
-          revision,
-          key,
-          input: { widget: "goal", settings: {}, action: { id: action, value: true } }
-        }
-      )
+      widgetResult({
+        installation: app,
+        revision,
+        key,
+        input: { widget: "goal", settings: {}, action: { id: action, value: true } }
+      }).pipe(asRequest({
+        tx,
+        actor: { id: account, kind: "owner", fresh: true },
+        origin: "local",
+        traceId: randomUUID(),
+        now: 1,
+        apps: []
+      }))
     )
   yield* goal("document.create").pipe(expectFailure({ _tag: "Missing" }))
   yield* goal("complete", 2).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
@@ -638,14 +636,16 @@ export const exerciseHourly = Effect.fnUntraced(function*() {
   yield* TestClock.setTime(tenFive)
 
   const reply = yield* db.transaction((tx) =>
-    dispatch({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now: tenFive, apps: [] }, token, {
+    dispatch(token, {
       protocol: 1,
       installation: app,
       worker: randomUUID(),
       release: "1.0.0",
       application: "digest",
       operation: { _tag: "Claim", availability: { capacity: 2, observed: 0 } }
-    }, allowedTool)
+    }, allowedTool).pipe(
+      asRequest({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now: tenFive, apps: [] })
+    )
   )
   if (!reply || reply === true) return assert.fail("Expected a claim reply")
 
@@ -664,14 +664,16 @@ export const exerciseHourly = Effect.fnUntraced(function*() {
     revision: 1
   })
   const closed = yield* db.transaction((tx) =>
-    dispatch({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now: tenFive, apps: [] }, token, {
+    dispatch(token, {
       protocol: 1,
       installation: app,
       worker: randomUUID(),
       release: "1.0.0",
       application: "digest",
       operation: { _tag: "Claim", availability: { capacity: 2, observed: 0 } }
-    }, allowedTool)
+    }, allowedTool).pipe(
+      asRequest({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now: tenFive, apps: [] })
+    )
   )
   assert.deepStrictEqual(closed, { assignments: [], next: Date.UTC(1970, 0, 1, 12) })
 

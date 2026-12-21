@@ -6,11 +6,11 @@
  */
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { Database, type Transaction } from "@envoyos/database/Database"
+import { CurrentTransaction, Database, type Transaction } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { publish } from "@envoyos/events/Outbox"
 import { demoAllowed, guestActive } from "@envoyos/identity/access/Invitations"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
@@ -43,11 +43,14 @@ type Subject =
     readonly definition: Definition
   }
 
-const subject = Effect.fnUntraced(function*(call: Call, app: string, device: string, key: string, evaluation = false) {
-  const actor = call.actor
+const subject = Effect.fnUntraced(function*(app: string, device: string, key: string, evaluation = false) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { apps } = yield* RequestContext
+
   const personalHome = app === "system" && key === "ui.home"
   if (!actor) return yield* new Unauthorized()
-  if (app !== "system" && !call.apps.includes(app)) return yield* new Missing()
+  if (app !== "system" && !apps.includes(app)) return yield* new Missing()
   if (actor.kind === "guest" && !evaluation && !personalHome) return yield* new Forbidden()
 
   const definition = definitions.get(key) ?? preferenceDefinition(app, key)
@@ -58,11 +61,11 @@ const subject = Effect.fnUntraced(function*(call: Call, app: string, device: str
 
   if (actor.kind === "guest") {
     if (personalHome) {
-      if (!(yield* guestActive(call, actor.id))) return yield* new Forbidden()
+      if (!(yield* guestActive(actor.id))) return yield* new Forbidden()
       return { id: actor.id, kind: "guest", app, device, definition } satisfies Subject
     }
-    if (definition.kind !== "flag" || !(yield* demoAllowed(call, actor.id, app))) return yield* new Forbidden()
-    const [account] = yield* call.tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
+    if (definition.kind !== "flag" || !(yield* demoAllowed(actor.id, app))) return yield* new Forbidden()
+    const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account) return yield* new Missing()
     return { id: account.id, kind: "owner", app, device, definition } satisfies Subject
   }
@@ -81,14 +84,14 @@ const target = ({ app, device }: Subject, scope: Scope) => {
 }
 
 // Loading needs only the transaction, so background work without an actor can resolve a value too.
-type Reader = Pick<Call, "tx">
+const reference = Effect.fnUntraced(function*(subject: Subject, value: unknown) {
+  const tx = yield* CurrentTransaction
 
-const reference = Effect.fnUntraced(function*(call: Reader, subject: Subject, value: unknown) {
   if (typeof value !== "string") return yield* new SettingsError({ reason: "Invalid" })
   // Credentials belong to the owner, so a guest's own setting never references one.
   if (subject.kind !== "owner") return yield* new Missing()
 
-  const [row] = yield* call.tx.select({ id: vault.id }).from(vault).where(and(
+  const [row] = yield* tx.select({ id: vault.id }).from(vault).where(and(
     eq(vault.id, value),
     eq(vault.owner, subject.id),
     eq(vault.service, subject.app),
@@ -124,11 +127,12 @@ const effective = Effect.fnUntraced(function*(subject: Subject, revision: number
   return { key, revision, value: fallback, source: "default" as const }
 })
 
-const load = Effect.fnUntraced(function*(call: Reader, subject: Subject) {
+const load = Effect.fnUntraced(function*(subject: Subject) {
+  const tx = yield* CurrentTransaction
   const { id, definition, app } = subject
   const { key } = definition
   const eligible = definition.scopes.filter((scope) => scope === "owner" || app !== "system")
-  const rows = yield* call.tx.select({ revision: revisions.revision, override: overrides }).from(revisions)
+  const rows = yield* tx.select({ revision: revisions.revision, override: overrides }).from(revisions)
     .leftJoin(
       overrides,
       and(
@@ -140,7 +144,7 @@ const load = Effect.fnUntraced(function*(call: Reader, subject: Subject) {
 
   const records = rows.flatMap((row) => row.override ? [row.override] : [])
   const result = yield* effective(subject, rows[0]?.revision ?? 0, records)
-  if (definition.kind === "credential" && result.source !== "default") yield* reference(call, subject, result.value)
+  if (definition.kind === "credential" && result.source !== "default") yield* reference(subject, result.value)
 
   return result
 })
@@ -177,8 +181,8 @@ const loadMany = Effect.fnUntraced(function*(db: Database["Service"], subjects: 
  * @since 0.0.1
  */
 export const readUncached = Effect.fn("Settings.readUncached")(
-  function*(call: Call, app: string, device: string, key: string) {
-    return yield* load(call, yield* subject(call, app, device, key))
+  function*(app: string, device: string, key: string) {
+    return yield* load(yield* subject(app, device, key))
   }
 )
 
@@ -206,13 +210,15 @@ const cachedResult = (definition: Definition, revision: number) =>
 // The read cache can be remote, so the lookup runs after the caller's transaction commits. The revision is read in
 // that transaction, and a miss loads in its own short one. A load at a newer revision is not cached under the older
 // key: the lookup retries with the revision the load saw.
-const cached = Effect.fnUntraced(function*(call: Call, subject: Subject) {
+const cached = Effect.fnUntraced(function*(subject: Subject) {
+  const tx = yield* CurrentTransaction
+
   const { definition } = subject
-  if (definition.kind === "credential") return Effect.succeed(yield* load(call, subject))
+  if (definition.kind === "credential") return Effect.succeed(yield* load(subject))
 
   const db = yield* Database
   const cache = yield* ReadCache
-  const [row] = yield* call.tx.select({ revision: revisions.revision }).from(revisions).where(head(subject))
+  const [row] = yield* tx.select({ revision: revisions.revision }).from(revisions).where(head(subject))
   let revision = row?.revision ?? 0
 
   const lookup = Effect.suspend(() => {
@@ -221,7 +227,7 @@ const cached = Effect.fnUntraced(function*(call: Call, subject: Subject) {
     return cache.read(
       cacheKey(subject, expected),
       cachedResult(definition, expected),
-      db.transaction((tx) => load({ tx }, subject)).pipe(
+      db.transaction((tx) => load(subject).pipe(Effect.provideService(CurrentTransaction, tx))).pipe(
         Effect.flatMap((value) => {
           if (value.revision === expected) return Effect.succeed(value)
 
@@ -246,8 +252,8 @@ const cached = Effect.fnUntraced(function*(call: Call, subject: Subject) {
  * @category getters
  * @since 0.0.1
  */
-export const read = Effect.fn("Settings.read")(function*(call: Call, app: string, device: string, key: string) {
-  return yield* cached(call, yield* subject(call, app, device, key))
+export const read = Effect.fn("Settings.read")(function*(app: string, device: string, key: string) {
+  return yield* cached(yield* subject(app, device, key))
 })
 
 type Flag = "search.enabled" | "search.semantic"
@@ -263,29 +269,30 @@ type Flag = "search.enabled" | "search.semantic"
  * @since 0.0.1
  */
 export const flags = Effect.fn("Settings.flags")(
-  function*(call: Call, apps: ReadonlyArray<string>, device: string, keys: ReadonlyArray<Flag>) {
+  function*(apps: ReadonlyArray<string>, device: string, keys: ReadonlyArray<Flag>) {
     const subjects = yield* Effect.forEach(
       apps,
-      (app) => Effect.forEach(keys, (key) => subject(call, app, device, key, true))
+      (app) => Effect.forEach(keys, (key) => subject(app, device, key, true))
     ).pipe(Effect.map((rows) => rows.flat()))
 
-    return yield* evaluate(call, apps, keys, subjects)
+    return yield* evaluate(apps, keys, subjects)
   }
 )
 
 // Every subject belongs to one owner, so the head revisions are read once for all of them.
 const evaluate = Effect.fnUntraced(
-  function*(call: Reader, apps: ReadonlyArray<string>, keys: ReadonlyArray<Flag>, subjects: ReadonlyArray<Subject>) {
+  function*(apps: ReadonlyArray<string>, keys: ReadonlyArray<Flag>, subjects: ReadonlyArray<Subject>) {
+    const tx = yield* CurrentTransaction
     const [first] = subjects
     if (!first) return Effect.succeed<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
 
     const blockedApps = keys.includes("search.enabled")
-      ? yield* call.tx.select({ app: blockedCapabilities.app }).from(blockedCapabilities).where(and(
+      ? yield* tx.select({ app: blockedCapabilities.app }).from(blockedCapabilities).where(and(
         eq(blockedCapabilities.capability, "search"),
         inArray(blockedCapabilities.app, apps)
       ))
       : []
-    const heads = yield* call.tx.select({ key: revisions.key, revision: revisions.revision }).from(revisions).where(
+    const heads = yield* tx.select({ key: revisions.key, revision: revisions.revision }).from(revisions).where(
       and(eq(revisions.owner, first.id), inArray(revisions.key, keys))
     )
 
@@ -339,8 +346,8 @@ const evaluate = Effect.fnUntraced(
  * @category predicates
  * @since 0.0.1
  */
-export const flag = Effect.fn("Settings.flag")(function*(call: Call, app: string, device: string, key: Flag) {
-  const lookup = yield* flags(call, [app], device, [key])
+export const flag = Effect.fn("Settings.flag")(function*(app: string, device: string, key: Flag) {
+  const lookup = yield* flags([app], device, [key])
 
   return Effect.map(lookup, (enabled) => enabled.get(app)?.has(key) === true)
 })
@@ -349,13 +356,16 @@ type Change = { readonly scope: string; readonly revision: number }
 
 const mutate = Effect.fnUntraced(
   function*(
-    call: Call,
     app: string,
     device: string,
     key: string,
     input: Change | Change & { readonly value: unknown }
   ) {
-    const user = yield* subject(call, app, device, key)
+    const tx = yield* CurrentTransaction
+    const actor = yield* CurrentActor
+    const { traceId } = yield* RequestContext
+
+    const user = yield* subject(app, device, key)
     const { definition, id } = user
     const { scope, revision } = input
 
@@ -367,7 +377,6 @@ const mutate = Effect.fnUntraced(
 
     const setting = { owner: id, key, scope, target: target(user, scope) }
     const next = revision + 1
-    const { tx } = call
     const [changed] = revision === 0
       ? yield* tx.insert(revisions).values({ owner: id, key, revision: next }).onConflictDoNothing().returning()
       : yield* tx.update(revisions).set({ revision: next }).where(and(head(user), eq(revisions.revision, revision)))
@@ -378,7 +387,7 @@ const mutate = Effect.fnUntraced(
       const value = yield* Schema.decodeUnknownEffect(definition.schema)(input.value).pipe(
         Effect.catch(() => new SettingsError({ reason: "Invalid" }))
       )
-      if (definition.kind === "credential") yield* reference(call, user, value)
+      if (definition.kind === "credential") yield* reference(user, value)
 
       const stored = { value, version: definition.version, revision: next }
       yield* tx.insert(overrides).values({ ...setting, ...stored }).onConflictDoUpdate({
@@ -396,13 +405,13 @@ const mutate = Effect.fnUntraced(
       )
     }
 
-    yield* audit(call, "value" in input ? "setting.write" : "setting.reset", [app, key, scope, next].join("/"))
-    if (call.actor?.kind === "owner") {
-      yield* publish(tx, { app, name: "settings.updated", id: key, revision: next, trace: call.traceId }).pipe(
+    yield* audit("value" in input ? "setting.write" : "setting.reset", [app, key, scope, next].join("/"))
+    if (actor?.kind === "owner") {
+      yield* publish(tx, { app, name: "settings.updated", id: key, revision: next, trace: traceId }).pipe(
         Effect.catchTag("EventError", () => new SettingsError({ reason: "Invalid" }))
       )
     }
-    return yield* load(call, user)
+    return yield* load(user)
   }
 )
 
@@ -414,12 +423,11 @@ const mutate = Effect.fnUntraced(
  * @since 0.0.1
  */
 export const write = (
-  call: Call,
   app: string,
   device: string,
   key: string,
   input: Change & { readonly value: unknown }
-) => mutate(call, app, device, key, { scope: input.scope, revision: input.revision, value: input.value })
+) => mutate(app, device, key, { scope: input.scope, revision: input.revision, value: input.value })
 
 /**
  * Removes one override and returns the effective value at the new revision.
@@ -428,8 +436,8 @@ export const write = (
  * @category mutations
  * @since 0.0.1
  */
-export const reset = (call: Call, app: string, device: string, key: string, input: Change) =>
-  mutate(call, app, device, key, { scope: input.scope, revision: input.revision })
+export const reset = (app: string, device: string, key: string, input: Change) =>
+  mutate(app, device, key, { scope: input.scope, revision: input.revision })
 
 /**
  * Resolves the owner's effective value with no actor, for background work such as the retention runner. `app` names
@@ -448,7 +456,9 @@ export const ownerValue = Effect.fn("Settings.ownerValue")(
     const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account) return undefined
 
-    return yield* load({ tx }, { kind: "owner", id: account.id, app, device: "", definition })
+    return yield* load({ kind: "owner", id: account.id, app, device: "", definition }).pipe(
+      Effect.provideService(CurrentTransaction, tx)
+    )
   }
 )
 
@@ -462,16 +472,19 @@ export const ownerValue = Effect.fn("Settings.ownerValue")(
  * @since 0.0.1
  */
 export const publicSearchEnabled = Effect.fn("Settings.publicSearchEnabled")(
-  function*(call: Call, apps: ReadonlyArray<string>) {
+  function*(apps: ReadonlyArray<string>) {
+    const tx = yield* CurrentTransaction
+    const request = yield* RequestContext
+
     const definition = definitions.get("search.enabled")
     if (!definition) return yield* new SettingsError({ reason: "Invalid" })
 
-    const enabled = apps.filter((app) => call.apps.includes(app))
-    const [account] = yield* call.tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
+    const enabled = apps.filter((app) => request.apps.includes(app))
+    const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account || !enabled.length) return Effect.succeed<ReadonlyArray<string>>([])
 
     const subjects = enabled.map((app): Subject => ({ kind: "owner", id: account.id, app, device: "", definition }))
-    const lookup = yield* evaluate(call, enabled, ["search.enabled"], subjects)
+    const lookup = yield* evaluate(enabled, ["search.enabled"], subjects)
 
     return Effect.map(lookup, (flags) => enabled.filter((app) => flags.get(app)?.has("search.enabled") === true))
   }

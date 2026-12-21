@@ -7,10 +7,10 @@
 import { contract } from "@envoyos/ai/generation/Structured"
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { context, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { instruction } from "@envoyos/protocol/Library"
 import { and, desc, eq, sql } from "drizzle-orm"
-import { Effect } from "effect"
+import { Clock, Effect } from "effect"
 
 import * as Memory from "./Memory.ts"
 import { instructions } from "./Schema.ts"
@@ -41,7 +41,8 @@ export const publish = Effect.fn("Instructions.publish")(function*(actor: Princi
   const { name, kind } = input
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, actor)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, actor, now)
 
     yield* tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([actor.owner, environment, kind, name])},0))`
@@ -71,10 +72,10 @@ export const publish = Effect.fn("Instructions.publish")(function*(actor: Princi
       revision,
       current: true,
       definition,
-      updated: call.now
+      updated: now
     }).returning({ id: instructions.id })
 
-    yield* audit(call, "instructions.publish", saved.id)
+    yield* asPrincipal(audit("instructions.publish", saved.id))
 
     return definition
   }))

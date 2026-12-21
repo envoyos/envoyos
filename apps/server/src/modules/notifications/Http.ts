@@ -5,7 +5,8 @@
  * @since 0.0.1
  */
 import { notifications as group, pushGroup } from "@envoyos/api/Notifications"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction } from "@envoyos/database/Database"
+import { RequestContext } from "@envoyos/identity/Contract"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { save } from "@envoyos/notifications/Preferences"
@@ -19,8 +20,8 @@ import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { PushSettings } from "../../config/PushSettings.ts"
-import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
+import { currentOwner, transact } from "../../platform/http/Request.ts"
 
 const failure = Failure.declare(Failure.tooLarge)
 
@@ -35,8 +36,7 @@ const owner = <A, E, R>(work: (id: OwnerId) => Effect.Effect<A, E, R>) =>
  * @since 0.0.1
  */
 export const notifications = (apps: ReadonlyArray<string>) => {
-  const write = <A, E, R>(work: (call: Call, owner: OwnerId) => Effect.Effect<A, E, R>) =>
-    owner((id) => transact(apps, (call) => work(call, id)))
+  const write = <A, E, R>(work: (owner: OwnerId) => Effect.Effect<A, E, R>) => owner((id) => transact(apps, work(id)))
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(group),
@@ -45,16 +45,29 @@ export const notifications = (apps: ReadonlyArray<string>) => {
       list: ({ query }) => owner((id) => Inbox.list(id, query)),
       unread: () => owner((id) => Inbox.unread(id)),
       inspect: ({ params }) => owner((id) => Inbox.inspect(id, params.id)),
-      read: ({ params }) => write((call, id) => Inbox.markRead(call.tx, id, params.id)),
-      readAll: () => write((call, id) => Inbox.markRead(call.tx, id)),
+      read: ({ params }) => write((id) => Effect.gen(function*() {
+        const tx = yield* CurrentTransaction
+        return yield* Inbox.markRead(tx, id, params.id)
+      })),
+      readAll: () => write((id) => Effect.gen(function*() {
+        const tx = yield* CurrentTransaction
+        return yield* Inbox.markRead(tx, id)
+      })),
       test: () => owner(Inbox.test),
       preferences: () =>
-        write((call, id) =>
-          call.tx.select({ app: preferences.app, category: preferences.category, rule: preferences.rule }).from(
-            preferences
-          ).where(eq(preferences.owner, id))
+        write((id) =>
+          Effect.gen(function*() {
+            const tx = yield* CurrentTransaction
+            return yield* tx.select({ app: preferences.app, category: preferences.category, rule: preferences.rule })
+              .from(
+                preferences
+              ).where(eq(preferences.owner, id))
+          })
         ),
-      save: ({ payload }) => write((call, id) => save(call.tx, id, payload)),
+      save: ({ payload }) => write((id) => Effect.gen(function*() {
+        const tx = yield* CurrentTransaction
+        return yield* save(tx, id, payload)
+      })),
       channels: () => owner(Channels.list),
       telegramCheck: () =>
         owner((id) =>
@@ -80,9 +93,13 @@ export const notifications = (apps: ReadonlyArray<string>) => {
           })
         ),
       // The verification code goes out after the channel commits.
-      register: ({ payload }) => write((call) => Channels.register(call, payload, call.origin)).pipe(Effect.flatten),
-      verify: ({ params, payload }) => write((call) => Channels.verify(call, params.id, payload.code)),
-      disable: ({ params }) => write((call) => Channels.disable(call, params.id))
+      register: ({ payload }) =>
+        write(() => Effect.gen(function*() {
+          const { origin } = yield* RequestContext
+          return yield* Channels.register(payload, origin)
+        })).pipe(Effect.flatten),
+      verify: ({ params, payload }) => write(() => Channels.verify(params.id, payload.code)),
+      disable: ({ params }) => write(() => Channels.disable(params.id))
     })
   )
 
@@ -113,14 +130,14 @@ export const pushRegistration = (apps: ReadonlyArray<string>, app: string) => {
         subscribe: ({ payload }) =>
           transact(
             apps,
-            Effect.fnUntraced(function*(call) {
+            Effect.gen(function*() {
               const request = yield* HttpServerRequest.HttpServerRequest
               const origin = request.headers.origin
 
               // OwnerSession already requires an Origin on POST, so this only guards a misrouted request.
               if (!origin) return yield* new Forbidden()
 
-              return yield* Channels.register(call, payload, origin)
+              return yield* Channels.register(payload, origin)
             })
           ).pipe(Effect.flatten, failure)
       })

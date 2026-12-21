@@ -15,7 +15,7 @@ import { type BindingId, type OwnerId, ReceiptId } from "@envoyos/sdk/Identifier
 import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm"
 import { Clock, Duration, Effect, Metric, Random, Redacted, Schema } from "effect"
 
-import { context, fresh, type IntegrationError, type Principal, reject } from "./Authority.ts"
+import { authority, fresh, type IntegrationError, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { credential } from "./Connections.ts"
 import { classify, connectionPatch } from "./Failures.ts"
@@ -181,18 +181,16 @@ const reserve = Effect.fnUntraced(
       }
       if (!previous && source === "owner" && principal.fresh) {
         const credentials = yield* Credentials
-        yield* credentials.store(
-          yield* context(tx, principal),
-          "tool-input",
-          row.id,
-          Redacted.make(JSON.stringify(request))
+        yield* authority(tx, principal, yield* Clock.currentTimeMillis)(
+          credentials.store("tool-input", row.id, Redacted.make(JSON.stringify(request)))
         )
       }
       if (pending) {
         const credentials = yield* Credentials
-        const call = yield* context(tx, principal)
+        const now = yield* Clock.currentTimeMillis
+        const asPrincipal = authority(tx, principal, now)
 
-        yield* credentials.storeManaged(call, "approval", row.id, Redacted.make(JSON.stringify(request)))
+        yield* asPrincipal(credentials.storeManaged("approval", row.id, Redacted.make(JSON.stringify(request))))
         yield* publish(tx, { name: "integration.approval", app, id: row.id, trace: principal.trace })
       }
 
@@ -352,7 +350,8 @@ export const decide = Effect.fn("Integrations.decide")(
     const db = yield* Database
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* context(tx, principal)
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
       const [row] = yield* tx.select().from(executions).where(
         and(eq(executions.id, id), eq(executions.owner, principal.owner))
       ).for("update")
@@ -363,14 +362,14 @@ export const decide = Effect.fn("Integrations.decide")(
       const reconcile = action === "confirmed" || action === "absent"
 
       if (row.state !== (reconcile ? "unknown" : "pending")) return yield* reject("Conflict")
-      if (!reconcile && row.started + 900000 <= call.now) return yield* reject("Conflict")
+      if (!reconcile && row.started + 900000 <= now) return yield* reject("Conflict")
 
       if (action === "approve" || action === "absent") {
         yield* resolve(tx, principal, row.app, row.binding, row.revision, row.operation)
       }
 
       const state = action === "confirmed" ? "completed" : action === "reject" ? "rejected" : "approved"
-      const [updated] = yield* tx.update(executions).set({ state, approvedBy: principal.owner, updated: call.now })
+      const [updated] = yield* tx.update(executions).set({ state, approvedBy: principal.owner, updated: now })
         .where(eq(executions.id, id)).returning()
 
       if (action !== "approve") {
@@ -378,7 +377,7 @@ export const decide = Effect.fn("Integrations.decide")(
           and(eq(vault.owner, principal.owner), eq(vault.service, "approval"), eq(vault.purpose, id))
         )
       }
-      yield* audit(call, "integration." + action, id)
+      yield* asPrincipal(audit("integration." + action, id))
 
       return updated
     }))

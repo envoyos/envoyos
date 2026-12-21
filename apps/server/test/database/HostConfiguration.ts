@@ -17,6 +17,7 @@ import { randomUUID } from "node:crypto"
 import { consumeDomainProof } from "../../src/modules/system/DomainAccess.ts"
 import { installationRoutes } from "../../src/modules/system/Installations.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -143,20 +144,17 @@ export const exerciseConfiguration = Effect.gen(function*() {
     const link = (yield* issued.json) as { host: string; proof: string }
     assert.strictEqual(link.host, "home.new.test")
     assert.notInclude(yield* fs.readFileString(file), link.proof)
-    const consume = (domain: string, time = now) => db.transaction((tx) =>
-      consumeDomainProof(
-        {
+    const consume = (domain: string, time = now) =>
+      db.transaction((tx) =>
+        consumeDomainProof(change, link.proof).pipe(asRequest({
           actor: undefined,
           tx,
           apps: [],
           origin: "https://" + domain,
           now: time,
           traceId: randomUUID()
-        },
-        change,
-        link.proof
+        }))
       )
-    )
     yield* consume("console.new.test").pipe(expectFailure({ _tag: "Unauthorized" }))
     yield* consume(link.host, change.expires).pipe(expectFailure({ _tag: "Unauthorized" }))
     yield* consume(link.host)

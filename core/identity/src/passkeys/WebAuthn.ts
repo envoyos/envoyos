@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import {
   generateAuthenticationOptions,
@@ -14,7 +15,8 @@ import {
 import { eq } from "drizzle-orm"
 import { Config, Context, Effect, Layer, Option, Schema } from "effect"
 
-import type { Call } from "../Contract.ts"
+import { RequestContext } from "../Contract.ts"
+
 import { credentials } from "./Schema.ts"
 
 const fields = {
@@ -91,8 +93,11 @@ export class PasskeyOptionsError extends Schema.TaggedError<PasskeyOptionsError>
  * @since 0.0.1
  */
 export const optionsFor = Effect.fnUntraced(
-  function*(call: Call, subject: string | null, guest: boolean, name: string) {
-    const rpID = new URL(call.origin).hostname
+  function*(subject: string | null, guest: boolean, name: string) {
+    const tx = yield* CurrentTransaction
+    const { origin } = yield* RequestContext
+
+    const rpID = new URL(origin).hostname
 
     if (!subject) {
       return yield* Effect.tryPromise({
@@ -102,7 +107,7 @@ export const optionsFor = Effect.fnUntraced(
     }
 
     const relyingParty = yield* RelyingParty
-    const excludeCredentials = yield* call.tx.select({ id: credentials.id }).from(credentials)
+    const excludeCredentials = yield* tx.select({ id: credentials.id }).from(credentials)
       .where(eq(credentials.subject, subject))
 
     return yield* Effect.tryPromise({
@@ -128,13 +133,15 @@ export const optionsFor = Effect.fnUntraced(
  * @category validation
  * @since 0.0.1
  */
-export const registration = Effect.fnUntraced(function*(call: Call, challenge: string, input: unknown) {
+export const registration = Effect.fnUntraced(function*(challenge: string, input: unknown) {
+  const { origin } = yield* RequestContext
+
   const credential = yield* Schema.decodeUnknownEffect(Registration)(input).pipe(Effect.mapError(() => new Invalid()))
 
   const result = yield* Effect.tryPromise({
     try: () =>
       verifyRegistrationResponse({
-        ...verification(call.origin, challenge),
+        ...verification(origin, challenge),
         response: { ...credential, clientExtensionResults: {} }
       }),
     catch: () => new Unauthorized()
@@ -153,9 +160,12 @@ export const registration = Effect.fnUntraced(function*(call: Call, challenge: s
  * @category validation
  * @since 0.0.1
  */
-export const authenticate = Effect.fnUntraced(function*(call: Call, challenge: string, input: unknown) {
+export const authenticate = Effect.fnUntraced(function*(challenge: string, input: unknown) {
+  const tx = yield* CurrentTransaction
+  const { origin } = yield* RequestContext
+
   const credential = yield* Schema.decodeUnknownEffect(Assertion)(input).pipe(Effect.mapError(() => new Invalid()))
-  const [key] = yield* call.tx.select().from(credentials).where(eq(credentials.id, credential.id)).for("update")
+  const [key] = yield* tx.select().from(credentials).where(eq(credentials.id, credential.id)).for("update")
 
   if (!key || Buffer.from(key.subject).toString("base64url") !== credential.response.userHandle) {
     return yield* new Unauthorized()
@@ -164,7 +174,7 @@ export const authenticate = Effect.fnUntraced(function*(call: Call, challenge: s
   const result = yield* Effect.tryPromise({
     try: () =>
       verifyAuthenticationResponse({
-        ...verification(call.origin, challenge),
+        ...verification(origin, challenge),
         response: { ...credential, clientExtensionResults: {} },
         credential: { id: key.id, publicKey: Buffer.from(key.publicKey, "base64url"), counter: key.counter }
       }),
@@ -173,7 +183,7 @@ export const authenticate = Effect.fnUntraced(function*(call: Call, challenge: s
 
   if (!result.verified) return yield* new Unauthorized()
 
-  yield* call.tx.update(credentials).set({ counter: result.authenticationInfo.newCounter })
+  yield* tx.update(credentials).set({ counter: result.authenticationInfo.newCounter })
     .where(eq(credentials.id, key.id))
 
   return key.subject

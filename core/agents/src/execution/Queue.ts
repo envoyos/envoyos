@@ -9,7 +9,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import * as Strikes from "@envoyos/database/Strikes"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import { executions } from "@envoyos/integrations/Schema"
 import type { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, isNull, lte, min, or, sql } from "drizzle-orm"
@@ -164,19 +164,20 @@ export const commit = Effect.fnUntraced(function*(
   const credentials = yield* Credentials
 
   yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, principal)
-    const expired = call.now >= row.deadline
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
+    const expired = now >= row.deadline
     const [updated] = yield* tx.update(runs).set({
       ...result.meta,
       ...expired ? { status: "timed_out" as const } : {},
-      updated: call.now,
-      due: call.now + (result.delay ?? 0)
+      updated: now,
+      due: now + (result.delay ?? 0)
     }).where(leased(row)).returning()
 
     if (!updated) return
 
     if (!expired && result.state && row.state) {
-      yield* credentials.replace(call, row.state, "agent", row.id, yield* encode(result.state))
+      yield* asPrincipal(credentials.replace(row.state, "agent", row.id, yield* encode(result.state)))
     }
 
     yield* tx.insert(steps).values({
@@ -185,7 +186,7 @@ export const commit = Effect.fnUntraced(function*(
       kind,
       operation: result.operation ?? null,
       reference: result.reference ?? null,
-      created: call.now
+      created: now
     })
     yield* progress(tx, updated)
   }))
@@ -234,7 +235,9 @@ const collect = Effect.fnUntraced(function*(tx: Transaction, principal: Principa
 
   const value = yield* encode({ ...state, observations })
 
-  yield* credentials.replace(yield* context(tx, principal), parent.state, "agent", parent.id, value)
+  yield* authority(tx, principal, yield* Clock.currentTimeMillis)(
+    credentials.replace(parent.state, "agent", parent.id, value)
+  )
 
   const [queued] = yield* tx.update(runs).set({ status: "queued", due: now, updated: now }).where(
     eq(runs.id, parent.id)

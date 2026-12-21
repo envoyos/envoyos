@@ -5,7 +5,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import { Database } from "@envoyos/database/Database"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
 import { PasswordRequest } from "@envoyos/protocol/Identity"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
@@ -13,7 +13,7 @@ import { eq } from "drizzle-orm"
 import { Clock, Effect, Schema, Semaphore } from "effect"
 import { argon2, timingSafeEqual } from "node:crypto"
 
-import { type Actor, audit, type Call } from "../Contract.ts"
+import { type Actor, audit, CurrentActor } from "../Contract.ts"
 import { checkRecoveryCode, replaceCodes, resetOwner } from "./Owner.ts"
 import { challenges, owner } from "./Schema.ts"
 
@@ -132,7 +132,10 @@ export const provePassword = Effect.fnUntraced(function*(input: unknown, expect?
  * @category operations
  * @since 0.0.1
  */
-export const applyPassword = Effect.fnUntraced(function*(call: Call, proof: PasswordProof) {
+export const applyPassword = Effect.fnUntraced(function*(proof: PasswordProof) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+
   const { request, before, nonce, key } = proof
   const { mode } = request
   const username = request.username.toLowerCase()
@@ -143,17 +146,17 @@ export const applyPassword = Effect.fnUntraced(function*(call: Call, proof: Pass
   const secret = request.secret ? sha256Base64Url(request.secret) : null
 
   if (changed) {
-    if (!call.actor) return yield* new Unauthorized()
-    if (call.actor.kind !== "owner" || call.actor.id !== before.id) return yield* new Forbidden()
-    if (!call.actor.fresh) return yield* new FreshSignInRequired()
+    if (!actor) return yield* new Unauthorized()
+    if (actor.kind !== "owner" || actor.id !== before.id) return yield* new Forbidden()
+    if (!actor.fresh) return yield* new FreshSignInRequired()
   }
   if (recover) {
     if (!secret) return yield* new Unauthorized()
-    yield* checkRecoveryCode(call, secret)
+    yield* checkRecoveryCode(secret)
   }
 
   // The snapshot was read without a lock. Recovery or a competing first visitor can win while the password is hashed.
-  const [current] = yield* call.tx.select(fields).from(owner).for("update")
+  const [current] = yield* tx.select(fields).from(owner).for("update")
   if (
     !current || current.id !== before.id || current.bootstrap !== before.bootstrap ||
     current.passwordHash !== before.passwordHash || current.setupMode !== before.setupMode ||
@@ -161,11 +164,11 @@ export const applyPassword = Effect.fnUntraced(function*(call: Call, proof: Pass
   ) return yield* new Conflict()
 
   const login: Actor = { id: current.id, kind: "owner", fresh: true }
-  const enrolled = { ...call, actor: login }
-  if (recover && secret) yield* resetOwner(call, current.id, secret)
-  if (changed) yield* call.tx.delete(challenges)
+  const enrolled = Effect.provideService(CurrentActor, login)
+  if (recover && secret) yield* resetOwner(current.id, secret)
+  if (changed) yield* tx.delete(challenges)
   if (mode !== "login") {
-    yield* call.tx.update(owner).set({
+    yield* tx.update(owner).set({
       username,
       passwordHash: "argon2id-v1$" + nonce + "$" + key.toString("hex"),
       ...(bootstrap && {
@@ -177,7 +180,7 @@ export const applyPassword = Effect.fnUntraced(function*(call: Call, proof: Pass
     }).where(eq(owner.id, current.id))
   }
 
-  yield* audit(enrolled, "password." + mode, current.id)
-  const codes = bootstrap || recover ? yield* replaceCodes(enrolled, current.id) : undefined
+  yield* enrolled(audit("password." + mode, current.id))
+  const codes = bootstrap || recover ? yield* enrolled(replaceCodes(current.id)) : undefined
   return { login, bootstrap, recover, changed, result: { id: current.id, kind: login.kind, codes } }
 })

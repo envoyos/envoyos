@@ -17,6 +17,7 @@ import { ConfigProvider, Effect, Layer, Tracer } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { outsideTransaction } from "../fixtures/Isolation.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const local = ReadCache.layer.pipe(
@@ -64,14 +65,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
           values: { "sidebar.order": ["events", "runs"], "display": { "layout": "Board" }, "theme": "dark" }
         }
         const get = (actor: Actor, app: string, key: string) =>
-          db.transaction((tx) => read(call(tx, actor), app, "desktop", key)).pipe(Effect.flatten)
+          db.transaction((tx) => read(app, "desktop", key).pipe(asRequest(call(tx, actor)))).pipe(Effect.flatten)
         const set = (version: number, revision: number) =>
           db.transaction((tx) =>
-            write(call(tx, user), "alpha", "mobile", "ui.alpha", {
+            write("alpha", "mobile", "ui.alpha", {
               scope: "application",
               value: { ...value, version },
               revision
-            })
+            }).pipe(asRequest(call(tx, user)))
           )
         yield* set(1, 0)
         assert.deepStrictEqual((yield* get(user, "alpha", "ui.alpha")).value, value)
@@ -81,7 +82,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         const stale = yield* Effect.flip(set(1, 0))
         assert.strictEqual(stale._tag === "SettingsError" && stale.reason, "Conflict")
         yield* db.transaction((tx) =>
-          write(call(tx, user), "system", "desktop", "ui.console", { scope: "owner", revision: 0, value })
+          write("system", "desktop", "ui.console", { scope: "owner", revision: 0, value }).pipe(
+            asRequest(call(tx, user))
+          )
         )
         assert.deepStrictEqual((yield* get(user, "system", "ui.console")).value, value)
         assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, { version: 1, values: {} })
@@ -101,7 +104,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
           }
         }
         yield* db.transaction((tx) =>
-          write(call(tx, user), "system", "mobile", "ui.home", { scope: "owner", revision: 0, value: home })
+          write("system", "mobile", "ui.home", { scope: "owner", revision: 0, value: home }).pipe(
+            asRequest(call(tx, user))
+          )
         )
         assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, home)
         assert.deepStrictEqual((yield* get(owner(), "system", "ui.home")).value, { version: 1, values: {} })
@@ -111,7 +116,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         assert.deepStrictEqual((yield* get(guest, "system", "ui.home")).value, { version: 1, values: {} })
         const layout = { version: 1, values: { "home.guest.layout": "List" } }
         yield* db.transaction((tx) =>
-          write(call(tx, guest), "system", "mobile", "ui.home", { scope: "owner", revision: 0, value: layout })
+          write("system", "mobile", "ui.home", { scope: "owner", revision: 0, value: layout }).pipe(
+            asRequest(call(tx, guest))
+          )
         )
         assert.deepStrictEqual((yield* get(guest, "system", "ui.home")).value, layout)
         assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, home)
@@ -129,11 +136,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         const db = yield* Database
         const actor = owner()
         const get = (app: string, device: string) =>
-          db.transaction((tx) => read(call(tx, actor), app, device, "timezone")).pipe(Effect.flatten)
+          db.transaction((tx) => read(app, device, "timezone").pipe(asRequest(call(tx, actor)))).pipe(Effect.flatten)
         const set = (app: string, scope: string, revision: number, value: string) =>
-          db.transaction((tx) => write(call(tx, actor), app, "phone", "timezone", { scope, value, revision }))
+          db.transaction((tx) =>
+            write(app, "phone", "timezone", { scope, value, revision }).pipe(asRequest(call(tx, actor)))
+          )
         const clear = (app: string, scope: string, revision: number) =>
-          db.transaction((tx) => reset(call(tx, actor), app, "phone", "timezone", { scope, revision }))
+          db.transaction((tx) => reset(app, "phone", "timezone", { scope, revision }).pipe(asRequest(call(tx, actor))))
 
         assert.strictEqual((yield* get("alpha", "phone")).value, "UTC")
         yield* set("system", "owner", 0, "Asia/Kolkata")
@@ -175,10 +184,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         const actor = owner()
         const guest: Actor = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: false }
         const evaluate = (who: Actor) =>
-          db.transaction((tx) => flag(call(tx, who), "alpha", "phone", "search.semantic")).pipe(Effect.flatten)
+          db.transaction((tx) => flag("alpha", "phone", "search.semantic").pipe(asRequest(call(tx, who)))).pipe(
+            Effect.flatten
+          )
         const set = (scope: string, value: unknown) =>
           db.transaction((tx) =>
-            write(call(tx, actor), "alpha", "phone", "search.semantic", { scope, value, revision: 0 })
+            write("alpha", "phone", "search.semantic", { scope, value, revision: 0 }).pipe(asRequest(call(tx, actor)))
           )
 
         assert.isFalse(yield* evaluate(actor))
@@ -198,7 +209,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
 
         yield* db.update(overrides).set({ value: "false" }).where(eq(overrides.owner, actor.id))
         const failure = yield* Effect.flip(
-          db.transaction((tx) => readUncached(call(tx, actor), "alpha", "phone", "search.semantic"))
+          db.transaction((tx) => readUncached("alpha", "phone", "search.semantic").pipe(asRequest(call(tx, actor))))
         )
         assert.include(failure, { _tag: "SettingsError", reason: "Corrupt" })
       }).pipe(Effect.provide([runtime, local]))
@@ -219,11 +230,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         })
         const set = (value: boolean, revision: number) =>
           db.transaction((tx) =>
-            write(call(tx, actor), "alpha", "phone", "search.semantic", { scope: "application", value, revision })
+            write("alpha", "phone", "search.semantic", { scope: "application", value, revision }).pipe(
+              asRequest(call(tx, actor))
+            )
           )
 
         yield* set(true, 0)
-        const lookup = yield* db.transaction((tx) => flag(call(tx, actor), "alpha", "phone", "search.semantic")).pipe(
+        const lookup = yield* db.transaction((tx) =>
+          flag("alpha", "phone", "search.semantic").pipe(asRequest(call(tx, actor)))
+        ).pipe(
           Effect.provideService(ReadCache, guarded)
         )
         yield* set(false, 1)
@@ -242,14 +257,18 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         const apps = ["one", "two", "three", "four", "five", "six"]
         const scoped = (tx: Transaction) => ({ ...call(tx, actor), apps })
         const evaluate = statements(
-          db.transaction((tx) => flags(scoped(tx), apps, "phone", ["search.enabled", "search.semantic"])).pipe(
+          db.transaction((tx) =>
+            flags(apps, "phone", ["search.enabled", "search.semantic"]).pipe(asRequest(scoped(tx)))
+          ).pipe(
             Effect.flatten
           )
         )
 
         yield* db.insert(blockedCapabilities).values({ app: "two", capability: "search" })
         yield* db.transaction((tx) =>
-          write(scoped(tx), "three", "phone", "search.semantic", { scope: "application", value: true, revision: 0 })
+          write("three", "phone", "search.semantic", { scope: "application", value: true, revision: 0 }).pipe(
+            asRequest(scoped(tx))
+          )
         )
 
         const cold = yield* evaluate
@@ -275,7 +294,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         yield* db.insert(ownerRows).values({ id: actor.id })
         const published = statements(
           db.transaction((tx) =>
-            publicSearchEnabled({ ...call(tx, actor), actor: undefined, apps }, [...apps, "seven"])
+            publicSearchEnabled([...apps, "seven"]).pipe(asRequest({ ...call(tx, actor), actor: undefined, apps }))
           ).pipe(Effect.flatten)
         )
         const shared = yield* published
@@ -303,9 +322,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         })
         const set = (app: string, value: string) =>
           db.transaction((tx) =>
-            write(call(tx, actor), app, "phone", "integration.credential", { scope: "application", revision: 0, value })
+            write(app, "phone", "integration.credential", { scope: "application", revision: 0, value }).pipe(
+              asRequest(call(tx, actor))
+            )
           )
-        const get = db.transaction((tx) => read(call(tx, actor), "alpha", "phone", "integration.credential")).pipe(
+        const get = db.transaction((tx) =>
+          read("alpha", "phone", "integration.credential").pipe(asRequest(call(tx, actor)))
+        ).pipe(
           Effect.flatten
         )
 

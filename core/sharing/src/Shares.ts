@@ -6,9 +6,10 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
 import { guestActive } from "@envoyos/identity/access/index"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, CurrentActor, RequestContext, type RequestServices } from "@envoyos/identity/Contract"
 import {
   DocumentDescriptor,
   DocumentView,
@@ -69,18 +70,18 @@ export type Resolve = (
 ) => Effect.Effect<string | undefined, EffectDrizzleQueryError>
 
 /**
- * Runs `work` in its own short transaction for the current request, with a resolver bound to that transaction.
- * Creation, redemption and access call it once to read and decide and again to write. Document reads and passphrase
- * hashes run between the calls, so no transaction or share lock waits on them. A caller that already holds a
- * transaction may pass `(work) => work(call, resolve)`, which runs every step in it.
+ * Runs `work` in its own short transaction for the current request, with a resolver bound to that transaction, and
+ * provides the transaction, the caller and the request context to it. Creation, redemption and access call it once to
+ * read and decide and again to write. Document reads and passphrase hashes run between the calls, so no transaction
+ * or share lock waits on them.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export type Transact<E = never, R = never> = <A, E2, R2>(
-  work: (call: Call, resolve: Resolve) => Effect.Effect<A, E2, R2>
-) => Effect.Effect<A, E | E2, R | R2>
+  work: (resolve: Resolve) => Effect.Effect<A, E2, R2>
+) => Effect.Effect<A, E | E2, R | Exclude<R2, RequestServices>>
 
 const hashPassword = (message: string, nonce: string) =>
   Effect.callback<Buffer>((resume) => {
@@ -96,23 +97,25 @@ export const createShare = Effect.fnUntraced(
     resourceName: string
     revision?: string
   }) {
-    const plan = yield* transact((call, resolve) =>
+    const plan = yield* transact((resolve) =>
       Effect.gen(function*() {
-        if (!call.actor) return yield* new Unauthorized()
-        if (call.actor.kind !== "owner") {
+        const actor = yield* CurrentActor
+        const { apps, now } = yield* RequestContext
+        if (!actor) return yield* new Unauthorized()
+        if (actor.kind !== "owner") {
           return yield* new Forbidden()
         }
         if (!Schema.is(ShareOptions)(input)) return yield* new Invalid()
 
         const { app, resourceId, audience, actions, expiresAt, limit, passphrase, guestId } = input
-        if (!call.apps.includes(app)) return yield* new Missing()
-        if (expiresAt <= call.now) return yield* new Invalid({ field: "expiresAt" })
+        if (!apps.includes(app)) return yield* new Missing()
+        if (expiresAt <= now) return yield* new Invalid({ field: "expiresAt" })
         if (new Set(actions).size !== actions.length) return yield* new Invalid({ field: "actions" })
         if (audience === "public" && !input.confirm) return yield* new Invalid({ field: "confirm" })
-        if (audience === "public" && !call.actor.fresh) return yield* new FreshSignInRequired()
+        if (audience === "public" && !actor.fresh) return yield* new FreshSignInRequired()
         if (audience !== "link" && passphrase !== undefined) return yield* new Invalid({ field: "passphrase" })
         if ((audience === "guest") !== (guestId !== undefined)) return yield* new Invalid({ field: "guestId" })
-        if (guestId && !(yield* guestActive(call, guestId))) return yield* new Missing()
+        if (guestId && !(yield* guestActive(guestId))) return yield* new Missing()
 
         const resourceType = input.resourceType ?? "text"
         if (input.live && ((!["file", "document"].includes(resourceType)) || input.indexPublic)) {
@@ -170,11 +173,13 @@ export const createShare = Effect.fnUntraced(
     const passwordHash = options.passphrase ? (yield* hashPassword(options.passphrase, id)).toString("hex") : null
     const snapshot = descriptor && !options.live ? message : null
 
-    return yield* transact((call) =>
+    return yield* transact(() =>
       Effect.gen(function*() {
-        yield* call.tx.insert(shares).values({
+        const tx = yield* CurrentTransaction
+        const { now } = yield* RequestContext
+        yield* tx.insert(shares).values({
           id,
-          createdAt: call.now,
+          createdAt: now,
           app: options.app,
           resourceId: options.resourceId,
           resourceType,
@@ -196,9 +201,9 @@ export const createShare = Effect.fnUntraced(
           passphraseRequired: passwordHash !== null,
           passwordHash
         })
-        yield* audit(call, options.audience === "public" ? "share.publish" : "share.create", id)
+        yield* audit(options.audience === "public" ? "share.publish" : "share.create", id)
 
-        if (options.indexPublic) yield* audit(call, "share.index", id)
+        if (options.indexPublic) yield* audit("share.index", id)
         return { id, fragment: token ? id + "." + token : id }
       })
     )
@@ -212,13 +217,17 @@ export const createShare = Effect.fnUntraced(
  * @category mutations
  * @since 0.0.1
  */
-export const revokeShare = Effect.fnUntraced(function*(call: Call, input: unknown) {
-  if (!call.actor) return yield* new Unauthorized()
-  if (call.actor.kind !== "owner") return yield* new Forbidden()
+export const revokeShare = Effect.fnUntraced(function*(input: unknown) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now } = yield* RequestContext
+
+  if (!actor) return yield* new Unauthorized()
+  if (actor.kind !== "owner") return yield* new Forbidden()
   if (!Schema.is(revokeInput)(input)) return yield* new Invalid()
 
-  const [revoked] = yield* call.tx.update(shares).set({
-    revokedAt: call.now,
+  const [revoked] = yield* tx.update(shares).set({
+    revokedAt: now,
     snapshot: null,
     tokenDigest: null,
     passwordHash: null
@@ -226,27 +235,31 @@ export const revokeShare = Effect.fnUntraced(function*(call: Call, input: unknow
     .where(and(eq(shares.id, input.id), isNull(shares.revokedAt))).returning({ audience: shares.audience })
   if (!revoked) return yield* new Missing()
 
-  yield* audit(call, revoked.audience === "public" ? "share.unpublish" : "share.revoke", input.id)
+  yield* audit(revoked.audience === "public" ? "share.unpublish" : "share.revoke", input.id)
   return { id: input.id, revoked: true }
 })
 
 // The share that still grants access, or `undefined`. Each caller names its own refusal. It takes no row lock: a
 // write that depends on the share fences its own update.
-const active = Effect.fnUntraced(function*(call: Call, id: string) {
+const active = Effect.fnUntraced(function*(id: string) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now, installed, apps } = yield* RequestContext
+
   if (!Schema.is(ShareId)(id)) return undefined
-  const [row] = yield* call.tx.select().from(shares)
-    .where(and(eq(shares.id, id), isNull(shares.revokedAt), gt(shares.expiresAt, call.now)))
+  const [row] = yield* tx.select().from(shares)
+    .where(and(eq(shares.id, id), isNull(shares.revokedAt), gt(shares.expiresAt, now)))
   if (!row) return undefined
   if (row.installationRevision !== null) {
-    const client = call.installed?.find((entry) => entry.id === row.app)
+    const client = installed?.find((entry) => entry.id === row.app)
     const capability = row.resourceType === "document" ? "sharing.documents" : "storage.objects.share"
     if (
       !client || client.restoring || client.revision !== row.installationRevision || !client.grants.includes(capability)
     ) return undefined
-  } else if (!call.apps.includes(row.app)) return undefined
+  } else if (!apps.includes(row.app)) return undefined
 
   if (row.audience === "guest") {
-    if (call.actor?.kind !== "guest" || call.actor.id !== row.guestId || !(yield* guestActive(call, call.actor.id))) {
+    if (actor?.kind !== "guest" || actor.id !== row.guestId || !(yield* guestActive(actor.id))) {
       return undefined
     }
   }
@@ -302,44 +315,50 @@ const resource = Effect.fnUntraced(function*(row: Share, resolve: Resolve) {
 
 // Counts a passphrase attempt before the hash runs, so parallel guesses cannot all start before the first one fails.
 // Five free guesses, then a wait that doubles from 1 minute up to 1 day. A correct passphrase resets the count.
-const claimAttempt = Effect.fnUntraced(function*(call: Call, row: Share) {
-  const [claimed] = yield* call.tx.update(shares).set({
+const claimAttempt = Effect.fnUntraced(function*(row: Share) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const [claimed] = yield* tx.update(shares).set({
     failures: sql`${shares.failures} + 1`,
     retryAt: sql`case when ${shares.failures} < 4 then 0
-      else ${call.now}::bigint + least(60000 * power(2, ${shares.failures} - 4), 86400000)::bigint end`
-  }).where(and(eq(shares.id, row.id), lte(shares.retryAt, call.now))).returning({ id: shares.id })
+      else ${now}::bigint + least(60000 * power(2, ${shares.failures} - 4), 86400000)::bigint end`
+  }).where(and(eq(shares.id, row.id), lte(shares.retryAt, now))).returning({ id: shares.id })
   if (claimed) return
 
   // A locked share refuses before hashing, so waiting attempts cost nothing.
-  const [locked] = yield* call.tx.select({ retryAt: shares.retryAt }).from(shares).where(eq(shares.id, row.id))
-  const wait = (locked?.retryAt ?? call.now) - call.now
+  const [locked] = yield* tx.select({ retryAt: shares.retryAt }).from(shares).where(eq(shares.id, row.id))
+  const wait = (locked?.retryAt ?? now) - now
 
   return yield* new RateLimited({ retryAfter: Math.min(Math.max(Math.ceil(wait / 1000), 1), 3600) })
 })
 
 // Takes one use of the share and opens a session. Zero rows updated means another viewer took the last use, or the
 // owner revoked or changed the share after it was read.
-const grant = Effect.fnUntraced(function*(call: Call, row: Share, fingerprint: string) {
-  const [claimed] = yield* call.tx.update(shares).set({ uses: sql`${shares.uses} + 1`, failures: 0, retryAt: 0 })
+const grant = Effect.fnUntraced(function*(row: Share, fingerprint: string) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const [claimed] = yield* tx.update(shares).set({ uses: sql`${shares.uses} + 1`, failures: 0, retryAt: 0 })
     .where(and(
       eq(shares.id, row.id),
       eq(shares.version, row.version),
       isNull(shares.revokedAt),
-      gt(shares.expiresAt, call.now),
+      gt(shares.expiresAt, now),
       or(isNull(shares.limit), lt(shares.uses, shares.limit))
     ))
     .returning({ id: shares.id })
   if (!claimed) return yield* new Missing()
 
   const session = opaqueToken()
-  const expiresAt = Math.min(row.expiresAt, call.now + 15 * 60_000)
-  yield* call.tx.delete(shareSessions).where(lte(shareSessions.expiresAt, call.now))
-  yield* call.tx.insert(shareSessions).values({
+  const expiresAt = Math.min(row.expiresAt, now + 15 * 60_000)
+  yield* tx.delete(shareSessions).where(lte(shareSessions.expiresAt, now))
+  yield* tx.insert(shareSessions).values({
     digest: sha256Base64Url(session),
     shareId: row.id,
     expiresAt
   })
-  yield* audit(call, "share.redeem", row.id)
+  yield* audit("share.redeem", row.id)
   return {
     session,
     expiresAt,
@@ -377,9 +396,9 @@ export const redeemShare = Effect.fn("Sharing.redeem")(
     const shareId = parts[0]
     if (!Schema.is(id)(shareId)) return yield* new Missing()
 
-    const { row, read } = yield* transact((call, resolve) =>
+    const { row, read } = yield* transact((resolve) =>
       Effect.gen(function*() {
-        const row = yield* active(call, shareId)
+        const row = yield* active(shareId)
         if (!row) return yield* new Missing()
         if (row.limit !== null && row.uses >= row.limit) {
           return yield* new Missing()
@@ -392,7 +411,7 @@ export const redeemShare = Effect.fn("Sharing.redeem")(
           return yield* new Missing()
         }
 
-        if (row.passwordHash) yield* claimAttempt(call, row)
+        if (row.passwordHash) yield* claimAttempt(row)
 
         return { row, read: yield* resource(row, resolve) }
       })
@@ -402,7 +421,7 @@ export const redeemShare = Effect.fn("Sharing.redeem")(
       const key = input.passphrase ? yield* hashPassword(input.passphrase, row.id) : undefined
 
       if (!key || !timingSafeEqual(key, Buffer.from(row.passwordHash, "hex"))) {
-        yield* transact((call) => audit(call, "share.redeem", row.id, "deny"))
+        yield* transact(() => audit("share.redeem", row.id, "deny"))
 
         return { denied: true as const }
       }
@@ -411,7 +430,7 @@ export const redeemShare = Effect.fn("Sharing.redeem")(
     const fingerprint = yield* read
     if (fingerprint === undefined) return yield* new Missing()
 
-    return yield* transact((call) => grant(call, row, fingerprint))
+    return yield* transact(() => grant(row, fingerprint))
   }
 )
 
@@ -423,12 +442,15 @@ export const redeemShare = Effect.fn("Sharing.redeem")(
  * @category validation
  * @since 0.0.1
  */
-export const sessionShare = Effect.fnUntraced(function*(call: Call, token: string) {
-  const [session] = yield* call.tx.select().from(shareSessions)
-    .where(and(eq(shareSessions.digest, sha256Base64Url(token)), gt(shareSessions.expiresAt, call.now)))
+export const sessionShare = Effect.fnUntraced(function*(token: string) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const [session] = yield* tx.select().from(shareSessions)
+    .where(and(eq(shareSessions.digest, sha256Base64Url(token)), gt(shareSessions.expiresAt, now)))
   if (!session) return yield* new Unauthorized()
 
-  const row = yield* active(call, session.shareId)
+  const row = yield* active(session.shareId)
   if (!row) return yield* new Unauthorized()
 
   return row
@@ -441,9 +463,9 @@ const opened = <E = never, R = never>(
   admit: (row: Share) => boolean
 ) =>
   Effect.flatMap(
-    transact((call, resolve) =>
+    transact((resolve) =>
       Effect.gen(function*() {
-        const row = yield* sessionShare(call, session)
+        const row = yield* sessionShare(session)
         if (!admit(row)) return yield* new Forbidden()
 
         return { row, read: yield* resource(row, resolve) }
@@ -478,11 +500,11 @@ const act = Effect.fnUntraced(
 
     if (row.resourceType === "document") {
       const view = yield* decodeDocument(content).pipe(Effect.mapError(() => new Malformed()))
-      if (viewed) return yield* transact((call) => Effect.as(audit(call, "share." + input.action, row.id), view))
+      if (viewed) return yield* transact(() => Effect.as(audit("share." + input.action, row.id), view))
       if (input.action !== "comment") return yield* new Forbidden()
       if (view.revision !== input.revision) return yield* new Conflict()
     } else if (input.action !== "upload") {
-      if (viewed) yield* transact((call) => audit(call, "share." + input.action, row.id))
+      if (viewed) yield* transact(() => audit("share." + input.action, row.id))
       return { content }
     }
     if (!input.content || (input.action === "comment" && !input.content.trim()) || input.content.includes("\0")) {
@@ -490,26 +512,28 @@ const act = Effect.fnUntraced(
     }
     const text = input.content
 
-    return yield* transact((call) =>
+    return yield* transact(() =>
       Effect.gen(function*() {
+        const tx = yield* CurrentTransaction
+        const { now } = yield* RequestContext
         // The lock keeps parallel uploads under the limit and refuses a share revoked since it was read.
-        const [current] = yield* call.tx.select({ id: shares.id }).from(shares)
-          .where(and(eq(shares.id, row.id), isNull(shares.revokedAt), gt(shares.expiresAt, call.now))).for("update")
+        const [current] = yield* tx.select({ id: shares.id }).from(shares)
+          .where(and(eq(shares.id, row.id), isNull(shares.revokedAt), gt(shares.expiresAt, now))).for("update")
         if (!current) return yield* new Unauthorized()
 
-        const count = yield* call.tx.$count(shareUploads, eq(shareUploads.shareId, row.id))
+        const count = yield* tx.$count(shareUploads, eq(shareUploads.shareId, row.id))
         if (count >= 10) {
           return yield* new Forbidden()
         }
 
         const id = randomUUID()
-        yield* call.tx.insert(shareUploads).values({
+        yield* tx.insert(shareUploads).values({
           id,
           shareId: row.id,
           content: text,
           revision: input.action === "comment" ? input.revision : null
         })
-        yield* audit(call, "share." + input.action, row.id)
+        yield* audit("share." + input.action, row.id)
         return { id, uploaded: true as const }
       })
     )
@@ -545,7 +569,10 @@ export const accessShare = <E = never, R = never>(
  * @category mutations
  * @since 0.0.1
  */
-export const suspendShares = Effect.fn("Sharing.suspend")(function*(call: Call) {
-  yield* call.tx.update(shares).set({ revokedAt: call.now, snapshot: null, tokenDigest: null, passwordHash: null })
+export const suspendShares = Effect.fn("Sharing.suspend")(function*() {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  yield* tx.update(shares).set({ revokedAt: now, snapshot: null, tokenDigest: null, passwordHash: null })
     .where(isNull(shares.revokedAt))
 })

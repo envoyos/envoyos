@@ -46,6 +46,7 @@ import { providers } from "../../src/modules/workspace/Providers.ts"
 import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { ownerSession } from "../../src/platform/http/Security.ts"
 import { providerContract } from "../fixtures/Provider.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { installedStorage, installedStorageIsolation, installedStoragePool } from "./InstalledStorage.ts"
@@ -600,8 +601,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           traceId: randomUUID(),
           origin: "https://api.os.localhost"
         }
-        const inspect = db.transaction((tx) => workloads({ ...operator, tx }))
-        const allocation = yield* db.transaction((tx) => storageInventory({ ...operator, tx }, "storage"))
+        const inspect = db.transaction((tx) => workloads().pipe(asRequest({ ...operator, tx })))
+        const allocation = yield* db.transaction((tx) =>
+          storageInventory("storage").pipe(asRequest({ ...operator, tx }))
+        )
         assert.containsSubset(allocation.find((row) => row.id === app), {
           principals: [
             { principal: "Owner", used: 0, reserved: 0 },
@@ -612,7 +615,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         assert.deepStrictEqual(current.storage, { stored: 0, reserved: body.length, limit: body.length })
         const resize = (limit: number, previous: number, fresh = true) =>
           db.transaction((tx) =>
-            changeQuota({ ...operator, tx, actor: { ...operator.actor, fresh } }, { app, previous, limit })
+            changeQuota({ app, previous, limit }).pipe(
+              asRequest({ ...operator, tx, actor: { ...operator.actor, fresh } })
+            )
           )
         yield* resize(1, body.length).pipe(expectFailure({ _tag: "QuotaConflict" }))
         yield* resize(20, body.length, false).pipe(expectFailure({ _tag: "FreshSignInRequired" }))

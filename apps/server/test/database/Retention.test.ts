@@ -31,6 +31,7 @@ import { sweep } from "../../src/modules/retention/Retention.ts"
 import { type Target, targets } from "../../src/modules/retention/Targets.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { serverServices } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -60,13 +61,13 @@ const setPolicy = Effect.fnUntraced(function*(change: Partial<RetentionPolicy>) 
   yield* db.transaction((tx) =>
     Effect.gen(function*() {
       const call = ownerCall(tx, now)
-      const current = yield* readUncached(call, "system", "", "retention")
+      const current = yield* readUncached("system", "", "retention").pipe(asRequest(call))
 
-      yield* write(call, "system", "", "retention", {
+      yield* write("system", "", "retention", {
         scope: "owner",
         revision: current.revision,
         value: { ...defaultRetention, ...change }
-      })
+      }).pipe(asRequest(call))
     })
   )
 })

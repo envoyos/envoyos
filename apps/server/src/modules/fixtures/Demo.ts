@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { guestActive, registeredApp } from "@envoyos/identity/access/Invitations"
 import { invitations } from "@envoyos/identity/access/Schema"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Demo } from "@envoyos/protocol/Identity"
 import { InvitationTarget } from "@envoyos/protocol/IdentityInvitations"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
@@ -26,27 +27,31 @@ import { demoItems } from "./Schema.ts"
  * @category mutations
  * @since 0.0.1
  */
-export const demoRecords = Effect.fnUntraced(function*(call: Call, body: unknown) {
+export const demoRecords = Effect.fnUntraced(function*(body: unknown) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now } = yield* RequestContext
+
   const input = yield* Schema.decodeUnknownEffect(Demo, { onExcessProperty: "error" })(body).pipe(
     Effect.mapError(() => new Invalid())
   )
-  if (!call.actor) return yield* new Unauthorized()
-  if (call.actor.kind !== "guest") return yield* new Forbidden()
-  if (!registeredApp(call, input.app)) return yield* new Missing()
-  if (!(yield* guestActive(call, call.actor.id))) return yield* new Forbidden()
+  if (!actor) return yield* new Unauthorized()
+  if (actor.kind !== "guest") return yield* new Forbidden()
+  if (!(yield* registeredApp(input.app))) return yield* new Missing()
+  if (!(yield* guestActive(actor.id))) return yield* new Forbidden()
 
-  const [grant] = yield* call.tx.select().from(invitations).where(currentGrant(input.app, call.actor.id, call.now))
+  const [grant] = yield* tx.select().from(invitations).where(currentGrant(input.app, actor.id, now))
     .orderBy(desc(invitations.expires), invitations.id).limit(1).for("update")
   if (!grant) return yield* new Forbidden()
 
-  const items = yield* call.tx.select({ id: demoItems.id, message: demoItems.message }).from(demoItems)
+  const items = yield* tx.select({ id: demoItems.id, message: demoItems.message }).from(demoItems)
     .where(eq(demoItems.grant, grant.id)).orderBy(demoItems.id)
 
   if (input.message !== undefined) {
     if (grant.role !== "tester" || items.length >= 10) return yield* new Forbidden()
 
     const item = { id: randomUUID(), message: input.message }
-    yield* call.tx.insert(demoItems).values({ ...item, grant: grant.id })
+    yield* tx.insert(demoItems).values({ ...item, grant: grant.id })
     items.push(item)
   }
 
@@ -66,21 +71,24 @@ export const demoRecords = Effect.fnUntraced(function*(call: Call, body: unknown
  * @category mutations
  * @since 0.0.1
  */
-export const resetDemo = Effect.fnUntraced(function*(call: Call, input: unknown) {
-  if (!call.actor) return yield* new Unauthorized()
-  if (call.actor.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+export const resetDemo = Effect.fnUntraced(function*(input: unknown) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+
+  if (!actor) return yield* new Unauthorized()
+  if (actor.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(InvitationTarget)(input)) return yield* new Invalid()
 
-  const [grant] = yield* call.tx.select({ id: invitations.id, app: invitations.app }).from(invitations)
-    .where(and(eq(invitations.owner, call.actor.id), eq(invitations.id, input.id))).for("update")
+  const [grant] = yield* tx.select({ id: invitations.id, app: invitations.app }).from(invitations)
+    .where(and(eq(invitations.owner, actor.id), eq(invitations.id, input.id))).for("update")
   if (!grant) return yield* new Missing()
 
   // Only demo invitations keep records here.
-  if (!registeredApp(call, grant.app)) return yield* new Invalid({ field: "id" })
+  if (!(yield* registeredApp(grant.app))) return yield* new Invalid({ field: "id" })
 
-  yield* call.tx.delete(demoItems).where(eq(demoItems.grant, grant.id))
-  yield* audit(call, "demo.reset", grant.id)
+  yield* tx.delete(demoItems).where(eq(demoItems.grant, grant.id))
+  yield* audit("demo.reset", grant.id)
   return { id: grant.id }
 })
 
@@ -94,8 +102,10 @@ export const resetDemo = Effect.fnUntraced(function*(call: Call, input: unknown)
 export const demoStore: DemoStore = {
   read: demoRecords,
   reset: resetDemo,
-  visible: (call, grant) =>
-    call.tx.select({ id: demoItems.id }).from(demoItems).where(eq(demoItems.grant, grant)).pipe(
-      Effect.map((rows) => new Set(rows.map((row) => row.id)))
-    )
+  visible: Effect.fnUntraced(function*(grant: string) {
+    const tx = yield* CurrentTransaction
+    const rows = yield* tx.select({ id: demoItems.id }).from(demoItems).where(eq(demoItems.grant, grant))
+
+    return new Set(rows.map((row) => row.id))
+  })
 }

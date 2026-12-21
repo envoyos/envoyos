@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CurrentActor } from "@envoyos/api/Security"
+import { SessionActor } from "@envoyos/api/Security"
 import {
   publicSearch,
   systemSettings,
@@ -14,9 +14,9 @@ import {
 } from "@envoyos/api/Workspace"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import { Database } from "@envoyos/database/Database"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Conflict, Forbidden, FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
 import { search } from "@envoyos/search/Documents"
 import { activate, add, coverage } from "@envoyos/search/Models"
@@ -27,9 +27,9 @@ import { Effect } from "effect"
 import { HttpEffect, HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
-import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
+import { context, transact } from "../../platform/http/Request.ts"
+import { cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
 import { changeRetention, retentionStatus } from "../retention/Http.ts"
 import { infrastructure } from "./Infrastructure.ts"
 import { installationStatus, requestInstallationChange } from "./Installation.ts"
@@ -43,25 +43,28 @@ const searchFailure = Failure.declare(Failure.search)
 
 // Checks access and reads flag revisions in the session transaction. Returns the flag lookups, which may use a remote
 // cache, to run after it commits.
-const policy = Effect.fnUntraced(function*(call: Call, device: string, app: string) {
-  const actor = call.actor
+const policy = Effect.fnUntraced(function*(device: string, app: string) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { apps, now } = yield* RequestContext
+
   if (!actor) return yield* new Unauthorized()
 
-  const flags = yield* Settings.flags(call, app === "system" ? call.apps : [app], device, [
+  const flags = yield* Settings.flags(app === "system" ? apps : [app], device, [
     "search.enabled",
     "search.semantic"
   ])
 
   let grantRevision = "owner"
   if (actor.kind === "guest") {
-    const [grant] = yield* call.tx.select({ id: invitations.id }).from(invitations).where(
-      currentGrant(app, actor.id, call.now)
+    const [grant] = yield* tx.select({ id: invitations.id }).from(invitations).where(
+      currentGrant(app, actor.id, now)
     ).orderBy(desc(invitations.expires), invitations.id).limit(1)
     if (!grant) return yield* new Forbidden()
     grantRevision = grant.id
   }
 
-  const installed = app === "system" && actor.kind === "owner" ? yield* searchGrants(call) : []
+  const installed = app === "system" && actor.kind === "owner" ? yield* searchGrants() : []
   const viewer = {
     audience: actor.kind,
     owner: actor.id,
@@ -85,7 +88,7 @@ const policy = Effect.fnUntraced(function*(call: Call, device: string, app: stri
  * @since 0.0.1
  */
 export const searchPolicy = (apps: ReadonlyArray<string>, app: string) =>
-  session(apps, app, (call, device) => policy(call, device, app)).pipe(Effect.flatten)
+  session(apps, app, (device) => policy(device, app)).pipe(Effect.flatten)
 
 const find = (apps: ReadonlyArray<string>, app: string) =>
   Effect.fnUntraced(function*({ payload, request }: {
@@ -93,7 +96,7 @@ const find = (apps: ReadonlyArray<string>, app: string) =>
     readonly request: HttpServerRequest.HttpServerRequest
   }) {
     const device = request.cookies[deviceCookie] ?? ""
-    const current = transact(apps, (call) => policy(call, device, app)).pipe(Effect.flatten)
+    const current = transact(apps, policy(device, app)).pipe(Effect.flatten)
 
     const before = yield* current
     const installed = before.installed.length ? yield* installedProviders : []
@@ -122,11 +125,11 @@ const find = (apps: ReadonlyArray<string>, app: string) =>
 
 const settings = (apps: ReadonlyArray<string>, app: string) => {
   const onDevice = Effect.fnUntraced(
-    function*<A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>) {
+    function*<A, E, R>(work: (device: string) => Effect.Effect<A, E, R>) {
       const request = yield* HttpServerRequest.HttpServerRequest
       const saved = request.cookies[deviceCookie]
       const device = saved ?? opaqueToken()
-      const result = yield* transact(apps, (call) => work(call, device))
+      const result = yield* transact(apps, work(device))
 
       if (!saved) {
         yield* HttpEffect.appendPreResponseHandler((_, response) =>
@@ -137,21 +140,20 @@ const settings = (apps: ReadonlyArray<string>, app: string) => {
       return result
     }
   )
-  const change = <A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>) =>
-    onDevice(work).pipe(settingsFailure)
+  const change = <A, E, R>(work: (device: string) => Effect.Effect<A, E, R>) => onDevice(work).pipe(settingsFailure)
 
   return {
     // The cached lookup runs after the session transaction commits.
     read: ({ params }: { readonly params: { readonly key: string } }) =>
-      onDevice((call, device) => Settings.read(call, app, device, params.key)).pipe(Effect.flatten, settingsFailure),
+      onDevice((device) => Settings.read(app, device, params.key)).pipe(Effect.flatten, settingsFailure),
     write: ({ params, payload }: {
       readonly params: { readonly key: string }
-      readonly payload: Parameters<typeof Settings.write>[4]
-    }) => change((call, device) => Settings.write(call, app, device, params.key, payload)),
+      readonly payload: Parameters<typeof Settings.write>[3]
+    }) => change((device) => Settings.write(app, device, params.key, payload)),
     reset: ({ params, payload }: {
       readonly params: { readonly key: string }
-      readonly payload: Parameters<typeof Settings.reset>[4]
-    }) => change((call, device) => Settings.reset(call, app, device, params.key, payload))
+      readonly payload: Parameters<typeof Settings.reset>[3]
+    }) => change((device) => Settings.reset(app, device, params.key, payload))
   }
 }
 
@@ -217,7 +219,7 @@ export const ownerSearch = (apps: ReadonlyArray<string>) => {
  * @since 0.0.1
  */
 export const operations = (apps: ReadonlyArray<string>) => {
-  const owner = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) => transact(apps, work)
+  const owner = <A, E, R>(work: Effect.Effect<A, E, R>) => transact(apps, work)
   const declared = Failure.declare((error) => Failure.settings(error) ?? Failure.search(error) ?? Failure.job(error))
   // Adding a model probes the embedding role, so it can also fail the way an embedding call does.
   const probed = Failure.declare((error) => Failure.search(error) ?? Failure.embedding(error))
@@ -230,7 +232,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
         installation: () => installationStatus.pipe(declared),
         requestChange: Effect.fnUntraced(
           function*({ payload }) {
-            const { fresh } = yield* CurrentActor
+            const { fresh } = yield* SessionActor
 
             // Check and cancel never move the running release, so a stolen session gains nothing from them.
             if (!fresh && payload.action !== "check" && payload.action !== "cancel") {
@@ -242,10 +244,10 @@ export const operations = (apps: ReadonlyArray<string>) => {
           declared
         ),
         infrastructure: () => infrastructure.pipe(declared),
-        workloads: () => owner((call) => workloads(call)).pipe(declared),
-        capability: ({ payload }) => owner((call) => changeCapability(call, payload)).pipe(declared),
-        schedule: ({ payload }) => owner((call) => changeSchedule(call, payload)).pipe(declared),
-        quota: ({ payload }) => owner((call) => changeQuota(call, payload)).pipe(declared),
+        workloads: () => owner(workloads()).pipe(declared),
+        capability: ({ payload }) => owner(changeCapability(payload)).pipe(declared),
+        schedule: ({ payload }) => owner(changeSchedule(payload)).pipe(declared),
+        quota: ({ payload }) => owner(changeQuota(payload)).pipe(declared),
         cache: () => Effect.flatMap(ReadCache, (cache) => cache.stats).pipe(declared),
         status: () => diagnostics().pipe(declared),
         rebuild: ({ payload }) =>
@@ -256,8 +258,8 @@ export const operations = (apps: ReadonlyArray<string>) => {
         models: () => coverage().pipe(declared),
         addModel: ({ payload }) => add(payload.privacy).pipe(probed),
         activateModel: ({ payload }) => activate(payload.key).pipe(declared),
-        retention: () => owner(retentionStatus).pipe(declared),
-        changeRetention: ({ payload }) => owner((call) => changeRetention(call, payload)).pipe(declared)
+        retention: () => owner(retentionStatus()).pipe(declared),
+        changeRetention: ({ payload }) => owner(changeRetention(payload)).pipe(declared)
       })
   )
 
@@ -283,9 +285,9 @@ export const directory = (apps: ReadonlyArray<string>) => {
           // The lookup may use a remote cache, so it runs after the transaction commits.
           const allowed = db.transaction((tx) =>
             Effect.gen(function*() {
-              const call = yield* context(tx, request, apps)
+              const inRequest = yield* context(tx, request, apps)
 
-              return yield* Settings.publicSearchEnabled(call, apps)
+              return yield* inRequest(Settings.publicSearchEnabled(apps))
             })
           ).pipe(Effect.flatten)
 

@@ -1,6 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { CurrentActor, OwnerSession } from "@envoyos/api/Security"
+import { OwnerSession, SessionActor } from "@envoyos/api/Security"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
@@ -23,7 +23,7 @@ const api = HttpApi.make("security").add(
 const handlers = HttpApiBuilder.group(api, "owner", (handlers) =>
   handlers.handle("read", () =>
     Effect.gen(function*() {
-      const { id } = yield* CurrentActor
+      const { id } = yield* SessionActor
 
       return { id }
     })))

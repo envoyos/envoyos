@@ -4,9 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { Effect } from "effect"
 
-import type { Call } from "../Contract.ts"
 import { deviceAccess } from "./Devices.ts"
 import { invitationAccess } from "./Invitations.ts"
 import { devices, guests, invitations } from "./Schema.ts"
@@ -30,10 +30,9 @@ const deviceOps: ReadonlySet<string> = new Set(["pair", "poll", "inspect", "appr
  * @category running
  * @since 0.0.1
  */
-export const access = (call: Call, op: string, input: unknown) =>
-  deviceOps.has(op)
-    ? deviceAccess(call, op, input)
-    : invitationAccess(call, op, input)
+export const access = Effect.fnUntraced(function*(op: string, input: unknown) {
+  return deviceOps.has(op) ? yield* deviceAccess(op, input) : yield* invitationAccess(op, input)
+})
 
 /**
  * Revokes device credentials and invitations and disables guests during account recovery.
@@ -42,9 +41,11 @@ export const access = (call: Call, op: string, input: unknown) =>
  * @category mutations
  * @since 0.0.1
  */
-export const suspendAccess = Effect.fnUntraced(function*(call: Call) {
-  yield* revokeWorkspaces(call)
-  yield* call.tx.update(devices).set({ revoked: true, tokenDigest: null, codeDigest: null, pollDigest: null })
-  yield* call.tx.update(guests).set({ disabled: true })
-  yield* call.tx.update(invitations).set({ revoked: true, digest: null })
+export const suspendAccess = Effect.fnUntraced(function*() {
+  const tx = yield* CurrentTransaction
+
+  yield* revokeWorkspaces()
+  yield* tx.update(devices).set({ revoked: true, tokenDigest: null, codeDigest: null, pollDigest: null })
+  yield* tx.update(guests).set({ disabled: true })
+  yield* tx.update(invitations).set({ revoked: true, digest: null })
 })

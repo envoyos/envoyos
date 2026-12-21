@@ -3,6 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { outbox } from "@envoyos/events/Schema"
+import { RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import * as Inbox from "@envoyos/notifications/Inbox"
@@ -18,10 +19,12 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 import sharp from "sharp"
+
 import { tick } from "../../src/modules/events/Automations.ts"
 import { change, overview } from "../../src/modules/events/Rules.ts"
-import { context } from "../../src/modules/identity/BrowserSession.ts"
 import { storageOperation } from "../../src/modules/storage/Installed.ts"
+import { context } from "../../src/platform/http/Request.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { installedContext } from "./InstalledStorage.ts"
@@ -118,14 +121,16 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
             const operation = yield* Schema.decodeUnknownEffect(Command.fields.operation)(wire).pipe(Effect.orDie)
             const now = yield* Clock.currentTimeMillis
             return yield* db.transaction((tx) =>
-              exchange({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] }, token, {
+              exchange(token, {
                 protocol: 1,
                 installation: journal,
                 application: "journal",
                 release: "1.0.0",
                 worker,
                 operation
-              }, allowedTool)
+              }, allowedTool).pipe(
+                asRequest({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] })
+              )
             )
           })
           const definition = {
@@ -179,15 +184,17 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
             )
             const { file, trace } = yield* Effect.gen(function*() {
               const { value, trace } = yield* db.transaction((tx) => Effect.gen(function*() {
-                const call = yield* context(tx, request, [])
-                const value = yield* storageOperation(
-                  { ...call, actor },
-                  installation,
-                  "storage.objects.publish",
-                  "entry",
-                  { id: upload.id, consent: false }
+                const inRequest = yield* context(tx, request, [])
+                return yield* inRequest(
+                  Effect.gen(function*() {
+                    const value = yield* storageOperation(installation, "storage.objects.publish", "entry", {
+                      id: upload.id,
+                      consent: false
+                    })
+                    return { value, trace: (yield* RequestContext).traceId }
+                  }),
+                  actor
                 )
-                return { value, trace: call.traceId }
               }))
               return { file: yield* published(Effect.isEffect(value) ? yield* value : value), trace }
             }).pipe(Effect.withSpan("Browser.publish"))

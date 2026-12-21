@@ -8,14 +8,14 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { context, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
 import { background } from "@envoyos/integrations/Policy"
 import { executions } from "@envoyos/integrations/Schema"
 import { type controlFlow, invocation, type saveFlow } from "@envoyos/protocol/Integrations"
 import { ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt } from "drizzle-orm"
-import { Effect, Redacted, Schema } from "effect"
+import { Clock, Effect, Redacted, Schema } from "effect"
 
 import { preview } from "./scheduling/Recurrence.ts"
 import { toolFlows, toolRuns } from "./Schema.ts"
@@ -31,7 +31,8 @@ export const nextTime = Effect.fnUntraced(function*(trigger: Trigger, now: numbe
 
 const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: string) {
   if (!Schema.is(ReceiptId)(id)) return yield* reject("Missing")
-  const call = yield* context(tx, actor)
+  const now = yield* Clock.currentTimeMillis
+  const asPrincipal = authority(tx, actor, now)
   const creds = yield* Credentials
   const [row] = yield* tx.select({ app: executions.app, secret: vault.id }).from(executions).innerJoin(
     vault,
@@ -39,7 +40,7 @@ const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: 
       eq(vault.owner, actor.owner),
       eq(vault.service, "tool-input"),
       eq(vault.purpose, id),
-      gt(vault.createdAt, call.now - 86400000)
+      gt(vault.createdAt, now - 86400000)
     )
   ).where(
     and(
@@ -50,12 +51,13 @@ const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: 
     )
   )
   if (!row) return yield* reject("Missing")
-  const request = yield* creds.use(
-    call,
-    row.secret,
-    "tool-input",
-    id,
-    (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
+  const request = yield* asPrincipal(
+    creds.use(
+      row.secret,
+      "tool-input",
+      id,
+      (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
+    )
   )
   const { binding, account } = yield* resolve(tx, actor, row.app, request.binding, request.revision, request.operation)
   yield* background(tx, binding)
@@ -93,25 +95,26 @@ export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, inpu
   const db = yield* Database
   const creds = yield* Credentials
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, actor)
-    const nextAt = yield* nextTime(trigger, call.now)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, actor, now)
+    const nextAt = yield* nextTime(trigger, now)
     const calls = yield* Effect.forEach(input.receipts, (receipt) => read(tx, actor, receipt))
     const serialized = JSON.stringify(calls.map((c) => c.request))
     if (serialized.length > 262144) return yield* reject("Invalid")
-    const credential = yield* creds.store(call, "tool-flow", id, Redacted.make(serialized))
+    const credential = yield* asPrincipal(creds.store("tool-flow", id, Redacted.make(serialized)))
     yield* tx.insert(toolFlows).values({
       id,
       owner: actor.owner,
       name: input.name,
       credential,
       enabled: true,
-      since: call.now,
+      since: now,
       trigger,
       onFailure: input.onFailure,
       nextAt,
       steps: calls.map(({ app, account, target, request }) => ({ app, account, target, operation: request.operation }))
     })
-    yield* audit(call, "flow.grant", id)
+    yield* asPrincipal(audit("flow.grant", id))
     return { id }
   }))
 })
@@ -131,22 +134,23 @@ export const control = Effect.fn("ToolFlows.control")(
         and(eq(toolFlows.owner, actor.owner), eq(toolFlows.id, id))
       ).for("update")
       if (!flow) return yield* reject("Missing")
-      const call = yield* context(tx, actor)
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, actor, now)
       if (action === "delete") {
         yield* tx.delete(toolFlows).where(eq(toolFlows.id, id))
         yield* tx.delete(vault).where(and(eq(vault.id, flow.credential), eq(vault.owner, actor.owner)))
       } else if (action === "run") {
         if (!flow.enabled) return yield* reject("Denied")
-        yield* tx.insert(toolRuns).values({ flow: id, key: "manual." + key, updated: call.now }).onConflictDoNothing()
+        yield* tx.insert(toolRuns).values({ flow: id, key: "manual." + key, updated: now }).onConflictDoNothing()
       } else {
         const enabled = action === "enable"
         yield* tx.update(toolFlows).set({
           enabled,
-          since: call.now,
-          nextAt: enabled ? yield* nextTime(flow.trigger, call.now) : null
+          since: now,
+          nextAt: enabled ? yield* nextTime(flow.trigger, now) : null
         }).where(eq(toolFlows.id, id))
       }
-      yield* audit(call, "flow." + action, id)
+      yield* asPrincipal(audit("flow." + action, id))
       return { id }
     }))
   }

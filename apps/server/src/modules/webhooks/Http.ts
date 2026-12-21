@@ -6,16 +6,14 @@
  */
 import { webhookRelay, webhooks } from "@envoyos/api/Webhooks"
 import { Database } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
 import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { receive } from "@envoyos/integrations/webhooks/Incoming"
 import { Unauthorized } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
-import { context } from "../identity/BrowserSession.ts"
+import { context, transact } from "../../platform/http/Request.ts"
 
 /**
  * Mounts owner routes for signing keys, history and replays.
@@ -25,20 +23,19 @@ import { context } from "../identity/BrowserSession.ts"
  * @since 0.0.1
  */
 export const webhookRoutes = (apps: ReadonlyArray<string>) => {
-  const owner = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
-    transact(apps, work).pipe(Failure.declare(Failure.webhook))
+  const owner = <A, E, R>(work: Effect.Effect<A, E, R>) => transact(apps, work).pipe(Failure.declare(Failure.webhook))
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(webhooks),
     "webhooks",
     (handlers) =>
       handlers.handleAll({
-        list: () => owner(Endpoints.list),
-        create: ({ payload }) => owner((call) => Endpoints.create(call, payload)),
-        configure: ({ params, payload }) => owner((call) => Endpoints.change(call, params.id, payload)),
-        rotate: ({ params, payload }) => owner((call) => Endpoints.change(call, params.id, payload)),
-        history: ({ params }) => owner((call) => Endpoints.history(call, params.id)),
-        replay: ({ params, payload }) => owner((call) => Endpoints.replay(call, params.id, payload.action))
+        list: () => owner(Endpoints.list()),
+        create: ({ payload }) => owner(Endpoints.create(payload)),
+        configure: ({ params, payload }) => owner(Endpoints.change(params.id, payload)),
+        rotate: ({ params, payload }) => owner(Endpoints.change(params.id, payload)),
+        history: ({ params }) => owner(Endpoints.history(params.id)),
+        replay: ({ params, payload }) => owner(Endpoints.replay(params.id, payload.action))
       })
   )
 
@@ -68,13 +65,13 @@ export const webhookRelayRoutes = (apps: ReadonlyArray<string>) => {
 
             const accepted = yield* db.transaction((tx) =>
               Effect.gen(function*() {
-                const call = yield* context(tx, request, apps)
+                const inRequest = yield* context(tx, request, apps)
 
-                return yield* receive(call, params.provider, params.id, {
+                return yield* inRequest(receive(params.provider, params.id, {
                   body,
                   id: headers["webhook-id"] ?? "",
                   timestamp: headers["webhook-timestamp"] ?? ""
-                }, headers["webhook-signature"] ?? "")
+                }, headers["webhook-signature"] ?? ""))
               })
             )
 

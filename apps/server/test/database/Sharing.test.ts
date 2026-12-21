@@ -24,6 +24,7 @@ import { documentResolver } from "../../../../packages/runtime/src/Sharing.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { documentOperation, resolveDocument } from "../../src/modules/identity/Documents.ts"
 import { domain } from "../fixtures/Applications.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { identityEndpoints } from "./IdentityEndpoints.ts"
 import { installedContext } from "./InstalledStorage.ts"
@@ -50,7 +51,7 @@ const example = Effect.gen(function*() {
 
   // Creation and redemption hash passphrases between short transactions, as the request paths do.
   const transact = (actor: Actor | undefined, now: number): Transact<EffectDrizzleQueryError | SqlError> => (work) =>
-    db.transaction((tx) => work(call(tx, actor, now), resolve(tx)))
+    db.transaction((tx) => work(resolve(tx)).pipe(asRequest(call(tx, actor, now))))
 
   // Each step runs in its own transaction, as on the request paths.
   const request = Effect.fnUntraced(
@@ -59,7 +60,9 @@ const example = Effect.gen(function*() {
 
       if (op === "create") return yield* createShare(steps, input)
       if (op === "redeem") return yield* redeemShare(steps, input)
-      if (op === "revoke") return yield* db.transaction((tx) => revokeShare(call(tx, actor, now), input))
+      if (op === "revoke") {
+        return yield* db.transaction((tx) => revokeShare(input).pipe(asRequest(call(tx, actor, now))))
+      }
 
       const { session, ...rest } = input as typeof ShareAccess.Type & { readonly session: string }
       return yield* accessShare(steps, session, rest)
@@ -117,17 +120,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
               ? Effect.asVoid(db.update(shares).set({ revokedAt: 1 }).where(eq(shares.id, id)))
               : Effect.void
           ).pipe(Effect.andThen(db.transaction((tx) =>
-            work(
-              {
-                tx,
-                actor: undefined,
-                now: 0,
-                origin: "https://share.os.localhost",
-                traceId: randomUUID(),
-                apps: ["alpha"]
-              },
-              () => Effect.succeed("private")
-            )
+            work(() => Effect.succeed("private")).pipe(asRequest({
+              tx,
+              actor: undefined,
+              now: 0,
+              origin: "https://share.os.localhost",
+              traceId: randomUUID(),
+              apps: ["alpha"]
+            }))
           )))
 
         yield* redeemShare(transact, { fragment }).pipe(expectFailure({ _tag: "Missing" }))
@@ -190,14 +190,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
           "Forbidden"
         )
         yield* db.transaction((tx) =>
-          suspendShares({
+          suspendShares().pipe(asRequest({
             tx,
             actor: owner,
             now: 99_999,
             origin: "https://os.localhost",
             apps: ["alpha"],
             traceId: randomUUID()
-          })
+          }))
         )
         assert.strictEqual((yield* Effect.flip(send(99_999)))._tag, "Unauthorized")
       }).pipe(Effect.provide(runtime))
@@ -312,7 +312,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         // Publishing returns the step that runs after the installed request commits.
         const manage = (payload: Schema.Json) =>
           db.transaction((tx) =>
-            documentOperation({ ...request, now, tx }, app, "entry", payload, "https://share.os.localhost")
+            documentOperation(app, "entry", payload, "https://share.os.localhost").pipe(
+              asRequest({ ...request, now, tx })
+            )
           ).pipe(
             Effect.flatMap((result) =>
               Effect.gen(function*() {
@@ -333,13 +335,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const transact =
           (installed: ReadonlyArray<typeof app>): Transact<SqlError | EffectDrizzleQueryError> => (work) =>
             db.transaction((tx) =>
-              work(
-                { ...request, now, tx, installed, actor: undefined },
-                (_app, _id, _actions, _type, _live, descriptor) =>
-                  descriptor
-                    ? resolveDocument(app, descriptor).pipe(Effect.provide(FetchHttpClient.layer))
-                    : Effect.succeed(undefined)
-              )
+              work((_app, _id, _actions, _type, _live, descriptor) =>
+                descriptor
+                  ? resolveDocument(app, descriptor).pipe(Effect.provide(FetchHttpClient.layer))
+                  : Effect.succeed(undefined)
+              ).pipe(asRequest({ ...request, now, tx, installed, actor: undefined }))
             )
         // Requests are decoded at run time, and some cases here send ones the schema refuses.
         const visit = (input: { readonly session: string; readonly [field: string]: unknown }, installed = [app]) =>

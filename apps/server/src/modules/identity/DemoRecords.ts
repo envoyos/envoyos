@@ -4,7 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Call } from "@envoyos/identity/Contract"
+import type { CurrentTransaction } from "@envoyos/database/Database"
+import type { RequestServices } from "@envoyos/identity/Contract"
 import type { DemoView } from "@envoyos/protocol/Identity"
 import { type Forbidden, type FreshSignInRequired, type Invalid, Missing, type Unauthorized } from "@envoyos/sdk/Errors"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
@@ -20,12 +21,13 @@ type Refusal = Unauthorized | Forbidden | FreshSignInRequired | Invalid | Missin
  * @since 0.0.1
  */
 export interface DemoStore {
-  readonly read: (call: Call, body: unknown) => Effect.Effect<typeof DemoView.Type, Refusal | EffectDrizzleQueryError>
+  readonly read: (
+    body: unknown
+  ) => Effect.Effect<typeof DemoView.Type, Refusal | EffectDrizzleQueryError, RequestServices>
   readonly reset: (
-    call: Call,
     input: unknown
-  ) => Effect.Effect<{ readonly id: string }, Refusal | EffectDrizzleQueryError>
-  readonly visible: (call: Call, grant: string) => Effect.Effect<ReadonlySet<string>, EffectDrizzleQueryError>
+  ) => Effect.Effect<{ readonly id: string }, Refusal | EffectDrizzleQueryError, RequestServices>
+  readonly visible: (grant: string) => Effect.Effect<ReadonlySet<string>, EffectDrizzleQueryError, CurrentTransaction>
 }
 
 /**

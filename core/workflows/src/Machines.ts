@@ -5,9 +5,9 @@
  * @since 0.0.1
  */
 import { inLiterals } from "@envoyos/database/Columns"
-import { Database, type Transaction } from "@envoyos/database/Database"
+import { CurrentTransaction, Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
-import type { Call } from "@envoyos/identity/Contract"
+import { RequestContext } from "@envoyos/identity/Contract"
 import { Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import type { RunId } from "@envoyos/sdk/Identifiers"
 import { lookup } from "@envoyos/storage/Objects"
@@ -42,20 +42,23 @@ const object = Effect.fnUntraced(function*(tx: Transaction, run: Run, now: numbe
  * @category execution
  * @since 0.0.1
  */
-export const claim = Effect.fn("Machines.claim")(function*(call: Call, token: string) {
-  const worker = yield* eligible(call, token)
+export const claim = Effect.fn("Machines.claim")(function*(token: string) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const worker = yield* eligible(token)
   if (worker.draining || !worker.capacity) return null
-  const [busy] = yield* call.tx.select({ total: count() }).from(attempts).where(and(
+  const [busy] = yield* tx.select({ total: count() }).from(attempts).where(and(
     eq(attempts.machine, worker.id),
     isNull(attempts.finished),
-    gt(attempts.lease, call.now)
+    gt(attempts.lease, now)
   ))
   if (busy.total >= worker.capacity) return null
 
   const limit = definition(checksum)
   if (!limit) return null
-  yield* call.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.paired',0))`)
-  const group = yield* call.tx.select({ app: runs.app }).from(runs).where(and(
+  yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.paired',0))`)
+  const group = yield* tx.select({ app: runs.app }).from(runs).where(and(
     eq(runs.job, checksum),
     inLiterals(runs.status, held)
   ))
@@ -63,36 +66,36 @@ export const claim = Effect.fn("Machines.claim")(function*(call: Call, token: st
     return null
   }
 
-  const [run] = yield* call.tx.select().from(runs).where(and(
+  const [run] = yield* tx.select().from(runs).where(and(
     eq(runs.app, worker.app),
     eq(runs.principal, worker.owner),
     eq(runs.environment, "private"),
     eq(runs.job, checksum),
     eq(runs.version, 1),
     inLiterals(runs.status, ["waiting_capacity"]),
-    lte(runs.due, call.now),
-    gt(runs.deadline, call.now)
+    lte(runs.due, now),
+    gt(runs.deadline, now)
   )).orderBy(...dispatchOrder).limit(1).for("update", {
     skipLocked: true
   })
   if (!run) return null
 
-  const file = yield* object(call.tx, run, call.now)
+  const file = yield* object(tx, run, now)
   if (!file) {
-    yield* transition(call.tx, run, worker.id, "Image unavailable", { status: "failed", failure: "ImageUnavailable" })
+    yield* transition(tx, run, worker.id, "Image unavailable", { status: "failed", failure: "ImageUnavailable" })
     return null
   }
 
   const provider = yield* StorageProvider
   const url = yield* provider.signRead(file.location, file.key, file.name)
   const identity = { run: run.id, generation: run.generation }
-  yield* call.tx.insert(attempts).values({
+  yield* tx.insert(attempts).values({
     ...identity,
     machine: worker.id,
-    started: call.now,
-    lease: Math.min(run.deadline, call.now + leaseMs)
+    started: now,
+    lease: Math.min(run.deadline, now + leaseMs)
   })
-  yield* transition(call.tx, run, worker.id, "Machine claimed image", { status: "running" })
+  yield* transition(tx, run, worker.id, "Machine claimed image", { status: "running" })
 
   return { ...identity, job: checksum as typeof checksum, bytes: file.bytes, url }
 })
@@ -100,11 +103,14 @@ export const claim = Effect.fn("Machines.claim")(function*(call: Call, token: st
 type Lease = { readonly run: RunId; readonly generation: number }
 
 // A machine without approved capacity, or one presenting a lease it no longer holds, has no authority over the run.
-const active = Effect.fnUntraced(function*(call: Call, token: string, input: Lease) {
-  const worker = yield* eligible(call, token)
+const active = Effect.fnUntraced(function*(token: string, input: Lease) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const worker = yield* eligible(token)
   if (!worker.capacity) return yield* new Unauthorized()
 
-  const [run] = yield* call.tx.select().from(runs).where(and(
+  const [run] = yield* tx.select().from(runs).where(and(
     eq(runs.id, input.run),
     eq(runs.generation, input.generation),
     eq(runs.job, checksum),
@@ -112,14 +118,14 @@ const active = Effect.fnUntraced(function*(call: Call, token: string, input: Lea
     eq(runs.principal, worker.owner),
     eq(runs.environment, "private"),
     inArray(runs.status, ["running", "cancelling"]),
-    gt(runs.deadline, call.now)
+    gt(runs.deadline, now)
   )).for("update")
   if (!run) return yield* new Unauthorized()
 
-  const [attempt] = yield* call.tx.select().from(attempts).where(and(
+  const [attempt] = yield* tx.select().from(attempts).where(and(
     match(run),
     eq(attempts.machine, worker.id),
-    gt(attempts.lease, call.now),
+    gt(attempts.lease, now),
     isNull(attempts.finished)
   ))
   if (!attempt) return yield* new Unauthorized()
@@ -135,15 +141,18 @@ const active = Effect.fnUntraced(function*(call: Call, token: string, input: Lea
  * @since 0.0.1
  */
 export const progress = Effect.fn("Machines.progress")(
-  function*(call: Call, token: string, input: Lease & { percent: number }) {
-    const { run, machine } = yield* active(call, token, input)
+  function*(token: string, input: Lease & { percent: number }) {
+    const tx = yield* CurrentTransaction
+    const { now } = yield* RequestContext
+
+    const { run, machine } = yield* active(token, input)
     // The worker stops on Unauthorized, which is how it learns the owner cancelled the run.
     if (run.status === "cancelling") return yield* new Unauthorized()
     if (!Number.isInteger(input.percent) || input.percent < 0 || input.percent > 99) return yield* new Invalid()
 
-    yield* call.tx.update(attempts).set({ lease: Math.min(run.deadline, call.now + leaseMs) }).where(match(run))
+    yield* tx.update(attempts).set({ lease: Math.min(run.deadline, now + leaseMs) }).where(match(run))
     if (input.percent > run.progress) {
-      yield* transition(call.tx, run, machine, "Hashing image", { progress: input.percent })
+      yield* transition(tx, run, machine, "Hashing image", { progress: input.percent })
     }
     return { run: run.id }
   }
@@ -204,11 +213,14 @@ const finish = Effect.fnUntraced(
  * @since 0.0.1
  */
 export const complete = Effect.fn("Machines.complete")(
-  function*(call: Call, token: string, input: Lease & { sha256: string }) {
-    const { run, machine } = yield* active(call, token, input)
-    const file = yield* object(call.tx, run, call.now)
+  function*(token: string, input: Lease & { sha256: string }) {
+    const tx = yield* CurrentTransaction
+    const { now } = yield* RequestContext
+
+    const { run, machine } = yield* active(token, input)
+    const file = yield* object(tx, run, now)
     const outcome = !file ? "unavailable" : file.sha256 === input.sha256 ? "completed" : "mismatch"
-    yield* finish(call.tx, run, machine, call.now, outcome, input.sha256)
+    yield* finish(tx, run, machine, now, outcome, input.sha256)
     return { run: run.id }
   }
 )
@@ -220,9 +232,12 @@ export const complete = Effect.fn("Machines.complete")(
  * @category execution
  * @since 0.0.1
  */
-export const fail = Effect.fn("Machines.fail")(function*(call: Call, token: string, input: Lease) {
-  const { run, machine } = yield* active(call, token, input)
-  yield* finish(call.tx, run, machine, call.now, "failed")
+export const fail = Effect.fn("Machines.fail")(function*(token: string, input: Lease) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const { run, machine } = yield* active(token, input)
+  yield* finish(tx, run, machine, now, "failed")
   return { run: run.id }
 })
 

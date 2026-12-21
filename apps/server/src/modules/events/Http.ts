@@ -12,8 +12,8 @@ import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { currentOwner } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
+import { currentOwner } from "../../platform/http/Request.ts"
 import { change, overview } from "./Rules.ts"
 
 /**

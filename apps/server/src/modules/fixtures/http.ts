@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CurrentActor } from "@envoyos/api/Security"
+import { SessionActor } from "@envoyos/api/Security"
 import { exampleGroup } from "@envoyos/fixture-contract/Contract"
 import type { Application } from "@envoyos/protocol/Application"
 import { Forbidden, Invalid, Missing, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
@@ -16,7 +16,7 @@ import { Items } from "./Items.ts"
 import { fixtureRead } from "./Reads.ts"
 
 const currentSession = () =>
-  Effect.map(CurrentActor, ({ id, kind, fresh, csrf }) => ({ actor: { id, kind, fresh }, csrf }))
+  Effect.map(SessionActor, ({ id, kind, fresh, csrf }) => ({ actor: { id, kind, fresh }, csrf }))
 
 /**
  * Builds fixture contracts and layers for enabled applications.

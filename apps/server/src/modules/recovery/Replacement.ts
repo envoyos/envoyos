@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Database } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
+import { Database, withTransaction } from "@envoyos/database/Database"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { applyPassword, provePassword } from "@envoyos/identity/passkeys/Password"
 import { owner } from "@envoyos/identity/passkeys/Schema"
@@ -75,10 +75,10 @@ export const replaceOwner = Effect.fnUntraced(function*(request: Redacted.Redact
   // Each proof hashes outside its transaction. The login proof reads the hash that the restore step wrote.
   const enroll = (input: unknown) =>
     provePassword(input).pipe(Effect.flatMap((proof) =>
-      db.transaction((tx) => {
-        const call: Call = { tx, actor: undefined, now, origin: "recovery", traceId: randomUUID(), apps: [] }
-        return applyPassword(call, proof)
-      })
+      withTransaction(applyPassword(proof)).pipe(
+        Effect.provideService(CurrentActor, undefined),
+        Effect.provideService(RequestContext, { now, origin: "recovery", traceId: randomUUID(), apps: [] })
+      )
     ))
   if (secret) {
     // A first-start snapshot may predate creation of the singleton owner row.

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { availability } from "../../src/modules/identity/Discovery.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { installedContext } from "./InstalledStorage.ts"
 
@@ -31,7 +32,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Capability discovery", (it) =>
         yield* db.update(installations).set(app).where(eq(installations.id, app.id))
 
         const discover = (operation: string) =>
-          db.transaction((tx) => availability({ ...request, tx }, app, operation, "entry"))
+          db.transaction((tx) => availability(app, operation, "entry").pipe(asRequest({ ...request, tx })))
 
         assert.deepStrictEqual(yield* discover("jobs.cancel"), { _tag: "Denied" })
         assert.deepStrictEqual(yield* discover("storage.objects.rename"), { _tag: "Denied" })

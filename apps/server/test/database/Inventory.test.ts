@@ -8,6 +8,7 @@ import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { accessInventory } from "../../src/modules/system/AccessInventory.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
@@ -99,9 +100,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
           })))
 
           for (const section of ["sessions", "devices", "guests", "credentials", "shares", "audit"] as const) {
-            const first = yield* accessInventory(call, section)
-            const second = yield* accessInventory(call, section, first.at(-1)?.id)
-            const last = yield* accessInventory(call, section, second.at(-1)?.id)
+            const first = yield* accessInventory(section).pipe(asRequest(call))
+            const second = yield* accessInventory(section, first.at(-1)?.id).pipe(asRequest(call))
+            const last = yield* accessInventory(section, second.at(-1)?.id).pipe(asRequest(call))
 
             assert.deepStrictEqual([first.length, second.length, last.length], [50, 50, 1], section)
             assert.deepStrictEqual([...first, ...second, ...last].map((item) => item.id), expected, section)

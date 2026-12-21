@@ -4,10 +4,10 @@ import { change, decide, guestGrant, inventory, listActive, requireCredential } 
 import { signingBytes } from "@envoyos/applications/Release"
 import { history } from "@envoyos/applications/Schema"
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Database } from "@envoyos/database/Database"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/Schema"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { events, families, sessions as appSessions } from "@envoyos/identity/Schema"
 import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { InstallationId, ObjectId, OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
@@ -26,6 +26,7 @@ import { homeApps } from "../../src/modules/system/Dashboard.ts"
 import { serviceUsage } from "../../src/modules/workspace/ServiceUsage.ts"
 import { changeQuota, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { receiver } from "../fixtures/NotificationReceiver.ts"
+import { asRequest, inRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseConfiguration } from "./HostConfiguration.ts"
 import { exerciseSession } from "./InstalledSession.ts"
@@ -164,13 +165,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
       yield* Effect.gen(function*() {
         const db = yield* Database
         const actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
-        const transaction = <A, E>(work: (call: Call) => Effect.Effect<A, E>) =>
-          db.transaction((tx) => work({ actor, tx, now: 1234, apps: [], traceId: randomUUID(), origin: "local" }))
+        const transaction = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+          db.transaction((tx) => inRequest(tx, actor)(work))
+        const at = (now: number) => Effect.updateService(RequestContext, (request) => ({ ...request, now }))
+        const anonymous = Effect.provideService(CurrentActor, undefined)
         let cleanupPending = false
         const run = (body: unknown) =>
-          transaction((call) =>
-            execute(call, "os.localhost", body, () => Effect.succeed(cleanupPending), retireStorage, pendingWork)
-          )
+          transaction(execute("os.localhost", body, () => Effect.succeed(cleanupPending), retireStorage, pendingWork))
         const install = Effect.fnUntraced(function*(release: ReturnType<ReturnType<typeof publisher>>) {
           const plan = yield* run({ action: "plan", ...release }).pipe(Effect.flatMap(approval))
           const apply = { ...release, ...plan, action: "apply", credential: randomUUID() }
@@ -217,11 +218,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         for (const step of [1, 2, 3]) yield* run({ action: "progress", operation: staticOperation, step })
         yield* run({ action: "activate", operation: staticOperation })
 
-        assert.deepStrictEqual((yield* transaction(homeApps)).map((app) => app.origin), [tool.origin])
-        yield* transaction((call) => requireCredential(call, id, token)).pipe(expectFailure({ _tag: "Unauthorized" }))
+        assert.deepStrictEqual((yield* transaction(homeApps())).map((app) => app.origin), [tool.origin])
+        yield* transaction(requireCredential(id, token)).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* run({ action: "plan", ...utility("2.0.0") }).pipe(expectFailure({ _tag: "Conflict" }))
         yield* run({ action: "disable", slug: "utility", revision: 1 })
-        assert.deepStrictEqual(yield* transaction(homeApps), [])
+        assert.deepStrictEqual(yield* transaction(homeApps()), [])
         yield* run({ action: "enable", slug: "utility", revision: 2 })
         yield* run({ action: "disable", slug: "utility", revision: 3 })
         yield* run({ action: "remove", slug: "utility", revision: 4 })
@@ -276,22 +277,22 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           ].sort()
         )
         yield* db.delete(runs).where(inArray(runs.id, seeded.map((row) => row.id)))
-        yield* transaction((call) => requireCredential(call, first.id, second.credential)).pipe(
+        yield* transaction(requireCredential(first.id, second.credential)).pipe(
           expectFailure({ _tag: "Unauthorized" })
         )
         yield* run({ action: "health", slug: "tasks", healthy: false, revision: 1 })
-        assert.deepStrictEqual(yield* transaction(homeApps), [{
+        assert.deepStrictEqual(yield* transaction(homeApps()), [{
           id: "journal",
           name: "journal",
           host: "journal.os.localhost",
           origin: "https://journal.os.localhost",
           desktop
         }])
-        yield* transaction((call) => requireCredential(call, second.id, second.credential)).pipe(
+        yield* transaction(requireCredential(second.id, second.credential)).pipe(
           expectFailure({ _tag: "Unauthorized" })
         )
         yield* run({ action: "health", slug: "tasks", healthy: true, revision: 1 })
-        const recovered = yield* transaction((call) => requireCredential(call, second.id, second.credential))
+        const recovered = yield* transaction(requireCredential(second.id, second.credential))
         assert.strictEqual(recovered.revision, 1)
         const update = journal("1.1.0")
         const plan = yield* run({ action: "plan", ...update }).pipe(Effect.flatMap(approval))
@@ -300,14 +301,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         )
         yield* run({ action: "fail", operation })
         const read = { operation: "entries.read", resource: "entry" }
-        const lastUsed = Effect.map(transaction(inventory), (rows) => rows.find((r) => r.id === first.id)?.lastUsed)
-        yield* transaction((call) => Effect.gen(function*() {
-          const row = yield* requireCredential(call, first.id, first.credential)
+        const lastUsed = Effect.map(transaction(inventory()), (rows) => rows.find((r) => r.id === first.id)?.lastUsed)
+        yield* transaction(Effect.gen(function*() {
+          const row = yield* requireCredential(first.id, first.credential)
           assert.strictEqual(row.release.version, "1.0.0")
-          assert.strictEqual((yield* decide(call, row, read)).decision, "allow")
-          assert.strictEqual((yield* decide({ ...call, now: 61234 }, row, read)).decision, "allow")
+          assert.strictEqual((yield* decide(row, read)).decision, "allow")
+          assert.strictEqual((yield* decide(row, read).pipe(at(61234))).decision, "allow")
           assert.strictEqual(
-            (yield* decide(call, row, { operation: "entries.write", resource: "entry" })).decision,
+            (yield* decide(row, { operation: "entries.write", resource: "entry" })).decision,
             "deny"
           )
         }))
@@ -323,67 +324,65 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         assert.deepStrictEqual(recorded, [{ outcome: "deny" }])
         assert.deepStrictEqual(audited, [{ decision: "deny" }])
 
-        yield* transaction((call) =>
-          Effect.flatMap(
-            requireCredential(call, first.id, first.credential),
-            (row) => decide({ ...call, now: 61235 }, row, read)
-          )
-        )
+        yield* transaction(Effect.flatMap(
+          requireCredential(first.id, first.credential),
+          (row) => decide(row, read).pipe(at(61235))
+        ))
         assert.strictEqual(yield* lastUsed, 61235)
-        const rows = yield* transaction(inventory)
+        const rows = yield* transaction(inventory())
         assert.deepStrictEqual(rows.find((r) => r.id === first.id)?.dashboard, [
           { name: "Entry reads", display: "counter", metric: "traces", operation: "read" }
         ])
-        const options = yield* transaction(setup)
+        const options = yield* transaction(setup())
         assert.deepStrictEqual(options.find((item) => item.id === first.id)?.templates, [
           { name: "assistant", description: "Draft a summary", instructions: "Summarize the task" }
         ])
-        yield* transaction((call) => setup({ ...call, actor: undefined })).pipe(expectFailure({ _tag: "Unauthorized" }))
+        yield* transaction(setup().pipe(anonymous)).pipe(expectFailure({ _tag: "Unauthorized" }))
 
         const sessions = yield* exerciseSession(db, first, second)
         assert.isFalse(JSON.stringify(rows).includes(first.credential))
         yield* run({ action: "lock", slug: "journal", name: "Private", revision: 1 })
-        yield* transaction((call) => change(call, first.id, { action: "reset", revision: 2 })).pipe(
+        yield* transaction(change(first.id, { action: "reset", revision: 2 })).pipe(
           expectFailure({ _tag: "Forbidden" })
         )
         yield* run({ action: "disable", slug: "journal", revision: 1 }).pipe(expectFailure({ _tag: "Conflict" }))
         yield* run({ action: "disable", slug: "journal", revision: 2 })
-        yield* transaction((call) => requireCredential(call, first.id, first.credential)).pipe(
+        yield* transaction(requireCredential(first.id, first.credential)).pipe(
           expectFailure({ _tag: "Unauthorized" })
         )
-        assert.deepStrictEqual((yield* transaction(listActive)).map((r) => r.id), [second.id])
+        assert.deepStrictEqual((yield* transaction(listActive())).map((r) => r.id), [second.id])
         yield* sessions.disabled
         yield* run({ action: "enable", slug: "journal", revision: 3 })
         assert.strictEqual(
-          (yield* transaction((call) => requireCredential(call, first.id, first.credential))).revision,
+          (yield* transaction(requireCredential(first.id, first.credential))).revision,
           4
         )
         yield* sessions.reenabled
         const moved = yield* install({ ...tasks("1.1.0"), origin: "https://todo.os.localhost" })
         assert.strictEqual(moved.id, second.id)
-        yield* transaction((call) => requireCredential(call, second.id, second.credential)).pipe(
+        yield* transaction(requireCredential(second.id, second.credential)).pipe(
           expectFailure({ _tag: "Unauthorized" })
         )
         const before = yield* serviceUsage(false)
         assert.deepStrictEqual(before.dependents("Models"), ["journal", "tasks"])
         assert.deepStrictEqual(before.dependents("Object storage"), [])
-        const edited = yield* transaction((call) =>
-          change(call, moved.id, { action: "grants", revision: 2, grants: ["entries.read", "entries.write"] })
+        const edited = yield* transaction(
+          change(moved.id, { action: "grants", revision: 2, grants: ["entries.read", "entries.write"] })
         )
-        assert.deepStrictEqual((yield* transaction(setup)).map((item) => item.id), [first.id])
+        assert.deepStrictEqual((yield* transaction(setup())).map((item) => item.id), [first.id])
         const after = yield* serviceUsage(false)
         assert.deepStrictEqual(after.dependents("Models"), ["journal"])
         assert.deepStrictEqual(after.dependents("Inbox"), ["journal"])
         assert.strictEqual(edited.origin, "https://todo.os.localhost")
-        const decision = yield* transaction((call) =>
-          decide(call, edited, { operation: "entries.write", resource: "entry" }, true)
-        )
+        const decision = yield* transaction(decide(edited, { operation: "entries.write", resource: "entry" }, true))
         assert.strictEqual(decision.decision, "allow")
-        assert.isNull((yield* transaction(inventory)).find((r) => r.id === moved.id)?.lastUsed)
+        assert.isNull((yield* transaction(inventory())).find((r) => r.id === moved.id)?.lastUsed)
 
-        yield* transaction((call) => Effect.gen(function*() {
-          const owner = { ...call, installed: [edited] }
-          const guest = { ...owner, actor: { kind: "guest" as const, id: PrincipalId.make(randomUUID()), fresh: true } }
+        yield* transaction(Effect.gen(function*() {
+          const visitor = { kind: "guest" as const, id: PrincipalId.make(randomUUID()), fresh: true }
+          const owner = Effect.updateService(RequestContext, (request) => ({ ...request, installed: [edited] }))
+          const guest = <A, E, R>(self: Effect.Effect<A, E, R>) =>
+            self.pipe(owner, Effect.provideService(CurrentActor, visitor))
           const read = { operation: "entries.read", resource: "entry" }
           const write = { operation: "entries.write", resource: "entry" }
           const input = {
@@ -396,63 +395,59 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
             label: "Guest"
           }
           const issue = Effect.fnUntraced(function*(role: string, days: number) {
-            const issued = yield* invite(owner, { ...input, role, days })
-            yield* invitationAccess(guest, "claim", { invitation: issued.invitation })
-            yield* invitationAccess(owner, "confirm", { id: issued.id, guestId: randomUUID() }).pipe(
+            const issued = yield* invite({ ...input, role, days }).pipe(owner)
+            yield* invitationAccess("claim", { invitation: issued.invitation }).pipe(guest)
+            yield* invitationAccess("confirm", { id: issued.id, guestId: randomUUID() }).pipe(owner).pipe(
               expectFailure({ _tag: "Invalid" })
             )
-            yield* invitationAccess(owner, "confirm", { id: issued.id, guestId: guest.actor.id })
+            yield* invitationAccess("confirm", { id: issued.id, guestId: visitor.id }).pipe(owner)
             return issued
           })
-          yield* invite(owner, { ...input, role: "tester" }).pipe(expectFailure({ _tag: "Invalid" }))
-          yield* invite(owner, { ...input, role: "reader" }).pipe(expectFailure({ _tag: "Invalid" }))
-          yield* invite(owner, { ...input, actions: [read.operation, "intelligence.use"] }).pipe(
+          yield* invite({ ...input, role: "tester" }).pipe(owner).pipe(expectFailure({ _tag: "Invalid" }))
+          yield* invite({ ...input, role: "reader" }).pipe(owner).pipe(expectFailure({ _tag: "Invalid" }))
+          yield* invite({ ...input, actions: [read.operation, "intelligence.use"] }).pipe(owner).pipe(
             expectFailure({ _tag: "Invalid" })
           )
-          yield* invite(owner, { ...input, workspace: "test-private" }).pipe(expectFailure({ _tag: "Invalid" }))
+          yield* invite({ ...input, workspace: "test-private" }).pipe(owner).pipe(expectFailure({ _tag: "Invalid" }))
           const shared = yield* issue("contributor", 0)
-          assert.strictEqual((yield* decide(guest, edited, write)).decision, "allow")
+          assert.strictEqual((yield* decide(edited, write).pipe(guest)).decision, "allow")
           const change = { id: shared.id, actions: [read.operation], revision: 1 }
-          yield* invitationAccess(owner, "narrow", change)
-          yield* invitationAccess(owner, "narrow", change).pipe(expectFailure({ _tag: "Conflict" }))
-          assert.strictEqual((yield* decide(guest, edited, write)).decision, "deny")
-          assert.strictEqual((yield* decide(guest, edited, read)).decision, "allow")
-          yield* invitationAccess(owner, "cancel", { id: shared.id })
-          assert.strictEqual((yield* decide(guest, edited, read)).decision, "deny")
+          yield* invitationAccess("narrow", change).pipe(owner)
+          yield* invitationAccess("narrow", change).pipe(owner).pipe(expectFailure({ _tag: "Conflict" }))
+          assert.strictEqual((yield* decide(edited, write).pipe(guest)).decision, "deny")
+          assert.strictEqual((yield* decide(edited, read).pipe(guest)).decision, "allow")
+          yield* invitationAccess("cancel", { id: shared.id }).pipe(owner)
+          assert.strictEqual((yield* decide(edited, read).pipe(guest)).decision, "deny")
 
           const temporary = yield* issue("tester", 7)
-          const sandbox = yield* guestGrant(guest, edited)
+          const sandbox = yield* guestGrant(edited).pipe(guest)
           assert.strictEqual(sandbox?.workspace, "test-" + temporary.id)
-          assert.strictEqual((yield* decide(guest, edited, write)).decision, "allow")
-          assert.strictEqual((yield* decide({ ...guest, now: temporary.expires }, edited, read)).decision, "deny")
-          yield* invitationAccess(owner, "disable", { guestId: guest.actor.id })
-          assert.isUndefined(yield* guestGrant(guest, edited))
+          assert.strictEqual((yield* decide(edited, write).pipe(guest)).decision, "allow")
+          assert.strictEqual((yield* decide(edited, read).pipe(at(temporary.expires), guest)).decision, "deny")
+          yield* invitationAccess("disable", { guestId: visitor.id }).pipe(owner)
+          assert.isUndefined(yield* guestGrant(edited).pipe(guest))
         }))
 
         yield* Effect.gen(function*() {
           const { mail, services } = yield* receiver
-          const installed = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
-            db.transaction((tx) =>
-              work({ actor, tx, now: 1234, apps: [], traceId: randomUUID(), origin: "local", installed: [edited] })
-            )
+          const installed = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+            db.transaction((tx) => inRequest(tx, actor, { installed: [edited] })(work))
           // The vault key lives in the layer, so one build must serve the invite and both verifications.
           const verified = yield* Effect.gen(function*() {
-            yield* installed((call) =>
-              emailInvite(call, {
-                email: "guest@example.com",
-                app: "tasks",
-                role: "contributor",
-                days: 0,
-                workspace: "family",
-                actions: ["entries.read"],
-                redeemHours: 1,
-                label: "Mailed guest"
-              })
-            ).pipe(Effect.flatten)
+            yield* installed(emailInvite({
+              email: "guest@example.com",
+              app: "tasks",
+              role: "contributor",
+              days: 0,
+              workspace: "family",
+              actions: ["entries.read"],
+              redeemHours: 1,
+              label: "Mailed guest"
+            })).pipe(Effect.flatten)
             const link = mail[0]?.match(/#invite=([\w-]{43})/)?.[1] ?? ""
-            yield* installed((call) => verifyInvite({ ...call, actor: undefined }, { link })).pipe(Effect.flatten)
+            yield* installed(verifyInvite({ link }).pipe(anonymous)).pipe(Effect.flatten)
             const code = mail[1]?.match(/\b[0-9]{8}\b/)?.[0] ?? ""
-            return yield* installed((call) => verifyInvite({ ...call, actor: undefined }, { link, code })).pipe(
+            return yield* installed(verifyInvite({ link, code }).pipe(anonymous)).pipe(
               Effect.flatten
             )
           }).pipe(Effect.provide(services))
@@ -468,7 +463,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           yield* db.insert(blobs).values({ ...contents, id, location: "local", key: randomUUID() })
           yield* db.insert(objects).values({ ...metadata, id, rootId: id, version: 1, blobId: id })
 
-          return transaction((call) => lookup(call.tx, { app, owner }, id, call.now))
+          return transaction(Effect.gen(function*() {
+            const tx = yield* CurrentTransaction
+            const { now } = yield* RequestContext
+            return yield* lookup(tx, { app, owner }, id, now)
+          }))
         })
 
         const retained = yield* file(first.id, actor.id)
@@ -616,10 +615,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           allowOverlap: false,
           nextAt: 86_400_000
         })
-        const transaction = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
-          db.transaction((tx) => work({ ...request, tx }))
+        const transaction = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+          db.transaction((tx) => asRequest({ ...request, tx })(work))
 
-        const controls = transaction(workloads).pipe(
+        const controls = transaction(workloads()).pipe(
           Effect.map((rows) => rows.find((row) => row.app === installation.id))
         )
 
@@ -633,14 +632,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           nextRun: 86_400_000
         }])
 
-        const paused = yield* transaction((call) =>
-          changeSchedule(call, { app: installation.id, id: schedule, revision: 1, paused: true })
+        const paused = yield* transaction(
+          changeSchedule({ app: installation.id, id: schedule, revision: 1, paused: true })
         )
         assert.deepStrictEqual(paused, { app: installation.id, id: schedule, revision: 2, paused: true })
         assert.include((yield* controls)?.schedules[0], { paused: true, revision: 2 })
 
-        const limit = yield* transaction((call) =>
-          changeQuota(call, { app: installation.id, previous: listed.storage.limit, limit: 1_000 })
+        const limit = yield* transaction(
+          changeQuota({ app: installation.id, previous: listed.storage.limit, limit: 1_000 })
         )
         assert.strictEqual(limit.limit, 1_000)
       }).pipe(Effect.provide(runtime))

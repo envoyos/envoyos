@@ -6,12 +6,12 @@
  * @since 0.0.1
  */
 import { identityOwner } from "@envoyos/api/Identity"
-import type { CurrentActor } from "@envoyos/api/Security"
-import { listActive } from "@envoyos/applications/Registry"
-import type { Database } from "@envoyos/database/Database"
+import type { SessionActor } from "@envoyos/api/Security"
+import { listActive, withInstalled } from "@envoyos/applications/Registry"
+import { CurrentTransaction, type Database } from "@envoyos/database/Database"
 import { listDevices, reviewPairing, revokeDevice, rotateDevice } from "@envoyos/identity/access/Devices"
 import { disableGuest, invite, listInvitations, settleInvitation } from "@envoyos/identity/access/Invitations"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { replaceRecoveryCodes } from "@envoyos/identity/passkeys/index"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
@@ -42,8 +42,8 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { SqlError } from "effect/sql/SqlError"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
+import { currentOwner, transact } from "../../platform/http/Request.ts"
 import { credentialFields } from "./CredentialInventory.ts"
 import { DemoRecords } from "./DemoRecords.ts"
 import { declareOnly, setCookie } from "./HomeSession.ts"
@@ -86,10 +86,10 @@ const mailDeclared = declareOnly(
 const done = { ok: true } as const
 
 // The handler resolves the cookie again to learn which session family the caller holds.
-const currentSession = Effect.fnUntraced(function*(call: Call) {
+const currentSession = Effect.fnUntraced(function*() {
   const request = yield* HttpServerRequest.HttpServerRequest
 
-  return yield* resolve(call, request.cookies[familyCookie])
+  return yield* resolve(request.cookies[familyCookie])
 })
 
 /**
@@ -101,24 +101,26 @@ const currentSession = Effect.fnUntraced(function*(call: Call) {
  */
 export const ownerAccountRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
-  const owned = <A, E, R>(work: (call: Call, id: OwnerId) => Effect.Effect<A, E, R>) =>
-    Effect.flatMap(currentOwner, ({ id }) => transact(apps, (call) => work(call, id)))
-  const installed = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
-    transact(apps, (call) => Effect.flatMap(listActive(call), (installed) => work({ ...call, installed })))
+  const owned = <A, E, R>(work: (id: OwnerId) => Effect.Effect<A, E, R>) =>
+    Effect.flatMap(currentOwner, ({ id }) => transact(apps, work(id)))
+  const installed = <A, E, R>(work: Effect.Effect<A, E, R>) => transact(apps, withInstalled(work))
 
   // Share creation hashes a passphrase between two of these transactions.
   const shareTransact: Transact<
     EffectDrizzleQueryError | SqlError,
-    CurrentActor | Database | HttpClient.HttpClient | HttpServerRequest.HttpServerRequest
+    SessionActor | Database | HttpClient.HttpClient | HttpServerRequest.HttpServerRequest
   > = (work) =>
     transact(
       apps,
-      (call) =>
-        Effect.flatMap(
-          listActive(call),
-          (installed) =>
-            Effect.flatMap(sharedResource(call, installed), (resolve) => work({ ...call, installed }, resolve))
-        )
+      Effect.flatMap(
+        listActive(),
+        (installed) =>
+          Effect.flatMap(
+            sharedResource(installed),
+            (resolve) =>
+              work(resolve).pipe(Effect.updateService(RequestContext, (request) => ({ ...request, installed })))
+          )
+      )
     )
 
   const layer = HttpApiBuilder.group(
@@ -127,58 +129,88 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
     (handlers) =>
       handlers.handleAll({
         sessions: () =>
-          transact(apps, (call) =>
-            call.tx.select({
-              id: families.id,
-              subject: families.subject,
-              verified: families.verified,
-              expires: families.expires
-            }).from(families).where(gt(families.expires, call.now))).pipe(declared),
+          transact(
+            apps,
+            Effect.gen(function*() {
+              const tx = yield* CurrentTransaction
+              const { now } = yield* RequestContext
+              return yield* tx.select({
+                id: families.id,
+                subject: families.subject,
+                verified: families.verified,
+                expires: families.expires
+              }).from(families).where(gt(families.expires, now))
+            })
+          ).pipe(declared),
         audit: () =>
-          transact(apps, (call) => call.tx.select().from(events).orderBy(desc(events.at)).limit(100)).pipe(declared),
+          transact(
+            apps,
+            Effect.gen(function*() {
+              const tx = yield* CurrentTransaction
+              return yield* tx.select().from(events).orderBy(desc(events.at)).limit(100)
+            })
+          ).pipe(declared),
         passkeys: () =>
-          owned((call, id) =>
-            call.tx.select({ id: credentials.id }).from(credentials).where(eq(credentials.subject, id))
+          owned((id) =>
+            Effect.gen(function*() {
+              const tx = yield* CurrentTransaction
+              return yield* tx.select({ id: credentials.id }).from(credentials).where(eq(credentials.subject, id))
+            })
           )
             .pipe(declared),
         vault: () =>
-          owned((call, id) => call.tx.select(credentialFields).from(vault).where(eq(vault.owner, id))).pipe(declared),
+          owned((id) => Effect.gen(function*() {
+            const tx = yield* CurrentTransaction
+            return yield* tx.select(credentialFields).from(vault).where(eq(vault.owner, id))
+          })).pipe(declared),
         shares: () =>
-          transact(apps, (call) =>
-            call.tx.select({
-              id: shares.id,
-              app: shares.app,
-              resourceId: shares.resourceId,
-              resourceType: shares.resourceType,
-              indexPublic: shares.indexPublic,
-              maxFiles: shares.maxFiles,
-              maxBytes: shares.maxBytes,
-              audience: shares.audience,
-              guestId: shares.guestId,
-              actions: shares.actions,
-              uses: shares.uses,
-              expiresAt: shares.expiresAt,
-              revokedAt: shares.revokedAt
-            }).from(shares)).pipe(declared),
+          transact(
+            apps,
+            Effect.gen(function*() {
+              const tx = yield* CurrentTransaction
+              return yield* tx.select({
+                id: shares.id,
+                app: shares.app,
+                resourceId: shares.resourceId,
+                resourceType: shares.resourceType,
+                indexPublic: shares.indexPublic,
+                maxFiles: shares.maxFiles,
+                maxBytes: shares.maxBytes,
+                audience: shares.audience,
+                guestId: shares.guestId,
+                actions: shares.actions,
+                uses: shares.uses,
+                expiresAt: shares.expiresAt,
+                revokedAt: shares.revokedAt
+              }).from(shares)
+            })
+          ).pipe(declared),
         uploads: ({ payload }) =>
-          transact(apps, (call) => call.tx.select().from(shareUploads).where(eq(shareUploads.shareId, payload.id)))
+          transact(
+            apps,
+            Effect.gen(function*() {
+              const tx = yield* CurrentTransaction
+              return yield* tx.select().from(shareUploads).where(eq(shareUploads.shareId, payload.id))
+            })
+          )
             .pipe(declared),
-        devices: () => transact(apps, listDevices).pipe(declared),
-        invitations: () => installed(listInvitations).pipe(declared),
+        devices: () => transact(apps, listDevices()).pipe(declared),
+        invitations: () => installed(listInvitations()).pipe(declared),
         "share-create": ({ payload }) => createShare(shareTransact, payload).pipe(declared),
         "share-revoke": ({ payload }) =>
-          transact(apps, (call) => revokeShare(call, payload)).pipe(
+          transact(apps, revokeShare(payload)).pipe(
             Effect.map(({ id }) => ({ id, revoked: true as const })),
             declared
           ),
-        codes: () => transact(apps, replaceRecoveryCodes).pipe(freshDeclared),
+        codes: () => transact(apps, replaceRecoveryCodes()).pipe(freshDeclared),
         "passkey-remove": ({ payload }) =>
-          owned((call, id) =>
+          owned((id) =>
             Effect.gen(function*() {
-              const [account] = yield* call.tx.select({ password: isNotNull(owner.passwordHash) }).from(owner).for(
+              const tx = yield* CurrentTransaction
+              const [account] = yield* tx.select({ password: isNotNull(owner.passwordHash) }).from(owner).for(
                 "update"
               )
-              const enrolled = yield* call.tx.select({ id: credentials.id }).from(credentials).where(
+              const enrolled = yield* tx.select({ id: credentials.id }).from(credentials).where(
                 eq(credentials.subject, id)
               )
               if (!enrolled.some((row) => row.id === payload.id)) return yield* new Missing()
@@ -186,9 +218,9 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
               // The owner must keep a way to sign in.
               if (!account?.password && enrolled.length < 2) return yield* new Forbidden()
 
-              yield* call.tx.delete(credentials).where(eq(credentials.id, payload.id))
-              yield* call.tx.delete(families).where(eq(families.subject, id))
-              yield* audit(call, "passkey-remove", id)
+              yield* tx.delete(credentials).where(eq(credentials.id, payload.id))
+              yield* tx.delete(families).where(eq(families.subject, id))
+              yield* audit("passkey-remove", id)
             })
           ).pipe(
             Effect.andThen(setCookie(familyCookie, "", "0 seconds")),
@@ -199,60 +231,69 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
           function*() {
             const service = yield* Credentials
 
-            return yield* transact(apps, service.rotate)
+            return yield* transact(apps, service.rotate())
           },
           freshDeclared
         ),
         terminate: ({ payload }) =>
-          transact(apps, (call) =>
+          transact(
+            apps,
             Effect.gen(function*() {
-              const session = yield* currentSession(call)
+              const tx = yield* CurrentTransaction
+              const session = yield* currentSession()
 
-              yield* call.tx.delete(families).where(eq(families.id, payload.id))
-              yield* audit(call, "terminate", payload.id)
+              yield* tx.delete(families).where(eq(families.id, payload.id))
+              yield* audit("terminate", payload.id)
 
               return session?.id === payload.id
-            })).pipe(
-              Effect.tap((own) => own ? setCookie(familyCookie, "", "0 seconds") : Effect.void),
-              Effect.as(done),
-              freshDeclared
-            ),
+            })
+          ).pipe(
+            Effect.tap((own) => own ? setCookie(familyCookie, "", "0 seconds") : Effect.void),
+            Effect.as(done),
+            freshDeclared
+          ),
         "vault-resume": ({ payload }) =>
-          owned((call, id) =>
+          owned((id) =>
             Effect.gen(function*() {
-              const [row] = yield* call.tx.update(vault).set({ suspended: false }).where(
+              const tx = yield* CurrentTransaction
+              const [row] = yield* tx.update(vault).set({ suspended: false }).where(
                 and(eq(vault.id, payload.id), eq(vault.owner, id), eq(vault.suspended, true))
               ).returning({ id: vault.id })
               if (!row) return yield* new Missing()
 
-              yield* audit(call, "credential.resume", row.id)
+              yield* audit("credential.resume", row.id)
               return row
             })
           ).pipe(freshDeclared),
         "binding-revoke": ({ payload }) =>
-          owned((call, id) =>
-            Bindings.revoke({ owner: id, apps, fresh: true, trace: call.traceId }, payload.id, payload.revision)
+          owned((id) =>
+            Effect.gen(function*() {
+              const { traceId } = yield* RequestContext
+              return yield* Bindings.revoke(
+                { owner: id, apps, fresh: true, trace: traceId },
+                payload.id,
+                payload.revision
+              )
+            })
           ).pipe(
             Effect.as({ revoked: true } as const),
             Effect.mapError((error) => Failure.integration(error) ?? error),
             freshDeclared
           ),
-        inspect: ({ payload }) => transact(apps, (call) => reviewPairing(call, payload, false)).pipe(freshDeclared),
-        approve: ({ payload }) => transact(apps, (call) => reviewPairing(call, payload, true)).pipe(freshDeclared),
-        rotate: ({ payload }) => transact(apps, (call) => rotateDevice(call, payload)).pipe(freshDeclared),
-        revoke: ({ payload }) => transact(apps, (call) => revokeDevice(call, payload)).pipe(freshDeclared),
-        invite: ({ payload }) => installed((call) => invite(call, payload)).pipe(freshDeclared),
+        inspect: ({ payload }) => transact(apps, reviewPairing(payload, false)).pipe(freshDeclared),
+        approve: ({ payload }) => transact(apps, reviewPairing(payload, true)).pipe(freshDeclared),
+        rotate: ({ payload }) => transact(apps, rotateDevice(payload)).pipe(freshDeclared),
+        revoke: ({ payload }) => transact(apps, revokeDevice(payload)).pipe(freshDeclared),
+        invite: ({ payload }) => installed(invite(payload)).pipe(freshDeclared),
         // The mail goes out after the invitation commits.
-        "email-invite": ({ payload }) =>
-          installed((call) => emailInvite(call, payload)).pipe(Effect.flatten, mailDeclared),
-        confirm: ({ payload }) => installed((call) => settleInvitation(call, "confirm", payload)).pipe(freshDeclared),
-        cancel: ({ payload }) =>
-          transact(apps, (call) => settleInvitation(call, "cancel", payload)).pipe(freshDeclared),
+        "email-invite": ({ payload }) => installed(emailInvite(payload)).pipe(Effect.flatten, mailDeclared),
+        confirm: ({ payload }) => installed(settleInvitation("confirm", payload)).pipe(freshDeclared),
+        cancel: ({ payload }) => transact(apps, settleInvitation("cancel", payload)).pipe(freshDeclared),
         reset: ({ payload }) =>
-          Effect.flatMap(DemoRecords, (store) => transact(apps, (call) => store.reset(call, payload))).pipe(
+          Effect.flatMap(DemoRecords, (store) => transact(apps, store.reset(payload))).pipe(
             freshDeclared
           ),
-        disable: ({ payload }) => transact(apps, (call) => disableGuest(call, payload)).pipe(freshDeclared)
+        disable: ({ payload }) => transact(apps, disableGuest(payload)).pipe(freshDeclared)
       })
   )
 

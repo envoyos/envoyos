@@ -15,11 +15,11 @@ import type { importApi } from "@envoyos/protocol/OpenApi"
 import { selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
-import { Effect, Redacted, Schema } from "effect"
+import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { credential, owned, read, summary } from "./Access.ts"
-import { context, fresh, type Principal, reject } from "./Authority.ts"
+import { authority, fresh, type Principal, reject } from "./Authority.ts"
 import { allowedOperations } from "./Policy.ts"
 import * as ApiAuthorization from "./providers/ApiAuthorization.ts"
 import * as ApiClients from "./providers/ApiClients.ts"
@@ -69,7 +69,8 @@ const save = Effect.fnUntraced(function*(
   })
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, principal)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
     const [old] = reconnect
       ? yield* tx.select().from(connections).where(owned(principal.owner, reconnect)).for("update")
       : []
@@ -122,7 +123,9 @@ const save = Effect.fnUntraced(function*(
       }
     }
     const id = old?.id ?? randomUUID()
-    const credential = yield* service.store(call, "integrations", id, Redacted.make(JSON.stringify(account.token)))
+    const credential = yield* asPrincipal(
+      service.store("integrations", id, Redacted.make(JSON.stringify(account.token)))
+    )
     const values = {
       provider: account.provider,
       routes: account.routes ?? null,
@@ -136,7 +139,7 @@ const save = Effect.fnUntraced(function*(
       expires: account.expires,
       refreshUntil: null,
       revision: (old?.revision ?? 0) + 1,
-      checked: call.now,
+      checked: now,
       health: account.routes ? "unchecked" : "healthy",
       cooldown: null,
       failures: 0,
@@ -171,7 +174,7 @@ const save = Effect.fnUntraced(function*(
       trace: principal.trace
     })
 
-    return { ...summary(stored), createdAt: call.now, rotatedAt: null, credentialUsedAt: null }
+    return { ...summary(stored), createdAt: now, rotatedAt: null, credentialUsedAt: null }
   }))
 })
 
@@ -402,7 +405,8 @@ export const disconnect = Effect.fn("Accounts.disconnect")(function*(principal: 
     const remote = row.oauthClient || row.expires !== null && Schema.is(oauthProvider)(row.provider)
       ? yield* read(tx, principal, row).pipe(Effect.option)
       : undefined
-    const call = yield* context(tx, principal)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
 
     yield* tx.update(vault).set({ suspended: true }).where(eq(vault.id, row.credential))
     yield* tx.update(bindings).set({ active: false, revision: sql`${bindings.revision}+1` }).where(
@@ -414,7 +418,7 @@ export const disconnect = Effect.fn("Accounts.disconnect")(function*(principal: 
       revocation: remote ? "pending" : "manual"
     }).where(eq(connections.id, id))
 
-    yield* audit(call, "connection.disconnect", id)
+    yield* asPrincipal(audit("connection.disconnect", id))
     yield* publish(tx, { app: "system", id, name: "connection.disconnected", trace: principal.trace })
 
     return { remote, oauthClient: row.oauthClient, provider: row.provider, revision: row.revision + 1 }

@@ -4,18 +4,19 @@
  * @since 0.0.1
  */
 import { installations as group } from "@envoyos/api/Installations"
-import { CurrentActor } from "@envoyos/api/Security"
+import { SessionActor } from "@envoyos/api/Security"
 import { active, change, Conflict, decide, inventory, record, visible } from "@envoyos/applications/Registry"
 import { history, installations } from "@envoyos/applications/Schema"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { invite } from "@envoyos/identity/access/Invitations"
-import { audit } from "@envoyos/identity/Contract"
+import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { desc, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
+import { transact } from "../../platform/http/Request.ts"
 import { download, queue, readAgent, reviewConfiguration } from "./Agent.ts"
 import { authorizeDomain, domainLink } from "./DomainAccess.ts"
 import { downloadKit } from "./KitDownload.ts"
@@ -23,7 +24,7 @@ import { downloadKit } from "./KitDownload.ts"
 const failure = Failure.declare(Failure.registry)
 
 const requireFresh = Effect.gen(function*() {
-  if (!(yield* CurrentActor).fresh) return yield* new FreshSignInRequired()
+  if (!(yield* SessionActor).fresh) return yield* new FreshSignInRequired()
 })
 
 /** @internal */
@@ -31,83 +32,107 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
   group,
   layer: HttpApiBuilder.group(HttpApi.make("workspace").add(group), "installations", (handlers) => handlers.handleAll({
     kitDownload: ({ params }) =>
-      Effect.flatMap(CurrentActor, (actor) => downloadKit({ actor }, params.id)).pipe(failure),
-    download: ({ params }) => Effect.flatMap(CurrentActor, (actor) => download({ actor }, params.id)).pipe(failure),
+      Effect.flatMap(
+        SessionActor,
+        ({ csrf: _csrf, ...actor }) => downloadKit(params.id).pipe(Effect.provideService(CurrentActor, actor))
+      ).pipe(failure),
+    download: ({ params }) =>
+      Effect.flatMap(
+        SessionActor,
+        ({ csrf: _csrf, ...actor }) => download(params.id).pipe(Effect.provideService(CurrentActor, actor))
+      ).pipe(failure),
     agent: () => readAgent.pipe(failure),
-    domainLink: ({ payload }) => transact(apps, (call) => domainLink(call, payload.operation)).pipe(failure),
+    domainLink: ({ payload }) => transact(apps, domainLink(payload.operation)).pipe(failure),
     planConfiguration: ({ payload }) => reviewConfiguration(payload).pipe(failure),
     submit: ({ payload }) =>
-      transact(apps, (call) => Effect.gen(function*() {
-        if (payload.action === "archive" || payload.action === "kit" || payload.action === "confirmKit") {
-          yield* requireFresh
+      transact(
+        apps,
+        Effect.gen(function*() {
+          if (payload.action === "archive" || payload.action === "kit" || payload.action === "confirmKit") {
+            yield* requireFresh
 
-          const ticket = yield* queue(call, payload)
-          yield* audit(call, "recovery." + (payload.action === "archive" ? payload.step : payload.action), ticket.id)
+            const ticket = yield* queue(payload)
+            yield* audit("recovery." + (payload.action === "archive" ? payload.step : payload.action), ticket.id)
 
-          return ticket
-        }
+            return ticket
+          }
 
-        if (payload.action === "domain") {
-          yield* requireFresh
-          yield* authorizeDomain(call, payload)
-        }
+          if (payload.action === "domain") {
+            yield* requireFresh
+            yield* authorizeDomain(payload)
+          }
 
-        if (payload.action === "configuration") {
-          yield* requireFresh
-          yield* audit(call, "configuration." + payload.edit.action, payload.operation)
-        }
+          if (payload.action === "configuration") {
+            yield* requireFresh
+            yield* audit("configuration." + payload.edit.action, payload.operation)
+          }
 
-        return yield* queue(call, payload)
-      })).pipe(failure),
-    list: () => transact(apps, inventory).pipe(failure),
+          return yield* queue(payload)
+        })
+      ).pipe(failure),
+    list: () => transact(apps, inventory()).pipe(failure),
     invite: ({ params, payload }) =>
-      transact(apps, (call) => Effect.gen(function*() {
-        const row = yield* active(call, params.id)
-        const { revision, ...request } = payload
-        if (row.revision !== revision) return yield* new Conflict()
+      transact(
+        apps,
+        Effect.gen(function*() {
+          const row = yield* active(params.id)
+          const { revision, ...request } = payload
+          if (row.revision !== revision) return yield* new Conflict()
 
-        const invitation = yield* invite(
-          { ...call, installed: [row] },
-          { ...request, app: row.slug, redeemHours: 24 }
-        ).pipe(Effect.catchTag("Unauthorized", () => new Conflict()))
-        yield* record(call, row, "invite", row.revision, "Guest invitation created")
+          const invitation = yield* invite({ ...request, app: row.slug, redeemHours: 24 }).pipe(
+            Effect.updateService(RequestContext, (request) => ({ ...request, installed: [row] }))
+          ).pipe(Effect.catchTag("Unauthorized", () => new Conflict()))
+          yield* record(row, "invite", row.revision, "Guest invitation created")
 
-        return invitation
-      })).pipe(failure),
+          return invitation
+        })
+      ).pipe(failure),
     change: ({ params, payload }) =>
-      transact(apps, (call) => Effect.gen(function*() {
-        if (!["disable", "reset", "rename"].includes(payload.action)) yield* requireFresh
+      transact(
+        apps,
+        Effect.gen(function*() {
+          if (!["disable", "reset", "rename"].includes(payload.action)) yield* requireFresh
 
-        const row = yield* change(call, params.id, payload)
+          const row = yield* change(params.id, payload)
 
-        return visible(row)
-      })).pipe(failure),
+          return visible(row)
+        })
+      ).pipe(failure),
     audit: ({ params }) =>
-      transact(apps, (call) => Effect.gen(function*() {
-        const events = yield* call.tx.select({
-          at: history.at,
-          actor: history.actor,
-          action: history.action,
-          target: history.target,
-          reason: history.reason,
-          outcome: history.outcome,
-          requestId: history.requestId,
-          digest: history.digest,
-          grants: history.grants,
-          previousRevision: history.previousRevision,
-          revision: history.revision
-        }).from(history).where(eq(history.installation, params.id)).orderBy(desc(history.at), desc(history.id)).limit(
-          1000
-        )
+      transact(
+        apps,
+        Effect.gen(function*() {
+          const tx = yield* CurrentTransaction
+          const events = yield* tx.select({
+            at: history.at,
+            actor: history.actor,
+            action: history.action,
+            target: history.target,
+            reason: history.reason,
+            outcome: history.outcome,
+            requestId: history.requestId,
+            digest: history.digest,
+            grants: history.grants,
+            previousRevision: history.previousRevision,
+            revision: history.revision
+          }).from(history).where(eq(history.installation, params.id)).orderBy(desc(history.at), desc(history.id))
+            .limit(
+              1000
+            )
 
-        return { events, retentionDays: null }
-      })).pipe(failure),
+          return { events, retentionDays: null }
+        })
+      ).pipe(failure),
     simulate: ({ params, payload }) =>
-      transact(apps, (call) => Effect.gen(function*() {
-        const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, params.id))
-        if (!row) return yield* new Missing()
+      transact(
+        apps,
+        Effect.gen(function*() {
+          const tx = yield* CurrentTransaction
+          const [row] = yield* tx.select().from(installations).where(eq(installations.id, params.id))
+          if (!row) return yield* new Missing()
 
-        return yield* decide(call, row, payload, true)
-      })).pipe(failure)
+          return yield* decide(row, payload, true)
+        })
+      ).pipe(failure)
   }))
 })

@@ -6,7 +6,6 @@
  * @since 0.0.1
  */
 import {
-  CurrentActor,
   CurrentDevice,
   CurrentGrant,
   CurrentMachine,
@@ -16,15 +15,16 @@ import {
   MemberSession,
   OwnerSession,
   Public,
+  SessionActor,
   ShareGrant,
   SignedRelay,
   Surface,
   WorkerBearer
 } from "@envoyos/api/Security"
-import { listActive } from "@envoyos/applications/Registry"
+import { withInstalled } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { type Actor, audit, CurrentActor, type RequestServices } from "@envoyos/identity/Contract"
 import { appCookie, familyCookie, proof, resolve } from "@envoyos/identity/Sessions"
 import {
   Forbidden,
@@ -39,9 +39,9 @@ import { ByteSize, Context, Effect, Layer, Redacted } from "effect"
 import { HttpEffect, HttpIncomingMessage, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { context, verifiedSession } from "../../modules/identity/BrowserSession.ts"
-import { grantCookie } from "../../modules/storage/Access.ts"
 import { retryAfter } from "../ratelimit/Sensitive.ts"
+import { BrowserSession } from "./BrowserSession.ts"
+import { context } from "./Request.ts"
 
 type Request = HttpServerRequest.HttpServerRequest
 
@@ -53,30 +53,33 @@ const relayBytes = 64 * 1024
  * Resolves the session cookie of `surface` in its own read transaction. `family` is the Home session, which has no
  * CSRF proof of its own: the identity gate requires a same-origin JSON request instead.
  */
+type Admit = (actor: Actor) => Effect.Effect<boolean, unknown, RequestServices>
+
 const readSession = Effect.fnUntraced(function*(
   apps: ReadonlyArray<string>,
   request: Request,
   surface: string,
-  admit: (call: Call, actor: NonNullable<Call["actor"]>) => Effect.Effect<boolean, unknown>
+  admit: Admit
 ) {
   const db = yield* Database
+  const sessions = yield* BrowserSession
   const token = request.cookies[surface === "family" ? familyCookie : appCookie(surface)]
   if (!token || request.headers.authorization !== undefined) return yield* new Unauthorized()
 
   return yield* db.transaction((tx) =>
     Effect.gen(function*() {
-      const call = yield* context(tx, request, apps)
+      const inRequest = yield* context(tx, request, apps)
 
       if (surface === "family") {
-        const session = yield* resolve(call, token)
+        const session = yield* inRequest(resolve(token))
         if (!session) return yield* new Unauthorized()
-        if (!(yield* admit(call, session.actor))) return yield* new Forbidden()
+        if (!(yield* inRequest(admit(session.actor)))) return yield* new Forbidden()
 
         return { ...session.actor, csrf: proof(token, surface) }
       }
 
-      const { actor, csrf } = yield* verifiedSession(call, request, surface)
-      if (!(yield* admit(call, actor))) return yield* new Forbidden()
+      const { actor, csrf } = yield* inRequest(sessions.verify(request, surface))
+      if (!(yield* inRequest(admit(actor)))) return yield* new Forbidden()
 
       return { ...actor, csrf }
     })
@@ -90,22 +93,24 @@ const readSession = Effect.fnUntraced(function*(
 const sessionLayer = <Id>(
   service: Context.Key<Id, OwnerSession["Service"]>,
   apps: ReadonlyArray<string>,
-  admit: (surface: string) => (call: Call, actor: NonNullable<Call["actor"]>) => Effect.Effect<boolean, unknown>
+  admit: (surface: string) => Admit
 ) =>
   Layer.effect(
     service,
     Effect.gen(function*() {
       const db = yield* Database
+      const sessions = yield* BrowserSession
 
       return (httpEffect, { group }) =>
         Effect.gen(function*() {
           const surface = Context.get(group.annotations, Surface)
           const request = yield* HttpServerRequest.HttpServerRequest
           const actor = yield* readSession(apps, request, surface, admit(surface)).pipe(
-            Effect.provideService(Database, db)
+            Effect.provideService(Database, db),
+            Effect.provideService(BrowserSession, sessions)
           )
 
-          return yield* Effect.provideService(httpEffect, CurrentActor, actor)
+          return yield* Effect.provideService(httpEffect, SessionActor, actor)
         })
     })
   )
@@ -118,7 +123,7 @@ const sessionLayer = <Id>(
  * @since 0.0.1
  */
 export const ownerSession = (apps: ReadonlyArray<string>) =>
-  sessionLayer(OwnerSession, apps, () => (_call, actor) => Effect.succeed(actor.kind === "owner"))
+  sessionLayer(OwnerSession, apps, () => (actor) => Effect.succeed(actor.kind === "owner"))
 
 /**
  * Admits the owner, and a guest the surface admits. The system and Share surfaces admit every guest, and an app
@@ -130,11 +135,11 @@ export const ownerSession = (apps: ReadonlyArray<string>) =>
  * @since 0.0.1
  */
 export const memberSession = (apps: ReadonlyArray<string>) =>
-  sessionLayer(MemberSession, apps, (surface) => (call, actor) => {
+  sessionLayer(MemberSession, apps, (surface) => (actor) => {
     if (actor.kind === "owner") return Effect.succeed(true)
     if (surface === "system" || surface === "share" || surface === "family") return Effect.succeed(true)
 
-    return demoAllowed(call, actor.id, surface)
+    return demoAllowed(actor.id, surface)
   })
 
 /**
@@ -148,7 +153,7 @@ export const freshSignIn = Layer.succeed(
   FreshSignIn,
   (httpEffect) =>
     Effect.gen(function*() {
-      const actor = yield* CurrentActor
+      const actor = yield* SessionActor
       if (!actor.fresh) return yield* new FreshSignInRequired()
 
       return yield* httpEffect
@@ -167,6 +172,7 @@ export const shareGrant = (config: ServerConfig) =>
     ShareGrant,
     Effect.gen(function*() {
       const db = yield* Database
+      const { grantCookie } = yield* BrowserSession
       const apps = config.apps.map((app) => app.id)
       const host = new URL(config.branding.origins.share).host
 
@@ -179,10 +185,12 @@ export const shareGrant = (config: ServerConfig) =>
 
           const grant = yield* db.transaction((tx) =>
             Effect.gen(function*() {
-              const call = yield* context(tx, request, apps)
-              const session = yield* resolve(call, request.cookies[appCookie("share")], "share", host)
+              const inRequest = yield* context(tx, request, apps)
+              const session = yield* inRequest(resolve(request.cookies[appCookie("share")], "share", host))
 
-              return yield* sessionShare({ ...call, actor: session?.actor, installed: yield* listActive(call) }, token)
+              return yield* inRequest(
+                withInstalled(sessionShare(token)).pipe(Effect.provideService(CurrentActor, session?.actor))
+              )
             })
           ).pipe(Effect.catch((error) => error instanceof Unauthorized ? Effect.fail(error) : Effect.die(error)))
 
@@ -286,12 +294,14 @@ export const identityGate = (config: ServerConfig) =>
 
         yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            const call = yield* context(tx, request, apps)
+            const inRequest = yield* context(tx, request, apps)
             const session = share
-              ? yield* resolve(call, request.cookies[appCookie("share")], "share", host)
-              : yield* resolve(call, request.cookies[familyCookie])
+              ? yield* inRequest(resolve(request.cookies[appCookie("share")], "share", host))
+              : yield* inRequest(resolve(request.cookies[familyCookie]))
 
-            yield* audit({ ...call, actor: session?.actor }, operation, "identity", "deny")
+            yield* inRequest(
+              audit(operation, "identity", "deny").pipe(Effect.provideService(CurrentActor, session?.actor))
+            )
           })
         ).pipe(
           // The middleware declares no failure for its audit. Ingress reports a failed write once and answers 503.

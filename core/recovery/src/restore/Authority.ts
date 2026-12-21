@@ -7,8 +7,9 @@
 import { installations, operations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { suspendAccess } from "@envoyos/identity/access/index"
-import type { Call } from "@envoyos/identity/Contract"
+import { RequestContext } from "@envoyos/identity/Contract"
 import type { VaultService } from "@envoyos/identity/Credentials"
 import { challenges, credentials, owner, recoveryCodes } from "@envoyos/identity/passkeys/Schema"
 import { families, flows, vault } from "@envoyos/identity/Schema"
@@ -49,8 +50,9 @@ const suspendedServices = Object.entries(restoredServices).flatMap(([service, su
  * @category mutations
  * @since 0.0.1
  */
-export const revokeRestoredAccess = Effect.fnUntraced(function*(call: Call) {
-  const { tx, now } = call
+export const revokeRestoredAccess = Effect.fnUntraced(function*() {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
 
   // Restored service credentials and staged enrollment tokens could have been revoked after this point.
   yield* tx.delete(operations)
@@ -76,8 +78,8 @@ export const revokeRestoredAccess = Effect.fnUntraced(function*(call: Call) {
     passwordHash: null
   })
 
-  yield* suspendAccess(call)
-  yield* suspendShares(call)
+  yield* suspendAccess()
+  yield* suspendShares()
   yield* tx.update(shares).set({ tokenDigest: null, passwordHash: null, indexPublic: false })
   yield* tx.delete(shareSessions)
   yield* tx.delete(emailChallenges)

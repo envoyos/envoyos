@@ -7,7 +7,7 @@
 import { requests } from "@envoyos/ai/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, provideRequest, RequestContext } from "@envoyos/identity/Contract"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { connections, executions } from "@envoyos/integrations/Schema"
@@ -50,17 +50,15 @@ const isolated = Effect.fnUntraced(function*(tx: Transaction) {
 
   if (!entry || entry.phase === "released") return yield* new QuarantineError({ reason: "WrongPhase" })
 
-  const call: Call = {
-    tx,
-    actor: undefined,
-    now: yield* Clock.currentTimeMillis,
-    origin: "recovery",
-    traceId: randomUUID(),
-    apps: []
-  }
-
-  return { entry, call }
+  return entry
 })
+
+// Offline recovery acts with no actor, under a trace of its own.
+const recovery = (tx: Transaction) => <A, E, R>(self: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(
+    Clock.currentTimeMillis,
+    (now) => provideRequest(tx, undefined, { now, origin: "recovery", traceId: randomUUID(), apps: [] })(self)
+  )
 
 /**
  * Invalidate all authority and fence external work once per sealed recovery point.
@@ -72,25 +70,28 @@ const isolated = Effect.fnUntraced(function*(tx: Transaction) {
 export const quarantine = Effect.fn("Recovery.quarantine")(function*() {
   const db = yield* Database
 
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const { entry, call } = yield* isolated(tx)
+  return yield* db.transaction((tx) =>
+    Effect.gen(function*() {
+      const entry = yield* isolated(tx)
+      const { now } = yield* RequestContext
 
-    if (entry.phase === "quarantined") return entry
-    if (entry.phase !== "sealed") return yield* new QuarantineError({ reason: "WrongPhase" })
+      if (entry.phase === "quarantined") return entry
+      if (entry.phase !== "sealed") return yield* new QuarantineError({ reason: "WrongPhase" })
 
-    yield* revokeRestoredAccess(call)
-    yield* holdDeliveries(tx, call.now)
+      yield* revokeRestoredAccess()
+      yield* holdDeliveries(tx, now)
 
-    // The replacement buckets contain published objects only. Preserve reservations so clients can resend the parts.
-    yield* tx.update(uploads).set({ providerId: null, candidateKey: null }).where(eq(uploads.state, "pending"))
+      // The replacement buckets contain published objects only. Preserve reservations so clients can resend the parts.
+      yield* tx.update(uploads).set({ providerId: null, candidateKey: null }).where(eq(uploads.state, "pending"))
 
-    yield* audit(call, "recovery.quarantine", entry.point)
+      yield* audit("recovery.quarantine", entry.point)
 
-    const [updated] = yield* tx.update(isolation).set({ phase: "quarantined", changed: call.now })
-      .where(eq(isolation.id, entry.id)).returning()
+      const [updated] = yield* tx.update(isolation).set({ phase: "quarantined", changed: now })
+        .where(eq(isolation.id, entry.id)).returning()
 
-    return updated
-  }))
+      return updated
+    }).pipe(recovery(tx))
+  )
 })
 
 /**
@@ -137,36 +138,38 @@ export const inspect = Effect.fn("Recovery.inspect")(function*() {
 export const reviewConnection = Effect.fn("Recovery.reviewConnection")(function*(id: string) {
   const db = yield* Database
 
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const { call, entry } = yield* isolated(tx)
+  return yield* db.transaction((tx) =>
+    Effect.gen(function*() {
+      const entry = yield* isolated(tx)
 
-    if (entry.phase !== "restored") return yield* new QuarantineError({ reason: "WrongPhase" })
+      if (entry.phase !== "restored") return yield* new QuarantineError({ reason: "WrongPhase" })
 
-    const [account] = yield* tx.select().from(connections).innerJoin(owner, eq(owner.id, connections.owner))
-      .where(eq(connections.id, id)).for("update")
+      const [account] = yield* tx.select().from(connections).innerJoin(owner, eq(owner.id, connections.owner))
+        .where(eq(connections.id, id)).for("update")
 
-    if (!account) return yield* new QuarantineError({ reason: "Conflict" })
+      if (!account) return yield* new QuarantineError({ reason: "Conflict" })
 
-    const row = account.connections
+      const row = account.connections
 
-    if (row.state === "active") return { id, state: row.state }
-    if (row.state !== "quarantined") return yield* new QuarantineError({ reason: "Conflict" })
+      if (row.state === "active") return { id, state: row.state }
+      if (row.state !== "quarantined") return yield* new QuarantineError({ reason: "Conflict" })
 
-    const [credential] = yield* tx.update(vault).set({ suspended: false }).where(and(
-      eq(vault.id, row.credential),
-      eq(vault.owner, row.owner),
-      eq(vault.service, "integrations"),
-      eq(vault.purpose, id),
-      eq(vault.suspended, true)
-    )).returning({ id: vault.id })
+      const [credential] = yield* tx.update(vault).set({ suspended: false }).where(and(
+        eq(vault.id, row.credential),
+        eq(vault.owner, row.owner),
+        eq(vault.service, "integrations"),
+        eq(vault.purpose, id),
+        eq(vault.suspended, true)
+      )).returning({ id: vault.id })
 
-    if (!credential) return yield* new QuarantineError({ reason: "Conflict" })
+      if (!credential) return yield* new QuarantineError({ reason: "Conflict" })
 
-    yield* tx.update(connections).set({ state: "active" }).where(eq(connections.id, id))
-    yield* audit(call, "recovery.connection", id)
+      yield* tx.update(connections).set({ state: "active" }).where(eq(connections.id, id))
+      yield* audit("recovery.connection", id)
 
-    return { id, state: "active" }
-  }))
+      return { id, state: "active" }
+    }).pipe(recovery(tx))
+  )
 })
 
 /**
@@ -184,53 +187,57 @@ export const reconcile = Effect.fn("Recovery.reconcile")(
 
     const db = yield* Database
 
-    return yield* db.transaction((tx) => Effect.gen(function*() {
-      const { call, entry } = yield* isolated(tx)
+    return yield* db.transaction((tx) =>
+      Effect.gen(function*() {
+        const entry = yield* isolated(tx)
+        const { now } = yield* RequestContext
 
-      if (entry.phase !== "restored") return yield* new QuarantineError({ reason: "WrongPhase" })
+        if (entry.phase !== "restored") return yield* new QuarantineError({ reason: "WrongPhase" })
 
-      const run = yield* locked(tx, runId)
+        const run = yield* locked(tx, runId)
 
-      if (run.key !== key) return yield* new QuarantineError({ reason: "Conflict" })
+        if (run.key !== key) return yield* new QuarantineError({ reason: "Conflict" })
 
-      const detail = "recovery " + outcome + " " + sha256Base64Url(JSON.stringify([entry.point, key, evidence.trim()]))
+        const detail = "recovery " + outcome + " " +
+          sha256Base64Url(JSON.stringify([entry.point, key, evidence.trim()]))
 
-      if (run.status !== "reconciling" || run.failure !== recoveryHold) {
-        const [decision] = yield* tx.select({ detail: history.detail }).from(history)
-          .where(and(eq(history.run, runId), eq(history.sequence, run.sequence), eq(history.actor, "recovery")))
+        if (run.status !== "reconciling" || run.failure !== recoveryHold) {
+          const [decision] = yield* tx.select({ detail: history.detail }).from(history)
+            .where(and(eq(history.run, runId), eq(history.sequence, run.sequence), eq(history.actor, "recovery")))
 
-        if (decision?.detail !== detail) return yield* new QuarantineError({ reason: "Conflict" })
+          if (decision?.detail !== detail) return yield* new QuarantineError({ reason: "Conflict" })
 
-        return { id: run.id, status: run.status, generation: run.generation }
-      }
-
-      if (outcome === "absent") {
-        if (call.now >= run.deadline || run.job === "report.generate" && run.checkpoint) {
-          return yield* new QuarantineError({ reason: "Conflict" })
+          return { id: run.id, status: run.status, generation: run.generation }
         }
 
-        yield* authorize(tx, run)
-      }
-
-      const updated = yield* transition(
-        tx,
-        run,
-        "recovery",
-        detail,
-        outcome === "accepted"
-          ? { status: "completed", progress: 100, failure: null, output: { confirmed: true } }
-          : {
-            status: initialStatus(run.job),
-            due: call.now,
-            dispatched: null,
-            failure: null,
-            generation: run.generation + 1
+        if (outcome === "absent") {
+          if (now >= run.deadline || run.job === "report.generate" && run.checkpoint) {
+            return yield* new QuarantineError({ reason: "Conflict" })
           }
-      )
 
-      yield* audit(call, "recovery." + outcome, runId)
+          yield* authorize(tx, run)
+        }
 
-      return { id: updated.id, status: updated.status, generation: updated.generation }
-    }))
+        const updated = yield* transition(
+          tx,
+          run,
+          "recovery",
+          detail,
+          outcome === "accepted"
+            ? { status: "completed", progress: 100, failure: null, output: { confirmed: true } }
+            : {
+              status: initialStatus(run.job),
+              due: now,
+              dispatched: null,
+              failure: null,
+              generation: run.generation + 1
+            }
+        )
+
+        yield* audit("recovery." + outcome, runId)
+
+        return { id: updated.id, status: updated.status, generation: updated.generation }
+      }).pipe(recovery(tx))
+    )
   }
 )

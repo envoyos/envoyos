@@ -3,15 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { InstallationConflict } from "@envoyos/applications/Conflicts"
 import { type releaseAction, releaseStatus } from "@envoyos/protocol/Installation"
 import { Effect, FileSystem, Option, Redacted, Schema } from "effect"
 import { createHmac } from "node:crypto"
 import { join } from "node:path"
 
 import { HostDirectories } from "../../config/HostDirectories.ts"
-
-/** @internal */
-export class InstallationConflict extends Schema.TaggedError<InstallationConflict>()("InstallationConflict", {}) {}
 
 const readStatus = Schema.decodeUnknownEffect(Schema.fromJsonString(releaseStatus))
 const current = Effect.gen(function*() {

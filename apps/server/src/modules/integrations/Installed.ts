@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { listActive } from "@envoyos/applications/Registry"
-import type { Call } from "@envoyos/identity/Contract"
 import { IntegrationError, type Principal, reject } from "@envoyos/integrations/Authority"
 import { list } from "@envoyos/integrations/Bindings"
 import { invoke, preview, resume } from "@envoyos/integrations/Executions"
@@ -20,8 +19,8 @@ import { Effect, Schema } from "effect"
  * @category queries
  * @since 0.0.1
  */
-export const availableApps = Effect.fnUntraced(function*(call: Call, apps: ReadonlyArray<string>) {
-  const installed = yield* listActive(call)
+export const availableApps = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
+  const installed = yield* listActive()
 
   return [...apps, ...installed.filter((app) => app.credential).map((app) => app.id)]
 })

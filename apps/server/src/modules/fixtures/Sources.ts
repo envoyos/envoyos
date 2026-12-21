@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { eq } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 
@@ -14,10 +15,13 @@ import { demoStore } from "./Demo.ts"
 import { alphaItems, betaItems } from "./Schema.ts"
 import { fixtureProviders } from "./Search.ts"
 
-const text = (table: typeof alphaItems | typeof betaItems): TextSource => (call, id) =>
-  call.tx.select({ message: table.message }).from(table).where(eq(table.id, id)).for("share").pipe(
-    Effect.map(([row]) => row?.message)
-  )
+const text = (table: typeof alphaItems | typeof betaItems): TextSource => (id) =>
+  Effect.gen(function*() {
+    const tx = yield* CurrentTransaction
+    return yield* tx.select({ message: table.message }).from(table).where(eq(table.id, id)).for("share").pipe(
+      Effect.map(([row]) => row?.message)
+    )
+  })
 
 /**
  * Provides the alpha and beta entries of every fixture reference. Production never builds this layer.

@@ -5,13 +5,15 @@
  */
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { displayName } from "@envoyos/sdk/Application"
 import { Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { applicationId, InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
+
 import { change, Conflict, type Installation, record, validGrants, visible } from "./Registry.ts"
 import { fingerprint, reservedNames, SignedRelease, verify } from "./Release.ts"
 import { history, installations, operations } from "./Schema.ts"
@@ -62,27 +64,30 @@ const describe = (row: Installation) => ({
 })
 
 const propose = Effect.fn("Deployment.plan")(
-  function*(call: Call, domain: string, input: Extract<typeof command.Type, { signed: unknown }>) {
+  function*(domain: string, input: Extract<typeof command.Type, { signed: unknown }>) {
+    const tx = yield* CurrentTransaction
+    const { apps } = yield* RequestContext
+
     const { release, digest, publisher } = yield* verify(input.signed)
     const { id: slug, capabilities } = release.manifest
     const { origin, grants } = input
     const label = origin.slice(8).split(".")[0]
     if (
       !label || !Schema.is(applicationId)(label) || reservedNames.includes(label) ||
-      origin !== "https://" + label + "." + domain || call.apps.includes(label) || call.apps.includes(slug) ||
+      origin !== "https://" + label + "." + domain || apps.includes(label) || apps.includes(slug) ||
       !validGrants(capabilities, grants)
     ) return yield* new Invalid()
-    const [previous] = yield* call.tx.select().from(installations).where(eq(installations.slug, slug)).for("update")
+    const [previous] = yield* tx.select().from(installations).where(eq(installations.slug, slug)).for("update")
     if (previous?.restoring) return yield* new Conflict()
     const applying = input.action === "apply"
     const installation = previous?.id ?? (applying ? input.id : InstallationId.make(randomUUID()))
     if (!previous && applying) {
-      const [prior] = yield* call.tx.select({ id: history.id }).from(history).where(
+      const [prior] = yield* tx.select({ id: history.id }).from(history).where(
         eq(history.installation, installation)
       ).limit(1)
       if (prior) return yield* new Conflict()
     }
-    const [pending] = yield* call.tx.select().from(operations).where(eq(operations.installation, installation))
+    const [pending] = yield* tx.select().from(operations).where(eq(operations.installation, installation))
     if (
       previous &&
       (previous.publisher !== publisher || previous.status === "disabled" ||
@@ -91,7 +96,7 @@ const propose = Effect.fn("Deployment.plan")(
           (release.schema.min > previous.release.schema.max || release.schema.max < previous.release.schema.min)))
     ) return yield* new Conflict()
     for (const table of [installations, operations] as const) {
-      const [taken] = yield* call.tx.select({ origin: table.origin }).from(table).where(
+      const [taken] = yield* tx.select({ origin: table.origin }).from(table).where(
         and(eq(table.origin, origin), ne("installation" in table ? table.installation : table.id, installation))
       )
       if (taken) return yield* new Conflict()
@@ -119,13 +124,13 @@ const propose = Effect.fn("Deployment.plan")(
       if (pending.hash !== hash) return yield* new Conflict()
       if (pending.token !== token) {
         if (pending.step > 1) return yield* new Conflict()
-        yield* call.tx.update(operations).set({ token, credential: null }).where(
+        yield* tx.update(operations).set({ token, credential: null }).where(
           eq(operations.operation, pending.operation)
         )
       }
       return { id: installation, operation: pending.operation, step: pending.step, revision }
     }
-    const row = previous ?? (yield* call.tx.insert(installations).values({
+    const row = previous ?? (yield* tx.insert(installations).values({
       id: installation,
       slug,
       origin,
@@ -137,7 +142,7 @@ const propose = Effect.fn("Deployment.plan")(
       grants: []
     }).returning())[0]
     if (!row) return yield* new Conflict()
-    const [created] = yield* call.tx.insert(operations).values({
+    const [created] = yield* tx.insert(operations).values({
       installation,
       hash,
       release,
@@ -148,7 +153,7 @@ const propose = Effect.fn("Deployment.plan")(
       revision
     }).returning()
     if (!created) return yield* new Conflict()
-    yield* record(call, row, "plan", revision, hash)
+    yield* record(row, "plan", revision, hash)
     return { id: installation, operation: created.operation, step: 0, revision }
   }
 )
@@ -167,24 +172,27 @@ const idle: Work = { busy: false, wakeAt: null }
 
 /** @internal */
 export const execute = Effect.fn("Deployment.execute")(function*<E>(
-  call: Call,
   domain: string,
   body: unknown,
-  pendingRemoval: (tx: Call["tx"], app: string) => Effect.Effect<boolean, E>,
-  retireStorage: (tx: Call["tx"], scope: { app: string }, now: number) => Effect.Effect<void, E>,
-  pendingWork: (tx: Call["tx"]) => Effect.Effect<ReadonlyMap<string, Work>, E>
+  pendingRemoval: (tx: Transaction, app: string) => Effect.Effect<boolean, E>,
+  retireStorage: (tx: Transaction, scope: { app: string }, now: number) => Effect.Effect<void, E>,
+  pendingWork: (tx: Transaction) => Effect.Effect<ReadonlyMap<string, Work>, E>
 ) {
-  if (call.origin !== "local" || call.actor?.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const request = yield* RequestContext
+
+  if (request.origin !== "local" || actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
   const input = yield* Schema.decodeUnknownEffect(command)(body, { onExcessProperty: "error" }).pipe(
     Effect.catch(() => Effect.fail(new Invalid()))
   )
   // Serialize reservations across the live and pending origin indexes.
-  yield* call.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('core.installations',0))`)
+  yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('core.installations',0))`)
   if (input.action === "list") {
-    const rows = yield* call.tx.select({ row: installations, operation: operations.operation }).from(installations)
+    const rows = yield* tx.select({ row: installations, operation: operations.operation }).from(installations)
       .leftJoin(operations, eq(operations.installation, installations.id)).orderBy(installations.slug)
-    const work = yield* pendingWork(call.tx)
+    const work = yield* pendingWork(tx)
 
     return rows.map(({ row, operation }) => ({
       ...describe(row),
@@ -192,25 +200,26 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
       work: work.get(row.id) ?? idle
     }))
   }
-  if ("signed" in input) return yield* propose(call, domain, input)
+  if ("signed" in input) return yield* propose(domain, input)
   if ("slug" in input) {
-    const [row] = yield* call.tx.select().from(installations).where(eq(installations.slug, input.slug)).for("update")
+    const [row] = yield* tx.select().from(installations).where(eq(installations.slug, input.slug)).for(
+      "update"
+    )
     if (!row || (input.revision !== undefined && input.revision !== row.revision)) return yield* new Conflict()
     if (row.restoring && input.action !== "doctor") return yield* new Conflict()
     if (input.action === "doctor" || input.action === "health") {
-      const [pending] = yield* call.tx.select({ id: operations.operation }).from(operations).where(
+      const [pending] = yield* tx.select({ id: operations.operation }).from(operations).where(
         eq(operations.installation, row.id)
       )
       if (!("healthy" in input)) {
-        const cleanupPending = row.status === "removed" && (yield* pendingRemoval(call.tx, row.id))
+        const cleanupPending = row.status === "removed" && (yield* pendingRemoval(tx, row.id))
         return { ...describe(row), pending: !!pending || !!row.restoring, cleanupPending }
       }
       if (pending || (row.status !== "active" && row.status !== "disabled")) return yield* new Conflict()
       if (row.healthy === input.healthy) return describe(row)
-      const [next] = yield* call.tx.update(installations).set({ healthy: input.healthy })
+      const [next] = yield* tx.update(installations).set({ healthy: input.healthy })
         .where(eq(installations.id, row.id)).returning()
       yield* record(
-        call,
         next,
         "health",
         row.revision,
@@ -222,23 +231,23 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
     if (input.action === "purge") {
       if (row.status !== "removed" || input.id !== row.id) return yield* new Conflict()
       // The delete trigger removes delivery evidence as well as the local documents.
-      if (yield* pendingRemoval(call.tx, row.id)) return yield* new Conflict()
-      yield* retireStorage(call.tx, { app: row.id }, call.now)
-      yield* record(call, row, "purge", row.revision)
-      yield* call.tx.delete(installations).where(eq(installations.id, row.id))
+      if (yield* pendingRemoval(tx, row.id)) return yield* new Conflict()
+      yield* retireStorage(tx, { app: row.id }, request.now)
+      yield* record(row, "purge", row.revision)
+      yield* tx.delete(installations).where(eq(installations.id, row.id))
       return describe(row)
     }
     return describe(
-      yield* change(call, row.id, input.action === "lock" ? input : { action: input.action, revision: row.revision })
+      yield* change(row.id, input.action === "lock" ? input : { action: input.action, revision: row.revision })
     )
   }
-  const [pending] = yield* call.tx.select().from(operations).where(
+  const [pending] = yield* tx.select().from(operations).where(
     input.action === "enroll" ?
       eq(operations.installation, input.id) :
       eq(operations.operation, input.operation)
   )
   if (!pending) return yield* new Conflict()
-  const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, pending.installation)).for(
+  const [row] = yield* tx.select().from(installations).where(eq(installations.id, pending.installation)).for(
     "update"
   )
   if (!row || row.revision !== pending.revision) return yield* new Conflict()
@@ -249,17 +258,17 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
     if (pending.credential) return yield* new Conflict()
     if (sha256Base64Url(input.token) !== pending.token) return yield* new Unauthorized()
     const credential = opaqueToken()
-    yield* call.tx.update(operations).set({ credential: sha256Base64Url(credential) }).where(where)
-    yield* record(call, row, "enroll", row.revision)
+    yield* tx.update(operations).set({ credential: sha256Base64Url(credential) }).where(where)
+    yield* record(row, "enroll", row.revision)
     return { credential }
   }
   if (input.action === "progress") {
     if (input.step < 1 || input.step > 3 || input.step > pending.step + 1 || input.step < pending.step) {
       return yield* new Conflict()
     }
-    yield* call.tx.update(operations).set({ step: input.step }).where(where)
+    yield* tx.update(operations).set({ step: input.step }).where(where)
     if (input.step !== pending.step) {
-      yield* record(call, row, "progress", row.revision, pending.operation + " step " + input.step)
+      yield* record(row, "progress", row.revision, pending.operation + " step " + input.step)
     }
     return { step: input.step }
   }
@@ -267,14 +276,14 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   if (success && (pending.step !== 3 || (isStatic ? pending.credential !== null : !pending.credential))) {
     return yield* new Conflict()
   }
-  yield* call.tx.delete(operations).where(where)
+  yield* tx.delete(operations).where(where)
   if (!success) {
-    yield* record(call, row, "fail", row.revision, "Deployment failed", "deny")
+    yield* record(row, "fail", row.revision, "Deployment failed", "deny")
     // Only an unactivated reservation can be released. A reinstall still owns its retained data.
-    if (row.status === "provisioning") yield* call.tx.delete(installations).where(eq(installations.id, row.id))
+    if (row.status === "provisioning") yield* tx.delete(installations).where(eq(installations.id, row.id))
     return describe(row)
   }
-  const [next] = yield* call.tx.update(installations).set(
+  const [next] = yield* tx.update(installations).set(
     {
       revision: row.revision + 1,
       credential: pending.credential,
@@ -288,7 +297,6 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   ).where(eq(installations.id, row.id)).returning()
   if (!next) return yield* new Conflict()
   yield* record(
-    call,
     next,
     input.action,
     row.revision,

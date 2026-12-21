@@ -7,12 +7,12 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { definition as event } from "@envoyos/events/Events"
 import { audit } from "@envoyos/identity/Contract"
-import { context, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { configure, definition } from "@envoyos/protocol/Agents"
 import { AgentId } from "@envoyos/sdk/Identifiers"
 import { preview } from "@envoyos/workflows/scheduling/Recurrence"
 import { and, eq } from "drizzle-orm"
-import { Effect } from "effect"
+import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { controls, definitions } from "./Schema.ts"
@@ -102,8 +102,9 @@ export const save = Effect.fn("Agents.save")(function*(principal: Principal, req
   }
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, principal)
-    const next = policy.schedule ? (yield* preview(policy.schedule, call.now))[0] : null
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
+    const next = policy.schedule ? (yield* preview(policy.schedule, now))[0] : null
 
     yield* authorize(tx, principal, app, policy.grants)
     yield* children(tx, principal, app, policy, policy.grants)
@@ -130,12 +131,12 @@ export const save = Effect.fn("Agents.save")(function*(principal: Principal, req
       active: true,
       id: previous?.id ?? AgentId.make(randomUUID()),
       revision: (previous?.revision ?? 0) + 1,
-      created: call.now,
+      created: now,
       next,
-      eventAfter: policy.event ? call.now : null
+      eventAfter: policy.event ? now : null
     }).returning()
 
-    yield* audit(call, "agent.save", row.id)
+    yield* asPrincipal(audit("agent.save", row.id))
 
     return { id: row.id, app, revision: row.revision, name: policy.name }
   }))
@@ -165,7 +166,7 @@ export const revoke = Effect.fn("Agents.revoke")(function*(principal: Principal,
 
     if (!row) return yield* reject("Conflict")
 
-    yield* audit(yield* context(tx, principal), "agent.revoke", id)
+    yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("agent.revoke", id))
 
     return { id, revision, active: false }
   }))

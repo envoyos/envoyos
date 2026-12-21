@@ -51,13 +51,13 @@ export const deviceRoutes = (config: ServerConfig) => {
     "identityDevice",
     (handlers) =>
       handlers.handleAll({
-        pair: ({ payload }) => homeTransaction(apps, (call) => pair(call, payload)).pipe(declared),
-        poll: ({ payload }) => homeTransaction(apps, (call) => poll(call, payload)).pipe(declared),
+        pair: ({ payload }) => homeTransaction(apps, () => pair(payload)).pipe(declared),
+        poll: ({ payload }) => homeTransaction(apps, () => poll(payload)).pipe(declared),
         terminal: Effect.fnUntraced(function*({ payload }) {
           const { token } = yield* CurrentDevice
           const snapshot = yield* homeTransaction(
             apps,
-            (call) => terminal(call, Redacted.value(token), payload.command, config.apps, payload.options)
+            () => terminal(Redacted.value(token), payload.command, config.apps, payload.options)
           )
 
           // The device check has committed, so telemetry provider and backup report reads hold no transaction.

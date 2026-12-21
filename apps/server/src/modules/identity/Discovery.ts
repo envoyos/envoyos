@@ -5,7 +5,8 @@
  */
 import { decide, type Installation } from "@envoyos/applications/Registry"
 import { blocked } from "@envoyos/database/Capabilities"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction } from "@envoyos/database/Database"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { deployment } from "@envoyos/integrations/Authority"
 import { list } from "@envoyos/integrations/Bindings"
 import { bindings, connections } from "@envoyos/integrations/Schema"
@@ -56,13 +57,16 @@ const platform = Schema.Literals([
 
 const namespaces: ReadonlySet<string> = new Set(platform.literals.map((name) => name.split(".")[0]))
 
-const connection = Effect.fnUntraced(function*(call: Call, app: string, owner: OwnerId, resource?: string) {
-  const active = yield* list({ owner, apps: [app], fresh: false, trace: call.traceId }, app, call.tx)
+const connection = Effect.fnUntraced(function*(app: string, owner: OwnerId, resource?: string) {
+  const tx = yield* CurrentTransaction
+  const { traceId, now } = yield* RequestContext
+
+  const active = yield* list({ owner, apps: [app], fresh: false, trace: traceId }, app, tx)
   if (active.some((row) => resource === undefined || row.id === resource)) return available
   if (!resource) return missing
   if (!Schema.is(BindingId)(resource)) return refused
 
-  const [row] = yield* call.tx.select({ state: connections.state, policy: bindings.policy })
+  const [row] = yield* tx.select({ state: connections.state, policy: bindings.policy })
     .from(bindings).innerJoin(connections, eq(bindings.connection, connections.id))
     .where(
       and(
@@ -74,7 +78,7 @@ const connection = Effect.fnUntraced(function*(call: Call, app: string, owner: O
     )
 
   if (
-    row && (row.state === "reauthorize" || (row.policy.expiresAt !== undefined && row.policy.expiresAt <= call.now))
+    row && (row.state === "reauthorize" || (row.policy.expiresAt !== undefined && row.policy.expiresAt <= now))
   ) {
     return { _tag: "Expired" } as const
   }
@@ -83,19 +87,21 @@ const connection = Effect.fnUntraced(function*(call: Call, app: string, owner: O
 
 /** @internal */
 export const availability = Effect.fn("Installed.discovery")(function*(
-  call: Call,
   client: Installation,
   operation: string,
   resource?: string
 ) {
-  const access = yield* decide(call, client, { operation, resource: resource ?? "*" }, true)
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+
+  const access = yield* decide(client, { operation, resource: resource ?? "*" }, true)
   if (access.decision !== "allow") return refused
 
   // An app-defined operation is a permission the app enforces itself, so the grant decision is its availability.
   if (!Schema.is(platform)(operation)) return namespaces.has(operation.split(".")[0]) ? refused : available
 
   const manifest = client.release.manifest
-  const owner = call.actor?.kind === "owner" ? call.actor.id : undefined
+  const owner = actor?.kind === "owner" ? actor.id : undefined
 
   switch (operation) {
     case "storage.objects.read":
@@ -106,28 +112,28 @@ export const availability = Effect.fn("Installed.discovery")(function*(
     case "storage.objects.share":
     case "storage.objects.configure":
     case "storage.processing.run":
-      return owner ? yield* storageAvailability(call, client, resource, operation) : refused
+      return owner ? yield* storageAvailability(client, resource, operation) : refused
     case "sharing.documents":
       return owner && manifest.resources?.some((item) => !resource || item.name === resource) ? available : refused
     case "intelligence.use":
-      return owner ? yield* aiAvailability(call, client, resource) : refused
+      return owner ? yield* aiAvailability(client, resource) : refused
     case "connections.execute":
-      return owner ? yield* connection(call, client.id, owner, resource) : refused
+      return owner ? yield* connection(client.id, owner, resource) : refused
     case "telegram.commands":
       if (!owner) return refused
       if (!(yield* TelegramConfig).token) return disabled
-      return (yield* linkStatus(call.tx, owner)) ? available : missing
+      return (yield* linkStatus(tx, owner)) ? available : missing
     case "search.index":
     case "search.content":
     case "search.semantic":
       if (!owner || (resource && !manifest.resources?.some((item) => item.name === resource))) return refused
-      return (yield* blocked(call.tx, "search", [client.id])) ? disabled : available
+      return (yield* blocked(tx, "search", [client.id])) ? disabled : available
     case "mcp.resources":
     case "mcp.prompts":
     case "mcp.skills":
     case "mcp.tools":
       if (!owner) return refused
-      return (yield* blocked(call.tx, "mcp", [client.id])) ? disabled : available
+      return (yield* blocked(tx, "mcp", [client.id])) ? disabled : available
     case "notifications.send":
       if (!owner || (resource && !manifest.notifications?.includes(resource))) return refused
       return manifest.notifications?.length ? available : missing

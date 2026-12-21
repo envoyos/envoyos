@@ -1,11 +1,12 @@
 import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
-import { CurrentActor, FreshSignIn, OwnerSession, SignedRelay } from "@envoyos/api/Security"
+import { FreshSignIn, OwnerSession, SessionActor, SignedRelay } from "@envoyos/api/Security"
 import { Database } from "@envoyos/database/Database"
 import { ConfigProvider, Effect, Layer, Schema } from "effect"
 import { HttpBody, HttpClient, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
+import * as BrowserSession from "../../src/modules/identity/Middleware.ts"
 import { freshSignIn, ownerSession, signedRelay } from "../../src/platform/http/Security.ts"
 
 const ok = Schema.Struct({ ok: Schema.Boolean })
@@ -54,7 +55,7 @@ const unusedDatabase = Database.layer.pipe(
 )
 
 it.effect("refuses an owner route without a session cookie as Unauthorized", () => {
-  const { ran, server } = serve(ownerSession([]).pipe(Layer.provide(unusedDatabase)))
+  const { ran, server } = serve(ownerSession([]).pipe(Layer.provide([unusedDatabase, BrowserSession.layer])))
 
   return Effect.gen(function*() {
     const response = yield* (yield* HttpClient.HttpClient).get("/owner")
@@ -69,7 +70,7 @@ it.effect("refuses an owner route without a session cookie as Unauthorized", () 
 const stale = Layer.succeed(
   OwnerSession,
   (httpEffect) =>
-    Effect.provideService(httpEffect, CurrentActor, { id: "owner", kind: "owner", fresh: false, csrf: "proof" })
+    Effect.provideService(httpEffect, SessionActor, { id: "owner", kind: "owner", fresh: false, csrf: "proof" })
 )
 
 it.effect("refuses an owner who is not fresh before the handler runs", () => {

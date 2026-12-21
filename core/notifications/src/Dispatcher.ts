@@ -9,6 +9,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { invitations } from "@envoyos/identity/access/Schema"
+import { provideRequest } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { destination } from "@envoyos/protocol/Notifications"
@@ -229,7 +230,6 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
     if (!current.credential) return Effect.succeed({ outcome: "rejected", status: null } as const)
 
     return yield* credentials.use(
-      { tx, actor, apps: [], now, traceId: batch, origin: host },
       current.credential,
       "notifications",
       "destination",
@@ -241,7 +241,7 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
         return deliver(target, { text, link: host.replace("https://api.", "https://console.") + "/inbox" }, batch)
       })
-    )
+    ).pipe(provideRequest(tx, actor, { apps: [], now, traceId: batch, origin: host }))
   })).pipe(
     Effect.catchTag(
       ["Unauthorized", "VaultError", "SchemaError"],

@@ -5,7 +5,8 @@
  * @since 0.0.1
  */
 import { mcp } from "@envoyos/api/Mcp"
-import { Database } from "@envoyos/database/Database"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
+import { RequestContext } from "@envoyos/identity/Contract"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { authorizationRoutes } from "@envoyos/mcp/Authorization"
 import * as Clients from "@envoyos/mcp/Clients"
@@ -16,8 +17,8 @@ import { Effect, Layer } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
+import { currentOwner, transact } from "../../platform/http/Request.ts"
 import { availableApps } from "../integrations/Installed.ts"
 
 const failed = Failure.declare(Failure.integration)
@@ -55,13 +56,17 @@ export const mcpRoutes = (config: ServerConfig) => {
     Effect.gen(function*() {
       const { id, fresh } = yield* currentOwner
 
-      return yield* transact(apps, (call) =>
+      return yield* transact(
+        apps,
         Effect.gen(function*() {
-          const active = yield* availableApps(call, apps)
-          const tools = yield* catalogue(call.tx)
+          const tx = yield* CurrentTransaction
+          const { traceId } = yield* RequestContext
+          const active = yield* availableApps(apps)
+          const tools = yield* catalogue(tx)
 
-          return { owner: id, fresh, trace: call.traceId, apps: active, tools }
-        }))
+          return { owner: id, fresh, trace: traceId, apps: active, tools }
+        })
+      )
     }).pipe(Effect.flatMap(work), failed)
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(mcp), "mcp", (handlers) => handlers.handleAll({

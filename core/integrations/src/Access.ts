@@ -13,7 +13,7 @@ import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Option, Random, Redacted, Schema } from "effect"
 
-import { context, IntegrationError, type Principal, reject } from "./Authority.ts"
+import { authority, IntegrationError, type Principal, reject } from "./Authority.ts"
 import { classify, connectionPatch } from "./Failures.ts"
 import * as ApiClients from "./providers/ApiClients.ts"
 import * as OAuth from "./providers/OAuth.ts"
@@ -37,15 +37,17 @@ export const owned = (owner: OwnerId, id: string) => and(eq(connections.owner, o
 /** @internal */
 export const read = Effect.fnUntraced(function*(tx: Transaction, principal: Principal, row: Account) {
   const service = yield* Credentials
-  const call = yield* context(tx, principal)
+  const now = yield* Clock.currentTimeMillis
+  const asPrincipal = authority(tx, principal, now)
 
-  return yield* service.use(
-    call,
-    row.credential,
-    "integrations",
-    row.id,
-    (secret) =>
-      Schema.decodeUnknownEffect(tokens)(Redacted.value(secret)).pipe(Effect.mapError(() => reject("Reauthorize")))
+  return yield* asPrincipal(
+    service.use(
+      row.credential,
+      "integrations",
+      row.id,
+      (secret) =>
+        Schema.decodeUnknownEffect(tokens)(Redacted.value(secret)).pipe(Effect.mapError(() => reject("Reauthorize")))
+    )
   )
 })
 
@@ -195,10 +197,10 @@ export const credential = Effect.fn("Accounts.credential")(
       }
 
       const service = yield* Credentials
-      const call = yield* context(tx, principal)
+      const asPrincipal = authority(tx, principal, now)
       const updated = Redacted.make(JSON.stringify({ access: rotated.access, refresh: rotated.refresh }))
 
-      yield* service.replace(call, row.credential, "integrations", row.id, updated)
+      yield* asPrincipal(service.replace(row.credential, "integrations", row.id, updated))
       yield* tx.update(connections).set({ expires: rotated.expires, refreshUntil: null }).where(eq(connections.id, id))
 
       return { account: summary(current), origin: row.origin, token: Redacted.make(rotated.access) }

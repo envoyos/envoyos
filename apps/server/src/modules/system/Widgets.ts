@@ -5,7 +5,8 @@
  * @since 0.0.1
  */
 import { active } from "@envoyos/applications/Registry"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction } from "@envoyos/database/Database"
+import { CurrentActor } from "@envoyos/identity/Contract"
 import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { Snapshot, type WidgetInput } from "@envoyos/sdk/Widgets"
 import { submitIn } from "@envoyos/workflows/Installed"
@@ -22,10 +23,13 @@ interface Request {
 
 /** @internal */
 export const widgetResult = Effect.fn("Home.widget")(
-  function*(call: Call, { installation, revision, key, input }: Request) {
-    if (call.actor?.kind !== "owner") return yield* new Forbidden()
+  function*({ installation, revision, key, input }: Request) {
+    const tx = yield* CurrentTransaction
+    const actor = yield* CurrentActor
 
-    const row = yield* active(call, installation)
+    if (actor?.kind !== "owner") return yield* new Forbidden()
+
+    const row = yield* active(installation)
     if (revision !== row.revision) return yield* conflict
 
     const { jobs, desktop } = row.release.manifest
@@ -46,7 +50,7 @@ export const widgetResult = Effect.fn("Home.widget")(
     const job = jobs?.find((entry) => entry.name === name)
     if (!job) return yield* new Missing()
 
-    const run = yield* submitIn(call.tx, row.id, call.actor.id, {
+    const run = yield* submitIn(tx, row.id, actor.id, {
       job: job.name,
       version: job.version,
       key: "widget:" + key,

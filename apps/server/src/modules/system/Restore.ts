@@ -6,8 +6,8 @@
  */
 import { Conflict, type Installation, record } from "@envoyos/applications/Registry"
 import { installations, operations } from "@envoyos/applications/Schema"
-import type { Database } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction, type Database } from "@envoyos/database/Database"
+import { CurrentActor, RequestContext, type RequestServices } from "@envoyos/identity/Contract"
 import { RestoreReceipt } from "@envoyos/protocol/AppPoints"
 import type { RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
 import { Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
@@ -28,30 +28,33 @@ type Command = typeof RestoreCommand.Type
 type Review = Extract<Command, { action: "reviewRestore" }>
 
 /**
- * Runs `work` in its own short transaction with the operator's call.
+ * Runs `work` in its own short transaction as the operator.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export type Transact = <A, E, R>(
-  work: (call: Call) => Effect.Effect<A, E, R>
-) => Effect.Effect<A, E | EffectDrizzleQueryError | SqlError, R | Database>
+export type Transact = <A, E>(
+  work: Effect.Effect<A, E, RequestServices>
+) => Effect.Effect<A, E | EffectDrizzleQueryError | SqlError, Database>
 
 type Stored = Effect.Success<ReturnType<typeof lookup>>
 
 // Only the database reads. The provider checks run after the transaction commits.
-const reviewReads = Effect.fnUntraced(function*(call: Call, app: Installation, owner: OwnerId, input: Review) {
+const reviewReads = Effect.fnUntraced(function*(app: Installation, owner: OwnerId, input: Review) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
   const ids = [...new Set(input.work.flatMap((entry) => entry.files))]
   // Without the grant, or past 128 files, every referenced file counts as missing.
   const readable = app.grants.includes("storage.objects.read") && ids.length <= 128
   const objects = readable && ids.length
-    ? yield* Effect.forEach(ids, (id) => lookup(call.tx, { app: app.id, owner }, id, call.now))
+    ? yield* Effect.forEach(ids, (id) => lookup(tx, { app: app.id, owner }, id, now))
     : undefined
 
   const keys = input.intents.map(({ request }) => installedKey(request.key))
   const known = keys.length ?
-    yield* call.tx.select().from(runs).where(and(
+    yield* tx.select().from(runs).where(and(
       eq(runs.app, app.id),
       eq(runs.principal, owner),
       inArray(runs.key, keys)
@@ -134,10 +137,14 @@ const review = (
   } satisfies typeof RestorePlan.Type
 }
 
-const decide = Effect.fnUntraced(function*(call: Call, input: Command) {
-  if (call.origin !== "local" || call.actor?.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
-  const { tx, now } = call
+const decide = Effect.fnUntraced(function*(input: Command) {
+  const actor = yield* CurrentActor
+  const { origin } = yield* RequestContext
+
+  if (origin !== "local" || actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
   const { receipt, credential } = input
   const { id, slug, ticket, generation, candidate } = receipt
   const where = eq(installations.id, id)
@@ -168,7 +175,7 @@ const decide = Effect.fnUntraced(function*(call: Call, input: Command) {
       yield* tx.update(shares).set({ revokedAt: now, snapshot: null, tokenDigest: null, passwordHash: null })
         .where(and(eq(shares.app, id), isNull(shares.revokedAt)))
       yield* freeze(tx, id, now)
-      yield* record(call, app, "restore.freeze", app.revision, ticket)
+      yield* record(app, "restore.freeze", app.revision, ticket)
     } else if (
       credential !== app.credential || !Schema.is(RestoreReceipt)(previous) || previous.point !== receipt.point
     ) return yield* new Conflict()
@@ -180,13 +187,13 @@ const decide = Effect.fnUntraced(function*(call: Call, input: Command) {
     previous.point !== receipt.point
   ) return yield* new Conflict()
   if (input.action === "reviewRestore") {
-    return { _tag: "Review" as const, reads: yield* reviewReads(call, app, call.actor.id, input) }
+    return { _tag: "Review" as const, reads: yield* reviewReads(app, actor.id, input) }
   }
 
   yield* tx.update(installations).set({ restoring: null, restoreGeneration: candidate, healthy: !input.stopped }).where(
     where
   )
-  const counts = yield* reconcile(tx, id, now, call.actor.id, input.timers, input.blocked)
+  const counts = yield* reconcile(tx, id, now, actor.id, input.timers, input.blocked)
   const result = {
     ...receipt,
     ...counts,
@@ -196,7 +203,7 @@ const decide = Effect.fnUntraced(function*(call: Call, input: Command) {
     stage: candidate === generation + 1 ? "complete" as const : "recovered" as const
   }
   yield* tx.update(installations).set({ restoreReceipt: result }).where(where)
-  yield* record(call, app, "restore." + result.stage, app.revision, ticket)
+  yield* record(app, "restore." + result.stage, app.revision, ticket)
   return result
 })
 
@@ -209,7 +216,7 @@ const decide = Effect.fnUntraced(function*(call: Call, input: Command) {
  */
 export const restore = Effect.fn("Applications.restore")(
   function*(transact: Transact, input: Command) {
-    const decided = yield* transact((call) => decide(call, input))
+    const decided = yield* transact(decide(input))
     if (input.action !== "reviewRestore" || !("_tag" in decided) || decided._tag !== "Review") return decided
 
     const missing = yield* missingFiles(decided.reads.ids, decided.reads.objects)

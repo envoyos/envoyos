@@ -5,11 +5,11 @@
  */
 import { generate } from "@envoyos/ai/Gateway"
 import { active } from "@envoyos/applications/Registry"
-import { Database } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { type automationStates, executions, outbox, publications, rules } from "@envoyos/events/Schema"
-import type { Call } from "@envoyos/identity/Contract"
+import { provideRequest } from "@envoyos/identity/Contract"
 import { invoke } from "@envoyos/integrations/Executions"
 import { send } from "@envoyos/notifications/Inbox"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
@@ -113,24 +113,23 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     if (!Object.hasOwn(values, field)) return yield* new Invalid()
     return values[field]
   })
-  const scope = Effect.fnUntraced(function*(tx: Call["tx"]) {
-    const call: Call = {
+  // Rechecks the rule in `tx` and returns the provider that runs an effect as the rule's owner.
+  const scope = Effect.fnUntraced(function*(tx: Transaction) {
+    const at = yield* Clock.currentTimeMillis
+    const asRule = provideRequest(
       tx,
-      now: yield* Clock.currentTimeMillis,
-      traceId: event.trace,
-      apps: [source],
-      origin: "automation",
-      actor: { id: owner, kind: "owner", fresh: false }
-    }
+      { id: owner, kind: "owner", fresh: false },
+      { now: at, traceId: event.trace, apps: [source], origin: "automation" }
+    )
     const [current] = yield* tx.select().from(rules).where(eq(rules.id, rule.id)).for("share")
     if (!current) return yield* new Missing()
     if (current.revision !== run.revision) return yield* new Conflict()
-    if (current.paused || run.approvedUntil !== null && run.approvedUntil <= call.now) return yield* new Forbidden()
+    if (current.paused || run.approvedUntil !== null && run.approvedUntil <= at) return yield* new Forbidden()
 
     for (const [id, revision] of Object.entries(rule.pins)) {
-      if ((yield* active(call, id)).revision !== revision) return yield* new Conflict()
+      if ((yield* asRule(active(id))).revision !== revision) return yield* new Conflict()
     }
-    return call
+    return asRule
   })
   yield* db.transaction(scope)
 
@@ -211,14 +210,14 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     values[run.step + ".text"] = result.text
   } else if (step) {
     const task = yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* scope(tx)
-      const installation = yield* active(call, source)
+      const asRule = yield* scope(tx)
+      const installation = yield* asRule(active(source))
       if (!installation.grants.includes("storage.processing.run")) return yield* new Forbidden()
-      return yield* storageOperation(call, installation, "storage.processing.run", step.collection, {
+      return yield* asRule(storageOperation(installation, "storage.processing.run", step.collection, {
         id: event.resourceId,
         kind: step._tag,
         consent: step.consent
-      })
+      }))
     }))
     if (!Effect.isEffect(task)) return yield* new Invalid()
     const receipt = yield* task
@@ -230,10 +229,12 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
       // The read authorizes in one transaction and fetches the bytes after commit. The generation fence below
       // discards the text if another worker took the run meanwhile.
       const read = yield* db.transaction((tx) => Effect.gen(function*() {
-        const call = yield* scope(tx)
-        return yield* storageOperation(call, yield* active(call, source), "storage.objects.read", step.collection, {
+        const asRule = yield* scope(tx)
+        const installation = yield* asRule(active(source))
+
+        return yield* asRule(storageOperation(installation, "storage.objects.read", step.collection, {
           id: receipt.output
-        })
+        }))
       }))
       const result = Effect.isEffect(read) ? yield* read : read
       if (!Schema.is(Schema.Struct({ body: Schema.String }))(result)) return yield* new Invalid()

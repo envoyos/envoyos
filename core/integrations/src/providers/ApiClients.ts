@@ -10,7 +10,7 @@ import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { context, fresh, type Principal, reject } from "../Authority.ts"
+import { authority, fresh, type Principal, reject } from "../Authority.ts"
 import { IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { apiClients } from "../Schema.ts"
 import { clientDocument, request, settings } from "./ApiDiscovery.ts"
@@ -67,17 +67,19 @@ export const load = Effect.fnUntraced(function*(principal: Principal, id: string
 
     if (!row) return yield* reject("Missing")
 
-    const call = yield* context(tx, principal)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
 
-    return yield* vault.use(
-      call,
-      row.credential,
-      "api-client",
-      id,
-      (value) =>
-        Schema.decodeUnknownEffect(Schema.fromJsonString(registration))(Redacted.value(value)).pipe(
-          Effect.mapError(() => reject("Invalid"))
-        )
+    return yield* asPrincipal(
+      vault.use(
+        row.credential,
+        "api-client",
+        id,
+        (value) =>
+          Schema.decodeUnknownEffect(Schema.fromJsonString(registration))(Redacted.value(value)).pipe(
+            Effect.mapError(() => reject("Invalid"))
+          )
+      )
     )
   }))
 })
@@ -143,14 +145,15 @@ export const resolveClient = Effect.fnUntraced(
     const id = randomUUID()
 
     yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* context(tx, principal)
-      const credential = yield* vault.store(call, "api-client", id, Redacted.make(JSON.stringify(client)))
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
+      const credential = yield* asPrincipal(vault.store("api-client", id, Redacted.make(JSON.stringify(client))))
       yield* tx.insert(apiClients).values({
         id,
         owner: principal.owner,
         credential,
         callback: config.callback,
-        created: call.now
+        created: now
       })
     }))
 

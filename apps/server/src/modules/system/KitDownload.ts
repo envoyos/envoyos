@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import { Conflict } from "@envoyos/applications/Registry"
-import type { Call } from "@envoyos/identity/Contract"
 import { downloadWindow, kitLimit } from "@envoyos/protocol/RecoveryKit"
 import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 import { Clock, Effect, FileSystem, Option } from "effect"
@@ -14,8 +13,8 @@ import { HostDirectories } from "../../config/HostDirectories.ts"
 import { freshOwner, readAgent } from "./Agent.ts"
 
 /** @internal */
-export const downloadKit = Effect.fnUntraced(function*(call: Pick<Call, "actor">, id: string) {
-  const actor = yield* freshOwner(call)
+export const downloadKit = Effect.fnUntraced(function*(id: string) {
+  const actor = yield* freshOwner()
 
   const { agent } = yield* HostDirectories
   if (Option.isNone(agent)) return yield* new Conflict()

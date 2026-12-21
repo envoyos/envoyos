@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Database, type Transaction } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction, Database, type Transaction } from "@envoyos/database/Database"
+import { RequestContext } from "@envoyos/identity/Contract"
 import { capacity } from "@envoyos/limits/Policy"
 import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import type { Job } from "@envoyos/sdk/Processing"
@@ -115,14 +115,16 @@ const perform = Effect.fnUntraced(
 
 /** @internal */
 export const runJob = Effect.fn("Processing.run")(
-  function*(call: Call, access: Access, input: Input, request: Request) {
+  function*(access: Access, input: Input, request: Request) {
+    const { traceId } = yield* RequestContext
+
     const { kind, consent } = request
     const settings = yield* ProcessingSettings
     const implementation = adapter(settings, kind, input.mediaType)
     const sendsOutput = kind !== "metadata" && kind !== "scan" && settings.scan === "managed"
     const rendersPdf = kind === "ocr" && input.mediaType === "application/pdf" && external.includes(settings.pdf)
     if (!consent && (sendsOutput || rendersPdf || external.includes(implementation))) return yield* new Forbidden()
-    const { tx } = call
+    const tx = yield* CurrentTransaction
     const now = yield* Clock.currentTimeMillis
     const fields = {
       app: access.app,
@@ -186,7 +188,7 @@ export const runJob = Effect.fn("Processing.run")(
 
       if (!(yield* lookup(transaction, access, input.id, yield* Clock.currentTimeMillis))) return yield* new Missing()
     })
-    const trace = call.traceId
+    const trace = traceId
 
     return Effect.gen(function*() {
       const db = yield* Database

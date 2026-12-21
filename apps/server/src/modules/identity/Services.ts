@@ -13,8 +13,8 @@ import * as Models from "@envoyos/ai/Models"
 import { usage } from "@envoyos/ai/Reports"
 import { Prompt, ServiceError } from "@envoyos/api/Installed"
 import type { Installation } from "@envoyos/applications/Registry"
-import { Database } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { deployment, IntegrationError, type Principal } from "@envoyos/integrations/Authority"
@@ -37,8 +37,11 @@ import { jobs } from "../workflows/Jobs.ts"
 
 /** @internal */
 export const aiAvailability = Effect.fnUntraced(
-  function*(call: Call, client: Installation, resource: string | undefined) {
-    const { actor, tx } = call
+  function*(client: Installation, resource: string | undefined) {
+    const { now } = yield* RequestContext
+
+    const actor = yield* CurrentActor
+    const tx = yield* CurrentTransaction
     const roles = client.release.manifest.intelligence?.filter(({ role }) =>
       resource === undefined || role === resource
     )
@@ -72,7 +75,7 @@ export const aiAvailability = Effect.fnUntraced(
           continue
         }
       }
-      const state = yield* Budgets.availability(tx, actor.id, environment, call.now, {
+      const state = yield* Budgets.availability(tx, actor.id, environment, now, {
         app: client.id,
         role,
         provider: assigned.provider,

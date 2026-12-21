@@ -7,6 +7,7 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import type { Envelope } from "@envoyos/events/Events"
+import { provideRequest } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { and, arrayContains, eq, inArray, isNotNull, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random } from "effect"
@@ -117,24 +118,20 @@ const prepare = Effect.fnUntraced(function*(job: Claim, apps: ReadonlyArray<stri
 
     if (!url) return
 
-    const call = {
-      tx,
-      now,
-      actor: { id: endpoint.owner, kind: "owner" as const, fresh: false },
-      apps: [],
-      origin: "webhooks",
-      traceId: job.id
-    }
-
     const body = Buffer.from(job.body)
     const timestamp = String(Math.floor(now / 1000))
 
     const signature = yield* vault.use(
-      call,
       endpoint.credential,
       "webhooks",
       endpoint.id,
       (key) => signingSecret(key).pipe(Effect.map((secret) => sign({ id: job.id, timestamp, body }, secret)))
+    ).pipe(
+      provideRequest(
+        tx,
+        { id: endpoint.owner, kind: "owner", fresh: false },
+        { now, apps: [], origin: "webhooks", traceId: job.id }
+      )
     )
 
     return {

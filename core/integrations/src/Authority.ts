@@ -5,10 +5,10 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
+import { provideRequest } from "@envoyos/identity/Contract"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { Clock, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 /**
  * Only the authenticated owner and trusted scheduled jobs may use these credentials.
@@ -67,22 +67,19 @@ export const reject = (reason: IntegrationError["reason"]) => new IntegrationErr
 export const fresh = (principal: Principal) => principal.fresh ? Effect.void : Effect.fail(new FreshSignInRequired())
 
 /**
- * Builds the vault and audit context inside the active transaction.
+ * Provides the principal as the current owner, with the transaction and a request context timed at `now`, to the vault
+ * and audit operations of one integration transaction.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const context = Effect.fnUntraced(function*(tx: Transaction, principal: Principal) {
-  return {
+export const authority = (tx: Transaction, principal: Principal, now: number) =>
+  provideRequest(
     tx,
-    apps: principal.apps,
-    actor: { id: principal.owner, kind: "owner", fresh: principal.fresh },
-    traceId: principal.trace,
-    origin: "integrations",
-    now: yield* Clock.currentTimeMillis
-  } satisfies Call
-})
+    { id: principal.owner, kind: "owner", fresh: principal.fresh },
+    { apps: principal.apps, traceId: principal.trace, origin: "integrations", now }
+  )
 
 /**
  * The server chooses the environment. Requests cannot override it.

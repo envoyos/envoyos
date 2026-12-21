@@ -12,9 +12,9 @@ import { type publishTools, type signedTools, type toolPackage, toolRelease } fr
 import { toolSources } from "@envoyos/protocol/ToolSources"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Clock, Effect, Schema } from "effect"
 
-import { context, fresh, type Principal, reject } from "./Authority.ts"
+import { authority, fresh, type Principal, reject } from "./Authority.ts"
 import { describe } from "./Catalogue.ts"
 import { registered } from "./providers/Operations.ts"
 import { bindings, connections, toolPackages as packages } from "./Schema.ts"
@@ -50,7 +50,8 @@ export const propose = Effect.fn("ToolPackages.propose")(
     }))
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* context(tx, actor)
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, actor, now)
       yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"packages:" + actor.owner},0))`)
       const pending = yield* tx.select({ id: packages.id, digest: packages.digest }).from(packages).where(
         and(eq(packages.owner, actor.owner), eq(packages.state, "draft"))
@@ -60,7 +61,7 @@ export const propose = Effect.fn("ToolPackages.propose")(
       if (pending.length >= 32) return yield* reject("Limited")
       const [row] = yield* tx.insert(packages).values({
         owner: actor.owner,
-        created: call.now,
+        created: now,
         slug,
         version,
         format,
@@ -70,7 +71,7 @@ export const propose = Effect.fn("ToolPackages.propose")(
         publisher
       }).onConflictDoNothing().returning()
       if (!row) return yield* reject("Conflict")
-      yield* audit(call, "tools.propose", row.id)
+      yield* asPrincipal(audit("tools.propose", row.id))
       return { id: row.id }
     }))
   }
@@ -119,7 +120,7 @@ export const publish = Effect.fn("ToolPackages.publish")(function*(actor: Princi
     yield* tx.update(packages).set({ state: deploy ? "active" : "retired", deployed: deploy || row.deployed }).where(
       eq(packages.id, row.id)
     )
-    yield* audit(yield* context(tx, actor), "tools." + input.action, row.id)
+    yield* authority(tx, actor, yield* Clock.currentTimeMillis)(audit("tools." + input.action, row.id))
     return { id: row.id }
   }))
 })

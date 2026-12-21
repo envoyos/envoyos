@@ -7,7 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { context, type Principal } from "@envoyos/integrations/Authority"
+import { authority, type Principal } from "@envoyos/integrations/Authority"
 import { capacity } from "@envoyos/limits/Policy"
 import { and, eq, gte, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -118,20 +118,21 @@ export const reserve = Effect.fn("AI.reserve")(
         ...price
       }
 
-      const call = yield* context(tx, principal)
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
       const decision = yield* Effect.result(check(tx, values, source.evaluation && current.provider !== "ollama"))
 
       if (decision._tag === "Failure") {
         if (decision.failure._tag !== "AIError") return yield* decision.failure
 
-        yield* audit(call, "ai.blocked", decision.failure.constraint?.id ?? app, "deny")
+        yield* asPrincipal(audit("ai.blocked", decision.failure.constraint?.id ?? app, "deny"))
         return decision.failure
       }
 
       const [row] = yield* tx.insert(requests).values(values).returning()
 
       yield* record(tx, undefined, row)
-      yield* audit(call, "ai.reserve", row.id)
+      yield* asPrincipal(audit("ai.reserve", row.id))
 
       return row
     })).pipe(Effect.flatMap((result) => result instanceof AIError ? Effect.fail(result) : Effect.succeed(result)))
@@ -190,17 +191,12 @@ export const finish = Effect.fn("AI.settle")(
 
       // A running request has no cost or counts yet: only settlement writes them.
       yield* record(tx, { ...row, cost: null, input: null, output: null }, row)
-      yield* audit(
-        yield* context(tx, {
-          owner: row.owner,
-          apps: [row.app],
-          fresh: false,
-          trace: row.trace
-        }),
-        "ai.settle",
-        id,
-        state
-      )
+      yield* authority(tx, {
+        owner: row.owner,
+        apps: [row.app],
+        fresh: false,
+        trace: row.trace
+      }, yield* Clock.currentTimeMillis)(audit("ai.settle", id, state))
 
       return row.cost
     }))

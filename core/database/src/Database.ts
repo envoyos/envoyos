@@ -8,6 +8,7 @@ import * as PgClient from "@effect/sql-pg/PgClient"
 import { defineRelations } from "drizzle-orm"
 import * as PgDrizzle from "drizzle-orm/effect-postgres"
 import { Context, Effect, Layer } from "effect"
+import type { SqlError } from "effect/sql/SqlError"
 
 import { databaseConfig, migratorConnection } from "./DatabaseConfig.ts"
 import { idempotency } from "./schema/Idempotency.ts"
@@ -49,3 +50,28 @@ export class Database extends Context.Service<Database, PgDrizzle.EffectPgDataba
  * @since 0.0.1
  */
 export type Transaction = Parameters<Parameters<Database["Service"]["transaction"]>[0]>[0]
+
+/**
+ * The transaction of the current unit of work. `withTransaction` provides it, so an operation that must share its
+ * caller's transaction requires it in `R` instead of taking it as a parameter.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class CurrentTransaction extends Context.Service<CurrentTransaction, Transaction>()(
+  "@envoyos/database/Database/CurrentTransaction"
+) {}
+
+/**
+ * Runs `self` in one transaction of the runtime database and provides that transaction as `CurrentTransaction`.
+ * Inside an open transaction it nests as a savepoint, so `self` commits or rolls back with its caller.
+ *
+ * @stability unstable
+ * @category transactions
+ * @since 0.0.1
+ */
+export const withTransaction = <A, E, R>(
+  self: Effect.Effect<A, E, R>
+): Effect.Effect<A, E | SqlError, Database | Exclude<R, CurrentTransaction>> =>
+  Database.use((db) => db.transaction((tx) => Effect.provideService(self, CurrentTransaction, tx)))

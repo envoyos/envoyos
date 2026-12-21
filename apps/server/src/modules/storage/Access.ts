@@ -5,9 +5,10 @@
  * @since 0.0.1
  */
 import { CurrentGrant } from "@envoyos/api/Security"
-import { listActive } from "@envoyos/applications/Registry"
+import { withInstalled } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { appCookie, resolve } from "@envoyos/identity/Sessions"
 import { Forbidden, Missing, QuotaExceeded, Unauthorized } from "@envoyos/sdk/Errors"
@@ -21,8 +22,8 @@ import { and, count, desc, eq, isNull, or, sum } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
-import { currentOwner } from "../../platform/http/Call.ts"
-import { context, verifiedSession } from "../identity/BrowserSession.ts"
+import { context, currentOwner } from "../../platform/http/Request.ts"
+import { verifiedSession } from "../identity/BrowserSession.ts"
 
 /**
  * Cookie identifying a redeemed resource grant.
@@ -86,8 +87,8 @@ export const ownerAccess = Effect.fnUntraced(function*(apps: ReadonlyArray<strin
   const actor = yield* currentOwner
 
   const check: Access["check"] = Effect.fnUntraced(function*(tx) {
-    const call = yield* context(tx, request, apps)
-    const current = yield* verifiedSession(call, request, app)
+    const inRequest = yield* context(tx, request, apps)
+    const current = yield* inRequest(verifiedSession(request, app))
     if (current.actor.id !== actor.id || current.actor.kind !== "owner") return yield* new Unauthorized()
   })
 
@@ -114,12 +115,12 @@ export const shareAccess = Effect.fnUntraced(
     const { token } = yield* CurrentGrant
 
     const resolveScope = Effect.fnUntraced(function*(tx: Transaction) {
-      const call = yield* context(tx, request, apps)
-      const session = yield* resolve(call, request.cookies[appCookie("share")], "share", request.headers.host)
-      const grant = yield* sessionShare(
-        { ...call, actor: session?.actor, installed: yield* listActive(call) },
-        Redacted.value(token)
+      const inRequest = yield* context(tx, request, apps)
+      const session = yield* inRequest(resolve(request.cookies[appCookie("share")], "share", request.headers.host))
+      const grant = yield* inRequest(
+        withInstalled(sessionShare(Redacted.value(token))).pipe(Effect.provideService(CurrentActor, session?.actor))
       )
+      const now = yield* inRequest(RequestContext.useSync((current) => current.now))
       const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
       if (!account) return yield* new Missing()
 
@@ -139,14 +140,14 @@ export const shareAccess = Effect.fnUntraced(
         return { ...scope, grant, principal: sha256Base64Url(grant.id + ":" + uploader) }
       }
 
-      const file = Schema.is(ObjectId)(target) ? yield* lookup(tx, scope, target, call.now) : undefined
+      const file = Schema.is(ObjectId)(target) ? yield* lookup(tx, scope, target, now) : undefined
       if (!file) return yield* new Missing()
 
       const covered = grant.resourceType === "collection"
         ? file.collectionId === grant.resourceId
         : grant.resourceType === "file" &&
           (grant.live
-            ? (yield* resourceVersion(tx, grant.app, grant.resourceId, "file", call.now, true)) === fingerprint(file)
+            ? (yield* resourceVersion(tx, grant.app, grant.resourceId, "file", now, true)) === fingerprint(file)
             : target === grant.resourceId && sha256Base64Url(fingerprint(file)) === grant.version)
       if (!covered) return yield* new Missing()
 

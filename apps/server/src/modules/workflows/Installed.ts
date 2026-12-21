@@ -5,6 +5,7 @@
  */
 import { active, decide } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
@@ -21,13 +22,14 @@ import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Array, ByteSize, Effect, Option, Schema, Stream } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+
 import { readVersioned } from "../identity/Installed.ts"
 import { serve } from "../identity/Services.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { context } from "../../platform/http/Request.ts"
 import { publishInstalled } from "../events/Publish.ts"
-import { context } from "../identity/BrowserSession.ts"
 import { notify } from "../notifications/Installed.ts"
 import { type Claim, workerDispatch } from "./Availability.ts"
 import { jobsIn } from "./Jobs.ts"
@@ -77,8 +79,8 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
       const operation = command.operation
       if (operation._tag === "Claim") {
         const check = db.transaction((tx) => Effect.gen(function*() {
-          const call = yield* context(tx, request, [])
-          const reply = yield* dispatch(call, token, command, allowedTool, linkStatus)
+          const inRequest = yield* context(tx, request, [])
+          const reply = yield* inRequest(dispatch(token, command, allowedTool, linkStatus))
 
           if (reply === true) return yield* new Invalid()
           return reply
@@ -110,15 +112,18 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
 
       // A service step that ran after commit discloses its result only while the worker still holds the lease.
       const leased = db.transaction((check) => Effect.gen(function*() {
-        const current = yield* context(check, request, [])
-        if ((yield* exchange(current, token, command, allowedTool, linkStatus)) !== true) return yield* new Forbidden()
+        const inRequest = yield* context(check, request, [])
+        if ((yield* inRequest(exchange(token, command, allowedTool, linkStatus))) !== true) {
+          return yield* new Forbidden()
+        }
       }))
 
       const result = yield* db.transaction((tx) => Effect.gen(function*() {
-        const call = yield* context(tx, request, [])
+        const inRequest = yield* context(tx, request, [])
+        const { traceId } = yield* inRequest(RequestContext.useSync((current) => current))
         const op = command.operation
         if (op._tag === "Deliver") {
-          const app = yield* workerCredential(call, command.installation, token)
+          const app = yield* inRequest(workerCredential(command.installation, token))
           const definition = app.release.manifest.jobs?.find((item) => item.name === op.request.job)
           if (app.slug !== command.application || app.release.manifest.version !== command.release) {
             return yield* new JobError({ reason: "Denied" })
@@ -130,17 +135,20 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           const owner = yield* ownerOf(tx, op.owner)
           if (!owner) return yield* new JobError({ reason: "Denied" })
 
-          const current = { ...call, actor: { kind: "owner" as const, id: owner, fresh: false } }
-          const access = yield* decide(current, app, { operation: "jobs.run", resource: op.request.job })
+          const current = <A, E, R>(self: Effect.Effect<A, E, R>) =>
+            inRequest(
+              self.pipe(Effect.provideService(CurrentActor, { kind: "owner" as const, id: owner, fresh: false }))
+            )
+          const access = yield* current(decide(app, { operation: "jobs.run", resource: op.request.job }))
           if (access.decision !== "allow") return yield* new JobError({ reason: "Denied" })
 
           return (yield* submitIn(tx, app.id, owner, op.request)).id
         }
 
-        const reply = yield* exchange(call, token, command, allowedTool, linkStatus)
+        const reply = yield* inRequest(exchange(token, command, allowedTool, linkStatus))
         if (op._tag === "Journal") {
           if (reply !== true) return yield* new Forbidden()
-          const app = yield* active(call, command.installation)
+          const app = yield* inRequest(active(command.installation))
           const row = yield* run(tx.select({ job: runs.job }).from(runs).where(eq(runs.id, op.id)))
           const definition = app.release.manifest.jobs?.find((item) => item.name === row.job)
           if (!definition) return yield* new JobError({ reason: "Missing" })
@@ -150,7 +158,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
 
         if (op._tag !== "Service") return reply
         if (reply !== true) return yield* new Forbidden()
-        const installation = yield* active(call, command.installation)
+        const installation = yield* inRequest(active(command.installation))
         const { principal, checkpoint } = yield* run(
           tx.select({ principal: runs.principal, checkpoint: runs.checkpoint }).from(runs).where(eq(runs.id, op.id))
         )
@@ -158,11 +166,12 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         const owner = yield* ownerOf(tx, principal)
         if (!owner) return yield* new Forbidden()
 
-        const current = { ...call, actor: { kind: "owner" as const, id: owner, fresh: false } }
-        const authorization = yield* decide(current, installation, {
+        const current = <A, E, R>(self: Effect.Effect<A, E, R>) =>
+          inRequest(self.pipe(Effect.provideService(CurrentActor, { kind: "owner" as const, id: owner, fresh: false })))
+        const authorization = yield* current(decide(installation, {
           operation: op.capability,
           resource: op.resource
-        })
+        }))
         if (authorization.decision !== "allow") return yield* new Forbidden()
         if (op.capability === "jobs.run") {
           return { value: yield* jobsIn(tx, installation.id, owner, op.resource, op.payload) }
@@ -183,7 +192,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         }
         if (op.capability === "intelligence.use") {
           return serve(
-            { owner, apps: [installation.id], trace: call.traceId, fresh: false },
+            { owner, apps: [installation.id], trace: traceId, fresh: false },
             installation,
             "https://api." + config.domain + config.suffix,
             op.capability,
@@ -192,7 +201,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           )
         }
         if (op.capability.startsWith("storage.")) {
-          const value = yield* storageOperation(current, installation, op.capability, op.resource, op.payload)
+          const value = yield* current(storageOperation(installation, op.capability, op.resource, op.payload))
           if (!Effect.isEffect(value)) return { value }
 
           // Provider work runs after the lease transaction commits, so the app's job lock is free meanwhile.
@@ -215,7 +224,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           }
         }
         return yield* publishInstalled(
-          { owner, apps: [installation.id], trace: call.traceId, fresh: false },
+          { owner, apps: [installation.id], trace: traceId, fresh: false },
           installation,
           op.resource,
           op.payload,
@@ -241,8 +250,8 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         Effect.catch((error) =>
           rejectOutput && error instanceof JobError && error.reason === "Invalid"
             ? db.transaction((tx) => Effect.gen(function*() {
-              const call = yield* context(tx, request, [])
-              yield* exchange(call, token, rejectOutput, allowedTool, linkStatus)
+              const inRequest = yield* context(tx, request, [])
+              yield* inRequest(exchange(token, rejectOutput, allowedTool, linkStatus))
 
               return Effect.succeed(HttpServerResponse.empty({ status: 422, headers }))
             }))

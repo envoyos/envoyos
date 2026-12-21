@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CurrentActor } from "@envoyos/api/Security"
+import { SessionActor } from "@envoyos/api/Security"
 import { applicationRuns, execution, submissions } from "@envoyos/api/Workflows"
 import { Missing } from "@envoyos/sdk/Errors"
 import * as Approvals from "@envoyos/workflows/Approvals"
@@ -44,7 +44,7 @@ export const submissionRoutes = (app: string) => {
     h.handleAll({
       submit: ({ params, payload }) =>
         Effect.flatMap(
-          CurrentActor,
+          SessionActor,
           (actor) => Runs.submit({ ...payload, app, owner: actor.id, job: params.name, guest: actor.kind === "guest" })
         ).pipe(
           Effect.flatMap(run),
@@ -66,9 +66,9 @@ export const runRoutes = (app: string) => {
   const group = applicationRuns(app).prefix(`/${app}`)
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), group.identifier, (h) =>
     h.handleAll({
-      list: () => Effect.flatMap(CurrentActor, (actor) => Runs.list(app, actor.id)).pipe(Effect.flatMap(runs), typed),
+      list: () => Effect.flatMap(SessionActor, (actor) => Runs.list(app, actor.id)).pipe(Effect.flatMap(runs), typed),
       inspect: ({ params }) =>
-        Effect.flatMap(CurrentActor, (actor) => Runs.get(params.id, app, actor.id)).pipe(Effect.flatMap(run), typed)
+        Effect.flatMap(SessionActor, (actor) => Runs.get(params.id, app, actor.id)).pipe(Effect.flatMap(run), typed)
     }))
 
   return { group, layer }
@@ -83,7 +83,7 @@ export const runRoutes = (app: string) => {
  */
 export const management = () => {
   const owner = <A, E, R>(work: (id: string) => Effect.Effect<A, E, R>) =>
-    Effect.flatMap(CurrentActor, (actor) => work(actor.id)).pipe(typed)
+    Effect.flatMap(SessionActor, (actor) => work(actor.id)).pipe(typed)
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(execution), "execution", (h) =>
     h.handleAll({

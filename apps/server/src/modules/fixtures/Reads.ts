@@ -6,14 +6,16 @@
  */
 import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
+import { CurrentActor } from "@envoyos/identity/Contract"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { eq } from "drizzle-orm"
 import { Effect, Layer, Option, Schedule, Schema, Stream } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import { passthrough, respond } from "../../platform/http/Failure.ts"
+import { context } from "../../platform/http/Request.ts"
 import { RequestId } from "../../platform/http/RequestId.ts"
-import { appSession, context } from "../identity/BrowserSession.ts"
+import { appSession } from "../identity/BrowserSession.ts"
 import { authority } from "./Authority.ts"
 import { demoRecords } from "./Demo.ts"
 import { alphaItems, betaItems } from "./Schema.ts"
@@ -37,15 +39,15 @@ export const fixtureRead = (app: string) => {
 
     const load = db.transaction((tx) => Effect.gen(function*() {
       if (resource === "demo") {
-        const call = yield* context(tx, request, [app])
-        const { actor } = yield* appSession(call, request, app)
+        const inRequest = yield* context(tx, request, [app])
+        const { actor } = yield* inRequest(appSession(request, app))
         const body = request.method === "POST"
           ? yield* request.json.pipe(Effect.catch(() => Effect.fail(new Invalid())))
           : {}
         const input = yield* Schema.decodeUnknownEffect(Schema.Struct({ message: Schema.optionalKey(Schema.String) }), {
           onExcessProperty: "error"
         })(body).pipe(Effect.catch(() => Effect.fail(new Invalid())))
-        return yield* demoRecords({ ...call, actor }, { ...input, app })
+        return yield* inRequest(demoRecords({ ...input, app }).pipe(Effect.provideService(CurrentActor, actor)))
       }
 
       if (!isUuid(id)) return yield* new Missing()

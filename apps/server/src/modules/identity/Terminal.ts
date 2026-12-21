@@ -9,8 +9,9 @@ import * as Connections from "@envoyos/ai/Connections"
 import * as Models from "@envoyos/ai/Models"
 import * as Reports from "@envoyos/ai/Reports"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, RequestContext } from "@envoyos/identity/Contract"
 import { deployment } from "@envoyos/integrations/Authority"
 import { bindings, connections } from "@envoyos/integrations/Schema"
 import { clients } from "@envoyos/mcp/Schema"
@@ -45,25 +46,27 @@ type Deferred = "logs" | "traces" | "trace" | "metrics" | "backup"
  */
 export const terminal = Effect.fnUntraced(
   function*(
-    call: Call,
     token: string,
     command: typeof TerminalSubcommand.Type,
     apps: ReadonlyArray<Application>,
     options: typeof TerminalOptions.Type = {}
   ) {
-    const found = call.tx.select().from(devices).where(and(
+    const tx = yield* CurrentTransaction
+    const request = yield* RequestContext
+
+    const found = tx.select().from(devices).where(and(
       eq(devices.tokenDigest, sha256Base64Url(token)),
       eq(devices.kind, "terminal"),
       eq(devices.app, "system"),
       eq(devices.revoked, false),
-      gt(devices.expires, call.now)
+      gt(devices.expires, request.now)
     ))
     const [device] = command === "logout" ? yield* found.for("update") : yield* found
 
     if (!device?.owner) return yield* new Unauthorized()
     if (!device.actions.includes("inspect")) return yield* new Forbidden()
 
-    if (options.app && !call.apps.includes(options.app)) return yield* new Invalid()
+    if (options.app && !request.apps.includes(options.app)) return yield* new Invalid()
 
     switch (command) {
       case "logs":
@@ -77,33 +80,34 @@ export const terminal = Effect.fnUntraced(
         if (!options.id) return yield* new Invalid()
         return Diagnostics.read({ kind: "trace", id: options.id }, options.since)
       case "metrics":
-        return Summaries.read(call.apps, options.panel ?? "overview", options.since)
+        return Summaries.read(request.apps, options.panel ?? "overview", options.since)
       case "backup":
         return externalReports
     }
 
-    return Effect.succeed(yield* snapshot(call, { ...device, owner: device.owner }, command, apps, options))
+    return Effect.succeed(yield* snapshot({ ...device, owner: device.owner }, command, apps, options))
   }
 )
 
 const snapshot = Effect.fnUntraced(
   function*(
-    call: Call,
     device: typeof devices.$inferSelect & { readonly owner: OwnerId },
     command: Exclude<typeof TerminalSubcommand.Type, Deferred>,
     apps: ReadonlyArray<Application>,
     options: typeof TerminalOptions.Type
   ) {
-    const { tx } = call
+    const request = yield* RequestContext
+
+    const tx = yield* CurrentTransaction
     const owner = device.owner
-    const principal = { owner, apps: call.apps, trace: call.traceId, fresh: false }
+    const principal = { owner, apps: request.apps, trace: request.traceId, fresh: false }
 
     switch (command) {
       case "whoami":
         return { owner, device: device.id, label: device.label, expires: device.expires, actions: device.actions }
       case "logout":
         yield* tx.update(devices).set({ revoked: true, tokenDigest: null }).where(eq(devices.id, device.id))
-        yield* audit(call, "terminal.logout", device.id)
+        yield* audit("terminal.logout", device.id)
 
         return { revoked: true }
       case "apps":
@@ -118,7 +122,7 @@ const snapshot = Effect.fnUntraced(
         }).from(runs).where(options.app ? eq(runs.app, options.app) : undefined).orderBy(desc(runs.updated)).limit(100)
       case "storage":
         return yield* Effect.forEach(
-          options.app ? [options.app] : call.apps,
+          options.app ? [options.app] : request.apps,
           Effect.fnUntraced(function*(app) {
             return { app, ...yield* usage(tx, app, owner) }
           })

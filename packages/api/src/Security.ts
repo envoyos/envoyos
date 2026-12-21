@@ -36,8 +36,8 @@ export const Surface = Context.Reference<string>("@envoyos/api/Security/Surface"
  * @category services
  * @since 0.0.1
  */
-export class CurrentActor extends Context.Service<CurrentActor, Actor & { readonly csrf: string }>()(
-  "@envoyos/api/Security/CurrentActor"
+export class SessionActor extends Context.Service<SessionActor, Actor & { readonly csrf: string }>()(
+  "@envoyos/api/Security/SessionActor"
 ) {}
 
 /**
@@ -93,7 +93,7 @@ export class CurrentDevice extends Context.Service<CurrentDevice, {
  * @category middleware
  * @since 0.0.1
  */
-export class OwnerSession extends HttpApiMiddleware.Service<OwnerSession, { provides: CurrentActor }>()(
+export class OwnerSession extends HttpApiMiddleware.Service<OwnerSession, { provides: SessionActor }>()(
   "@envoyos/api/Security/OwnerSession",
   { error: [Unauthorized, Forbidden] }
 ) {}
@@ -108,21 +108,21 @@ export class OwnerSession extends HttpApiMiddleware.Service<OwnerSession, { prov
  * @category middleware
  * @since 0.0.1
  */
-export class MemberSession extends HttpApiMiddleware.Service<MemberSession, { provides: CurrentActor }>()(
+export class MemberSession extends HttpApiMiddleware.Service<MemberSession, { provides: SessionActor }>()(
   "@envoyos/api/Security/MemberSession",
   { error: [Unauthorized, Forbidden] }
 ) {}
 
 /**
  * Requires a recent verification from the actor that a session middleware provided. Add it to the endpoint, then
- * the session middleware to the group: the middleware added last runs first, so `CurrentActor` exists when this
+ * the session middleware to the group: the middleware added last runs first, so `SessionActor` exists when this
  * one reads it. A stale verification fails `FreshSignInRequired` before the handler runs.
  *
  * @stability unstable
  * @category middleware
  * @since 0.0.1
  */
-export class FreshSignIn extends HttpApiMiddleware.Service<FreshSignIn, { requires: CurrentActor }>()(
+export class FreshSignIn extends HttpApiMiddleware.Service<FreshSignIn, { requires: SessionActor }>()(
   "@envoyos/api/Security/FreshSignIn",
   { error: FreshSignInRequired }
 ) {}

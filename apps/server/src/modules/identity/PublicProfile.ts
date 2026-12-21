@@ -4,9 +4,8 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Database } from "@envoyos/database/Database"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
-import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { Invalid } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
@@ -51,8 +50,10 @@ export const decodePortrait = Effect.fnUntraced(function*(image: unknown) {
  * @category operations
  * @since 0.0.1
  */
-export const savePortrait = (call: Call, subject: OwnerId, png: string) =>
-  call.tx.update(owner).set({ avatar: png }).where(eq(owner.id, subject))
+export const savePortrait = Effect.fnUntraced(function*(subject: OwnerId, png: string) {
+  const tx = yield* CurrentTransaction
+  return yield* tx.update(owner).set({ avatar: png }).where(eq(owner.id, subject))
+})
 
 /**
  * Serve the installation's public name and square image without access to session or credential fields.

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Call } from "@envoyos/identity/Contract"
+import type { CurrentTransaction } from "@envoyos/database/Database"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Context, type Effect } from "effect"
 
@@ -15,7 +15,7 @@ import { Context, type Effect } from "effect"
  * @category models
  * @since 0.0.1
  */
-export type TextSource = (call: Call, id: string) => Effect.Effect<string | undefined, EffectDrizzleQueryError>
+export type TextSource = (id: string) => Effect.Effect<string | undefined, EffectDrizzleQueryError, CurrentTransaction>
 
 /**
  * The text sources by app ID. Production registers none, so a text share resolves to nothing. The fixtures layer

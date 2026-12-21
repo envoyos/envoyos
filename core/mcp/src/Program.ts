@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { context, type IntegrationError, reject } from "@envoyos/integrations/Authority"
+import { authority, type IntegrationError, reject } from "@envoyos/integrations/Authority"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { BindingId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
@@ -117,12 +117,13 @@ export const runProgram = Effect.fn("Mcp.program")(
           and(eq(vault.owner, actor.owner), eq(vault.service, "program"), eq(vault.purpose, purpose))
         )
         if (!row) return null
-        return yield* creds.use(
-          yield* context(tx, actor),
-          row.id,
-          "program",
-          purpose,
-          (v) => Schema.decodeUnknownEffect(Schema.fromJsonString(checkpoint))(Redacted.value(v))
+        return yield* authority(tx, actor, yield* Clock.currentTimeMillis)(
+          creds.use(
+            row.id,
+            "program",
+            purpose,
+            (v) => Schema.decodeUnknownEffect(Schema.fromJsonString(checkpoint))(Redacted.value(v))
+          )
         )
       }))
       if (cached) {
@@ -154,11 +155,8 @@ export const runProgram = Effect.fn("Mcp.program")(
       const value = yield* reduce(item, result.data)
       if (!sized(value, 65536)) return yield* reject("Limited")
       yield* db.transaction((tx) => Effect.gen(function*() {
-        yield* creds.storeManaged(
-          yield* context(tx, actor),
-          "program",
-          purpose,
-          Redacted.make(JSON.stringify({ receipt: id, value }))
+        yield* authority(tx, actor, yield* Clock.currentTimeMillis)(
+          creds.storeManaged("program", purpose, Redacted.make(JSON.stringify({ receipt: id, value })))
         )
       }))
       values.push(value)

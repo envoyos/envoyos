@@ -8,11 +8,10 @@ import type { Release } from "@envoyos/applications/Release"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { inLiterals } from "@envoyos/database/Columns"
-import { Database, type Transaction } from "@envoyos/database/Database"
+import { CurrentTransaction, Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import * as Strikes from "@envoyos/database/Strikes"
 import { executions, rules } from "@envoyos/events/Schema"
-import type { Call } from "@envoyos/identity/Contract"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { InstallationId, type OwnerId, type RunId } from "@envoyos/sdk/Identifiers"
@@ -100,11 +99,13 @@ export const Releases = Context.Reference<RecentlyUsed.RecentlyUsed<string, Cach
 )
 
 /** @internal A valid worker starting under the candidate credentials must wait for activation. */
-export const workerCredential = Effect.fnUntraced(function*(call: Call, id: string, token: string) {
-  const header = yield* requireCredentialHeader(call, id, token).pipe(
+export const workerCredential = Effect.fnUntraced(function*(id: string, token: string) {
+  const tx = yield* CurrentTransaction
+
+  const header = yield* requireCredentialHeader(id, token).pipe(
     Effect.catchTag("Unauthorized", (error) => Effect.gen(function*() {
       if (!Schema.is(InstallationId)(id)) return yield* error
-      const [row] = yield* call.tx.select({ id: installations.id }).from(installations).where(and(
+      const [row] = yield* tx.select({ id: installations.id }).from(installations).where(and(
         eq(installations.id, id),
         isNotNull(installations.restoring),
         eq(installations.credential, sha256Base64Url(token))
@@ -121,7 +122,7 @@ export const workerCredential = Effect.fnUntraced(function*(call: Call, id: stri
   }
 
   // The header read holds a share lock on the row, so it is still there.
-  const [{ release }] = yield* call.tx.select({ release: installations.release }).from(installations).where(
+  const [{ release }] = yield* tx.select({ release: installations.release }).from(installations).where(
     eq(installations.id, header.id)
   )
   releases.set(header.id, { revision: header.revision, digest: header.digest, release })
@@ -136,15 +137,14 @@ export const workerCredential = Effect.fnUntraced(function*(call: Call, id: stri
  * @since 0.0.1
  */
 export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
-  call: Call,
   token: string,
   command: typeof Command.Type,
   allowed: (tx: Transaction, app: string, owner: OwnerId, proof: typeof ToolProof.Type) => Effect.Effect<boolean, E>,
   currentLink?: (tx: Transaction, owner: OwnerId) => Effect.Effect<{ readonly link: string } | null, E>
 ) {
-  const { tx } = call
+  const tx = yield* CurrentTransaction
   const { worker, operation, installation: app } = command
-  const installation = yield* workerCredential(call, app, token)
+  const installation = yield* workerCredential(app, token)
 
   if (
     installation.slug !== command.application || installation.release.manifest.version !== command.release ||
@@ -387,10 +387,10 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
 
 /** @internal Single assignment callers use the same admission checks as the dispatcher. */
 export const exchange = <E>(...args: Parameters<typeof dispatch<E>>) => {
-  const [call, token, command, allowed, link] = args
+  const [token, command, allowed, link] = args
   const single = command.operation._tag === "Claim" ? { ...command, operation: { _tag: "Claim" as const } } : command
 
-  return dispatch(call, token, single, allowed, link).pipe(
+  return dispatch(token, single, allowed, link).pipe(
     Effect.map((reply) => reply === true ? true as const : reply?.assignments[0] ?? null)
   )
 }

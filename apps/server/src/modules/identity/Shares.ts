@@ -9,7 +9,7 @@ import { CurrentGrant } from "@envoyos/api/Security"
 import { type Installation, listActive } from "@envoyos/applications/Registry"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
+import { RequestContext } from "@envoyos/identity/Contract"
 import { appCookie, resolve } from "@envoyos/identity/Sessions"
 import {
   Conflict,
@@ -29,8 +29,8 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { SqlError } from "effect/sql/SqlError"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { context } from "../../platform/http/Request.ts"
 import { dropCookie, grantCookie } from "../storage/Access.ts"
-import { context } from "./BrowserSession.ts"
 import { declareOnly, setCookie, setHeader } from "./HomeSession.ts"
 import { sharedResource } from "./SharedResources.ts"
 
@@ -52,7 +52,7 @@ const grantDeclared = declareOnly(
  */
 const shareTransaction = Effect.fnUntraced(function*<A, E, R>(
   apps: ReadonlyArray<string>,
-  work: (call: Call, installed: ReadonlyArray<Installation>) => Effect.Effect<A, E, R>
+  work: (installed: ReadonlyArray<Installation>) => Effect.Effect<A, E, R>
 ) {
   const db = yield* Database
   const request = yield* HttpServerRequest.HttpServerRequest
@@ -62,13 +62,19 @@ const shareTransaction = Effect.fnUntraced(function*<A, E, R>(
 
   return yield* db.transaction((tx) =>
     Effect.gen(function*() {
-      const base = yield* context(tx, request, apps)
-      const session = yield* resolve(base, request.cookies[appCookie("share")], "share", request.headers.host)
-      const call = { ...base, actor: session?.actor }
+      const inRequest = yield* context(tx, request, apps)
+      const session = yield* inRequest(resolve(request.cookies[appCookie("share")], "share", request.headers.host))
 
-      const installed = yield* listActive(call)
+      return yield* inRequest(
+        Effect.gen(function*() {
+          const installed = yield* listActive()
 
-      return yield* work({ ...call, installed }, installed)
+          return yield* work(installed).pipe(
+            Effect.updateService(RequestContext, (current) => ({ ...current, installed }))
+          )
+        }),
+        session?.actor
+      )
     })
   )
 })
@@ -89,7 +95,7 @@ export const shareRoutes = (config: ServerConfig) => {
   > = (work) =>
     shareTransaction(
       apps,
-      (call, installed) => Effect.flatMap(sharedResource(call, installed), (resolve) => work(call, resolve))
+      (installed) => Effect.flatMap(sharedResource(installed), (resolve) => work(resolve))
     )
 
   const layer = HttpApiBuilder.group(

@@ -6,10 +6,10 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import { Database, type Transaction } from "@envoyos/database/Database"
+import { CurrentTransaction, Database, type Transaction } from "@envoyos/database/Database"
 import { invitationAppActive, invite as createInvitation } from "@envoyos/identity/access/Invitations"
 import { invitations } from "@envoyos/identity/access/Schema"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, provideRequest, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { VerifyInvite } from "@envoyos/protocol/IdentityInvitations"
@@ -34,21 +34,24 @@ import { deliver } from "./Transport.ts"
  * @category operations
  * @since 0.0.1
  */
-export const invite = Effect.fn("Notifications.invite")(function*(call: Call, input: Record<string, unknown>) {
+export const invite = Effect.fn("Notifications.invite")(function*(input: Record<string, unknown>) {
+  const tx = yield* CurrentTransaction
+  const { origin } = yield* RequestContext
+
   const { email, ...options } = input
 
   if (!Schema.is(mailbox)(email)) return yield* new Invalid({ field: "email" })
 
-  const grant = yield* createInvitation(call, options)
+  const grant = yield* createInvitation(options)
 
-  yield* call.tx.update(invitations).set({ digest: null }).where(eq(invitations.id, grant.id))
+  yield* tx.update(invitations).set({ digest: null }).where(eq(invitations.id, grant.id))
 
   const credentials = yield* Credentials
-  const destination = yield* credentials.store(call, "notifications", "invite", Redacted.make(email))
+  const destination = yield* credentials.store("notifications", "invite", Redacted.make(email))
   const link = opaqueToken()
   const digest = sha256Base64Url(link)
 
-  yield* call.tx.insert(challenges).values({
+  yield* tx.insert(challenges).values({
     invitation: grant.id,
     destination,
     link: digest,
@@ -59,7 +62,7 @@ export const invite = Effect.fn("Notifications.invite")(function*(call: Call, in
   return Effect.gen(function*() {
     const delivery = yield* deliver(
       { kind: "email", address: email },
-      { text: "Verify your email to request guest access to EnvoyOS.", link: call.origin + "/auth#invite=" + link },
+      { text: "Verify your email to request guest access to EnvoyOS.", link: origin + "/auth#invite=" + link },
       grant.id
     )
 
@@ -96,29 +99,33 @@ const settled = (answer: Verification): Effect.Effect<Verification, EffectDrizzl
  * @category operations
  * @since 0.0.1
  */
-export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(call: Call, input: unknown) {
+export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(input: unknown) {
+  const transaction = yield* CurrentTransaction
+  const request = yield* RequestContext
+  const { now } = request
+
   if (!Schema.is(VerifyInvite)(input)) return yield* new Invalid()
 
-  const [current] = yield* call.tx.select({ challenge: challenges, grant: invitations }).from(challenges)
+  const [current] = yield* transaction.select({ challenge: challenges, grant: invitations }).from(challenges)
     .innerJoin(invitations, eq(invitations.id, challenges.invitation))
     .where(and(
       eq(challenges.link, sha256Base64Url(input.link)),
       eq(challenges.verified, false),
       eq(invitations.revoked, false),
       isNull(invitations.guestId),
-      gt(invitations.redeemUntil, call.now),
-      gt(invitations.expires, call.now)
+      gt(invitations.redeemUntil, now),
+      gt(invitations.expires, now)
     )).for("update")
 
-  if (!current?.challenge.destination || !invitationAppActive(call, current.grant.app)) return yield* new Missing()
+  if (!current?.challenge.destination || !(yield* invitationAppActive(current.grant.app))) return yield* new Missing()
 
   const { challenge, grant } = current
   const destination = current.challenge.destination
   const match = eq(challenges.invitation, grant.id)
 
   if (input.code === undefined) {
-    if (challenge.sent !== null && challenge.sent + 60000 > call.now) {
-      return yield* new RateLimited({ retryAfter: Math.max(1, Math.ceil((challenge.sent + 60000 - call.now) / 1000)) })
+    if (challenge.sent !== null && challenge.sent + 60000 > now) {
+      return yield* new RateLimited({ retryAfter: Math.max(1, Math.ceil((challenge.sent + 60000 - now) / 1000)) })
     }
 
     const credentials = yield* Credentials
@@ -126,10 +133,10 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
     const digest = sha256Base64Url(input.link + proof)
     const recipient = { kind: "owner", id: grant.owner, fresh: false } as const
 
-    yield* call.tx.update(challenges).set({
+    yield* transaction.update(challenges).set({
       code: digest,
-      sent: call.now,
-      expires: call.now + 600000,
+      sent: now,
+      expires: now + 600000,
       attempts: 0,
       delivery: "pending"
     }).where(match)
@@ -141,7 +148,9 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
       // The address opens in its own transaction once the challenge commits, so the challenge and invitation locks
       // never wait on the vault read and its audit row. Nothing was sent if it fails, so the resend slot is released.
       const address = yield* db.transaction((tx) =>
-        credentials.use({ ...call, tx, actor: recipient }, destination, "notifications", "invite", Effect.succeed)
+        credentials.use(destination, "notifications", "invite", Effect.succeed).pipe(
+          provideRequest(tx, recipient, request)
+        )
       ).pipe(Effect.tapError(() => db.update(challenges).set({ sent: null }).where(pending)))
 
       const delivery = yield* deliver(
@@ -161,25 +170,25 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
   if (challenge.attempts >= 5) return yield* new Forbidden()
 
   // The code expired, so the guest asks for a new one.
-  if (challenge.expires <= call.now) return yield* new Conflict()
+  if (challenge.expires <= now) return yield* new Conflict()
 
   if (challenge.code !== sha256Base64Url(input.link + input.code)) {
-    yield* call.tx.update(challenges).set({ attempts: challenge.attempts + 1 }).where(match)
+    yield* transaction.update(challenges).set({ attempts: challenge.attempts + 1 }).where(match)
 
     return settled({ verified: false })
   }
 
   const invitation = opaqueToken()
 
-  yield* call.tx.update(challenges).set({ verified: true, link: null, code: null, destination: null }).where(match)
+  yield* transaction.update(challenges).set({ verified: true, link: null, code: null, destination: null }).where(match)
 
-  yield* call.tx.update(invitations).set({
+  yield* transaction.update(invitations).set({
     digest: sha256Base64Url(invitation),
-    redeemUntil: Math.min(grant.redeemUntil, call.now + 600000)
+    redeemUntil: Math.min(grant.redeemUntil, now + 600000)
   }).where(eq(invitations.id, grant.id))
 
-  yield* call.tx.delete(vault).where(eq(vault.id, destination))
-  yield* audit(call, "invitation.email-verified", grant.id)
+  yield* transaction.delete(vault).where(eq(vault.id, destination))
+  yield* audit("invitation.email-verified", grant.id)
 
   return settled({ verified: true, invitation })
 })

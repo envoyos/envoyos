@@ -5,14 +5,15 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor } from "@envoyos/identity/Contract"
 import { familyCookie, resolve } from "@envoyos/identity/Sessions"
 import type { PayloadTooLarge } from "@envoyos/sdk/Errors"
 import { type Duration, Effect } from "effect"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import * as Failure from "../../platform/http/Failure.ts"
-import { context, cookie } from "./BrowserSession.ts"
+import { context } from "../../platform/http/Request.ts"
+import { cookie } from "./BrowserSession.ts"
 
 /**
  * The Home session the request presented, if it is still valid.
@@ -34,17 +35,17 @@ export type HomeSession = NonNullable<Effect.Success<ReturnType<typeof resolve>>
 export const homeTransaction = Effect.fnUntraced(
   function*<A, E, R>(
     apps: ReadonlyArray<string>,
-    work: (call: Call, session: HomeSession | undefined) => Effect.Effect<A, E, R>
+    work: (session: HomeSession | undefined) => Effect.Effect<A, E, R>
   ) {
     const db = yield* Database
     const request = yield* HttpServerRequest.HttpServerRequest
 
     return yield* db.transaction((tx) =>
       Effect.gen(function*() {
-        const call = yield* context(tx, request, apps)
-        const session = yield* resolve(call, request.cookies[familyCookie])
+        const inRequest = yield* context(tx, request, apps)
+        const session = yield* inRequest(resolve(request.cookies[familyCookie]))
 
-        return yield* work({ ...call, actor: session?.actor }, session)
+        return yield* inRequest(work(session).pipe(Effect.provideService(CurrentActor, session?.actor)))
       })
     )
   }

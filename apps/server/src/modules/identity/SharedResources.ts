@@ -6,7 +6,8 @@
  * @since 0.0.1
  */
 import type { Installation } from "@envoyos/applications/Registry"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction } from "@envoyos/database/Database"
+import { RequestContext } from "@envoyos/identity/Contract"
 import type { ShareResource } from "@envoyos/protocol/Sharing"
 import type { DocumentDescriptor } from "@envoyos/sdk/Sharing"
 import { Effect } from "effect"
@@ -24,7 +25,10 @@ import { ShareSources } from "./ShareSources.ts"
  * @category queries
  * @since 0.0.1
  */
-export const sharedResource = Effect.fnUntraced(function*(call: Call, installed: ReadonlyArray<Installation>) {
+export const sharedResource = Effect.fnUntraced(function*(installed: ReadonlyArray<Installation>) {
+  const tx = yield* CurrentTransaction
+  const { now, apps } = yield* RequestContext
+
   // The core `Resolve` contract carries no services, so the runtime's client travels with the resolver.
   const client = yield* HttpClient.HttpClient
 
@@ -41,11 +45,11 @@ export const sharedResource = Effect.fnUntraced(function*(call: Call, installed:
         Effect.provideService(HttpClient.HttpClient, client)
       )
     }
-    if (type !== "text") return yield* resourceVersion(call.tx, app, id, type, call.now, live)
+    if (type !== "text") return yield* resourceVersion(tx, app, id, type, now, live)
 
     const source = (yield* ShareSources).get(app)
-    if (!source || !call.apps.includes(app)) return undefined
+    if (!source || !apps.includes(app)) return undefined
 
-    return yield* source(call, id)
+    return yield* source(id).pipe(Effect.provideService(CurrentTransaction, tx))
   })
 })

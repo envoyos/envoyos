@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto"
 
 import { passkey } from "../fixtures/Assertions.ts"
 import { enrollment } from "../fixtures/Attestations.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { identityEndpoints } from "./IdentityEndpoints.ts"
 
@@ -65,12 +66,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       const access = (input: unknown, actor?: Actor) =>
         provePassword(input).pipe(
           Effect.flatMap((proof) =>
-            db.transaction((tx) => applyPassword({ tx, now, origin, actor, traceId: "owner", apps: [] }, proof))
+            db.transaction((tx) =>
+              applyPassword(proof).pipe(asRequest({ tx, now, origin, actor, traceId: "owner", apps: [] }))
+            )
           )
         )
       const call = (tx: Transaction, actor?: Actor) => ({ tx, now, origin, actor, traceId: "passkeys", apps: [] })
-      const begin = (input: unknown, actor?: Actor) => db.transaction((tx) => beginCeremony(call(tx, actor), input))
-      const finish = (input: unknown, actor?: Actor) => db.transaction((tx) => finishCeremony(call(tx, actor), input))
+      const begin = (input: unknown, actor?: Actor) =>
+        db.transaction((tx) => beginCeremony(input).pipe(asRequest(call(tx, actor))))
+      const finish = (input: unknown, actor?: Actor) =>
+        db.transaction((tx) => finishCeremony(input).pipe(asRequest(call(tx, actor))))
 
       yield* access(setup).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* reopenSetup
@@ -119,7 +124,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       // A password checked before a change committed cannot sign in after it.
       const outdated = yield* provePassword(signIn)
       yield* access(change, login)
-      yield* db.transaction((tx) => applyPassword(call(tx), outdated)).pipe(expectFailure({ _tag: "Conflict" }))
+      yield* db.transaction((tx) => applyPassword(outdated).pipe(asRequest(call(tx)))).pipe(
+        expectFailure({ _tag: "Conflict" })
+      )
       yield* access(signIn).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* access({ ...change, mode: "login" })
       assert.lengthOf(yield* db.select().from(credentials), 1)

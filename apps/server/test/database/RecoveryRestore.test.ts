@@ -40,6 +40,7 @@ import { randomBytes, randomUUID } from "node:crypto"
 
 import { replaceOwner } from "../../src/modules/recovery/Replacement.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -123,7 +124,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           expires,
           revision: 1
         })
-        const cookie = yield* db.transaction((tx) => login(call(tx), actor, undefined))
+        const cookie = yield* db.transaction((tx) => login(actor, undefined).pipe(asRequest(call(tx))))
         const link = ShareId.make(randomUUID())
         const token = opaqueToken()
 
@@ -139,7 +140,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         })
 
         const steps: Transact<EffectDrizzleQueryError | SqlError> = (work) =>
-          db.transaction((tx) => work(call(tx), () => Effect.succeed("sample")))
+          db.transaction((tx) => work(() => Effect.succeed("sample")).pipe(asRequest(call(tx))))
         const redeem = redeemShare(
           steps,
           { fragment: link + "." + token }
@@ -154,14 +155,16 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         })
         const work = yield* connect("Work", provider.key)
         const personal = yield* connect("Personal", provider.otherKey)
-        const webhook = yield* db.transaction((tx) => create(call(tx), {
-          direction: "outgoing",
-          destination,
-          app: "alpha",
-          events: ["settings.updated"],
-          key: "whsec_" + randomBytes(32).toString("base64"),
-          label: "Receipt"
-        })).pipe(Effect.provide(approved))
+        const webhook = yield* db.transaction((tx) =>
+          create({
+            direction: "outgoing",
+            destination,
+            app: "alpha",
+            events: ["settings.updated"],
+            key: "whsec_" + randomBytes(32).toString("base64"),
+            label: "Receipt"
+          }).pipe(asRequest(call(tx)))
+        ).pipe(Effect.provide(approved))
 
         const command = () => submit({
           app: "alpha",
@@ -289,7 +292,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         assert.notStrictEqual(uploadId, "original-bucket")
 
         assert.deepStrictEqual(yield* quarantine(), result)
-        assert.isUndefined(yield* db.transaction((tx) => resolve(call(tx), cookie)))
+        assert.isUndefined(yield* db.transaction((tx) => resolve(cookie).pipe(asRequest(call(tx)))))
         assert.isTrue((yield* db.select().from(workspaceGrants).where(eq(workspaceGrants.id, id)))[0]?.revoked)
         assert.isTrue((yield* db.select().from(guests).where(eq(guests.id, guest)))[0]?.disabled)
         yield* redeem.pipe(expectFailure({ _tag: "Missing" }))
@@ -308,7 +311,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
 
         const restore = { mode: "restore", username: "restored", password: opaqueToken(), secret }
         const enroll = (input: unknown) =>
-          provePassword(input).pipe(Effect.flatMap((proof) => db.transaction((tx) => applyPassword(call(tx), proof))))
+          provePassword(input).pipe(
+            Effect.flatMap((proof) => db.transaction((tx) => applyPassword(proof).pipe(asRequest(call(tx)))))
+          )
         yield* enroll({ ...restore, secret: opaqueToken() }).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* enroll({ ...restore, mode: "setup", workspaceName: "New" }).pipe(expectFailure({ _tag: "Unauthorized" }))
         yield* enroll(restore)
@@ -356,19 +361,21 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         assert.deepStrictEqual((yield* reserve(apps)).map((row) => row.id), [absent.id])
         assert.strictEqual((yield* get(checksum.id)).status, "waiting_capacity")
         const pair = yield* db.transaction((tx) =>
-          deviceAccess(call(tx), "pair", { app: "alpha", kind: "worker", label: "Restored", actions: ["execute"] })
+          deviceAccess("pair", { app: "alpha", kind: "worker", label: "Restored", actions: ["execute"] }).pipe(
+            asRequest(call(tx))
+          )
         ).pipe(
           Effect.flatMap(
             Schema.decodeUnknownEffect(Schema.Struct({ id: DeviceId, code: Schema.String, poll: Schema.String }))
           )
         )
-        yield* db.transaction((tx) => deviceAccess(call(tx), "approve", pair))
-        const worker = yield* db.transaction((tx) => deviceAccess(call(tx), "poll", pair)).pipe(
+        yield* db.transaction((tx) => deviceAccess("approve", pair).pipe(asRequest(call(tx))))
+        const worker = yield* db.transaction((tx) => deviceAccess("poll", pair).pipe(asRequest(call(tx)))).pipe(
           Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String })))
         )
-        yield* db.transaction((tx) => Machines.configure(call(tx), pair.id, ["image.checksum"], 1))
-        yield* db.transaction((tx) => Machines.heartbeat(call(tx), worker.token, 1))
-        const lease = yield* db.transaction((tx) => Machines.claim(call(tx), worker.token))
+        yield* db.transaction((tx) => Machines.configure(pair.id, ["image.checksum"], 1).pipe(asRequest(call(tx))))
+        yield* db.transaction((tx) => Machines.heartbeat(worker.token, 1).pipe(asRequest(call(tx))))
+        const lease = yield* db.transaction((tx) => Machines.claim(worker.token).pipe(asRequest(call(tx))))
         assert.equal(lease?.run, checksum.id)
         assert.strictEqual((yield* get(sent.id)).status, "completed")
         assert.strictEqual((yield* get(uncertain.id)).status, "reconciling")

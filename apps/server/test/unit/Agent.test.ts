@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
+import { type Actor, CurrentActor } from "@envoyos/identity/Contract"
 import { Ticket } from "@envoyos/protocol/Agent"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -43,7 +44,8 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
     } as const
     const owner = OwnerId.make(randomUUID())
     const submit = (fresh: boolean) =>
-      queue({ actor: { kind: "owner", id: owner, fresh } }, request).pipe(
+      queue(request).pipe(
+        Effect.provideService(CurrentActor, { kind: "owner", id: owner, fresh }),
         Effect.provide(agent(root))
       )
     yield* submit(false).pipe(expectFailure({ _tag: "Conflict" }))
@@ -57,7 +59,8 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
 
     yield* fs.remove(root + "/in/request")
     yield* Effect.gen(function*() {
-      const ownerCall = { actor: { kind: "owner", id: owner, fresh: true } } as const
+      const ownerActor = { kind: "owner", id: owner, fresh: true } as const
+      const as = (actor: Actor | undefined) => Effect.provideService(CurrentActor, actor)
       const marker = secretHex()
       const edit = {
         action: "provider",
@@ -71,12 +74,15 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
       assert.notInclude(JSON.stringify(proposal), marker)
 
       const change = { action: "configuration", edit, operation: randomUUID(), approveRestart: true } as const
-      yield* queue(ownerCall, { ...change, approveRestart: false }).pipe(expectFailure({ _tag: "Conflict" }))
-      yield* queue(ownerCall, { ...change, edit: { ...edit, revision: 1 } }).pipe(expectFailure({ _tag: "Conflict" }))
-      yield* queue({ actor: { ...ownerCall.actor, fresh: false } }, change).pipe(expectFailure({ _tag: "Conflict" }))
-      yield* queue({ actor: { ...ownerCall.actor, kind: "guest" } }, change).pipe(expectFailure({ _tag: "Conflict" }))
-      yield* queue({ actor: undefined }, change).pipe(expectFailure({ _tag: "Conflict" }))
-      assert.strictEqual((yield* queue(ownerCall, change)).id, change.operation)
+      yield* queue({ ...change, approveRestart: false }).pipe(as(ownerActor), expectFailure({ _tag: "Conflict" }))
+      yield* queue({ ...change, edit: { ...edit, revision: 1 } }).pipe(
+        as(ownerActor),
+        expectFailure({ _tag: "Conflict" })
+      )
+      yield* queue(change).pipe(as({ ...ownerActor, fresh: false }), expectFailure({ _tag: "Conflict" }))
+      yield* queue(change).pipe(as({ ...ownerActor, kind: "guest" }), expectFailure({ _tag: "Conflict" }))
+      yield* queue(change).pipe(as(undefined), expectFailure({ _tag: "Conflict" }))
+      assert.strictEqual((yield* queue(change).pipe(as(ownerActor))).id, change.operation)
       assert.notInclude(yield* fs.readFileString(root + "/in/request"), marker)
 
       const status = JSON.parse(yield* fs.readFileString(root + "/out/status.json"))

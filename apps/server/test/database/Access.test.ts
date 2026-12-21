@@ -19,6 +19,7 @@ import { demoRecords, resetDemo } from "../../src/modules/fixtures/Demo.ts"
 import { admissionLayer } from "../../src/platform/ratelimit/Admission.ts"
 import { limits } from "../../src/platform/ratelimit/Schema.ts"
 import { RateClient, retryAfter } from "../../src/platform/ratelimit/Sensitive.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -36,9 +37,9 @@ const call = (tx: Transaction, actor: Actor | undefined, now: number) => ({
 const command = (db: Database["Service"]) => (actor: Actor | undefined, op: string, input: unknown, now = 0) =>
   db.transaction((tx) => Effect.gen(function*() {
     const current = call(tx, actor, now)
-    if (op === "demo") return yield* demoRecords(current, input)
-    if (op === "reset") return yield* resetDemo(current, input)
-    return yield* access(current, op, input)
+    if (op === "demo") return yield* demoRecords(input).pipe(asRequest(current))
+    if (op === "reset") return yield* resetDemo(input).pipe(asRequest(current))
+    return yield* asRequest(current)(access(op, input))
   }))
 
 const paired = Schema.decodeUnknownEffect(
@@ -57,34 +58,38 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
         const host = "https://journal.example.org"
         const callback = host + "/auth/callback"
         const verifier = opaqueToken()
-        const { state, code, parent } = yield* db.transaction((tx) => Effect.gen(function*() {
-          const c = call(tx, owner, 0)
-          const parent = yield* login(c, owner, undefined)
-          const family = yield* resolve(c, parent)
-          assert.isDefined(family)
-          assert.isUndefined(yield* resolve(c, parent, key))
-          const { state } = yield* beginFlow(c, key, callback, sha256Base64Url(verifier))
-          const { location } = yield* issueCode(c, state, family.id)
-          const code = new URL(location).searchParams.get("code") ?? ""
-          assert.isNotEmpty(code)
-          return { state, code, parent }
-        }))
+        const { state, code, parent } = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const parent = yield* login(owner, undefined)
+            const family = yield* resolve(parent)
+            assert.isDefined(family)
+            assert.isUndefined(yield* resolve(parent, key))
+            const { state } = yield* beginFlow(key, callback, sha256Base64Url(verifier))
+            const { location } = yield* issueCode(state, family.id)
+            const code = new URL(location).searchParams.get("code") ?? ""
+            assert.isNotEmpty(code)
+            return { state, code, parent }
+          }).pipe(asRequest(call(tx, owner, 0)))
+        )
         const redeem = (secret = verifier, app = key, target = callback, now = 1) =>
-          db.transaction((tx) => exchange(call(tx, undefined, now), app, host, target, state, code, secret))
+          db.transaction((tx) =>
+            exchange(app, host, target, state, code, secret).pipe(asRequest(call(tx, undefined, now)))
+          )
         assert.strictEqual((yield* Effect.flip(redeem(opaqueToken())))._tag, "Unauthorized")
         assert.strictEqual((yield* Effect.flip(redeem(verifier, key + "2")))._tag, "Unauthorized")
         assert.strictEqual((yield* Effect.flip(redeem(verifier, key, callback + "/other")))._tag, "Unauthorized")
         assert.strictEqual((yield* Effect.flip(redeem(verifier, key, callback, 60000)))._tag, "Unauthorized")
         const { token } = yield* redeem()
         assert.strictEqual((yield* Effect.flip(redeem()))._tag, "Unauthorized")
-        yield* db.transaction((tx) => Effect.gen(function*() {
-          const c = call(tx, undefined, 2)
-          assert.deepStrictEqual((yield* resolve(c, token, key, host))?.actor, owner)
-          assert.isUndefined(yield* resolve(c, token, key, "https://other.example.org"))
-          assert.isUndefined(yield* resolve(c, token, key + "2", host))
-          yield* login(c, owner, parent)
-          assert.isUndefined(yield* resolve(c, token, key, host))
-        }))
+        yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            assert.deepStrictEqual((yield* resolve(token, key, host))?.actor, owner)
+            assert.isUndefined(yield* resolve(token, key, "https://other.example.org"))
+            assert.isUndefined(yield* resolve(token, key + "2", host))
+            yield* login(owner, parent)
+            assert.isUndefined(yield* resolve(token, key, host))
+          }).pipe(asRequest(call(tx, undefined, 2)))
+        )
       }).pipe(Effect.provide(runtime))
     }))
 
@@ -96,7 +101,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
         const db = yield* Database
         const visitor = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: true } as const
         yield* db.insert(guests).values({ id: visitor.id })
-        const token = yield* db.transaction((tx) => login(call(tx, visitor, 0), visitor, undefined))
+        const token = yield* db.transaction((tx) => login(visitor, undefined).pipe(asRequest(call(tx, visitor, 0))))
 
         const held = yield* Deferred.make<void>()
         const release = yield* Deferred.make<void>()
@@ -114,7 +119,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
         const resolved = yield* db.transaction((tx) =>
           Effect.gen(function*() {
             yield* tx.execute(sql`set local lock_timeout = '500ms'`)
-            return yield* resolve(call(tx, undefined, 1), token)
+            return yield* resolve(token).pipe(asRequest(call(tx, undefined, 1)))
           })
         )
         yield* Deferred.succeed(release, undefined)
@@ -185,7 +190,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
       assert.strictEqual((yield* Effect.flip(run(undefined, "poll", pair)))._tag, "Missing")
 
       const use = (key: string, app: string, action: string, id: string) =>
-        db.transaction((tx) => authorize(call(tx, undefined, 1), key, app, action, id))
+        db.transaction((tx) => authorize(key, app, action, id).pipe(asRequest(call(tx, undefined, 1))))
 
       assert.strictEqual(yield* use(token, "alpha", "read", resource), "agent/" + pair.id)
       assert.strictEqual((yield* Effect.flip(use(token, "alpha", "read", randomUUID())))._tag, "Forbidden")
@@ -239,7 +244,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
         )
         assert.strictEqual(
           (yield* Effect.flip(
-            db.transaction((tx) => authorize(call(tx, guest, 0), undefined, "alpha", "read", randomUUID()))
+            db.transaction((tx) =>
+              authorize(undefined, "alpha", "read", randomUUID()).pipe(asRequest(call(tx, guest, 0)))
+            )
           ))._tag,
           "Forbidden"
         )

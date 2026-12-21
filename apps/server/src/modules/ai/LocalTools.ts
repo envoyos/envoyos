@@ -8,7 +8,7 @@ import { ReadCache } from "@envoyos/cache/ReadCache"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import * as History from "@envoyos/events/History"
-import { context } from "@envoyos/integrations/Authority"
+import { authority } from "@envoyos/integrations/Authority"
 import { ProviderError } from "@envoyos/integrations/providers/Operations"
 import { type LocalCall, LocalTools } from "@envoyos/integrations/providers/workspace/Provider"
 import * as Inbox from "@envoyos/notifications/Inbox"
@@ -89,10 +89,11 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
     case "workspace.settings.search":
     case "workspace.search.find": {
       const enabled = yield* db.transaction((tx) => Effect.gen(function*() {
-        const call = yield* context(tx, actor)
+        const now = yield* Clock.currentTimeMillis
+        const asPrincipal = authority(tx, actor, now)
 
         if (yield* blocked(tx, "search", [app])) return false
-        return (yield* readUncached(call, app, "agent", "search.enabled")).value === true
+        return (yield* asPrincipal(readUncached(app, "agent", "search.enabled"))).value === true
       }))
 
       if (operation === "workspace.settings.search") return { enabled }

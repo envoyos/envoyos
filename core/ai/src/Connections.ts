@@ -8,10 +8,10 @@ import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials, lastUsedAt } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { context, deployment, type Principal } from "@envoyos/integrations/Authority"
+import { authority, deployment, type Principal } from "@envoyos/integrations/Authority"
 import * as AI from "@envoyos/protocol/AI"
 import { and, eq, inArray } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Clock, Effect, Schema } from "effect"
 
 import { reject } from "./Errors.ts"
 import { discover } from "./providers/Transport.ts"
@@ -79,8 +79,9 @@ export const add = Effect.fn("AI.addConnection")(function*(principal: Principal,
   const environment = yield* deployment
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, principal)
-    const id = yield* credentials.store(call, "ai", environment + ":" + input.provider, input.key)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
+    const id = yield* asPrincipal(credentials.store("ai", environment + ":" + input.provider, input.key))
     const [saved] = yield* tx.insert(connections).values({ id, name: input.name, owner: principal.owner, environment })
       .onConflictDoNothing().returning()
 
@@ -107,10 +108,11 @@ export const update = Effect.fn("AI.updateConnection")(
     const purpose = environment + ":" + input.provider
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* context(tx, principal)
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
 
       if ("key" in input) {
-        yield* credentials.replace(call, id, "ai", purpose, input.key)
+        yield* asPrincipal(credentials.replace(id, "ai", purpose, input.key))
       } else {
         const [saved] = yield* tx.update(vault).set({ suspended: !input.enabled }).where(and(
           eq(vault.id, id),
@@ -121,7 +123,7 @@ export const update = Effect.fn("AI.updateConnection")(
 
         if (!saved) return yield* reject("Invalid")
 
-        yield* audit(call, input.enabled ? "ai.enableConnection" : "ai.disableConnection", id)
+        yield* asPrincipal(audit(input.enabled ? "ai.enableConnection" : "ai.disableConnection", id))
       }
 
       return { id }
@@ -144,12 +146,8 @@ export const test = Effect.fn("AI.testConnection")(
     const credentials = yield* Credentials
     const environment = yield* deployment
     const key = yield* db.transaction((tx) => Effect.gen(function*() {
-      return yield* credentials.use(
-        yield* context(tx, principal),
-        id,
-        "ai",
-        environment + ":" + provider,
-        Effect.succeed
+      return yield* authority(tx, principal, yield* Clock.currentTimeMillis)(
+        credentials.use(id, "ai", environment + ":" + provider, Effect.succeed)
       )
     }))
 

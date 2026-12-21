@@ -7,6 +7,7 @@
  * @since 0.0.1
  */
 import { AIError } from "@envoyos/ai/Errors"
+import { InstallationConflict, QuotaConflict } from "@envoyos/applications/Conflicts"
 import { Conflict as RegistryConflict } from "@envoyos/applications/Registry"
 import { EventError } from "@envoyos/events/Events"
 import { IntegrationError } from "@envoyos/integrations/Authority"
@@ -40,8 +41,6 @@ import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { absurd, Effect, Schema, SchemaAST } from "effect"
 import { HttpServerError, HttpServerResponse } from "effect/http"
 
-import { InstallationConflict } from "../../modules/workspace/Installation.ts"
-import { QuotaConflict } from "../../modules/workspace/Workloads.ts"
 import { RequestId } from "./RequestId.ts"
 
 const wire = [

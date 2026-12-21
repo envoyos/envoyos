@@ -18,6 +18,7 @@ import { reads } from "../modules/fixtures/Reads.ts"
 import { accountRoutes, ceremonyRoutes, domainRoutes } from "../modules/identity/Ceremony.ts"
 import { deviceRoutes } from "../modules/identity/Devices.ts"
 import { installedRoutes } from "../modules/identity/Installed.ts"
+import * as BrowserSession from "../modules/identity/Middleware.ts"
 import { ownerAccountRoutes } from "../modules/identity/Owner.ts"
 import { shareRoutes } from "../modules/identity/Shares.ts"
 import { applicationIntegrations, integrationRoutes } from "../modules/integrations/Http.ts"
@@ -127,7 +128,7 @@ export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof worke
   return Layer.mergeAll(
     HttpApiBuilder.layer(api, reference ? { openapiPath: "/openapi.json" } : {}).pipe(
       Layer.provide([ownerRoutes(config), ...modules.map(({ layer }) => layer)]),
-      Layer.provide(Security.layer(config))
+      Layer.provide(Security.layer(config).pipe(Layer.provide(BrowserSession.layer)))
     ),
     localTransfers,
     wallpaperTransfers(ids),

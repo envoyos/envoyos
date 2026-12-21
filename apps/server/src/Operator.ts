@@ -18,11 +18,11 @@ import { uuid } from "@envoyos/api/Contract"
 import { execute as deployApplication } from "@envoyos/applications/Deployment"
 import { Conflict } from "@envoyos/applications/Registry"
 import { ReleaseError } from "@envoyos/applications/Release"
-import { Database } from "@envoyos/database/Database"
+import { CurrentTransaction, Database, withTransaction } from "@envoyos/database/Database"
 import { catalogue, EventError } from "@envoyos/events/Events"
 import * as History from "@envoyos/events/History"
 import * as Replay from "@envoyos/events/Replay"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
@@ -60,6 +60,7 @@ import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
 import { RestoreCommand } from "@envoyos/protocol/AppRestore"
+
 import { ProcessingSettings } from "./config/ProcessingSettings.ts"
 import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
@@ -122,26 +123,15 @@ const asOwner = <A, E, R>(
     format
   )
 
-// Each call runs in its own transaction, so a command can commit before remote work and continue in another.
-const ownerTransact =
-  (actor: OwnerId, apps: ReadonlyArray<string>) => <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
-    Effect.gen(function*() {
-      const db = yield* Database
-      const now = yield* Clock.currentTimeMillis
+// Each command step runs in its own transaction, so a command can commit before remote work and continue in another.
+const ownerTransact = (actor: OwnerId, apps: ReadonlyArray<string>) => <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(Clock.currentTimeMillis, (now) =>
+    withTransaction(work).pipe(
+      Effect.provideService(CurrentActor, { id: actor, kind: "owner", fresh: true }),
+      Effect.provideService(RequestContext, { apps, now, origin: "local", traceId: randomUUID() })
+    ))
 
-      return yield* db.transaction((tx) =>
-        work({
-          tx,
-          actor: { id: actor, kind: "owner", fresh: true },
-          apps,
-          now,
-          origin: "local",
-          traceId: randomUUID()
-        })
-      )
-    })
-
-const withCall = <A, E, R>(work: (call: Call) => Effect.Effect<A, E, R>) =>
+const asOwnerTransaction = <A, E, R>(work: Effect.Effect<A, E, R>) =>
   asOwner((actor, apps) => ownerTransact(actor, apps)(work))
 
 const runs = Command.make("runs").pipe(Command.withSubcommands([
@@ -185,17 +175,17 @@ const schedules = Command.make("schedules").pipe(Command.withSubcommands([
 ]))
 
 const machines = Command.make("machines").pipe(Command.withSubcommands([
-  Command.make("list", {}, () => withCall((call) => Machines.list(call))),
-  Command.make("inspect", { id: device }, ({ id }) => withCall((call) => Machines.list(call, id))),
+  Command.make("list", {}, () => asOwnerTransaction(Machines.list())),
+  Command.make("inspect", { id: device }, ({ id }) => asOwnerTransaction(Machines.list(id))),
   Command.make(
     "configure",
     { id: device, capacity: Flag.Int("capacity") },
-    ({ id, capacity }) => withCall((call) => Machines.configure(call, id, ["image.checksum"], capacity))
+    ({ id, capacity }) => asOwnerTransaction(Machines.configure(id, ["image.checksum"], capacity))
   ),
   ...(["drain", "resume"] as const).map((action) =>
-    Command.make(action, { id: device }, ({ id }) => withCall((call) => Machines.drain(call, id, action === "drain")))
+    Command.make(action, { id: device }, ({ id }) => asOwnerTransaction(Machines.drain(id, action === "drain")))
   ),
-  Command.make("revoke", { id: device }, ({ id }) => withCall((call) => Machines.revoke(call, id)))
+  Command.make("revoke", { id: device }, ({ id }) => asOwnerTransaction(Machines.revoke(id)))
 ]))
 
 const approvals = Command.make("approvals").pipe(Command.withSubcommands([
@@ -319,12 +309,12 @@ const bindings = Command.make("bindings").pipe(Command.withSubcommands([
 ]))
 
 const webhooks = Command.make("webhooks").pipe(Command.withSubcommands([
-  Command.make("list", {}, () => withCall(Webhooks.list)),
-  Command.make("deliveries", { id }, ({ id }) => withCall((call) => Webhooks.history(call, id))),
+  Command.make("list", {}, () => asOwnerTransaction(Webhooks.list())),
+  Command.make("deliveries", { id }, ({ id }) => asOwnerTransaction(Webhooks.history(id))),
   Command.make(
     "replay",
     { id, action: Flag.Literals("action", ["retry", "confirmed", "absent"]) },
-    ({ id, action }) => withCall((call) => Webhooks.replay(call, id, action))
+    ({ id, action }) => asOwnerTransaction(Webhooks.replay(id, action))
   )
 ]))
 
@@ -401,9 +391,12 @@ Command.make("operator").pipe(
         )
       }
       if (Schema.is(HostAlert)(request)) {
-        return yield* withCall((call) => Effect.gen(function*() {
-          if (call.actor?.kind !== "owner") return yield* new Missing()
-          return yield* Inbox.send(call.tx, call.actor.id, {
+        return yield* asOwnerTransaction(Effect.gen(function*() {
+          const tx = yield* CurrentTransaction
+          const actor = yield* CurrentActor
+
+          if (actor?.kind !== "owner") return yield* new Missing()
+          return yield* Inbox.send(tx, actor.id, {
             app: "system",
             platform: true,
             category: "infrastructure",
@@ -418,8 +411,8 @@ Command.make("operator").pipe(
       const search = yield* SearchConfig
       const removal = (...args: Parameters<typeof pendingRemoval>) =>
         pendingRemoval(...args).pipe(Effect.provideService(SearchConfig, search))
-      yield* withCall((call) =>
-        deployApplication(call, config.domain + config.suffix, request, removal, retireStorage, Runs.pendingWork)
+      yield* asOwnerTransaction(
+        deployApplication(config.domain + config.suffix, request, removal, retireStorage, Runs.pendingWork)
       )
     })),
     ...telemetryCommands(asOwner),

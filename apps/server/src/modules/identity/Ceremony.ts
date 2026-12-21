@@ -6,10 +6,11 @@
  * @since 0.0.1
  */
 import { domainHandoff, identityAccount, identityCeremony } from "@envoyos/api/Identity"
-import { listActive } from "@envoyos/applications/Registry"
+import { withInstalled } from "@envoyos/applications/Registry"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { suspendAccess } from "@envoyos/identity/access/index"
 import { claim } from "@envoyos/identity/access/Invitations"
-import { type Actor, audit, type Call } from "@envoyos/identity/Contract"
+import { type Actor, audit } from "@envoyos/identity/Contract"
 import { beginCeremony, finishCeremony } from "@envoyos/identity/passkeys/index"
 import { applyPassword, PasswordBusy, provePassword } from "@envoyos/identity/passkeys/Password"
 import { families, flows, vault } from "@envoyos/identity/Schema"
@@ -35,7 +36,7 @@ import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { transact } from "../../platform/http/Call.ts"
+import { transact } from "../../platform/http/Request.ts"
 import { domainAccess } from "../system/DomainAccess.ts"
 import { DemoRecords } from "./DemoRecords.ts"
 import { declareOnly, type HomeSession, homeTransaction, setCookie, setHeader } from "./HomeSession.ts"
@@ -95,29 +96,30 @@ const enrollment = ({ id, kind, codes }: SignIn["result"]): typeof Enrollment.Ty
  * sessions, and recovery ends every session, suspends every credential and revokes delegated access and shares.
  */
 const complete = Effect.fnUntraced(function*(
-  call: Call,
   session: HomeSession | undefined,
   signIn: SignIn,
   portrait: string | undefined
 ) {
+  const tx = yield* CurrentTransaction
+
   const signedIn = signIn.login
   if (!signedIn) return enrollment(signIn.result)
 
   // Bootstrap enrolls the owner, never a guest.
   if (signIn.bootstrap && portrait !== undefined && signedIn.kind === "owner") {
-    yield* savePortrait(call, signedIn.id, portrait)
+    yield* savePortrait(signedIn.id, portrait)
   }
-  if (signIn.changed) yield* call.tx.delete(families).where(eq(families.subject, signedIn.id))
+  if (signIn.changed) yield* tx.delete(families).where(eq(families.subject, signedIn.id))
   if (signIn.recover) {
-    yield* call.tx.delete(flows)
-    yield* call.tx.delete(families)
-    yield* call.tx.update(vault).set({ suspended: true })
-    yield* suspendAccess(call)
-    yield* suspendShares(call)
+    yield* tx.delete(flows)
+    yield* tx.delete(families)
+    yield* tx.update(vault).set({ suspended: true })
+    yield* suspendAccess()
+    yield* suspendShares()
   }
 
   const request = yield* HttpServerRequest.HttpServerRequest
-  yield* setCookie(familyCookie, yield* login(call, signedIn, session ? request.cookies[familyCookie] : undefined))
+  yield* setCookie(familyCookie, yield* login(signedIn, session ? request.cookies[familyCookie] : undefined))
 
   return enrollment(signIn.result)
 })
@@ -132,7 +134,6 @@ const complete = Effect.fnUntraced(function*(
 export const ceremonyRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
   const recovery = config.role === "recovery"
-  const installed = (call: Call) => Effect.map(listActive(call), (installed) => ({ ...call, installed }))
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(identityCeremony),
@@ -140,21 +141,21 @@ export const ceremonyRoutes = (config: ServerConfig) => {
     (handlers) =>
       handlers.handleAll({
         begin: ({ payload }) =>
-          homeTransaction(apps, (call) =>
+          homeTransaction(apps, () =>
             Effect.gen(function*() {
-              const { result } = yield* beginCeremony(yield* installed(call), payload, payload.expect)
+              const { result } = yield* withInstalled(beginCeremony(payload, payload.expect))
 
               // WebAuthn options leave unset fields `undefined`, which JSON drops and `Schema.Json` rejects. The server
               // built these options, so options that do not decode are a defect.
               return yield* Schema.decodeUnknownEffect(Challenge)(JSON.parse(JSON.stringify(result))).pipe(Effect.orDie)
             })).pipe(declared),
         finish: ({ payload }) =>
-          homeTransaction(apps, (call, session) =>
+          homeTransaction(apps, (session) =>
             Effect.gen(function*() {
-              const result = yield* finishCeremony(yield* installed(call), payload, payload.expect)
+              const result = yield* withInstalled(finishCeremony(payload, payload.expect))
 
               // A passkey of the other account kind spent its challenge and recorded a denial, which must commit.
-              return "denied" in result ? undefined : yield* complete(call, session, result, undefined)
+              return "denied" in result ? undefined : yield* complete(session, result, undefined)
             })).pipe(
               Effect.flatMap((result) => result ? Effect.succeed(result) : Effect.fail(new Unauthorized())),
               declared
@@ -165,7 +166,7 @@ export const ceremonyRoutes = (config: ServerConfig) => {
             if (recovery !== (payload.mode === "restore")) return yield* new Forbidden()
 
             if (payload.mode === "change") {
-              const actor = yield* homeTransaction(apps, (_, session) => Effect.succeed(session?.actor))
+              const actor = yield* homeTransaction(apps, (session) => Effect.succeed(session?.actor))
               if (actor?.kind !== "owner") return yield* new Unauthorized()
               if (!actor.fresh) return yield* new FreshSignInRequired()
             }
@@ -176,19 +177,19 @@ export const ceremonyRoutes = (config: ServerConfig) => {
               ? yield* decodePortrait(payload.avatar)
               : undefined
 
-            return yield* homeTransaction(apps, (call, session) =>
+            return yield* homeTransaction(apps, (session) =>
               Effect.gen(function*() {
-                const signIn = yield* applyPassword(call, proof)
+                const signIn = yield* applyPassword(proof)
 
                 // The isolated recovery server hands the owner back to the main server, which signs them in.
-                return recovery ? enrollment(signIn.result) : yield* complete(call, session, signIn, portrait)
+                return recovery ? enrollment(signIn.result) : yield* complete(session, signIn, portrait)
               }))
           },
           hasherBusy,
           passwordDeclared
         ),
         "verify-invite": ({ payload }) =>
-          homeTransaction(apps, (call) => Effect.flatMap(installed(call), (call) => verifyInvite(call, payload))).pipe(
+          homeTransaction(apps, () => withInstalled(verifyInvite(payload))).pipe(
             // The code goes out after the challenge commits.
             Effect.flatten,
             // The mail provider needs reconnecting, which the invited guest cannot do.
@@ -235,14 +236,17 @@ export const accountRoutes = (config: ServerConfig) => {
         logout: Effect.fnUntraced(function*() {
           const request = yield* HttpServerRequest.HttpServerRequest
 
-          yield* transact(apps, (call) =>
+          yield* transact(
+            apps,
             Effect.gen(function*() {
-              const session = yield* resolve(call, request.cookies[familyCookie])
+              const tx = yield* CurrentTransaction
+              const session = yield* resolve(request.cookies[familyCookie])
               if (!session) return
 
-              yield* call.tx.delete(families).where(eq(families.id, session.id))
-              yield* audit(call, "logout", session.id)
-            }))
+              yield* tx.delete(families).where(eq(families.id, session.id))
+              yield* audit("logout", session.id)
+            })
+          )
           yield* setCookie(familyCookie, "", "0 seconds")
 
           return { ok: true } as const
@@ -250,10 +254,10 @@ export const accountRoutes = (config: ServerConfig) => {
         claim: ({ payload }) =>
           transact(
             apps,
-            (call) => Effect.flatMap(listActive(call), (installed) => claim({ ...call, installed }, payload))
+            withInstalled(claim(payload))
           ).pipe(declared),
         demo: ({ payload }) =>
-          Effect.flatMap(DemoRecords, (store) => transact(apps, (call) => store.read(call, payload))).pipe(declared)
+          Effect.flatMap(DemoRecords, (store) => transact(apps, store.read(payload))).pipe(declared)
       })
   )
 

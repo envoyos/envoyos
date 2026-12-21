@@ -35,6 +35,7 @@ import {
 } from "../../src/modules/storage/Installed.ts"
 import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 import { outsideTransaction } from "../fixtures/Isolation.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { type Configs, configured } from "../fixtures/ServerServices.ts"
 
 /** @internal */
@@ -92,7 +93,9 @@ export const installedContext = Effect.gen(function*() {
   const now = yield* Clock.currentTimeMillis
   const request = { actor, now, apps: [], origin: "local", traceId: randomUUID() }
   const prepare = (operation: string, payload: Schema.Json, resource = "entry", app = installation) =>
-    db.transaction((tx) => storageOperation({ ...request, tx }, app, "storage." + operation, resource, payload))
+    db.transaction((tx) =>
+      storageOperation(app, "storage." + operation, resource, payload).pipe(asRequest({ ...request, tx }))
+    )
   const invoke = Effect.fnUntraced(
     function*(operation: string, payload: Schema.Json, resource = "entry", app = installation) {
       const value = yield* prepare(operation, payload, resource, app)
@@ -163,9 +166,8 @@ export const installedStorage = Effect.gen(function*() {
   // Each share step runs in its own transaction, as on the request paths.
   const steps = (installed: ReadonlyArray<Installation>): Transact<EffectDrizzleQueryError | SqlError> => (work) =>
     db.transaction((tx) =>
-      work(
-        { ...request, tx, installed },
-        (app, id, _actions, type, follow) => resourceVersion(tx, app, id, type, now, follow)
+      work((app, id, _actions, type, follow) => resourceVersion(tx, app, id, type, now, follow)).pipe(
+        asRequest({ ...request, tx, installed })
       )
     )
   const redeem = (fragment: string, installed: ReadonlyArray<Installation> = [installation]) =>
@@ -182,7 +184,7 @@ export const installedStorage = Effect.gen(function*() {
   yield* reserve().pipe(expectFailure({ _tag: "UploadError", reason: "QuotaExceeded" }))
   const wire = Effect.fnUntraced(function*(operation: string, resource: string, payload: Schema.Json) {
     const value = yield* db.transaction((tx) =>
-      installedStorageOperation({ ...request, tx }, installation, operation, resource, payload)
+      installedStorageOperation(installation, operation, resource, payload).pipe(asRequest({ ...request, tx }))
     )
     return Effect.isEffect(value) ? yield* value : value
   })
@@ -196,18 +198,14 @@ export const installedStorage = Effect.gen(function*() {
   assert.deepStrictEqual(fetched, body)
   yield* invoke("objects.read", { ...read, download: true }, "draft").pipe(expectFailure({ _tag: "Missing" }))
   yield* db.transaction((tx) =>
-    storageOperation(
-      { ...request, tx, actor: { ...actor, id: OwnerId.make(randomUUID()) } },
-      installation,
-      "storage.objects.read",
-      "entry",
-      { ...read, download: true }
+    storageOperation(installation, "storage.objects.read", "entry", { ...read, download: true }).pipe(
+      asRequest({ ...request, tx, actor: { ...actor, id: OwnerId.make(randomUUID()) } })
     )
   ).pipe(expectFailure({ _tag: "Missing" }))
   const availability = (operation: string) =>
-    db.transaction((tx) => storageAvailability({ ...request, tx }, installation, "entry", operation))
+    db.transaction((tx) => storageAvailability(installation, "entry", operation).pipe(asRequest({ ...request, tx })))
   assert.strictEqual((yield* availability("storage.objects.read"))._tag, "Available")
-  const rows = yield* db.transaction((tx) => storageInventory({ ...request, tx }, "storage"))
+  const rows = yield* db.transaction((tx) => storageInventory("storage").pipe(asRequest({ ...request, tx })))
   assert.containsSubset(rows[0], { principals: [{ principal: "Owner", used: 6, reserved: 0 }] })
   assert.strictEqual((yield* availability("storage.objects.reserve"))._tag, "QuotaExceeded")
   const ctx = yield* Effect.context<
@@ -273,20 +271,22 @@ export const installedStorage = Effect.gen(function*() {
   assert.containsSubset(yield* scan(true, {}), { state: "retry", attempts: 1 })
   yield* TestClock.adjust("1 second")
   assert.containsSubset(yield* scan(true, { clean: false }), { state: "rejected", attempts: 2 })
-  const overview = yield* db.transaction((tx) => storageInventory({ ...request, tx }, "uploads"))
+  const overview = yield* db.transaction((tx) => storageInventory("uploads").pipe(asRequest({ ...request, tx })))
   const scanJob = overview.find((row) => "name" in row && row.name === "scan")
   assert.containsSubset(scanJob, { section: "Processing", state: "rejected", attempts: 2 })
   assert.notProperty(scanJob, "output")
   assert.isEmpty(
     yield* db.transaction((tx) =>
-      storageInventory({ ...request, actor: { ...actor, id: OwnerId.make(randomUUID()) }, tx }, "uploads")
+      storageInventory("uploads").pipe(
+        asRequest({ ...request, actor: { ...actor, id: OwnerId.make(randomUUID()) }, tx })
+      )
     )
   )
   yield* redeem(live.token).pipe(expectFailure({ _tag: "Missing" }))
   yield* invoke("objects.read", { id: second.id }).pipe(expectFailure({ _tag: "Missing" }))
   yield* invoke("objects.delete", read)
   assert.containsSubset(yield* invoke("objects.read", { capacity: true }), { used: 0, reserved: 0, retained: 3 })
-  const inventory = yield* db.transaction((tx) => storageInventory({ ...request, tx }, "storage"))
+  const inventory = yield* db.transaction((tx) => storageInventory("storage").pipe(asRequest({ ...request, tx })))
   assert.containsSubset(inventory[0], { id: installation.id, retained: 3, bytes: 0, objects: 0 })
   yield* upload.pipe(Effect.provideService(InstalledSession, session))
   const original = yield* invoke("objects.reserve", { ...input, key: randomUUID() })

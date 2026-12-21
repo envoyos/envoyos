@@ -15,7 +15,7 @@ import { and, eq, inArray, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { context, fresh, type Principal, reject } from "./Authority.ts"
+import { authority, fresh, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { invoke } from "./Executions.ts"
 import { authorized, background, permittedInput } from "./Policy.ts"
@@ -44,7 +44,8 @@ export const create = Effect.fn("Sync.create")(
     const credentials = yield* Credentials
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* context(tx, principal)
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
       const { binding, operation } = yield* resolve(
         tx,
         principal,
@@ -79,9 +80,9 @@ export const create = Effect.fn("Sync.create")(
         const purpose = id + ":" + field
         const encoded = Redacted.make(JSON.stringify(value))
 
-        if (!reference) return yield* credentials.store(call, "sync", purpose, encoded)
+        if (!reference) return yield* asPrincipal(credentials.store("sync", purpose, encoded))
 
-        yield* credentials.replace(call, reference, "sync", purpose, encoded)
+        yield* asPrincipal(credentials.replace(reference, "sync", purpose, encoded))
 
         return reference
       })
@@ -92,7 +93,7 @@ export const create = Effect.fn("Sync.create")(
         result: yield* store("result", []),
         state: "ready",
         interval: request.interval,
-        due: call.now,
+        due: now,
         generation: (previous?.generation ?? 0) + 1,
         pages: 0,
         lastSuccess: null,
@@ -145,16 +146,17 @@ export const change = Effect.fn("Sync.change")(
     const db = yield* Database
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* context(tx, principal)
+      const now = yield* Clock.currentTimeMillis
+      const asPrincipal = authority(tx, principal, now)
       const [row] = yield* tx.update(syncs).set({
         state: action === "pause" ? "paused" : "ready",
-        due: call.now,
+        due: now,
         generation: sql`${syncs.generation}+1`
       }).where(and(eq(syncs.owner, principal.owner), eq(syncs.id, id))).returning()
 
       if (!row) return yield* reject("Missing")
 
-      yield* audit(call, "sync." + action, id)
+      yield* asPrincipal(audit("sync." + action, id))
 
       return summary(row)
     }))
@@ -179,12 +181,13 @@ export const snapshot = Effect.fn("Sync.snapshot")(function*(principal: Principa
 
     yield* resolve(tx, principal, app, row.binding, row.revision, row.operation)
 
-    return yield* credentials.use(
-      yield* context(tx, principal),
-      row.result,
-      "sync",
-      id + ":result",
-      (raw) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.Json)))(Redacted.value(raw))
+    return yield* authority(tx, principal, yield* Clock.currentTimeMillis)(
+      credentials.use(
+        row.result,
+        "sync",
+        id + ":result",
+        (raw) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.Json)))(Redacted.value(raw))
+      )
     )
   }))
 })
@@ -202,20 +205,23 @@ const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<str
     const principal = { owner: row.owner, apps: [binding.app], trace: randomUUID(), fresh: false }
     yield* resolve(tx, principal, binding.app, row.binding, row.revision, row.operation)
 
-    const call = yield* context(tx, principal)
-    const input = yield* credentials.use(
-      call,
-      row.input,
-      "sync",
-      row.id + ":input",
-      (raw) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.JsonObject))(Redacted.value(raw))
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
+    const input = yield* asPrincipal(
+      credentials.use(
+        row.input,
+        "sync",
+        row.id + ":input",
+        (raw) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.JsonObject))(Redacted.value(raw))
+      )
     )
-    const progress = yield* credentials.use(
-      call,
-      row.cursor,
-      "sync",
-      row.id + ":cursor",
-      (raw) => Schema.decodeUnknownEffect(checkpoint)(Redacted.value(raw))
+    const progress = yield* asPrincipal(
+      credentials.use(
+        row.cursor,
+        "sync",
+        row.id + ":cursor",
+        (raw) => Schema.decodeUnknownEffect(checkpoint)(Redacted.value(raw))
+      )
     )
 
     return { app: binding.app, input, progress, principal }
@@ -258,7 +264,8 @@ const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<str
   const result = response.next ? undefined : yield* sealed(row.result, "result", snapshot)
 
   yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, principal)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
     const [current] = yield* tx.select().from(syncs).where(
       and(eq(syncs.id, row.id), eq(syncs.generation, row.generation))
     ).for("update")
@@ -268,16 +275,16 @@ const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<str
 
     yield* resolve(tx, principal, app, row.binding, row.revision, row.operation)
 
-    yield* credentials.replaceSealed(call, cursor)
-    if (result) yield* credentials.replaceSealed(call, result)
+    yield* asPrincipal(credentials.replaceSealed(cursor))
+    if (result) yield* asPrincipal(credentials.replaceSealed(result))
 
     yield* tx.update(syncs).set({
       state: "ready",
       pages: pages.length,
       reason: null,
       failures: 0,
-      due: call.now + (response.next ? 0 : row.interval),
-      ...!response.next && { lastSuccess: call.now }
+      due: now + (response.next ? 0 : row.interval),
+      ...!response.next && { lastSuccess: now }
     }).where(eq(syncs.id, row.id))
 
     if (!response.next) yield* publish(tx, { name: "sync.updated", app, id: row.id, trace: principal.trace })

@@ -7,6 +7,7 @@ import { Config, ConfigProvider, Context, Effect, FileSystem, Layer } from "effe
 import { FetchHttpClient } from "effect/http"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
+import * as BrowserSession from "../../src/modules/identity/Middleware.ts"
 import { serverServices } from "../fixtures/ServerServices.ts"
 import { compose, DatabaseSetupError, loopback, superuser } from "./Compose.ts"
 
@@ -42,9 +43,9 @@ ${provision}`
     ...(endpoint ? { S3_PORT: endpoint.split(":")[1], S3_SECRET: env.S3_SECRET } : {}),
     DATABASE_URL: "postgresql://runtime:" + env.RUNTIME_PASSWORD + "@" + address + "/workspace"
   }
-  // The runtime services a server role provides once: the database, storage, settings, process services and outbound
-  // HTTP.
-  const runtime = Layer.mergeAll(Items.layer, StorageProvider.layer, serverServices).pipe(
+  // The runtime services a server role provides once: the database, storage, settings, browser sessions, process
+  // services and outbound HTTP.
+  const runtime = Layer.mergeAll(Items.layer, StorageProvider.layer, serverServices, BrowserSession.layer).pipe(
     Layer.provideMerge([Database.layer, RelyingParty.layer]),
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(connection))),
     Layer.provideMerge([NodeServices.layer, FetchHttpClient.layer])

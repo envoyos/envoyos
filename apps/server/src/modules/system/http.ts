@@ -12,10 +12,11 @@ import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { transact } from "../../platform/http/Call.ts"
+import { transact } from "../../platform/http/Request.ts"
 
-const catalog = transact([], (call) =>
-  Effect.map(listActive(call), (rows) =>
+const catalog = transact(
+  [],
+  Effect.map(listActive(), (rows) =>
     rows.map((row) => ({
       id: row.slug,
       host: new URL(row.origin).host,
@@ -24,10 +25,11 @@ const catalog = transact([], (call) =>
       ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {}),
       commands: [],
       capabilities: row.grants
-    })))).pipe(
-    // The catalog endpoint declares no failure. Ingress reports a failed read once and answers 503.
-    Effect.orDie
-  )
+    })))
+).pipe(
+  // The catalog endpoint declares no failure. Ingress reports a failed read once and answers 503.
+  Effect.orDie
+)
 
 /**
  * Status and application discovery for the owner. `OwnerSession` admits the request.

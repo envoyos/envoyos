@@ -5,9 +5,10 @@
  * @since 0.0.1
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { devices } from "@envoyos/identity/access/Schema"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import type { Capability } from "@envoyos/sdk/Capability"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import type { DeviceId } from "@envoyos/sdk/Identifiers"
@@ -20,12 +21,15 @@ import { machines } from "./Schema.ts"
 
 export { leaseMs }
 
-const current = Effect.fnUntraced(function*(call: Call, id: DeviceId) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+const current = Effect.fnUntraced(function*(id: DeviceId) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
 
-  const [device] = yield* call.tx.select().from(devices).where(and(
-    eq(devices.owner, call.actor.id),
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
+
+  const [device] = yield* tx.select().from(devices).where(and(
+    eq(devices.owner, actor.id),
     eq(devices.kind, "worker"),
     eq(devices.id, id),
     eq(devices.revoked, false)
@@ -42,10 +46,14 @@ const current = Effect.fnUntraced(function*(call: Call, id: DeviceId) {
  * @category queries
  * @since 0.0.1
  */
-export const list = Effect.fnUntraced(function*(call: Call, id?: DeviceId) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+export const list = Effect.fnUntraced(function*(id?: DeviceId) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { apps, now } = yield* RequestContext
 
-  const rows = yield* call.tx.select({
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+
+  const rows = yield* tx.select({
     id: devices.id,
     label: devices.label,
     app: devices.app,
@@ -58,7 +66,7 @@ export const list = Effect.fnUntraced(function*(call: Call, id?: DeviceId) {
     advertised: machines.advertised
   }).from(devices).leftJoin(machines, eq(devices.id, machines.id)).where(and(
     eq(devices.kind, "worker"),
-    eq(devices.owner, call.actor.id),
+    eq(devices.owner, actor.id),
     id ? eq(devices.id, id) : undefined
   )).orderBy(devices.label, devices.id)
 
@@ -70,8 +78,8 @@ export const list = Effect.fnUntraced(function*(call: Call, id?: DeviceId) {
     advertised: row.advertised ?? 0,
     capabilities: row.capabilities ?? [],
     draining: row.draining ?? false,
-    online: !row.revoked && call.apps.includes(row.app) && (row.expires ?? 0) > call.now &&
-      row.heartbeat !== null && row.heartbeat + leaseMs > call.now
+    online: !row.revoked && apps.includes(row.app) && (row.expires ?? 0) > now &&
+      row.heartbeat !== null && row.heartbeat + leaseMs > now
   }))
 })
 
@@ -81,13 +89,17 @@ export const list = Effect.fnUntraced(function*(call: Call, id?: DeviceId) {
  * @category queries
  * @since 0.0.1
  */
-export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: DeviceId) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
+export const inspect = Effect.fn("Machines.inspect")(function*(id: DeviceId) {
+  const tx = yield* CurrentTransaction
+  const actor = yield* CurrentActor
+  const { now } = yield* RequestContext
 
-  const [machine] = yield* list(call, id)
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+
+  const [machine] = yield* list(id)
   if (!machine) return yield* new Missing()
 
-  const history = yield* call.tx.select({
+  const history = yield* tx.select({
     run: attempts.run,
     job: runs.job,
     generation: attempts.generation,
@@ -97,7 +109,7 @@ export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: D
     lease: attempts.lease
   }).from(attempts).innerJoin(runs, eq(runs.id, attempts.run)).where(and(
     eq(attempts.machine, id),
-    eq(runs.principal, call.actor.id),
+    eq(runs.principal, actor.id),
     eq(runs.app, machine.app)
   )).orderBy(desc(attempts.started), desc(attempts.run), desc(attempts.generation)).limit(30)
 
@@ -105,7 +117,7 @@ export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: D
     ...machine,
     attempts: history.map(({ lease, ...attempt }) => ({
       ...attempt,
-      active: attempt.finished === null && lease !== null && lease > call.now
+      active: attempt.finished === null && lease !== null && lease > now
     }))
   }
 })
@@ -119,17 +131,20 @@ export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: D
  * @since 0.0.1
  */
 export const configure = Effect.fnUntraced(
-  function*(call: Call, id: DeviceId, capabilities: ReadonlyArray<Capability>, capacity: number) {
-    const device = yield* current(call, id)
-    if (!call.apps.includes(device.app)) return yield* new Forbidden()
+  function*(id: DeviceId, capabilities: ReadonlyArray<Capability>, capacity: number) {
+    const tx = yield* CurrentTransaction
+    const { apps } = yield* RequestContext
+
+    const device = yield* current(id)
+    if (!apps.includes(device.app)) return yield* new Forbidden()
     if (
       !Number.isInteger(capacity) || capacity < 1 || capacity > 8 || capabilities.length > 1 ||
       capabilities.some((cap) => cap !== "image.checksum")
     ) return yield* new Invalid()
 
     const values = { capacity, capabilities: [...capabilities] }
-    yield* call.tx.insert(machines).values({ id, ...values }).onConflictDoUpdate({ target: machines.id, set: values })
-    yield* audit(call, "machine.configure", id)
+    yield* tx.insert(machines).values({ id, ...values }).onConflictDoUpdate({ target: machines.id, set: values })
+    yield* audit("machine.configure", id)
     return { id }
   }
 )
@@ -141,13 +156,15 @@ export const configure = Effect.fnUntraced(
  * @category commands
  * @since 0.0.1
  */
-export const drain = Effect.fnUntraced(function*(call: Call, id: DeviceId, draining: boolean) {
-  yield* current(call, id)
-  yield* call.tx.insert(machines).values({ id, draining }).onConflictDoUpdate({
+export const drain = Effect.fnUntraced(function*(id: DeviceId, draining: boolean) {
+  const tx = yield* CurrentTransaction
+
+  yield* current(id)
+  yield* tx.insert(machines).values({ id, draining }).onConflictDoUpdate({
     target: machines.id,
     set: { draining }
   })
-  yield* audit(call, draining ? "machine.drain" : "machine.resume", id)
+  yield* audit(draining ? "machine.drain" : "machine.resume", id)
   return { id }
 })
 
@@ -158,20 +175,23 @@ export const drain = Effect.fnUntraced(function*(call: Call, id: DeviceId, drain
  * @category commands
  * @since 0.0.1
  */
-export const revoke = Effect.fnUntraced(function*(call: Call, id: DeviceId) {
-  yield* current(call, id)
-  yield* deviceAccess(call, "revoke", { id })
+export const revoke = Effect.fnUntraced(function*(id: DeviceId) {
+  yield* current(id)
+  yield* deviceAccess("revoke", { id })
   return { id }
 })
 
-const authenticate = Effect.fnUntraced(function*(call: Call, token: string) {
-  const [device] = yield* call.tx.select().from(devices).where(and(
+const authenticate = Effect.fnUntraced(function*(token: string) {
+  const tx = yield* CurrentTransaction
+  const { now, apps } = yield* RequestContext
+
+  const [device] = yield* tx.select().from(devices).where(and(
     eq(devices.kind, "worker"),
     eq(devices.tokenDigest, sha256Base64Url(token)),
     eq(devices.revoked, false),
-    gt(devices.expires, call.now)
+    gt(devices.expires, now)
   )).for("update")
-  if (!device?.owner || !call.apps.includes(device.app) || !device.actions.includes("execute")) {
+  if (!device?.owner || !apps.includes(device.app) || !device.actions.includes("execute")) {
     return yield* new Unauthorized()
   }
 
@@ -185,12 +205,15 @@ const authenticate = Effect.fnUntraced(function*(call: Call, token: string) {
  * @category execution
  * @since 0.0.1
  */
-export const heartbeat = Effect.fnUntraced(function*(call: Call, token: string, capacity: number) {
-  const { id } = yield* authenticate(call, token)
+export const heartbeat = Effect.fnUntraced(function*(token: string, capacity: number) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const { id } = yield* authenticate(token)
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 8) return yield* new Invalid()
 
-  const values = { advertised: capacity, heartbeat: call.now }
-  const [machine] = yield* call.tx.insert(machines).values({ id, ...values })
+  const values = { advertised: capacity, heartbeat: now }
+  const [machine] = yield* tx.insert(machines).values({ id, ...values })
     .onConflictDoUpdate({ target: machines.id, set: values }).returning()
   return {
     id,
@@ -208,11 +231,14 @@ export const heartbeat = Effect.fnUntraced(function*(call: Call, token: string, 
  * @category authorization
  * @since 0.0.1
  */
-export const eligible = Effect.fnUntraced(function*(call: Call, token: string) {
-  const device = yield* authenticate(call, token)
-  const [machine] = yield* call.tx.select().from(machines).where(eq(machines.id, device.id))
+export const eligible = Effect.fnUntraced(function*(token: string) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const device = yield* authenticate(token)
+  const [machine] = yield* tx.select().from(machines).where(eq(machines.id, device.id))
   // A machine must announce itself before it may take or report work.
-  if (!machine || machine.heartbeat === null || machine.heartbeat + leaseMs <= call.now) {
+  if (!machine || machine.heartbeat === null || machine.heartbeat + leaseMs <= now) {
     return yield* new Unauthorized()
   }
 
@@ -232,9 +258,11 @@ export const eligible = Effect.fnUntraced(function*(call: Call, token: string) {
  * @category queries
  * @since 0.0.1
  */
-export const status = Effect.fnUntraced(function*(call: Call, token: string) {
-  const { id } = yield* authenticate(call, token)
-  const [machine] = yield* call.tx.select().from(machines).where(eq(machines.id, id))
+export const status = Effect.fnUntraced(function*(token: string) {
+  const tx = yield* CurrentTransaction
+
+  const { id } = yield* authenticate(token)
+  const [machine] = yield* tx.select().from(machines).where(eq(machines.id, id))
   return {
     id,
     draining: machine?.draining ?? false,

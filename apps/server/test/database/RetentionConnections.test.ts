@@ -46,6 +46,7 @@ import { randomUUID } from "node:crypto"
 
 import { pruneLimits } from "../../src/platform/ratelimit/Retention.ts"
 import { limits } from "../../src/platform/ratelimit/Schema.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { botApp } from "../fixtures/Telegram.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -619,7 +620,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
         }).returning()
 
         yield* db.transaction((tx) =>
-          Channels.disable({ tx, actor, apps: [], origin: "https://os.localhost", now, traceId: randomUUID() }, push.id)
+          Channels.disable(push.id).pipe(
+            asRequest({ tx, actor, apps: [], origin: "https://os.localhost", now, traceId: randomUUID() })
+          )
         )
 
         const [disabled] = yield* db.select().from(channels).where(eq(channels.id, push.id))

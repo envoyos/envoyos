@@ -14,8 +14,8 @@ import {
   visible
 } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { Database } from "@envoyos/database/Database"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
+import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
@@ -28,11 +28,11 @@ import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse 
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { answer, tooLarge } from "../../platform/http/Failure.ts"
+import { context } from "../../platform/http/Request.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 import { emitInstalled } from "../telemetry/Installed.ts"
 import { project } from "../workspace/InstalledSearch.ts"
 import { AccessRevocations } from "./AccessRevocations.ts"
-import { context } from "./BrowserSession.ts"
 import { sign } from "./Decision.ts"
 import { availability } from "./Discovery.ts"
 import { documentOperation } from "./Documents.ts"
@@ -78,8 +78,11 @@ const watch = Effect.fnUntraced(function*(binding: Binding) {
 })
 
 const authorize = Effect.fnUntraced(
-  function*(call: Call, request: typeof Exchange.Type, secret: string, origins: ServerConfig["branding"]["origins"]) {
-    const client = yield* requireCredential(call, request.installation, secret)
+  function*(request: typeof Exchange.Type, secret: string, origins: ServerConfig["branding"]["origins"]) {
+    const tx = yield* CurrentTransaction
+    const { now, traceId } = yield* RequestContext
+
+    const client = yield* requireCredential(request.installation, secret)
     if (
       client.id !== request.installation || client.slug !== request.application ||
       client.origin !== request.origin || request.issuer !== origins.api
@@ -110,13 +113,12 @@ const authorize = Effect.fnUntraced(
     }
 
     if (request._tag === "Begin") {
-      const { state } = yield* beginFlow(call, key, callback, request.challenge)
+      const { state } = yield* beginFlow(key, callback, request.challenge)
       return { ...binding, _tag: request._tag, state, home: origins.home }
     }
 
     if (request._tag === "Exchange") {
       const { token, actor } = yield* exchange(
-        call,
         key,
         client.origin,
         callback,
@@ -124,21 +126,21 @@ const authorize = Effect.fnUntraced(
         request.code,
         request.verifier
       )
-      const current = { ...call, actor }
+      const current = <A, E, R>(self: Effect.Effect<A, E, R>) => self.pipe(Effect.provideService(CurrentActor, actor))
       if (actor.kind === "guest") {
-        const grant = yield* guestGrant(current, client)
+        const grant = yield* current(guestGrant(client))
         if (!grant) return yield* new Forbidden()
-        yield* call.tx.update(sessions).set({ workspaceGrant: grant.id }).where(
+        yield* tx.update(sessions).set({ workspaceGrant: grant.id }).where(
           eq(sessions.digest, sha256Base64Url(token))
         )
       }
-      yield* record(current, client, "login", client.revision)
-      yield* touch(current, client)
+      yield* current(record(client, "login", client.revision))
+      yield* current(touch(client))
       return { ...binding, _tag: request._tag, token }
     }
 
     const session = typeof request.token === "string" ?
-      yield* resolve(call, request.token, key, client.origin) :
+      yield* resolve(request.token, key, client.origin) :
       yield* Effect.gen(function*() {
         if (
           request._tag !== "Data" || typeof request.token === "string" ||
@@ -160,14 +162,15 @@ const authorize = Effect.fnUntraced(
           ].includes(request.operation)
         ) return yield* new Forbidden()
 
-        const principal = yield* ownerOf(call.tx, request.token.backend)
+        const principal = yield* ownerOf(tx, request.token.backend)
         if (!principal) return yield* new Unauthorized()
 
         return { actor: { id: principal, kind: "owner" as const, fresh: false } }
       })
     if (!session) return yield* new Unauthorized()
-    const current = { ...call, actor: session.actor }
-    const grant = yield* guestGrant(current, client)
+    const current = <A, E, R>(self: Effect.Effect<A, E, R>) =>
+      self.pipe(Effect.provideService(CurrentActor, session.actor))
+    const grant = yield* current(guestGrant(client))
     if (session.actor.kind === "guest") {
       if (!grant) return yield* new Forbidden()
 
@@ -180,15 +183,15 @@ const authorize = Effect.fnUntraced(
       // A decision never outlives 15 s, the guest grant, the session or the five-minute fresh window.
       const ttl = Math.min(
         15000,
-        session.expires - call.now,
-        ...(grant ? [grant.expires - call.now] : []),
-        ...(session.actor.fresh ? [session.verified + 300000 - call.now] : [])
+        session.expires - now,
+        ...(grant ? [grant.expires - now] : []),
+        ...(session.actor.fresh ? [session.verified + 300000 - now] : [])
       )
       if (ttl <= 0) return yield* new Unauthorized()
 
       const { required, optional } = client.release.manifest.capabilities
       const operations = [...new Set([...required, ...optional])].sort().filter((operation) =>
-        decideWith(client, session.actor, grant, { operation, resource: "session" }, call.now).decision === "allow"
+        decideWith(client, session.actor, grant, { operation, resource: "session" }, now).decision === "allow"
       )
       const decision = yield* Schema.decodeUnknownEffect(Decision)({
         ...binding,
@@ -200,7 +203,7 @@ const authorize = Effect.fnUntraced(
         name: visible(client).name,
         ...(client.release.manifest.icon ? { icon: client.release.manifest.icon } : {}),
         operations,
-        issued: call.now,
+        issued: now,
         ttl
       })
 
@@ -208,14 +211,14 @@ const authorize = Effect.fnUntraced(
     }
 
     if (request._tag === "Discover") {
-      const state = yield* availability(current, client, request.operation, request.resource)
+      const state = yield* current(availability(client, request.operation, request.resource))
       return { ...binding, _tag: request._tag, availability: state }
     }
 
-    const { decision } = yield* decide(current, client, {
+    const { decision } = yield* current(decide(client, {
       operation: request.operation,
       resource: request.resource
-    })
+    }))
     if (
       decision !== "allow" && request.operation === "intelligence.use" &&
       Schema.is(Schema.Struct({ action: Schema.Literal("stream") }))(request.payload)
@@ -239,16 +242,16 @@ const authorize = Effect.fnUntraced(
     ) {
       if (session.actor.kind !== "owner") return yield* new Forbidden()
 
-      const principal = { owner: session.actor.id, apps: [client.id], fresh: false, trace: call.traceId }
+      const principal = { owner: session.actor.id, apps: [client.id], fresh: false, trace: traceId }
       return serve(principal, client, request.issuer, request.operation, request.resource, request.payload)
     }
 
     const value = request.operation === "sharing.documents"
-      ? yield* documentOperation(current, client, request.resource, request.payload, origins.share)
+      ? yield* current(documentOperation(client, request.resource, request.payload, origins.share))
       : request.operation === "search.index"
-      ? yield* project(current, client, request.resource, request.payload)
+      ? yield* current(project(client, request.resource, request.payload))
       : request.operation.startsWith("storage.")
-      ? yield* storageOperation(current, client, request.operation, request.resource, request.payload)
+      ? yield* current(storageOperation(client, request.operation, request.resource, request.payload))
       : yield* new Invalid({ field: "operation" })
     if (Effect.isEffect(value)) {
       return Effect.gen(function*() {
@@ -298,8 +301,8 @@ export const installedRoutes = (config: Pick<ServerConfig, "branding">) =>
 
       const db = yield* Database
       const result = yield* db.transaction((tx) => Effect.gen(function*() {
-        const call = yield* context(tx, request, [])
-        const response = yield* authorize(call, input, secret, origins)
+        const inRequest = yield* context(tx, request, [])
+        const response = yield* inRequest(authorize(input, secret, origins))
         if (Effect.isEffect(response)) return response
 
         const reply = yield* Schema.decodeUnknownEffect(Reply)(response)

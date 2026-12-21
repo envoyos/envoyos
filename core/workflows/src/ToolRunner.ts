@@ -7,7 +7,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { outbox } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { context, reject } from "@envoyos/integrations/Authority"
+import { authority, reject } from "@envoyos/integrations/Authority"
 import { invoke } from "@envoyos/integrations/Executions"
 import { invocation } from "@envoyos/protocol/Integrations"
 import { Uuid } from "@envoyos/sdk/Identifiers"
@@ -60,12 +60,14 @@ const advance = Effect.fnUntraced(
       const creds = yield* Credentials
       const inputs = yield* db.transaction((tx) => Effect.gen(function*() {
         yield* guard(tx)
-        return yield* creds.use(
-          yield* context(tx, actor),
-          flow.credential,
-          "tool-flow",
-          flow.id,
-          (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(invocation)))(Redacted.value(value))
+        return yield* authority(tx, actor, yield* Clock.currentTimeMillis)(
+          creds.use(
+            flow.credential,
+            "tool-flow",
+            flow.id,
+            (value) =>
+              Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(invocation)))(Redacted.value(value))
+          )
         )
       }))
       const call = yield* invoke(

@@ -6,7 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { context, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -133,11 +133,12 @@ export const cancel = Effect.fn("Agents.cancel")(function*(principal: Principal,
   const environment = yield* deployment
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, principal)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
     const changed = yield* tx.update(runs).set({
       status: "cancelled",
       generation: sql`${runs.generation}+1`,
-      updated: call.now
+      updated: now
     }).where(and(
       eq(runs.owner, principal.owner),
       eq(runs.environment, environment),
@@ -148,7 +149,7 @@ export const cancel = Effect.fn("Agents.cancel")(function*(principal: Principal,
 
     if (!changed.length) return yield* reject("Conflict")
 
-    yield* audit(call, "agent.cancel", id)
+    yield* asPrincipal(audit("agent.cancel", id))
     yield* Effect.forEach(changed, (row) => progress(tx, row))
 
     return { cancelled: changed.length }
@@ -168,7 +169,8 @@ export const stop = Effect.fn("Agents.stop")(function*(principal: Principal, pau
   const db = yield* Database
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, principal)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, principal, now)
     const owner = principal.owner
 
     if (app !== undefined) {
@@ -190,7 +192,7 @@ export const stop = Effect.fn("Agents.stop")(function*(principal: Principal, pau
     }
 
     if (paused) {
-      const changed = yield* tx.update(runs).set({ status: "cancelled", updated: call.now })
+      const changed = yield* tx.update(runs).set({ status: "cancelled", updated: now })
         .where(
           and(eq(runs.owner, owner), app === undefined ? undefined : eq(runs.app, app), inArray(runs.status, active))
         ).returning()
@@ -198,7 +200,7 @@ export const stop = Effect.fn("Agents.stop")(function*(principal: Principal, pau
       yield* Effect.forEach(changed, (row) => progress(tx, row))
     }
 
-    yield* audit(call, paused ? "agent.stop" : "agent.resume", app ?? owner)
+    yield* asPrincipal(audit(paused ? "agent.stop" : "agent.resume", app ?? owner))
 
     return { paused }
   }))

@@ -5,7 +5,7 @@
  */
 import { seal } from "@envoyos/applications/Envelope"
 import { Conflict } from "@envoyos/applications/Registry"
-import type { Call } from "@envoyos/identity/Contract"
+import { CurrentActor } from "@envoyos/identity/Contract"
 import { Agent, type Request, Ticket } from "@envoyos/protocol/Agent"
 import { type ConfigurationEdit, configurationPlan } from "@envoyos/protocol/HostProviders"
 import { Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
@@ -57,19 +57,23 @@ export const reviewConfiguration = Effect.fnUntraced(function*(edit: typeof Conf
 })
 
 /** @internal */
-export const freshOwner = Effect.fnUntraced(function*(call: Pick<Call, "actor">) {
-  if (call.actor?.kind !== "owner") return yield* new Forbidden()
-  if (!call.actor.fresh) return yield* new FreshSignInRequired()
+export const freshOwner = Effect.fnUntraced(function*() {
+  const actor = yield* CurrentActor
 
-  return call.actor
+  if (actor?.kind !== "owner") return yield* new Forbidden()
+  if (!actor.fresh) return yield* new FreshSignInRequired()
+
+  return actor
 })
 
 /** @internal */
-export const queue = Effect.fnUntraced(function*(call: Pick<Call, "actor">, request: typeof Request.Type) {
+export const queue = Effect.fnUntraced(function*(request: typeof Request.Type) {
+  const actor = yield* CurrentActor
+
   const root = yield* directory
   const at = yield* Clock.currentTimeMillis
   const status = yield* readAgent
-  if (Option.isNone(root) || !status || at - status.at > 90000 || !call.actor?.fresh || call.actor.kind !== "owner") {
+  if (Option.isNone(root) || !status || at - status.at > 90000 || !actor?.fresh || actor.kind !== "owner") {
     return yield* new Conflict()
   }
   const fs = yield* FileSystem.FileSystem
@@ -79,22 +83,22 @@ export const queue = Effect.fnUntraced(function*(call: Pick<Call, "actor">, requ
     : randomUUID()
 
   if (request.action === "configuration") {
-    if (status.history.some((entry) => entry.id === id && entry.owner === call.actor?.id)) return { id }
+    if (status.history.some((entry) => entry.id === id && entry.owner === actor?.id)) return { id }
     const plan = status.providers && configurationPlan(status.providers, request.edit)
     if (!plan || (plan.restart && !request.approveRestart)) return yield* new Conflict()
   }
 
   const path = root.value + "/in"
   const file = yield* fs.makeTempFileScoped({ directory: path })
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(Ticket))({ id, owner: call.actor.id, at, request })
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(Ticket))({ id, owner: actor.id, at, request })
   yield* fs.writeFileString(file, seal(key, body))
   yield* fs.link(file, path + "/request").pipe(Effect.mapError(() => new Conflict()))
   return { id }
 }, Effect.scoped)
 
 /** @internal */
-export const download = Effect.fnUntraced(function*(call: Pick<Call, "actor">, id: string) {
-  yield* freshOwner(call)
+export const download = Effect.fnUntraced(function*(id: string) {
+  yield* freshOwner()
 
   const root = yield* directory
   const status = yield* readAgent

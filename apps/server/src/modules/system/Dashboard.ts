@@ -4,11 +4,12 @@
  * @since 0.0.1
  */
 import { dashboard, dashboardBootstrap } from "@envoyos/api/Dashboard"
-import { Conflict, listActive, visible } from "@envoyos/applications/Registry"
+import { Conflict, listActive, visible, withInstalled } from "@envoyos/applications/Registry"
+import { CurrentTransaction } from "@envoyos/database/Database"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { invitationAccess } from "@envoyos/identity/access/Invitations"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
-import { audit, type Call } from "@envoyos/identity/Contract"
+import { audit, RequestContext } from "@envoyos/identity/Contract"
 import { inbox } from "@envoyos/notifications/Schema"
 import { Missing } from "@envoyos/sdk/Errors"
 import { revokeShare } from "@envoyos/sharing/Shares"
@@ -20,8 +21,8 @@ import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { currentOwner, transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
+import { currentOwner, transact } from "../../platform/http/Request.ts"
 import { storageInventory } from "../storage/Inventory.ts"
 import { accessInventory } from "./AccessInventory.ts"
 import { bootstrap } from "./Bootstrap.ts"
@@ -30,8 +31,8 @@ import { widgetResult } from "./Widgets.ts"
 const failure = Failure.declare((error) => Failure.registry(error) ?? Failure.job(error))
 
 /** @internal */
-export const homeApps = Effect.fnUntraced(function*(call: Call) {
-  const rows = yield* listActive(call)
+export const homeApps = Effect.fnUntraced(function*() {
+  const rows = yield* listActive()
 
   return rows.filter((row) => row.release.manifest.surfaces?.includes("web")).map((row) => {
     const { desktop, icon } = row.release.manifest
@@ -81,120 +82,153 @@ export function dashboardRoutes(config: ServerConfig) {
     HttpApi.make("workspace").add(dashboard),
     "dashboard",
     (handlers) => handlers.handleAll({
-      widget: ({ payload }) => transact(apps, (call) => widgetResult(call, payload)).pipe(failure),
+      widget: ({ payload }) => transact(apps, widgetResult(payload)).pipe(failure),
       home: () =>
-        transact(apps, (call) => Effect.gen(function*() {
-          const { tx, now } = call
-          const actor = yield* currentOwner
-          const messages = yield* tx.select({
-            id: inbox.id,
-            app: inbox.app,
-            content: inbox.content,
-            updated: inbox.updated,
-            read: inbox.read
+        transact(
+          apps,
+          Effect.gen(function*() {
+            const tx = yield* CurrentTransaction
+            const { now } = yield* RequestContext
+            const actor = yield* currentOwner
+            const messages = yield* tx.select({
+              id: inbox.id,
+              app: inbox.app,
+              content: inbox.content,
+              updated: inbox.updated,
+              read: inbox.read
+            })
+              .from(inbox).where(eq(inbox.owner, actor.id)).orderBy(desc(inbox.updated)).limit(12)
+
+            const recent = yield* tx.select({
+              id: runs.id,
+              app: runs.app,
+              title: runs.job,
+              updated: runs.updated,
+              status: runs.status
+            })
+              .from(runs).orderBy(desc(runs.updated)).limit(12)
+
+            const pending = yield* tx.select({
+              id: approvals.id,
+              app: runs.app,
+              title: runs.job,
+              updated: runs.updated
+            })
+              .from(approvals).innerJoin(runs, eq(approvals.run, runs.id))
+              .where(and(isNull(approvals.decision), gt(approvals.expires, now), eq(approvals.approver, actor.id)))
+              .orderBy(desc(runs.updated)).limit(12)
+
+            const workers = yield* tx.select({
+              id: machines.id,
+              name: devices.label,
+              heartbeat: machines.heartbeat,
+              draining: machines.draining
+            })
+              .from(machines).innerJoin(devices, eq(devices.id, machines.id))
+              .where(and(eq(devices.owner, actor.id), eq(devices.revoked, false))).limit(24)
+
+            return {
+              apps: [
+                ...config.apps.map(({ id, name, host }) => ({ id, name, host: host + config.suffix })),
+                ...yield* homeApps()
+              ],
+              inbox: messages.map(({ id, app, content, updated, read }) => ({
+                id,
+                app,
+                title: content.title,
+                updated,
+                status: read === null ? "Unread" : "Read"
+              })),
+              runs: recent,
+              approvals: pending.map((item) => ({ ...item, status: "Pending" })),
+              machines: workers
+            }
           })
-            .from(inbox).where(eq(inbox.owner, actor.id)).orderBy(desc(inbox.updated)).limit(12)
-
-          const recent = yield* tx.select({
-            id: runs.id,
-            app: runs.app,
-            title: runs.job,
-            updated: runs.updated,
-            status: runs.status
-          })
-            .from(runs).orderBy(desc(runs.updated)).limit(12)
-
-          const pending = yield* tx.select({ id: approvals.id, app: runs.app, title: runs.job, updated: runs.updated })
-            .from(approvals).innerJoin(runs, eq(approvals.run, runs.id))
-            .where(and(isNull(approvals.decision), gt(approvals.expires, now), eq(approvals.approver, actor.id)))
-            .orderBy(desc(runs.updated)).limit(12)
-
-          const workers = yield* tx.select({
-            id: machines.id,
-            name: devices.label,
-            heartbeat: machines.heartbeat,
-            draining: machines.draining
-          })
-            .from(machines).innerJoin(devices, eq(devices.id, machines.id))
-            .where(and(eq(devices.owner, actor.id), eq(devices.revoked, false))).limit(24)
-
-          return {
-            apps: [
-              ...config.apps.map(({ id, name, host }) => ({ id, name, host: host + config.suffix })),
-              ...yield* homeApps(call)
-            ],
-            inbox: messages.map(({ id, app, content, updated, read }) => ({
-              id,
-              app,
-              title: content.title,
-              updated,
-              status: read === null ? "Unread" : "Read"
-            })),
-            runs: recent,
-            approvals: pending.map((item) => ({ ...item, status: "Pending" })),
-            machines: workers
-          }
-        })).pipe(failure),
+        ).pipe(failure),
 
       runOrigin: ({ params }) =>
         transact(
           apps,
-          (call) =>
-            call.tx.select({ id: runs.id, trace: runs.originatingSpan }).from(runs).where(eq(runs.id, params.id)).limit(
+          Effect.gen(function*() {
+            const tx = yield* CurrentTransaction
+            return yield* tx.select({ id: runs.id, trace: runs.originatingSpan }).from(runs).where(
+              eq(runs.id, params.id)
+            ).limit(
               1
             )
+          })
         ).pipe(failure),
 
       inventory: ({ params, query }) =>
-        transact(apps, (call) => Effect.gen(function*() {
-          if (params.section === "storage" || params.section === "uploads") {
-            return yield* storageInventory(call, params.section)
-          }
-
-          return yield* accessInventory(call, params.section, query.before)
-        })).pipe(failure),
-
-      storagePlacement: () => transact(apps, (call) => placementStatus(call.tx, call.now)).pipe(failure),
-      moveStorage: ({ payload }) =>
-        transact(apps, (call) => Effect.gen(function*() {
-          const { destination, revision } = payload
-          if (destination === "release") yield* releaseStorage(call.tx, call.now, revision)
-          else yield* requestPlacement(call.tx, revision, destination, call.now)
-
-          yield* audit(call, "storage.placement." + destination, "files")
-
-          return { ok: true }
-        })).pipe(failure),
-      changeAccess: ({ params, payload }) =>
-        transact(apps, (call) => Effect.gen(function*() {
-          const { id } = yield* currentOwner
-
-          // The owner is already authenticated, so a refusal from these lookups means the record is not theirs.
-          if (payload.action === "revoke") {
-            yield* deviceAccess(call, "revoke", params).pipe(Effect.catchTag("Unauthorized", () => new Missing()))
-          } else if (payload.action === "unpublish") {
-            yield* revokeShare(call, params).pipe(
-              Effect.catchTag("Unauthorized", () => new Missing())
-            )
-          } else {
-            const { action, ...input } = payload
-            if (payload.action === "disable" || payload.action === "confirm") {
-              const [claimed] = yield* call.tx.select({ id: invitations.id }).from(invitations).where(and(
-                eq(invitations.owner, id),
-                eq(invitations.id, params.id),
-                eq(invitations.guestId, payload.guestId)
-              ))
-              if (!claimed) return yield* new Conflict()
+        transact(
+          apps,
+          Effect.gen(function*() {
+            if (params.section === "storage" || params.section === "uploads") {
+              return yield* storageInventory(params.section)
             }
-            const context = action === "confirm" ? { ...call, installed: yield* listActive(call) } : call
 
-            yield* invitationAccess(context, action, { ...params, ...input }).pipe(
-              Effect.catchTag("Unauthorized", () => new Conflict())
-            )
-          }
+            return yield* accessInventory(params.section, query.before)
+          })
+        ).pipe(failure),
 
-          return params
-        })).pipe(failure)
+      storagePlacement: () =>
+        transact(
+          apps,
+          Effect.gen(function*() {
+            const tx = yield* CurrentTransaction
+            const { now } = yield* RequestContext
+            return yield* placementStatus(tx, now)
+          })
+        ).pipe(failure),
+      moveStorage: ({ payload }) =>
+        transact(
+          apps,
+          Effect.gen(function*() {
+            const tx = yield* CurrentTransaction
+            const { now } = yield* RequestContext
+            const { destination, revision } = payload
+            if (destination === "release") yield* releaseStorage(tx, now, revision)
+            else yield* requestPlacement(tx, revision, destination, now)
+
+            yield* audit("storage.placement." + destination, "files")
+
+            return { ok: true }
+          })
+        ).pipe(failure),
+      changeAccess: ({ params, payload }) =>
+        transact(
+          apps,
+          Effect.gen(function*() {
+            const tx = yield* CurrentTransaction
+            const { id } = yield* currentOwner
+
+            // The owner is already authenticated, so a refusal from these lookups means the record is not theirs.
+            if (payload.action === "revoke") {
+              yield* deviceAccess("revoke", params).pipe(Effect.catchTag("Unauthorized", () => new Missing()))
+            } else if (payload.action === "unpublish") {
+              yield* revokeShare(params).pipe(
+                Effect.catchTag("Unauthorized", () => new Missing())
+              )
+            } else {
+              const { action, ...input } = payload
+              if (payload.action === "disable" || payload.action === "confirm") {
+                const [claimed] = yield* tx.select({ id: invitations.id }).from(invitations).where(and(
+                  eq(invitations.owner, id),
+                  eq(invitations.id, params.id),
+                  eq(invitations.guestId, payload.guestId)
+                ))
+                if (!claimed) return yield* new Conflict()
+              }
+              const settle = invitationAccess(action, { ...params, ...input })
+
+              yield* (action === "confirm" ? withInstalled(settle) : settle).pipe(
+                Effect.catchTag("Unauthorized", () => new Conflict())
+              )
+            }
+
+            return params
+          })
+        ).pipe(failure)
     })
   )
 

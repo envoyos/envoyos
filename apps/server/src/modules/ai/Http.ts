@@ -30,8 +30,8 @@ import { Effect, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { transact } from "../../platform/http/Call.ts"
 import * as Failure from "../../platform/http/Failure.ts"
+import { transact } from "../../platform/http/Request.ts"
 import { ownerPrincipal, scopedPrincipal } from "../integrations/Principal.ts"
 import { searchPolicy } from "../workspace/http.ts"
 import { providers as searchProviders } from "../workspace/Providers.ts"
@@ -98,8 +98,9 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
 
         budgets: () => owner(Budgets.list),
         roles: () =>
-          transact(apps, (call) =>
-            listActive(call).pipe(
+          transact(
+            apps,
+            listActive().pipe(
               Effect.map((rows) =>
                 rows.filter((row) => row.credential && row.grants.includes("intelligence.use")).flatMap((row) =>
                   (row.release.manifest.intelligence ?? []).map((role) => ({
@@ -109,7 +110,8 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
                   }))
                 )
               )
-            )).pipe(failed),
+            )
+          ).pipe(failed),
         assignRole: ({ payload }) =>
           owner((actor) => Models.assign({ ...actor, apps: [...actor.apps, "system"] }, payload)),
         removeBudget: ({ params }) => owner((actor) => Budgets.remove(actor, params.id)),

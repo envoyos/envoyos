@@ -7,7 +7,7 @@
 import type { Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { context, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, type Principal, reject } from "@envoyos/integrations/Authority"
 import { invocation } from "@envoyos/protocol/Integrations"
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
@@ -148,12 +148,8 @@ export const read = Effect.fnUntraced(function*(tx: Transaction, principal: Prin
 
   const credentials = yield* Credentials
 
-  return yield* credentials.use(
-    yield* context(tx, principal),
-    row.state,
-    "agent",
-    row.id,
-    (raw) => Schema.decodeUnknownEffect(checkpoint)(Redacted.value(raw))
+  return yield* authority(tx, principal, yield* Clock.currentTimeMillis)(
+    credentials.use(row.state, "agent", row.id, (raw) => Schema.decodeUnknownEffect(checkpoint)(Redacted.value(raw)))
   )
 })
 

@@ -8,7 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { context, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { action, memory } from "@envoyos/protocol/Library"
 import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
@@ -69,13 +69,14 @@ export const save = Effect.fn("Memory.save")(function*(actor: Principal, input: 
   if (["working", "conversation"].includes(input.scope) && !input.expires) return yield* reject("Invalid")
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, actor)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, actor, now)
 
-    if (input.expires !== undefined && input.expires <= call.now) return yield* reject("Invalid")
+    if (input.expires !== undefined && input.expires <= now) return yield* reject("Invalid")
 
     const [previous] = id
       ? yield* tx.select().from(memories).where(
-        and(ownerScope(actor, environment), eq(memories.id, id), alive(call.now))
+        and(ownerScope(actor, environment), eq(memories.id, id), alive(now))
       ).for("update")
       : []
 
@@ -83,9 +84,9 @@ export const save = Effect.fn("Memory.save")(function*(actor: Principal, input: 
 
     const identifier = previous?.id ?? randomUUID()
     const encrypted = Redacted.make(content)
-    const reference = previous?.reference ?? (yield* credentials.store(call, "memory", identifier, encrypted))
+    const reference = previous?.reference ?? (yield* asPrincipal(credentials.store("memory", identifier, encrypted)))
 
-    if (previous) yield* credentials.replace(call, reference, "memory", identifier, encrypted)
+    if (previous) yield* asPrincipal(credentials.replace(reference, "memory", identifier, encrypted))
 
     const record = {
       id: identifier,
@@ -95,7 +96,7 @@ export const save = Effect.fn("Memory.save")(function*(actor: Principal, input: 
       app: input.app,
       metadata,
       confirmed: !input.inferred,
-      updated: call.now,
+      updated: now,
       revision: revision + 1,
       expires: input.expires ?? null
     }
@@ -103,7 +104,7 @@ export const save = Effect.fn("Memory.save")(function*(actor: Principal, input: 
     if (previous) yield* tx.update(memories).set(record).where(eq(memories.id, identifier))
     else yield* tx.insert(memories).values(record)
 
-    yield* audit(call, "memory.save", identifier)
+    yield* asPrincipal(audit("memory.save", identifier))
 
     return { id: identifier, revision: record.revision, confirmed: record.confirmed }
   }))
@@ -123,9 +124,10 @@ export const change = Effect.fn("Memory.change")(function*(actor: Principal, id:
   const environment = yield* deployment
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, actor)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, actor, now)
     const [row] = yield* tx.select().from(memories).where(
-      and(ownerScope(actor, environment), eq(memories.id, id), eq(memories.revision, input.revision), alive(call.now))
+      and(ownerScope(actor, environment), eq(memories.id, id), eq(memories.revision, input.revision), alive(now))
     ).for("update")
 
     if (!row) return yield* reject("Conflict")
@@ -134,14 +136,14 @@ export const change = Effect.fn("Memory.change")(function*(actor: Principal, id:
     else {
       yield* tx.update(memories).set({
         revision: row.revision + 1,
-        updated: call.now,
+        updated: now,
         ...input.action === "confirm"
           ? { confirmed: true }
           : { metadata: { ...row.metadata, pinned: input.action === "pin" } }
       }).where(eq(memories.id, id))
     }
 
-    yield* audit(call, "memory." + input.action, id)
+    yield* asPrincipal(audit("memory." + input.action, id))
 
     return { id, action: input.action }
   }))
@@ -169,11 +171,12 @@ export const read = Effect.fn("Memory.read")(function*(actor: Principal, scope?:
   const environment = yield* deployment
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const call = yield* context(tx, actor)
+    const now = yield* Clock.currentTimeMillis
+    const asPrincipal = authority(tx, actor, now)
     const rows = yield* tx.select().from(memories).where(
       and(
         ownerScope(actor, environment),
-        alive(call.now),
+        alive(now),
         scope ? and(eq(memories.app, scope.app), eq(memories.confirmed, true)) : undefined
       )
     ).orderBy(desc(memories.updated), memories.id).for("share")
@@ -199,12 +202,8 @@ export const read = Effect.fn("Memory.read")(function*(actor: Principal, scope?:
     return yield* Effect.forEach(
       selected,
       Effect.fnUntraced(function*(row) {
-        const content = yield* credentials.use(
-          call,
-          row.reference,
-          "memory",
-          row.id,
-          (secret) => Effect.succeed(Redacted.value(secret))
+        const content = yield* asPrincipal(
+          credentials.use(row.reference, "memory", row.id, (secret) => Effect.succeed(Redacted.value(secret)))
         )
 
         return { ...row.metadata, id: row.id, revision: row.revision, confirmed: row.confirmed, content }

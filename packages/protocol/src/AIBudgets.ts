@@ -119,3 +119,20 @@ export const CostRow = Schema.Struct({
   input: total,
   output: total
 })
+
+/**
+ * Request outcomes over a whole time range, computed by the server so a capped request list never stands in for the
+ * full window. `failureRate` is the share of requests that failed, from 0 to 1. `p95` is the 95th percentile latency
+ * in milliseconds over finished requests. Both are `null` when no request qualifies. `unresolved` counts requests
+ * whose charge still needs a review.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const UsageSummary = Schema.Struct({
+  requests: Schema.Int,
+  failureRate: Schema.NullOr(Schema.Number),
+  p95: Schema.NullOr(Schema.Number),
+  unresolved: Schema.Int
+})

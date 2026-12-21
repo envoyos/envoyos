@@ -141,6 +141,11 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     success: Schema.Array(AIBudgets.CostRow),
     error
   }).annotate(OpenApi.Summary, "Summarize AI costs over a time range"),
+  HttpApiEndpoint.get("usageSummary", "/system/ai/usage-summary", {
+    query: { from: Schema.optionalKey(Schema.NumberFromString), to: Schema.optionalKey(Schema.NumberFromString) },
+    success: AIBudgets.UsageSummary,
+    error
+  }).annotate(OpenApi.Summary, "Summarize AI request outcomes over a time range"),
   HttpApiEndpoint.get("requests", "/system/ai/requests", { success: Schema.Array(AIBudgets.RequestRecord), error })
     .annotate(OpenApi.Summary, "List AI requests"),
   HttpApiEndpoint.get("request", "/system/ai/requests/:id", { params: id, success: AIBudgets.RequestRecord, error })

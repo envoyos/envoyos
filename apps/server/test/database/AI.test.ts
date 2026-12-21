@@ -10,7 +10,7 @@ import { retrieve } from "@envoyos/ai/context/Retrieval"
 import * as Compare from "@envoyos/ai/evaluations/Compare"
 import { estimate, generate, stream } from "@envoyos/ai/Gateway"
 import * as Models from "@envoyos/ai/Models"
-import { costs, usage } from "@envoyos/ai/Reports"
+import { costs, summary, usage } from "@envoyos/ai/Reports"
 import { pruneKnowledgeModels, pruneRequests } from "@envoyos/ai/Retention"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
@@ -1104,5 +1104,52 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.lengthOf(yield* Budgets.usage(actor), 1)
         assert.deepStrictEqual(yield* balances, reconciled)
       }).pipe(Effect.provide([runtime, services]), Effect.ensuring(TestClock.setTime(start)))
+    }))
+
+  it.effect("summarizes failures and latency over every request in the window, past the list's page", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const now = yield* Clock.currentTimeMillis
+        const request = (index: number) => ({
+          owner: actor.owner,
+          environment: "production" as const,
+          app: "alpha",
+          key: "summary-" + index,
+          attempt: 1,
+          trace: randomUUID(),
+          profile: "local",
+          revision: 1,
+          provider: "ollama" as const,
+          model: "test",
+          mode: "text" as const,
+          state: index < 60 ? "failed" as const : index < 62 ? "unresolved" as const : "completed" as const,
+          reserved: 10,
+          cost: index < 62 ? null : 10,
+          estimated: 1,
+          started: now - 1000,
+          finished: index < 60 || index >= 62 ? now - 1000 + (index % 100) + 1 : null
+        })
+
+        // 600 requests: the request list returns only the newest 500.
+        yield* db.insert(requests).values(Array.from({ length: 600 }, (_, index) => request(index)))
+
+        assert.lengthOf(yield* Budgets.usage(actor), 500)
+        assert.deepStrictEqual(yield* summary(actor, now - 2000, now), {
+          requests: 600,
+          failureRate: 0.1,
+          p95: 96,
+          unresolved: 2
+        })
+        assert.deepStrictEqual(yield* summary(actor, now, now + 1000), {
+          requests: 0,
+          failureRate: null,
+          p95: null,
+          unresolved: 0
+        })
+      }).pipe(Effect.provide([runtime, services]))
     }))
 })

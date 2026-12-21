@@ -58,6 +58,45 @@ export const costs = Effect.fn("AI.costs")(function*(actor: Principal, from?: nu
 })
 
 /**
+ * Count outcomes over every request in a time range, not only the newest page the request list returns. Latency
+ * covers finished requests that were never reconciled by hand, whose finish time is the owner's review.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const summary = Effect.fn("AI.summary")(function*(actor: Principal, from?: number, to?: number) {
+  const db = yield* Database
+  const environment = yield* deployment
+
+  if (from !== undefined && to !== undefined && from > to) return yield* reject("Invalid")
+
+  const [row] = yield* db.select({
+    requests: sql`count(*)`.mapWith(Number),
+    failed: sql`count(*) filter (where ${requests.state} = 'failed')`.mapWith(Number),
+    unresolved: sql`count(*) filter (where ${requests.state} = 'unresolved')`.mapWith(Number),
+    p95: sql`percentile_disc(0.95) within group (order by ${requests.finished} - ${requests.started})
+      filter (where ${requests.finished} is not null and ${requests.state} <> 'reconciled')`
+  }).from(requests).where(
+    and(
+      eq(requests.owner, actor.owner),
+      eq(requests.environment, environment),
+      from === undefined ? undefined : gte(requests.started, from),
+      to === undefined ? undefined : lte(requests.started, to)
+    )
+  )
+
+  const total = row?.requests ?? 0
+
+  return {
+    requests: total,
+    failureRate: total ? (row?.failed ?? 0) / total : null,
+    p95: row?.p95 === null || row?.p95 === undefined ? null : Number(row.p95),
+    unresolved: row?.unresolved ?? 0
+  }
+})
+
+/**
  * Find an attempt by its request ID without returning arguments or generated output.
  *
  * @stability unstable

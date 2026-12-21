@@ -121,6 +121,7 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
           owner((actor) => Budgets.configure({ ...actor, apps: [...actor.apps, "system"] }, payload)),
         settle: ({ payload }) => owner((actor) => Budgets.reconcile(actor, payload)),
         costs: ({ query }) => owner((actor) => Reports.costs(actor, query.from, query.to)),
+        usageSummary: ({ query }) => owner((actor) => Reports.summary(actor, query.from, query.to)),
         requests: () => owner(Budgets.usage),
         request: ({ params }) => owner((actor) => Reports.inspect(actor, params.id)),
         history: () => owner(Compare.history),

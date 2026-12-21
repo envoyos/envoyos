@@ -67,14 +67,6 @@
 # Generated sites define the security snippet, so import them before the sites that use it.
 import /etc/envoyos/{$DEV_SITES:sites.caddy}
 
-# Grafana uses the same webhook URL as the installed stack.
-http://server:8080 {
-  reverse_proxy /system/telemetry/webhook {$API_UPSTREAM} {
-    header_up Host server:{$DEV_API_PORT}
-  }
-  respond 404
-}
-
 api.os.localhost {
   tls internal
   import security

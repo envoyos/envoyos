@@ -23,8 +23,6 @@ const services = Config.all({
     Schema.Redacted(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
     "DEV_VAULT_KEY"
   ),
-  ALERT_TOKEN: Config.schema(secret, "ALERT_TOKEN"),
-  GRAFANA_PASSWORD: Config.schema(secret, "GRAFANA_PASSWORD"),
   PG_PORT: Config.schema(port, "PG_PORT"),
   S3_PORT: Config.schema(port, "S3_PORT"),
   VALKEY_PORT: Config.schema(port, "VALKEY_PORT"),
@@ -56,8 +54,6 @@ export const configure = Effect.fn("Dev.configure")(function*(connected: boolean
       `S3_SECRET=${developmentPassword()}`,
       `VALKEY_PASSWORD=${developmentPassword()}`,
       ...databaseRoles.map((role) => `${role}_PASSWORD=${developmentPassword()}`),
-      `ALERT_TOKEN=${developmentPassword()}`,
-      `GRAFANA_PASSWORD=${developmentPassword()}`,
       `DEV_VAULT_KEY=${secretHex()}`
     ]
     yield* fs.writeFileString(config, contents.join("\n") + "\n", { flag: "wx", mode: 0o600 })

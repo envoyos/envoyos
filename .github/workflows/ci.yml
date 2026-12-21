@@ -37,8 +37,6 @@ jobs:
           docker compose \
             -f infrastructure/portable/compose.yaml \
             -f infrastructure/portable/valkey.yaml config --quiet --no-interpolate
-          docker compose \
-            -f infrastructure/telemetry/uptime/compose.yaml config --quiet --no-interpolate
           node scripts/dist/bin.js --version
       - run: pnpm test:database
       - run: pnpm db:rehearse

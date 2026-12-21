@@ -1,8 +1,0 @@
-apiVersion: 1
-providers:
-  - name: EnvoyOS
-    folder: EnvoyOS
-    type: file
-    allowUiUpdates: false
-    options:
-      path: /etc/envoyos

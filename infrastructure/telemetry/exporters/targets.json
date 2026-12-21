@@ -1,3 +1,0 @@
-[
-  { "targets": ["node-exporter:9100", "cadvisor:8080", "postgres-exporter:9187"] }
-]

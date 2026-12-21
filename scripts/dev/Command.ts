@@ -23,16 +23,13 @@ const compose = Effect.fn("Dev.compose")(function*(
     {
       readonly action: "up"
       readonly valkey: boolean
-      readonly telemetry: boolean
       readonly paths: ReadonlyArray<string>
       readonly seed: boolean
     }
     | { readonly action: "down"; readonly apps: boolean }
 ) {
   const { action } = options
-  const { valkey, telemetry, paths, seed } = action === "up"
-    ? options
-    : { valkey: false, telemetry: false, paths: [], seed: false }
+  const { valkey, paths, seed } = action === "up" ? options : { valkey: false, paths: [], seed: false }
   const connected = action === "down" ? options.apps : paths.length > 0
   if (seed && !connected) return yield* Effect.fail("Use --seed with --app.")
 
@@ -62,9 +59,6 @@ const compose = Effect.fn("Dev.compose")(function*(
       project,
       "-f",
       "infrastructure/compose.dev.yaml",
-      ...(telemetry || action === "down"
-        ? ["-f", "infrastructure/telemetry/stack.yaml", "-f", "infrastructure/compose.dev.telemetry.yaml"]
-        : []),
       ...extra ? ["-f", "-"] : [],
       "--env-file",
       config,
@@ -90,7 +84,7 @@ const compose = Effect.fn("Dev.compose")(function*(
   }
 
   yield* run(["up", "--wait", "--remove-orphans"])
-  const watch = yield* startServer(checkout, environment, { connected, valkey, telemetry }, api)
+  const watch = yield* startServer(checkout, environment, { connected, valkey }, api)
 
   if (apps.length) {
     yield* Effect.forEach(apps, (app) => prepare(project, app), { discard: true })
@@ -121,7 +115,6 @@ const compose = Effect.fn("Dev.compose")(function*(
   yield* Console.log(
     `${project} ready on 127.0.0.1. PostgreSQL ${settings.PG_PORT}, S3 ${settings.S3_PORT}` +
       (valkey ? `, Valkey ${settings.VALKEY_PORT}` : "") +
-      (telemetry ? ", Grafana on the configured loopback port" : "") +
       "\n" + links.join("\n") +
       "\nCtrl+C stops the API. To stop all services run pnpm dev:stop" + (connected ? " --apps" : "") + "."
   )
@@ -169,14 +162,12 @@ export const dev = Command.make(
       Flag.withDefault(false),
       Flag.withDescription("Ask installed apps to create examples on first use.")
     ),
-    valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false)),
-    telemetry: Flag.Boolean("telemetry").pipe(Flag.withDefault(false)),
-    full: Flag.Boolean("full").pipe(Flag.withDefault(false))
+    valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false))
   },
-  ({ valkey, telemetry, full, app, seed }) =>
+  ({ valkey, app, seed }) =>
     buildFixtures.pipe(
       Effect.andThen(app.length ? buildKit : buildSystem),
-      Effect.andThen(compose({ action: "up", valkey: valkey || full, telemetry: telemetry || full, paths: app, seed }))
+      Effect.andThen(compose({ action: "up", valkey, paths: app, seed }))
     )
 ).pipe(
   Command.withDescription("Start local HTTPS and storage, then watch the API sources"),

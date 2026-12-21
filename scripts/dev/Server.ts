@@ -115,17 +115,11 @@ export const enroll = Effect.fn("Dev.enroll")(function*(
   if (code !== 0) return yield* Effect.fail("Check that the database is running and no owner has enrolled.")
 })
 
-const endpoint = Effect.fnUntraced(function*(project: string, service: string, port: number) {
-  const socket = yield* docker(["port", project + "-" + service + "-1", String(port) + "/tcp"])
-  if (!/^127\.0\.0\.1:\d+$/.test(socket)) return yield* Effect.fail("Expected loopback port for " + service)
-  return "http://" + socket
-})
-
 /** @internal */
 export const startServer = Effect.fn("Dev.startServer")(function*(
   { project, config, settings }: Checkout,
   environment: Record<string, string>,
-  { connected, valkey, telemetry }: { connected: boolean; valkey: boolean; telemetry: boolean },
+  { connected, valkey }: { connected: boolean; valkey: boolean },
   { bind, upstream }: { bind: string; upstream: string }
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -152,15 +146,6 @@ export const startServer = Effect.fn("Dev.startServer")(function*(
     CACHE_PROVIDER: valkey ? "valkey" : "memory",
     ...valkey && { VALKEY_PORT: settings.VALKEY_PORT, VALKEY_PASSWORD: settings.VALKEY_PASSWORD }
   }
-  if (telemetry) {
-    env.TELEMETRY_PROVIDER = "grafana"
-    env.ALERT_TOKEN = settings.ALERT_TOKEN
-    env.TELEMETRY_ENDPOINT = yield* endpoint(project, "collector", 4318)
-    env.PROMETHEUS_URL = yield* endpoint(project, "prometheus", 9090)
-    env.LOKI_URL = yield* endpoint(project, "loki", 3100)
-    env.TEMPO_URL = yield* endpoint(project, "tempo", 3200)
-  }
-
   yield* Console.log("Watching the EnvoyOS server and imported workspace sources on " + bind + ":" + env.PORT)
   const watcher = yield* spawner.spawn(node("main", env))
   const stopped = watcher.exitCode.pipe(

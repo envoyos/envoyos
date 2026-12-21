@@ -167,7 +167,7 @@ export const runs = workflowSchema.table("runs", {
   index("runs_parent").on(r.parent),
   index("runs_binding").on(r.binding),
   index("runs_credential").on(r.credential),
-  index("runs_active").on(r.app, r.status).where(sql`${r.status} NOT IN (${finished})`),
+  index("runs_active").on(r.app, r.status, r.due).where(sql`${r.status} NOT IN (${finished})`),
   index("runs_finished").on(r.updated).where(sql`${r.status} IN (${finished})`),
   oneOf("runs_environment", r.environment, runEnvironments),
   oneOf("runs_status", r.status, runStatus.literals)

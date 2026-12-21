@@ -14,8 +14,10 @@ import { InstallationId, ObjectId, OwnerId, PrincipalId } from "@envoyos/sdk/Ide
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
 import { blobs, nativeObjects, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
+import { pendingWork } from "@envoyos/workflows/Runs"
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
-import { and, eq } from "drizzle-orm"
+import { type Run, runs } from "@envoyos/workflows/Schema"
+import { and, eq, inArray } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 
@@ -167,7 +169,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         let cleanupPending = false
         const run = (body: unknown) =>
           transaction((call) =>
-            execute(call, "os.localhost", body, () => Effect.succeed(cleanupPending), retireStorage)
+            execute(call, "os.localhost", body, () => Effect.succeed(cleanupPending), retireStorage, pendingWork)
           )
         const install = Effect.fnUntraced(function*(release: ReturnType<ReturnType<typeof publisher>>) {
           const plan = yield* run({ action: "plan", ...release }).pipe(Effect.flatMap(approval))
@@ -240,6 +242,40 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         const first = yield* install(release)
         const tasks = publisher("tasks")
         const second = yield* install(tasks("1.0.0"))
+
+        const queuedRun = (app: string, status: Run["status"], due: number) => ({
+          app,
+          job: "demo.echo",
+          principal: actor.id,
+          key: randomUUID(),
+          digest: "digest",
+          input: {},
+          status,
+          created: 1000,
+          updated: 1000,
+          deadline: 900000,
+          due
+        })
+        const seeded = yield* db.insert(runs).values([
+          queuedRun(first.id, "running", 5000),
+          queuedRun(second.id, "queued", 9000),
+          queuedRun(second.id, "retrying", 7000),
+          queuedRun(second.id, "completed", 1000)
+        ]).returning({ id: runs.id })
+        const listed = yield* run({ action: "list" }).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({
+            id: Schema.String,
+            work: Schema.Struct({ busy: Schema.Boolean, wakeAt: Schema.NullOr(Schema.Number) })
+          }))))
+        )
+        assert.deepStrictEqual(
+          listed.map(({ id, work }) => [id, work]).sort(),
+          [
+            [first.id, { busy: true, wakeAt: null }],
+            [second.id, { busy: false, wakeAt: 7000 }]
+          ].sort()
+        )
+        yield* db.delete(runs).where(inArray(runs.id, seeded.map((row) => row.id)))
         yield* transaction((call) => requireCredential(call, first.id, second.credential)).pipe(
           expectFailure({ _tag: "Unauthorized" })
         )

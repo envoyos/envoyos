@@ -153,13 +153,26 @@ const propose = Effect.fn("Deployment.plan")(
   }
 )
 
+/**
+ * Durable work of one installation. `busy` means a run is executing. `wakeAt` is the earliest due time, in Unix
+ * milliseconds, of a run waiting for a worker.
+ * @internal
+ */
+export interface Work {
+  readonly busy: boolean
+  readonly wakeAt: number | null
+}
+
+const idle: Work = { busy: false, wakeAt: null }
+
 /** @internal */
 export const execute = Effect.fn("Deployment.execute")(function*<E>(
   call: Call,
   domain: string,
   body: unknown,
   pendingRemoval: (tx: Call["tx"], app: string) => Effect.Effect<boolean, E>,
-  retireStorage: (tx: Call["tx"], scope: { app: string }, now: number) => Effect.Effect<void, E>
+  retireStorage: (tx: Call["tx"], scope: { app: string }, now: number) => Effect.Effect<void, E>,
+  pendingWork: (tx: Call["tx"]) => Effect.Effect<ReadonlyMap<string, Work>, E>
 ) {
   if (call.origin !== "local" || call.actor?.kind !== "owner") return yield* new Forbidden()
   if (!call.actor.fresh) return yield* new FreshSignInRequired()
@@ -171,7 +184,13 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   if (input.action === "list") {
     const rows = yield* call.tx.select({ row: installations, operation: operations.operation }).from(installations)
       .leftJoin(operations, eq(operations.installation, installations.id)).orderBy(installations.slug)
-    return rows.map(({ row, operation }) => ({ ...describe(row), pending: operation !== null || !!row.restoring }))
+    const work = yield* pendingWork(call.tx)
+
+    return rows.map(({ row, operation }) => ({
+      ...describe(row),
+      pending: operation !== null || !!row.restoring,
+      work: work.get(row.id) ?? idle
+    }))
   }
   if ("signed" in input) return yield* propose(call, domain, input)
   if ("slug" in input) {

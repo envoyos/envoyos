@@ -9,6 +9,7 @@ import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import type { Principal } from "@envoyos/protocol/Identity"
+import type { runStatus } from "@envoyos/protocol/Workflows"
 import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, asc, count, desc, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -257,4 +258,26 @@ export const retry = Effect.fn("Runs.retry")(function*(id: RunId, key: string) {
       id
     )
   }))
+})
+
+const executing: Array<typeof runStatus.Type> = ["running", "dispatching", "reconciling"]
+const waiting: Array<typeof runStatus.Type> = ["queued", "retrying", "waiting_capacity"]
+
+/**
+ * Pending work per installation in one grouped scan of the `runs_active` index. `busy` means a run is executing.
+ * `wakeAt` is the earliest `due` time, in Unix milliseconds, of a run waiting for a worker. The host keeps an
+ * installation awake while it is busy and wakes a sleeping one before `wakeAt`. Installations with neither are absent.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const pendingWork = Effect.fnUntraced(function*(tx: Transaction) {
+  const rows = yield* tx.select({
+    app: runs.app,
+    busy: sql<boolean>`bool_or(${inLiterals(runs.status, executing)})`,
+    wakeAt: sql<number | null>`min(${runs.due}) filter (where ${inLiterals(runs.status, waiting)})`.mapWith(Number)
+  }).from(runs).where(inLiterals(runs.status, [...executing, ...waiting])).groupBy(runs.app)
+
+  return new Map(rows.map(({ app, busy, wakeAt }) => [app, { busy, wakeAt }]))
 })

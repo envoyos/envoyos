@@ -403,7 +403,7 @@ Command.make("operator").pipe(
       }
       const config = yield* serverConfig
       yield* withCall((call) =>
-        deployApplication(call, config.domain + config.suffix, request, pendingRemoval, retireStorage)
+        deployApplication(call, config.domain + config.suffix, request, pendingRemoval, retireStorage, Runs.pendingWork)
       )
     })),
     ...telemetryCommands(asOwner),

@@ -380,6 +380,19 @@ export const Manifest = Schema.Struct({
 export type Manifest = typeof Manifest.Type
 
 /**
+ * Whether the host may stop an idle installation until its next job is due. Only background apps with no web surface
+ * qualify. Core calls `/envoyos/document` on an app that declares `sharing.documents`, so such an app stays running.
+ * The host still keeps paused, pending and restoring installations out of the sleep policy.
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
+export const sleeps = (manifest: Manifest): boolean =>
+  manifest.profile === "background" && !manifest.surfaces?.includes("web") &&
+  !manifest.capabilities.required.includes("sharing.documents") &&
+  !manifest.capabilities.optional.includes("sharing.documents")
+
+/**
  * Validate an author declaration at startup and preserve its capability literals for discovery.
  * @stability unstable
  * @category constructors

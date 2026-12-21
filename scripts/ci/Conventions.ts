@@ -144,7 +144,7 @@ function inspectFile(file: string, text: string): Array<Violation> {
   }
 
   // Callers serialize each function of an inline program with its source text, so the module may hold nothing
-  // else a function could reference: only type imports, types and exported functions.
+  // else a function could reference: only type imports, types and exported functions, and no dynamic import.
   if (/\/inline\//.test(file)) {
     for (const statement of body) {
       const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement
@@ -155,6 +155,8 @@ function inspectFile(file: string, text: string): Array<Violation> {
             statement.type === "ExportNamedDeclaration" && declaration.type === "FunctionDeclaration")
       if (!allowed) report("inline-program", statement.start)
     }
+    // Compilers rewrite a dynamic import into a call to a helper the serialized function cannot reach.
+    for (const match of text.matchAll(/\bimport\s*\(/g)) report("inline-program", match.index)
   }
 
   return violations

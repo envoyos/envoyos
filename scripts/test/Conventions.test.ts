@@ -28,6 +28,24 @@ it("reports missing module docs, incomplete export docs and missing import group
   ])
 })
 
+it("reports inline programs that reach outside their functions", () => {
+  const program = "export function run(src: string) {\n  return import(src)\n}\n"
+  const violations = inspectConventions(
+    new Map([
+      [
+        "a/inline/Value.ts",
+        moduleDoc + "import { x } from \"./x.ts\"\n\n" + exportDoc + "export function run() {\n  x()\n}\n"
+      ],
+      ["a/inline/Dynamic.ts", moduleDoc + exportDoc + program]
+    ])
+  )
+
+  assert.deepStrictEqual(violations.map(({ rule, file }) => [rule, file]), [
+    ["inline-program", "a/inline/Value.ts"],
+    ["inline-program", "a/inline/Dynamic.ts"]
+  ])
+})
+
 it("accepts documented, internal, overloaded and re-exported declarations", () => {
   const violations = inspectConventions(
     new Map([

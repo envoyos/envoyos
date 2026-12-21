@@ -13,7 +13,7 @@ import {
   Transfer
 } from "@envoyos/sdk/Storage"
 import { Effect, Schema, Stream } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
 import { createHash } from "node:crypto"
 import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
 
@@ -208,22 +208,16 @@ export const download = Effect.fn("Storage.download")(function*(resource: string
 const sendPart = Effect.fnUntraced(
   function*(resource: string, id: string, number: number, body: Uint8Array<ArrayBuffer>) {
     const { url } = yield* sign(resource, id, number)
-    const send = yield* FetchHttpClient.Fetch
+    const client = HttpClient.withScope(yield* HttpClient.HttpClient)
     // Never follow a redirect with private bytes or attach a provider URL to a trace.
-    const status = yield* Effect.tryPromise({
-      try: async (signal) => {
-        const response = await send(url, {
-          method: "PUT",
-          body,
-          signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]),
-          redirect: "error",
-          credentials: "omit"
-        })
-        await response.body?.cancel()
-        return response.status
-      },
-      catch: () => new StorageFailure({ reason: "Unavailable" })
-    })
+    const status = yield* client.put(url, { body: HttpBody.uint8Array(body) }).pipe(
+      Effect.map((response) => response.status),
+      Effect.scoped,
+      Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", credentials: "omit" }),
+      Effect.timeout("120 seconds"),
+      Effect.mapError(() => new StorageFailure({ reason: "Unavailable" }))
+    )
     if (status === 401 || status === 403) return yield* new StorageFailure({ reason: "Expired" })
     if (status < 200 || status >= 300) return yield* new StorageFailure({ reason: "Unavailable" })
   }

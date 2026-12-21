@@ -6,7 +6,7 @@
 import * as PgClient from "@effect/sql-pg/PgClient"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Clock, Config, Context, Duration, Effect, FileSystem, Layer, Option, Ref, Schedule } from "effect"
-import { HttpRouter, HttpServerResponse } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import type { MigrationError } from "./Database.ts"
 import { issuerTransport } from "./IssuerTransport.ts"
 
@@ -31,15 +31,15 @@ export const recordWorkerContact = Effect.fnUntraced(function*(connected: boolea
   yield* Ref.set(yield* WorkerContact, { at, connected })
 })
 
-const reach = (issuer: string) =>
-  Effect.tryPromise({
-    try: async (signal) => {
-      const response = await fetch(issuer + "/health/ready", { signal, redirect: "error" })
-      await response.body?.cancel()
-      return response.status === 200
-    },
-    catch: () => false
-  }).pipe(Effect.timeout("1500 millis"), Effect.orElseSucceed(() => false))
+// Any failure, including a timeout, reads as an unreachable issuer. The scope releases the unread body.
+const reach = (client: HttpClient.HttpClient, issuer: string) =>
+  HttpClient.withScope(client).get(issuer + "/health/ready").pipe(
+    Effect.map((response) => response.status === 200),
+    Effect.scoped,
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+    Effect.timeout("1500 millis"),
+    Effect.orElseSucceed(() => false)
+  )
 
 /** @internal */
 export const probe = Effect.fnUntraced(function*(
@@ -101,6 +101,7 @@ export function health(
 ) {
   return Layer.unwrap(Effect.gen(function*() {
     const sql = yield* PgClient.PgClient
+    const client = yield* HttpClient.HttpClient
     const issuer = yield* Config.option(Config.NonEmptyString("ENVOYOS_ISSUER"))
     const transport = Option.isSome(issuer) ? yield* issuerTransport(issuer.value) : undefined
     const managed = yield* Config.Boolean("ENVOYOS_PROBE_FILE").pipe(Config.withDefault(false))
@@ -109,7 +110,7 @@ export function health(
       verify.pipe(Effect.provideService(PgClient.PgClient, sql)),
       sql.poolStats,
       app.database?.minimum ?? 1,
-      transport ? reach(transport.address) : undefined,
+      transport ? reach(client, transport.address) : undefined,
       !options?.local && (app.database?.requiresIssuer ?? true),
       managed ?
         Effect.scoped(Effect.timed(sql.reserve)).pipe(

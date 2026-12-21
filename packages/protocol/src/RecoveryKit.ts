@@ -47,9 +47,19 @@ export const downloadWindow = 10 * 60 * 1000
  */
 export const kitMagic = new TextEncoder().encode("EnvoyOS1")
 
+/**
+ * A recovery kit operation failed. `Invalid` means the file is too large, malformed, tampered with or the passphrase
+ * is wrong; the two cannot be told apart. `Crypto` means the browser's Web Crypto API refused a key operation.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class RecoveryKitError extends Schema.TaggedError<RecoveryKitError>(
+  "@envoyos/protocol/RecoveryKit/RecoveryKitError"
+)("RecoveryKitError", { reason: Schema.Literals(["Invalid", "Crypto"]) }) {}
+
 const saltEnd = kitMagic.length + 16
 const header = saltEnd + 12
-const invalid = "Check the recovery kit and passphrase."
 
 function kitHex(bytes: Uint8Array) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
@@ -57,17 +67,21 @@ function kitHex(bytes: Uint8Array) {
 
 const deriveKey = Effect.fnUntraced(function*(passphrase: Redacted.Redacted<string>, salt: Uint8Array<ArrayBuffer>) {
   const password = new TextEncoder().encode(Redacted.value(passphrase))
-  const base = yield* Effect.tryPromise(() => crypto.subtle.importKey("raw", password, "PBKDF2", false, ["deriveBits"]))
-    .pipe(Effect.ensuring(Effect.sync(() => password.fill(0))))
+  const base = yield* Effect.tryPromise({
+    try: () => crypto.subtle.importKey("raw", password, "PBKDF2", false, ["deriveBits"]),
+    catch: () => new RecoveryKitError({ reason: "Crypto" })
+  }).pipe(Effect.ensuring(Effect.sync(() => password.fill(0))))
 
   return new Uint8Array(
-    yield* Effect.tryPromise(() =>
-      crypto.subtle.deriveBits(
-        { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600000 },
-        base,
-        256
-      )
-    )
+    yield* Effect.tryPromise({
+      try: () =>
+        crypto.subtle.deriveBits(
+          { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600000 },
+          base,
+          256
+        ),
+      catch: () => new RecoveryKitError({ reason: "Crypto" })
+    })
   )
 })
 
@@ -85,14 +99,15 @@ export const prepareKit = Effect.fnUntraced(function*(passphrase: Redacted.Redac
 })
 
 /**
- * Decrypt a recovery kit with the owner passphrase. Fails when the file is too large, malformed or the passphrase is wrong.
+ * Decrypt a recovery kit with the owner passphrase. Fails with `RecoveryKitError` `Invalid` when the file is too large,
+ * malformed or the passphrase is wrong.
  * @stability unstable
  * @category decoding
  * @since 0.0.1
  */
 export const decryptKit = Effect.fnUntraced(function*(file: Uint8Array, passphrase: Redacted.Redacted<string>) {
   if (file.length > kitLimit || file.length <= header + 16 || !kitMagic.every((b, i) => file[i] === b)) {
-    return yield* Effect.fail(invalid)
+    return yield* new RecoveryKitError({ reason: "Invalid" })
   }
 
   const bytes = file.buffer instanceof ArrayBuffer ?
@@ -100,22 +115,28 @@ export const decryptKit = Effect.fnUntraced(function*(file: Uint8Array, passphra
     new Uint8Array(file)
   const salt = bytes.subarray(kitMagic.length, saltEnd)
   const derived = yield* deriveKey(passphrase, salt)
-  const key = yield* Effect.tryPromise(() => crypto.subtle.importKey("raw", derived, "AES-GCM", false, ["decrypt"]))
+  const key = yield* Effect.tryPromise({
+    try: () => crypto.subtle.importKey("raw", derived, "AES-GCM", false, ["decrypt"]),
+    catch: () => new RecoveryKitError({ reason: "Crypto" })
+  })
 
   return new Uint8Array(
-    yield* Effect.tryPromise(() =>
-      crypto.subtle.decrypt(
-        {
-          name: "AES-GCM",
-          iv: bytes.subarray(saltEnd, header),
-          additionalData: bytes.subarray(0, header)
-        },
-        key,
-        bytes.subarray(header)
-      )
-    )
+    yield* Effect.tryPromise({
+      try: () =>
+        crypto.subtle.decrypt(
+          {
+            name: "AES-GCM",
+            iv: bytes.subarray(saltEnd, header),
+            additionalData: bytes.subarray(0, header)
+          },
+          key,
+          bytes.subarray(header)
+        ),
+      // AES-GCM rejects a wrong key and tampered bytes alike.
+      catch: () => new RecoveryKitError({ reason: "Invalid" })
+    })
   )
-}, Effect.mapError(() => invalid))
+})
 
 /**
  * Authenticate a saved kit and return proof for that download without uploading its contents.
@@ -125,14 +146,19 @@ export const decryptKit = Effect.fnUntraced(function*(file: Uint8Array, passphra
  */
 export const confirmKit = Effect.fnUntraced(function*(file: Uint8Array, passphrase: Redacted.Redacted<string>) {
   const payload = yield* decryptKit(file, passphrase)
-  const digest = yield* Effect.tryPromise(() => crypto.subtle.digest("SHA-256", payload))
-    .pipe(Effect.ensuring(Effect.sync(() => payload.fill(0))))
+  const digest = yield* Effect.tryPromise({
+    try: () => crypto.subtle.digest("SHA-256", payload),
+    catch: () => new RecoveryKitError({ reason: "Crypto" })
+  }).pipe(Effect.ensuring(Effect.sync(() => payload.fill(0))))
 
   // Distinguish re-exports of identical installation files under a fresh passphrase.
   const binding = new Uint8Array(header + digest.byteLength)
   binding.set(file.subarray(0, header))
   binding.set(new Uint8Array(digest), header)
-  const proof = yield* Effect.tryPromise(() => crypto.subtle.digest("SHA-256", binding))
+  const proof = yield* Effect.tryPromise({
+    try: () => crypto.subtle.digest("SHA-256", binding),
+    catch: () => new RecoveryKitError({ reason: "Crypto" })
+  })
 
   return { action: "confirmKit", proof: kitHex(new Uint8Array(proof)) } as const
 })

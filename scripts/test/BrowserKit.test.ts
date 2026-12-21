@@ -17,8 +17,8 @@ it.effect("opens Console kits offline and rejects altered bytes, wrong passphras
     const proof = yield* confirmKit(first, password)
     assert.notStrictEqual((yield* confirmKit(next, replacement)).proof, proof.proof)
     assert.deepStrictEqual(yield* openKit(first, password), raw)
-    yield* openKit(next, password).pipe(expectFailure("Check the recovery kit and passphrase."))
+    yield* openKit(next, password).pipe(expectFailure({ _tag: "RecoveryKitError", reason: "Invalid" }))
 
     next[next.length - 1] ^= 1
-    assert.strictEqual(yield* Effect.flip(confirmKit(next, replacement)), "Check the recovery kit and passphrase.")
+    yield* confirmKit(next, replacement).pipe(expectFailure({ _tag: "RecoveryKitError", reason: "Invalid" }))
   }))

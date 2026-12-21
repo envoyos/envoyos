@@ -10,7 +10,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTi
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { failureTag } from "../../../lib/accessFailure.ts"
@@ -29,11 +29,6 @@ export function FileLocation() {
   const [review, setReview] = useState<{ destination: Destination; revision: string }>()
   const report = Option.getOrUndefined(AsyncResult.value(result))
   const moving = report?.state === "moving"
-  useEffect(() => {
-    if (!moving) return
-    const timer = setInterval(refresh, 3000)
-    return () => clearInterval(timer)
-  }, [moving, refresh])
   if (result._tag === "Initial") {
     return (
       <Skeleton loading label="Loading file location">

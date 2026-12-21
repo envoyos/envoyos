@@ -8,10 +8,12 @@ import { origins } from "@envoyos/react/Branding"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { GlobeIcon } from "@envoyos/ui/icons"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { failureTag } from "../../../lib/accessFailure.ts"
+import { hostPickupMillis } from "../../platform/atoms/host.ts"
+import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { domainLink, move } from "../atoms/configuration.ts"
 import type { DomainHost, DomainPreview } from "../model/domain.ts"
 import { DomainAddresses } from "./DomainAddresses.tsx"
@@ -55,32 +57,19 @@ export function DomainSettings(
   const change = useMutation({ registry, atom: move })
   const link = useMutation({ registry, atom: domainLink })
   const [editing, edit] = useState(false)
-  const [waiting, wait] = useState("")
+  const [queued, queue] = useState<{ readonly id: string; readonly checkedAt: number }>()
+  const [sending, send] = useState(false)
   const [error, report] = useState("")
   const status = host.domainChange
   const pending = pendingDomain(status)
-  const receipt = host.history.find((row) => row.id === waiting)
-  const busy = offline || !!waiting || host.history[0]?.phase === "running"
+  const receipt = queued && host.history.find((row) => row.id === queued.id)
+  // The server clock bounds the wait, so a host that never records the request releases the controls.
+  const waiting = !!queued && (!receipt || receipt.phase === "running") &&
+    (host.checkedAt ?? 0) - queued.checkedAt < hostPickupMillis
+  const busy = offline || sending || waiting || host.history[0]?.phase === "running"
+  const failure = receipt?.phase === "failed" ? receipt.message : error
   const verify = failureTag(change.result) === "FreshSignInRequired" ||
     failureTag(link.result) === "FreshSignInRequired"
-
-  useEffect(() => {
-    if (!waiting || !refresh) return
-    if (receipt && receipt.phase !== "running") {
-      if (receipt.phase === "failed") report(receipt.message)
-      wait("")
-      return
-    }
-    const timer = setInterval(refresh, 2000)
-    const timeout = setTimeout(() => {
-      wait("")
-      refresh()
-    }, 90000)
-    return () => {
-      clearInterval(timer)
-      clearTimeout(timeout)
-    }
-  }, [waiting, receipt?.phase, refresh])
 
   function submit(payload: DomainRequest, automatic = false) {
     if (simulate) {
@@ -89,15 +78,15 @@ export function DomainSettings(
       return
     }
 
-    wait("sending")
+    send(true)
     report("")
     void change.submitExit({ payload }).then((exit) => {
+      send(false)
       refresh()
       if (exit._tag === "Success") {
-        wait(exit.value.id)
+        queue({ id: exit.value.id, checkedAt: host.checkedAt ?? 0 })
         edit(false)
       } else {
-        wait("")
         report("Couldn’t start this step. Refresh the plan and check that your owner password is set.")
       }
     })
@@ -127,6 +116,7 @@ export function DomainSettings(
 
   return (
     <section className="grid min-w-0 gap-5 wrap-anywhere">
+      {waiting && refresh && <HostRequestPolling />}
       <div className="grid gap-4 rounded-xl border border-hairline bg-panel/40 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
@@ -204,7 +194,7 @@ export function DomainSettings(
               Sign in again to continue
             </a>
           ) :
-          error && <p role="alert" className="text-warning-fg">{error}</p>}
+          failure && <p role="alert" className="text-warning-fg">{failure}</p>}
         {waiting && <p role="status">Waiting for the installation agent…</p>}
       </div>
       <DomainAddresses hosts={host.setup.hosts} apps={host.managed.map((app) => new URL(app.origin).hostname)} />

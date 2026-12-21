@@ -40,8 +40,6 @@ export const inviteGuest: Operation = ({ row, params }, get) =>
     )
   )
 
-/** @internal */
-export const hostQuery = EnvoyosApiClient.query("installations", "agent", { reactivityKeys: queryKeys.platform.list })
 const submit = EnvoyosApiClient.mutation("installations", "submit")
 
 /** @internal */

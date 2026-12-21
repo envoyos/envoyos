@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.1.0
  */
-import type { Agent, Managed } from "@envoyos/protocol/Agent"
+import type { HostStatus, Managed } from "@envoyos/protocol/Agent"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 
 const app = (slug: string, id: string): typeof Managed.Type => ({
@@ -26,9 +26,13 @@ const app = (slug: string, id: string): typeof Managed.Type => ({
 })
 
 /** @internal */
-export function previewHost(): typeof Agent.Type {
+export function previewHost(): typeof HostStatus.Type {
+  const now = Date.now()
+
   return {
-    at: Date.now(),
+    at: now,
+    offline: false,
+    checkedAt: now,
     domain: "example.com",
     capacity: 64,
     review: null,

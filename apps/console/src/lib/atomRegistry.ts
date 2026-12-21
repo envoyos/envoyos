@@ -5,7 +5,7 @@
  */
 import type { SystemBootstrap } from "@envoyos/api/Bootstrap"
 import { apiConnectionAtom } from "@envoyos/client/Atoms"
-import type { Agent } from "@envoyos/protocol/Agent"
+import type { HostStatus } from "@envoyos/protocol/Agent"
 import type { ConfigurationRequest, HostProviders } from "@envoyos/protocol/HostProviders"
 import { createRuntime } from "@envoyos/react/Runtime"
 import { Data, Effect } from "effect"
@@ -66,7 +66,7 @@ interface Source {
     apply: (request: typeof ConfigurationRequest.Type) => typeof HostProviders.Type | undefined
   }
   searchPreview?: SearchModelSource
-  hostPreview?: () => typeof Agent.Type
+  hostPreview?: () => typeof HostStatus.Type
   list: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
   detail: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
   write: (action: Change["action"]) => Operation

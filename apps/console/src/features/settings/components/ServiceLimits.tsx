@@ -16,18 +16,14 @@ import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Schema } from "effect"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { deliveryAtom } from "../../observability/atoms/telemetry.ts"
+import { deliveryStatusAtom } from "../../observability/atoms/telemetry.ts"
 
 function ExportStatus() {
-  const result = useAtomValue(deliveryAtom("1h"))
-  const refresh = useAtomRefresh(deliveryAtom("1h"))
-  useEffect(() => {
-    const timer = setInterval(refresh, 20000)
-    return () => clearInterval(timer)
-  }, [refresh])
+  const result = useAtomValue(deliveryStatusAtom)
+  const refresh = useAtomRefresh(deliveryStatusAtom)
   if (result._tag === "Initial") {
     return (
       <Skeleton loading label="Checking delivery">

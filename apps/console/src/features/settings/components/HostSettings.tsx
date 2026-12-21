@@ -10,11 +10,12 @@ import { Button } from "@envoyos/ui/button"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { failureTag } from "../../../lib/accessFailure.ts"
-import { hostQuery } from "../../platform/atoms/installations.ts"
+import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
+import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { apply, review } from "../atoms/configuration.ts"
 import { DomainSettings, PreviewDomains } from "./DomainSettings.tsx"
 import { HostControls } from "./HostControls.tsx"
@@ -23,33 +24,17 @@ import { RuntimeFields } from "./RuntimeFields.tsx"
 
 function LiveSettings() {
   const { operator, view } = useScreen()
-  const result = useAtomValue(hostQuery)
-  const refresh = useAtomRefresh(hostQuery)
   const registry = operator.runtime.registry
   const planning = useMutation({ registry, atom: review })
   const applying = useMutation({ registry, atom: apply })
+  const [queued, queue] = useState<{ readonly id: string; readonly checkedAt: number }>()
+  const result = useAtomValue(hostStatusAtom)
+  const refresh = useAtomRefresh(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
-  const [waiting, poll] = useState<string>()
-  const busy = !!waiting || host?.history[0]?.phase === "running"
-
-  useEffect(() => {
-    const timer = setInterval(refresh, busy ? 2000 : 20000)
-    return () => clearInterval(timer)
-  }, [busy, refresh])
-
-  useEffect(() => {
-    if (!waiting) return
-    if (host?.history.some((row) => row.id === waiting)) {
-      poll(undefined)
-      return
-    }
-  }, [host, waiting])
-
-  useEffect(() => {
-    if (!waiting) return
-    const timer = setTimeout(() => poll(undefined), 90000)
-    return () => clearTimeout(timer)
-  }, [waiting])
+  // Wait until the host records the request, or until the server clock passes the pickup window.
+  const waiting = queued && host && !host.history.some((row) => row.id === queued.id) &&
+    host.checkedAt - queued.checkedAt < hostPickupMillis
+  const offline = result._tag === "Failure" || !!host?.offline
 
   if (result._tag === "Initial") {
     if (view.area === "domains") {
@@ -84,7 +69,7 @@ function LiveSettings() {
       <DomainSettings
         host={host}
         refresh={refresh}
-        offline={result._tag === "Failure" || Date.now() - host.at > 90000}
+        offline={offline}
       />
     )
   }
@@ -94,28 +79,31 @@ function LiveSettings() {
   }
 
   return (
-    <HostControls
-      host={host}
-      status={host.providers}
-      refresh={refresh}
-      offline={result._tag === "Failure" || Date.now() - host.at > 90000}
-      verify={failureTag(planning.result) === "FreshSignInRequired" ||
-        failureTag(applying.result) === "FreshSignInRequired"}
-      plan={(payload, receive) => {
-        void planning.submitExit({ payload }).then((exit) => {
-          if (exit._tag === "Success") return receive(exit.value)
-          refresh()
-          receive()
-        })
-      }}
-      submit={(payload, complete) => {
-        void applying.submitExit({ payload }).then((exit) => {
-          poll(payload.operation)
-          refresh()
-          complete(exit._tag === "Success")
-        })
-      }}
-    />
+    <>
+      {waiting && <HostRequestPolling />}
+      <HostControls
+        host={host}
+        status={host.providers}
+        refresh={refresh}
+        offline={offline}
+        verify={failureTag(planning.result) === "FreshSignInRequired" ||
+          failureTag(applying.result) === "FreshSignInRequired"}
+        plan={(payload, receive) => {
+          void planning.submitExit({ payload }).then((exit) => {
+            if (exit._tag === "Success") return receive(exit.value)
+            refresh()
+            receive()
+          })
+        }}
+        submit={(payload, complete) => {
+          void applying.submitExit({ payload }).then((exit) => {
+            if (host) queue({ id: payload.operation, checkedAt: host.checkedAt })
+            refresh()
+            complete(exit._tag === "Success")
+          })
+        }}
+      />
+    </>
   )
 }
 

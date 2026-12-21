@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Agent, DeploymentRequest, Managed, Request, Review } from "@envoyos/protocol/Agent"
+import type { DeploymentRequest, HostStatus, Managed, Request, Review } from "@envoyos/protocol/Agent"
 import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
@@ -19,12 +19,13 @@ import { useEffect, useState } from "react"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/records.ts"
-import { hostQuery } from "../atoms/installations.ts"
+import { hostStatusAtom } from "../atoms/host.ts"
 import { restoring, runtimeState } from "../model/installation.ts"
 import { Settings, settings } from "./ApplicationSettings.tsx"
 import { AppPoints } from "./AppPoints.tsx"
 import { AppUpdates } from "./AppUpdates.tsx"
 import { HostHealth } from "./HostHealth.tsx"
+import { HostRequestPolling } from "./HostRequestPolling.tsx"
 import { TrustReview } from "./TrustReview.tsx"
 
 type App = typeof Managed.Type
@@ -261,7 +262,7 @@ function Host(
   { host, refresh, updatesOnly, stale, installationId }: {
     installationId?: string | undefined
     updatesOnly: boolean
-    host: typeof Agent.Type
+    host: typeof HostStatus.Type
     refresh: () => void
     stale: boolean
   }
@@ -275,11 +276,7 @@ function Host(
   const latest = host.history[0]
   const receipt = host.history.find((item) => item.id === pending)
   const busy = result.waiting || !!pending || latest?.phase === "running"
-  const offline = Date.now() - host.at > 90000
-  useEffect(() => {
-    const timer = setInterval(refresh, busy ? 2000 : 20000)
-    return () => clearInterval(timer)
-  }, [busy, refresh])
+  const offline = host.offline
   useEffect(() => {
     if (!receipt || receipt.phase === "running") return
     setPending("")
@@ -308,6 +305,7 @@ function Host(
     return (
       <section className="grid min-w-0 gap-3 rounded-lg border border-hairline p-4">
         <h3 className="font-medium">Runtime</h3>
+        {pending && !operator.preview && <HostRequestPolling />}
         {stale && <Button variant="ghost" onClick={refresh}>Refresh host status</Button>}
         {offline && <p role="status">The host stopped responding.</p>}
         <Controls
@@ -329,6 +327,7 @@ function Host(
 
   return (
     <section className="mx-3 my-4 grid min-w-0 gap-3 rounded-lg border border-hairline p-4 text-sm wrap-anywhere @min-[720px]:mx-[22px]">
+      {pending && !operator.preview && <HostRequestPolling />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{updatesOnly ? "Application updates" : "Application host"}</h2>
         <span className="text-xs text-fg-muted">
@@ -475,8 +474,8 @@ export function ApplicationHost({ updatesOnly = false, installationId }: {
 }
 
 function LiveHost({ updatesOnly, installationId }: { updatesOnly: boolean; installationId?: string | undefined }) {
-  const result = useAtomValue(hostQuery)
-  const refresh = useAtomRefresh(hostQuery)
+  const result = useAtomValue(hostStatusAtom)
+  const refresh = useAtomRefresh(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
   if (host) {
     return (

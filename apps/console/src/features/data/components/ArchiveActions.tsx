@@ -15,7 +15,8 @@ import { useEffect, useRef, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { failureTag } from "../../../lib/accessFailure.ts"
-import { hostQuery } from "../../platform/atoms/installations.ts"
+import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
+import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 
 const submit = EnvoyosApiClient.mutation("installations", "submit").pipe(Atom.setIdleTTL(0))
 const recoveryDescription =
@@ -35,14 +36,17 @@ export function ArchiveActions() {
 
 function LiveActions() {
   const { operator, href, view, pending: loading } = useScreen()
-  const result = useAtomValue(hostQuery)
-  const refresh = useAtomRefresh(hostQuery)
+  const result = useAtomValue(hostStatusAtom)
+  const refresh = useAtomRefresh(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
   const command = useMutation({ atom: submit, registry: operator.runtime.registry })
-  const [pending, setPending] = useState<string>()
+  const [pending, setPending] = useState<{ readonly id: string; readonly checkedAt: number }>()
   const [error, report] = useState("")
-  const receipt = host?.history.find((entry) => pending ? entry.id === pending : entry.action.startsWith("archive "))
-  const busy = !!pending || host?.history[0]?.phase === "running"
+  const receipt = host?.history.find((entry) => pending ? entry.id === pending.id : entry.action.startsWith("archive "))
+  // The server clock bounds the wait for the host to record the request.
+  const unacknowledged = !!pending && !receipt && !!host && host.checkedAt - pending.checkedAt >= hostPickupMillis
+  const waiting = !!pending && !receipt && !unacknowledged
+  const busy = waiting || (!!pending && receipt?.phase === "running") || host?.history[0]?.phase === "running"
   const refreshed = useRef<string | undefined>(undefined)
 
   useEffect(() => {
@@ -51,21 +55,6 @@ function LiveActions() {
     setPending(undefined)
     operator.list(view).invalidate()
   }, [receipt, operator, view, loading])
-
-  useEffect(() => {
-    if (!busy) return
-    const timer = setInterval(refresh, 2500)
-    return () => clearInterval(timer)
-  }, [busy, refresh])
-
-  useEffect(() => {
-    if (!pending || receipt) return
-    const timer = setTimeout(() => {
-      report("The host did not acknowledge this request. Check its activity before retrying.")
-      setPending(undefined)
-    }, 90000)
-    return () => clearTimeout(timer)
-  }, [pending, receipt])
 
   if (result._tag === "Initial") {
     return (
@@ -85,7 +74,7 @@ function LiveActions() {
   }
   if (!host?.kit) return null
   const remote = host.providers?.archive
-  const offline = result._tag === "Failure" || Date.now() - host.at > 90000
+  const offline = result._tag === "Failure" || host.offline
   return (
     <section className="grid gap-3 rounded-lg border border-hairline p-4 text-sm">
       <h3 className="font-medium">Workspace recovery</h3>
@@ -109,10 +98,10 @@ function LiveActions() {
                 disabled={offline || busy}
                 onClick={() => {
                   report("")
-                  setPending("submitting")
+                  setPending({ id: "", checkedAt: host.checkedAt })
                   void command.submitExit({ payload: { action: "archive", step } }).then((exit) => {
                     if (exit._tag === "Success") {
-                      setPending(exit.value.id)
+                      setPending({ id: exit.value.id, checkedAt: host.checkedAt })
                     } else {
                       setPending(undefined)
                       report("Could not start the operation. Check the host and your sign-in.")
@@ -127,7 +116,11 @@ function LiveActions() {
         )}
       </div>
       {offline && <p role="alert">The host is offline. Check the last successful backup below.</p>}
+      {waiting && <HostRequestPolling />}
       {error && <p role="alert">{error}</p>}
+      {unacknowledged && (
+        <p role="alert">The host did not acknowledge this request. Check its activity before retrying.</p>
+      )}
       {failureTag(command.result) === "FreshSignInRequired" &&
         <a className="underline" href={origins("app").account + "?destination=console"}>Sign in again</a>}
       {receipt && (

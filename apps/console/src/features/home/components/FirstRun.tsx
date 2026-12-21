@@ -10,7 +10,7 @@ import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { hostQuery } from "../../platform/atoms/installations.ts"
+import { hostStatusAtom } from "../../platform/atoms/host.ts"
 
 const steps = [
   "Confirm your address",
@@ -46,7 +46,7 @@ export function FirstRun(props: Backup) {
 }
 
 function HostGuide(props: GuideProps) {
-  const report = useAtomValue(hostQuery)
+  const report = useAtomValue(hostStatusAtom)
 
   if (report._tag === "Initial") {
     return (

@@ -21,7 +21,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, type Entry, humanize } from "../../../lib/records.ts"
 import { registrations } from "../../connections/atoms/connections.ts"
 import { accountProviders } from "../../connections/providerName.ts"
-import { hostQuery } from "../../platform/atoms/installations.ts"
+import { hostStatusAtom } from "../../platform/atoms/host.ts"
 import type { Page } from "../../shell/model/pages.ts"
 import { HostSettings } from "../components/HostSettings.tsx"
 import { providerNeedsAttention } from "../model/providerStatus.ts"
@@ -269,7 +269,7 @@ function Inventory({ host, loading = false }: { host?: typeof Agent.Type; loadin
 }
 
 function LiveInventory() {
-  const result = useAtomValue(hostQuery)
+  const result = useAtomValue(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
 
   return <Inventory loading={result._tag === "Initial"} {...host ? { host } : {}} />

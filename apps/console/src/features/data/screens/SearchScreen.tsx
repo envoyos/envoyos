@@ -8,7 +8,6 @@ import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { DatabaseIcon, LayersIcon, RotateCwIcon } from "@envoyos/ui/icons"
 import { Schema } from "effect"
-import { useEffect } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -82,14 +81,6 @@ function Models({ source }: { source: SearchModelSource }) {
     invalidate: () => registry.refresh(source.models)
   })
   const models = result._tag === "Success" ? result.value : []
-  const building = models.some((model) => model.state === "building" && model.pending > 0)
-
-  // Follow the build until every queued document has a vector or has failed.
-  useEffect(() => {
-    if (!building || pending) return
-    const timer = window.setInterval(() => registry.refresh(source.models), 2000)
-    return () => window.clearInterval(timer)
-  }, [building, pending, registry, source.models])
 
   if (pending || result._tag === "Initial") return <ModelsLayout models={sample} source={source} />
   if (result._tag === "Failure" && !models.length) {

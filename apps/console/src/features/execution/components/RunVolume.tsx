@@ -1,7 +1,7 @@
 import { Button } from "@envoyos/ui/button"
 import { StatusDistribution } from "@envoyos/ui/status-distribution"
-import { useEffect, useState } from "react"
 import { statusKind, StatusValue } from "../../../components/Status.tsx"
+import { useNow } from "../../../hooks/useNow.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Conditions } from "../../../lib/collection.ts"
 import { elapsedSeconds } from "../../../lib/elapsed.ts"
@@ -9,13 +9,7 @@ import { type Entry, keyOf, state, title } from "../../../lib/records.ts"
 
 function QueueAge() {
   const { rows, href } = useScreen()
-  const [now, setNow] = useState(Date.now)
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 15000)
-
-    return () => window.clearInterval(timer)
-  }, [])
+  const now = useNow()
 
   const waiting = rows.filter((row) =>
     (row.status === "queued" || row.status === "waiting_capacity" || row.status === "retrying") &&

@@ -28,14 +28,13 @@ import {
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { Schema } from "effect"
 import { Atom } from "effect/reactivity"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { failureTag } from "../../../lib/accessFailure.ts"
 import { display } from "../../../lib/records.ts"
 import { ApplicationHost } from "../../platform/components/ApplicationHost.tsx"
-import { installationQuery } from "../atoms/installation.ts"
 import { InstalledReleases } from "../components/InstalledReleases.tsx"
 
 type Change = typeof releaseAction.Type
@@ -73,14 +72,6 @@ function Release({ status }: { status: typeof installation.Type }) {
     operator.preview ? "Preview updated" : "Request queued",
     close
   )
-
-  useEffect(() => {
-    if ((!pending && !scheduled) || operator.preview) return
-
-    const timer = window.setInterval(() => operator.runtime.registry.refresh(installationQuery), pending ? 5000 : 60000)
-
-    return () => window.clearInterval(timer)
-  }, [operator, pending, scheduled])
 
   const problem = verify ?
     (

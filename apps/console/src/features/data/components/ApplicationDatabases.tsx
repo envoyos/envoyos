@@ -11,14 +11,14 @@ import { humanize } from "../../../lib/records.ts"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
-import { hostQuery } from "../../platform/atoms/installations.ts"
+import { hostStatusAtom } from "../../platform/atoms/host.ts"
 
 /** @internal */
 export function ApplicationDatabases() {
   const { href } = useScreen()
   const selected = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("database") })
-  const result = useAtomValue(hostQuery)
-  const refresh = useAtomRefresh(hostQuery)
+  const result = useAtomValue(hostStatusAtom)
+  const refresh = useAtomRefresh(hostStatusAtom)
   const apps = result._tag === "Success"
     ? (result.value?.managed ?? []).filter((app) => !app.static && app.status !== "removed")
     : []

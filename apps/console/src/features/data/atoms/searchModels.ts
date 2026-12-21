@@ -7,8 +7,10 @@ import type { SearchModel } from "@envoyos/api/Workspace"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import type { privacy } from "@envoyos/protocol/ai/Profiles"
-import type { AsyncResult } from "effect/reactivity"
-import { Atom } from "effect/reactivity"
+import { Option } from "effect"
+import { AsyncResult, Atom } from "effect/reactivity"
+
+import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
 
 type Models = ReadonlyArray<typeof SearchModel.Type>
 
@@ -24,7 +26,22 @@ export interface SearchModelSource {
   readonly activate: Atom.AtomResultFn<string, Models, unknown>
 }
 
+/**
+ * Poll every 2 seconds while a model has queued documents, so the screen follows a build until every document has
+ * a vector or has failed. Live and preview sources both use it.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const followBuild = refreshWhileVisible<Models, unknown>((result) =>
+  Option.getOrElse(AsyncResult.value(result), () => [])
+      .some((model) => model.state === "building" && model.pending > 0)
+    ? "2 seconds"
+    : undefined
+)
+
 const models = EnvoyosApiClient.query("workspaceMaintenance", "models", { reactivityKeys: queryKeys.inventory.list })
+  .pipe(followBuild)
 const addModel = EnvoyosApiClient.mutation("workspaceMaintenance", "addModel")
 const activateModel = EnvoyosApiClient.mutation("workspaceMaintenance", "activateModel")
 

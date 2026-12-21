@@ -11,6 +11,7 @@ import { Atom } from "effect/reactivity"
 import { sampleAtom } from "../../../atoms/samples.ts"
 
 import { type Projection, rows } from "../../../atoms/context.ts"
+import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
 import type { Entry, View } from "../../../lib/records.ts"
 import { installationsAtom } from "../../platform/atoms/platform.ts"
 import { appMetrics } from "../model/dashboard.ts"
@@ -81,6 +82,12 @@ export const deliveryAtom = Atom.family((since: View["since"]) => EnvoyosApiClie
   query: { since },
   reactivityKeys: queryKeys.telemetry.list
 }))
+
+/**
+ * Delivery counts for the last hour, polled every 20 seconds while the page is visible.
+ * @internal
+ */
+export const deliveryStatusAtom = deliveryAtom("1h").pipe(refreshWhileVisible(() => "20 seconds"))
 
 function metricsProjection(name: typeof panel.Type): Projection {
   return Effect.fnUntraced(function*({ since }, get) {

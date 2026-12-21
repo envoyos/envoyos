@@ -14,11 +14,12 @@ import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Effect, Option, Redacted } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { failureTag } from "../../../lib/accessFailure.ts"
-import { hostQuery } from "../../platform/atoms/installations.ts"
+import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
+import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { requestKit } from "../atoms/kit.ts"
 
 /** @internal */
@@ -29,36 +30,25 @@ export function RecoveryKit() {
 
 function LiveKit() {
   const { operator } = useScreen()
-  const result = useAtomValue(hostQuery)
-  const refresh = useAtomRefresh(hostQuery)
+  const result = useAtomValue(hostStatusAtom)
+  const refresh = useAtomRefresh(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
   const command = useMutation({ atom: requestKit, registry: operator.runtime.registry })
   const [mode, show] = useState<"create" | "verify">()
-  const [pending, wait] = useState<string>()
+  const [pending, wait] = useState<{ readonly id: string; readonly checkedAt: number }>()
   const [claimed, claim] = useState<string>()
   const [working, work] = useState(false)
   const [error, report] = useState("")
-  const receipt = host?.history.find((item) => item.id === pending)
+  const receipt = pending && host?.history.find((item) => item.id === pending.id)
   const latest = host?.history.find((item) => item.action === "kit" || item.action === "confirmKit")
-  const ready = latest?.action === "kit" && latest.phase === "complete" && latest.id !== claimed &&
-    Date.now() - latest.at < downloadWindow
-  const waiting = pending && (!receipt || receipt.phase === "running")
-  const busy = working || !!waiting || host?.history[0]?.phase === "running"
+  const ready = !!host && latest?.action === "kit" && latest.phase === "complete" && latest.id !== claimed &&
+    host.checkedAt - latest.at < downloadWindow
+  const running = !!pending && (!receipt || receipt.phase === "running")
+  // The server clock bounds the wait, so a host that never records the request releases the controls.
+  const waiting = running && !!host && host.checkedAt - pending.checkedAt < hostPickupMillis
+  const stalled = running && !waiting
+  const busy = working || waiting || host?.history[0]?.phase === "running"
   const fresh = failureTag(command.result) === "FreshSignInRequired"
-
-  useEffect(() => {
-    const timer = setInterval(refresh, waiting ? 2000 : 30000)
-    return () => clearInterval(timer)
-  }, [refresh, waiting])
-
-  useEffect(() => {
-    if (!waiting) return
-    const timer = setTimeout(() => {
-      wait(undefined)
-      report("Still waiting for the host. Check its activity before trying again.")
-    }, 90000)
-    return () => clearTimeout(timer)
-  }, [waiting])
 
   if (result._tag === "Initial") {
     return (
@@ -78,7 +68,9 @@ function LiveKit() {
     )
   }
   if (!host?.kit) return null
-  const disabled = busy || result._tag === "Failure" || Date.now() - host.at > 90000
+  const disabled = busy || result._tag === "Failure" || host.offline
+
+  const checkedAt = host.checkedAt
 
   function submit(form: HTMLFormElement) {
     if (disabled) return
@@ -119,7 +111,7 @@ function LiveKit() {
       void command.submitExit({ payload: prepared.value }).then((exit) => {
         work(false)
         if (exit._tag === "Success") {
-          wait(exit.value.id)
+          wait({ id: exit.value.id, checkedAt })
           show(undefined)
         } else report("Could not submit the request. Check the host and sign in again.")
         refresh()
@@ -167,7 +159,9 @@ function LiveKit() {
           </a>
         )}
       </div>
+      {waiting && <HostRequestPolling />}
       {waiting && <p role="status">Waiting for the host…</p>}
+      {stalled && <p role="alert">Still waiting for the host. Check its activity before trying again.</p>}
       {latest?.action === "kit" && latest.id === claimed && (
         <p>Choose Verify saved kit to check the downloaded file.</p>
       )}

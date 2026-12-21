@@ -9,7 +9,7 @@ import { Conflict, Invalid } from "@envoyos/sdk/Errors"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
-import type { SearchModelSource } from "../../features/data/atoms/searchModels.ts"
+import { followBuild, type SearchModelSource } from "../../features/data/atoms/searchModels.ts"
 import type { Entry } from "../../lib/records.ts"
 
 type Model = typeof SearchModel.Type
@@ -75,7 +75,7 @@ export function searchPreview(
 
     models = models.map(build)
     return Effect.succeed(models).pipe(Effect.delay(300))
-  })
+  }).pipe(followBuild)
 
   return {
     models: read,

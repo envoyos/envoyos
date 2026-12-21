@@ -21,7 +21,7 @@ export function make<A>(capacity = 128, ttlMs = 15000) {
     JSON.stringify([installation, kind, id])
   const loading = new Set<{ id: string; resource: string }>()
 
-  // Do not let an in-flight load refill a withdrawn entry.
+  // Do not let an in-flight load refill a withdrawn entry. The load still returns its value to its caller.
   const invalidate = (resource: Parameters<typeof identity>[0]) => Effect.sync(() => {
     const target = identity(resource)
     for (const load of loading) if (load.resource === target) loading.delete(load)
@@ -77,7 +77,9 @@ export function make<A>(capacity = 128, ttlMs = 15000) {
         Effect.sync(() => loading.add(ticket)),
         () => Effect.gen(function*() {
           const value = yield* load
-          if (!loading.has(ticket)) return yield* new AccessDenied()
+          // The load ran under an authorized check, so it equals a read that finished just before the invalidation.
+          // Only the stale copy is withheld from the cache.
+          if (!loading.has(ticket)) return value
 
           if (!entries.has(id) && entries.size >= capacity) {
             const oldest = entries.keys().next()

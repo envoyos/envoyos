@@ -304,3 +304,46 @@ it.effect(
       assert.equal((yield* Effect.flip(invoke))._tag, "IssuerUnavailable")
     }).pipe(Effect.provide(FetchHttpClient.layer))
 )
+
+it.effect("returns a cache load that races an invalidation without storing it", () =>
+  Effect.gen(function*() {
+    const installation = InstallationId.make(randomUUID())
+    const session = InstalledSession.of({
+      installation,
+      name: "Journal",
+      revision: 1,
+      actor: { id: "owner", kind: "owner", fresh: true },
+      csrf: "",
+      check: () =>
+        Effect.succeed(
+          {
+            _tag: "Check",
+            installation,
+            application: "journal",
+            issuer: "https://api.example.org",
+            origin: "https://journal.example.org",
+            decision: "allow",
+            reason: "",
+            source: ""
+          } as const
+        ),
+      invoke: () => Effect.die("unused")
+    })
+    const cache = make<string>()
+    const key = {
+      resource: { installation, kind: "entry", id: "1", revision: 1, sensitivity: "private" as const },
+      operation: "entry.read",
+      variant: "summary"
+    }
+    const racing = Effect.gen(function*() {
+      yield* cache.invalidate(key.resource)
+      return "loaded during a revision bump"
+    })
+
+    const read = (load: Effect.Effect<string>) =>
+      cache.read(key, Effect.void, load).pipe(Effect.provideService(InstalledSession, session))
+
+    assert.strictEqual(yield* read(racing), "loaded during a revision bump")
+    assert.strictEqual(yield* read(Effect.succeed("reloaded")), "reloaded")
+    assert.containsSubset(yield* cache.stats, { hits: 0, misses: 2, size: 1 })
+  }))

@@ -4,4 +4,4 @@
 
 ### Patch Changes
 
-- Split out of `scripts/host`.
+- Updated dependencies

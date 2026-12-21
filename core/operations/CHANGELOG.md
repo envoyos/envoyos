@@ -4,4 +4,4 @@
 
 ### Patch Changes
 
-- Split out of `@envoyos/telemetry`.
+- Updated dependencies

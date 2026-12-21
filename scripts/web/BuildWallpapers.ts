@@ -8,4 +8,6 @@ import { Effect } from "effect"
 
 import { buildWallpapers } from "./WallpaperPacks.ts"
 
-NodeRuntime.runMain(buildWallpapers(process.argv.includes("--record")).pipe(Effect.provide(NodeServices.layer)))
+NodeRuntime.runMain(
+  buildWallpapers({ record: process.argv.includes("--record") }).pipe(Effect.provide(NodeServices.layer))
+)

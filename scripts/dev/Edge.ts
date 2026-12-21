@@ -26,7 +26,7 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
   const disabled = (yield* Config.String("DISABLED").pipe(Config.withDefault(""))).split(",")
   const apps = fixtureApplications("os.localhost").filter((app) => !disabled.includes(app.id))
 
-  yield* buildWallpapers()
+  yield* buildWallpapers({ reuse: true })
 
   // The production policies with local origins. Vite documents differ from the build, so live mode hashes nothing.
   const rendered: Array<RenderedSite> = []

@@ -5,7 +5,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { encodePackage, WallpaperCatalog } from "@envoyos/protocol/WallpaperArchive"
-import { Effect, FileSystem, Schema } from "effect"
+import { Effect, FileSystem, Option, Schema } from "effect"
 
 const version = "1.0.0"
 
@@ -31,11 +31,44 @@ const packs = [
   { id: "horizon", quality: "standard", poster: "gargantua.webp", assets: ["gargantua.png"] }
 ] as const
 
-/** @internal */
-export const buildWallpapers = Effect.fn("Build.wallpapers")(function*(record = false) {
+const source = "apps/home/src/wallpapers/"
+const output = "apps/home/dist/wallpapers/"
+const pinned = source + "catalog.json"
+
+const decodeCatalog = Schema.decodeUnknownEffect(Schema.fromJsonString(WallpaperCatalog))
+
+// Dev starts reuse the last packs when the output catalog is the pinned one, every pack has its recorded size and no
+// source changed since the catalog was written. A missing or unreadable output means a rebuild.
+const unchanged = Effect.fnUntraced(function*() {
   const fs = yield* FileSystem.FileSystem
-  const source = "apps/home/src/wallpapers/"
-  const output = "apps/home/dist/wallpapers/"
+  const written = yield* fs.stat(output + "catalog.json")
+  const built = Option.getOrElse(written.mtime, () => new Date(0)).getTime()
+  const catalog = yield* decodeCatalog(yield* fs.readFileString(output + "catalog.json"))
+
+  if (JSON.stringify(catalog) !== JSON.stringify(yield* decodeCatalog(yield* fs.readFileString(pinned)))) return false
+
+  for (const { sha256, bytes } of catalog.offers) {
+    if (Number((yield* fs.stat(output + sha256 + ".zip")).size) !== bytes) return false
+  }
+
+  for (const name of yield* fs.readDirectory(source, { recursive: true })) {
+    if (Option.getOrElse((yield* fs.stat(source + name)).mtime, () => new Date()).getTime() > built) return false
+  }
+
+  return true
+}, Effect.catch(() => Effect.succeed(false)))
+
+/**
+ * Build every wallpaper pack and check it against the pinned catalog. `record` rewrites the pinned catalog. `reuse`
+ * keeps the existing output when nothing changed; only the dev edge sets it, so release builds always rebuild.
+ * @internal
+ */
+export const buildWallpapers = Effect.fn("Build.wallpapers")(function*(
+  options: { readonly record?: boolean | undefined; readonly reuse?: boolean | undefined } = {}
+) {
+  const fs = yield* FileSystem.FileSystem
+
+  if (options.reuse && (yield* unchanged())) return
 
   yield* fs.makeDirectory(output, { recursive: true })
 
@@ -65,13 +98,9 @@ export const buildWallpapers = Effect.fn("Build.wallpapers")(function*(record = 
   }
 
   const catalog = yield* Schema.decodeUnknownEffect(WallpaperCatalog)({ schemaVersion: 1, offers })
-  const pinned = source + "catalog.json"
+  if (options.record) yield* fs.writeFileString(pinned, JSON.stringify(catalog, null, 2) + "\n")
 
-  if (record) yield* fs.writeFileString(pinned, JSON.stringify(catalog, null, 2) + "\n")
-
-  const expected = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(WallpaperCatalog))(
-    yield* fs.readFileString(pinned)
-  )
+  const expected = yield* decodeCatalog(yield* fs.readFileString(pinned))
   if (JSON.stringify(catalog) !== JSON.stringify(expected)) {
     return yield* Effect.fail("Wallpaper files changed. Review the new version and run pnpm wallpapers:build --record.")
   }

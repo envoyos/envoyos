@@ -47,6 +47,7 @@ export const guestActions = {
 } satisfies Record<string, RecordAction<Guest>>
 
 /**
+ * A change to a guest invitation, named as the server names it.
  * @stability unstable
  * @category models
  * @since 0.0.1

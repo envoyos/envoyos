@@ -14,6 +14,7 @@ import type {
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 
 /**
+ * A signed-in session family.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -21,6 +22,7 @@ import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 export type Session = typeof AccessSession.Type
 
 /**
+ * A paired client.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -28,6 +30,7 @@ export type Session = typeof AccessSession.Type
 export type Device = typeof AccessDevice.Type
 
 /**
+ * A guest invitation.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -35,6 +38,7 @@ export type Device = typeof AccessDevice.Type
 export type Guest = typeof AccessGuest.Type
 
 /**
+ * A saved credential's metadata.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -42,6 +46,7 @@ export type Guest = typeof AccessGuest.Type
 export type Credential = typeof AccessCredential.Type
 
 /**
+ * A share grant.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -49,6 +54,7 @@ export type Credential = typeof AccessCredential.Type
 export type Share = typeof AccessShare.Type
 
 /**
+ * An identity audit record.
  * @stability unstable
  * @category models
  * @since 0.0.1

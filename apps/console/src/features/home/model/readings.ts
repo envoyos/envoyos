@@ -15,6 +15,7 @@ import { Schema } from "effect"
 export const overviewPanels = ["health", "infrastructure", "database", "workflows", "storage", "errors"] as const
 
 /**
+ * One of the overview panels.
  * @stability unstable
  * @category schemas
  * @since 0.0.1

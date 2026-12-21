@@ -10,9 +10,20 @@ import * as Inbox from "@envoyos/notifications/Inbox"
 import { write } from "@envoyos/search/Indexing"
 import { documents } from "@envoyos/search/Schema"
 import { and, eq } from "drizzle-orm"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import type { LiveUpdates } from "../live/LiveUpdates.ts"
 import { providers } from "../workspace/Providers.ts"
+
+/**
+ * The search projection could not run: no enabled provider can load the event's resource. The delivery retries.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class ProjectionError extends Schema.TaggedError<ProjectionError>()("ProjectionError", {
+  reason: Schema.Literals(["UnavailableProvider"])
+}) {}
 
 /**
  * Loads the source before the delivery transaction opens, so no provider read runs inside it. The per-document lock
@@ -28,7 +39,7 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
     function*(claim) {
       const { app, resource, resourceId: id } = claim.event
       const provider = (yield* sources).find((source) => source.app === app && source.kind === resource)
-      if (!provider?.load) return yield* Effect.fail("UnavailableProvider")
+      if (!provider?.load) return yield* new ProjectionError({ reason: "UnavailableProvider" })
       const [current] = yield* provider.load(id)
 
       yield* record(claim, (tx) => Effect.gen(function*() {

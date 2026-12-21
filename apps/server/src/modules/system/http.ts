@@ -24,7 +24,10 @@ const catalog = transact([], (call) =>
       ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {}),
       commands: [],
       capabilities: row.grants
-    })))).pipe(Effect.orDie)
+    })))).pipe(
+    // The catalog endpoint declares no failure. Ingress reports a failed read once and answers 503.
+    Effect.orDie
+  )
 
 /**
  * Status and application discovery for the owner. `OwnerSession` admits the request.

@@ -293,7 +293,10 @@ export const identityGate = (config: ServerConfig) =>
 
             yield* audit({ ...call, actor: session?.actor }, operation, "identity", "deny")
           })
-        ).pipe(Effect.orDie)
+        ).pipe(
+          // The middleware declares no failure for its audit. Ingress reports a failed write once and answers 503.
+          Effect.orDie
+        )
       })
 
       return (httpEffect, { endpoint }) =>

@@ -107,6 +107,7 @@ export const respond = Effect.fnUntraced(function*(error: Wire, requestId: strin
   for (const declared of wire) {
     if (!(error instanceof declared)) continue
 
+    // A declared error encodes with its own class, so a failure here is a defect in that declaration.
     const encoded = yield* Effect.orDie(Schema.encodeUnknownEffect(declared)(error))
     const status = SchemaAST.resolve(declared.ast)?.httpApiStatus
     if (typeof status !== "number") return yield* Effect.die(error)

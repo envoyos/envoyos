@@ -99,11 +99,17 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
       // `Effect.timeout` below only stops waiting: Node cannot cancel a running decode. Sharp's own timeout stops it.
       const sharp = yield* Images.sharp
       const image = sharp(jpeg, { limitInputPixels: 16_000_000 }).timeout({ seconds: 2 })
-      const meta = yield* Effect.tryPromise(() => image.metadata())
+      const meta = yield* Effect.tryPromise({
+        try: () => image.metadata(),
+        catch: (cause) => new Images.ImageError({ reason: "Decode", cause })
+      })
       if (meta.format !== "jpeg" || meta.exif || meta.iptc || meta.xmp || meta.comments?.length) return undefined
 
       // Check that the preview decodes. Never replace the bytes the owner reviewed.
-      yield* Effect.tryPromise(() => image.resize(1, 1).raw().toBuffer())
+      yield* Effect.tryPromise({
+        try: () => image.resize(1, 1).raw().toBuffer(),
+        catch: (cause) => new Images.ImageError({ reason: "Decode", cause })
+      })
     }
 
     if (descriptor.expiresAt <= (yield* Clock.currentTimeMillis)) return undefined

@@ -35,13 +35,15 @@ export const brandAssets = ({ branding }: Pick<ServerConfig, "branding">) =>
         }
         const source = yield* fs.readFile(file)
         const sharp = yield* Images.sharp
-        const png = yield* Effect.tryPromise(() =>
-          sharp(source, { limitInputPixels: 16777216 }).resize(
-            size
-              ? { width: Number(size), height: Number(size), fit: "contain", background: "#00000000" }
-              : { width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }
-          ).png().toBuffer()
-        )
+        const png = yield* Effect.tryPromise({
+          try: () =>
+            sharp(source, { limitInputPixels: 16777216 }).resize(
+              size
+                ? { width: Number(size), height: Number(size), fit: "contain", background: "#00000000" }
+                : { width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }
+            ).png().toBuffer(),
+          catch: (cause) => new Images.ImageError({ reason: "Encode", cause })
+        })
         return { png, etag: "\"" + sha256Hex(png) + "\"" }
       }),
       {

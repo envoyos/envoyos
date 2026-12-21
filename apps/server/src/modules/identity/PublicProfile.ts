@@ -34,10 +34,13 @@ export const decodePortrait = Effect.fnUntraced(function*(image: unknown) {
   )
 
   const sharp = yield* Images.sharp
-  const png = yield* Effect.tryPromise(() =>
-    sharp(Buffer.from(encoded, "base64"), { limitInputPixels: 256 * 256, failOn: "warning" })
-      .resize(256, 256).png().toBuffer()
-  ).pipe(Effect.mapError(() => new Invalid({ field: "avatar" })))
+  // Every codec refusal means the portrait is not a small, clean JPEG.
+  const png = yield* Effect.tryPromise({
+    try: () =>
+      sharp(Buffer.from(encoded, "base64"), { limitInputPixels: 256 * 256, failOn: "warning" })
+        .resize(256, 256).png().toBuffer(),
+    catch: () => new Invalid({ field: "avatar" })
+  })
 
   return png.toString("base64")
 }, outside("portrait.decode"))
@@ -110,7 +113,10 @@ export function publicProfile(config: ServerConfig) {
     const image = row.photo ? yield* publicAsset(home + "/public/owner.png") : null
 
     return HttpServerResponse.jsonUnsafe({ name: row.workspaceName, image, setup: "complete" }, { headers })
-  }).pipe(Effect.orDie)
+  }).pipe(
+    // This public route declares no failure. Ingress reports a failed read once and answers 503.
+    Effect.orDie
+  )
 
   return Layer.mergeAll(
     HttpRouter.add("GET", "/public/owner.png", read),

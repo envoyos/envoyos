@@ -9,7 +9,7 @@ import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { ObjectId, RunId } from "@envoyos/sdk/Identifiers"
-import { type Provider, type RecordInput, registered } from "@envoyos/search/Providers"
+import { type Provider, type RecordInput, registered, SearchError } from "@envoyos/search/Providers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { reports, runs } from "@envoyos/workflows/Schema"
 import { and, eq, gt, inArray, isNotNull, isNull, sql, type SQLWrapper } from "drizzle-orm"
@@ -154,10 +154,16 @@ function publishedReports(app: string): Provider {
  */
 export const providers = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
   const extra = yield* SearchSources
+  const registry: Array<Provider> = []
 
-  return apps.flatMap((app) => {
+  for (const app of apps) {
     const sources = [...extra.get(app) ?? [], files(app), publicFiles(app), publishedReports(app)]
-    if (!registered(sources)) throw new Error("Invalid search providers for " + app)
-    return sources
-  })
+
+    // Every source is code the server ships, so a registration that breaks the route rules is a defect.
+    if (!registered(sources)) return yield* Effect.die(new SearchError({ reason: "InvalidProvider" }))
+
+    registry.push(...sources)
+  }
+
+  return registry
 })

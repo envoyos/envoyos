@@ -144,7 +144,8 @@ export const ceremonyRoutes = (config: ServerConfig) => {
             Effect.gen(function*() {
               const { result } = yield* beginCeremony(yield* installed(call), payload, payload.expect)
 
-              // WebAuthn options leave unset fields `undefined`, which JSON drops and `Schema.Json` rejects.
+              // WebAuthn options leave unset fields `undefined`, which JSON drops and `Schema.Json` rejects. The server
+              // built these options, so options that do not decode are a defect.
               return yield* Schema.decodeUnknownEffect(Challenge)(JSON.parse(JSON.stringify(result))).pipe(Effect.orDie)
             })).pipe(declared),
         finish: ({ payload }) =>

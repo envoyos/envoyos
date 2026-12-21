@@ -2,17 +2,16 @@ import { afterEach, assert, beforeEach, it, vi } from "@effect/vitest"
 import type { Changes, Mutation, Pull } from "@envoyos/sdk/Sync"
 import { Effect } from "effect"
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from "fake-indexeddb"
-import { randomUUID } from "node:crypto"
 
 import { replica } from "../src/Sync.ts"
 
-const scope = { application: "notes", installation: randomUUID(), principal: "owner", stream: "notes" }
-const generation = randomUUID()
+const scope = { application: "notes", installation: crypto.randomUUID(), principal: "owner", stream: "notes" }
+const generation = crypto.randomUUID()
 
 // A server stream of `count` heads, served 500 at a time like `Sync.pull`.
 const server = (count: number, fail?: (input: typeof Pull.Type) => boolean) => {
   const heads = Array.from({ length: count }, (_, index) => ({
-    id: randomUUID(),
+    id: crypto.randomUUID(),
     revision: index + 1,
     value: { title: "Note " + (index + 1) }
   }))

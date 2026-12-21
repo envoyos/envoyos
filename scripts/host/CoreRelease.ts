@@ -16,7 +16,7 @@ import { type Host, installation, type State, upgradeProblem, write } from "./In
 import { runtime } from "./Runtime.ts"
 import { retire } from "./Volumes.ts"
 
-// A stopped server must not block update checks or turn a completed request into a failure.
+// Run only after Core starts. A stopped server must not turn a completed request into a failure.
 /** @internal */
 export const reconcileApplications = Effect.fnUntraced(
   function*(host: Host) {
@@ -60,8 +60,6 @@ export const sameSchema = (active: Release, prior: Release) =>
 export const publish = Effect.fnUntraced(function*(message: string, running = false) {
   const host = yield* installation
   if (!host.active || !host.state) return
-
-  if (!running) yield* reconcileApplications(host)
 
   const previous = host.state.previous ? yield* host.validate(host.state.previous) : null
   const last = yield* lastCheck
@@ -198,6 +196,7 @@ export const resumeCore = Effect.fnUntraced(function*(host: Host) {
 
   // Only state.json commits a cutover. Never replay migrations, even if the request survived.
   yield* db.start
+  yield* reconcileApplications(host)
   if (entry.action === "update" && host.active.version !== entry.version) {
     yield* write("state/failed-update.json", { version: entry.version, at: yield* Clock.currentTimeMillis })
   }

@@ -1,5 +1,5 @@
 /**
- * Restore routes and report application health after host changes.
+ * Restore application workloads after Core starts, updates or restores. The host agent owns steady-state health.
  * @stability unstable
  * @since 0.0.1
  */
@@ -44,17 +44,15 @@ export const reconcile = Effect.fn("Applications.reconcile")(function*(host: Ope
               }
               return yield* Console.error("Could not start " + row.slug + ". Check Compose logs.")
             }
+            const healthy = yield* Effect.isSuccess(checkOrigin(current.app))
+            if (row.healthy !== healthy) {
+              yield* host.request({ action: "health", slug: row.slug, revision: row.revision, healthy })
+            }
           }
           if (row.status === "disabled" || row.status === "removed") {
             yield* runCompose(current.dir, current.app, row.status === "disabled" ? "stop" : "down")
           }
           yield* writeText(marker, state)
-        }
-      }
-      if (row.status === "active") {
-        const healthy = yield* Effect.isSuccess(checkOrigin(current.app))
-        if (row.healthy !== healthy) {
-          yield* host.request({ action: "health", slug: row.slug, revision: row.revision, healthy })
         }
       }
     }),

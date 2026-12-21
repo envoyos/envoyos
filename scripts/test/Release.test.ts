@@ -248,6 +248,8 @@ const serviceFixture = Effect.fnUntraced(function*(failMigration = true) {
     ...args
   ], { cwd, stdin: "ignore", env: { PATH: bin + ":" + inherited }, extendEnv: true }))
   const status = fs.readFileString(path.join(cwd, "control/status.json"))
+  // A run that only checks the feed starts no Docker command, so the log may not exist.
+  const logged = Effect.flatMap(fs.exists(calls), (exists) => exists ? fs.readFileString(calls) : Effect.succeed(""))
 
   const checked = path.join(cwd, "checked.json")
   const review = Effect.gen(function*() {
@@ -265,7 +267,21 @@ const serviceFixture = Effect.fnUntraced(function*(failMigration = true) {
   const replace = (version: string) => {
     next = encodeRelease({ ...local, version, revision: "b".repeat(40) }, privateKey)
   }
-  return { fs, path, cwd, cli, run: cli("service", "--once"), calls, status, checked, review, request, raw, replace }
+  return {
+    fs,
+    path,
+    cwd,
+    cli,
+    run: cli("service", "--once"),
+    calls,
+    logged,
+    status,
+    checked,
+    review,
+    request,
+    raw,
+    replace
+  }
 })
 
 it.effect("requires an installation-aware agent before requesting an enrollment secret", () =>
@@ -286,9 +302,28 @@ it.effect("requires an installation-aware agent before requesting an enrollment 
     assert.include(yield* fs.readFileString(calls), "/opt/agent.mjs bootstrap")
   }).pipe(Effect.provide(NodeServices.layer)))
 
+it.effect("leaves app reconcile to Core starts instead of every service run", () =>
+  Effect.gen(function*() {
+    const { fs, path, cli, run, calls, review } = yield* serviceFixture(false)
+    const docker = path.join(path.dirname(calls), "docker")
+    // Core is running, so a reconcile would ask its operator for the app list.
+    yield* fs.writeFileString(
+      docker,
+      (yield* fs.readFileString(docker)) + "case \"$1\" in ps) printf '%064d\\n' 1 ;; exec) echo '[]' ;; esac\n"
+    )
+    yield* review
+    yield* fs.remove(calls, { force: true })
+
+    assert.strictEqual(yield* run, 0)
+    assert.notInclude(yield* fs.readFileString(calls), "Operator")
+
+    assert.strictEqual(yield* cli("restart"), 0)
+    assert.include(yield* fs.readFileString(calls), "Operator")
+  }).pipe(Effect.provide(NodeServices.layer)))
+
 it.effect("tries a failing automatic update once and keeps checking while the server is stopped", () =>
   Effect.gen(function*() {
-    const { fs, path, cwd, run, calls, status } = yield* serviceFixture()
+    const { fs, path, cwd, run, calls, logged, status } = yield* serviceFixture()
     assert.notStrictEqual(yield* run, 0)
     assert.include(yield* status, "Scheduled update failed")
     assert.include(yield* fs.readFileString(path.join(cwd, "state/failed-update.json")), "\"1.1.0\"")
@@ -301,8 +336,7 @@ it.effect("tries a failing automatic update once and keeps checking while the se
 
     assert.strictEqual(yield* run, 0)
     assert.include(yield* status, "Automatic update to 1.1.0 failed earlier")
-    const attempted = yield* fs.readFileString(calls)
-    assert.include(attempted, "ps --filter")
+    const attempted = yield* logged
     assert.notInclude(attempted, "stop")
     assert.notInclude(attempted, "migrate")
   }).pipe(Effect.provide(NodeServices.layer)))
@@ -356,14 +390,14 @@ it.effect("accepts a CLI approval and clears the schedule after a successful lau
 
 it.effect("rejects a replaced immediate release and rolls back a reviewed compatible build on the current volume", () =>
   Effect.gen(function*() {
-    const { fs, path, cwd, run, status, request, replace, calls, review } = yield* serviceFixture(false)
+    const { fs, path, cwd, run, status, request, replace, calls, logged, review } = yield* serviceFixture(false)
     const approval = yield* review
 
     replace("1.1.0")
     yield* request({ action: "apply", version: "1.1.0", approval })
 
     assert.notStrictEqual(yield* run, 0)
-    assert.notInclude(yield* fs.readFileString(calls), "-T migrate")
+    assert.notInclude(yield* logged, "-T migrate")
 
     yield* request({ action: "check" })
     assert.strictEqual(yield* run, 0)
@@ -454,7 +488,7 @@ it.effect("pauses if the signed release changes under the same scheduled version
 
 it.effect("tries an approved release once in its window and keeps a failed migration paused", () =>
   Effect.gen(function*() {
-    const { fs, run, status, calls, review, request } = yield* serviceFixture()
+    const { fs, run, status, calls, logged, review, request } = yield* serviceFixture()
     const approval = yield* review
     yield* request({ action: "schedule", approval, version: "1.1.0", ...dueWindow() })
     assert.strictEqual(yield* run, 0)
@@ -463,7 +497,7 @@ it.effect("tries an approved release once in its window and keeps a failed migra
     assert.include(yield* fs.readFileString(calls), "-T migrate")
     yield* fs.remove(calls)
     assert.strictEqual(yield* run, 0)
-    assert.notInclude(yield* fs.readFileString(calls), "migrate")
+    assert.notInclude(yield* logged, "migrate")
   }).pipe(Effect.provide(NodeServices.layer)))
 
 it("accepts an authenticated release and rejects image substitution or a different publisher", () => {

@@ -17,7 +17,7 @@ import { docker, operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
 import { catalog } from "./AppReview.ts"
 import { expireKit, runKit } from "./BrowserKit.ts"
-import { diagnostics, setResources } from "./DiagnosticsHost.ts"
+import { containerUsage, diagnostics, setResources } from "./DiagnosticsHost.ts"
 import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
 import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
 import { writeText } from "./Installation.ts"
@@ -77,10 +77,11 @@ const initial = Effect.gen(function*() {
     yield* syncDomain
     const host = yield* operatorHost(project, domain, true)
     state = { ...state, providers: yield* providers(host) }
-    const info = yield* inspectManaged(host)
+    const usage = yield* containerUsage
+    const info = yield* inspectManaged(host, usage)
     state = { ...state, ...info, kit: yield* kitStatus, updates: yield* readUpdates }
     state = { ...state, points: yield* points(host), restores: yield* restoreReceipts(project) }
-    state = { ...state, diagnostics: yield* diagnostics(host, info.managed) }
+    state = { ...state, diagnostics: yield* diagnostics(host, info.managed, usage) }
   })
   let next = 0
   let coldRetries = 0

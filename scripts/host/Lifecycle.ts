@@ -80,7 +80,7 @@ const launch = Effect.fnUntraced(
         yield* db.start
         yield* write("state.json", { current: target, previous: null })
       }
-      return
+      return yield* reconcileApplications(host)
     }
 
     const state = host.state
@@ -108,6 +108,7 @@ const launch = Effect.fnUntraced(
       yield* publish("Checking service health on version " + release.version + ".", true)
       yield* copy.db.start
       yield* commitSlot(state, { current: copy.current, previous: state.current })
+      yield* reconcileApplications(host)
     }).pipe(
       Effect.tapError(() =>
         Console.error(
@@ -182,8 +183,10 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
   switch (request.action) {
     case "config":
       yield* configure(host, request.mode)
-      if (request.mode === "apply") yield* publish("Configuration applied.")
-      return
+      if (request.mode !== "apply") return
+      // Apply can change the domain, so reconcile against the saved settings.
+      yield* reconcileApplications(yield* installation)
+      return yield* publish("Configuration applied.")
     case "check":
       yield* check(host)
       return
@@ -286,6 +289,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
         yield* old.start
         yield* write("state/failed-update.json", { version: db.release.version, at: yield* Clock.currentTimeMillis })
         yield* commitSlot(state, { current: target, previous: current })
+        yield* reconcileApplications(host)
       }).pipe(Effect.tapError(() => installation.pipe(Effect.flatMap(resumeCore))))
 
       yield* publish("Rolled back to " + prior.version + ".")
@@ -303,9 +307,11 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       yield* stopApplications(host.config.project)
       yield* db.compose("stop")
       yield* db.start
+      yield* reconcileApplications(host)
       return yield* publish("Restarted.")
     case "start":
       yield* db.start
+      yield* reconcileApplications(host)
       return yield* publish("Started.")
     case "recover":
       return yield* recoverArchive(db, current.volume, request.id)
@@ -377,7 +383,6 @@ export const tick = Effect.gen(function*() {
     )
   }
 
-  yield* reconcileApplications(host)
   yield* pruneAfterBackup(host)
   const now = yield* Clock.currentTimeMillis
   const plan = yield* scheduled

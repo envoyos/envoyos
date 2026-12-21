@@ -221,7 +221,27 @@ const database = Effect.fnUntraced(function*(postgres: string, name: string, lab
   return { ...decoded, name: label }
 })
 
-const services = Effect.fnUntraced(function*(project: string) {
+/** @internal */
+export type Usage = ReadonlyMap<string, { readonly cpu: string; readonly memory: string }>
+
+/**
+ * Sample CPU and memory of every running container once, keyed by full container ID. One refresh shares this sample
+ * between the app inventory and the service list, because each `docker stats` call waits for a full sampling window.
+ * @internal
+ */
+export const containerUsage = Effect.gen(function*() {
+  const output = yield* docker(["stats", "--no-stream", "--no-trunc", "--format", "{{.ID}}|{{.CPUPerc}}|{{.MemUsage}}"])
+  const usage: Usage = new Map(
+    output.split("\n").flatMap((line) => {
+      const [id, cpu, memory] = line.split("|")
+      return /^[0-9a-f]{64}$/.test(id) ? [[id, { cpu, memory }] as const] : []
+    })
+  )
+
+  return usage
+})
+
+const services = Effect.fnUntraced(function*(project: string, usage: Usage) {
   const ids = yield* docker([
     "ps",
     "--no-trunc",
@@ -233,22 +253,7 @@ const services = Effect.fnUntraced(function*(project: string) {
   const rows = ids.split("\n").map((line) => line.split("|")).filter(([id, name]) =>
     /^[0-9a-f]{64}$/.test(id) && /^[a-z0-9-]{1,64}$/.test(name)
   )
-  if (!rows.length) return []
-  const stats = yield* docker([
-    "stats",
-    "--no-stream",
-    "--no-trunc",
-    "--format",
-    "{{.ID}}|{{.CPUPerc}}|{{.MemUsage}}",
-    ...rows.map(([id]) => id)
-  ])
-  const samples = new Map(
-    stats.split("\n").map((line) => {
-      const [id, cpu, memory] = line.split("|")
-      return [id, { cpu, memory }]
-    })
-  )
-  return rows.map(([id, service, status]) => ({ service, status, ...samples.get(id) ?? { cpu: "—", memory: "—" } }))
+  return rows.map(([id, service, status]) => ({ service, status, ...usage.get(id) ?? { cpu: "—", memory: "—" } }))
 })
 
 /** @internal */
@@ -304,11 +309,15 @@ const alerts = Effect.fnUntraced(function*(host: OperatorHost, issues: ReadonlyM
 })
 
 /** @internal */
-export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: OperatorHost, managed: Managed) {
+export const diagnostics = Effect.fn("Agent.diagnostics")(function*(
+  host: OperatorHost,
+  managed: Managed,
+  sample: Usage
+) {
   const postgres = yield* host.postgres
   const [usage, containers, budget] = yield* Effect.all([
     capacity(postgres),
-    services(host.project),
+    services(host.project, sample),
     connections(postgres)
   ], { concurrency: 3 })
   const issues = new Map<string, string>()

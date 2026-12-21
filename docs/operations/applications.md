@@ -109,7 +109,7 @@ envoyos app remove notes
 envoyos app purge notes --confirm "$INSTALLATION_UUID"
 ```
 
-Omit the name to unlock editing. Disable revokes access. The managed host service checks active origins, reports availability and stops disabled workloads. It skips pending deployments. Run `envoyos app sync` to reconcile immediately. Stop and start manual deployments in their own environment. Remove retains the data. Purge permanently deletes the managed database and local state. It retires the files and storage keys of every owner of the app. Delete external databases and services separately.
+Omit the name to unlock editing. Disable revokes access. The host agent checks active origins, reports availability and stops disabled workloads on each refresh. It skips pending deployments. The host service starts CLI-managed workloads after Core starts, updates, restores or restarts, and reports their health only when it starts them. Run `envoyos app sync` to reconcile immediately. Stop and start manual deployments in their own environment. Remove retains the data. Purge permanently deletes the managed database and local state. It retires the files and storage keys of every owner of the app. Delete external databases and services separately.
 
 ## Review access
 
@@ -131,4 +131,4 @@ The agent attaches the edge to the installation's internal Docker bridge before 
 
 Keep port 8081 private. Both containers must run on the same trusted host. The edge sets the upstream Host to the public API host. Core still checks the credential and installation. The browser uses public HTTPS for Home authorization, callbacks and app traffic. External models, presigned object transfers, remote storage, integrations and telemetry exports can still need outbound access.
 
-The agent reconciles routes after an edge restart. Streams can close. Reconnect and recheck access. If a write lost its reply, check its operation key before retrying. For rollback, stop new work and restore a matching verified host, edge and app configuration together. Never redirect an uncertain request to the other transport.
+The agent republishes an app's route when the edge restarts, PostgreSQL or the app container is replaced, or the domain changes. Otherwise it leaves the route alone. Streams can close. Reconnect and recheck access. If a write lost its reply, check its operation key before retrying. For rollback, stop new work and restore a matching verified host, edge and app configuration together. Never redirect an uncertain request to the other transport.

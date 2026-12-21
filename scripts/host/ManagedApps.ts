@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Agent, DeploymentRequest, Managed } from "@envoyos/protocol/Agent"
-import { Clock, Effect, FileSystem, Schema, Stream } from "effect"
+import { Clock, Effect, FileSystem, Option, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { attach, checkOrigin, runCompose } from "./AppCompose.ts"
@@ -20,7 +20,7 @@ import { environment, saved } from "./AppSettings.ts"
 import { start } from "./AppStartup.ts"
 import { active, recover, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
-import { capacityCheck } from "./DiagnosticsHost.ts"
+import { capacityCheck, type Usage } from "./DiagnosticsHost.ts"
 import { extendCertificates } from "./DomainProxy.ts"
 import { write, writeText } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
@@ -190,9 +190,13 @@ export const perform = Effect.fn("Agent.perform")(
 )
 
 /** @internal */
-export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
+export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, usage: Usage) {
   const fs = yield* FileSystem.FileSystem
   const postgres = yield* host.postgres
+  // The edge keeps routes in tmpfs. A restarted or replaced edge starts without them.
+  const edge = yield* Effect.cached(
+    Effect.flatMap(host.edge, (id) => docker(["inspect", "--format", "{{.Id}} {{.State.StartedAt}}", id]))
+  )
   const sql = (query: string) =>
     docker(["exec", postgres, "psql", "-XwAt", "-U", "postgres", "-d", "postgres", "-c", query])
   const slots = yield* sql(`SELECT available FROM (${budgetSql}) AS capacity`)
@@ -235,33 +239,47 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
           exportUntil = 0
         }
       }
-      let running = !app.static && (yield* Effect.isSuccess(container(app)))
+      let id = app.static ? undefined : Option.getOrUndefined(yield* Effect.option(container(app)))
+      let running = id !== undefined
       const stopped = yield* fs.exists(path + "/stopped")
+      // Publish routes and networks only when what they depend on changed since the last publish.
+      const marker = path + "/routed"
+      const routed = Effect.fnUntraced(function*(...parts: Array<string>) {
+        const state = [host.domain, yield* edge, ...parts].join(" ")
+        const same = (yield* fs.exists(marker)) && (yield* fs.readFileString(marker)) === state
+        return { same, save: writeText(marker, state) }
+      })
+      let cpu = ""
+      let memory = ""
       if (app.static) {
         if (!row.pending) {
           running = row.status === "active" && !stopped
-          yield* route(host, app, running)
+          const state = yield* routed(String(running))
+          if (!state.same) {
+            yield* route(host, app, running)
+            yield* state.save
+          }
         }
       } else if (!row.pending && row.status === "active" && !stopped) {
-        yield* attach(postgres, app)
-        if (!running) running = yield* restartStopped(host, dir, app)
+        if (!running) {
+          yield* attach(postgres, app)
+          running = yield* restartStopped(host, dir, app)
+          if (running) id = Option.getOrUndefined(yield* Effect.option(container(app)))
+        }
+        if (id !== undefined) {
+          const state = yield* routed(postgres, id, String(row.revision))
+          if (!state.same) {
+            yield* attach(postgres, app)
+            yield* route(host, app, true)
+            yield* state.save
+          }
+          ;({ cpu, memory } = usage.get(id) ?? { cpu, memory })
+        }
       } else if (!row.pending && running && (row.status === "disabled" || row.status === "removed" || stopped)) {
         yield* route(host, app, false)
+        yield* fs.remove(marker, { force: true })
         yield* runCompose(dir, app, row.status === "removed" ? "down" : "stop")
         running = false
-      }
-      let cpu = ""
-      let memory = ""
-      if (!app.static && running && row.status === "active" && !row.pending && !stopped) {
-        yield* route(host, app, true)
-        const stats = yield* docker([
-          "stats",
-          "--no-stream",
-          "--format",
-          "{{.CPUPerc}}|{{.MemUsage}}",
-          yield* container(app)
-        ])
-        ;[cpu, memory] = stats.split("|")
       }
       let healthy = false
       if (!row.pending && row.status === "active") {

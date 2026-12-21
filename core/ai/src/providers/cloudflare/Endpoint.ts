@@ -4,16 +4,23 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Effect, Schema } from "effect"
+import { Effect } from "effect"
+
+import { AIConfig } from "../../AIConfig.ts"
+import { reject } from "../../Errors.ts"
 
 /**
- * The operator selects a Cloudflare account independently of caller input.
+ * The operator selects a Cloudflare account independently of caller input. Fails with `Unavailable` when no account
+ * is configured.
  *
  * @stability unstable
  * @category configuration
  * @since 0.0.1
  */
-export const endpoint = Config.schema(
-  Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/)),
-  "AI_CLOUDFLARE_ACCOUNT"
-).pipe(Effect.map((account) => "https://api.cloudflare.com/client/v4/accounts/" + account + "/ai/v1"))
+export const endpoint = Effect.gen(function*() {
+  const account = (yield* AIConfig).cloudflareAccount
+
+  if (account === undefined) return yield* reject("Unavailable")
+
+  return "https://api.cloudflare.com/client/v4/accounts/" + account + "/ai/v1"
+})

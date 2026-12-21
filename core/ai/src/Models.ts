@@ -12,8 +12,9 @@ import { credential } from "@envoyos/integrations/Connections"
 import * as AI from "@envoyos/protocol/AI"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
-import { Config, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
+import { AIConfig } from "./AIConfig.ts"
 import { reject } from "./Errors.ts"
 import { installed, validateRevision } from "./Grants.ts"
 import { profiles } from "./Schema.ts"
@@ -290,16 +291,9 @@ export const resolve = Effect.fn("AI.resolve")(
     }
 
     const items = yield* list(principal)
-    const engine = mode === "embedding"
-      ? yield* Config.Literals(["gateway", "ollama", "fixtures"], "EMBEDDINGS_PROVIDER").pipe(
-        Config.withDefault("gateway")
-      )
-      : "gateway"
-    if (
-      engine === "fixtures" &&
-      (!(yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))) ||
-        !(yield* Config.String("AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))))
-    ) return yield* reject("Denied")
+    const config = yield* AIConfig
+    const engine = mode === "embedding" ? config.embeddings : "gateway"
+    if (engine === "fixtures" && config.fixture === undefined) return yield* reject("Denied")
     const bound = items.find((profile) => profile.roles.some((item) => item.app === app && item.role === input.profile))
     const grant = bound?.roles.find((item) => item.app === app && item.role === input.profile)
     const strict = requireRole || installed(app)
@@ -374,10 +368,9 @@ export const access = Effect.fnUntraced(function*(principal: Principal, profile:
   const id = profile.connection
 
   if (!id) {
-    const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
-    const fixture = yield* Config.String("AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
+    const { fixture } = yield* AIConfig
 
-    if (profile.provider === "ollama" || fixtures && fixture) return undefined
+    if (profile.provider === "ollama" || fixture !== undefined) return undefined
 
     return yield* reject("Denied")
   }

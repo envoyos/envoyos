@@ -7,9 +7,11 @@ import * as OpenAiClient from "@effect/ai-openai/OpenAiClient"
 import * as OpenAiSchema from "@effect/ai-openai/OpenAiSchema"
 import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
+import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { Effect, Exit, Schema, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
+import type { AIConfig } from "../AIConfig.ts"
 import { authorize, type Binding, failure, unavailable } from "./Authorization.ts"
 import { counts } from "./Usage.ts"
 
@@ -33,7 +35,9 @@ function proposals(output: ReadonlyArray<{ readonly type: string }>) {
  * @since 0.0.1
  */
 export const openAiClient = Effect.fnUntraced(function*(binding: Binding) {
-  const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
+  const context = yield* Effect.context<
+    Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
+  >()
   const base = yield* OpenAiClient.make({})
 
   const prepare = Effect.fnUntraced(

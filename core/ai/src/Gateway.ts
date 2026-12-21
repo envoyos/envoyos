@@ -7,10 +7,12 @@
 import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import type { Principal } from "@envoyos/integrations/Authority"
+import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import * as AI from "@envoyos/protocol/AI"
 import { Cause, Clock, Effect, Exit, Option, Queue, Ref, Schema, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
+import type { AIConfig } from "./AIConfig.ts"
 import type { Attribution } from "./Budgets.ts"
 import { finish, reserve, uncharged } from "./budgets/Ledger.ts"
 import { type Counts, estimate as price } from "./budgets/Price.ts"
@@ -255,8 +257,11 @@ export const generate = (
   app: string,
   request: typeof AI.request.Type,
   source: Attribution = {}
-): Effect.Effect<typeof AI.result.Type, AIError, Database | Credentials | HttpClient.HttpClient> =>
-  run(principal, app, request, source)
+): Effect.Effect<
+  typeof AI.result.Type,
+  AIError,
+  Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
+> => run(principal, app, request, source)
 
 /**
  * Embed a batch of inputs in one provider call, under one reservation sized to the input and one idempotency key.
@@ -273,7 +278,11 @@ export const embed: (
   app: string,
   request: typeof AI.embeddingRequest.Type,
   source?: Attribution
-) => Effect.Effect<typeof AI.embeddingResult.Type, AIError, Database | Credentials | HttpClient.HttpClient> = Effect.fn(
+) => Effect.Effect<
+  typeof AI.embeddingResult.Type,
+  AIError,
+  Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
+> = Effect.fn(
   "AI.embed"
 )(
   function*(principal: Principal, app: string, request: typeof AI.embeddingRequest.Type, source: Attribution = {}) {
@@ -331,7 +340,11 @@ export const stream = (
   request: typeof AI.request.Type,
   source: Attribution = {}
 ) =>
-  Stream.callback<typeof AI.chunk.Type, never, Database | Credentials | HttpClient.HttpClient>(
+  Stream.callback<
+    typeof AI.chunk.Type,
+    never,
+    Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
+  >(
     (queue) => Effect.gen(function*() {
       const emit: Emit = (chunk) => Queue.offer(queue, chunk).pipe(Effect.asVoid)
 

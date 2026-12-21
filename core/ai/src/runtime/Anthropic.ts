@@ -7,9 +7,11 @@
 import * as AnthropicClient from "@effect/ai-anthropic/AnthropicClient"
 import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
+import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { Effect, Exit, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
+import type { AIConfig } from "../AIConfig.ts"
 import { authorize, type Binding, failure, unavailable } from "./Authorization.ts"
 import { normalizeUsage, type ReportedUsage } from "./Usage.ts"
 
@@ -38,7 +40,9 @@ const prepare = Effect.fnUntraced(function*(binding: Binding, payload: Payload, 
  * @since 0.0.1
  */
 export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
-  const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
+  const context = yield* Effect.context<
+    Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
+  >()
   const base = yield* AnthropicClient.make({})
 
   return AnthropicClient.AnthropicClient.of({

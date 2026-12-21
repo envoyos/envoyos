@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Effect } from "effect"
+import { Effect } from "effect"
 
+import { AIConfig } from "../../AIConfig.ts"
 import { reject } from "../../Errors.ts"
 
 /**
@@ -16,7 +17,7 @@ import { reject } from "../../Errors.ts"
  * @since 0.0.1
  */
 export const endpoint = Effect.gen(function*() {
-  const origin = yield* Config.String("AI_OLLAMA_ORIGIN").pipe(Config.withDefault("http://127.0.0.1:11434"))
+  const origin = (yield* AIConfig).ollamaOrigin
   const url = URL.parse(origin)
 
   if (!url || url.origin !== origin || !["http:", "https:"].includes(url.protocol)) return yield* reject("Denied")

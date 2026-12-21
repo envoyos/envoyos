@@ -10,8 +10,9 @@ import { audit } from "@envoyos/identity/Contract"
 import { context, type Principal } from "@envoyos/integrations/Authority"
 import { capacity } from "@envoyos/limits/Policy"
 import { and, eq, gte, sql } from "drizzle-orm"
-import { Clock, Config, Effect } from "effect"
+import { Clock, Effect } from "effect"
 
+import { AIConfig } from "../AIConfig.ts"
 import { type Attribution, check, lock } from "../Budgets.ts"
 import { AIError, reject } from "../Errors.ts"
 import { installed, workload } from "../Grants.ts"
@@ -38,7 +39,7 @@ export const reserve = Effect.fn("AI.reserve")(
     streaming = false,
     sdk?: { readonly tools: boolean; readonly structured: boolean; readonly vision: boolean }
   ) {
-    const paused = yield* Config.Boolean("AI_PAUSED").pipe(Config.withDefault(false))
+    const { paused } = yield* AIConfig
 
     if (paused) return yield* reject("Denied")
 

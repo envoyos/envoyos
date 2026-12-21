@@ -7,6 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
+import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import type * as AI from "@envoyos/protocol/AI"
 import type { evaluation, EvaluationEntry } from "@envoyos/protocol/Knowledge"
 import { and, desc, eq } from "drizzle-orm"
@@ -14,6 +15,7 @@ import { Clock, Effect } from "effect"
 import type { HttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 
+import type { AIConfig } from "../AIConfig.ts"
 import { evaluations } from "../context/Schema.ts"
 import { type AIError, reject } from "../Errors.ts"
 import { embed, generate } from "../Gateway.ts"
@@ -37,7 +39,7 @@ const answer = (
   request: typeof AI.request.Type,
   maxCost: number,
   pinnedProfile: string | undefined
-): Effect.Effect<Answer, AIError, Database | Credentials | HttpClient.HttpClient> => {
+): Effect.Effect<Answer, AIError, Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig> => {
   const source = { evaluation: true, ...(pinnedProfile && { pinnedProfile, requireRole: true }) }
 
   if (request.mode === "embedding") {

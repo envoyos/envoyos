@@ -7,9 +7,10 @@
 import { outside } from "@envoyos/database/Isolation"
 import { ResponseTimeout } from "@envoyos/integrations/OutboundHttp"
 import * as AI from "@envoyos/protocol/AI"
-import { Config, Effect, Redacted, Ref, Schema, Stream } from "effect"
+import { Effect, Redacted, Ref, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 
+import { AIConfig } from "../AIConfig.ts"
 import type { Counts } from "../budgets/Price.ts"
 import { AIError, reject } from "../Errors.ts"
 import { collector } from "../generation/Response.ts"
@@ -26,10 +27,9 @@ import * as openrouter from "./openrouter/Endpoint.ts"
 const adapters = { anthropic, cloudflare, compatible, google, ollama, openai, openrouter }
 
 const endpoint = Effect.fnUntraced(function*(profile: Pick<Profile, "provider">) {
-  const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
-  const fixture = yield* Config.String("AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
+  const { fixture } = yield* AIConfig
 
-  if (fixtures && fixture) {
+  if (fixture !== undefined) {
     if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(fixture)) return yield* reject("Denied")
 
     return fixture + "/v1"

@@ -6,9 +6,11 @@
 import * as OpenAiClient from "@effect/ai-openai-compat/OpenAiClient"
 import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
+import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { Effect, Exit, Schema, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
+import type { AIConfig } from "../AIConfig.ts"
 import { endpoint } from "../providers/google/Endpoint.ts"
 import { authorize, type Binding, failure, unavailable } from "./Authorization.ts"
 import { counts } from "./Usage.ts"
@@ -31,7 +33,9 @@ const request = Schema.Struct({
  * @since 0.0.1
  */
 export const geminiClient = Effect.fnUntraced(function*(binding: Binding) {
-  const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
+  const context = yield* Effect.context<
+    Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
+  >()
   const apiUrl = yield* endpoint
   const base = yield* OpenAiClient.make({ apiUrl })
 

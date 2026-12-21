@@ -9,7 +9,7 @@
 import { session } from "@envoyos/sdk/Client"
 import { LiveMessage } from "@envoyos/sdk/Live"
 import * as Effect from "effect/Effect"
-import { FetchHttpClient, HttpClientError } from "effect/http"
+import { type HttpClient, HttpClientError } from "effect/http"
 import * as Metric from "effect/Metric"
 import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
@@ -39,14 +39,15 @@ const capacity = 32
  * Opens a credentialed stream when consumed. The server sends a refresh after registration, after each
  * reconnect and after any gap in its delivery. No timer forces one. Revalidate on refresh and fetch changed
  * records through the app API. Recheck the session after an opaque HTTP failure. Revocation ends the stream.
- * Interrupt consumption to unsubscribe.
+ * Interrupt consumption to unsubscribe. The session recheck needs an `HttpClient`; mount the stream through
+ * `httpRuntime` from `@envoyos/react/Runtime`.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
 export const subscribe = ({ app, baseUrl, id, onStatus, principal, resource }: Subscription) =>
-  Stream.callback<typeof LiveMessage.Type>((queue) => Effect.gen(function*() {
+  Stream.callback<typeof LiveMessage.Type, never, HttpClient.HttpClient>((queue) => Effect.gen(function*() {
     const url = new URL(baseUrl)
     url.pathname = url.pathname.replace(/\/$/, "") + "/live"
     if (resource) url.searchParams.set("resource", resource)
@@ -130,7 +131,6 @@ export const subscribe = ({ app, baseUrl, id, onStatus, principal, resource }: S
     yield* Effect.forever(Effect.gen(function*() {
       yield* Queue.take(closed)
       const allowed = yield* session(baseUrl).pipe(
-        Effect.provide(FetchHttpClient.layer),
         Effect.timeout("10 seconds"),
         Effect.match({
           // A 401 ends the session. A 403 keeps it but removes this app's grant, so access ends either way.

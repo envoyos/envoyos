@@ -130,6 +130,7 @@ it.effect("a closed stream reconnects after a gateway outage and stops when the 
         onStatus: (value) => statuses.push(value)
       }).pipe(
         Stream.runCollect,
+        Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.Fetch, async () => {
           checks++
           if (checks === 1) return new Response("Bad gateway", { status: 502 })

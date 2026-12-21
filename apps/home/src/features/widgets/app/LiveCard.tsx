@@ -6,7 +6,7 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { origins } from "@envoyos/react/Branding"
 import { subscribe } from "@envoyos/react/Live"
-import { useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
+import { httpRuntime, useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import type { Definition, WidgetInput } from "@envoyos/sdk/Widgets"
 import { Button } from "@envoyos/ui/button"
@@ -37,7 +37,9 @@ class Source extends Data.Class<{
 
 type Action = NonNullable<typeof WidgetInput.Type["action"]>
 
-const hints = Atom.make(subscribe({ app: "system", baseUrl: origins("home").api + "/system", resource: "widget" }))
+const hints = httpRuntime.atom(
+  subscribe({ app: "system", baseUrl: origins("home").api + "/system", resource: "widget" })
+)
   .pipe(Atom.setIdleTTL(0))
 
 const requests = Atom.family(({ installation, revision, widget, settings }: Source) =>

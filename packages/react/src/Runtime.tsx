@@ -5,7 +5,6 @@
  */
 import { RegistryContext, useAtomMount } from "@effect/atom-react"
 import type { Availability } from "@envoyos/sdk/Capability"
-import { session as readSession } from "@envoyos/sdk/Client"
 import type { Session } from "@envoyos/sdk/Session"
 import { Effect, Stream } from "effect"
 import { FetchHttpClient, type HttpClient } from "effect/http"
@@ -15,12 +14,13 @@ import { useEventCallback } from "usehooks-ts"
 import { subscribe, type Subscription } from "./Live.ts"
 
 /**
- * Resolve the current app cookie through the typed HTTP contract.
+ * The browser HTTP transport. Every registry builds it once, and each grant's queries, mutations and live streams
+ * share it. Mount other HTTP atoms through it instead of providing a client per request.
  * @stability unstable
- * @category operations
+ * @category runtime
  * @since 0.0.1
  */
-export const session = (baseUrl: string) => readSession(baseUrl).pipe(Effect.provide(FetchHttpClient.layer))
+export const httpRuntime = Atom.runtime(FetchHttpClient.layer)
 
 /**
  * Cache boundary for one app and one actor at a particular access revision.
@@ -85,15 +85,13 @@ export function createRuntime(scope: Grant) {
   const grant = { ...scope, revoke }
 
   function request<Input, A, E>(operation: (input: Input) => Effect.Effect<A, E, HttpClient.HttpClient>, input: Input) {
-    return Effect.suspend(() =>
-      active ? operation(input).pipe(Effect.provide(FetchHttpClient.layer)) : Effect.interrupt
-    )
+    return Effect.suspend(() => active ? operation(input) : Effect.interrupt)
   }
 
   function query<A, E>(resource: string, read: (input: string) => Effect.Effect<A, E, HttpClient.HttpClient>) {
     const family = Atom.family((input: string) => {
       let lastRevision = -1
-      const atom = Atom.make(request(read, input))
+      const atom = httpRuntime.atom(request(read, input))
 
       return {
         registry,
@@ -120,7 +118,7 @@ export function createRuntime(scope: Grant) {
     if (invalidate.some((query) => query.registry !== registry)) {
       throw new Error("A mutation may only refresh its own grant")
     }
-    const atom = Atom.fn<Input>()((input) =>
+    const atom = httpRuntime.fn<Input>()((input) =>
       request(write, input).pipe(
         Effect.tap(() => Effect.sync(() => {
           for (const query of invalidate) query.invalidate()
@@ -181,7 +179,7 @@ export function useLive(
   const baseUrl = String(options.baseUrl)
 
   const watch = useMemo(() =>
-    Atom.make(
+    httpRuntime.atom(
       subscribe({
         app,
         baseUrl,

@@ -1,5 +1,6 @@
 import { assert, it, vi } from "@effect/vitest"
 import { Effect, Fiber, Stream } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 
 import { subscribe } from "../src/Live.ts"
@@ -25,6 +26,7 @@ it.effect("an open stream emits only the refreshes the server sends", () =>
     try {
       const stream = yield* subscribe({ app: "journal", baseUrl: "https://api.example.org/journal" }).pipe(
         Stream.runForEach((message) => Effect.sync(() => received.push(message))),
+        Effect.provide(FetchHttpClient.layer),
         Effect.forkChild
       )
       yield* Effect.yieldNow

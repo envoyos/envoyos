@@ -7,10 +7,11 @@ import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { outbox } from "@envoyos/events/Schema"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
+import { owner as ownerRows } from "@envoyos/identity/passkeys/Schema"
 import { events, vault } from "@envoyos/identity/Schema"
 import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { overrides } from "@envoyos/settings/Schema"
-import { flag, flags, read, readUncached, reset, write } from "@envoyos/settings/Settings"
+import { flag, flags, publicSearchEnabled, read, readUncached, reset, write } from "@envoyos/settings/Settings"
 import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Layer, Tracer } from "effect"
 import { randomUUID } from "node:crypto"
@@ -269,6 +270,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         assert.deepStrictEqual(warm.result, cold.result)
         assert.isAtMost(cold.count, 3)
         assert.isAtMost(warm.count, 2)
+
+        // The share host has no actor, so it reads the installation owner's policy, for enabled apps only.
+        yield* db.insert(ownerRows).values({ id: actor.id })
+        const published = statements(
+          db.transaction((tx) =>
+            publicSearchEnabled({ ...call(tx, actor), actor: undefined, apps }, [...apps, "seven"])
+          ).pipe(Effect.flatten)
+        )
+        const shared = yield* published
+
+        assert.deepStrictEqual(shared.result, ["one", "three", "four", "five", "six"])
+        assert.isAtMost(shared.count, 4)
+        assert.isAtMost((yield* published).count, 3)
       }).pipe(Effect.provide([runtime, local]))
     }))
 

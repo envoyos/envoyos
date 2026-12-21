@@ -10,12 +10,17 @@ import { Form, type FormProps } from "@envoyos/ui/form"
 import { Fingerprint, KeyRound, Laptop, LogOut, Mail, PlusIcon, ShieldCheck, Ticket } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Label } from "@envoyos/ui/label"
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 
 import { AccessOption, type useAccessOptions } from "../components/AccessOption.tsx"
 import { OwnerProfile, WorkspaceHeader } from "../components/OwnerProfile.tsx"
 import { PasswordFields, PasswordForm } from "../components/PasswordFields.tsx"
-import { RecoveryCodes, ReplaceRecoveryCodes } from "../components/RecoveryCodes.tsx"
+import { RecoveryCodes } from "../components/RecoveryCodes.tsx"
+
+// Only a signed-in owner replaces codes, so the dialog stays off the sign-in path.
+const ReplaceRecoveryCodes = lazy(() =>
+  import("../components/ReplaceRecoveryCodes.tsx").then((module) => ({ default: module.ReplaceRecoveryCodes }))
+)
 
 type Setup = "browser" | "protected" | "recovery"
 
@@ -200,7 +205,15 @@ export function AccountScreen({ owner, setup, options, onSubmit, onReplaceCodes 
           <Button variant="secondary" data-mode="add">
             <PlusIcon />Add passkey
           </Button>
-          <ReplaceRecoveryCodes onReplace={onReplaceCodes} />
+          <Suspense
+            fallback={
+              <Button variant="secondary" disabled>
+                <KeyRound />Replace recovery codes
+              </Button>
+            }
+          >
+            <ReplaceRecoveryCodes onReplace={onReplaceCodes} />
+          </Suspense>
         </AccessOption>
         <AccessOption
           options={options}

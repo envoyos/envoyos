@@ -3,45 +3,15 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { usePreference } from "@envoyos/react/Access"
-import { installation } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { DownloadIcon } from "@envoyos/ui/icons"
 import { Label } from "@envoyos/ui/label"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { Toggle } from "@envoyos/ui/toggle"
-import { Schema } from "effect"
 
 import { needsDownload } from "../../wallpapers/model/catalog.ts"
-import type { Wallpaper } from "../model/gallery.ts"
-import type { usePersonalization } from "./Personalization.tsx"
-
-const settings = Schema.Struct({
-  paused: Schema.Boolean,
-  speed: Schema.Number,
-  disabled: Schema.Array(Schema.String)
-})
-const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, settings)))
-
-/** @internal */
-export function useMotion(scene: Wallpaper) {
-  const [value, save] = usePreference("home.motion", "{}", "json")
-  const saved = decode(value)
-  const all = saved._tag === "Some" ? saved.value : {}
-  const previous = scene.id === "horizon" ? all["Event horizon"] : scene.id === "orbit" ? all["Far orbit"] : undefined
-  const current = all[scene.name] ?? previous ??
-    { paused: installation?.defaults?.wallpaperMotion === false, speed: 100, disabled: [] }
-  const speed = Math.min(200, Math.max(25, current.speed))
-
-  return {
-    ...current,
-    speed,
-    layers: scene.layers.filter((layer) => !current.disabled.includes(layer)),
-    change: (patch: Partial<typeof settings.Type>) =>
-      save(JSON.stringify({ ...all, [scene.name]: { ...current, ...patch } }))
-  }
-}
+import type { usePersonalization } from "../hooks/usePersonalization.ts"
 
 /** @internal */
 export function WallpaperPicker({ prefs: p, openLibrary }: {

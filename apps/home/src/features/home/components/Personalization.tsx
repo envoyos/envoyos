@@ -1,179 +1,24 @@
 /**
- * Desktop preferences for wallpapers, shortcuts and widgets.
+ * The panel that edits desktop preferences for wallpapers, shortcuts and widgets.
  * @stability unstable
  * @since 0.0.1
  */
-import { useHomeScope } from "@envoyos/react-host/Preferences"
-import { usePreference } from "@envoyos/react/Access"
-import { installation } from "@envoyos/react/Branding"
-import { useNow } from "@envoyos/react/Browser"
 import { Button } from "@envoyos/ui/button"
 import { Label } from "@envoyos/ui/label"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
-import { ThemeSwitch, useTheme } from "@envoyos/ui/theme"
-import { useLayoutEffect, useState } from "react"
+import { ThemeSwitch } from "@envoyos/ui/theme"
+import { useState } from "react"
 
-import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
-import { usePacks } from "../../wallpapers/hooks/usePacks.ts"
-import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
-import { useSound } from "../../wallpapers/sound/Playback.tsx"
 import { Volume } from "../../wallpapers/sound/Volume.tsx"
 import type { DesktopBoard } from "../../widgets/hooks/useBoard.ts"
-import { picture } from "../model/artwork.ts"
-import { defaultScene, gallery, migrateScene, rememberScene, type Wallpaper } from "../model/gallery.ts"
+import { iconSizes, type usePersonalization, wallpaperModes } from "../hooks/usePersonalization.ts"
+import { defaultScene } from "../model/gallery.ts"
 import { Picture } from "./Picture.tsx"
-import { useMotion, WallpaperPicker } from "./WallpaperPicker.tsx"
+import { WallpaperPicker } from "./WallpaperPicker.tsx"
 import { WidgetSettings } from "./WidgetSettings.tsx"
 
-const wallpaperModes = ["Fixed", "Adaptive", "Daily"]
-
-const iconSizes = ["Small", "Medium", "Large"]
-
-const defaults = installation?.defaults
-
-/** @internal */
-export function usePersonalization(preview: boolean, scenario?: string | null) {
-  const scope = useHomeScope()
-  const initial = gallery.find((entry) => entry.id === defaults?.wallpaper) ?? defaultScene
-  const [savedWall, choose] = usePreference("home.background", initial.name)
-  const [photo, setPhoto] = useState(() => picture("background", preview, scope))
-  const [savedMode, saveMode] = usePreference(
-    "home.wallpaperMode",
-    wallpaperModes.find((value) => value.toLowerCase() === defaults?.wallpaperMode) ?? "Fixed"
-  )
-  const previewId = scenario === "gargantua" ? "horizon" : scenario === "kamakura" ? "garden" : scenario
-  const [sample, setSample] = useState(gallery.find((scene) => scene.id === previewId)?.name)
-  const wall = sample ?? migrateScene(savedWall)
-  const mode = sample ? "Fixed" : savedMode
-
-  function setMode(next: string) {
-    setSample(undefined)
-    saveMode(next)
-  }
-
-  const [fit, setFit] = usePreference("home.fit", "Fill")
-  const [edge, setEdge] = usePreference("home.edge", defaults?.dockPosition ?? "bottom")
-  const [size, setSize] = usePreference(
-    "home.iconSize",
-    iconSizes.find((value) => value.toLowerCase() === defaults?.iconSize) ?? "Medium"
-  )
-  const [auto, setAuto] = usePreference("home.autoHide", defaults?.dockAutoHide ? "on" : "off")
-  const [icons, setIcons] = usePreference("home.shortcuts", defaults?.shortcuts === false ? "off" : "on")
-  const [showSampleWidgets, toggleSampleWidgets] = useState(false)
-  const [widgets, setWidgets] = usePreference("home.widgets", defaults?.widgets === false ? "off" : "on")
-  const [dim, setDim] = usePreference("home.dim", "0")
-  const [blur, setBlur] = usePreference("home.blur", "0")
-  const [accent, setAccent] = usePreference("accent", "blue")
-  const { resolved } = useTheme()
-  const now = useNow(mode === "Schedule" || mode === "Playlist" ? 1000 : 15000)
-  const library = useLibrary(scope)
-  const packs = usePacks(preview, (id) => {
-    const name = gallery.find((entry) => entry.id === id)?.name
-    if (wall === name) {
-      setSample(undefined)
-      choose(defaultScene.name)
-    }
-  })
-  const [rotationValue, saveRotation] = usePreference("home.rotation", "{}", "json")
-  const decoded = decodeRotation(rotationValue)
-  const rotation = decoded._tag === "Some"
-    ? {
-      ...decoded.value,
-      dark: migrateScene(decoded.value.dark),
-      playlist: decoded.value.playlist.map(migrateScene),
-      schedule: decoded.value.schedule.map((slot) => ({ ...slot, entry: migrateScene(slot.entry) }))
-    }
-    : { playlist: [], schedule: [], dark: gallery[1].name, random: false, interval: 30, start: 0 }
-  const dark = resolved === "dark"
-  const bundled: ReadonlyArray<Wallpaper> = [
-    ...photo ? [{ name: "Photo", thumbnail: photo, layers: [] }] : [],
-    ...gallery.map((entry) => {
-      const installed = packs.installed.get(entry.id)
-
-      return { ...entry, files: installed?.files, version: installed?.version }
-    })
-  ]
-  const available = [
-    ...bundled.filter((item) => !item.layers.length || item.files).map((item) => item.name),
-    ...library.items.filter((item) => item.manifest.type !== "web" || item.trusted).map((item) => item.id)
-  ]
-  if (!available.includes(rotation.dark)) rotation.dark = defaultScene.name
-
-  const playlist = rotation.playlist.filter((id) => available.includes(id))
-  const step = Math.max(0, Math.floor((now.getTime() - rotation.start) / (rotation.interval * 60000)))
-  const requested = mode === "Schedule" ?
-    scheduled(rotation.schedule, now) ?? wall
-    : mode === "Playlist" && playlist.length ?
-    playlistEntry(playlist, step, rotation.random, rotation.start) ?? wall
-    : mode === "Daily" ?
-    available[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % available.length]!
-    : mode === "Adaptive" && dark
-    ? rotation.dark
-    : wall
-  const active = available.includes(requested) ? requested : defaultScene.name
-  const artwork = library.items.find((item) => item.id === active)
-  const scenePending = packs.loading || library.loading &&
-      (mode === "Daily" || mode === "Playlist" || (!artwork && requested.startsWith("wall-")))
-  const scene: Wallpaper = artwork
-    ? { name: artwork.id, thumbnail: "", layers: [] }
-    : bundled.find((item) => item.name === active) ?? defaultScene
-  const [power, setPower] = usePreference("home.wallpaperPower", "Normal")
-  const [rate, setRate] = usePreference("home.wallpaperRate", "30")
-  const fps = rate === "15" || rate === "60" ? Number(rate) : 30
-
-  useLayoutEffect(() => {
-    if (!scenePending) rememberScene(active, preview)
-  }, [active, preview, scenePending])
-
-  const sound = useSound()
-  const motion = useMotion(scene)
-  const position: "left" | "right" | "bottom" = edge === "left" || edge === "right" ? edge : "bottom"
-  return {
-    scene,
-    scenePending,
-    packs,
-    sound,
-    library,
-    artwork,
-    active,
-    dark,
-    now,
-    rotation,
-    changeRotation: (patch: Partial<typeof rotation>) => saveRotation(JSON.stringify({ ...rotation, ...patch })),
-    power,
-    setPower,
-    fps,
-    setRate,
-    motion,
-    bundled,
-    photo,
-    setPhoto,
-    wall,
-    choose,
-    mode,
-    setMode,
-    fit,
-    setFit,
-    position,
-    setEdge,
-    size,
-    setSize,
-    auto,
-    setAuto,
-    icons: icons === "on",
-    toggleIcons: () => setIcons(icons === "on" ? "off" : "on"),
-    widgets: sample ? showSampleWidgets : widgets === "on",
-    toggleWidgets: () => sample ? toggleSampleWidgets(!showSampleWidgets) : setWidgets(widgets === "on" ? "off" : "on"),
-    dim: Number(dim) || 0,
-    blur: Number(blur) || 0,
-    setDim,
-    setBlur,
-    accent,
-    setAccent
-  }
-}
 function Choices(
   { name, options, value, change }: {
     name: string

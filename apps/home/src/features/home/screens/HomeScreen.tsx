@@ -15,9 +15,8 @@ import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { lazy, Suspense, useEffect, useState } from "react"
 
-import { homeAtom, signedOut } from "../../../atoms/home.ts"
+import { exampleAtom, homeAtom, signedOut } from "../../../atoms/home.ts"
 import { resumeHome } from "../../../lib/homeGrant.ts"
-import { example } from "../../../preview/home.ts"
 import { Soundtrack, useTimeline } from "../../wallpapers/sound/Playback.tsx"
 import { DesktopGrid } from "../../widgets/components/DesktopGrid.tsx"
 import { WidgetDialogs } from "../../widgets/components/WidgetDialogs.tsx"
@@ -25,11 +24,10 @@ import { useBoard } from "../../widgets/hooks/useBoard.ts"
 import { DesktopBar } from "../components/DesktopBar.tsx"
 import { DesktopDock } from "../components/DesktopDock.tsx"
 import { DesktopWindow } from "../components/DesktopWindow.tsx"
-import { EditShortcut, Library } from "../components/Library.tsx"
-import { Personalization, usePersonalization } from "../components/Personalization.tsx"
 import { Shortcuts } from "../components/Shortcuts.tsx"
 import { Wallpaper } from "../components/Wallpaper.tsx"
 import { usePanels } from "../hooks/usePanels.ts"
+import { usePersonalization } from "../hooks/usePersonalization.ts"
 import { useDesktop } from "../model/desktop.ts"
 import { installationWidgets } from "../model/widgets.ts"
 
@@ -38,6 +36,17 @@ const hosts = origins("home")
 const Gallery = lazy(() => import("../../widgets/screens/Gallery.tsx"))
 
 const WallpaperLibrary = lazy(() => import("../../wallpapers/screens/WallpaperLibrary.tsx"))
+
+// Panels open after the desktop paints, so their code loads on first open.
+const Personalization = lazy(() =>
+  import("../components/Personalization.tsx").then((module) => ({ default: module.Personalization }))
+)
+
+const Library = lazy(() => import("../components/Library.tsx").then((module) => ({ default: module.Library })))
+
+const EditShortcut = lazy(() =>
+  import("../components/Library.tsx").then((module) => ({ default: module.EditShortcut }))
+)
 
 /**
  * The preview routes to local examples without requesting an operator session.
@@ -59,7 +68,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const developer = installation?.developerTools ?? /(^|\.)localhost$/.test(location.hostname)
   const consoleUrl = hosts.console + "/"
   const suffix = preview ? "?preview" : ""
-  const query = scenario ? example(scenario) : scope === "local" ? signedOut : homeAtom
+  const query = scenario ? exampleAtom(scenario) : scope === "local" ? signedOut : homeAtom
   const dashboard = useAtomValue(query)
   const summary = Option.getOrUndefined(AsyncResult.value(dashboard)) ?? null
   const identities = new Map(summary?.apps.map((app) => [app.id, app]))
@@ -262,12 +271,14 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
               </Suspense>
             )}
             {id === "settings" && (
-              <Personalization
-                board={board}
-                openLibrary={() => show("wallpapers")}
-                prefs={personal}
-                preview={preview}
-              />
+              <Suspense fallback={<div className="p-5">Opening personalization…</div>}>
+                <Personalization
+                  board={board}
+                  openLibrary={() => show("wallpapers")}
+                  prefs={personal}
+                  preview={preview}
+                />
+              </Suspense>
             )}
             {id === "wallpapers" && (
               <Suspense fallback={<div className="p-5">Opening library…</div>}>
@@ -275,23 +286,27 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
               </Suspense>
             )}
             {(id === "launcher" || id === "folder") && (
-              <Library
-                desktop={desktop}
-                preview={preview}
-                folder={id === "launcher" ? null : panels.folder}
-                openFolder={panels.openFolder}
-                edit={panels.editItem}
-                links={[...links, ...resources]}
-              />
+              <Suspense fallback={<div className="p-5">Opening applications…</div>}>
+                <Library
+                  desktop={desktop}
+                  preview={preview}
+                  folder={id === "launcher" ? null : panels.folder}
+                  openFolder={panels.openFolder}
+                  edit={panels.editItem}
+                  links={[...links, ...resources]}
+                />
+              </Suspense>
             )}
             {id === "shortcuts" && (
-              <EditShortcut
-                key={editing.id}
-                desktop={desktop}
-                id={editing.id}
-                folder={editing.parent && folders.has(editing.parent) ? editing.parent : null}
-                done={() => close(id)}
-              />
+              <Suspense fallback={null}>
+                <EditShortcut
+                  key={editing.id}
+                  desktop={desktop}
+                  id={editing.id}
+                  folder={editing.parent && folders.has(editing.parent) ? editing.parent : null}
+                  done={() => close(id)}
+                />
+              </Suspense>
             )}
             {id === "about" && (
               <section className="grid justify-items-center gap-3 p-7 text-center">

@@ -245,7 +245,6 @@
         "apps/home/src/features/account/account.ts", // phase 13
         "apps/home/src/features/account/components/OwnerProfile.tsx", // phase 13
         "apps/home/src/features/account/components/RecoveryCodes.tsx", // phase 13
-        "apps/home/src/features/account/screens/AccountDesktop.tsx", // phase 13
         "apps/home/src/features/wallpapers/scenes/ScenePlayer.tsx", // phase 13
         "apps/home/src/features/wallpapers/hooks/useLibrary.ts", // phase 13
         "apps/share/src/features/share/share.ts", // phase 13

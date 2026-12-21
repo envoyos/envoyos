@@ -9,8 +9,11 @@ import { useTheme } from "@envoyos/ui/theme"
 import { lazy, Suspense, useMemo, useState } from "react"
 
 import { useSuspended } from "../../wallpapers/hooks/useSuspended.ts"
-import { WebWallpaper as PackagePlayer } from "../../wallpapers/web/WebWallpaper.tsx"
 import type { LocalWidget, useWebWidgets } from "./useWebWidgets.ts"
+
+const PackagePlayer = lazy(() =>
+  import("../../wallpapers/web/WebWallpaper.tsx").then((module) => ({ default: module.WebWallpaper }))
+)
 
 const PackageControls = lazy(() =>
   import("../../wallpapers/web/Properties.tsx").then((module) => ({ default: module.PackageControls }))
@@ -123,20 +126,22 @@ export function WebCard({ library, id, instance, size, settings, sample, active 
   }
 
   return (
-    <PackagePlayer
-      key={instance}
-      title={item.name}
-      size={size}
-      files={item.files}
-      entry={item.manifest.entry}
-      images={[]}
-      settings={values}
-      paused={paused}
-      fps={24}
-      speed={100}
-      dark={resolved === "dark"}
-      onError={() => fail(true)}
-      onNavigate={() => library.quarantine(item.id)}
-    />
+    <Suspense fallback={null}>
+      <PackagePlayer
+        key={instance}
+        title={item.name}
+        size={size}
+        files={item.files}
+        entry={item.manifest.entry}
+        images={[]}
+        settings={values}
+        paused={paused}
+        fps={24}
+        speed={100}
+        dark={resolved === "dark"}
+        onError={() => fail(true)}
+        onNavigate={() => library.quarantine(item.id)}
+      />
+    </Suspense>
   )
 }

@@ -13,8 +13,8 @@ import { useEffect, useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { renewOnReturn } from "../../../lib/homeGrant.ts"
 import { identity } from "../../account/identity.ts"
-import { usePersonalization } from "../components/Personalization.tsx"
 import { Wallpaper } from "../components/Wallpaper.tsx"
+import { usePersonalization } from "../hooks/usePersonalization.ts"
 
 /** Guest sessions never mount the owner's dashboard or subscribe to its activity. @internal */
 export function GuestHome() {

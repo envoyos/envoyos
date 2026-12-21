@@ -14,7 +14,7 @@ import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { Landscape } from "../../home/components/Wallpaper.tsx"
-import { useMotion } from "../../home/components/WallpaperPicker.tsx"
+import { useMotion } from "../../home/hooks/useMotion.ts"
 import { defaultScene } from "../../home/model/gallery.ts"
 import { type Card, needsDownload, type Preferences } from "../model/catalog.ts"
 import type { Artwork } from "../model/storage.ts"

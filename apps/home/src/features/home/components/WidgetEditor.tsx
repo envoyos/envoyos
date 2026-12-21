@@ -1,5 +1,5 @@
 /**
- * Home's editable widget templates and per-instance settings.
+ * The editor for Home's personal widgets.
  * @stability unstable
  * @since 0.0.1
  */
@@ -20,25 +20,15 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTi
 import { FieldLabel } from "@envoyos/ui/field"
 import { Form, FormField, FormFieldError, type FormValues } from "@envoyos/ui/form"
 import { IconButton } from "@envoyos/ui/icon-button"
-import { ClockIcon, Link2, NotebookIcon, PlusIcon, TimerIcon, Trash2Icon } from "@envoyos/ui/icons"
+import { PlusIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Textarea } from "@envoyos/ui/textarea"
 import { Schema } from "effect"
 import { useState } from "react"
 
 import { safeLink } from "../model/desktop.ts"
+import { type Draft, templates } from "../model/templates.ts"
 import { type PersonalWidget, personalWidget, timeZones } from "../model/widgets.ts"
-
-/** @internal */
-export const templates = {
-  note: { name: "Sticky note", icon: NotebookIcon, color: "text-amber-600 dark:text-amber-400" },
-  clock: { name: "World clock", icon: ClockIcon, color: "text-blue-600 dark:text-blue-400" },
-  countdown: { name: "Countdown", icon: TimerIcon, color: "text-violet-600 dark:text-violet-400" },
-  links: { name: "Quick links", icon: Link2, color: "text-teal-600 dark:text-teal-400" }
-} satisfies Record<PersonalWidget["kind"], { name: string; icon: typeof ClockIcon; color: string }>
-
-/** @internal */
-export type Draft = PersonalWidget | Pick<PersonalWidget, "kind">
 
 interface Props {
   draft: Draft

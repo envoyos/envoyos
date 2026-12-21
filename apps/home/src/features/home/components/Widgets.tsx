@@ -11,8 +11,8 @@ import { ActivityIcon, ArrowUpRight, CircleCheckIcon, InboxIcon, ZapIcon } from 
 import { Sparkline } from "@envoyos/ui/sparkline"
 import { useState } from "react"
 
+import { templates } from "../model/templates.ts"
 import type { Contribution, Counter, PersonalWidget, Widget } from "../model/widgets.ts"
-import { templates } from "./WidgetEditor.tsx"
 
 const zone = { timeZone: installation?.timeZone }
 

@@ -8,14 +8,18 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTi
 import { CopyIcon, LayersIcon, PencilIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Slider } from "@envoyos/ui/slider"
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
-import { type Draft, templates, WidgetEditor } from "../../home/components/WidgetEditor.tsx"
+import { type Draft, templates } from "../../home/model/templates.ts"
 import type { DesktopBoard } from "../hooks/useBoard.ts"
 import { finishes, type Tile } from "../model/board.ts"
 import { TileContent } from "./TileContent.tsx"
 import { WidgetPreview } from "./WidgetPreview.tsx"
+
+const WidgetEditor = lazy(() =>
+  import("../../home/components/WidgetEditor.tsx").then((module) => ({ default: module.WidgetEditor }))
+)
 
 /** @internal */
 export function SizePicker({ board, tile, change }: { board: DesktopBoard; tile: Tile; change: (t: Tile) => void }) {
@@ -235,16 +239,18 @@ export function WidgetDialogs({ board }: { board: DesktopBoard }) {
       )}
       {selectedTile && <Configure key={selectedTile.id} board={board} initial={selectedTile} />}
       {draft && (
-        <WidgetEditor
-          draft={draft}
-          save={(widget) => {
-            board.enable()
-            board.classic.save(widget)
-            board.notify(widget.name + " saved")
-          }}
-          close={() => board.edit("")}
-          remove={board.classic.remove}
-        />
+        <Suspense fallback={null}>
+          <WidgetEditor
+            draft={draft}
+            save={(widget) => {
+              board.enable()
+              board.classic.save(widget)
+              board.notify(widget.name + " saved")
+            }}
+            close={() => board.edit("")}
+            remove={board.classic.remove}
+          />
+        </Suspense>
       )}
     </>
   )

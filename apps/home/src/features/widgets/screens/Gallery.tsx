@@ -19,7 +19,7 @@ import { Input } from "@envoyos/ui/input"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
-import { templates } from "../../home/components/WidgetEditor.tsx"
+import { templates } from "../../home/model/templates.ts"
 import { Builder } from "../builder/Builder.tsx"
 import { TileContent } from "../components/TileContent.tsx"
 import { SizePicker } from "../components/WidgetDialogs.tsx"

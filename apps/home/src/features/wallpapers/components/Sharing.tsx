@@ -9,7 +9,7 @@ import { CopyIcon, DownloadIcon, ShareIcon } from "@envoyos/ui/icons"
 import { Effect } from "effect"
 import { useState } from "react"
 
-import type { useMotion } from "../../home/components/WallpaperPicker.tsx"
+import type { useMotion } from "../../home/hooks/useMotion.ts"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { archive } from "../model/packages.ts"
 import type { Artwork } from "../model/storage.ts"

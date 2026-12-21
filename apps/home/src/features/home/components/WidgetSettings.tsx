@@ -25,8 +25,8 @@ import { Switch } from "@envoyos/ui/switch"
 
 import type { DesktopBoard } from "../../widgets/hooks/useBoard.ts"
 import type { Tile } from "../../widgets/model/board.ts"
+import { templates } from "../model/templates.ts"
 import type { Widget } from "../model/widgets.ts"
-import { templates } from "./WidgetEditor.tsx"
 
 const contributionIcons = {
   live: ActivityIcon,

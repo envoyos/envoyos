@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { usePersonalization } from "../../home/components/Personalization.tsx"
+import type { usePersonalization } from "../../home/hooks/usePersonalization.ts"
 import type { Wallpaper } from "../../home/model/gallery.ts"
 import type { Artwork } from "./storage.ts"
 

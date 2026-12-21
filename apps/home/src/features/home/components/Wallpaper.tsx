@@ -7,9 +7,9 @@ import { lazy, memo, Suspense, useMemo, useState } from "react"
 
 import { useSource } from "../../wallpapers/hooks/useSource.ts"
 import { useSuspended } from "../../wallpapers/hooks/useSuspended.ts"
+import type { usePersonalization } from "../hooks/usePersonalization.ts"
 import type { Wallpaper as Scene } from "../model/gallery.ts"
 import { Surface } from "../paint/Surface.tsx"
-import type { usePersonalization } from "./Personalization.tsx"
 
 interface Props {
   scene: Scene

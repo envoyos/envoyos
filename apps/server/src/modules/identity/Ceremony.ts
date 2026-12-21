@@ -29,7 +29,7 @@ import {
   Unauthorized,
   Unavailable
 } from "@envoyos/sdk/Errors"
-import { suspendShares } from "@envoyos/sharing/Shares"
+import { suspendShares } from "@envoyos/sharing/shares/Suspension"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"

@@ -34,7 +34,7 @@ import {
   Unauthorized,
   Unavailable
 } from "@envoyos/sdk/Errors"
-import { sessionShare } from "@envoyos/sharing/Shares"
+import { sessionShare } from "@envoyos/sharing/shares/Access"
 import { ByteSize, Context, Effect, Layer, Redacted } from "effect"
 import { HttpEffect, HttpIncomingMessage, HttpServerRequest, HttpServerResponse } from "effect/http"
 

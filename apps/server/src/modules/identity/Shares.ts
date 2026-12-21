@@ -21,7 +21,9 @@ import {
   Unauthorized,
   Unavailable
 } from "@envoyos/sdk/Errors"
-import { accessShare, redeemShare, type Transact } from "@envoyos/sharing/Shares"
+import { accessShare } from "@envoyos/sharing/shares/Access"
+import { redeemShare } from "@envoyos/sharing/shares/Redeem"
+import type { Transact } from "@envoyos/sharing/shares/Resolution"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Redacted } from "effect"
 import { type HttpClient, HttpServerRequest } from "effect/http"

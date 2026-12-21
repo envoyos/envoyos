@@ -21,34 +21,37 @@ export const buildKit = Effect.tryPromise(() => build({
 // landing's chunks and their static imports count, because the browser needs them before the route renders. TanStack
 // splits route files into `?tsr-split` modules, which count as their file. Limits are compressed bytes of the document,
 // JavaScript and CSS. A landing chunk the document does not preload fails the build. Raise a limit only with a measured
-// reason. Phase 11 sets every row once from the merged build.
+// reason. Each limit is the measured landing rounded up to the next KiB (22 December 2026). Home and Console stay above
+// their 150 KiB and 250 KiB goals, held by React, the Effect runtime with Schema, and the kit form and motion code.
 const landings: Record<string, ReadonlyArray<Landing>> = {
   home: [
     {
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/index.tsx"],
-      bytes: 560606
+      bytes: 509952,
+      files: 14
     },
     {
       route: "/auth",
       document: "auth.html",
       modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
-      bytes: 560606
+      bytes: 326656,
+      files: 9
     }
   ],
   console: [
-    { route: "before sign-in", document: "index.html", modules: [], bytes: 764864 },
+    { route: "before sign-in", document: "index.html", modules: [], bytes: 197632, files: 2 },
     {
       route: "/",
       document: "index.html",
       modules: ["src/App.tsx", "src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
-      bytes: 764864,
-      files: 20
+      bytes: 529408,
+      files: 15
     }
   ],
-  share: [{ route: "/", document: "index.html", modules: ["src/features/share/share.ts"], bytes: 208611 }],
-  uikit: [{ route: "/", document: "index.html", modules: [], bytes: 314489 }]
+  share: [{ route: "/", document: "index.html", modules: ["src/features/share/share.ts"], bytes: 200704, files: 3 }],
+  uikit: [{ route: "/", document: "index.html", modules: [], bytes: 308224 }]
 }
 
 // Each document preloads the union of its landings' modules. Console's signed-out visitor fetches the signed-in shell it

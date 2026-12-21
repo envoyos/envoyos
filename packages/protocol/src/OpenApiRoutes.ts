@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Schema } from "effect"
+import { Result, Schema } from "effect"
 
 import type { importApi, Route } from "./OpenApi.ts"
 
@@ -12,99 +12,151 @@ const safe = (name: string) =>
   /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,95}$/.test(name) && !Object.hasOwn(Object.prototype, name) && name !== "prototype"
 const methods = Schema.is(Schema.Literals(["GET", "POST", "PUT", "PATCH", "DELETE"]))
 const fieldTypes = ["integer", "number", "boolean", "string"]
-const invalid = (message: string): never => {
-  throw new Error(message)
+const openApiMessages = {
+  Object: "Expected an object.",
+  Reference: "Only local component references are supported.",
+  Component: "Missing local component.",
+  ChainedReference: "Chained references are unsupported.",
+  SchemaSize: "Schema is too large or recursive.",
+  SchemaType: "Unsupported schema type.",
+  FieldName: "Unsupported field name.",
+  SecurityScheme: "Choose a single security scheme.",
+  Credentials: "Multiple credentials are unsupported.",
+  Scopes: "Invalid OAuth scopes.",
+  AuthorizationCode: "OAuth requires authorization code sign-in.",
+  Authentication: "Use OAuth, bearer authentication or a header API key.",
+  ServerOverride: "Per-operation server overrides are unsupported.",
+  Path: "Unsafe path.",
+  OperationId: "Use a short, unique operation ID.",
+  Parameters: "Invalid parameters.",
+  ParameterLocation: "Only named path and query parameters are supported.",
+  InputName: "Ambiguous input name.",
+  ParameterType: "Use scalar path and query parameters.",
+  Template: "Path parameters must match the template.",
+  Body: "Only JSON request bodies are supported.",
+  Server: "Enter a public HTTPS server URL without credentials, query or fragment.",
+  Document: "Choose an OpenAPI 3.0 or 3.1 document with paths.",
+  DocumentSize: "Use a document up to 1 MiB.",
+  Selection: "Select supported operations with one authentication method.",
+  OAuthScheme: "Select one OAuth scheme.",
+  Credential: "Check the credential required by the selection."
 }
 
-function resolve(doc: Schema.JsonObject, value: unknown): Schema.JsonObject {
-  if (!object(value)) return invalid("Expected an object.")
-  if (!Object.hasOwn(value, "$ref")) return value
-  const ref = value.$ref
-  if (typeof ref !== "string" || !ref.startsWith("#/components/")) {
-    return invalid("Only local component references are supported.")
+/**
+ * An OpenAPI document, operation or selection is unsupported. `reason` names the failed rule, and `message` is a short
+ * sentence for the owner importing the document.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class OpenApiError extends Schema.TaggedError<OpenApiError>("@envoyos/protocol/OpenApiRoutes/OpenApiError")(
+  "OpenApiError",
+  { reason: Schema.Literals(Object.keys(openApiMessages) as Array<keyof typeof openApiMessages>) }
+) {
+  override get message() {
+    return openApiMessages[this.reason]
   }
+}
+
+const invalid = (reason: OpenApiError["reason"]) => Result.fail(new OpenApiError({ reason }))
+
+function resolve(doc: Schema.JsonObject, value: unknown): Result.Result<Schema.JsonObject, OpenApiError> {
+  if (!object(value)) return invalid("Object")
+  if (!Object.hasOwn(value, "$ref")) return Result.succeed(value)
+  const ref = value.$ref
+  if (typeof ref !== "string" || !ref.startsWith("#/components/")) return invalid("Reference")
   let current = doc
   for (const key of ref.slice(2).split("/")) {
     const part = key.replaceAll("~1", "/").replaceAll("~0", "~")
     const next: Schema.Json = current[part]
-    if (!Object.hasOwn(current, part) || !object(next)) return invalid("Missing local component.")
+    if (!Object.hasOwn(current, part) || !object(next)) return invalid("Component")
     current = next
   }
-  if (current.$ref) return invalid("Chained references are unsupported.")
-  return current
+  if (current.$ref) return invalid("ChainedReference")
+  return Result.succeed(current)
 }
 
-function shape(doc: Schema.JsonObject, value: unknown, budget: { left: number }, depth = 0): Schema.JsonObject {
-  if (depth > 10 || --budget.left < 0) return invalid("Schema is too large or recursive.")
-  const s = resolve(doc, value)
-  const type = String(s.type ?? (s.properties ? "object" : ""))
-  if (![...fieldTypes, "array", "object"].includes(type) || s.oneOf || s.anyOf || s.allOf || s.not) {
-    return invalid("Unsupported schema type.")
-  }
-  const out: Record<string, Schema.Json> = { type }
-  if (s.nullable === true) out.nullable = true
-  if (Array.isArray(s.enum) && s.enum.every((v) => v === null || typeof v !== "object")) out.enum = s.enum
-  for (const key of ["minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"]) {
-    if (typeof s[key] === "number") out[key] = s[key]
-  }
-  if (type === "array") out.items = shape(doc, s.items, budget, depth + 1)
-  if (type === "object") {
-    const properties = object(s.properties) ? s.properties : {}
-    out.properties = Object.fromEntries(
-      Object.entries(properties).map(([key, v]) => {
-        if (!safe(key)) return invalid("Unsupported field name.")
-        return [key, shape(doc, v, budget, depth + 1)]
-      })
-    )
-    out.additionalProperties = s.additionalProperties !== false
-    if (Array.isArray(s.required)) out.required = s.required
-  }
-  return out
+function shape(
+  doc: Schema.JsonObject,
+  value: unknown,
+  budget: { left: number },
+  depth = 0
+): Result.Result<Schema.JsonObject, OpenApiError> {
+  return Result.gen(function*() {
+    if (depth > 10 || --budget.left < 0) return yield* invalid("SchemaSize")
+    const s = yield* resolve(doc, value)
+    const type = String(s.type ?? (s.properties ? "object" : ""))
+    if (![...fieldTypes, "array", "object"].includes(type) || s.oneOf || s.anyOf || s.allOf || s.not) {
+      return yield* invalid("SchemaType")
+    }
+    const out: Record<string, Schema.Json> = { type }
+    if (s.nullable === true) out.nullable = true
+    if (Array.isArray(s.enum) && s.enum.every((v) => v === null || typeof v !== "object")) out.enum = s.enum
+    for (const key of ["minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"]) {
+      if (typeof s[key] === "number") out[key] = s[key]
+    }
+    if (type === "array") out.items = yield* shape(doc, s.items, budget, depth + 1)
+    if (type === "object") {
+      const properties: Record<string, Schema.Json> = {}
+      for (const [key, v] of Object.entries(object(s.properties) ? s.properties : {})) {
+        if (!safe(key)) return yield* invalid("FieldName")
+        properties[key] = yield* shape(doc, v, budget, depth + 1)
+      }
+      out.properties = properties
+      out.additionalProperties = s.additionalProperties !== false
+      if (Array.isArray(s.required)) out.required = s.required
+    }
+    return out
+  })
 }
 
-function authHeader(doc: Schema.JsonObject, security: unknown) {
-  if (security === undefined || Array.isArray(security) && security.length === 0) return ""
-  if (!Array.isArray(security) || !object(security[0]) || security.length !== 1) {
-    return invalid("Choose a single security scheme.")
-  }
-  const names = Object.keys(security[0])
-  if (names.length === 0) return ""
-  if (names.length !== 1) return invalid("Multiple credentials are unsupported.")
-  const components = resolve(doc, doc.components)
-  const schemes = resolve(doc, components.securitySchemes)
-  const scheme = resolve(doc, schemes[names[0]])
-  if (scheme.type === "oauth2" || scheme.type === "openIdConnect") {
-    const required = security[0][names[0]]
-    const valid = (s: unknown): s is string => typeof s === "string" && /^[\x21\x23-\x5b\x5d-\x7e]{1,512}$/.test(s)
-    if (!Array.isArray(required) || required.length > 256 || !required.every(valid)) {
-      return invalid("Invalid OAuth scopes.")
+type OAuth = NonNullable<Route["oauth"]>
+
+function authHeader(doc: Schema.JsonObject, security: unknown): Result.Result<string | OAuth, OpenApiError> {
+  return Result.gen(function*() {
+    if (security === undefined || Array.isArray(security) && security.length === 0) return ""
+    if (!Array.isArray(security) || !object(security[0]) || security.length !== 1) {
+      return yield* invalid("SecurityScheme")
     }
-    if (scheme.type === "openIdConnect") {
-      const url = scheme.openIdConnectUrl
-      const issuer = typeof url === "string" && url.endsWith("/.well-known/openid-configuration")
-        ? url.slice(0, -"/.well-known/openid-configuration".length) :
-        ""
-      return { scheme: names[0], issuer, required }
+    const names = Object.keys(security[0])
+    if (names.length === 0) return ""
+    if (names.length !== 1) return yield* invalid("Credentials")
+    const components = yield* resolve(doc, doc.components)
+    const schemes = yield* resolve(doc, components.securitySchemes)
+    const scheme = yield* resolve(doc, schemes[names[0]])
+    if (scheme.type === "oauth2" || scheme.type === "openIdConnect") {
+      const required = security[0][names[0]]
+      const valid = (s: unknown): s is string => typeof s === "string" && /^[\x21\x23-\x5b\x5d-\x7e]{1,512}$/.test(s)
+      if (!Array.isArray(required) || required.length > 256 || !required.every(valid)) {
+        return yield* invalid("Scopes")
+      }
+      if (scheme.type === "openIdConnect") {
+        const url = scheme.openIdConnectUrl
+        const issuer = typeof url === "string" && url.endsWith("/.well-known/openid-configuration")
+          ? url.slice(0, -"/.well-known/openid-configuration".length) :
+          ""
+        return { scheme: names[0], issuer, required }
+      }
+      const flow = yield* resolve(doc, (yield* resolve(doc, scheme.flows)).authorizationCode)
+      if (typeof flow.authorizationUrl !== "string" || typeof flow.tokenUrl !== "string") {
+        return yield* invalid("AuthorizationCode")
+      }
+      return {
+        scheme: names[0],
+        authorization: flow.authorizationUrl,
+        token: flow.tokenUrl,
+        required,
+        scopes: object(flow.scopes) ? Object.keys(flow.scopes).slice(0, 256).filter(valid) : required
+      }
     }
-    const flow = resolve(doc, resolve(doc, scheme.flows).authorizationCode)
-    if (typeof flow.authorizationUrl !== "string" || typeof flow.tokenUrl !== "string") {
-      return invalid("OAuth requires authorization code sign-in.")
-    }
-    return {
-      scheme: names[0],
-      authorization: flow.authorizationUrl,
-      token: flow.tokenUrl,
-      required,
-      scopes: object(flow.scopes) ? Object.keys(flow.scopes).slice(0, 256).filter(valid) : required
-    }
-  }
-  if (scheme.type === "http" && String(scheme.scheme).toLowerCase() === "bearer") return "Authorization"
-  if (
-    scheme.type === "apiKey" && scheme.in === "header" && typeof scheme.name === "string" &&
-    /^(?!(?:authorization|proxy-.*|host|content-.*|connection|accept.*|cookie|transfer-encoding|upgrade|expect|te|trailer|forwarded|x-forwarded-.*|x-http-method.*|x-original-.*|x-rewrite-.*|range|referer|origin|user-agent)$)[a-z0-9_-]{1,64}$/i
-      .test(scheme.name)
-  ) return scheme.name
-  return invalid("Use OAuth, bearer authentication or a header API key.")
+    if (scheme.type === "http" && String(scheme.scheme).toLowerCase() === "bearer") return "Authorization"
+    if (
+      scheme.type === "apiKey" && scheme.in === "header" && typeof scheme.name === "string" &&
+      /^(?!(?:authorization|proxy-.*|host|content-.*|connection|accept.*|cookie|transfer-encoding|upgrade|expect|te|trailer|forwarded|x-forwarded-.*|x-http-method.*|x-original-.*|x-rewrite-.*|range|referer|origin|user-agent)$)[a-z0-9_-]{1,64}$/i
+        .test(scheme.name)
+    ) return scheme.name
+    return yield* invalid("Authentication")
+  })
 }
 
 function compile(
@@ -115,164 +167,168 @@ function compile(
   method: Route["method"],
   op: Schema.JsonObject,
   budget: { left: number }
-): Route {
-  if (item.servers || op.servers) return invalid("Per-operation server overrides are unsupported.")
-  if (
-    !/^\/[a-zA-Z0-9._~{}:/-]*$/.test(path) || path.includes("//") ||
-    path.split("/").some((p) => p === "." || p === "..")
-  ) return invalid("Unsafe path.")
-  const id = String(
-    op.operationId ?? method.toLowerCase() + "_" + path.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "")
-  )
-  if (!safe(id)) return invalid("Use a short, unique operation ID.")
-  const properties: Route["properties"] = {}
-  const required: Array<string> = []
-  const params: Array<string> = []
-  const query: Array<string> = []
-  const fields = new Map<string, Schema.JsonObject>()
-  for (const source of [item.parameters, op.parameters]) {
-    if (source === undefined) continue
-    if (!Array.isArray(source)) return invalid("Invalid parameters.")
-    for (const p of source) {
-      const field = resolve(doc, p)
-      if (typeof field.name !== "string" || !safe(field.name) || !["path", "query"].includes(String(field.in))) {
-        return invalid("Only named path and query parameters are supported.")
-      }
-      fields.set(String(field.in) + "." + field.name, field)
-    }
-  }
-  for (const p of fields.values()) {
-    const name = String(p.name)
-    if (Object.hasOwn(properties, name) || name === "body") return invalid("Ambiguous input name.")
-    const field = shape(doc, p.schema, budget)
+): Result.Result<Route, OpenApiError> {
+  return Result.gen(function*() {
+    if (item.servers || op.servers) return yield* invalid("ServerOverride")
     if (
-      !fieldTypes.includes(String(field.type)) || field.nullable ||
-      p.style && p.style !== (p.in === "path" ? "simple" : "form")
-    ) return invalid("Use scalar path and query parameters.")
-    properties[name] = field
-    if (p.required === true || p.in === "path") required.push(name)
-    if (p.in === "path") params.push(name)
-    else query.push(name)
-  }
-  const remaining = params.reduce((p, key) => p.replaceAll("{" + key + "}", ""), path)
-  if (/[{}]/.test(remaining) || params.some((name) => !path.includes("{" + name + "}"))) {
-    return invalid("Path parameters must match the template.")
-  }
-  if (op.requestBody !== undefined) {
-    const body = resolve(doc, op.requestBody)
-    const content = resolve(doc, body.content)
-    if (method === "GET" || !object(content["application/json"])) {
-      return invalid("Only JSON request bodies are supported.")
+      !/^\/[a-zA-Z0-9._~{}:/-]*$/.test(path) || path.includes("//") ||
+      path.split("/").some((p) => p === "." || p === "..")
+    ) return yield* invalid("Path")
+    const id = String(
+      op.operationId ?? method.toLowerCase() + "_" + path.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "")
+    )
+    if (!safe(id)) return yield* invalid("OperationId")
+    const properties: Route["properties"] = {}
+    const required: Array<string> = []
+    const params: Array<string> = []
+    const query: Array<string> = []
+    const fields = new Map<string, Schema.JsonObject>()
+    for (const source of [item.parameters, op.parameters]) {
+      if (source === undefined) continue
+      if (!Array.isArray(source)) return yield* invalid("Parameters")
+      for (const p of source) {
+        const field = yield* resolve(doc, p)
+        if (typeof field.name !== "string" || !safe(field.name) || !["path", "query"].includes(String(field.in))) {
+          return yield* invalid("ParameterLocation")
+        }
+        fields.set(String(field.in) + "." + field.name, field)
+      }
     }
-    properties.body = shape(doc, content["application/json"].schema, budget)
-    if (body.required === true) required.push("body")
-  }
-  const security = authHeader(doc, op.security === undefined ? doc.security : op.security)
-  const description = method + " " + base + path +
-    (typeof op.summary === "string" ? " — " + op.summary.slice(0, 180) : "")
-  return {
-    id,
-    description,
-    method,
-    path: base + path,
-    ...typeof security === "string" ? { auth: security } : { auth: "Authorization", oauth: security },
-    query,
-    params,
-    properties,
-    required
-  }
+    for (const p of fields.values()) {
+      const name = String(p.name)
+      if (Object.hasOwn(properties, name) || name === "body") return yield* invalid("InputName")
+      const field = yield* shape(doc, p.schema, budget)
+      if (
+        !fieldTypes.includes(String(field.type)) || field.nullable ||
+        p.style && p.style !== (p.in === "path" ? "simple" : "form")
+      ) return yield* invalid("ParameterType")
+      properties[name] = field
+      if (p.required === true || p.in === "path") required.push(name)
+      if (p.in === "path") params.push(name)
+      else query.push(name)
+    }
+    const remaining = params.reduce((p, key) => p.replaceAll("{" + key + "}", ""), path)
+    if (/[{}]/.test(remaining) || params.some((name) => !path.includes("{" + name + "}"))) {
+      return yield* invalid("Template")
+    }
+    if (op.requestBody !== undefined) {
+      const body = yield* resolve(doc, op.requestBody)
+      const content = yield* resolve(doc, body.content)
+      const json = content["application/json"]
+      if (method === "GET" || !object(json)) return yield* invalid("Body")
+      properties.body = yield* shape(doc, json.schema, budget)
+      if (body.required === true) required.push("body")
+    }
+    const security = yield* authHeader(doc, op.security === undefined ? doc.security : op.security)
+    const description = method + " " + base + path +
+      (typeof op.summary === "string" ? " — " + op.summary.slice(0, 180) : "")
+    return {
+      id,
+      description,
+      method,
+      path: base + path,
+      ...typeof security === "string" ? { auth: security } : { auth: "Authorization", oauth: security },
+      query,
+      params,
+      properties,
+      required
+    }
+  })
 }
 
 /**
- * Show skipped routes individually. Never fetch references or evaluate supplied patterns.
+ * Show skipped routes individually. Never fetch references or evaluate supplied patterns. Fails with `OpenApiError`
+ * when the server URL or the document as a whole is unsupported; an unsupported operation is listed in `skipped`.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export function inspectApi(document: Schema.JsonObject, server: string) {
-  const url = URL.parse(server)
-  if (
-    !url || url.protocol !== "https:" || url.port || url.hostname.startsWith("[") ||
-    !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname) || url.username || url.password || url.search || url.hash ||
-    !/^\/[a-zA-Z0-9._~/-]*$/.test(url.pathname) || url.pathname.includes("//") ||
-    url.href !== server && url.origin !== server
-  ) return invalid("Enter a public HTTPS server URL without credentials, query or fragment.")
-  if (!/^3\.[01]\.\d+$/.test(String(document.openapi)) || !object(document.paths)) {
-    return invalid("Choose an OpenAPI 3.0 or 3.1 document with paths.")
-  }
-  if (JSON.stringify(document).length > 1048576) return invalid("Use a document up to 1 MiB.")
-  const routes: Array<Route> = []
-  const skipped: Array<string> = []
-  const ids = new Set<string>()
-  const budget = { left: 6000 }
-  for (const [path, item] of Object.entries(document.paths)) {
-    if (!object(item) || item.$ref) {
-      skipped.push(path + " has no inline path definition.")
-      continue
+  return Result.gen(function*() {
+    const url = URL.parse(server)
+    if (
+      !url || url.protocol !== "https:" || url.port || url.hostname.startsWith("[") ||
+      !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname) || url.username || url.password || url.search || url.hash ||
+      !/^\/[a-zA-Z0-9._~/-]*$/.test(url.pathname) || url.pathname.includes("//") ||
+      url.href !== server && url.origin !== server
+    ) return yield* invalid("Server")
+    if (!/^3\.[01]\.\d+$/.test(String(document.openapi)) || !object(document.paths)) {
+      return yield* invalid("Document")
     }
-    for (const [key, op] of Object.entries(item)) {
-      const method = key.toUpperCase()
-      if (!methods(method)) {
-        if (["HEAD", "OPTIONS", "TRACE"].includes(method)) skipped.push(method + " " + path + " is unsupported.")
+    if (JSON.stringify(document).length > 1048576) return yield* invalid("DocumentSize")
+    const routes: Array<Route> = []
+    const skipped: Array<string> = []
+    const ids = new Set<string>()
+    const budget = { left: 6000 }
+    for (const [path, item] of Object.entries(document.paths)) {
+      if (!object(item) || item.$ref) {
+        skipped.push(path + " has no inline path definition.")
         continue
       }
-      let route: Route
-      try {
-        route = compile(
-          document,
-          url.pathname.replace(/\/$/, ""),
-          path,
-          item,
-          method,
-          resolve(document, op),
-          budget
+      for (const [key, op] of Object.entries(item)) {
+        const method = key.toUpperCase()
+        if (!methods(method)) {
+          if (["HEAD", "OPTIONS", "TRACE"].includes(method)) skipped.push(method + " " + path + " is unsupported.")
+          continue
+        }
+        const compiled = resolve(document, op).pipe(
+          Result.flatMap((operation) =>
+            compile(document, url.pathname.replace(/\/$/, ""), path, item, method, operation, budget)
+          )
         )
-      } catch (error) {
-        skipped.push(method + " " + path + " " + (error instanceof Error ? error.message : "Invalid operation."))
-        continue
-      }
 
-      if (ids.has(route.id)) {
-        skipped.push(method + " " + path + " duplicates operation ID " + route.id + ".")
-        continue
-      }
+        if (Result.isFailure(compiled)) {
+          skipped.push(method + " " + path + " " + compiled.failure.message)
+          continue
+        }
 
-      ids.add(route.id)
-      routes.push(route)
+        const route = compiled.success
+
+        if (ids.has(route.id)) {
+          skipped.push(method + " " + path + " duplicates operation ID " + route.id + ".")
+          continue
+        }
+
+        ids.add(route.id)
+        routes.push(route)
+      }
     }
-  }
-  return { routes, skipped, origin: url.origin }
+    return { routes, skipped, origin: url.origin }
+  })
 }
 
 /**
- * Map the owner's selection to immutable operation names.
+ * Map the owner's selection to immutable operation names. Fails with `OpenApiError` when the selection is empty,
+ * mixes credentials or does not match the credential supplied.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export function selectRoutes(input: typeof importApi.Type, oauth = false) {
-  const { origin, routes } = inspectApi(input.document, input.server)
-  const selected = routes.filter((route) => input.selected.includes(route.id))
-  if (
-    !selected.length || selected.length !== input.selected.length ||
-    new Set(selected.map((r) => r.auth).filter(Boolean)).size > 1
-  ) return invalid("Select supported operations with one authentication method.")
-  if (oauth) {
+  return Result.gen(function*() {
+    const { origin, routes } = yield* inspectApi(input.document, input.server)
+    const selected = routes.filter((route) => input.selected.includes(route.id))
     if (
-      input.key || !selected.some((r) => r.auth === "Authorization") ||
-      new Set(selected.flatMap((r) => r.oauth ? [r.oauth.scheme] : [])).size > 1
-    ) return invalid("Select one OAuth scheme.")
-  } else if (selected.some((r) => r.oauth || !!r.auth && !input.key) || input.key && !selected.some((r) => r.auth)) {
-    return invalid("Check the credential required by the selection.")
-  }
-  return {
-    origin,
-    routes: selected.map(({ oauth: scheme, ...r }) => ({
-      ...r,
-      id: "openapi." + input.namespace + "." + r.id,
-      ...scheme && { oauth: { scheme: scheme.scheme, required: scheme.required } }
-    }))
-  }
+      !selected.length || selected.length !== input.selected.length ||
+      new Set(selected.map((r) => r.auth).filter(Boolean)).size > 1
+    ) return yield* invalid("Selection")
+    if (oauth) {
+      if (
+        input.key || !selected.some((r) => r.auth === "Authorization") ||
+        new Set(selected.flatMap((r) => r.oauth ? [r.oauth.scheme] : [])).size > 1
+      ) return yield* invalid("OAuthScheme")
+    } else if (selected.some((r) => r.oauth || !!r.auth && !input.key) || input.key && !selected.some((r) => r.auth)) {
+      return yield* invalid("Credential")
+    }
+    return {
+      origin,
+      routes: selected.map(({ oauth: scheme, ...r }) => ({
+        ...r,
+        id: "openapi." + input.namespace + "." + r.id,
+        ...scheme && { oauth: { scheme: scheme.scheme, required: scheme.required } }
+      }))
+    }
+  })
 }
 
 function accepts(field: Schema.JsonObject, v: Schema.Json): boolean {

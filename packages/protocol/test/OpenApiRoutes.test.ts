@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { Result } from "effect"
 
 import { inspectApi } from "../src/OpenApiRoutes.ts"
 
@@ -15,7 +16,7 @@ describe("inspectApi", () => {
       }
     }
 
-    const { routes, skipped } = inspectApi(document, "https://api.example.com")
+    const { routes, skipped } = Result.getOrThrow(inspectApi(document, "https://api.example.com"))
 
     assert.deepStrictEqual(routes.map((route) => route.path), ["/users/{id}"])
     assert.deepStrictEqual(skipped, ["GET /users_id duplicates operation ID get_users_id."])

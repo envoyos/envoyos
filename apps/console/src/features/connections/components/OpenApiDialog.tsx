@@ -22,7 +22,7 @@ import {
 import { GlobeIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Textarea } from "@envoyos/ui/textarea"
-import { Redacted, Schema } from "effect"
+import { Redacted, Result, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
 import { parse } from "yaml"
@@ -38,7 +38,7 @@ const metadata = Schema.Struct({
   info: Schema.optionalKey(Schema.Struct({ title: Schema.String })),
   servers: Schema.optionalKey(Schema.Array(Schema.Struct({ url: Schema.String })))
 })
-type Review = ReturnType<typeof inspectApi> & { document: Schema.JsonObject; server: string }
+type Review = Result.Result.Success<ReturnType<typeof inspectApi>> & { document: Schema.JsonObject; server: string }
 
 /** @internal */
 export function OpenApiDialog(
@@ -92,13 +92,12 @@ export function OpenApiDialog(
     }
     const url = server.trim() || (Schema.is(metadata)(doc) ? doc.servers?.[0]?.url : "") || ""
     setServer(url)
-    try {
-      setReview({ ...inspectApi(doc, url), document: doc, server: url })
-      setSelected([])
-      setError("")
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Check the document and server.")
-    }
+    const inspected = inspectApi(doc, url)
+    if (Result.isFailure(inspected)) return setError(inspected.failure.message)
+
+    setReview({ ...inspected.success, document: doc, server: url })
+    setSelected([])
+    setError("")
   }
 
   if (grant) return <BindingDialog initialAccount={account} close={dismiss} />
@@ -177,13 +176,12 @@ export function OpenApiDialog(
                 if (!Schema.is(importApi)(row)) {
                   return setError("Check the account name, namespace, selection and credential.")
                 }
-                try {
-                  const { routes } = selectRoutes(row, signIn)
-                  if (requirement?.operations.some((name) => !routes.some((route) => route.id === name))) {
-                    return setError("Include the app’s required operations and use its requested namespace.")
-                  }
-                } catch {
-                  return setError("Choose operations that use the same credential.")
+                const selection = selectRoutes(row, signIn)
+                if (Result.isFailure(selection)) return setError("Choose operations that use the same credential.")
+                if (
+                  requirement?.operations.some((name) => !selection.success.routes.some((route) => route.id === name))
+                ) {
+                  return setError("Include the app’s required operations and use its requested namespace.")
                 }
                 setError("")
                 if (signIn) return setOauth(row)

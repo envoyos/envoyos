@@ -9,7 +9,7 @@ import { apiSignIn, discovery, oauthEndpoint } from "@envoyos/protocol/OpenApiOA
 import { routeInput, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { Missing } from "@envoyos/sdk/Errors"
 import { BindingId } from "@envoyos/sdk/Identifiers"
-import { Effect, Schema, SchemaRepresentation } from "effect"
+import { Effect, Result, Schema, SchemaRepresentation } from "effect"
 import { Atom } from "effect/reactivity"
 import type { Entry } from "../../lib/records.ts"
 import type { createWorld } from "./console.ts"
@@ -251,7 +251,7 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
             return { id: account.id }
           }
           const input = consent?.source ?? Schema.decodeUnknownSync(importApi)(row)
-          const selected = selectRoutes(input, !!consent)
+          const selected = Result.getOrThrow(selectRoutes(input, !!consent))
           if (
             consent && selected.routes.some((r) => r.oauth?.required.some((scope) => !consent.scopes.includes(scope)))
           ) throw new Error("Missing scope")

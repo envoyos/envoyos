@@ -31,7 +31,6 @@
     "@envoyos/settings": "workspace:*",
     "@envoyos/sharing": "workspace:*",
     "@envoyos/storage": "workspace:*",
-    "@envoyos/telegram": "workspace:*",
     "@envoyos/telemetry": "workspace:*",
     "@envoyos/workflows": "workspace:*",
     "@nats-io/transport-node": "3.5.0",

@@ -135,7 +135,7 @@
       "files": [
         "apps/{console,home,share,uikit}/src/**",
         "packages/{ui,react,react-host}/src/**",
-        "core/{notifications,telegram}/src/**",
+        "core/notifications/src/**",
         "fixtures/apps/**"
       ],
       "rules": {

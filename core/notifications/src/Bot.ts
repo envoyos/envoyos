@@ -6,9 +6,9 @@ import { Effect, Layer, Schema } from "effect"
 import { Chat, ChatHandler, ChatInteraction } from "effect/chat"
 import type { HttpClient } from "effect/http"
 
-import { TelegramChatLive, telegramPolling, telegramWebhook } from "@envoyos/telegram/Telegram"
-import type { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import * as Inbox from "./Inbox.ts"
+import { TelegramChatLive, telegramPolling, telegramWebhook } from "./telegram/Telegram.ts"
+import type { TelegramConfig } from "./telegram/TelegramConfig.ts"
 import { commands, replyToken, route } from "./TelegramCommands.ts"
 import * as Links from "./TelegramLinks.ts"
 

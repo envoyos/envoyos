@@ -10,9 +10,6 @@
   ],
   "references": [
     {
-      "path": "../../core/telegram"
-    },
-    {
       "path": "../../core/database"
     },
     {

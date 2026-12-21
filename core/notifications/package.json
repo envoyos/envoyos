@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-sns": "3.1189.0",
+    "@effect/chat-telegram": "4.2.1",
     "@effect/platform-node": "catalog:",
     "@envoyos/applications": "workspace:*",
     "@envoyos/crypto": "workspace:*",
@@ -21,7 +22,6 @@
     "@envoyos/integrations": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/sdk": "workspace:*",
-    "@envoyos/telegram": "workspace:*",
     "@envoyos/workflows": "workspace:*",
     "@types/node": "catalog:",
     "@types/web-push": "3.6.4",

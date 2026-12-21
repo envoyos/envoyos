@@ -554,9 +554,6 @@ importers:
       '@envoyos/storage':
         specifier: workspace:*
         version: link:../../core/storage
-      '@envoyos/telegram':
-        specifier: workspace:*
-        version: link:../../core/telegram
       '@envoyos/telemetry':
         specifier: workspace:*
         version: link:../../core/telemetry
@@ -1009,6 +1006,9 @@ importers:
       '@aws-sdk/client-sns':
         specifier: 3.1189.0
         version: 3.1189.0
+      '@effect/chat-telegram':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
@@ -1036,9 +1036,6 @@ importers:
       '@envoyos/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
-      '@envoyos/telegram':
-        specifier: workspace:*
-        version: link:../telegram
       '@envoyos/workflows':
         specifier: workspace:*
         version: link:../workflows
@@ -1292,18 +1289,6 @@ importers:
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.1
-
-  core/telegram:
-    dependencies:
-      '@effect/chat-telegram':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.12
       effect:
         specifier: 'catalog:'
         version: 4.2.1

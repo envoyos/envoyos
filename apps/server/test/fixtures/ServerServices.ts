@@ -1,9 +1,9 @@
 import { AIConfig } from "@envoyos/ai/AIConfig"
 import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { NotificationsConfig } from "@envoyos/notifications/NotificationsConfig"
+import { TelegramConfig } from "@envoyos/notifications/telegram/TelegramConfig"
 import { RecoveryConfig } from "@envoyos/recovery/RecoveryConfig"
 import { SearchConfig } from "@envoyos/search/SearchConfig"
-import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { ConfigProvider, Layer } from "effect"
 

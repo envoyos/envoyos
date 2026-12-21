@@ -27,7 +27,6 @@ COPY core/telemetry/package.json core/telemetry/
 COPY core/operations/package.json core/operations/
 COPY core/mcp/package.json core/mcp/
 COPY core/notifications/package.json core/notifications/
-COPY core/telegram/package.json core/telegram/
 COPY core/workflows/package.json core/workflows/
 COPY packages/client/package.json packages/client/
 COPY apps/server/package.json apps/server/
@@ -60,7 +59,6 @@ COPY core/telemetry core/telemetry
 COPY core/operations core/operations
 COPY core/mcp core/mcp
 COPY core/notifications core/notifications
-COPY core/telegram core/telegram
 COPY core/workflows core/workflows
 COPY packages/client packages/client
 COPY apps/server apps/server

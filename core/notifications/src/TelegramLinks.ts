@@ -5,10 +5,10 @@ import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
 import { randomBytes } from "node:crypto"
 
-import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
-import { verifyBot } from "@envoyos/telegram/Verification"
 import { NotificationsConfig, telegramBot } from "./NotificationsConfig.ts"
 import { channels, telegramCodes, telegramLinks } from "./Schema.ts"
+import { TelegramConfig } from "./telegram/TelegramConfig.ts"
+import { verifyBot } from "./telegram/Verification.ts"
 
 // A new token for the same bot preserves links. A different bot must prove possession again.
 const bot = telegramBot.pipe(Effect.orElseSucceed(() => ""))

@@ -1,6 +1,6 @@
 import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
-import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
+import { TelegramConfig } from "@envoyos/notifications/telegram/TelegramConfig"
 import { eq } from "drizzle-orm"
 import { Effect } from "effect"
 

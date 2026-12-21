@@ -21,7 +21,7 @@ export class TelegramConfig extends Context.Service<TelegramConfig, {
   readonly username: string | undefined
   readonly environment: string
   readonly webhookSecret: Redacted.Redacted<string> | undefined
-}>()("@envoyos/telegram/TelegramConfig") {
+}>()("@envoyos/notifications/telegram/TelegramConfig") {
   static readonly layer = Layer.effect(
     TelegramConfig,
     Effect.gen(function*() {

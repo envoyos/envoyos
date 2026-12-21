@@ -35,11 +35,11 @@ import {
   telegramLinks,
   updates
 } from "@envoyos/notifications/Schema"
+import { TelegramConfig } from "@envoyos/notifications/telegram/TelegramConfig"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { OwnerId, ShareId } from "@envoyos/sdk/Identifiers"
 import { pruneSessions } from "@envoyos/sharing/Retention"
 import { shares, shareSessions } from "@envoyos/sharing/Schema"
-import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { and, eq, inArray } from "drizzle-orm"
 import { ConfigProvider, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"

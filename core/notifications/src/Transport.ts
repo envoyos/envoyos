@@ -7,13 +7,13 @@
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns"
 import { outside } from "@envoyos/database/Isolation"
 import type { destination } from "@envoyos/protocol/Notifications"
-import { sendMessage } from "@envoyos/telegram/Delivery"
 import { type Cause, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { generateRequestDetails } from "web-push"
 
 import { NotificationsConfig } from "./NotificationsConfig.ts"
 import type { transportOutcomes } from "./Schema.ts"
+import { sendMessage } from "./telegram/Delivery.ts"
 
 /**
  * A status code is evidence of acceptance, never of human receipt.

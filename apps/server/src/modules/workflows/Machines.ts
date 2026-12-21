@@ -29,7 +29,7 @@ export const machineRoutes = (apps: ReadonlyArray<string>) => {
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(owner), "machines", (h) =>
     h.handleAll({
-      list: () => run(Machines.list()),
+      list: ({ query }) => run(Machines.list(undefined, query.app)),
       inspect: ({ params }) => run(Machines.inspect(params.id)),
       configure: ({ params, payload }) => run(Machines.configure(params.id, payload.capabilities, payload.capacity)),
       drain: ({ params, payload }) => run(Machines.drain(params.id, payload.draining)),

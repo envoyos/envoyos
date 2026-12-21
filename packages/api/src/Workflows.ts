@@ -159,10 +159,10 @@ export const execution = HttpApiGroup.make("execution").add(
     success: job
   }).annotate(OpenApi.Summary, "Read one registered job"),
   HttpApiEndpoint.get("runs", "/system/runs", {
-    query: { before: Schema.optionalKey(RunId) },
+    query: { before: Schema.optionalKey(RunId), app: Schema.optionalKey(Schema.NonEmptyString) },
     error,
     success: cursorPage(run)
-  }).annotate(OpenApi.Summary, "List runs, 100 per page, newest first"),
+  }).annotate(OpenApi.Summary, "List runs, 100 per page, newest first, optionally for one app"),
   HttpApiEndpoint.get("inspect", "/system/runs/:id", { params: runParams, error, success: run }).annotate(
     OpenApi.Summary,
     "Read one run"

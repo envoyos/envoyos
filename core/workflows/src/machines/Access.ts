@@ -40,13 +40,13 @@ const current = Effect.fnUntraced(function*(id: DeviceId) {
 })
 
 /**
- * Shows approved and pending workloads without returning credentials.
+ * Shows approved and pending workloads without returning credentials. `app` narrows the list to one app's machines.
  *
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const list = Effect.fnUntraced(function*(id?: DeviceId) {
+export const list = Effect.fnUntraced(function*(id?: DeviceId, app?: string) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
   const { apps, now } = yield* RequestContext
@@ -67,7 +67,8 @@ export const list = Effect.fnUntraced(function*(id?: DeviceId) {
   }).from(devices).leftJoin(machines, eq(devices.id, machines.id)).where(and(
     eq(devices.kind, "worker"),
     eq(devices.owner, actor.id),
-    id ? eq(devices.id, id) : undefined
+    id ? eq(devices.id, id) : undefined,
+    app ? eq(devices.app, app) : undefined
   )).orderBy(devices.label, devices.id)
 
   if (id && !rows.length) return yield* new Missing()

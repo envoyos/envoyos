@@ -150,14 +150,16 @@ export const list = Effect.fnUntraced(function*(app?: string, principal?: Princi
 const pageSize = 100
 
 /**
- * Returns up to 100 runs older than `before`, newest first. `next` is the cursor for the following page, or `null` on
+ * Returns up to 100 runs older than `before`, newest first, optionally for one app. `next` is the cursor for the following page, or `null` on
  * the last page. An unknown cursor fails with `Missing`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const page = Effect.fnUntraced(function*(query: { readonly before?: RunId | undefined } = {}) {
+export const page = Effect.fnUntraced(function*(
+  query: { readonly before?: RunId | undefined; readonly app?: string | undefined } = {}
+) {
   const db = yield* Database
   const [cursor] = query.before
     ? yield* db.select({ id: runs.id, created: runs.created }).from(runs).where(eq(runs.id, query.before))
@@ -165,11 +167,12 @@ export const page = Effect.fnUntraced(function*(query: { readonly before?: RunId
 
   if (query.before && !cursor) return yield* new JobError({ reason: "Missing" })
 
-  const rows = yield* db.select().from(runs).where(
+  const rows = yield* db.select().from(runs).where(and(
+    query.app ? eq(runs.app, query.app) : undefined,
     cursor
       ? or(lt(runs.created, cursor.created), and(eq(runs.created, cursor.created), lt(runs.id, cursor.id)))
       : undefined
-  ).orderBy(desc(runs.created), desc(runs.id)).limit(pageSize + 1)
+  )).orderBy(desc(runs.created), desc(runs.id)).limit(pageSize + 1)
   const items = rows.slice(0, pageSize)
 
   return { items, next: rows.length > pageSize ? items[items.length - 1]!.id : null }

@@ -64,10 +64,11 @@ const change = { params, error, payload: Schema.Struct({ revision }), success: s
  * @since 0.0.1
  */
 export const schedules = HttpApiGroup.make("schedules").add(
-  HttpApiEndpoint.get("list", "/system/schedules", { error, success: Schema.Array(schedule) }).annotate(
-    OpenApi.Summary,
-    "List schedules"
-  ),
+  HttpApiEndpoint.get("list", "/system/schedules", {
+    query: { app: Schema.optionalKey(Schema.NonEmptyString) },
+    error,
+    success: Schema.Array(schedule)
+  }).annotate(OpenApi.Summary, "List schedules, optionally for one app"),
   HttpApiEndpoint.get("history", "/system/schedules/:id/runs", {
     params,
     error,

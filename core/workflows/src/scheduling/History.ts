@@ -16,13 +16,13 @@ import { occurrences, schedules } from "./Schema.ts"
 export const visible = (owner: OwnerId) => or(eq(schedules.owner, owner), eq(schedules.owner, "system"))
 
 /**
- * Lists active and paused schedules visible to the installation owner.
+ * Lists active and paused schedules visible to the installation owner. `app` narrows the list to one app's schedules.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Schedules.list")(function*(owner: OwnerId) {
+export const list = Effect.fn("Schedules.list")(function*(owner: OwnerId, app?: string) {
   const db = yield* Database
   const rows = yield* db.select({
     schedule: schedules,
@@ -32,7 +32,8 @@ export const list = Effect.fn("Schedules.list")(function*(owner: OwnerId) {
   )`
   }).from(schedules)
     .leftJoin(installations, eq(schedules.app, sql<string>`${installations.id}::text`))
-    .where(and(visible(owner), eq(schedules.deleted, false))).orderBy(schedules.nextAt, schedules.id)
+    .where(and(visible(owner), eq(schedules.deleted, false), app ? eq(schedules.app, app) : undefined))
+    .orderBy(schedules.nextAt, schedules.id)
 
   return rows.map(({ schedule, retrySafe }) => ({
     ...schedule,

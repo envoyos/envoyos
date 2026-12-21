@@ -42,7 +42,7 @@ export const schedules = (apps: ReadonlyArray<string>) => {
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), "schedules", (h) =>
     h.handleAll({
-      list: () => owner((id) => Effect.flatMap(list(id), (rows) => Effect.forEach(rows, schedule))),
+      list: ({ query }) => owner((id) => Effect.flatMap(list(id, query.app), (rows) => Effect.forEach(rows, schedule))),
       history: ({ params }) => owner((id) => history(id, params.id)),
       preview: ({ payload }) =>
         owner(() => Effect.flatMap(Clock.currentTimeMillis, (now) => preview(payload.rule, now))),

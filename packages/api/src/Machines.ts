@@ -99,10 +99,11 @@ export const Ack = Schema.Struct({ run: RunId })
  * @since 0.0.1
  */
 export const machines = HttpApiGroup.make("machines").add(
-  HttpApiEndpoint.get("list", "/system/machines", { error, success: Schema.Array(details) }).annotate(
-    OpenApi.Summary,
-    "List paired machines"
-  ),
+  HttpApiEndpoint.get("list", "/system/machines", {
+    query: { app: Schema.optionalKey(Schema.NonEmptyString) },
+    error,
+    success: Schema.Array(details)
+  }).annotate(OpenApi.Summary, "List paired machines, optionally for one app"),
   HttpApiEndpoint.get("inspect", "/system/machines/:id", { params, error, success: inspection }).annotate(
     OpenApi.Summary,
     "Read one machine"

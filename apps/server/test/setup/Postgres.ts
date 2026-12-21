@@ -5,7 +5,7 @@ import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Config, ConfigProvider, Context, Effect, FileSystem, Layer } from "effect"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
-import { command, compose, DatabaseSetupError, loopback, superuser } from "./Compose.ts"
+import { compose, DatabaseSetupError, loopback, superuser } from "./Compose.ts"
 
 /** The cluster that the global setup started for the current Vitest worker. */
 export const workerCluster = Effect.gen(function*() {
@@ -57,11 +57,18 @@ ${provision}`
   return { reports: cluster.reports, runtime, backup, connection }
 })
 
-// Recreate the object store and its volume so no file sees another file's objects.
+// Empty the object store's bucket so no file sees another file's objects. Recreating the bucket fails while any
+// object is left, so its confirmation proves the store is empty.
 const resetStorage = Effect.fnUntraced(function*(cluster: Parameters<typeof compose>[0]) {
-  yield* compose(cluster, "storage rm", ["rm", "-sfv", "seaweedfs"])
-  yield* command("storage volume", "docker", ["volume", "rm", "-f", cluster.project + "_objects"])
-  yield* compose(cluster, "storage up", ["up", "-d", "--wait", "seaweedfs"])
+  const output = yield* compose(
+    cluster,
+    "storage reset",
+    ["exec", "-T", "seaweedfs", "weed", "shell"],
+    "fs.rm -r /buckets/workspace\ns3.bucket.create -name workspace\n"
+  )
+  if (!output.includes("created bucket workspace")) {
+    return yield* new DatabaseSetupError({ step: "storage reset", exitCode: 0, stderr: output.slice(-4096) })
+  }
 
   return yield* loopback(cluster, "seaweedfs", "8333")
 })

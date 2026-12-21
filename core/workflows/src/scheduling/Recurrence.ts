@@ -51,7 +51,12 @@ const calendar = Effect.fnUntraced(function*(expression: string, timezone: strin
     // Cron.prev is strictly before its input, even at an exact minute boundary.
     if (reverse) cursor.setUTCMinutes(cursor.getUTCMinutes() + 1, 0, 0)
     for (let i = 0; i <= 1440; i++) {
-      cursor = reverse ? Cron.prev(cron.success, cursor) : Cron.next(cron.success, cursor)
+      const from = cursor
+      // Cron.next and Cron.prev throw when no date matches, such as for 30 February.
+      cursor = yield* Effect.try({
+        try: () => reverse ? Cron.prev(cron.success, from) : Cron.next(cron.success, from),
+        catch: invalid
+      })
       const instant = DateTime.makeZoned(cursor, {
         timeZone: timeZone.value,
         adjustForTimeZone: true,

@@ -39,6 +39,15 @@ export const systemCommands = ChatInteraction.group(
 
 const respond = (markdown: string) => ChatInteraction.respond({ markdown, visibility: "public" })
 
+const UNAVAILABLE = "workspace is unavailable right now. Try again in a moment."
+
+// Command handlers cannot fail. A failure is logged with its cause and answered in the chat.
+const answered = <E, R>(reply: Effect.Effect<ReturnType<typeof respond>, E, R>) =>
+  reply.pipe(
+    Effect.tapCause((cause) => Effect.logError("Telegram command failed", cause)),
+    Effect.catch(() => Effect.succeed(respond(UNAVAILABLE)))
+  )
+
 /** @internal */
 export const overview = Effect.fn("Telegram.overview")(function*(owner: OwnerId) {
   const unread = yield* Inbox.unread(owner)
@@ -55,16 +64,14 @@ export const overview = Effect.fn("Telegram.overview")(function*(owner: OwnerId)
 /** @internal */
 export const digest = Effect.fn("Telegram.digest")(function*(owner: OwnerId, approvals = false) {
   const db = yield* Database
-  const rows = yield* Inbox.list(owner, { unread: "true", ...(approvals ? { category: "approval" } : {}) }).pipe(
-    Effect.orDie
-  )
+  const rows = yield* Inbox.list(owner, { unread: "true", ...(approvals ? { category: "approval" } : {}) })
   const shown = rows.slice(0, 5)
 
   // Installed apps store their installation ID. Show the slug the owner types in commands.
   const ids = shown.map(({ content }) => content.app).filter(Schema.is(InstallationId))
   const apps = ids.length
     ? yield* db.select({ id: installations.id, slug: installations.slug }).from(installations)
-      .where(inArray(installations.id, ids)).pipe(Effect.orDie)
+      .where(inArray(installations.id, ids))
     : []
   const slugs = new Map<string, string>(apps.map((app) => [app.id, app.slug]))
 
@@ -78,13 +85,16 @@ export const digest = Effect.fn("Telegram.digest")(function*(owner: OwnerId, app
 const systemHandlers = Effect.gen(function*() {
   const chat = yield* Chat.Chat
   const db = yield* Database
-  const linked = Effect.fnUntraced(
-    function*(event: ChatInteraction.CommandInvoked, work: (owner: OwnerId) => Effect.Effect<string, never, Database>) {
-      const link = yield* Links.sender(event.thread.id).pipe(Effect.provideService(Database, db), Effect.orDie)
+  const linked = <E>(
+    event: ChatInteraction.CommandInvoked,
+    work: (owner: OwnerId) => Effect.Effect<string, E, Database>
+  ) =>
+    answered(Effect.gen(function*() {
+      const link = yield* Links.sender(event.thread.id)
       if (!link || link.telegramUserId !== event.userId) return respond(NOT_LINKED)
-      return respond(yield* work(link.owner).pipe(Effect.provideService(Database, db)))
-    }
-  )
+      return respond(yield* work(link.owner))
+    })).pipe(Effect.provideService(Database, db))
+
   return systemCommands.of({
     respond: Effect.fnUntraced(function*(event) {
       const result = yield* route({
@@ -95,6 +105,7 @@ const systemHandlers = Effect.gen(function*() {
         token: event.value
       }).pipe(
         Effect.provideService(Database, db),
+        Effect.tapCause((cause) => Effect.logError("Telegram response failed", cause)),
         Effect.catch(() => Effect.succeed("unavailable" as const))
       )
 
@@ -111,27 +122,25 @@ const systemHandlers = Effect.gen(function*() {
 
       return ChatInteraction.ack
     }),
-    start: Effect.fnUntraced(function*(event) {
-      const code = event.text.trim()
-      if (!code) return yield* linked(event, () => Effect.succeed(HELP))
-      if (!/^[a-zA-Z0-9_-]{24}$/.test(code)) return respond(CODE_REFUSED)
-      const target = { chatId: event.thread.id, telegramUserId: event.userId }
-      if (target.chatId.split("/")[0] !== target.telegramUserId) return respond(PRIVATE_ONLY)
-      // A callback can move during the fifteen minutes an invitation remains valid.
-      if ((yield* Links.check(target)) !== "ready") {
-        return respond("Could not verify this chat. Check Telegram in Console and try again.")
-      }
-      const name = yield* chat.getUser(event.thread.platform, event.userId, { in: event.thread }).pipe(
-        Effect.map((user) => user.name ?? null),
-        Effect.orElseSucceed(() => null)
-      )
-      const result = yield* Links.redeem(code, { ...target, name }).pipe(
-        Effect.provideService(Database, db),
-        Effect.orDie
-      )
-      return respond(result === "linked" ? LINKED : CODE_REFUSED)
-    }),
-    home: (event) => linked(event, (owner) => overview(owner).pipe(Effect.orDie)),
+    start: (event) =>
+      answered(Effect.gen(function*() {
+        const code = event.text.trim()
+        if (!code) return yield* linked(event, () => Effect.succeed(HELP))
+        if (!/^[a-zA-Z0-9_-]{24}$/.test(code)) return respond(CODE_REFUSED)
+        const target = { chatId: event.thread.id, telegramUserId: event.userId }
+        if (target.chatId.split("/")[0] !== target.telegramUserId) return respond(PRIVATE_ONLY)
+        // A callback can move during the fifteen minutes an invitation remains valid.
+        if ((yield* Links.check(target)) !== "ready") {
+          return respond("Could not verify this chat. Check Telegram in Console and try again.")
+        }
+        const name = yield* chat.getUser(event.thread.platform, event.userId, { in: event.thread }).pipe(
+          Effect.map((user) => user.name ?? null),
+          Effect.orElseSucceed(() => null)
+        )
+        const result = yield* Links.redeem(code, { ...target, name }).pipe(Effect.provideService(Database, db))
+        return respond(result === "linked" ? LINKED : CODE_REFUSED)
+      })),
+    home: (event) => linked(event, overview),
     inbox: (event) => linked(event, (owner) => digest(owner)),
     approvals: (event) => linked(event, (owner) => digest(owner, true)),
     settings: (event) =>
@@ -145,12 +154,10 @@ const systemHandlers = Effect.gen(function*() {
     apps: (event) =>
       linked(event, () =>
         commands.pipe(
-          Effect.map((items) => ["**workspace**", ...items].join("\n").slice(0, 3900)),
-          Effect.orDie
+          Effect.map((items) => ["**workspace**", ...items].join("\n").slice(0, 3900))
         )),
     help: (event) => linked(event, () => Effect.succeed(HELP)),
-    unlink: (event) =>
-      linked(event, (owner) => Links.unlink(owner, event.thread.id).pipe(Effect.orDie, Effect.as(UNLINKED)))
+    unlink: (event) => linked(event, (owner) => Links.unlink(owner, event.thread.id).pipe(Effect.as(UNLINKED)))
   })
 })
 
@@ -166,7 +173,10 @@ const messages = ChatHandler.layer(Effect.fnUntraced(function*(event) {
     raw: event.raw,
     text: event.message.text,
     token
-  }).pipe(Effect.mapError(() => new ChatHandler.NotAccepted()))
+  }).pipe(
+    Effect.tapCause((cause) => Effect.logError("Telegram message failed", cause)),
+    Effect.mapError(() => new ChatHandler.NotAccepted())
+  )
 
   if (result === "duplicate") return
 

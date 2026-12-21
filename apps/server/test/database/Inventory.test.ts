@@ -1,15 +1,38 @@
 import { assert, layer } from "@effect/vitest"
-import { Database } from "@envoyos/database/Database"
+import { type CurrentTransaction, Database } from "@envoyos/database/Database"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
+import type { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
 import { DeviceId, OwnerId, ShareId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { accessInventory } from "../../src/modules/system/AccessInventory.ts"
+import {
+  accessAudit,
+  accessCredentials,
+  accessDevices,
+  accessGuests,
+  accessSessions,
+  accessShares
+} from "../../src/modules/system/AccessInventory.ts"
 import { asRequest, type RequestValues } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
+
+type AccessList = (before: string | undefined) => Effect.Effect<
+  { readonly items: ReadonlyArray<{ readonly id: string }>; readonly next: string | null },
+  unknown,
+  CurrentActor | CurrentTransaction | RequestContext
+>
+
+const lists: ReadonlyArray<readonly [string, AccessList]> = [
+  ["sessions", accessSessions],
+  ["devices", accessDevices],
+  ["guests", accessGuests],
+  ["credentials", accessCredentials],
+  ["shares", accessShares],
+  ["audit", accessAudit]
+]
 
 type Seeded = { readonly call: RequestValues; readonly owner: OwnerId; readonly expected: ReadonlyArray<string> }
 
@@ -108,17 +131,18 @@ const seeded = Effect.fnUntraced(function*<A, E, R>(use: (seeded: Seeded) => Eff
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
-  it.effect.each(["sessions", "devices", "guests", "credentials", "shares", "audit"] as const)(
-    "pages %s newest first without dropping tied timestamps across page boundaries",
-    (section) =>
+  it.effect.each(lists)(
+    "pages %s newest first through the next cursor without dropping tied timestamps",
+    ([, list]) =>
       seeded(({ call, expected }) =>
         Effect.gen(function*() {
-          const first = yield* accessInventory(section).pipe(asRequest(call))
-          const second = yield* accessInventory(section, first.at(-1)?.id).pipe(asRequest(call))
-          const last = yield* accessInventory(section, second.at(-1)?.id).pipe(asRequest(call))
+          const first = yield* list(undefined).pipe(asRequest(call))
+          const second = yield* list(first.next ?? undefined).pipe(asRequest(call))
+          const last = yield* list(second.next ?? undefined).pipe(asRequest(call))
 
-          assert.deepStrictEqual([first.length, second.length, last.length], [50, 50, 1])
-          assert.deepStrictEqual([...first, ...second, ...last].map((item) => item.id), expected)
+          assert.deepStrictEqual([first.items.length, second.items.length, last.items.length], [50, 50, 1])
+          assert.deepStrictEqual([first.next, second.next, last.next], [expected[49], expected[99], null])
+          assert.deepStrictEqual([...first.items, ...second.items, ...last.items].map((item) => item.id), expected)
         })
       )
   )
@@ -126,7 +150,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
   it.effect("lists a share with its public terms and no private fields", () =>
     seeded(({ call, expected }) =>
       Effect.gen(function*() {
-        const [share] = yield* accessInventory("shares").pipe(asRequest(call))
+        const { items: [share] } = yield* accessShares(undefined).pipe(asRequest(call))
 
         assert.include(share, {
           resourceId: expected[0],
@@ -141,7 +165,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
   it.effect("shows a share event with the share's public terms and no private fields", () =>
     seeded(({ call, owner, expected }) =>
       Effect.gen(function*() {
-        const [event] = yield* accessInventory("audit").pipe(asRequest(call))
+        const { items: [event] } = yield* accessAudit(undefined).pipe(asRequest(call))
 
         assert.include(event, {
           resourceId: expected[0],

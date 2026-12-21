@@ -127,7 +127,7 @@ export function createWorld(scenario: string) {
     machines: [
       {
         name: "vps-primary",
-        id: "worker-1",
+        id: "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e6f7",
         app: "drive",
         capabilities: ["image.checksum"],
         advertised: 3,
@@ -667,115 +667,165 @@ export function createWorld(scenario: string) {
       }
     ],
     guests: [{
+      id: "3c7d9a52-8e14-4b6f-a0d2-5f1e6c8b9a03",
       name: "Demo reviewer",
-      demo: true,
-      id: "demo-1",
-      role: "viewer",
-      guest: "d9264de4-24bc-4695-befa-09c2f906e604",
-      confirmed: false,
-      workspace: "demo",
       app: "drive",
-      expires: now + 86400000
+      demo: true,
+      role: "reader",
+      workspace: "demo",
+      actions: [],
+      revision: 1,
+      redeemUntil: now + 86400000,
+      createdAt: now - 2 * 86400000,
+      guest: "d9264de4-24bc-4695-befa-09c2f906e604",
+      expires: now + 86400000,
+      confirmed: false,
+      revoked: false
     }, {
       id: crypto.randomUUID(),
       name: "Family editor",
-      guest: crypto.randomUUID(),
       app: "journal",
+      demo: false,
       role: "contributor",
       workspace: "family",
+      actions: ["notes.read", "notes.write"],
       revision: 1,
-      confirmed: true,
+      redeemUntil: now - 99 * 86400000,
       createdAt: now - 100 * 86400000,
+      guest: crypto.randomUUID(),
       expires: ongoingAccess,
-      actions: ["notes.read", "notes.write"]
+      confirmed: true,
+      revoked: false
     }],
-    shares: [{
-      name: "Project notes",
-      resource: "document",
-      resourceId: "note-1",
-      publishedRevision: "7d361c290cb3",
-      live: false,
-      id: "share-1",
-      app: "journal",
-      audience: "link",
-      passphraseRequired: true,
-      status: "Limit reached",
-      expires: now + 86400000,
-      limit: 3,
-      uses: 3,
-      actions: ["preview", "comment"]
-    }, {
-      name: "Family album",
-      resource: "file",
-      resourceId: "album-1",
-      live: true,
-      id: "share-2",
-      app: "drive",
-      guest: "family-1",
-      audience: "guest",
-      status: "Active",
-      expires: now + 86400000,
-      uses: 1,
-      actions: ["preview", "download"]
-    }, {
-      name: "Collect photos",
-      resource: "drop",
-      resourceId: "drop-1",
-      maxFiles: 12,
-      maxBytes: 52428800,
-      id: "share-3",
-      app: "drive",
-      audience: "link",
-      status: "Unavailable",
-      expires: now + 86400000,
-      uses: 0,
-      actions: ["upload"]
-    }],
+    shares: [
+      {
+        id: "8a2f4c61-3b5d-4e7a-9c0b-1d2e3f4a5b6c",
+        name: "Project notes",
+        app: "journal",
+        audience: "link",
+        guest: null,
+        resource: "document",
+        resourceName: "Project notes",
+        resourceId: "0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9",
+        actions: ["preview", "comment"],
+        live: false,
+        publishedRevision: "7d361c290cb3",
+        indexed: false,
+        passphraseRequired: true,
+        limit: 3,
+        maxFiles: null,
+        maxBytes: null,
+        installationRevision: 1,
+        createdAt: now - 3 * 86400000,
+        uses: 3,
+        expires: now + 86400000,
+        revoked: null,
+        status: "Limit reached"
+      },
+      {
+        id: "9b3a5d72-4c6e-4f8b-8d1c-2e3f4a5b6c7d",
+        name: "Family album",
+        app: "drive",
+        audience: "guest",
+        guest: "family-1",
+        resource: "file",
+        resourceName: "Family album",
+        resourceId: "1c2d3e4f-5061-4728-93a4-b5c6d7e8f9a0",
+        actions: ["preview", "download"],
+        live: true,
+        publishedRevision: null,
+        indexed: false,
+        passphraseRequired: false,
+        limit: null,
+        maxFiles: null,
+        maxBytes: null,
+        installationRevision: 1,
+        createdAt: now - 2 * 86400000,
+        uses: 1,
+        expires: now + 86400000,
+        revoked: null,
+        status: "Active"
+      },
+      {
+        id: "ac4b6e83-5d7f-4a9c-9e2d-3f4a5b6c7d8e",
+        name: "Collect photos",
+        app: "drive",
+        audience: "link",
+        guest: null,
+        resource: "drop",
+        resourceName: "Collect photos",
+        resourceId: "2d3e4f50-6172-4839-a4b5-c6d7e8f9a0b1",
+        actions: ["upload"],
+        live: false,
+        publishedRevision: null,
+        indexed: false,
+        passphraseRequired: false,
+        limit: null,
+        maxFiles: 12,
+        maxBytes: 52428800,
+        installationRevision: null,
+        createdAt: now - 86400000,
+        uses: 0,
+        expires: now + 86400000,
+        revoked: null,
+        status: "Unavailable"
+      }
+    ],
     sessions: [{ id: crypto.randomUUID(), kind: "owner", verified: now - minute, expires: now + 86400000 }],
     devices: [
       {
+        id: "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e6f7",
         name: "vps-primary",
-        id: "worker-1",
         kind: "worker",
         app: "drive",
         actions: ["execute"],
         expires: now + 30 * 86400000,
-        lastUse: now - minute
+        lastUse: now - minute,
+        revoked: false
       },
       {
+        id: "bd5c7f94-6e80-4bad-8f3e-4a5b6c7d8e9f",
         name: "MacBook",
-        id: "device-1",
         kind: "terminal",
+        app: "system",
         actions: ["inspect"],
         expires: now + 7 * 86400000,
         lastUse: now - 25 * minute,
-        app: "system"
+        revoked: false
       }
     ],
     credentials: [{
       id: crypto.randomUUID(),
       service: "Google",
       purpose: "OAuth",
-      version: "2",
       createdAt: now - 22000 * minute,
       rotatedAt: now - 2200 * minute,
       lastUsedAt: now - 8 * minute,
+      version: "2",
+      suspended: false,
       dependents: ["Tide inbox", "Personal mail"]
     }],
     audit: [
-      { action: "device.approve", decision: "Allowed", at: now - 33 * minute, trace },
       {
-        id: "entry-1",
+        id: crypto.randomUUID(),
+        action: "device.approve",
+        decision: "allow",
+        at: now - 33 * minute,
+        trace
+      },
+      {
+        id: "ce6d8fa5-7f91-4cbe-9f4a-5b6c7d8e9fa0",
         action: "share.create",
         decision: "allow",
-        target: "share-1",
-        actor: "owner",
-        resourceId: "note-1",
-        audience: "link",
-        actions: ["preview", "comment"],
-        grantExpires: now + 86400000,
         at: now - 40 * minute,
-        trace
+        trace,
+        actor: "owner",
+        target: "8a2f4c61-3b5d-4e7a-9c0b-1d2e3f4a5b6c",
+        audience: "link",
+        resource: "document",
+        resourceId: "0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9",
+        actions: ["preview", "comment"],
+        grantExpires: now + 86400000
       }
     ],
     updates: [{
@@ -887,6 +937,8 @@ export function createWorld(scenario: string) {
   }
 
   if (scenario === "large") {
+    const accessPages = new Set<Page>(["audit", "devices", "sessions", "credentials", "guests", "shares"])
+
     for (
       const page of [
         "inbox",
@@ -913,7 +965,10 @@ export function createWorld(scenario: string) {
       fixtures[page] = Array.from({ length: 120 }, (_, i) => {
         const item = examples[i % examples.length]!
 
-        return { ...item, id: page + "-" + i, ...(item.name ? { name: item.name + " " + (i + 1) } : {}) }
+        // Access rows decode their IDs as UUIDs.
+        const id = accessPages.has(page) ? "00000000-0000-4000-8000-" + String(i).padStart(12, "0") : page + "-" + i
+
+        return { ...item, id, ...(item.name ? { name: item.name + " " + (i + 1) } : {}) }
       })
     }
   }

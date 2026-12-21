@@ -8,17 +8,22 @@ import { buttonVariants } from "@envoyos/ui/button"
 import { ChevronRightIcon, ClockIcon, UserPlusIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 
-import { Status } from "../../../components/Status.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, type Entry, humanize, state, title } from "../../../lib/records.ts"
-import { RowActions } from "../../intelligence/components/RowActions.tsx"
+import { display, humanize } from "../../../lib/records.ts"
+import { guestsAtom } from "../atoms/access.ts"
+import { GuestMenu } from "../components/AccessActions.tsx"
 import { AccessList } from "../components/AccessList.tsx"
+import { AccessSkeleton } from "../components/AccessSkeleton.tsx"
+import { type Guest, guestState, isOngoing, needsReview } from "../model/access.ts"
 
-function Member({ row }: { row: Entry }) {
-  const active = state(row) === "Active"
-  const review = active && row.expires === 253402300799999 && typeof row.createdAt === "number" &&
-    row.createdAt <= Date.now() - 90 * 86400000
-  const initials = title(row).split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()
+function Member({ row }: { row: Guest }) {
+  const now = Date.now()
+  const state = guestState(row, now)
+  const active = state === "Active"
+  const review = needsReview(row, now)
+  const initials = row.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()
 
   return (
     <div className="flex items-start gap-2 px-3 py-4 @min-[640px]:px-5">
@@ -33,14 +38,14 @@ function Member({ row }: { row: Entry }) {
           </span>
           <span className="grid min-w-0 flex-1 items-center gap-x-4 gap-y-2 @min-[700px]:grid-cols-[minmax(10rem,1.3fr)_1fr_1fr_1fr]">
             <span className="grid gap-1">
-              <span className="font-medium text-ink">{title(row)}</span>
-              <span className="text-xs text-fg-muted">{humanize(String(row.role))}</span>
+              <span className="font-medium text-ink">{row.name}</span>
+              <span className="text-xs text-fg-muted">{humanize(row.role)}</span>
             </span>
             <span className="min-w-0 text-xs">
-              <AppLabel app={String(row.app)} />
+              <AppLabel app={row.app} />
             </span>
             <span className="grid gap-1 text-xs">
-              <Status row={row} />
+              <StatusValue name={state} />
               {review && (
                 <span className="flex items-center gap-1 text-warning-fg">
                   <ClockIcon size={13} />90+ days of access
@@ -49,17 +54,17 @@ function Member({ row }: { row: Entry }) {
             </span>
             <span className="grid gap-1 text-xs">
               <span className="text-fg-muted">
-                {row.guest == null ? "Accept by" : row.expires === 253402300799999 ? "Duration" : "Access ends"}
+                {row.guest === null ? "Accept by" : isOngoing(row.expires) ? "Duration" : "Access ends"}
               </span>
               <span>
-                {row.guest == null ? display("redeemUntil", row.redeemUntil) : display("expires", row.expires)}
+                {row.guest === null ? display("redeemUntil", row.redeemUntil) : display("expires", row.expires)}
               </span>
             </span>
           </span>
           <ChevronRightIcon size={15} className="shrink-0 text-icon-muted group-open:rotate-90" />
         </summary>
         <div className="mt-4 grid gap-3 border-t border-hairline pt-3 text-xs @min-[600px]:pl-12">
-          {typeof row.workspace === "string" && (
+          {row.workspace && (
             <span>
               Workspace <code className="ml-2 text-fg-muted">{row.workspace}</code>
             </span>
@@ -69,26 +74,26 @@ function Member({ row }: { row: Entry }) {
               This guest has had ongoing access for at least 90 days. Check whether they still need it.
             </p>
           )}
-          {state(row) === "Awaiting approval" && (
+          {state === "Awaiting approval" && (
             <p>Ask the guest for the last six characters of their ID before you approve access.</p>
           )}
-          {active && typeof row.guest === "string" && (
+          {active && row.guest !== null && (
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-fg-muted">Guest ID</span>
               <Identifier value={row.guest} />
             </div>
           )}
-          {Array.isArray(row.actions) && row.actions.length > 0 && (
+          {row.actions.length > 0 && (
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-fg-muted">Permissions</span>
-              {row.actions.map((action) => <code key={String(action)} className="select-all">{String(action)}</code>)}
+              {row.actions.map((action) => <code key={action} className="select-all">{action}</code>)}
             </div>
           )}
-          {typeof row.revision === "number" && <span className="text-fg-muted">Revision {row.revision}</span>}
+          <span className="text-fg-muted">Revision {row.revision}</span>
         </div>
       </details>
       <span className="mt-1.5 w-6 shrink-0">
-        <RowActions row={row} />
+        <GuestMenu guest={row} />
       </span>
     </div>
   )
@@ -101,21 +106,25 @@ function Member({ row }: { row: Entry }) {
  * @since 0.0.1
  */
 export function GuestsScreen() {
-  const { rows, href } = useScreen()
-  const members = rows.map((row) => state(row) === "Active" ? { ...row, guestId: row.guest } : row)
+  const { view, href } = useScreen()
 
   return (
-    <AccessList
-      rows={members}
-      label="Guest access"
-      group={state}
-      toolbar={
-        <a className={buttonVariants()} href={href("applications")}>
-          <UserPlusIcon size={15} />Invite from an app
-        </a>
-      }
-    >
-      {(row) => <Member row={row} />}
-    </AccessList>
+    <QueryState atom={guestsAtom(view.before)} name="members" pending={<AccessSkeleton />}>
+      {(page) => (
+        <AccessList
+          rows={page.items}
+          next={page.next}
+          label="Guest access"
+          group={(row) => guestState(row, Date.now())}
+          toolbar={
+            <a className={buttonVariants()} href={href("applications")}>
+              <UserPlusIcon size={15} />Invite from an app
+            </a>
+          }
+        >
+          {(row) => <Member row={row} />}
+        </AccessList>
+      )}
+    </QueryState>
   )
 }

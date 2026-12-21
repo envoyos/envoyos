@@ -5,10 +5,8 @@
  */
 import { Effect } from "effect"
 
-import { accessQueries } from "../features/access/atoms/access.ts"
 import { connectionsQueries } from "../features/connections/atoms/connections.ts"
 import { recoveryStatusAtom } from "../features/data/atoms/recovery.ts"
-import { homeQueries } from "../features/home/atoms/overview.ts"
 import { intelligenceQueries } from "../features/intelligence/atoms/intelligence.ts"
 import { telemetryQueries } from "../features/observability/atoms/telemetry.ts"
 import { platformQueries } from "../features/platform/atoms/platform.ts"
@@ -36,14 +34,12 @@ export const queries: Partial<Record<Page, Projection>> = {
     get.result(recoveryStatusAtom).pipe(
       Effect.map((summary) => Object.entries(summary).map(([name, value]) => ({ name, value, section: "Recovery" })))
     ),
-  ...accessQueries,
   // The settings routes read their own atoms and own their states.
   updates: () => Effect.succeed([]),
   settings: () => Effect.succeed([]),
   // Home's setup checklist still reads the services page.
   services: (_view, get) => get.result(infrastructureAtom),
   notifications: () => Effect.succeed([]),
-  ...homeQueries,
   ...platformQueries,
   ...telemetryQueries
 }

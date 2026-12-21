@@ -5,20 +5,17 @@
  * @since 0.0.1
  */
 import { authorize } from "@envoyos/protocol/Integrations"
-import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useMutation } from "@envoyos/react/Requests"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useEffect, useState } from "react"
 
-import { GuestActions } from "../features/access/components/GuestActions.tsx"
-import { shareTerms } from "../features/access/model/shares.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import type { bind } from "../lib/atomRegistry.ts"
 import { failureMessage, failureTag } from "../lib/failureMessage.ts"
 import { type Change, labels } from "../lib/recordActions.ts"
-import { display, humanize, recordName, title } from "../lib/records.ts"
+import { recordName, title } from "../lib/records.ts"
 import { Confirm } from "./Confirm.tsx"
 
 const operations = Schema.String.check(
@@ -43,34 +40,20 @@ export function LegacyConfirm(
   const [started, setStarted] = useState(false)
   const { action, row } = change
   const { view } = useScreen()
-  const grant = action === "unpublish" ? shareTerms(row) : undefined
-  const available = Schema.is(Schema.Array(Schema.String))(row.actions) ? row.actions : []
-  const [permissions, setPermissions] = useState<ReadonlyArray<string>>(available)
-  const [recipient, setRecipient] = useState("")
-  const blocked = action === "confirm" ?
-    !row.guest || recipient.trim().toLowerCase() !== String(row.guest).slice(-6).toLowerCase()
-    : action === "narrow" &&
-      (permissions.length === available.length || !permissions.some((value) => /\.(read|list)$/.test(value)))
   const { result, submit } = useMutation(operator.command(action))
 
   const form = useForm({
     defaultValues: { value: "" },
     onSubmit: ({ value: { value } }) => {
-      if (blocked || result.waiting) return
+      if (result.waiting) return
 
       setStarted(true)
-      submit({ row: action === "narrow" ? { ...row, actions: permissions } : row, key: change.key, value })
+      submit({ row, key: change.key, value })
     }
   })
 
   const danger = [
-    "disableGuest",
-    "narrow",
     "removeBudget",
-    "remove",
-    "unpublish",
-    "reset",
-    "revoke",
     "revokeClient",
     "disconnect",
     "unbind",
@@ -91,7 +74,6 @@ export function LegacyConfirm(
       action={labels[action]}
       danger={danger}
       pending={result.waiting}
-      disabled={blocked}
       failure={started && result._tag === "Failure" && !result.waiting
         ? reason === "Conflict"
           ? "This record changed. Refresh before trying again."
@@ -108,75 +90,6 @@ export function LegacyConfirm(
           <small className="ml-2 text-fg-muted">{String(row.id)}</small>
         )}
       </p>
-      {(action === "confirm" || action === "narrow" || action === "remove") && (
-        <>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm [&_dt]:text-fg-muted [&_dd]:wrap-anywhere">
-            <dt>Application</dt>
-            <dd>{row.app === "*" ? "All apps" : <AppLabel app={String(row.app)} />}</dd>
-            <dt>Workspace</dt>
-            <dd>{String(row.workspace)}</dd>
-            <dt>Role</dt>
-            <dd>{humanize(String(row.role))}</dd>
-            <dt>Expires</dt>
-            <dd>{display("expires", row.expires)}</dd>
-          </dl>
-          {action !== "narrow" && available.length > 0 && <p className="font-mono text-xs">{available.join(", ")}</p>}
-        </>
-      )}
-      {action === "confirm" && (
-        <>
-          <p>
-            {row.role === "tester"
-              ? "Only synthetic test records are available."
-              : "This grants access to records in the selected workspace."} AI spend and external messages are off.
-          </p>
-          <p>
-            Ask the recipient for their guest ID over a separate trusted channel. Check that it matches{" "}
-            {String(row.guest)}.
-          </p>
-          <label>
-            Last six characters of guest ID<Input
-              required
-              value={recipient}
-              autoComplete="off"
-              maxLength={6}
-              onChange={(event) => setRecipient(event.target.value)}
-            />
-          </label>
-        </>
-      )}
-      {action === "narrow" && (
-        <>
-          <p>Clear the permissions to remove. To expand access, revoke this grant and invite the person again.</p>
-          <GuestActions available={available} selected={permissions} update={setPermissions} />
-        </>
-      )}
-      {grant && (
-        <>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm [&_dt]:text-fg-muted [&_dd]:wrap-anywhere">
-            <dt>Application</dt>
-            <dd>{row.app === "*" ? "All apps" : <AppLabel app={String(row.app)} />}</dd>
-            <dt>Recipient</dt>
-            <dd>{grant.recipient}</dd>
-            <dt>Scope</dt>
-            <dd>{grant.scope}</dd>
-            <dt>Access</dt>
-            <dd>{grant.access}</dd>
-            <dt>Expires</dt>
-            <dd>{display("expires", row.expires)}</dd>
-          </dl>
-          <p>
-            This stops new requests and ends viewer sessions. Downloaded copies remain with recipients. Direct download
-            URLs can still work until they expire.
-          </p>
-        </>
-      )}
-      {action === "disableGuest" && (
-        <p>
-          This disables guest {String(row.guest)}{" "}
-          across all applications and revokes every grant. Shared contributions stay in their workspaces.
-        </p>
-      )}
       {action === "disconnect" && (
         <p>Apps using this account will lose access. Check the app list before continuing.</p>
       )}
@@ -189,7 +102,6 @@ export function LegacyConfirm(
       {action === "removeBudget" && (
         <p>Removing this {String(row.period)} limit allows spending up to any other applicable limits.</p>
       )}
-      {action === "reset" && <p>This deletes the guest’s demo records.</p>}
       {action === "reconnect" && <p>Enter operation names separated by commas. Review the permissions in Google.</p>}
       {action === "reconnect" && (
         <form.Field

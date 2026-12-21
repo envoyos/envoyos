@@ -3,20 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { inventoryCommands } from "../features/access/atoms/inventoryActions.ts"
 import { notificationsCommands } from "../features/activity/atoms/inboxCommands.ts"
 import { connectionsCommands } from "../features/connections/atoms/connectionsActions.ts"
 import { deliveriesCommands } from "../features/connections/atoms/deliveriesActions.ts"
 import { grantCommands } from "../features/connections/atoms/grants.ts"
 import { executionCommands } from "../features/execution/atoms/executionActions.ts"
 import { intelligenceCommands } from "../features/intelligence/atoms/intelligenceActions.ts"
-import {
-  changeInstallation,
-  inviteGuest,
-  manageHost,
-  simulateAccess
-} from "../features/platform/atoms/installations.ts"
-import { setCapability, setQuota, setSchedule } from "../features/platform/atoms/workloads.ts"
+import { platformCommands } from "../features/platform/atoms/retired.ts"
 import type { Change } from "../lib/recordActions.ts"
 import type { Operation } from "./operation.ts"
 
@@ -28,18 +21,11 @@ import type { Operation } from "./operation.ts"
  * @since 0.0.1
  */
 export const commands: Partial<Record<Change["action"], Operation>> = {
-  inviteGuest,
-  changeInstallation,
-  manageHost,
-  simulateAccess,
-  quota: setQuota,
-  setSchedule,
-  setCapability,
+  ...platformCommands,
   ...executionCommands,
   ...deliveriesCommands,
   ...connectionsCommands,
   ...grantCommands,
-  ...inventoryCommands,
   ...intelligenceCommands,
   ...notificationsCommands
 }

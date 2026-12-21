@@ -15,6 +15,7 @@ import { type ReactNode, useEffect, useRef } from "react"
 
 import { DeviceMark } from "../features/access/components/DeviceMark.tsx"
 import { MachineIcon, MachineIdentity } from "../features/platform/components/MachineIdentity.tsx"
+import { machineIcon } from "../features/platform/model/machine.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import type { bind } from "../lib/atomRegistry.ts"
 import { actions, type Change, labels } from "../lib/recordActions.ts"
@@ -31,8 +32,10 @@ import { Status } from "./Status.tsx"
  * @since 0.0.1
  */
 export function Inspector(
-  { operator, row, view, href, act, close, fullPage, related, controls, children }: {
+  { operator, row, view, href, act, close, fullPage, related, controls, children, properties }: {
     children?: ReactNode | ((trace: string) => ReactNode)
+    /** The fields the properties view shows. */
+    properties?: ReadonlyArray<string> | undefined
     fullPage: boolean
     /** The record's history, for a route that owns its reads. Defaults to the page's legacy detail read. */
     related?: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Entry>, unknown>> | undefined
@@ -99,7 +102,12 @@ export function Inspector(
               Application <AppLink app={row.app} />
             </span>
           )}
-          {view.page === "machines" && <MachineIdentity row={row} preview={operator.preview} />}
+          {view.page === "machines" && (
+            <MachineIdentity
+              machine={{ id: String(row.id), name: title(row), icon: machineIcon(row.icon) }}
+              preview={operator.preview}
+            />
+          )}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
           {controls ?? buttons.map((action) => (
@@ -129,7 +137,7 @@ export function Inspector(
       )}
       <div className="mb-5 empty:hidden">{typeof children === "function" ? children(trace) : children}</div>
       {!execution && view.page !== "machines" && view.page !== "deployments" && view.page !== "devices" && (
-        <RecordProperties row={row} view={view} href={href} trace={trace} />
+        <RecordProperties row={row} view={view} href={href} trace={trace} shown={properties} />
       )}
       {view.page !== "machines" && (activity.length > 0 || result._tag === "Initial") && (
         <Skeleton<ReadonlyArray<Entry>>

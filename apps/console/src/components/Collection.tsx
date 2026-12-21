@@ -271,7 +271,7 @@ export function Collection(
         row.section,
         row.kind,
         ...(page === "credentials" ? [row.purpose, row.dependents] : []),
-        ...(page === "guests" ? [row.role, row.guestId, row.workspace] : []),
+        ...(page === "guests" ? [row.role, row.guest, row.workspace] : []),
         row.target,
         row.resourceId,
         row.operation,

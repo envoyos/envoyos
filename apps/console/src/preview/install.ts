@@ -170,7 +170,7 @@ export function preview(scenario: string) {
           ]
         }
         if (page === "applications") return world.workloads.map((item) => ({ ...item }))
-        if (page === "machines" && id === "worker-1") {
+        if (page === "machines" && id === "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e6f7") {
           return runs.filter((run) => run.job === "Verify checksums").slice(0, 30).map((run) => ({
             job: run.job,
             run: run.id,

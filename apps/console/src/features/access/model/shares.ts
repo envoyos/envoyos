@@ -3,21 +3,24 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { display, type Entry } from "../../../lib/records.ts"
+import { display } from "../../../lib/records.ts"
+import type { Share } from "./access.ts"
 
-function scope(row: Entry) {
-  if (row.resource === "drop") return "Upload only"
-  if (row.resource === "collection") return "Current collection"
-  return row.live ? "Live" : "Fixed revision"
+function scope(share: Share) {
+  if (share.resource === "drop") return "Upload only"
+  if (share.resource === "collection") return "Current collection"
+
+  return share.live ? "Live" : "Fixed revision"
 }
 
-function recipient(row: Entry) {
-  if (row.audience === "guest") return "Guest " + row.guest
-  if (row.audience === "public") return row.indexed ? "Public and indexed" : "Public"
-  return row.passphraseRequired ? "Link with passphrase" : "Anyone with the link"
+function recipient(share: Share) {
+  if (share.audience === "guest") return "Guest " + share.guest
+  if (share.audience === "public") return share.indexed ? "Public and indexed" : "Public"
+
+  return share.passphraseRequired ? "Link with passphrase" : "Anyone with the link"
 }
 
 /** @internal */
-export function shareTerms(row: Entry) {
-  return { scope: scope(row), access: display("actions", row.actions), recipient: recipient(row) }
+export function shareTerms(share: Share) {
+  return { scope: scope(share), access: display("actions", share.actions), recipient: recipient(share) }
 }

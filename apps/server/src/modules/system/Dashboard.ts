@@ -25,7 +25,14 @@ import * as Failure from "../../platform/http/Failure.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
 import { storagePage, uploadsPage } from "../storage/Inventory.ts"
 import * as WorkflowsFailure from "../workflows/Failure.ts"
-import { accessInventory } from "./AccessInventory.ts"
+import {
+  accessAudit,
+  accessCredentials,
+  accessDevices,
+  accessGuests,
+  accessSessions,
+  accessShares
+} from "./AccessInventory.ts"
 import { bootstrap } from "./Bootstrap.ts"
 import * as SystemFailure from "./Failure.ts"
 import { widgetResult } from "./Widgets.ts"
@@ -161,7 +168,6 @@ export function dashboardRoutes(config: ServerConfig) {
           })
         ).pipe(failure),
 
-      inventory: ({ params, query }) => transact(apps, accessInventory(params.section, query.before)).pipe(failure),
       storage: ({ query }) => transact(apps, storagePage(query.before)).pipe(failure),
       uploads: ({ query }) => transact(apps, uploadsPage(query.before)).pipe(failure),
 
@@ -222,7 +228,13 @@ export function dashboardRoutes(config: ServerConfig) {
 
             return params
           })
-        ).pipe(failure)
+        ).pipe(failure),
+      accessSessions: ({ query }) => transact(apps, accessSessions(query.before)).pipe(failure),
+      accessDevices: ({ query }) => transact(apps, accessDevices(query.before)).pipe(failure),
+      accessGuests: ({ query }) => transact(apps, accessGuests(query.before)).pipe(failure),
+      accessCredentials: ({ query }) => transact(apps, accessCredentials(query.before)).pipe(failure),
+      accessShares: ({ query }) => transact(apps, accessShares(query.before)).pipe(failure),
+      accessAudit: ({ query }) => transact(apps, accessAudit(query.before)).pipe(failure)
     })
   )
 

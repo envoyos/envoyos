@@ -20,6 +20,10 @@ import { Inspector } from "./Inspector.tsx"
 export function ResourceList(
   props: {
     rows?: ReturnType<typeof useScreen>["rows"]
+    /** The server cursor of the next page, for a route that owns its rows. */
+    next?: string | null | undefined
+    /** The fields the open record's properties view shows. */
+    properties?: ReadonlyArray<string> | undefined
     /** The open record, for a route that owns its rows. Defaults to the shell's selection. */
     selected?: Entry | undefined
     header?: ReactNode
@@ -54,6 +58,7 @@ export function ResourceList(
           row={selected}
           related={props.related}
           controls={props.controls}
+          properties={props.properties}
         >
           {props.inspector ?? <Outlet />}
         </Inspector>

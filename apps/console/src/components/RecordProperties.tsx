@@ -50,11 +50,19 @@ const propertyNames = new Map([
  * @since 0.0.1
  */
 export function RecordProperties(
-  { row, view, href, trace }: Pick<Screen, "view" | "href"> & { row: Entry; trace: string }
+  { row, view, href, trace, shown }: Pick<Screen, "view" | "href"> & {
+    row: Entry
+    trace: string
+    /** The fields to show, in this order. A typed screen passes them, so a new field never shows by accident. */
+    shown?: ReadonlyArray<string> | undefined
+  }
 ) {
   const apps = use(AppIdentities)
   const audit = view.page === "audit"
-  const properties = fields(row).filter(([key, value]) =>
+  const listed = shown
+    ? shown.flatMap((key) => row[key] == null ? [] : [[key, row[key]] as [string, unknown]])
+    : fields(row)
+  const properties = listed.filter(([key, value]) =>
     !["failure", "key", "readings"].includes(key) && !(key === "summary" && typeof value === "string") &&
     !(["title", "name", "label"].includes(key) && value === title(row)) &&
     !(["state", "status", "decision", "severity", "outcome"].includes(key) && value === state(row)) &&

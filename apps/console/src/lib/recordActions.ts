@@ -151,24 +151,6 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
       return row.state === "disconnected" ? [] : ["test", "disconnect"]
     case "bindings":
       return row.active ? ["unbind"] : []
-    case "guests":
-      return row.revoked
-        ? []
-        : [
-          ...(!row.confirmed && row.guest && typeof row.expires === "number" && row.expires > Date.now()
-            ? ["confirm" as const]
-            : []),
-          ...(row.confirmed && state(row) === "Active" && Array.isArray(row.actions) && row.actions.length > 1
-            ? ["narrow" as const]
-            : []),
-          ...(row.demo === true ? ["reset" as const] : []),
-          ...(row.guest && row.confirmed ? ["disableGuest" as const] : []),
-          "remove"
-        ]
-    case "devices":
-      return row.revoked ? [] : ["revoke"]
-    case "shares":
-      return row.revoked || state(row) === "Expired" ? [] : ["unpublish"]
     case "mcp":
       if (row.section === "Clients" && !row.revoked) return ["revokeClient"]
       return row.section === "Sessions" && !row.closed ? ["close"] : []

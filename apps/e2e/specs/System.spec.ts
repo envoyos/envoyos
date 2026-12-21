@@ -602,9 +602,9 @@ previewTest("Console reaches older audit records and events after local expansio
 
   await page.goto(consoleOrigin + "/audit?preview=large")
   await next.click()
-  await expect(page).toHaveURL(/before=audit-49/)
+  await expect(page).toHaveURL(/before=00000000-0000-4000-8000-000000000049/)
   await next.click()
-  await expect(page).toHaveURL(/before=audit-99/)
+  await expect(page).toHaveURL(/before=00000000-0000-4000-8000-000000000099/)
   await expect(page.locator("[data-record]")).toHaveCount(20)
   await expect(next).toBeHidden()
 
@@ -1117,7 +1117,7 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
 previewTest("machine attempts link to the run and preserve preview on reload", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/machines?preview")
   await page.getByRole("link", { name: /vps-primary/ }).click()
-  await expect(page).toHaveURL(/machines\/worker-1\?/)
+  await expect(page).toHaveURL(/machines\/6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e6f7\?/)
   await page.getByRole("button", { name: "Edit machine name and icon" }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Display name").fill("Build worker")

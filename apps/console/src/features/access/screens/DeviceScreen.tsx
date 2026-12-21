@@ -3,38 +3,47 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useQuery } from "@envoyos/react/Requests"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRightIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import { useParams } from "@tanstack/react-router"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, humanize, keyOf } from "../../../lib/records.ts"
+import { failureTag } from "../../../lib/failureMessage.ts"
+import { display, humanize } from "../../../lib/records.ts"
+import { machineAtom } from "../../platform/atoms/machines.ts"
 import { MachineActivity } from "../../platform/components/MachineActivity.tsx"
+import { devicesAtom } from "../atoms/access.ts"
+import { RevokeDeviceButton } from "../components/AccessActions.tsx"
 
-function WorkerActivity() {
-  const { operator, view, href } = useScreen()
-  const { result, refresh } = useQuery(operator.list({ ...view, page: "machines", id: "", before: "" }))
-  const worker = result._tag === "Success" ? result.value.find((row) => keyOf(row) === view.id) : undefined
+function WorkerActivity({ id }: { id: string }) {
+  const { href } = useScreen()
+  const machine = machineAtom(id)
+  const result = useAtomValue(machine)
+  const refresh = useAtomRefresh(machine)
+  const failure = failureTag(result)
 
-  if (result._tag === "Failure") {
+  if (failure === "Missing") return <p className="text-fg-muted">No machine has reported capacity for this device.</p>
+  if (AsyncResult.isFailure(result)) {
     return (
       <p role="alert">
         Couldn’t load the worker. <Button size="sm" variant="secondary" onClick={refresh}>Retry</Button>
       </p>
     )
   }
-  if (result._tag === "Initial") {
+  if (!AsyncResult.isSuccess(result)) {
     return (
       <Skeleton loading label="Loading worker">
         <div className="h-32 rounded-xl border border-hairline" />
       </Skeleton>
     )
   }
-  if (!worker) return <p className="text-fg-muted">No machine has reported capacity for this device.</p>
 
   return (
     <section className="grid gap-3">
@@ -42,12 +51,12 @@ function WorkerActivity() {
         <h3 className="font-medium text-ink">Worker capacity</h3>
         <a
           className="focus-ring inline-flex items-center gap-1 text-xs text-fg-muted hover:text-ink"
-          href={href("machines", view.id)}
+          href={href("machines", id)}
         >
           View machine <ArrowUpRightIcon size={14} />
         </a>
       </header>
-      <MachineActivity worker={worker} />
+      <MachineActivity machine={result.value} />
     </section>
   )
 }
@@ -60,7 +69,9 @@ function WorkerActivity() {
  */
 export function DeviceScreen() {
   const screen = useScreen()
-  const row = screen.selected
+  const { deviceId } = useParams({ from: "/_app/devices/$deviceId" })
+  const page = AsyncResult.value(useAtomValue(devicesAtom(screen.view.before)))
+  const row = Option.getOrUndefined(page)?.items.find(({ id }) => id === deviceId)
 
   if (!row) return null
 
@@ -73,20 +84,20 @@ export function DeviceScreen() {
           <div>
             <dt>Device ID</dt>
             <dd>
-              <Identifier value={keyOf(row)} />
+              <Identifier value={row.id} />
             </dd>
           </div>
           <div>
             <dt>Device type</dt>
-            <dd>{humanize(String(row.kind))}</dd>
+            <dd>{humanize(row.kind)}</dd>
           </div>
           <div>
             <dt>Last used</dt>
             <dd>{row.lastUse ? display("lastUse", row.lastUse) : "Never"}</dd>
           </div>
           <div>
-            <dt>{row.revoked ? "Revoked" : "Access ends"}</dt>
-            <dd>{row.revoked ? display("revoked", row.revoked) : display("expires", row.expires)}</dd>
+            <dt>Access ends</dt>
+            <dd>{row.revoked ? "Revoked" : display("expires", row.expires)}</dd>
           </div>
         </dl>
         <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs">
@@ -94,17 +105,19 @@ export function DeviceScreen() {
             <ShieldCheckIcon size={15} />
             {row.revoked ? "Previous permissions" : "Permissions"}
           </span>
-          <AppLink app={String(row.app)} />
-          {Array.isArray(row.actions) &&
-            row.actions.map((action) => (
-              <span key={String(action)} className="rounded-md bg-field px-2 py-1" title={String(action)}>
-                {humanize(String(action))}
-              </span>
-            ))}
+          <AppLink app={row.app} />
+          {row.actions.map((action) => (
+            <span key={action} className="rounded-md bg-field px-2 py-1" title={action}>
+              {humanize(action)}
+            </span>
+          ))}
+          <span className="ml-auto">
+            <RevokeDeviceButton device={row} />
+          </span>
         </div>
       </section>
       {worker
-        ? <WorkerActivity />
+        ? <WorkerActivity id={row.id} />
         : (
           <RelatedActivity
             {...screen}

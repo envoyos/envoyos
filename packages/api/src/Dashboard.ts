@@ -10,6 +10,15 @@ import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
+import {
+  AccessAudit,
+  AccessCredential,
+  AccessDevice,
+  AccessGuest,
+  AccessPage,
+  AccessSession,
+  AccessShare
+} from "./Access.ts"
 import { SystemBootstrap } from "./Bootstrap.ts"
 import { operationErrors, uuid } from "./Contract.ts"
 import { FreshSignIn, MemberSession, OwnerSession } from "./Security.ts"
@@ -38,14 +47,7 @@ const link = Schema.Struct({
   origin: Schema.optionalKey(text)
 })
 const item = Schema.Struct({ id: text, app: text, title: text, updated: Schema.Int, status: text })
-const inventory = Schema.Literals([
-  "sessions",
-  "devices",
-  "credentials",
-  "guests",
-  "shares",
-  "audit"
-])
+const accessCursor = { before: Schema.optionalKey(uuid) }
 
 /**
  * One application's storage use for the owner. Bytes are byte counts: `bytes` is stored, `reserved` is held for
@@ -150,23 +152,6 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
     success: Schema.Array(Schema.Struct({ id: RunId, trace: Schema.NullOr(text) })),
     error: operationErrors
   }).annotate(OpenApi.Summary, "Read the trace that started a run"),
-  HttpApiEndpoint.get("inventory", "/system/inventory/:section", {
-    params: { section: inventory },
-    query: { before: Schema.optionalKey(uuid) },
-    error: operationErrors,
-    success: Schema.Array(
-      Schema.Record(
-        text,
-        Schema.Union([
-          text,
-          Schema.Number,
-          Schema.Boolean,
-          Schema.Null,
-          Schema.Array(text)
-        ])
-      )
-    )
-  }).annotate(OpenApi.Summary, "List one inventory section"),
   HttpApiEndpoint.get("storage", "/system/storage/allocations", {
     query: { before: Schema.optionalKey(storageCursor) },
     error: operationErrors,
@@ -205,5 +190,35 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
     error: operationErrors,
     payload: AccessChange,
     success: Schema.Struct({ id: uuid })
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Change a share or guest access")
+  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Change a share or guest access"),
+  HttpApiEndpoint.get("accessSessions", "/system/access/sessions", {
+    query: accessCursor,
+    success: AccessPage(AccessSession),
+    error: operationErrors
+  }).annotate(OpenApi.Summary, "List the owner's signed-in sessions"),
+  HttpApiEndpoint.get("accessDevices", "/system/access/devices", {
+    query: accessCursor,
+    success: AccessPage(AccessDevice),
+    error: operationErrors
+  }).annotate(OpenApi.Summary, "List the owner's paired devices"),
+  HttpApiEndpoint.get("accessGuests", "/system/access/guests", {
+    query: accessCursor,
+    success: AccessPage(AccessGuest),
+    error: operationErrors
+  }).annotate(OpenApi.Summary, "List guest invitations"),
+  HttpApiEndpoint.get("accessCredentials", "/system/access/credentials", {
+    query: accessCursor,
+    success: AccessPage(AccessCredential),
+    error: operationErrors
+  }).annotate(OpenApi.Summary, "List saved credentials without their values"),
+  HttpApiEndpoint.get("accessShares", "/system/access/shares", {
+    query: accessCursor,
+    success: AccessPage(AccessShare),
+    error: operationErrors
+  }).annotate(OpenApi.Summary, "List share grants"),
+  HttpApiEndpoint.get("accessAudit", "/system/access/audit", {
+    query: accessCursor,
+    success: AccessPage(AccessAudit),
+    error: operationErrors
+  }).annotate(OpenApi.Summary, "List identity audit records")
 ).middleware(OwnerSession)

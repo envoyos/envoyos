@@ -3,32 +3,31 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useQuery } from "@envoyos/react/Requests"
-import { Button } from "@envoyos/ui/button"
 import { ChevronRightIcon, HistoryIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
-import { Skeleton } from "@envoyos/ui/skeleton"
 
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
 import { AppLink } from "../../../components/RecordLinks.tsx"
-import { Status } from "../../../components/Status.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { attemptDuration } from "../../../lib/elapsed.ts"
-import { display, type Entry, humanize, keyOf } from "../../../lib/records.ts"
+import { display, humanize } from "../../../lib/records.ts"
+import type { MachineInspection } from "../model/machine.ts"
 
-/** @internal */
-export function MachineActivity({ worker }: { worker: Entry }) {
-  const { operator, view, href } = useScreen()
-  const { result, refresh } = useQuery(operator.detail({ ...view, page: "machines", id: keyOf(worker) }))
-
-  const approved = Number(worker.capacity)
-  const reported = Number(worker.advertised)
-  const capabilities = Array.isArray(worker.capabilities) ? worker.capabilities : []
-  const expired = typeof worker.expires === "number" && worker.expires <= Date.now()
-  const slots =
-    worker.online && !worker.draining && !worker.revoked && !expired && capabilities.includes("image.checksum")
-      ? Math.min(approved, reported)
-      : 0
+/**
+ * A machine's job slots, details and latest attempts.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function MachineActivity({ machine }: { machine: MachineInspection }) {
+  const { href } = useScreen()
+  const { capacity: approved, advertised: reported, capabilities, attempts } = machine
+  const expired = machine.expires !== null && machine.expires <= Date.now()
+  const slots = machine.online && !machine.draining && !machine.revoked && !expired &&
+      capabilities.includes("image.checksum")
+    ? Math.min(approved, reported)
+    : 0
 
   const attemptRow =
     "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 @min-[540px]:grid-cols-[minmax(0,1fr)_150px_72px_110px_14px]"
@@ -51,18 +50,16 @@ export function MachineActivity({ worker }: { worker: Entry }) {
               </span>
             </dd>
           </div>
-          {typeof worker.app === "string" && (
-            <div className="flex flex-wrap items-center justify-between gap-2 @min-[540px]:grid">
-              <dt className="text-xs text-fg-muted">Application</dt>
-              <dd>
-                <AppLink app={worker.app} />
-              </dd>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 @min-[540px]:grid">
+            <dt className="text-xs text-fg-muted">Application</dt>
+            <dd>
+              <AppLink app={machine.app} />
+            </dd>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-2 @min-[540px]:grid">
             <dt className="text-xs text-fg-muted">Last heartbeat</dt>
             <dd className="tabular-nums">
-              {worker.heartbeat ? display("heartbeat", worker.heartbeat) : "No heartbeat yet"}
+              {machine.heartbeat ? display("heartbeat", machine.heartbeat) : "No heartbeat yet"}
             </dd>
           </div>
         </dl>
@@ -73,16 +70,16 @@ export function MachineActivity({ worker }: { worker: Entry }) {
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3 px-4 pb-4 [&_dt]:text-fg-muted">
             <dt>Machine ID</dt>
             <dd>
-              <Identifier value={keyOf(worker)} />
+              <Identifier value={machine.id} />
             </dd>
             <dt>Reported capacity</dt>
             <dd>{reported} {reported === 1 ? "slot" : "slots"}</dd>
             <dt>Capabilities</dt>
             <dd>{capabilities.join(", ") || "None"}</dd>
-            {typeof worker.expires === "number" && (
+            {machine.expires !== null && (
               <>
                 <dt>{expired ? "Expired" : "Expires"}</dt>
-                <dd>{display("expires", worker.expires)}</dd>
+                <dd>{display("expires", machine.expires)}</dd>
               </>
             )}
           </dl>
@@ -90,37 +87,19 @@ export function MachineActivity({ worker }: { worker: Entry }) {
       </section>
       <ApplicationPanel title="Recent attempts" icon={HistoryIcon}>
         <div className="divide-y divide-hairline">
-          {result._tag === "Failure" && (
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4" role="alert">
-              Couldn’t load recent attempts.
-              <Button size="sm" variant="secondary" onClick={refresh}>Retry</Button>
-            </div>
-          )}
-          {result._tag === "Success" && !result.value.length && (
-            <p className="p-4 text-fg-muted">No jobs have run on this machine.</p>
-          )}
-          {result._tag === "Initial" && (
-            <Skeleton loading label="Loading recent attempts">
-              <div className={attemptRow}>
-                <span>Verify checksums</span>
-                <span className={started}>Today at 10:00 AM</span>
-                <span className={duration}>1.2 s</span>
-                <Status row={{ status: "Completed" }} />
-              </div>
-            </Skeleton>
-          )}
-          {result._tag === "Success" && result.value.map((item) => (
+          {!attempts.length && <p className="p-4 text-fg-muted">No jobs have run on this machine.</p>}
+          {attempts.map((item) => (
             <a
-              key={String(item.run) + "/" + item.generation}
-              href={href("runs", String(item.run))}
+              key={item.run + "/" + item.generation}
+              href={href("runs", item.run)}
               className={attemptRow + " focus-ring transition-colors duration-150 hover:bg-hover"}
             >
-              <span title={String(item.job)}>{humanize(String(item.job))}</span>
+              <span title={item.job}>{humanize(item.job)}</span>
               <time className={started}>{display("started", item.started)}</time>
               <span className={duration}>
-                {typeof item.finished === "number" && attemptDuration(item.finished - Number(item.started))}
+                {item.finished !== null && attemptDuration(item.finished - item.started)}
               </span>
-              <Status row={{ status: item.active ? "Active" : item.outcome ?? "Expired" }} />
+              <StatusValue name={item.active ? "Active" : item.outcome ?? "Expired"} />
               <ChevronRightIcon size={14} className="hidden text-icon-muted @min-[540px]:block" />
             </a>
           ))}

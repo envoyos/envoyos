@@ -13,7 +13,8 @@ const repository = Schema.String.check(
 )
 
 /**
- * When and how the host applies application updates. `hour` is local to `zone`.
+ * When and how the host applies application updates. `hour` is local to `zone`. An override without a `mode` follows
+ * the default `mode`, so changing the default later changes that app too.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -23,7 +24,9 @@ export const UpdatePolicy = Schema.Struct({
   zone: Schema.NonEmptyString.check(Schema.isMaxLength(80)),
   hour: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
   frequency: Schema.Literals([1, 6, 12, 24]),
-  overrides: Schema.Array(Schema.Struct({ slug: applicationId, mode, repository })).check(Schema.isMaxLength(128))
+  overrides: Schema.Array(Schema.Struct({ slug: applicationId, mode: Schema.optionalKey(mode), repository })).check(
+    Schema.isMaxLength(128)
+  )
 })
 
 /**

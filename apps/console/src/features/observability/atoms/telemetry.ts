@@ -13,7 +13,7 @@ import { sampleAtom } from "../../../atoms/samples.ts"
 import { type Projection, rows } from "../../../atoms/context.ts"
 import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
 import type { Entry, View } from "../../../lib/records.ts"
-import { installationsAtom } from "../../platform/atoms/platform.ts"
+import { installedAtom } from "../../platform/atoms/applications.ts"
 import { appMetrics } from "../model/dashboard.ts"
 import { logRows } from "../model/logRows.ts"
 import { metricCharts } from "../model/metrics.ts"
@@ -140,7 +140,7 @@ export const telemetryQueries = {
         tracesProjection({ ...view, page: "traces", mode: "all" }, get).pipe(Effect.result),
         tracesProjection({ ...view, page: "logs" }, get).pipe(Effect.result),
         get.result(sampleAtom("applications", view.since)).pipe(Effect.result),
-        get.result(installationsAtom).pipe(Effect.result)
+        get.result(installedAtom).pipe(Effect.result)
       ], { concurrency: 4 })
       if (traces._tag === "Failure" && logs._tag === "Failure" && totals._tag === "Failure") {
         return yield* Effect.fail(traces.failure)

@@ -12,7 +12,7 @@ import type { ReactNode } from "react"
 import { eventsAtom } from "../features/execution/atoms/events.ts"
 import { runsAtom } from "../features/execution/atoms/runs.ts"
 import { schedulesAtom } from "../features/execution/atoms/schedules.ts"
-import { MachineIcon, useMachineRows } from "../features/platform/components/MachineIdentity.tsx"
+import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
 
 import type { Page } from "../features/shell/model/pages.ts"
 import type { bind } from "../lib/atomRegistry.ts"
@@ -54,17 +54,47 @@ interface Props {
  * @since 0.0.1
  */
 export function RelatedActivity(
-  { match, view, operator, page, href, renderRows, label: heading }: Props & { page: keyof typeof sections }
+  { match, view, operator, page, href, renderRows, label }: Props & { page: keyof typeof sections }
 ) {
-  const [defaultLabel, Icon, time] = sections[page]
-  const label = heading ?? defaultLabel
   const source = owned[page] ?? operator.list({ ...view, page, id: "", before: "" }).atom
   const result = useAtomValue(source)
   const refresh = useAtomRefresh(source)
-  const records = result._tag === "Success" ? result.value.filter(match) : []
-  const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
-  const rows = page === "machines" ? machines : records
-  const loading = result._tag === "Initial"
+  const rows = result._tag === "Success" ? result.value.filter(match) : []
+
+  return (
+    <ActivityPanel
+      page={page}
+      href={href}
+      label={label}
+      renderRows={renderRows}
+      loading={result._tag === "Initial"}
+      failed={result._tag === "Failure"}
+      rows={rows}
+      retry={refresh}
+      id={"related-" + view.page + "-" + page}
+    />
+  )
+}
+
+/**
+ * The same panel for a feature that reads its own atom. Pass the filtered rows and the atom's state.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ActivityPanel({ page, href, renderRows, label: heading, loading, failed, rows, retry, id }: {
+  page: keyof typeof sections
+  href: (page: Page, id?: string) => string
+  label?: string | undefined
+  renderRows?: ((rows: ReadonlyArray<Entry>) => ReactNode) | undefined
+  loading: boolean
+  failed: boolean
+  rows: ReadonlyArray<Entry>
+  retry: () => void
+  id: string
+}) {
+  const [defaultLabel, Icon, time] = sections[page]
+  const label = heading ?? defaultLabel
   const visible: ReadonlyArray<Entry> = loading
     ? (page === "runs" ? ["Recent execution", "Scheduled execution", "Previous execution"] : ["Recent activity"])
       .map((name) => ({ name, status: "Completed", [time]: Date.now() }))
@@ -78,17 +108,17 @@ export function RelatedActivity(
         <Icon size={15} className="text-fg-muted" />
         {label}
       </h3>
-      {result._tag === "Failure" ?
+      {failed ?
         (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-fg-muted">
             Couldn’t load {label.toLowerCase()}.
-            <Button size="sm" variant="secondary" onClick={refresh}>Try again</Button>
+            <Button size="sm" variant="secondary" onClick={retry}>Try again</Button>
           </div>
         ) :
         !visible.length ?
         <p className="p-4 text-fg-muted">No {label.toLowerCase()}</p> :
         (
-          <Skeleton loading={loading} label={"Loading " + label.toLowerCase()} id={"related-" + view.page + "-" + page}>
+          <Skeleton loading={loading} label={"Loading " + label.toLowerCase()} id={id}>
             {!renderRows && page === "runs" && (
               <div className="flex items-center gap-1 px-4 py-3">
                 {history.map((row) => (

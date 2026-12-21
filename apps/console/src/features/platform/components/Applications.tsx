@@ -72,7 +72,7 @@ function HostRelease({ href }: Props) {
 }
 
 function ApplicationRelease(props: Props) {
-  const { app, href, operator } = props
+  const { app, href } = props
   const { slug, installation } = serviceApp(app)
   const version = typeof app.version === "string" ? app.version.replace(/^v/, "") : ""
   const capabilities = !installation && Array.isArray(app.capabilities) ? app.capabilities.map(String) : []
@@ -129,9 +129,7 @@ function ApplicationRelease(props: Props) {
           </dl>
         )}
       </section>
-      {installation && (
-        <InstallationHistory id={installation.id} slug={slug} audit={app.audit} preview={operator.preview} />
-      )}
+      {installation && <InstallationHistory id={installation.id} slug={slug} />}
     </>
   )
 }

@@ -1,29 +1,14 @@
 /**
- * Platform projections for the current route.
+ * The platform pages' legacy projections. Platform routes own their data, but screens of other features still read
+ * the applications and machines pages through the shared projection. They read the same atoms as the routes.
  * @stability unstable
  * @since 0.0.1
  */
-import { EnvoyosApiClient } from "@envoyos/client/Atoms"
-import { queryKeys } from "@envoyos/client/QueryKeys"
-import { DeviceId } from "@envoyos/sdk/Identifiers"
-import { Effect, Schema } from "effect"
-import { Atom } from "effect/reactivity"
+import { Effect } from "effect"
 
 import type { Projection } from "../../../atoms/context.ts"
-import { installationRow } from "../model/installation.ts"
-
-/** @internal */
-export const installationsAtom = EnvoyosApiClient.query("installations", "list", {
-  reactivityKeys: queryKeys.platform.list
-})
-  .pipe(Atom.refreshOnWindowFocus)
-const systemApplicationsAtom = EnvoyosApiClient.query("system", "applications", {
-  reactivityKeys: queryKeys.platform.list
-})
-
-const machinesListAtom = EnvoyosApiClient.query("machines", "list", {
-  reactivityKeys: queryKeys.machines.list
-})
+import { applicationsAtom } from "./applications.ts"
+import { machinesAtom } from "./machines.ts"
 
 /**
  * Read platform endpoints through the current grant.
@@ -32,30 +17,7 @@ const machinesListAtom = EnvoyosApiClient.query("machines", "list", {
  * @since 0.0.1
  */
 export const platformQueries = {
-  "applications": Effect.fnUntraced(function*(_view, get) {
-    const [apps, installed] = yield* Effect.all([get.result(systemApplicationsAtom), get.result(installationsAtom)], {
-      concurrency: "unbounded"
-    })
-    const ids = new Set(installed.map((app) => app.slug))
-    return [...apps.filter((app) => !ids.has(app.id)), ...installed.map(installationRow)]
-  }),
-  // The deployments routes read `deploymentsAtom` and own their states.
+  "applications": (_view, get) => get.result(applicationsAtom),
   "deployments": () => Effect.succeed([]),
-  "machines": (_view, get) => get.result(machinesListAtom)
+  "machines": (_view, get) => get.result(machinesAtom)
 } satisfies Record<string, Projection>
-
-const machineAtom = Atom.family((id: DeviceId) =>
-  EnvoyosApiClient.query("machines", "inspect", { params: { id }, reactivityKeys: queryKeys.machines.detail(id) })
-)
-
-/**
- * Load attempts only while inspecting a worker.
- * @stability unstable
- * @category queries
- * @since 0.0.1
- */
-export const machineAttempts: Projection = ({ id }, get) =>
-  Schema.decodeUnknownEffect(DeviceId)(id).pipe(
-    Effect.flatMap((id) => get.result(machineAtom(id))),
-    Effect.map((worker) => worker.attempts)
-  )

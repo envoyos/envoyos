@@ -1,62 +1,136 @@
 /**
- * Per-application storage and background schedules.
+ * Per-application storage, background schedules and capability blocks.
  * @stability unstable
  * @since 0.0.1
  */
-import { CapabilityControl } from "@envoyos/api/Workspace"
+import type { CapabilityControl } from "@envoyos/api/Workspace"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Effect, Schema } from "effect"
+import { Atom } from "effect/reactivity"
 
-import type { Projection } from "../../../atoms/context.ts"
-import type { Operation } from "../../../atoms/operation.ts"
+import { endpointWrite } from "../../../atoms/endpointWrite.ts"
+import { previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
+import { StorageUsage, Workload } from "../model/workload.ts"
 
-const workloads = EnvoyosApiClient.query("workspaceMaintenance", "workloads", {
-  reactivityKeys: queryKeys.platform.list
-})
+const decodeWorkloads = Schema.decodeUnknownEffect(Schema.Array(Workload))
 
-const quota = EnvoyosApiClient.mutation("workspaceMaintenance", "quota")
+// One request serves every app's workloads, so each app's family entry reads the same snapshot.
+const allWorkloadsAtom = previewQuery(
+  EnvoyosApiClient.query("workspaceMaintenance", "workloads", {
+    reactivityKeys: queryKeys.platform.list,
+    timeToLive: "1 minute"
+  }),
+  (preview, get) => preview.detail(previewView("applications"), get).pipe(Effect.flatMap(decodeWorkloads))
+)
 
 /**
- * Share the same snapshot across app details.
+ * The workloads of one app, keyed by its policy ID. `undefined` means the server reports none for this app.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const applicationWorkloads: Projection = (_, get) => get.result(workloads)
+export const workloadAtom = Atom.family((app: string) =>
+  Atom.mapResult(allWorkloadsAtom, (rows): Workload | undefined => rows.find((row) => row.app === app))
+)
 
 /**
- * Compare the last observed quota before applying an edit.
+ * The quota change one app's storage dialog submits. `previous` is the limit the owner saw, so a concurrent change
+ * fails with `Conflict`.
  * @stability unstable
- * @category operations
+ * @category models
  * @since 0.0.1
  */
-export const setQuota: Operation = ({ row }, get) => get.setResult(quota, {
-  reactivityKeys: [...queryKeys.platform.invalidate, ...queryKeys.inventory.invalidate],
-  payload: { app: String(row.app), previous: Number(row.previous), limit: Number(row.limit) }
-})
+export interface QuotaChange {
+  readonly previous: number
+  readonly limit: number
+}
 
-const schedule = EnvoyosApiClient.mutation("workspaceMaintenance", "schedule")
+/**
+ * Set one app's storage limit, in bytes.
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const setQuota = Atom.family((app: string) =>
+  previewWrite(
+    EnvoyosApiClient.runtime.fn<QuotaChange>()(
+      Effect.fnUntraced(function*(change) {
+        const client = yield* EnvoyosApiClient
 
-/** @internal */
-export const setSchedule: Operation = ({ row }, get) => get.setResult(schedule, {
-  reactivityKeys: queryKeys.platform.invalidate,
-  payload: {
-    app: String(row.app),
-    id: String(row.id),
-    revision: Number(row.revision),
-    paused: Boolean(row.paused)
-  }
-})
+        return yield* client.workspaceMaintenance.quota({ payload: { app, ...change } }).pipe(
+          endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.storage.changed(app)])
+        )
+      })
+    ),
+    (change, preview, get) =>
+      preview.write("quota")({ row: { app, ...change }, params: { id: app }, key: "", value: "" }, get).pipe(
+        Effect.flatMap(() => get.result(workloadAtom(app))),
+        Effect.flatMap((workload) => Schema.decodeUnknownEffect(StorageUsage)({ ...workload?.storage, ...change })),
+        Effect.tap(() => Effect.sync(() => get.refresh(allWorkloadsAtom)))
+      )
+  ).pipe(Atom.setIdleTTL(0))
+)
 
-const capability = EnvoyosApiClient.mutation("workspaceMaintenance", "capability")
+/**
+ * The pause or resume one schedule button submits. `revision` is the schedule revision the owner saw.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface ScheduleChange {
+  readonly id: string
+  readonly revision: number
+  readonly paused: boolean
+}
 
-/** @internal */
-export const setCapability: Operation = Effect.fnUntraced(function*({ row }, get) {
-  const payload = yield* Schema.decodeUnknownEffect(CapabilityControl)(row)
+/**
+ * Pause or resume one of an app's schedules. The app's schedule buttons share this entry, so only one change runs at
+ * a time.
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const setSchedule = Atom.family((app: string) =>
+  previewWrite(
+    EnvoyosApiClient.runtime.fn<ScheduleChange>()(
+      Effect.fnUntraced(function*(change) {
+        const client = yield* EnvoyosApiClient
 
-  return yield* get.setResult(capability, {
-    reactivityKeys: [...queryKeys.platform.invalidate, ...queryKeys.inventory.invalidate],
-    payload
-  })
-})
+        return yield* client.workspaceMaintenance.schedule({ payload: { app, ...change } }).pipe(
+          endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.schedules.changed(change.id)])
+        )
+      })
+    ),
+    (change, preview, get) =>
+      preview.write("setSchedule")({ row: { app, ...change }, params: { id: app }, key: "", value: "" }, get).pipe(
+        Effect.as({ app, ...change }),
+        Effect.tap(() => Effect.sync(() => get.refresh(allWorkloadsAtom)))
+      )
+  ).pipe(Atom.setIdleTTL(0))
+)
+
+/**
+ * Block or allow one capability of an app. A declared endpoint failure, such as `FreshSignInRequired`, stays typed.
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const setCapability = Atom.family((app: string) =>
+  previewWrite(
+    EnvoyosApiClient.runtime.fn<Omit<typeof CapabilityControl.Type, "app">>()(
+      Effect.fnUntraced(function*(change) {
+        const client = yield* EnvoyosApiClient
+
+        return yield* client.workspaceMaintenance.capability({ payload: { app, ...change } }).pipe(
+          endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.storage.changed(app)])
+        )
+      })
+    ),
+    (change, preview, get) =>
+      preview.write("setCapability")({ row: { app, ...change }, params: { id: app }, key: "", value: "" }, get).pipe(
+        Effect.as({ app, ...change }),
+        Effect.tap(() => Effect.sync(() => get.refresh(allWorkloadsAtom)))
+      )
+  ).pipe(Atom.setIdleTTL(0))
+)

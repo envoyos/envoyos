@@ -1,9 +1,18 @@
+/**
+ * Host and process resource readings.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { IllustrationCompute } from "@envoyos/ui/illustrations/infrastructure"
+
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { SampleStatus } from "../../../components/RecordLinks.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { keyOf, title } from "../../../lib/records.ts"
 import { measurementName, measurementScope, measurementValue } from "../../observability/model/measurements.ts"
+import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
+import { infrastructureAtom } from "../atoms/infrastructure.ts"
+import type { ResourceReading } from "../model/resourceReading.ts"
 
 const metricLabels = new Map([
   ["database_size_bytes", "PostgreSQL size"],
@@ -13,10 +22,27 @@ const metricLabels = new Map([
   ["Requests", "Request errors"]
 ])
 
-/** @stability unstable */
+/**
+ * One card per resource measurement in the selected time range.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function InfrastructureScreen() {
-  const { rows: samples, view } = useScreen()
-  const rows = samples.filter((row) => row.name !== "Last sample")
+  const { view } = useScreen()
+
+  return (
+    <QueryState
+      atom={infrastructureAtom(view.since)}
+      name="resource readings"
+      pending={<PageSkeleton detail={false} />}
+    >
+      {(rows) => <Readings rows={rows} since={view.since} />}
+    </QueryState>
+  )
+}
+
+function Readings({ rows, since }: { rows: ReadonlyArray<ResourceReading>; since: string }) {
   if (!rows.length) {
     return (
       <section className="grid min-h-[45vh] place-content-center justify-items-center gap-3">
@@ -35,19 +61,19 @@ export function InfrastructureScreen() {
     >
       {rows.map((row) => {
         const values = Object.entries(row.values ?? {})
-        const [key, value] = values[0] ?? [String(row.name), row.value]
-        const label = metricLabels.get(key) ?? measurementName(title(row))
+        const [key, value] = values[0] ?? [row.name, row.value]
+        const label = metricLabels.get(key) ?? measurementName(row.name)
         const unit = key.match(/\(([^)]+)\)$/)?.[1]
         const amount = measurementValue(key, value) + (unit ? " " + unit : "")
         const unavailable = row.freshness === "unavailable"
         const details = [
-          measurementScope(row, view.since),
+          measurementScope(row, since),
           ...unavailable
             ? []
             : values.slice(1).map(([name, n]) => measurementName(name) + " " + measurementValue(name, n))
         ].filter(Boolean).join(". ")
         return (
-          <article key={keyOf(row)} className="flex min-w-0 flex-col rounded-xl border border-hairline bg-panel/40 p-4">
+          <article key={row.name} className="flex min-w-0 flex-col rounded-xl border border-hairline bg-panel/40 p-4">
             <header className="flex items-center justify-between gap-2">
               <h2 className="min-w-0 wrap-anywhere text-xs font-medium text-fg-muted">{label}</h2>
               <SampleStatus row={row} details={details} />
@@ -55,7 +81,7 @@ export function InfrastructureScreen() {
             <strong className="mt-1 mb-auto wrap-anywhere text-xl font-medium tracking-tight tabular-nums">
               {unavailable ? "—" : amount}
             </strong>
-            <MetricTrend row={row} since={view.since} />
+            <MetricTrend row={row} since={since} />
           </article>
         )
       })}

@@ -1,4 +1,8 @@
-import { usePreference } from "@envoyos/react/Access"
+/**
+ * A machine's icon and the dialog that names it.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -10,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import {
   CloudIcon,
   CpuIcon,
@@ -21,9 +26,14 @@ import {
   ServerIcon
 } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { Option, Schema } from "effect"
+import { useForm } from "@tanstack/react-form"
+import { Schema } from "effect"
 import { useState } from "react"
-import { type Entry, keyOf, title } from "../../../lib/records.ts"
+
+import { fieldError } from "../../../lib/fieldError.ts"
+import { useMachineIdentities } from "../hooks/useMachineRows.ts"
+import { type MachineIcon as IconName, machineIcon, machineIcons } from "../model/machine.ts"
+import { MachineNameForm } from "../model/machineNameForm.ts"
 
 const icons = {
   Server: ServerIcon,
@@ -33,45 +43,46 @@ const icons = {
   Compute: CpuIcon,
   Database: DatabaseIcon,
   Storage: HardDriveIcon
-}
-const settings = Schema.Record(Schema.String, Schema.Struct({ name: Schema.String, icon: Schema.String }))
-const decode = Schema.decodeOption(Schema.fromJsonString(settings))
+} satisfies Record<typeof IconName.Type, unknown>
 
-function useIdentities(preview: boolean) {
-  const [saved, save] = usePreference(preview ? "console.demo.machines" : "console.machines", "{}", "json")
-  const identities = Option.getOrElse(decode(saved), () => ({} as typeof settings.Type))
-  return { identities, save }
-}
+/**
+ * The icon the owner chose for a machine. Rows from the shared list views carry it as `icon`.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function MachineIcon({ row, size = 16 }: { row: { readonly icon?: unknown }; size?: number }) {
+  const Icon = icons[machineIcon(row.icon)]
 
-/** @stability unstable */
-export function useMachineRows(rows: ReadonlyArray<Entry>, preview: boolean) {
-  const { identities } = useIdentities(preview)
-  return rows.map((row) => {
-    const identity = identities[keyOf(row)]
-    return identity ? { ...row, title: identity.name, machineIcon: identity.icon } : row
-  })
-}
-
-/** @stability unstable */
-export function MachineIcon({ row, size = 16 }: { row: Entry; size?: number }) {
-  const Icon = Object.entries(icons).find(([key]) => key === row.machineIcon)?.[1] ?? ServerIcon
   return <Icon aria-hidden="true" size={size} />
 }
 
-/** @stability unstable */
-export function MachineIdentity({ row, preview }: { row: Entry; preview: boolean }) {
-  const { identities, save } = useIdentities(preview)
+/**
+ * Edit a machine's display name and icon. They stay in this browser's preferences.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function MachineIdentity({ machine, preview }: {
+  machine: { readonly id: string; readonly name: string; readonly icon: typeof IconName.Type }
+  preview: boolean
+}) {
+  const { rename } = useMachineIdentities(preview)
   const [open, setOpen] = useState(false)
-  const [name, setName] = useState("")
-  const [icon, setIcon] = useState("Server")
+  const form = useForm({
+    defaultValues: { name: machine.name, icon: machine.icon },
+    validators: { onChange: Schema.toStandardSchemaV1(MachineNameForm) },
+    onSubmit: ({ value }) => {
+      rename(machine.id, Schema.decodeSync(MachineNameForm)(value))
+      setOpen(false)
+    }
+  })
+
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (next) {
-          setName(title(row))
-          setIcon(String(row.machineIcon ?? "Server"))
-        }
+        if (next) form.reset({ name: machine.name, icon: machine.icon })
         setOpen(next)
       }}
     >
@@ -86,43 +97,61 @@ export function MachineIdentity({ row, preview }: { row: Entry; preview: boolean
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!name.trim()) return
-            save(JSON.stringify({ ...identities, [keyOf(row)]: { name: name.trim(), icon } }))
-            setOpen(false)
+            void form.handleSubmit()
           }}
         >
           <DialogBody>
-            <label className="grid gap-2">
-              Display name<Input
-                value={name}
-                maxLength={80}
-                required
-                onChange={(event) => setName(event.currentTarget.value)}
-              />
-            </label>
-            <fieldset className="mt-4">
-              <legend className="mb-2">Icon</legend>
-              <div className="flex flex-wrap gap-1">
-                {Object.entries(icons).map(([label, Icon]) => (
-                  <Button
-                    key={label}
-                    type="button"
-                    variant={label === icon ? "secondary" : "ghost"}
-                    aria-pressed={icon === label}
-                    aria-label={label}
-                    title={label}
-                    className="size-9 px-0 aria-pressed:text-accent aria-pressed:ring-1 aria-pressed:ring-accent"
-                    onClick={() => setIcon(label)}
-                  >
-                    <Icon />
-                  </Button>
-                ))}
-              </div>
-            </fieldset>
+            <form.Field name="name">
+              {(field) => {
+                const error = fieldError(field.state.meta)
+
+                return (
+                  <Field invalid={!!error}>
+                    <FieldLabel>Display name</FieldLabel>
+                    <Input
+                      value={field.state.value}
+                      maxLength={80}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.currentTarget.value)}
+                    />
+                    {error && <FieldError>{error}</FieldError>}
+                  </Field>
+                )
+              }}
+            </form.Field>
+            <form.Field name="icon">
+              {(field) => (
+                <fieldset className="mt-4">
+                  <legend className="mb-2">Icon</legend>
+                  <div className="flex flex-wrap gap-1">
+                    {machineIcons.map((label) => {
+                      const Icon = icons[label]
+
+                      return (
+                        <Button
+                          key={label}
+                          type="button"
+                          variant={label === field.state.value ? "secondary" : "ghost"}
+                          aria-pressed={field.state.value === label}
+                          aria-label={label}
+                          title={label}
+                          className="size-9 px-0 aria-pressed:text-accent aria-pressed:ring-1 aria-pressed:ring-accent"
+                          onClick={() => field.handleChange(label)}
+                        >
+                          <Icon />
+                        </Button>
+                      )
+                    })}
+                  </div>
+                </fieldset>
+              )}
+            </form.Field>
           </DialogBody>
           <DialogFooter>
             <DialogClose size="md" variant="ghost">Cancel</DialogClose>
-            <Button type="submit" disabled={!name.trim()}>Save</Button>
+            <form.Subscribe selector={(state) => state.canSubmit}>
+              {(canSubmit) => <Button type="submit" disabled={!canSubmit}>Save</Button>}
+            </form.Subscribe>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -5,14 +5,20 @@
  */
 import { Installed } from "@envoyos/api/Installations"
 import { appName } from "@envoyos/react-host/AppLabel"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 import { type Entry, keyOf } from "../../../lib/records.ts"
 
-/** @internal */
+const installation = Schema.decodeUnknownOption(Installed)
+
+/**
+ * The slug, policy ID and name of an untyped application row, for screens that still read the legacy page
+ * projection. Typed screens read `ApplicationRow` and `policyId` instead.
+ * @internal
+ */
 export function serviceApp(row: Entry) {
   const slug = keyOf(row)
-  const installation = Schema.is(Installed)(row.installation) ? row.installation : undefined
+  const installed = Option.getOrUndefined(installation(row.installation))
 
-  return { id: installation?.id ?? slug, slug, name: installation?.name ?? appName(slug), installation }
+  return { id: installed?.id ?? slug, slug, name: installed?.name ?? appName(slug), installation: installed }
 }

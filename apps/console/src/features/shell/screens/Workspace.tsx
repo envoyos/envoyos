@@ -18,7 +18,6 @@ import { Option, Predicate } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { unreadAtom } from "../../activity/atoms/inbox.ts"
-import { useMachineRows } from "../../platform/components/MachineIdentity.tsx"
 
 import { LoadFailure } from "../../../components/LoadFailure.tsx"
 import { RefreshFailed } from "../../../components/RefreshFailed.tsx"
@@ -99,8 +98,7 @@ export function Workspace(
   const { available, identities } = useInstalledApps(operator)
   const loaded = AsyncResult.value(result)
   const records = Option.getOrElse(loaded, () => [])
-  const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
-  const rows = page === "machines" ? machines : records
+  const rows = records
   const selected = id && page !== "traces" ? rows.find((row) => keyOf(row) === id) : undefined
   const [rail, setRail] = usePreference(
     scenario ? "console.demo.rail" : "console.rail",

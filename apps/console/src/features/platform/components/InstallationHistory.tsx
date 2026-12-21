@@ -1,15 +1,19 @@
-import { History } from "@envoyos/api/Installations"
-import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+/**
+ * Installation audit history.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { History } from "@envoyos/api/Installations"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Button } from "@envoyos/ui/button"
 import { DownloadIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import { Schema } from "effect"
 import { useState } from "react"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { humanize } from "../../../lib/records.ts"
-import { installationHistory } from "../atoms/installations.ts"
+import { installationHistoryAtom } from "../atoms/installations.ts"
 
 function HistoryList({ history, slug }: { history: typeof History.Type; slug: string }) {
   const [filter, setFilter] = useState("")
@@ -83,31 +87,24 @@ function HistoryList({ history, slug }: { history: typeof History.Type; slug: st
   )
 }
 
-function LiveHistory({ id, slug }: { id: InstallationId; slug: string }) {
-  const query = installationHistory(id)
-  const result = useAtomValue(query)
-  const refresh = useAtomRefresh(query)
-  if (result._tag === "Failure") {
-    return (
-      <div role="alert">
-        Couldn’t load audit history. <Button variant="ghost" size="sm" onClick={() => refresh()}>Retry</Button>
-      </div>
-    )
-  }
-  if (result._tag === "Initial") {
-    return (
-      <Skeleton loading label="Loading audit history">
-        <HistoryList history={{ retentionDays: 30, events: [] }} slug={slug} />
-      </Skeleton>
-    )
-  }
-  return <HistoryList history={result.value} slug={slug} />
-}
-
-/** @internal */
-export function InstallationHistory(
-  { id, slug, audit, preview }: { id: InstallationId; slug: string; audit: unknown; preview: boolean }
-) {
-  if (!preview) return <LiveHistory id={id} slug={slug} />
-  return Schema.is(History)(audit) ? <HistoryList history={audit} slug={slug} /> : null
+/**
+ * The audit trail for one installation, with search and JSON export.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function InstallationHistory({ id, slug }: { id: InstallationId; slug: string }) {
+  return (
+    <QueryState
+      atom={installationHistoryAtom(id)}
+      name="audit history"
+      pending={
+        <Skeleton loading label="Loading audit history">
+          <HistoryList history={{ retentionDays: 30, events: [] }} slug={slug} />
+        </Skeleton>
+      }
+    >
+      {(history) => <HistoryList history={history} slug={slug} />}
+    </QueryState>
+  )
 }

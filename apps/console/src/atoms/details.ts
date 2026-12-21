@@ -7,14 +7,10 @@ import { Effect } from "effect"
 
 import { connectionsDetails } from "../features/connections/atoms/connections.ts"
 import { intelligenceDetails } from "../features/intelligence/atoms/intelligence.ts"
-import { machineAttempts } from "../features/platform/atoms/platform.ts"
-import { applicationWorkloads } from "../features/platform/atoms/workloads.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import type { Projection } from "./context.ts"
 
 const details: Partial<Record<Page, Projection>> = {
-  applications: applicationWorkloads,
-  machines: machineAttempts,
   ...connectionsDetails,
   ...intelligenceDetails
 }

@@ -1,4 +1,4 @@
-import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
+import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import * as Budgets from "@envoyos/ai/Budgets"
 import { requests } from "@envoyos/ai/Schema"
@@ -11,6 +11,7 @@ import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
 import * as Registry from "@envoyos/telemetry/incidents/Registry"
+import { incidents } from "@envoyos/telemetry/incidents/Schema"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import { read } from "@envoyos/telemetry/operations/Summaries"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -21,36 +22,38 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { consumers } from "../../src/modules/events/Dispatch.ts"
-import { telemetryAlertRoutes, telemetryRoutes } from "../../src/modules/telemetry/Http.ts"
-import { ownerSession, serviceBearer } from "../../src/platform/http/Security.ts"
+import { telemetryRoutes } from "../../src/modules/telemetry/Http.ts"
+import { ownerSession } from "../../src/platform/http/Security.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const apps = ["alpha"]
 
+// Nothing in Core raises incidents now, so the tests seed one row directly.
+const insertIncident = Effect.fnUntraced(function*(started: number) {
+  const db = yield* Database
+
+  return yield* db.insert(incidents).values({
+    environment: "production",
+    fingerprint: randomUUID(),
+    rule: "Queue stalled",
+    app: "alpha",
+    severity: "high",
+    started,
+    detected: started
+  }).returning({ id: incidents.id })
+})
+
 layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
-  it.effect("preserves resolution through concurrent delivery and late retries", () =>
+  it.effect("serializes audited incident actions and hides silenced alerts until the silence ends", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       const actor = { owner: OwnerId.make(randomUUID()), apps, fresh: true, trace: randomUUID() }
       const started = Date.UTC(2026, 11, 12)
-      const firing = {
-        fingerprint: "outage",
-        status: "firing",
-        startsAt: new Date(started).toISOString(),
-        labels: { alertname: "Queue stalled", app: "alpha", severity: "high" }
-      } as const
-      const deliver = Registry.receive({ alerts: [firing] })
 
       yield* TestClock.setTime(started)
 
       yield* Effect.gen(function*() {
-        yield* Effect.all([deliver, deliver], { concurrency: 2 })
-
-        const history = yield* Registry.list()
-
-        assert.lengthOf(history, 1)
-
-        const { id } = history[0]
+        const [{ id }] = yield* insertIncident(started)
 
         yield* Registry.change({ ...actor, fresh: false }, id, { kind: "resolve" }).pipe(
           expectFailure({ _tag: "FreshSignInRequired" })
@@ -66,12 +69,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
 
         assert.lengthOf(yield* Registry.list(true), 1)
 
-        yield* Registry.receive({
-          alerts: [
-            { ...firing, endsAt: new Date(started + 60000).toISOString(), status: "resolved" }
-          ]
-        })
-        yield* deliver
+        yield* Registry.change(actor, id, { kind: "resolve" })
+        yield* Registry.change(actor, id, { kind: "resolve" })
 
         const { incident, notes } = yield* Registry.inspect(id)
 
@@ -85,52 +84,28 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
       }).pipe(Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({}))]))
     }))
 
-  it.effect("admits alerts only with the alert token and keeps a stale owner signed in on incident changes", () =>
+  it.effect("keeps a stale owner signed in on incident changes", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const token = randomUUID()
       const now = yield* Clock.currentTimeMillis
       const owner = telemetryRoutes([])
-      const alerts = telemetryAlertRoutes()
       const server = HttpRouter.serve(
-        HttpApiBuilder.layer(HttpApi.make("workspace").add(owner.group, alerts.group)).pipe(
-          Layer.provide([owner.layer, alerts.layer]),
-          Layer.provide([ownerSession([]), serviceBearer])
+        HttpApiBuilder.layer(HttpApi.make("workspace").add(owner.group)).pipe(
+          Layer.provide(owner.layer),
+          Layer.provide(ownerSession([]))
         ),
         { disableListenLog: true, disableLogger: true }
       ).pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(runtime),
-        Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ALERT_TOKEN: token })))
+        Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))
       )
 
       yield* Effect.gen(function*() {
         const db = yield* Database
         const client = yield* HttpClient.HttpClient
         const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
-        // Fetch replaces the Host header, so the alert requests use the Node client to name the internal host.
-        const direct = yield* HttpClient.HttpClient.pipe(Effect.provide(NodeHttpClient.layerNodeHttp))
-        const alert = (authorization: string) =>
-          direct.execute(
-            HttpClientRequest.post("http://" + host + "/system/telemetry/webhook", {
-              headers: { host: "server:" + host.split(":")[1], authorization }
-            }).pipe(HttpClientRequest.bodyJsonUnsafe({
-              alerts: [{
-                fingerprint: "disk",
-                status: "firing",
-                startsAt: new Date(now).toISOString(),
-                labels: { alertname: "Disk full" }
-              }]
-            }))
-          )
-
-        const refused = yield* alert("Bearer " + randomUUID())
-        assert.strictEqual(refused.status, 401)
-        assert.deepStrictEqual(yield* refused.json, { _tag: "Unauthorized" })
-
-        const accepted = yield* alert("Bearer " + token)
-        assert.strictEqual(accepted.status, 200)
-        assert.deepStrictEqual(yield* accepted.json, { accepted: 1 })
+        const [incident] = yield* insertIncident(now)
 
         const session = randomUUID()
         const [family] = yield* db.insert(families).values({
@@ -148,8 +123,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
           cookie: appCookie("system") + "=" + session,
           "x-csrf": proof(session, "system")
         }
-        const [incident] = yield* Registry.list()
-
         const unknown = yield* client.execute(
           HttpClientRequest.get("/system/telemetry/incidents/" + randomUUID(), { headers })
         )
@@ -207,7 +180,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
       }).pipe(Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({}))]))
     }))
 
-  it.effect("separates lifetime readings from missing or unreachable error collectors", () =>
+  it.effect("separates lifetime readings from a missing error collector", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEMETRY_PROVIDER: "axiom" }))
@@ -236,13 +209,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
           2
         )
         assert.strictEqual((yield* read(apps, "errors")).values.reported, 2)
-
-        const failed = yield* read(apps, "errors").pipe(Effect.provide(ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ TELEMETRY_PROVIDER: "grafana", PROMETHEUS_URL: "invalid" })
-        )))
-
-        assert.strictEqual(failed.freshness, "unavailable")
-        assert.isEmpty(failed.values)
       }).pipe(Effect.provide([runtime, settings]))
     }))
 
@@ -288,13 +254,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         )))
         assert.strictEqual(filtered.scope, "process")
         assert.strictEqual(filtered.values["alpha.errors"], 2)
-
-        const failed = yield* read(apps, "applications").pipe(Effect.provide(ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ TELEMETRY_PROVIDER: "grafana", PROMETHEUS_URL: "invalid" })
-        )))
-
-        assert.strictEqual(failed.scope, "prometheus")
-        assert.strictEqual(failed.freshness, "unavailable")
 
         yield* TestClock.adjust("30 seconds")
 

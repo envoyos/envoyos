@@ -13,7 +13,7 @@ import { sampleAtom } from "../../../atoms/samples.ts"
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { measurementName, measurementValue, missingHostReadings } from "../../../lib/measurements.ts"
+import { measurementName, measurementValue } from "../../../lib/measurements.ts"
 import { type Entry, keyOf, title } from "../../../lib/records.ts"
 import { pages } from "../../shell/model/pages.ts"
 import { SetupChecklist } from "../components/SetupChecklist.tsx"
@@ -95,9 +95,7 @@ function Reading({ row }: { row: Entry }) {
         ) :
         (
           <p className="max-w-sm text-pretty leading-relaxed">
-            {row.id === "infrastructure" && row.scope === "prometheus"
-              ? missingHostReadings()
-              : row.freshness === "unavailable"
+            {row.freshness === "unavailable"
               ? "Couldn’t load readings. Refresh to try again."
               : "No readings in this time range."}
           </p>

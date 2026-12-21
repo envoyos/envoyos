@@ -64,8 +64,6 @@ export const bodyAdmission = (
     // Allow room for the scope, revision and version around the preference values.
     : method === "POST" && path.startsWith(prefix) && isPreferenceKey(app, path.slice(prefix.length)) && session(app)
     ? preferenceBytes + 1024
-    : path === "/system/telemetry/webhook"
-    ? 128 * 1024
     : 64 * 1024
 
   const declared = headers["content-length"]

@@ -2,7 +2,7 @@ import { Illustration } from "@envoyos/ui/illustration"
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
 import { SampleStatus } from "../../../components/RecordLinks.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { measurementName, measurementScope, measurementValue, missingHostReadings } from "../../../lib/measurements.ts"
+import { measurementName, measurementScope, measurementValue } from "../../../lib/measurements.ts"
 import { keyOf, title } from "../../../lib/records.ts"
 
 const metricLabels = new Map([
@@ -23,9 +23,7 @@ export function InfrastructureScreen() {
         <Illustration name="Compute" />
         <h2>No resource readings</h2>
         <p className="max-w-xs px-4 text-center text-xs text-fg-muted">
-          {samples.some((row) => row.scope === "prometheus")
-            ? missingHostReadings()
-            : "Check that the metrics collector is running, then refresh."}
+          Check that the metrics collector is running, then refresh.
         </p>
       </section>
     )

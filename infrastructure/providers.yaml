@@ -68,7 +68,6 @@ services:
       KMS_REGION:
       KMS_RING:
       LOG_LEVEL:
-      LOKI_URL:
       MAPBOX_TOKEN:
       MEDIA_PROVIDER:
       NATS_URL:
@@ -81,7 +80,6 @@ services:
       POSTMARK_TOKEN:
       PROCESSING_TOKEN:
       PROCESSING_URL:
-      PROMETHEUS_URL:
       RATE_LIMIT_BOOTSTRAP_RPM:
       RATE_LIMIT_CLIENT:
       RATE_LIMIT_DOCS_RPM:
@@ -135,7 +133,6 @@ services:
       TELEMETRY_LOG_LEVEL:
       TELEMETRY_METRICS_MS:
       TELEMETRY_PROVIDER:
-      TEMPO_URL:
       TRACE_SAMPLE:
       TWILIO_FROM:
       TWILIO_SID:

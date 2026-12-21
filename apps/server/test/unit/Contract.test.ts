@@ -183,7 +183,6 @@ const authentication: ReadonlyArray<Context.Key<any, any>> = [
   Security.ShareGrant,
   Security.WorkerBearer,
   Security.DeviceBearer,
-  Security.ServiceBearer,
   Security.SignedRelay,
   Security.Public
 ]

@@ -173,38 +173,36 @@ it.effect("retains internal errors with a remote collector and accounts for thro
 
     yield* Effect.gen(function*() {
       const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
-      for (const mode of ["axiom", "grafana"]) {
-        const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
-          TELEMETRY_PROVIDER: mode,
-          TELEMETRY_ENDPOINT: origin,
-          ERROR_PROVIDER: "internal",
-          TRACE_SAMPLE: "1"
-        }))
-        const before = yield* deliveryHealth("5m").pipe(Effect.provide(settings))
+      const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+        TELEMETRY_PROVIDER: "axiom",
+        TELEMETRY_ENDPOINT: origin,
+        ERROR_PROVIDER: "internal",
+        TRACE_SAMPLE: "1"
+      }))
+      const before = yield* deliveryHealth("5m").pipe(Effect.provide(settings))
 
-        const faults = yield* Effect.gen(function*() {
-          const reporter = yield* ErrorReporter
+      const faults = yield* Effect.gen(function*() {
+        const reporter = yield* ErrorReporter
 
-          for (let i = 0; i < 6; i++) yield* reporter.capture({ platform: "server", app: "journal", type: "Error" })
-          yield* Effect.void.pipe(Effect.withSpan("Telegram.check"))
-          yield* Effect.logError(bot).pipe(Effect.annotateLogs({ operation: "/api/" + bot + "/sendMessage" }))
-        }).pipe(
-          Effect.withSpan("Telegram.send"),
-          Effect.provide(ErrorReporter.layer("test")),
-          Effect.andThen(deliveryHealth("5m")),
-          Effect.provide(telemetry({ revision: "test", role: "scheduler" }).pipe(Layer.provideMerge(settings)))
-        )
+        for (let i = 0; i < 6; i++) yield* reporter.capture({ platform: "server", app: "journal", type: "Error" })
+        yield* Effect.void.pipe(Effect.withSpan("Telegram.check"))
+        yield* Effect.logError(bot).pipe(Effect.annotateLogs({ operation: "/api/" + bot + "/sendMessage" }))
+      }).pipe(
+        Effect.withSpan("Telegram.send"),
+        Effect.provide(ErrorReporter.layer("test")),
+        Effect.andThen(deliveryHealth("5m")),
+        Effect.provide(telemetry({ revision: "test", role: "scheduler" }).pipe(Layer.provideMerge(settings)))
+      )
 
-        const after = yield* deliveryHealth("5m").pipe(Effect.provide(settings))
+      const after = yield* deliveryHealth("5m").pipe(Effect.provide(settings))
 
-        assert.lengthOf(faults.faults, 5)
-        assert.isAbove(after.counts.redacted_messages, before.counts.redacted_messages ?? 0)
-        assert.strictEqual(after.counts.errors_dropped, (before.counts.errors_dropped ?? 0) + 1)
-        assert.strictEqual(after.counts.logs_dropped, (before.counts.logs_dropped ?? 0) + 1)
-        assert.strictEqual(after.counts.traces_exported, (before.counts.traces_exported ?? 0) + 1)
-        assert.strictEqual(after.counts.traces_dropped, (before.counts.traces_dropped ?? 0) + 1)
-        assert.isAbove(after.counts.metrics_exported, before.counts.metrics_exported ?? 0)
-      }
+      assert.lengthOf(faults.faults, 5)
+      assert.isAbove(after.counts.redacted_messages, before.counts.redacted_messages ?? 0)
+      assert.strictEqual(after.counts.errors_dropped, (before.counts.errors_dropped ?? 0) + 1)
+      assert.strictEqual(after.counts.logs_dropped, (before.counts.logs_dropped ?? 0) + 1)
+      assert.strictEqual(after.counts.traces_exported, (before.counts.traces_exported ?? 0) + 1)
+      assert.strictEqual(after.counts.traces_dropped, (before.counts.traces_dropped ?? 0) + 1)
+      assert.isAbove(after.counts.metrics_exported, before.counts.metrics_exported ?? 0)
     }).pipe(Effect.provide(receiver))
     assert.include(bodies.join(""), "Telegram.send")
     assert.notInclude(bodies.join(""), marker)

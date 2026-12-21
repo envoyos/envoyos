@@ -58,13 +58,12 @@ export const panel = Schema.Literals([
  */
 export const panelSummary = Schema.Struct({
   panel,
-  scope: Schema.Literals(["installation", "prometheus", "process", "axiom"]),
+  scope: Schema.Literals(["installation", "process", "axiom"]),
   from: time,
   to: time,
   freshness: Schema.Literals(["current", "stale", "unavailable"]),
   collectedAt: optionalTime,
-  values: Schema.Record(Schema.String, Schema.Number),
-  dashboard: Schema.String
+  values: Schema.Record(Schema.String, Schema.Number)
 })
 
 /**
@@ -93,7 +92,7 @@ export const application = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-
  * @since 0.0.1
  */
 export const records = Schema.Struct({
-  source: Schema.Literals(["loki", "tempo", "axiom", "local"]),
+  source: Schema.Literals(["axiom", "local"]),
   from: time,
   to: time,
   rows: Schema.Array(Schema.Struct({
@@ -166,27 +165,6 @@ export const detail = Schema.Struct({
 })
 
 /**
- * Only these fields are retained from a Grafana webhook.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const alertNotification = Schema.Struct({
-  alerts: Schema.Array(Schema.Struct({
-    fingerprint: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,128}$/)),
-    status: Schema.Literals(["firing", "resolved"]),
-    labels: Schema.Struct({
-      alertname: rule,
-      severity: Schema.optionalKey(severity),
-      app: Schema.optionalKey(application)
-    }),
-    startsAt: Schema.String.check(Schema.isMaxLength(64)),
-    endsAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64)))
-  })).check(Schema.isBetweenLength(1, 100))
-})
-
-/**
  * An alert can be muted in Console for at most a day.
  *
  * @stability unstable
@@ -220,7 +198,7 @@ export const level = Schema.Literals(["error", "warning", "info"])
  * @since 0.0.1
  */
 export const delivery = Schema.Struct({
-  provider: Schema.Literals(["local", "axiom", "grafana"]),
+  provider: Schema.Literals(["local", "axiom"]),
   errors: Schema.Literals(["internal", "axiom", "sentry"]),
   since: time,
   counts: Schema.Record(Schema.String, Schema.Number),

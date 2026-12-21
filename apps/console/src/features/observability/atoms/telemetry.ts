@@ -201,9 +201,7 @@ export const telemetryQueries = {
         return response.success.rows.map((row) => ({ ...row, source: response.success.source }))
       }
       const provider = delivery._tag === "Success" ? delivery.success.provider : undefined
-      const reader = provider === "grafana"
-        ? name === "Traces" ? "Tempo" : "Loki"
-        : provider === "axiom"
+      const reader = provider === "axiom"
         ? "Axiom"
         : provider === "local"
         ? "Local"

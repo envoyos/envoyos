@@ -1,5 +1,5 @@
 /**
- * Persist deduplicated Grafana alerts and audited owner actions.
+ * Read incidents and persist audited owner actions.
  *
  * @stability unstable
  * @since 0.0.1
@@ -9,64 +9,14 @@ import { audit } from "@envoyos/identity/Contract"
 import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
-import { and, desc, eq, isNull, lte, or, sql } from "drizzle-orm"
-import { Clock, DateTime, Effect, Option, Schema } from "effect"
+import { and, desc, eq, isNull, lte, or } from "drizzle-orm"
+import { Clock, Effect, Schema } from "effect"
 
 import { incidents, notes } from "./Schema.ts"
 
 const publicFields = (
   { id, rule, app, severity, started, detected, acknowledged, resolved, silencedUntil }: typeof incidents.$inferSelect
 ) => ({ id, rule, app, severity, started, detected, acknowledged, resolved, silencedUntil })
-
-const timestamp = (value: string) => Option.getOrUndefined(Option.map(DateTime.make(value), DateTime.toEpochMillis))
-
-/**
- * A resolved notification may arrive first. Retain it to suppress late firing retries. The caller authenticates
- * the sender: the HTTP route admits only the internal host with the alert token.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const receive = Effect.fn("Incidents.receive")(function*(payload: typeof Telemetry.alertNotification.Type) {
-  const db = yield* Database
-  const detected = yield* Clock.currentTimeMillis
-  const environment = yield* deployment
-
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    for (const alert of payload.alerts) {
-      const started = timestamp(alert.startsAt)
-      const resolved = alert.status === "resolved" ? timestamp(alert.endsAt ?? "") : null
-
-      if (
-        started === undefined || started < 0 || started > detected + 300000 || resolved === undefined ||
-        resolved !== null && (resolved < started || resolved > detected + 300000)
-      ) return yield* reject("Invalid")
-
-      const insert = tx.insert(incidents).values({
-        environment,
-        fingerprint: alert.fingerprint,
-        rule: alert.labels.alertname,
-        severity: alert.labels.severity ?? "warning",
-        app: alert.labels.app ?? null,
-        started,
-        detected,
-        resolved
-      })
-
-      if (resolved === null) {
-        yield* insert.onConflictDoNothing()
-      } else {
-        yield* insert.onConflictDoUpdate({
-          target: [incidents.environment, incidents.fingerprint, incidents.started],
-          set: { resolved: sql`coalesce(${incidents.resolved}, ${resolved})` }
-        })
-      }
-    }
-
-    return { accepted: payload.alerts.length }
-  }))
-})
 
 /**
  * Return the latest incidents or only unresolved alerts outside their silence window.
@@ -117,7 +67,7 @@ type Action = { kind: "acknowledge" | "resolve" } | { kind: "note"; body: string
 }
 
 /**
- * Serialize operator decisions with webhook recovery. Repeating a transition preserves the original time. An owner
+ * Serialize operator decisions. Repeating a transition preserves the original time. An owner
  * whose last verification is not recent fails `FreshSignInRequired`.
  *
  * @stability unstable

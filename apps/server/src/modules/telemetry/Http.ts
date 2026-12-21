@@ -1,13 +1,12 @@
 /**
- * Owner telemetry reads and incident commands, and the Grafana alert webhook.
+ * Owner telemetry reads and incident commands.
  *
  * @stability unstable
  * @since 0.0.1
  */
-import { telemetry, telemetryAlerts } from "@envoyos/api/Telemetry"
-import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
+import { telemetry } from "@envoyos/api/Telemetry"
+import type { Principal } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
-import { Invalid } from "@envoyos/sdk/Errors"
 import * as Registry from "@envoyos/telemetry/incidents/Registry"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
 import { deliveryHealth } from "@envoyos/telemetry/operations/Health"
@@ -89,26 +88,3 @@ export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
 
   return { group: telemetry, layer }
 }
-
-/**
- * The Grafana alert webhook. `ServiceBearer` checks the host and the alert token before the body is read, so the
- * handler only records the alerts.
- *
- * @stability unstable
- * @category layers
- * @since 0.0.1
- */
-export const telemetryAlertRoutes = () => ({
-  group: telemetryAlerts,
-  layer: HttpApiBuilder.group(
-    HttpApi.make("workspace").add(telemetryAlerts),
-    "telemetryAlerts",
-    (handlers) =>
-      handlers.handle("webhook", ({ payload }) =>
-        Registry.receive(payload).pipe(
-          Failure.declare((error) =>
-            error instanceof IntegrationError && error.reason === "Invalid" ? new Invalid() : undefined
-          )
-        ))
-  )
-})

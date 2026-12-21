@@ -119,7 +119,7 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
     let previous = 0
     let lower = 0
 
-    // Interpolate the same cumulative histogram used by the Prometheus panel.
+    // Linear interpolation inside the bucket that crosses the 95th percentile.
     for (const [upper, count] of latency) {
       if (count >= target) {
         values.p95_seconds = lower + (upper - lower) * (target - previous) / (count - previous)

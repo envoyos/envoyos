@@ -14,7 +14,7 @@ import { Config, Schema } from "effect"
  * @since 0.0.1
  */
 export const provider = Config.schema(
-  Schema.Literals(["local", "grafana", "axiom"]),
+  Schema.Literals(["local", "axiom"]),
   "TELEMETRY_PROVIDER"
 ).pipe(Config.withDefault("local"))
 

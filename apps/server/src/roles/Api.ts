@@ -32,7 +32,7 @@ import { dashboardBootstrapRoutes, dashboardRoutes } from "../modules/system/Das
 import { ownerRoutes } from "../modules/system/http.ts"
 import { installationRoutes } from "../modules/system/Installations.ts"
 import { browserTelemetry } from "../modules/telemetry/Browser.ts"
-import { telemetryAlertRoutes, telemetryRoutes } from "../modules/telemetry/Http.ts"
+import { telemetryRoutes } from "../modules/telemetry/Http.ts"
 import { webhookRelayRoutes, webhookRoutes } from "../modules/webhooks/Http.ts"
 import type { workerDispatch } from "../modules/workflows/Availability.ts"
 import { management, runRoutes, submissionRoutes } from "../modules/workflows/Http.ts"
@@ -66,7 +66,6 @@ export const apiContract = (config: ServerConfig) => {
     dashboardBootstrapRoutes(config),
     dashboardRoutes(config),
     telemetryRoutes(ids),
-    telemetryAlertRoutes(),
     recoveryRoutes(),
     ...ids.map((app) => browserTelemetry(app, revision)),
     agentRoutes(ids),

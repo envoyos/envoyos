@@ -54,10 +54,6 @@ export function origins(config: ServerConfig) {
         (origin === undefined || origin === "https://" + host)
     }
 
-    if (path === "/system/telemetry/webhook") {
-      return host === "server:" + config.port && origin === undefined
-    }
-
     if (
       [
         "/mcp",

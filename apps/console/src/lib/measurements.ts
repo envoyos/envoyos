@@ -20,13 +20,6 @@ const names: Record<string, string> = {
   reports: "Reports"
 }
 
-/** @internal */
-export function missingHostReadings() {
-  return location.hostname.endsWith(".localhost")
-    ? "Waiting for host metrics. Refresh in 30 seconds. If readings are still missing, check the local collector."
-    : "Check that Node Exporter is connected to Prometheus, then refresh."
-}
-
 /** @stability unstable */
 export function measurementName(key: string) {
   const label = key.replace(/_(bytes|seconds|percent)$/, "").replaceAll("_", " ")
@@ -54,10 +47,6 @@ export function measurementScope(row: Entry, since: string) {
     return row.panel === "infrastructure" && row.name !== "cpu_seconds" ? "API process" : "Since API startup"
   }
   if (row.scope === "installation") return "Installation"
-  if (
-    row.scope === "prometheus" &&
-    (row.panel === "health" || row.panel === "infrastructure" && row.name !== "cpu_percent")
-  ) return "Prometheus"
-  if (row.scope === "prometheus" || row.scope === "axiom") return "Last " + since
+  if (row.scope === "axiom") return "Last " + since
   return null
 }

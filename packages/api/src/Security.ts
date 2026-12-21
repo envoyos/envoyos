@@ -167,19 +167,6 @@ export class DeviceBearer extends HttpApiMiddleware.Service<DeviceBearer, { prov
 ) {}
 
 /**
- * Admits an internal service by the shared alert token, only on the internal service host and without an `Origin`.
- * Anything else fails `Unauthorized`.
- *
- * @stability unstable
- * @category middleware
- * @since 0.0.1
- */
-export class ServiceBearer extends HttpApiMiddleware.Service<ServiceBearer>()(
-  "@envoyos/api/Security/ServiceBearer",
-  { error: Unauthorized, security: { bearer: HttpApiSecurity.bearer } }
-) {}
-
-/**
  * Admits a signed inbound webhook before its body is read. A request with an `Origin`, a cookie or an
  * `Authorization` header fails `Forbidden`. A declared body over 64 KiB fails `PayloadTooLarge`. The handler
  * verifies the signature over the raw bytes.

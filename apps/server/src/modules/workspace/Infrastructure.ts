@@ -20,7 +20,6 @@ const redis = ["VALKEY_PASSWORD|VALKEY_PASSWORD_FILE"]
 const options = [
   ["Observability", "TELEMETRY", {
     local: [],
-    grafana: ["TELEMETRY_ENDPOINT", "PROMETHEUS_URL", "LOKI_URL", "TEMPO_URL"],
     axiom: ["TELEMETRY_ENDPOINT", "AXIOM_READ_TOKEN", "AXIOM_DOMAIN", "AXIOM_LOGS", "AXIOM_TRACES"]
   }],
   ["Object storage", "STORAGE", {

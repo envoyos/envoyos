@@ -12,7 +12,7 @@ case "$1" in
   telemetry=local
   endpoint=""
   if [[ ${PERF_OUTAGE:-0} == 1 ]]; then
-    telemetry=grafana
+    telemetry=axiom
     endpoint=http://127.0.0.1:1
   fi
   timing=""

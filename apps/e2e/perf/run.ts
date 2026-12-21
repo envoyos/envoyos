@@ -315,7 +315,7 @@ try {
           "{{range .Config.Env}}{{if eq . \"NODE_OPTIONS=--import=/timing.mjs\"}}on{{end}}{{end}}",
           project + "-tide"
         ]) === "on",
-        outage: readFileSync(dir + "/env", "utf8").includes("TELEMETRY_PROVIDER=grafana"),
+        outage: readFileSync(dir + "/env", "utf8").includes("TELEMETRY_ENDPOINT=http://127.0.0.1:1"),
         restart: settings.restart,
         region: "local",
         date: new Date().toISOString()

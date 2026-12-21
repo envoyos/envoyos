@@ -118,9 +118,6 @@ const prepareProvider = Effect.fnUntraced(
     }
     if (provider === "axiom" && mode !== "environment") {
       if (mode === "disable") fields.TELEMETRY_PROVIDER = "local"
-      if ((yield* value("TELEMETRY_PROVIDER")) === "grafana") {
-        return yield* new ProviderCheckError({ reason: "Conflict" })
-      }
       // Error ingestion has a separate token and must retain its deployment region.
       if ((yield* value("ERROR_PROVIDER")) === "axiom") {
         if (mode === "disable") delete fields.AXIOM_DOMAIN

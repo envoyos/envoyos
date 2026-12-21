@@ -17,57 +17,15 @@ import { createServer } from "node:http"
 import { emitInstalled } from "../../src/modules/telemetry/Installed.ts"
 import { traceTree } from "../../src/modules/telemetry/TraceTree.ts"
 
-it.effect("restores trace IDs from Tempo and reads only projected Axiom fields for that trace", () =>
+it.effect("reads only projected Axiom fields for a trace", () =>
   Effect.gen(function*() {
     const at = Date.UTC(2026, 11, 12)
     const token = randomUUID()
     const trace = "0" + "a".repeat(31)
-    const searches: Array<string> = []
     const queries: Array<string> = []
 
     const receiver = HttpRouter.serve(
       Layer.mergeAll(
-        HttpRouter.add(
-          "GET",
-          "/api/search",
-          (request) => {
-            searches.push(new URL(request.url, "http://localhost").searchParams.get("q") ?? "")
-            return Effect.succeed(HttpServerResponse.jsonUnsafe({
-              traces: [{
-                traceID: trace.slice(1),
-                startTimeUnixNano: String(at) + "000000",
-                durationMs: 9,
-                rootTraceName: "POST /tide/ingest",
-                spanSet: {
-                  spans: [
-                    { name: "Accounts.list", attributes: [{ key: "outcome", value: { stringValue: "Failed" } }] },
-                    {
-                      name: "POST /tide/ingest",
-                      startTimeUnixNano: String(at) + "000000",
-                      attributes: [{ key: "outcome", value: { stringValue: "Success" } }]
-                    }
-                  ]
-                }
-              }]
-            }))
-          }
-        ),
-        HttpRouter.add("GET", "/loki/api/v1/query_range", () => Effect.succeed(HttpServerResponse.jsonUnsafe({
-          status: "success",
-          data: {
-            result: [{
-              stream: { service_name: "workspace-server" },
-              values: [[String(at) + "000000", token, {
-                trace_id: trace,
-                operation: "Worker.process",
-                severity_text: "Warn",
-                service: "scheduler",
-                requestId: token,
-                body: "private-message"
-              }]]
-            }]
-          }
-        }))),
         HttpRouter.add(
           "POST",
           "/v1/query/_apl",
@@ -104,41 +62,6 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
 
     yield* Effect.gen(function*() {
       const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
-      const local = ConfigProvider.fromUnknown({
-        TELEMETRY_PROVIDER: "grafana",
-        AXIOM_READ_TOKEN: token,
-        LOKI_URL: origin,
-        TEMPO_URL: origin
-      })
-      const logs = yield* read({ kind: "logs", trace }).pipe(Effect.provide(ConfigProvider.layer(local)))
-      assert.containsSubset(logs.rows[0], {
-        trace,
-        operation: "Worker.process",
-        outcome: "Warn",
-        service: "scheduler",
-        requestId: token
-      })
-      assert.notInclude(JSON.stringify(logs), "private-message")
-
-      const hits = yield* read({ kind: "search", mode: "failures" }).pipe(Effect.provide(ConfigProvider.layer(local)))
-
-      assert.strictEqual(hits.rows[0].trace, trace)
-
-      const search = (app: string) =>
-        read({ kind: "search", mode: "all", app }).pipe(Effect.provide(ConfigProvider.layer(local)))
-      yield* search("tide\" || true").pipe(expectFailure({ _tag: "IntegrationError", reason: "Invalid" }))
-      const recent = yield* search("tide")
-      assert.strictEqual(recent.rows[0].app, "tide")
-      assert.strictEqual(recent.rows[0].durationMs, 9)
-      assert.strictEqual(recent.rows[0].outcome, "Success")
-      assert.include(searches[1], "span.outcome")
-      assert.lengthOf(searches, 2)
-      assert.include(searches[0], "status = error")
-      assert.include(searches[1], "span.app = \"tide\"")
-      assert.include(searches[1], "name != \"OPTIONS unmatched\"")
-      assert.notInclude(searches[1], "duration")
-      assert.notInclude(searches[1], "status")
-
       const hosted = ConfigProvider.fromUnknown({
         TELEMETRY_PROVIDER: "axiom",
         AXIOM_DOMAIN: "us-east-1.aws.edge.axiom.co",
@@ -162,6 +85,10 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
         )
 
       yield* lookup("invalid | query").pipe(expectFailure({ _tag: "IntegrationError", reason: "Invalid" }))
+      yield* read({ kind: "search", mode: "all", app: "tide\" || true" }).pipe(
+        Effect.provide(ConfigProvider.layer(hosted)),
+        expectFailure({ _tag: "IntegrationError", reason: "Invalid" })
+      )
 
       const result = yield* lookup(trace)
 

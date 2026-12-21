@@ -6,8 +6,8 @@
  */
 import { reject } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
-import { Clock, Config, Effect, Schema, Stream } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { Clock, Effect, Schema, Stream } from "effect"
+import { FetchHttpClient, HttpClient, type HttpClientRequest } from "effect/http"
 
 /**
  * Clamp all diagnostic reads to named windows ending at the local clock.
@@ -60,26 +60,3 @@ export const execute = Effect.fnUntraced(
   Effect.provide(FetchHttpClient.layer),
   Effect.timeout("3 seconds")
 )
-
-/**
- * The deployment chooses internal endpoints. Browser parameters cannot change destinations.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const get = Effect.fnUntraced(function*(
-  source: "LOKI" | "TEMPO" | "PROMETHEUS",
-  path: string,
-  query: Readonly<Record<string, string>>
-) {
-  const address = yield* Config.String(source + "_URL")
-  const url = URL.parse(address)
-
-  if (!url || url.origin !== address || !["http:", "https:"].includes(url.protocol)) return yield* reject("Invalid")
-
-  url.pathname = path
-  url.search = new URLSearchParams(query).toString()
-
-  return yield* execute(HttpClientRequest.get(url).pipe(HttpClientRequest.setHeader("accept", "application/json")))
-})

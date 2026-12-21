@@ -1,16 +1,16 @@
 /**
- * Owner-only telemetry reads and commands. Grafana has an independent bearer credential.
+ * Owner-only telemetry reads and commands.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import * as Telemetry from "@envoyos/protocol/Telemetry"
-import { Forbidden, FreshSignInRequired, Invalid, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
+import { Forbidden, FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { ingressErrors, operationErrors, uuid } from "./Contract.ts"
-import { OwnerSession, ServiceBearer } from "./Security.ts"
+import { operationErrors, uuid } from "./Contract.ts"
+import { OwnerSession } from "./Security.ts"
 
 // Telemetry reads share the integration failure vocabulary, so a provider refusal reaches the owner as 403.
 const error = [...operationErrors, Forbidden, Reauthorize, Malformed]
@@ -102,18 +102,3 @@ export const telemetry = HttpApiGroup.make("telemetry").add(
     payload: Schema.Struct({ minutes: Telemetry.silence })
   }).annotate(OpenApi.Summary, "Silence an alert for a number of minutes")
 ).middleware(OwnerSession)
-
-/**
- * The Grafana alert webhook. It admits only the internal service host with the shared alert token.
- *
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export const telemetryAlerts = HttpApiGroup.make("telemetryAlerts").add(
-  HttpApiEndpoint.post("webhook", "/system/telemetry/webhook", {
-    payload: Telemetry.alertNotification,
-    success: Schema.Struct({ accepted: Schema.Int }),
-    error: [...ingressErrors, Invalid]
-  }).annotate(OpenApi.Summary, "Receive a Grafana alert notification")
-).middleware(ServiceBearer)

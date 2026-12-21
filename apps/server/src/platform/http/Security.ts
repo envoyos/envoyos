@@ -16,14 +16,12 @@ import {
   MemberSession,
   OwnerSession,
   Public,
-  ServiceBearer,
   ShareGrant,
   SignedRelay,
   Surface,
   WorkerBearer
 } from "@envoyos/api/Security"
 import { listActive } from "@envoyos/applications/Registry"
-import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
 import { audit, type Call } from "@envoyos/identity/Contract"
@@ -37,9 +35,8 @@ import {
   Unavailable
 } from "@envoyos/sdk/Errors"
 import { sessionShare } from "@envoyos/sharing/Shares"
-import { ByteSize, Config, Context, Effect, Layer, Option, Redacted } from "effect"
+import { ByteSize, Context, Effect, Layer, Redacted } from "effect"
 import { HttpEffect, HttpIncomingMessage, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { timingSafeEqual } from "node:crypto"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { context, verifiedSession } from "../../modules/identity/BrowserSession.ts"
@@ -242,41 +239,6 @@ export const deviceBearer = Layer.succeed(DeviceBearer, {
 })
 
 /**
- * Admits the alert webhook by the shared `ALERT_TOKEN` on the internal service host. Without a token of at least 32
- * characters every request is refused.
- *
- * @stability unstable
- * @category layers
- * @since 0.0.1
- */
-export const serviceBearer = Layer.effect(
-  ServiceBearer,
-  Effect.gen(function*() {
-    const secret = yield* Config.option(Config.Redacted("ALERT_TOKEN"))
-    const expected = Option.filter(Option.map(secret, Redacted.value), (token) => token.length >= 32)
-
-    return {
-      bearer: Effect.fnUntraced(function*(httpEffect, { credential }) {
-        const request = yield* HttpServerRequest.HttpServerRequest
-        const { host, origin } = request.headers
-
-        if (Option.isNone(expected) || !host || !/^server:[0-9]+$/.test(host) || origin !== undefined) {
-          return yield* new Unauthorized()
-        }
-
-        // Compare digests so the comparison takes the same time for every candidate length.
-        const presented = Buffer.from(sha256Base64Url(Redacted.value(credential)))
-        if (!timingSafeEqual(presented, Buffer.from(sha256Base64Url(expected.value)))) {
-          return yield* new Unauthorized()
-        }
-
-        return yield* httpEffect
-      })
-    }
-  })
-)
-
-/**
  * Refuses browser credentials on inbound webhooks and bounds the body before the handler reads it.
  *
  * @stability unstable
@@ -407,7 +369,6 @@ export const layer = (config: ServerConfig) => {
     shareGrant(config),
     workerBearer,
     deviceBearer,
-    serviceBearer,
     signedRelay,
     identityGate(config),
     publicAccess

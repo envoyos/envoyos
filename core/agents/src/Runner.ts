@@ -24,6 +24,17 @@ import { invoke } from "./Tools.ts"
 /** Another generation took the run while this worker held a step. */
 class LeaseLost extends Schema.TaggedError<LeaseLost>()("LeaseLost", {}) {}
 
+/**
+ * An agent step failed. The worker logged its cause, which never enters cluster storage.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class AgentStepError extends Schema.TaggedError<AgentStepError>()("AgentStepError", {
+  reason: Schema.Literal("StepFailed")
+}) {}
+
 const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row: Run) {
   const { definition, state } = yield* load(principal, row)
   const { pending, ...rest } = state
@@ -79,7 +90,7 @@ const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row:
 
 const attempt = Workflow.make("workspace.agent.step.v1", {
   payload: { run: AgentRunId, generation: Schema.Int.check(Schema.isGreaterThan(0)) },
-  error: Schema.Literal("AgentStepFailed"),
+  error: AgentStepError,
   idempotencyKey: ({ run, generation }) => run + ":" + generation
 })
 
@@ -152,7 +163,7 @@ export const worker = (apps: ReadonlyArray<string>) =>
       Effect.catchCause((cause) =>
         Effect.logError("Agent step failed", cause).pipe(
           Effect.annotateLogs({ run, generation }),
-          Effect.andThen(Effect.fail("AgentStepFailed" as const))
+          Effect.andThen(Effect.fail(new AgentStepError({ reason: "StepFailed" })))
         )
       )
     )

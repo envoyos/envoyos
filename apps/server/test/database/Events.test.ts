@@ -22,6 +22,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { consumers } from "../../src/modules/events/Dispatch.ts"
+import { eventually } from "../fixtures/Eventually.ts"
 import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -32,11 +33,6 @@ const registered = consumers([app], { publish: () => Effect.void })
 // One scheduler pass of every subscriber task.
 const dispatch = (subscribers: ReadonlyMap<string, Consumer>) =>
   Effect.forEach(subscribers, ([subscriber, consume]) => deliver(subscriber, consume), { discard: true })
-
-// LISTEN completes on a real connection, so wait in real time while the test clock stays fixed.
-const eventually = Effect.fnUntraced(function*<E, R>(check: Effect.Effect<boolean, E, R>) {
-  while (!(yield* check)) yield* TestClock.withLive(Effect.sleep("20 millis"))
-})
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
   it.effect("rolls back a report with its deliveries and recovers a committed projection after lease loss", () =>

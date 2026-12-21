@@ -22,13 +22,14 @@ import { connections } from "@envoyos/integrations/Schema"
 import type { definition } from "@envoyos/protocol/Agents"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Fiber, Layer } from "effect"
+import { Clock, ConfigProvider, Deferred, Effect, Fiber, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
 import { agentPass } from "../fixtures/AgentStages.ts"
+import { eventually } from "../fixtures/Eventually.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -48,11 +49,8 @@ const appointment = { summary: "Planning", start: "2027-01-02T08:00:00Z", end: "
 const model = Effect.gen(function*() {
   const prompts: Array<string> = []
   let limited = false
-  let arrive = () => {}
   let release = () => {}
-  const arrived = new Promise<void>((resolve) => {
-    arrive = resolve
-  })
+  const arrived = yield* Deferred.make<void>()
   const server = createServer((request, response) => {
     const parts: Array<Buffer> = []
 
@@ -86,7 +84,7 @@ const model = Effect.gen(function*() {
       // A slow turn answers only when the test releases it, so the test clock decides how long it took.
       if (prompt.includes("Slow turn")) {
         release = respond
-        arrive()
+        Deferred.doneUnsafe(arrived, Effect.void)
         return
       }
 
@@ -536,26 +534,21 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
         })
         const pass = yield* Effect.forkChild(tick(owner.apps))
 
-        yield* Effect.promise(() => slow.arrived)
+        yield* Deferred.await(slow.arrived)
 
-        // The heartbeat writes on its own fiber. Wait in real time until each renewal lands.
-        const renewed = Effect.fnUntraced(function*() {
+        // The heartbeat writes on its own fiber, so each renewal lands in real time.
+        const renewed = Effect.gen(function*() {
           const now = yield* Clock.currentTimeMillis
 
-          for (let attempt = 0; attempt < 100; attempt++) {
-            const [row] = yield* db.select({ due: runs.due }).from(runs).where(eq(runs.id, id))
-            if (row.due === now + leaseMs) return
-
-            yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 20)))
-          }
-
-          assert.fail("The step lease was not renewed")
+          yield* eventually(
+            Effect.map(
+              db.select({ due: runs.due }).from(runs).where(eq(runs.id, id)),
+              ([row]) => row.due === now + leaseMs
+            )
+          )
         })
 
-        for (let step = 0; step < 5; step++) {
-          yield* TestClock.adjust("30 seconds")
-          yield* renewed()
-        }
+        yield* Effect.repeat(Effect.andThen(TestClock.adjust("30 seconds"), renewed), { times: 4 })
 
         slow.release()
         yield* Fiber.join(pass)

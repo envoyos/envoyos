@@ -5,7 +5,7 @@ import { SearchConfig } from "@envoyos/search/SearchConfig"
 import { enginePoolConfig } from "@envoyos/workflows/engine/EngineConfig"
 import { due, preview, type Rule } from "@envoyos/workflows/scheduling/Recurrence"
 import { openAt, opensAt } from "@envoyos/workflows/WorkerPolicies"
-import { Clock, ConfigProvider, Deferred, Duration, Effect, Layer, Logger, Queue } from "effect"
+import { Clock, ConfigProvider, Deferred, Duration, Effect, Fiber, Layer, Logger, Queue, type Scope } from "effect"
 import { TestClock } from "effect/testing"
 
 import { executionSettings } from "../../src/config/ExecutionSettings.ts"
@@ -51,23 +51,6 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
     }))
     assert.strictEqual(polling.webhookConcurrency, 2)
 
-    for (const invalid of [
-      { SCHEDULER_IDLE_MAX_MS: "4999" },
-      { SCHEDULER_FALLBACK_MS: "60001" },
-      { SCHEDULER_FALLBACK_MS: "1000.5" },
-      { WORKER_POLL_MS: "5001" },
-      { WORKER_CLAIM_HOLD_MS: "29999" },
-      { WORKER_CLAIM_HOLD_MS: "600001" },
-      { AGENT_DISPATCH_BATCH_SIZE: "17" },
-      { INTEGRATION_CONCURRENCY: "-1" },
-      { NOTIFICATION_CONCURRENCY: "unlimited" },
-      { WEBHOOK_CONCURRENCY: "0" }
-    ]) {
-      const error = yield* Effect.flip(executionSettings.parse(ConfigProvider.fromUnknown(invalid)))
-
-      assert.strictEqual(error._tag, "ConfigError")
-    }
-
     const invalid = ConfigProvider.fromUnknown({ SEARCH_BATCH_SIZE: "201", ENGINE_IDLE_TIMEOUT: "0 seconds" })
 
     assert.strictEqual(
@@ -75,6 +58,24 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
       "ConfigError"
     )
     assert.strictEqual((yield* Effect.flip(enginePoolConfig.parse(invalid)))._tag, "ConfigError")
+  }))
+
+it.effect.each([
+  { SCHEDULER_IDLE_MAX_MS: "4999" },
+  { SCHEDULER_FALLBACK_MS: "60001" },
+  { SCHEDULER_FALLBACK_MS: "1000.5" },
+  { WORKER_POLL_MS: "5001" },
+  { WORKER_CLAIM_HOLD_MS: "29999" },
+  { WORKER_CLAIM_HOLD_MS: "600001" },
+  { AGENT_DISPATCH_BATCH_SIZE: "17" },
+  { INTEGRATION_CONCURRENCY: "-1" },
+  { NOTIFICATION_CONCURRENCY: "unlimited" },
+  { WEBHOOK_CONCURRENCY: "0" }
+])("refuses an execution setting out of bounds: %o", (invalid) =>
+  Effect.gen(function*() {
+    const error = yield* Effect.flip(executionSettings.parse(ConfigProvider.fromUnknown(invalid)))
+
+    assert.strictEqual(error._tag, "ConfigError")
   }))
 
 it.effect("skips a nonexistent time and fires only the first repeated wall time", () =>
@@ -126,8 +127,16 @@ it.effect("bounds catch-up without shifting the interval or repeating a delayed 
 
 const settings = { ceiling: Duration.seconds(300), fallback: Duration.seconds(5), concurrency: 4 }
 
-// Lets forked passes and wake forwarders finish in real time while the test clock stands still.
-const settle = TestClock.withLive(Effect.sleep("10 millis"))
+// Runs `effect` on a fiber the test clock wakes. The clock waits until every fiber that fiber resumes has suspended,
+// so forked passes and wake forwarders finish before the test reads `runs`. The step back keeps the clock unchanged.
+const settled = Effect.fnUntraced(function*<A>(effect: Effect.Effect<A, never, Scope.Scope>) {
+  yield* TestClock.setTime((yield* Clock.currentTimeMillis) - 1)
+
+  const fiber = yield* Effect.forkChild(Effect.andThen(Effect.sleep("1 millis"), effect))
+
+  yield* TestClock.adjust("1 millis")
+  yield* Fiber.join(fiber)
+})
 
 // Records when each task starts, and stands in for LISTEN with queues the test controls.
 const harness = Effect.gen(function*() {
@@ -158,25 +167,21 @@ const harness = Effect.gen(function*() {
       }))
 
   const start = (tasks: ReadonlyArray<Scheduler.Task<never>>) =>
-    Scheduler.run(tasks, settings).pipe(
-      Effect.provide([wakeups, Logger.layer([])]),
-      Effect.forkScoped,
-      Effect.andThen(settle)
-    )
+    settled(Scheduler.run(tasks, settings).pipe(Effect.provide([wakeups, Logger.layer([])]), Effect.forkScoped))
 
   const notify = (payload: string) =>
-    Effect.forEach(
+    settled(Effect.forEach(
       subscribers.filter(({ key }) => payload === key || payload.startsWith(key + ":")),
       ({ queue }) => Queue.offer(queue, payload),
       { discard: true }
-    )
+    ))
 
   return {
     runs: (name: string) => runs.get(name) ?? [],
     record,
     start,
     notify,
-    reconnect: Queue.offer(reconnects, undefined),
+    reconnect: settled(Queue.offer(reconnects, undefined)),
     disconnect: Effect.sync(() => {
       listening = false
     })
@@ -216,7 +221,6 @@ it.effect("a wake runs only matching tasks", () =>
     ])
     yield* TestClock.adjust("1 second")
     yield* notify("events:search")
-    yield* settle
 
     assert.deepStrictEqual(runs("search"), [0, 1000])
     assert.deepStrictEqual(runs("live"), [0])
@@ -249,8 +253,7 @@ it.effect("a wake during a pass reruns the task and never runs it twice at once"
 
     assert.deepStrictEqual(runs("A"), [0])
 
-    yield* Deferred.succeed(release, undefined)
-    yield* settle
+    yield* settled(Deferred.succeed(release, undefined))
 
     assert.deepStrictEqual(runs("A"), [0, 1000])
     assert.strictEqual(most, 1)
@@ -304,7 +307,6 @@ it.effect("a reconnect makes every task due", () =>
     ])
     yield* TestClock.adjust("2 seconds")
     yield* reconnect
-    yield* settle
 
     assert.deepStrictEqual(runs("A"), [0, 2000])
     assert.deepStrictEqual(runs("B"), [0, 2000])

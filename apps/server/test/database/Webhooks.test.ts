@@ -13,7 +13,7 @@ import { deliver, enqueue } from "@envoyos/integrations/webhooks/Outgoing"
 import { deliveries as outgoing, endpoints as hooks } from "@envoyos/integrations/webhooks/Schema"
 import type { Dispatch, Response } from "@envoyos/integrations/webhooks/Transport"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
-import { and, eq } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { ByteSize, Clock, ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient, HttpIncomingMessage, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -22,6 +22,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto"
 
 import { webhookRelayRoutes, webhookRoutes } from "../../src/modules/webhooks/Http.ts"
 import { ownerSession, signedRelay } from "../../src/platform/http/Security.ts"
+import { eventually } from "../fixtures/Eventually.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
@@ -436,7 +437,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         const sending = yield* Effect.forkChild(deliver(answer(202), ["alpha"]))
 
-        yield* TestClock.withLive(Effect.sleep("300 millis"))
+        // The sender reads the time after it gets the endpoint lock, so move the clock only once it waits there.
+        yield* eventually(
+          Effect.map(
+            db.execute<{ waiting: number }>(sql`select count(*)::int as waiting from pg_stat_activity
+              where datname = current_database() and wait_event_type = 'Lock'`),
+            ({ rows: [{ waiting }] }) => waiting > 0
+          )
+        )
         yield* TestClock.adjust("16 seconds")
         yield* Deferred.succeed(release, undefined)
         yield* Fiber.join(holder)

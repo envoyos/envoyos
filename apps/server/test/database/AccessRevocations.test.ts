@@ -1,11 +1,10 @@
-import { PgClient } from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { sql } from "drizzle-orm"
-import { Effect, Queue } from "effect"
-import { TestClock } from "effect/testing"
+import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Access revocations", (it) => {
@@ -37,31 +36,34 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access revocations", (it) => {
         yield* db.execute(sql`insert into core.app_sessions (digest, family, host, app)
           values (${randomUUID()}, ${family}, 'journal.os.localhost', ${"installed:" + installation + ":1"})`)
 
-        const hints = yield* (yield* PgClient).listen("envoyos_work")
-        // Notifications arrive on a real connection, so wait in real time while the test clock stays fixed.
-        const received = Effect.gen(function*() {
-          yield* TestClock.withLive(Effect.sleep("300 millis"))
-          const messages = yield* Queue.takeAll(hints)
-
-          // Other tasks also wake on these changes, for example `worker:<installation>` on a grant change.
-          return messages
-            .map(({ payload }) => payload)
-            .filter((payload) => payload.startsWith("access:") || payload === "session")
-            .sort()
-        })
         const access = "access:" + installation
+        // Other tasks also wake on these changes, for example `worker:<installation>` on a grant change.
+        const received = (change: Effect.Effect<unknown, unknown, Database>) =>
+          Effect.map(
+            wakes(change),
+            (payloads) => payloads.filter((payload) => payload.startsWith("access:") || payload === "session").sort()
+          )
 
-        yield* db.execute(sql`update core.workspace_grants set revoked = true where installation = ${installation}`)
-        assert.deepStrictEqual(yield* received, [access])
-
-        yield* db.execute(sql`update core.installations set grants = '[]'::jsonb where id = ${installation}`)
-        assert.deepStrictEqual(yield* received, [access])
-
-        yield* db.execute(sql`update core.guests set disabled = true where id = ${guest}`)
-        assert.deepStrictEqual(yield* received, [access])
-
-        yield* db.execute(sql`delete from core.session_families where id = ${family}`)
-        assert.deepStrictEqual(yield* received, [access, "session"])
+        assert.deepStrictEqual(
+          yield* received(
+            db.execute(sql`update core.workspace_grants set revoked = true where installation = ${installation}`)
+          ),
+          [access]
+        )
+        assert.deepStrictEqual(
+          yield* received(
+            db.execute(sql`update core.installations set grants = '[]'::jsonb where id = ${installation}`)
+          ),
+          [access]
+        )
+        assert.deepStrictEqual(
+          yield* received(db.execute(sql`update core.guests set disabled = true where id = ${guest}`)),
+          [access]
+        )
+        assert.deepStrictEqual(
+          yield* received(db.execute(sql`delete from core.session_families where id = ${family}`)),
+          [access, "session"]
+        )
       }).pipe(Effect.scoped, Effect.provide(runtime))
     }))
 })

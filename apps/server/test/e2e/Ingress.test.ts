@@ -2,7 +2,7 @@ import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-n
 import { assert, it } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { ConfigProvider, Effect, FileSystem, Layer, Stream } from "effect"
+import { ConfigProvider, Effect, FileSystem, Layer, Schedule, Stream } from "effect"
 import { FetchHttpClient, HttpBody, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
 
@@ -187,12 +187,18 @@ it.live("answers Unavailable while the body budget is held by another upload", (
         }).pipe(Effect.forkChild),
       { discard: true }
     )
-    yield* Effect.sleep("200 millis")
 
+    // The stalled uploads reach the server in their own time, so probe until their reservations hold the budget.
     const second = yield* client.post("/alpha/example", {
       headers: { host: api, origin },
       body: HttpBody.text(JSON.stringify({ message: "ok" }), "application/json")
-    })
+    }).pipe(
+      Effect.repeat({
+        until: (response) => response.status === 503,
+        schedule: Schedule.spaced("10 millis"),
+        times: 200
+      })
+    )
 
     assert.strictEqual(second.status, 503)
     assert.strictEqual((yield* second.json as Effect.Effect<{ _tag: string }>)._tag, "Unavailable")

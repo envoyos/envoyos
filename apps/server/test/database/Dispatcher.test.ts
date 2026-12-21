@@ -8,13 +8,13 @@ import { submit } from "@envoyos/workflows/Runs"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Cause, ConfigProvider, Duration, Effect, Fiber, Logger } from "effect"
-import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
 import { stages } from "../../src/modules/workflows/Dispatcher.ts"
 import { alpha, domain } from "../fixtures/Applications.ts"
+import { eventually } from "../fixtures/Eventually.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -53,9 +53,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Dispatcher", (it) => {
             const scheduler = yield* Effect.forkChild(Scheduler.run(tasks, settings))
 
             // The memory engine registers no workflow, so a reserved run is as far as delivery gets here.
-            while ((yield* db.select().from(runs).where(eq(runs.id, run.id)))[0].status === "queued") {
-              yield* TestClock.withLive(Effect.sleep("20 millis"))
-            }
+            yield* eventually(
+              Effect.map(db.select().from(runs).where(eq(runs.id, run.id)), ([row]) => row.status !== "queued")
+            )
 
             yield* Fiber.interrupt(scheduler)
           }).pipe(Effect.scoped)

@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { scheduleRule } from "@envoyos/protocol/Workflows"
-import { Cron, DateTime, Effect, Schema } from "effect"
+import { Cron, DateTime, Effect, Option, Result, Schema } from "effect"
 
 /**
  * A zoned calendar rule, millisecond interval or one-time UTC timestamp.
@@ -29,41 +29,67 @@ export class ScheduleError extends Schema.TaggedError<ScheduleError>()("Schedule
 
 const invalid = () => new ScheduleError({ reason: "Invalid" })
 
+// Returns the next instant after `after`, or `null` once a one-time rule has fired.
+type Next = (after: number) => Effect.Effect<number | null, ScheduleError>
+
 // Cron.next can shift nonexistent local times into the next hour. Enumerate wall
 // times first, then keep only instants that round-trip through the requested zone.
-function calendar(expression: string, timezone: string, reverse = false) {
-  if (expression.trim().split(/\s+/).length !== 5 || expression.length > 128) throw invalid()
-  const cron = Cron.parseUnsafe(expression, "UTC")
-  const timeZone = DateTime.zoneMakeNamedUnsafe(timezone)
+const calendar = Effect.fnUntraced(function*(expression: string, timezone: string, reverse = false) {
+  if (expression.trim().split(/\s+/).length !== 5 || expression.length > 128) return yield* invalid()
 
-  return (after: number) => {
-    let cursor = DateTime.toDate(DateTime.makeZonedUnsafe(after, { timeZone }))
+  const cron = Cron.parse(expression, "UTC")
+  const timeZone = DateTime.zoneMakeNamed(timezone)
+
+  if (Result.isFailure(cron) || Option.isNone(timeZone)) return yield* invalid()
+
+  return Effect.fnUntraced(function*(after: number) {
+    const start = DateTime.makeZoned(after, { timeZone: timeZone.value })
+
+    if (Option.isNone(start)) return yield* invalid()
+
+    let cursor = DateTime.toDate(start.value)
     // Cron.prev is strictly before its input, even at an exact minute boundary.
     if (reverse) cursor.setUTCMinutes(cursor.getUTCMinutes() + 1, 0, 0)
     for (let i = 0; i <= 1440; i++) {
-      cursor = reverse ? Cron.prev(cron, cursor) : Cron.next(cron, cursor)
-      const instant = DateTime.makeZonedUnsafe(cursor, { timeZone, adjustForTimeZone: true, disambiguation: "earlier" })
-      const at = DateTime.toEpochMillis(instant)
-      if ((reverse ? at <= after : at > after) && DateTime.toDate(instant).getTime() === cursor.getTime()) return at
-    }
-    throw invalid()
-  }
-}
+      cursor = reverse ? Cron.prev(cron.success, cursor) : Cron.next(cron.success, cursor)
+      const instant = DateTime.makeZoned(cursor, {
+        timeZone: timeZone.value,
+        adjustForTimeZone: true,
+        disambiguation: "earlier"
+      })
 
-function advance(rule: Rule, start: number): (after: number) => number | null {
+      if (Option.isNone(instant)) return yield* invalid()
+
+      const at = DateTime.toEpochMillis(instant.value)
+      if ((reverse ? at <= after : at > after) && DateTime.toDate(instant.value).getTime() === cursor.getTime()) {
+        return at
+      }
+    }
+    return yield* invalid()
+  })
+})
+
+const advance = Effect.fnUntraced(function*(rule: Rule, start: number) {
   switch (rule.kind) {
-    case "once":
-      if (!Number.isSafeInteger(rule.at) || rule.at > 8640000000000000) throw invalid()
-      return (after) => rule.at > after ? rule.at : null
+    case "once": {
+      if (!Number.isSafeInteger(rule.at) || rule.at > 8640000000000000) return yield* invalid()
+
+      const next: Next = (after) => Effect.succeed(rule.at > after ? rule.at : null)
+      return next
+    }
     case "interval": {
       const step = rule.everyMs
-      if (!Number.isSafeInteger(step) || step < 1000 || step > 31536000000) throw invalid()
-      return (after) => start + (Math.floor((after - start) / step) + 1) * step
+      if (!Number.isSafeInteger(step) || step < 1000 || step > 31536000000) return yield* invalid()
+
+      const next: Next = (after) => Effect.succeed(start + (Math.floor((after - start) / step) + 1) * step)
+      return next
     }
-    case "cron":
-      return calendar(rule.expression, rule.timezone)
+    case "cron": {
+      const next: Next = yield* calendar(rule.expression, rule.timezone)
+      return next
+    }
   }
-}
+})
 
 /**
  * Returns up to five future UTC instants in milliseconds using the scheduler's time-zone policy.
@@ -72,19 +98,16 @@ function advance(rule: Rule, start: number): (after: number) => number | null {
  * @category operations
  * @since 0.0.1
  */
-export const preview = (rule: Rule, now: number) => Effect.try({
-  try: () => {
-    const next = advance(rule, now)
-    const times: Array<number> = []
-    let at = next(now)
-    while (at !== null && times.length < 5) {
-      times.push(at)
-      at = next(at)
-    }
-    if (!times.length) throw invalid()
-    return times
-  },
-  catch: invalid
+export const preview = Effect.fnUntraced(function*(rule: Rule, now: number) {
+  const next = yield* advance(rule, now)
+  const times: Array<number> = []
+  let at = yield* next(now)
+  while (at !== null && times.length < 5) {
+    times.push(at)
+    at = yield* next(at)
+  }
+  if (!times.length) return yield* invalid()
+  return times
 })
 
 interface Pending {
@@ -100,40 +123,37 @@ interface Pending {
  * @category operations
  * @since 0.0.1
  */
-export const due = (schedule: Pending, first: number, now: number) => Effect.try({
-  try: () => {
-    if (now < first) return { times: [], nextAt: first }
-    const { rule, misfire } = schedule
-    const next = advance(rule, first)
-    const times: Array<number> = []
-    if (misfire === "catch_up_once") {
-      const last = rule.kind === "interval" ?
-        first + Math.floor((now - first) / rule.everyMs) * rule.everyMs
-        : rule.kind === "cron"
-        ? calendar(rule.expression, rule.timezone, true)(now)
-        : first
-      let latest = Math.max(first, last)
-      // During the second pass through a repeated hour a later wall minute may
-      // already have occurred on the first pass. Only that repeated span needs scanning.
-      if (rule.kind === "cron") {
-        let following = next(latest)
-        while (following !== null && following <= now) {
-          latest = following
-          following = next(latest)
-        }
-      }
-      times.push(latest)
-    } else if (misfire === "skip") {
-      const following = next(first)
-      if (now - first < 60000 && (following === null || following > now)) times.push(first)
-    } else {
-      let at: number | null = first
-      while (at !== null && at <= now && times.length < schedule.catchUpLimit) {
-        times.push(at)
-        at = next(at)
+export const due = Effect.fnUntraced(function*(schedule: Pending, first: number, now: number) {
+  if (now < first) return { times: [], nextAt: first }
+  const { rule, misfire } = schedule
+  const next = yield* advance(rule, first)
+  const times: Array<number> = []
+  if (misfire === "catch_up_once") {
+    const last = rule.kind === "interval" ?
+      first + Math.floor((now - first) / rule.everyMs) * rule.everyMs
+      : rule.kind === "cron"
+      ? yield* (yield* calendar(rule.expression, rule.timezone, true))(now)
+      : first
+    let latest = Math.max(first, last)
+    // During the second pass through a repeated hour a later wall minute may
+    // already have occurred on the first pass. Only that repeated span needs scanning.
+    if (rule.kind === "cron") {
+      let following = yield* next(latest)
+      while (following !== null && following <= now) {
+        latest = following
+        following = yield* next(latest)
       }
     }
-    return { times, nextAt: next(now) }
-  },
-  catch: invalid
+    times.push(latest)
+  } else if (misfire === "skip") {
+    const following = yield* next(first)
+    if (now - first < 60000 && (following === null || following > now)) times.push(first)
+  } else {
+    let at: number | null = first
+    while (at !== null && at <= now && times.length < schedule.catchUpLimit) {
+      times.push(at)
+      at = yield* next(at)
+    }
+  }
+  return { times, nextAt: yield* next(now) }
 })

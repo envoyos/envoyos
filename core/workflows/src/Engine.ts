@@ -11,10 +11,21 @@ import { Workflow } from "effect/workflow"
 
 import { cluster, runnerAddress } from "./engine/Cluster.ts"
 
+/**
+ * A workflow attempt failed. The engine logged its cause, which never enters the engine database.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class WorkflowError extends Schema.TaggedError<WorkflowError>()("WorkflowError", {
+  reason: Schema.Literal("ExecutionFailed")
+}) {}
+
 // Only opaque references enter the engine database. The worker resolves current access on every attempt.
 const attempt = Workflow.make("workspace.attempt.v1", {
   payload: { run: RunId, generation: Schema.Int.check(Schema.isGreaterThan(0)) },
-  error: Schema.Literal("ExecutionFailed"),
+  error: WorkflowError,
   idempotencyKey: ({ run, generation }) => run + ":" + generation
 })
 
@@ -29,7 +40,7 @@ export const dispatch = (run: RunId, generation: number) => attempt.execute({ ru
 
 /**
  * The worker operation supplied by the application runtime. The engine logs a failed attempt and fails it with
- * `ExecutionFailed`, so the error type stays visible to the runtime that supplies it.
+ * {@link WorkflowError}, so the error type stays visible to the runtime that supplies it.
  *
  * @stability unstable
  * @category models
@@ -45,7 +56,7 @@ const worker = <E>(execute: Execute<E>, runner: string) =>
       Effect.catchCause((cause) =>
         Effect.logError("Workflow dispatch failed", cause).pipe(
           Effect.annotateLogs({ run, generation, runner }),
-          Effect.andThen(Effect.fail("ExecutionFailed" as const))
+          Effect.andThen(Effect.fail(new WorkflowError({ reason: "ExecutionFailed" })))
         )
       )
     )

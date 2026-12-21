@@ -11,13 +11,46 @@ import { EventError } from "./Events.ts"
 import { attempts, audit, deliveries, outbox, subscribers } from "./Schema.ts"
 
 /**
+ * The filters a history read accepts. `before` is an event ID from an earlier page.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface HistoryQuery {
+  readonly app?: string
+  readonly name?: string
+  readonly before?: string
+}
+
+const pageSize = 100
+
+/**
  * Lists up to 100 facts in stable reverse chronological order. Use the final ID as the cursor.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Events.list")(function*(query: { app?: string; name?: string; before?: string } = {}) {
+export const list = Effect.fn("Events.list")(function*(query: HistoryQuery = {}) {
+  return yield* read(query, pageSize)
+})
+
+/**
+ * Filters like `list`. `next` is the cursor for the following page, or `null` on the last page.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const page = Effect.fn("Events.page")(function*(query: HistoryQuery = {}) {
+  const rows = yield* read(query, pageSize + 1)
+  const items = rows.slice(0, pageSize)
+
+  return { items, next: rows.length > pageSize ? items[items.length - 1]!.id : null }
+})
+
+const read = Effect.fnUntraced(function*(query: HistoryQuery, limit: number) {
   const db = yield* Database
   const [cursor] = query.before ? yield* db.select().from(outbox).where(eq(outbox.id, query.before)) : []
   if (query.before && !cursor) return yield* new EventError({ reason: "Invalid" })
@@ -29,7 +62,7 @@ export const list = Effect.fn("Events.list")(function*(query: { app?: string; na
         ? or(lt(outbox.occurred, cursor.occurred), and(eq(outbox.occurred, cursor.occurred), lt(outbox.id, cursor.id)))
         : undefined
     )
-  ).orderBy(desc(outbox.occurred), desc(outbox.id)).limit(100)
+  ).orderBy(desc(outbox.occurred), desc(outbox.id)).limit(limit)
   return rows.map((row) => ({ ...row, payload: { id: row.resourceId } }))
 })
 

@@ -9,7 +9,7 @@ import { control, deliveryState, replay } from "@envoyos/protocol/Events"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { operationErrors as error, uuid } from "./Contract.ts"
+import { cursorPage, operationErrors as error, uuid } from "./Contract.ts"
 import { OwnerSession } from "./Security.ts"
 
 const params = { id: uuid }
@@ -87,7 +87,7 @@ export const events = HttpApiGroup.make("events").add(
   HttpApiEndpoint.get("list", "/system/events", {
     query: { app: optional, name: optional, before: Schema.optionalKey(uuid) },
     error,
-    success: Schema.Array(event)
+    success: cursorPage(event)
   }).annotate(OpenApi.Summary, "List events by app or name"),
   HttpApiEndpoint.get("catalogue", "/system/events/catalogue", { error, success: Schema.Array(contract) }).annotate(
     OpenApi.Description,

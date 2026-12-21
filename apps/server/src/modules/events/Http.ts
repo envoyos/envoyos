@@ -32,7 +32,7 @@ export const eventRoutes = () => {
     h.handleAll({
       rules: () => owner(overview),
       changeRule: ({ payload }) => owner((id) => change(id, payload)),
-      list: ({ query }) => owner(() => History.list(query)),
+      list: ({ query }) => owner(() => History.page(query)),
       inspect: ({ params }) => owner(() => History.inspect(params.id)),
       deliveries: ({ params }) => owner(() => History.deliveryHistory(params.id)),
       attempts: ({ params }) => owner(() => History.history(params.id)),

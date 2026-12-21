@@ -49,7 +49,6 @@ const program = Effect.gen(function*() {
       Effect.catch(() => Effect.logWarning("Test workspace cleanup failed")),
       Effect.repeat(Schedule.spaced("1 hour"))
     ))
-    ${jobs ? "yield* Effect.forkChild(worker.pipe(Effect.provide(FetchHttpClient.layer), Effect.orDie))" : ""}
     const browser = application.surfaces.some((surface: string) => surface === "web")
     const app = Layer.mergeAll(
       health(application, verifySchema),
@@ -58,7 +57,16 @@ const program = Effect.gen(function*() {
       routes.pipe(Layer.provide(access)),
       browser ? web(application) : Layer.empty
     )
-    return yield* HttpRouter.serve(app, { disableLogger: true }).pipe(Layer.provide(server), Layer.launch)
+    const serve = HttpRouter.serve(app, { disableLogger: true }).pipe(Layer.provide(server), Layer.launch)
+    ${
+      jobs
+        ? `// A permanent worker failure ends the process with the server, so the container restarts.
+    return yield* Effect.all([serve, worker.pipe(Effect.provide(FetchHttpClient.layer))], {
+      concurrency: "unbounded",
+      discard: true
+    })`
+        : "return yield* serve"
+    }
   }
 
   yield* Config.Literals(["127.0.0.1", "localhost", "::1"], "HOST").pipe(Config.withDefault("127.0.0.1"))

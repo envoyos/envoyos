@@ -22,8 +22,9 @@ export const automationManifest = {
 
 /** @internal */
 export const automationFiles = {
-  "server/Automation.ts": `import { dispatchOutbox, run } from "@envoyos/runtime/Worker"
-import { Effect, Schema } from "effect"
+  "server/Automation.ts": `import { OutboxError } from "@envoyos/runtime/Outbox"
+import { dispatchOutbox, run, WorkerError } from "@envoyos/runtime/Worker"
+import { Effect, Schedule, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { application } from "../app.ts"
 
@@ -44,6 +45,24 @@ const work = run(application, {
   })
 })
 
-export const worker = Effect.raceFirst(work,dispatchOutbox(application))
+// A configuration mismatch, a rejected claim or a missing setting fails the same way on every attempt.
+// It ends the process so the container restarts and Console shows the failure.
+const transient = (error: unknown) =>
+  error instanceof WorkerError ? error.reason !== "Configuration" && error.reason !== "Rejected" :
+  error instanceof OutboxError && error.reason !== "Invalid"
+
+const supervise = <A, E, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(
+  Effect.tapCause(Effect.logError),
+  Effect.retry({
+    while: transient,
+    schedule: Schedule.min([Schedule.exponential("1 second"), Schedule.spaced("1 minute")])
+  })
+)
+
+// Each loop restarts on its own, so a failed claim never stops outbox delivery.
+export const worker = Effect.all([supervise(work), supervise(dispatchOutbox(application))], {
+  concurrency: "unbounded",
+  discard: true
+})
 `
 }

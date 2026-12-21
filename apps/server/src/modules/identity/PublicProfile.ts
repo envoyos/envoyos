@@ -114,10 +114,7 @@ export function publicProfile(config: ServerConfig) {
     const image = row.photo ? yield* publicAsset(home + "/public/owner.png") : null
 
     return HttpServerResponse.jsonUnsafe({ name: row.workspaceName, image, setup: "complete" }, { headers })
-  }).pipe(
-    // This public route declares no failure. Ingress reports a failed read once and answers 503.
-    Effect.orDie
-  )
+  })
 
   return Layer.mergeAll(
     HttpRouter.add("GET", "/public/owner.png", read),

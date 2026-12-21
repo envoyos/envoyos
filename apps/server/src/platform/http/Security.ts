@@ -304,8 +304,9 @@ export const identityGate = (config: ServerConfig) =>
             )
           })
         ).pipe(
-          // The middleware declares no failure for its audit. Ingress reports a failed write once and answers 503.
-          Effect.orDie
+          // A failed audit write is an outage. Log it and answer the `Unavailable` the middleware declares.
+          Effect.tapError((error) => Effect.logError("deny-audit-failure", error)),
+          Effect.mapError(() => new Unavailable())
         )
       })
 

@@ -7,7 +7,7 @@
 import { system } from "@envoyos/api/Api"
 import { listActive, visible } from "@envoyos/applications/Registry"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Missing } from "@envoyos/sdk/Errors"
+import { Missing, Unavailable } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -27,8 +27,9 @@ const catalog = transact(
       capabilities: row.grants
     })))
 ).pipe(
-  // The catalog endpoint declares no failure. Ingress reports a failed read once and answers 503.
-  Effect.orDie
+  // A failed read is an outage, not a caller mistake. Log it and answer the declared `Unavailable`.
+  Effect.tapError((error) => Effect.logError("catalog-read-failure", error)),
+  Effect.mapError(() => new Unavailable())
 )
 
 /**

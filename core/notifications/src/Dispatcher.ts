@@ -14,10 +14,11 @@ import { vault } from "@envoyos/identity/Schema"
 import { destination } from "@envoyos/protocol/Notifications"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, gt, inArray, isNotNull, isNull, lte, min, sql } from "drizzle-orm"
-import { Cause, Clock, Config, Effect, Redacted, Schema } from "effect"
+import { Cause, Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { expireInvites } from "./Invitations.ts"
+import { NotificationsConfig } from "./NotificationsConfig.ts"
 import { choose, due, rulesFor } from "./Preferences.ts"
 import { challenges, channels, deliveries, interactions, occurrences, receipts, telegramLinks } from "./Schema.ts"
 import { interactionHash } from "./TelegramCommands.ts"
@@ -202,11 +203,7 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
     if (!current) return Effect.succeed({ outcome: "rejected", status: null } as const)
 
-    const domain = yield* Config.String("OS_DOMAIN").pipe(Config.orElse(() => Config.String("DOMAIN"))).pipe(
-      Config.withDefault("os.localhost")
-    )
-    const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
-    const host = "https://api." + domain + (port === 443 ? "" : ":" + port)
+    const host = (yield* NotificationsConfig).origin
     const actor = { kind: "owner", id: current.owner, fresh: false } as const
 
     if (current.link) {

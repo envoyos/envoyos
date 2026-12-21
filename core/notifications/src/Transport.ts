@@ -8,10 +8,11 @@ import { PublishCommand, SNSClient } from "@aws-sdk/client-sns"
 import { outside } from "@envoyos/database/Isolation"
 import type { destination } from "@envoyos/protocol/Notifications"
 import { sendMessage } from "@envoyos/telegram/Delivery"
-import { type Cause, Config, Effect, Redacted, Schema } from "effect"
+import { type Cause, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { generateRequestDetails } from "web-push"
 
+import { NotificationsConfig } from "./NotificationsConfig.ts"
 import type { transportOutcomes } from "./Schema.ts"
 
 /**
@@ -33,23 +34,22 @@ class SendError extends Schema.TaggedError<SendError>()("SendError", {
 
 const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, message: Message, key: string) {
   const text = message.link ? message.text + "\n" + message.link : message.text
+  const config = yield* NotificationsConfig
+  const unconfigured = Effect.logWarning("Notification channel is not configured").pipe(
+    Effect.annotateLogs({ kind: target.kind }),
+    Effect.as(undefined)
+  )
 
   switch (target.kind) {
     case "email": {
-      const provider = yield* Config.Literals(["off", "resend", "postmark", "smtp", "ses"], "EMAIL_PROVIDER").pipe(
-        Config.withDefault("resend")
-      )
-      if (provider === "off") return undefined
+      const settings = config.email
+      if (settings === undefined) return yield* unconfigured
+      if (settings.provider === "off") return undefined
 
-      const from = yield* Config.NonEmptyString("EMAIL_FROM")
+      const { from } = settings
 
-      if (provider === "smtp" || provider === "ses") {
-        const host = provider === "ses"
-          ? "email-smtp." + (yield* Config.NonEmptyString("SES_REGION")) + ".amazonaws.com"
-          : yield* Config.NonEmptyString("SMTP_HOST")
-        const port = yield* Config.Port("SMTP_PORT").pipe(Config.withDefault(587))
-        const user = yield* Config.NonEmptyString("SMTP_USER")
-        const pass = yield* Config.Redacted("SMTP_PASSWORD")
+      if (settings.provider === "smtp") {
+        const { host, port, user, password: pass } = settings
         // Only SMTP and SES use nodemailer, so other installs never load it.
         return Effect.promise(() => import("nodemailer")).pipe(
           Effect.flatMap(({ createTransport }) =>
@@ -71,14 +71,14 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
           Effect.asVoid
         )
       }
-      if (provider === "postmark") {
-        const token = yield* Config.Redacted("POSTMARK_TOKEN")
+      if (settings.provider === "postmark") {
+        const { token } = settings
         return HttpClientRequest.post("https://api.postmarkapp.com/email").pipe(
           HttpClientRequest.setHeader("X-Postmark-Server-Token", Redacted.value(token)),
           HttpClientRequest.bodyJsonUnsafe({ From: from, To: target.address, Subject: "EnvoyOS", TextBody: text })
         )
       }
-      const token = yield* Config.Redacted("RESEND_API_KEY")
+      const { token } = settings
       return HttpClientRequest.post("https://api.resend.com/emails").pipe(
         HttpClientRequest.bearerToken(token),
         HttpClientRequest.setHeader("idempotency-key", key),
@@ -87,9 +87,10 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
     }
 
     case "sms": {
-      const provider = yield* Config.Literals(["twilio", "sns"], "SMS_PROVIDER")
-      if (provider === "sns") {
-        const region = yield* Config.NonEmptyString("SNS_REGION")
+      const settings = config.sms
+      if (settings === undefined) return yield* unconfigured
+      if (settings.provider === "sns") {
+        const { region } = settings
         return Effect.acquireUseRelease(
           Effect.sync(() => new SNSClient({ region, maxAttempts: 1 })),
           (client) =>
@@ -101,9 +102,7 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
           (client) => Effect.sync(() => client.destroy())
         ).pipe(Effect.asVoid)
       }
-      const account = yield* Config.NonEmptyString("TWILIO_SID")
-      const token = yield* Config.Redacted("TWILIO_TOKEN")
-      const from = yield* Config.NonEmptyString("TWILIO_FROM")
+      const { account, token, from } = settings
       return HttpClientRequest.post(
         "https://api.twilio.com/2010-04-01/Accounts/" + encodeURIComponent(account) + "/Messages.json"
       ).pipe(
@@ -114,9 +113,9 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
     case "telegram":
       return yield* sendMessage(target.chat, text, message.buttons)
     case "push": {
-      const subject = yield* Config.NonEmptyString("VAPID_SUBJECT")
-      const publicKey = yield* Config.NonEmptyString("VAPID_PUBLIC_KEY")
-      const privateKey = yield* Config.Redacted("VAPID_PRIVATE_KEY")
+      const settings = config.push
+      if (settings === undefined) return yield* unconfigured
+      const { subject, publicKey, privateKey } = settings
 
       const details = yield* Effect.try({
         try: () =>

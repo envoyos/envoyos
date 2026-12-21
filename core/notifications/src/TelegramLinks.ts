@@ -2,19 +2,16 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
-import { Clock, Config, Effect, Redacted } from "effect"
+import { Clock, Effect, Redacted } from "effect"
 import { randomBytes } from "node:crypto"
 
-import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { verifyBot } from "@envoyos/telegram/Verification"
+import { NotificationsConfig, telegramBot } from "./NotificationsConfig.ts"
 import { channels, telegramCodes, telegramLinks } from "./Schema.ts"
 
 // A new token for the same bot preserves links. A different bot must prove possession again.
-const bot = Config.Redacted("TELEGRAM_BOT_TOKEN").pipe(
-  Effect.map((token) => Redacted.value(token).split(":")[0]),
-  Effect.orElseSucceed(() => "")
-)
+const bot = telegramBot.pipe(Effect.orElseSucceed(() => ""))
 
 /** @internal */
 export const currentBot = Effect.gen(function*() {
@@ -35,11 +32,7 @@ export const activeChannel = Effect.gen(function*() {
 /** @internal */
 export const check = Effect.fn("Telegram.check")(
   function*(target: { chatId: string; telegramUserId: string } | undefined) {
-    const { domain } = yield* installationConfig
-    const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
-    const origin = "https://api." + domain + (port === 443 ? "" : ":" + port)
-
-    return yield* verifyBot(origin, target)
+    return yield* verifyBot((yield* NotificationsConfig).origin, target)
   },
   Effect.orElseSucceed(() => "unavailable" as const)
 )

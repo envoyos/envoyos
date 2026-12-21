@@ -23,10 +23,10 @@ import { collect } from "@envoyos/telemetry/operations/Gauges"
 import type { PollOperation } from "@envoyos/telemetry/Telemetry"
 import { installRepair } from "@envoyos/workflows/Schedules"
 import { tick as toolFlows } from "@envoyos/workflows/ToolRunner"
-import { Config, Duration, Effect, Layer, Schema } from "effect"
+import { Duration, Effect, Layer, Schema } from "effect"
 import { Singleton } from "effect/cluster"
 
-import type { executionSettings } from "../config/ExecutionSettings.ts"
+import type { ExecutionSettings } from "../config/ExecutionSettings.ts"
 import type { ServerConfig } from "../config/ServerConfig.ts"
 import { tick as automations } from "../modules/events/Automations.ts"
 import { consumers } from "../modules/events/Dispatch.ts"
@@ -84,7 +84,7 @@ const published = ({ submitted }: { readonly submitted: number }) => submitted >
  * @category layers
  * @since 0.0.1
  */
-export const scheduler = (config: ServerConfig, settings: Config.Success<typeof executionSettings>) =>
+export const scheduler = (config: ServerConfig, settings: ExecutionSettings) =>
   Layer.unwrap(Effect.gen(function*() {
     const apps = config.apps.map((app) => app.id)
     const live = yield* LiveUpdates
@@ -123,10 +123,6 @@ export const scheduler = (config: ServerConfig, settings: Config.Success<typeof 
         task(subscriberTasks[subscriber], deliver(subscriber, consume), ["events:" + subscriber])
     )
 
-    const monitored = yield* Config.String("TELEMETRY_ENDPOINT").pipe(Config.withDefault(""))
-    const reports = yield* Config.String("BACKUP_REPORTS").pipe(Config.withDefault(""))
-    const storage = yield* Config.String("STORAGE_DIRECTORY").pipe(Config.withDefault(""))
-
     const tasks = [
       task("Workflows.expire", workflows.expire, ["workflows"]),
       task("Workflows.recoverInstalled", workflows.recoverInstalled, ["workflows"]),
@@ -141,7 +137,7 @@ export const scheduler = (config: ServerConfig, settings: Config.Success<typeof 
       ...events,
       task("Automations.tick", automations, ["automations"]),
       task("ToolFlows.tick", toolFlows(apps), ["toolflows"]),
-      ...storage ? [task("Storage.move", moveBatch, ["storage.move"])] : [],
+      ...settings.tasks.storageMoves ? [task("Storage.move", moveBatch, ["storage.move"])] : [],
       ...delivery ? [task("Search.publish", Effect.map(delivery, published), ["search.publish"])] : [],
       task("Search.embed", embedPass, ["search.embed"]),
       task("Search.retire", retire, []),
@@ -152,8 +148,8 @@ export const scheduler = (config: ServerConfig, settings: Config.Success<typeof 
       cadence("Memory.expire", purge, "10 minutes"),
       cadence("Integrations.recover", sweep, "10 minutes"),
       cadence("Integrations.health", probe(apps, settings.integrationConcurrency), "10 minutes"),
-      ...monitored ? [cadence("Telemetry.collect", collect(apps), "60 seconds")] : [],
-      ...reports ? [cadence("Recovery.reports", alertRecovery, "60 seconds")] : []
+      ...settings.tasks.telemetry ? [cadence("Telemetry.collect", collect(apps), "60 seconds")] : [],
+      ...settings.tasks.recoveryReports ? [cadence("Recovery.reports", alertRecovery, "60 seconds")] : []
     ]
 
     return Singleton.make(

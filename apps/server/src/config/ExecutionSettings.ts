@@ -1,5 +1,5 @@
 /**
- * Startup limits for the scheduler and worker polling.
+ * Startup limits for the scheduler and worker polling, and which optional scheduler tasks run.
  *
  * @stability unstable
  * @since 0.1.0
@@ -9,6 +9,8 @@ import { Config, Schema } from "effect"
 
 const bounded = (name: string, minimum: number, maximum: number, fallback: number) =>
   Config.schema(Schema.Int.check(Schema.isBetween({ minimum, maximum })), name).pipe(Config.withDefault(fallback))
+
+const present = (name: string) => Config.String(name).pipe(Config.withDefault(""), Config.map(Boolean))
 
 /** @internal */
 export const executionSettings = Config.all({
@@ -21,8 +23,11 @@ export const executionSettings = Config.all({
   agentDispatchBatchSize: bounded("AGENT_DISPATCH_BATCH_SIZE", 1, 16, 2),
   integrationConcurrency: bounded("INTEGRATION_CONCURRENCY", 1, 8, 2),
   webhookConcurrency: bounded("WEBHOOK_CONCURRENCY", 1, 16, 2),
-  notificationConcurrency: bounded("NOTIFICATION_CONCURRENCY", 1, 16, 2)
-}).pipe(Config.map(({ poolMax, ...settings }) => {
+  notificationConcurrency: bounded("NOTIFICATION_CONCURRENCY", 1, 16, 2),
+  telemetryEndpoint: present("TELEMETRY_ENDPOINT"),
+  backupReports: present("BACKUP_REPORTS"),
+  storageDirectory: present("STORAGE_DIRECTORY")
+}).pipe(Config.map(({ poolMax, telemetryEndpoint, backupReports, storageDirectory, ...settings }) => {
   // LISTEN pins a connection. Limit the scheduler and each fan-out to half of the remaining pool.
   const usable = poolMax - (settings.schedulerNotifications && poolMax > 1 ? 1 : 0)
   const capacity = Math.max(1, Math.floor(usable / 2))
@@ -33,6 +38,11 @@ export const executionSettings = Config.all({
     agentDispatchBatchSize: Math.min(settings.agentDispatchBatchSize, capacity),
     integrationConcurrency: Math.min(settings.integrationConcurrency, capacity),
     webhookConcurrency: Math.min(settings.webhookConcurrency, capacity),
-    notificationConcurrency: Math.min(settings.notificationConcurrency, capacity)
+    notificationConcurrency: Math.min(settings.notificationConcurrency, capacity),
+    // Optional scheduler tasks run only where their target is configured.
+    tasks: { telemetry: telemetryEndpoint, recoveryReports: backupReports, storageMoves: storageDirectory }
   }
 }))
+
+/** @internal */
+export type ExecutionSettings = Config.Success<typeof executionSettings>

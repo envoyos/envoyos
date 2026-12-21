@@ -20,36 +20,17 @@ import {
 import { Effect, Fiber } from "effect"
 import { useEffect, useRef, useState } from "react"
 
+import { deviceTransaction } from "../../../lib/deviceDatabase.ts"
 import coast from "../../../wallpapers/thumb/kamakura.webp"
 import { bounded, type NativeProps } from "./types.ts"
 
 function mediaStore<A>(scope: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<A>) {
-  return Effect.callback<A, string>((resume) => {
-    const fail = () => resume(Effect.fail("Can’t access media. Check browser storage."))
-    let db: IDBOpenDBRequest
-
-    try {
-      db = indexedDB.open("home.widgetMedia." + scope, 1)
-    } catch {
-      return fail()
-    }
-
-    db.onerror = fail
-    db.onupgradeneeded = () => db.result.createObjectStore("media")
-    db.onsuccess = () => {
-      const browser = db.result
-      try {
-        const transaction = browser.transaction("media", mode)
-        const result = run(transaction.objectStore("media"))
-        transaction.oncomplete = () => resume(Effect.succeed(result.result))
-        transaction.onabort = fail
-      } catch {
-        fail()
-      } finally {
-        browser.close()
-      }
-    }
-  })
+  return deviceTransaction(
+    { name: "home.widgetMedia." + scope, store: "media" },
+    mode,
+    run,
+    "Can’t access media. Check browser storage."
+  )
 }
 
 /** @internal */

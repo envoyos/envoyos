@@ -16,7 +16,15 @@ import { usePacks } from "../../wallpapers/hooks/usePacks.ts"
 import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
 import { useSound } from "../../wallpapers/sound/Playback.tsx"
 import { picture } from "../model/artwork.ts"
-import { defaultScene, gallery, migrateScene, rememberScene, type Wallpaper } from "../model/gallery.ts"
+import {
+  defaultScene,
+  gallery,
+  lastPoster,
+  migrateScene,
+  rememberPoster,
+  rememberScene,
+  type Wallpaper
+} from "../model/gallery.ts"
 import { useMotion } from "./useMotion.ts"
 
 /** @internal */
@@ -117,9 +125,14 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   const [rate, setRate] = usePreference("home.wallpaperRate", "30")
   const fps = rate === "15" || rate === "60" ? Number(rate) : 30
 
+  const [poster] = useState(() => lastPoster(preview))
+
   useLayoutEffect(() => {
-    if (!scenePending) rememberScene(active, preview)
-  }, [active, preview, scenePending])
+    if (scenePending) return
+
+    rememberScene(active, preview)
+    rememberPoster(active, fit, preview)
+  }, [active, fit, preview, scenePending])
 
   const sound = useSound()
   const motion = useMotion(scene)
@@ -127,6 +140,7 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   return {
     scene,
     scenePending,
+    poster,
     packs,
     sound,
     library,

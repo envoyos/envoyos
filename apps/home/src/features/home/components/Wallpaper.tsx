@@ -8,7 +8,7 @@ import { lazy, memo, Suspense, useMemo, useState } from "react"
 import { useSource } from "../../wallpapers/hooks/useSource.ts"
 import { useSuspended } from "../../wallpapers/hooks/useSuspended.ts"
 import type { usePersonalization } from "../hooks/usePersonalization.ts"
-import type { Wallpaper as Scene } from "../model/gallery.ts"
+import type { Poster, Wallpaper as Scene } from "../model/gallery.ts"
 import { Surface } from "../paint/Surface.tsx"
 
 interface Props {
@@ -79,6 +79,14 @@ export const Landscape = memo(
   }
 )
 
+/**
+ * The last painted wallpaper's still image, shown while the desktop reads its packs and preferences.
+ * @internal
+ */
+export function LastWallpaper({ poster }: { poster: Poster }) {
+  return <Landscape scene={poster.scene} fit={poster.fit} paused speed={100} muted="" />
+}
+
 const Player = lazy(() =>
   import("../../wallpapers/components/Media.tsx").then((module) => ({ default: module.Player }))
 )
@@ -91,7 +99,7 @@ export function Wallpaper(
     onTimeline?: (seconds: number) => void
   }
 ) {
-  if (p.scenePending) return null
+  if (p.scenePending && !p.poster) return null
 
   return (
     <div
@@ -99,7 +107,9 @@ export function Wallpaper(
       className="absolute inset-0 -z-10 pointer-events-none select-none overflow-hidden"
       style={{ filter: p.dim || p.blur ? "brightness(" + (100 - p.dim) + "%) blur(" + p.blur + "px)" : undefined }}
     >
-      {p.artwork ?
+      {p.scenePending && p.poster ?
+        <LastWallpaper poster={p.poster} />
+        : p.artwork ?
         (
           <Suspense fallback={null}>
             <Player

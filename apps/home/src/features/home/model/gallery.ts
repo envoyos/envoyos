@@ -76,6 +76,44 @@ export function signInScene(preview: boolean) {
   }
 }
 
+const posterKey = "home.wallpaper.poster"
+
+/** @internal */
+export interface Poster {
+  readonly scene: Wallpaper
+  readonly fit: string
+}
+
+/**
+ * Remember the bundled scene the desktop painted, so the next visit paints its poster before the pack list loads.
+ * A photo or library item clears it: like the sign-in scene, only a bundled ID stays on the device.
+ * @internal
+ */
+export function rememberPoster(name: string, fit: string, preview: boolean) {
+  const scene = gallery.find((entry) => entry.name === name)
+
+  try {
+    const storage = preview ? sessionStorage : localStorage
+
+    if (scene) storage.setItem(posterKey, scene.id + " " + fit)
+    else storage.removeItem(posterKey)
+  } catch {
+    // A browser can block storage. The desktop then waits for the pack list, as on a first visit.
+  }
+}
+
+/** @internal */
+export function lastPoster(preview: boolean): Poster | undefined {
+  try {
+    const [id, fit = "Fill"] = (preview ? sessionStorage : localStorage).getItem(posterKey)?.split(" ") ?? []
+    const scene = gallery.find((entry) => entry.id === id)
+
+    return scene && { scene, fit }
+  } catch {
+    return undefined
+  }
+}
+
 /** @internal */
 export function migrateScene(name: string) {
   if (name === "Far orbit") return gallery[1].name

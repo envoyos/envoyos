@@ -5,7 +5,8 @@
  */
 import type { Manifest } from "@envoyos/protocol/Wallpaper"
 import type { Scene } from "@envoyos/protocol/WallpaperScene"
-import { Effect } from "effect"
+
+import { deviceTransaction } from "../../../lib/deviceDatabase.ts"
 
 /** @internal */
 export interface Artwork {
@@ -20,49 +21,20 @@ export interface Artwork {
   replacements?: Readonly<Record<string, string>>
 }
 
-function transaction<A>(name: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<A>) {
-  return Effect.callback<A, string>((resume) => {
-    const fail = () =>
-      resume(Effect.fail("Couldn’t access device storage. Check this browser’s storage and free space."))
-    let request: IDBOpenDBRequest
-
-    try {
-      request = indexedDB.open(name, 1)
-    } catch {
-      return fail()
-    }
-
-    request.onupgradeneeded = () => request.result.createObjectStore("artwork", { keyPath: "id" })
-    request.onerror = fail
-    request.onsuccess = () => {
-      const database = request.result
-
-      try {
-        const operation = database.transaction("artwork", mode)
-        const result = run(operation.objectStore("artwork"))
-
-        operation.oncomplete = () => resume(Effect.succeed(result.result))
-        operation.onabort = fail
-      } catch {
-        fail()
-      } finally {
-        database.close()
-      }
-    }
-  })
-}
+const failure = "Couldn’t access device storage. Check this browser’s storage and free space."
 
 /** @internal */
 export function deviceStorage<Item extends { id: string } = Artwork>(
   scope: string,
   group: "wallpapers" | "widgets" | "packs" = "wallpapers"
 ) {
-  const name = "home." + group + "." + scope
+  const database = { name: "home." + group + "." + scope, store: "artwork", options: { keyPath: "id" } }
 
   return {
-    get: (id: string) => transaction(name, "readonly", (store): IDBRequest<Item | undefined> => store.get(id)),
-    list: transaction(name, "readonly", (store): IDBRequest<Array<Item>> => store.getAll()),
-    save: (item: Item) => transaction(name, "readwrite", (store) => store.put(item)),
-    remove: (id: string) => transaction(name, "readwrite", (store) => store.delete(id))
+    get: (id: string) =>
+      deviceTransaction(database, "readonly", (store): IDBRequest<Item | undefined> => store.get(id), failure),
+    list: deviceTransaction(database, "readonly", (store): IDBRequest<Array<Item>> => store.getAll(), failure),
+    save: (item: Item) => deviceTransaction(database, "readwrite", (store) => store.put(item), failure),
+    remove: (id: string) => deviceTransaction(database, "readwrite", (store) => store.delete(id), failure)
   }
 }

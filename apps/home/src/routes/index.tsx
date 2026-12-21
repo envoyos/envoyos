@@ -12,6 +12,8 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { lazy, type ReactNode, Suspense, useEffect, useState } from "react"
 
+import { LastWallpaper } from "../features/home/components/Wallpaper.tsx"
+import { lastPoster } from "../features/home/model/gallery.ts"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { homeRuntime } from "../lib/atomRegistry.ts"
 
@@ -60,6 +62,20 @@ function Desktop({ scenario }: { scenario: string | null }) {
   )
 }
 
+// The desktop waits for the bootstrap read, then preferences. Painting the last wallpaper first replaces the
+// launch frame with what the owner saw last. The desktop covers it once it renders.
+function Backdrop() {
+  const [poster] = useState(() => lastPoster(false))
+
+  return poster ?
+    (
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden select-none">
+        <LastWallpaper poster={poster} />
+      </div>
+    ) :
+    null
+}
+
 function HomeEntry({ fallback }: { fallback?: ReactNode }) {
   const owner = useOwner(false, "home")
   const setup = owner && owner.setup !== "complete"
@@ -89,13 +105,16 @@ function HomeRoute() {
           {scenario ?
             <Desktop scenario={scenario} /> :
             (
-              <Launch
-                surface="home"
-                signedOut={<HomeEntry />}
-                unavailable={(fallback) => <HomeEntry fallback={fallback} />}
-              >
-                {() => <Desktop scenario={null} />}
-              </Launch>
+              <>
+                <Backdrop />
+                <Launch
+                  surface="home"
+                  signedOut={<HomeEntry />}
+                  unavailable={(fallback) => <HomeEntry fallback={fallback} />}
+                >
+                  {() => <Desktop scenario={null} />}
+                </Launch>
+              </>
             )}
           {scenario && <PreviewPanel app="Home" scenarios={scenarios} state={scenario} />}
         </>

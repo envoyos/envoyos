@@ -170,3 +170,22 @@ previewTest(
     expect(outside).toEqual([])
   }
 )
+
+previewTest("Home paints the last wallpaper before its pack list loads", async ({ page }) => {
+  const homePage = origins.api.replace("api.", "")
+  const wallpaper = page.locator("[data-desktop] [data-scene] img")
+
+  await page.goto(homePage + "/?preview=home")
+  await expect(wallpaper).toHaveAttribute("src", /\S/)
+
+  // The pack database never opens on the next load, so the desktop keeps waiting for its pack list.
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open
+    IDBFactory.prototype.open = function(this: IDBFactory, name: string, version?: number) {
+      return name.startsWith("home.packs.") ? {} as IDBOpenDBRequest : open.call(this, name, version)
+    }
+  })
+  await page.reload()
+
+  await expect(wallpaper).toHaveAttribute("src", /\S/)
+})

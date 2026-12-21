@@ -1,5 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Effect, FileSystem, Layer, Path } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
@@ -12,7 +13,7 @@ import { readSigned, signRelease } from "../host/AppRelease.ts"
 import { settle, wakeSleeping } from "../host/AppSleep.ts"
 
 const project = "os-0123456789abcdef"
-const id = "0c63f4d7-f189-4cb1-a25c-11d1e7cee90e"
+const id = InstallationId.make("0c63f4d7-f189-4cb1-a25c-11d1e7cee90e")
 const container = "a".repeat(64)
 const edge = "e".repeat(64)
 const postgres = "d".repeat(64)

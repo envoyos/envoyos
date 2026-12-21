@@ -73,7 +73,7 @@ Import `services` from `@envoyos/runtime/Services`. Inside an authenticated app 
 
 ## Application measurements
 
-Wrap a protected operation with `work.pipe(observe("document.write"))` from `@envoyos/runtime/Telemetry`. Declare `telemetry.emit` as optional. Without an installed session, the wrapper skips reporting. A failed report or a 500 ms timeout increments `application_telemetry_dropped_total` and preserves the operation result.
+Wrap a protected operation with `work.pipe(observe("document.write"))` from `@envoyos/runtime/Telemetry`. Declare `telemetry.emit` as optional. Without an installed session, the wrapper skips reporting. The wrapper only queues the timing: one buffer per process holds up to 512 measurements and sends them to Core in batches of up to 64 about a second apart, so a response never waits for Core. A full buffer or a failed batch increments `application_telemetry_dropped_total` and preserves the operation result. Core accepts measurements with the app credential alone, for owners and guests alike, and keeps its limit of 240 per installation per minute.
 
 ## Background jobs
 

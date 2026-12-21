@@ -134,6 +134,9 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   assert.deepStrictEqual(JSON.parse(first), { ...binding, _tag: "Alive", generation: 0 })
   yield* Effect.promise(() => signals.cancel())
   assert.strictEqual((yield* send({ _tag: "Watch" }, tasks.credential)).status, 401)
+  // Journal does not declare telemetry.emit, so its measurements are refused with the credential alone.
+  const measurement = { operation: "document.read", durationMs: 3, outcome: "Success" }
+  assert.strictEqual((yield* send({ _tag: "Telemetry", measurements: [measurement] })).status, 403)
   const read = { _tag: "Discover", token: result.token, operation: "entries.read", resource: "entry" }
   const discovery = read
   assert.containsSubset(yield* post(discovery), { availability: { _tag: "Available" } })

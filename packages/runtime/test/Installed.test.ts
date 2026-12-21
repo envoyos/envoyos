@@ -2,8 +2,8 @@ import { assert, it } from "@effect/vitest"
 import { Application, discover } from "@envoyos/sdk/Application"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { generateObject, Intelligence } from "@envoyos/sdk/Intelligence"
-import { Measurement } from "@envoyos/sdk/Telemetry"
-import { ConfigProvider, Effect, Fiber, Layer, Schema, Stream } from "effect"
+import { expectFailure } from "@envoyos/testing/Failures"
+import { ConfigProvider, Effect, Fiber, Layer, Metric, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto"
@@ -33,7 +33,6 @@ it.effect(
       const state = randomBytes(32).toString("base64url")
       const code = randomBytes(32).toString("base64url")
       const token = randomBytes(32).toString("base64url")
-      const reports: Array<unknown> = []
       let home = "https://example.org"
       let challenge = ""
       let mode = "active"
@@ -54,7 +53,7 @@ it.effect(
         assert.isFalse(req.headers.has("cookie"))
         return req.json().then(async (input) => {
           // The watch connects and stays silent. Revocation pushes have their own test.
-          if (input._tag === "Watch") return new Promise<Response>(() => {})
+          if (input._tag === "Watch" || input._tag === "Telemetry") return new Promise<Response>(() => {})
           if (input._tag === "Authorize") {
             checks.push(input.token)
             if (hold) await hold
@@ -82,10 +81,6 @@ it.effect(
             return Response.json({ ...binding, availability: { _tag: "Disabled" } })
           }
           if (input._tag === "Data") {
-            if (input.operation === "telemetry.emit") {
-              reports.push(input.payload)
-              return Response.json({ ...binding, allowed: false, value: null })
-            }
             if (input.payload.action === "structured") {
               assert.exists(input.payload.schema.$defs.Summary)
               return Response.json({
@@ -274,7 +269,6 @@ it.effect(
 
       // Three reads, a write and a scoped route within 10 seconds make no further call. The next one after 15 s does.
       checks.length = 0
-      reports.length = 0
       for (const path of ["/auth/session", "/auth/session", "/owner"]) {
         assert.strictEqual((yield* request(path, { cookie })).status, 200)
         yield* TestClock.adjust("2 seconds")
@@ -286,10 +280,6 @@ it.effect(
       assert.strictEqual((yield* request("/auth/session", { cookie })).status, 200)
       assert.deepEqual(checks, [token])
 
-      const measurements = yield* Schema.decodeUnknownEffect(Schema.Array(Measurement), { onExcessProperty: "error" })(
-        reports
-      )
-      assert.deepStrictEqual(measurements.map((item) => item.outcome), ["Success", "Failed"])
       const stream = yield* request("/live", { cookie })
       assert.strictEqual(stream.status, 200)
       const reader = stream.body!.getReader()
@@ -451,4 +441,110 @@ it.effect("drops cached decisions on a pushed revocation and ends streams whose 
     yield* Effect.sync(() => watch.close()).pipe(Effect.andThen(settle))
     assert.strictEqual((yield* request("/entry")).status, 200)
     assert.strictEqual(authorized, 4)
+  }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+it.effect("reports observed timings from a background buffer without waiting for the issuer", () =>
+  Effect.gen(function*() {
+    const app = Application.make({
+      id: "journal",
+      name: "Journal",
+      description: "Private journal",
+      version: "1.0.0",
+      surfaces: ["web"],
+      capabilities: { required: [], optional: ["telemetry.emit"] }
+    })
+    const origin = "https://journal.example.org"
+    const issuer = "https://api.example.org"
+    const installation = InstallationId.make(randomUUID())
+    const secret = randomBytes(32).toString("base64url")
+    const key = createHash("sha256").update(secret).digest("base64url")
+    const token = randomBytes(32).toString("base64url")
+    const binding = { application: app.id, origin, issuer, installation }
+    const batches: Array<ReadonlyArray<unknown>> = []
+
+    // The issuer never answers a watch or a telemetry batch.
+    const fetch: typeof globalThis.fetch = (url, init) =>
+      new Request(url, init).json().then((input) => {
+        if (input._tag === "Telemetry") batches.push(input.measurements)
+        if (input._tag !== "Authorize") return new Promise<Response>(() => {})
+
+        const body = JSON.stringify({
+          ...binding,
+          token: createHash("sha256").update(input.token).digest("base64url"),
+          actor: { id: "owner", kind: "owner", fresh: false },
+          csrf: "proof",
+          revision: 1,
+          name: "Journal",
+          operations: ["telemetry.emit"],
+          issued: 0,
+          ttl: 15000
+        })
+        const proof = createHmac("sha256", key).update("envoyos:decision:1:" + body).digest("base64url")
+        return Response.json({ ...binding, _tag: "Authorize", body, proof })
+      })
+    const client = HttpClient.transformResponse(
+      yield* HttpClient.HttpClient,
+      (response) => Effect.provideService(response, FetchHttpClient.Fetch, fetch)
+    )
+    const auth = yield* installed(app).pipe(
+      Effect.provideService(HttpClient.HttpClient, client),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_ISSUER: issuer,
+        ENVOYOS_TRANSPORT: "private",
+        ENVOYOS_ORIGIN: origin,
+        ENVOYOS_INSTALLATION: installation,
+        ENVOYOS_CREDENTIAL: secret
+      })))
+    )
+    const routes = Layer.mergeAll(
+      HttpRouter.add(
+        "GET",
+        "/observed",
+        Effect.gen(function*() {
+          const value = yield* Effect.succeed("private contents").pipe(observe("document.read"))
+          yield* Effect.fail("sensitive error").pipe(observe("document.write"), expectFailure("sensitive error"))
+          return HttpServerResponse.text(value)
+        })
+      ),
+      HttpRouter.add(
+        "GET",
+        "/flood",
+        Effect.gen(function*() {
+          const { report } = yield* InstalledSession
+          for (let index = 0; index < 600; index++) {
+            yield* report!({ operation: "document.read", durationMs: 1, outcome: "Success" })
+          }
+          return HttpServerResponse.empty({ status: 204 })
+        })
+      )
+    ).pipe(Layer.provide(auth.protect))
+    const { handler, dispose } = HttpRouter.toWebHandler(routes, { disableLogger: true })
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
+    const request = (path: string) =>
+      Effect.promise(() =>
+        handler(
+          new Request(origin + path, { headers: { host: "journal.example.org", cookie: "__Host-installed=" + token } })
+        )
+      )
+    const settle = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
+    const dropped = Metric.value(Metric.counter("application_telemetry_dropped_total", { incremental: true }))
+
+    const observed = yield* request("/observed")
+    assert.strictEqual(yield* Effect.promise(() => observed.text()), "private contents")
+    yield* settle
+    assert.deepStrictEqual(batches, [])
+
+    yield* TestClock.adjust("1 second")
+    yield* settle
+    assert.lengthOf(batches, 1)
+    assert.containsSubset(batches[0], [
+      { operation: "document.read", outcome: "Success" },
+      { operation: "document.write", outcome: "Failed" }
+    ])
+
+    // The sender waits on the silent issuer, so the buffer holds 512 of 600 measurements.
+    const before = (yield* dropped).count
+    assert.strictEqual((yield* request("/flood")).status, 204)
+    assert.strictEqual((yield* dropped).count - before, 88)
   }).pipe(Effect.provide(FetchHttpClient.layer)))

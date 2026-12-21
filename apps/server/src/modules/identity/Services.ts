@@ -30,7 +30,6 @@ import { HttpServerResponse } from "effect/http"
 import { publishInstalled } from "../events/Publish.ts"
 import { connections } from "../integrations/Installed.ts"
 import { notify } from "../notifications/Installed.ts"
-import { emitInstalled } from "../telemetry/Installed.ts"
 import { jobs } from "../workflows/Jobs.ts"
 
 /** @internal */
@@ -184,7 +183,6 @@ export const serve = Effect.fn("Installed.service")(function*(
 
   return yield* Effect.gen(function*() {
     if (operation === "events.publish") return json(yield* publishInstalled(principal, client, resource, payload))
-    if (operation === "telemetry.emit") return json(yield* emitInstalled(app, client.slug, resource, payload))
     if (operation === "telegram.commands") {
       if (resource !== "link" || payload !== null) return yield* new ServiceError({ reason: "Invalid" })
       const db = yield* Database

@@ -9,6 +9,7 @@ import { displayName, Manifest } from "./Application.ts"
 import { Availability, capability } from "./Capability.ts"
 import { applicationId, InstallationId, Uuid } from "./Identifiers.ts"
 import { Session } from "./Session.ts"
+import { Measured } from "./Telemetry.ts"
 
 const token = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/))
 const binding = {
@@ -63,6 +64,8 @@ export const Exchange = Schema.Union([
   Schema.TaggedStruct("Authorize", { ...request, token }),
   // The issuer answers with an NDJSON stream of `Alive` and `Revoked` frames until either side closes it.
   Schema.TaggedStruct("Watch", request),
+  // Measurements describe the installation, not a browser user, so only the app credential authorizes them.
+  Schema.TaggedStruct("Telemetry", { ...request, measurements: Schema.Array(Measured).check(Schema.isMaxLength(64)) }),
   Schema.TaggedStruct("Data", {
     ...request,
     token: Schema.Union([
@@ -146,5 +149,7 @@ export const Reply = Schema.Union([
   // Watch frames. Each revocation for the installation raises `generation`. Frames are unsigned: a forged `Revoked`
   // only causes another `Authorize`, and a suppressed one only delays revocation to the decision TTL.
   Schema.TaggedStruct("Revoked", { ...binding, generation: Schema.Int }),
-  Schema.TaggedStruct("Alive", { ...binding, generation: Schema.Int })
+  Schema.TaggedStruct("Alive", { ...binding, generation: Schema.Int }),
+  // `accepted` counts the measurements inside the issuer's rate window.
+  Schema.TaggedStruct("Telemetry", { ...binding, accepted: Schema.Int })
 ])

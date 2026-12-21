@@ -29,6 +29,7 @@ import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { answer, tooLarge } from "../../platform/http/Failure.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
+import { emitInstalled } from "../telemetry/Installed.ts"
 import { project } from "../workspace/InstalledSearch.ts"
 import { AccessRevocations } from "./AccessRevocations.ts"
 import { context } from "./BrowserSession.ts"
@@ -90,6 +91,24 @@ const authorize = Effect.fnUntraced(
 
     if (request._tag === "Watch") return watch(binding)
 
+    if (request._tag === "Telemetry") {
+      const { required, optional } = client.release.manifest.capabilities
+      if (
+        !(required.includes("telemetry.emit") || optional.includes("telemetry.emit")) ||
+        !client.grants.includes("telemetry.emit")
+      ) return yield* new Forbidden()
+
+      return Effect.gen(function*() {
+        const accepted = yield* Effect.forEach(
+          request.measurements,
+          ({ operation, ...timing }) => emitInstalled(client.id, client.slug, operation, timing)
+        )
+        const reply = { ...binding, _tag: request._tag, accepted: accepted.filter(Boolean).length }
+
+        return HttpServerResponse.jsonUnsafe(reply, { headers: { "cache-control": "no-store" } })
+      })
+    }
+
     if (request._tag === "Begin") {
       const { state } = yield* beginFlow(call, key, callback, request.challenge)
       return { ...binding, _tag: request._tag, state, home: origins.home }
@@ -137,8 +156,7 @@ const authorize = Effect.fnUntraced(
             "storage.objects.delete",
             "intelligence.use",
             "notifications.send",
-            "telegram.commands",
-            "telemetry.emit"
+            "telegram.commands"
           ].includes(request.operation)
         ) return yield* new Forbidden()
 
@@ -213,7 +231,6 @@ const authorize = Effect.fnUntraced(
         "jobs.run",
         "notifications.send",
         "telegram.commands",
-        "telemetry.emit",
         "intelligence.use",
         "agents.run",
         "connections.list",

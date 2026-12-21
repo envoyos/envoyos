@@ -9,6 +9,7 @@ import type { Manifest } from "@envoyos/sdk/Application"
 import { Discovery } from "@envoyos/sdk/Capability"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { type BrowserSession, type Decision, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
+import type { Measured } from "@envoyos/sdk/Telemetry"
 import {
   Cache,
   Clock,
@@ -18,7 +19,9 @@ import {
   Effect,
   Exit,
   Layer,
+  Metric,
   PubSub,
+  Queue,
   Redacted,
   Schedule,
   Schema,
@@ -58,8 +61,9 @@ export interface Check {
  * The authenticated request and a local operation check bound to that request's app token. `check` reads the
  * current signed decision, which Core issues for at most 15 seconds and revokes by push, so a long-running request sees
  * a revocation. Authorize only on an explicit allow. Repeat the check before each privileged operation.
- * `revocations` delivers each revocation Core pushes to this process, until the scope closes. Sessions that are not
- * bound to a browser token may omit it.
+ * `revocations` delivers each revocation Core pushes to this process, until the scope closes. `report` queues one
+ * measurement for the process's telemetry buffer and never waits for Core. Sessions built outside `installed` may omit
+ * either.
  * @stability unstable
  * @category services
  * @since 0.0.1
@@ -81,6 +85,7 @@ export class InstalledSession extends Context.Service<
       resource: string
     ) => Effect.Effect<Check, AccessDenied | IssuerUnavailable | Refusal>
     readonly revocations?: Effect.Effect<PubSub.Subscription<number>, never, Scope.Scope>
+    readonly report?: (measurement: typeof Measured.Type) => Effect.Effect<void>
   }
 >()("@envoyos/runtime/InstalledSession") {}
 
@@ -230,8 +235,37 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     csrf: "",
     check: () => Effect.fail(new AccessDenied()),
     revocations: PubSub.subscribe(revocations),
+    report,
     ...operations({ backend: id, release: manifest.version })
   })
+
+  // One bounded buffer per process. A Core outage drops measurements and never delays a response.
+  const { required, optional } = manifest.capabilities
+  const reports = required.includes("telemetry.emit") || optional.includes("telemetry.emit")
+  const dropped = Metric.counter("application_telemetry_dropped_total", { incremental: true })
+  const buffer = yield* Queue.dropping<typeof Measured.Type>(512)
+  const report = (measurement: typeof Measured.Type) =>
+    !reports || Queue.offerUnsafe(buffer, measurement) ? Effect.void : Metric.update(dropped, 1)
+
+  if (reports) {
+    yield* Effect.gen(function*() {
+      const first = yield* Queue.takeBetween(buffer, 1, 64)
+
+      // Gather a short burst into one call.
+      yield* Effect.sleep("1 second")
+
+      const rest = yield* Queue.takeBetween(buffer, 0, 64 - first.length)
+      const measurements = [...first, ...rest]
+
+      yield* post("session", { ...binding, _tag: "Telemetry", measurements }).pipe(
+        Effect.flatMap((response): Effect.Effect<unknown, unknown> =>
+          response.status === 200 ? response.text : Effect.fail(new IssuerUnavailable())
+        ),
+        Effect.timeout("5 seconds"),
+        Effect.catch(() => Metric.update(dropped, measurements.length))
+      )
+    }).pipe(Effect.forever, Effect.forkScoped)
+  }
 
   const key = createHash("sha256").update(Redacted.value(credential)).digest("base64url")
   const authorize = Effect.fnUntraced(function*(token: string) {
@@ -349,6 +383,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       ...(icon ? { icon } : {}),
       check,
       revocations: PubSub.subscribe(revocations),
+      report,
       revoked: revalidate(token, initial),
       installation,
       discovery,

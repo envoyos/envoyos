@@ -5,14 +5,12 @@
  * @since 0.0.1
  */
 import { identityDevice } from "@envoyos/api/Identity"
-import { Clock, Config, Console, Effect, FileSystem, Schedule, Schema } from "effect"
+import { Clock, Console, Effect, FileSystem, Schedule, Schema } from "effect"
 import { HttpApiClient } from "effect/http-api"
 
+import { WorkerConfig } from "./config/WorkerConfig.ts"
 import { post, WorkerError } from "./Transport.ts"
 
-const hostname = Schema.String.check(Schema.isPattern(/^[a-z0-9.-]+$/))
-const domain = Config.schema(hostname, "OS_DOMAIN").pipe(Config.orElse(() => Config.schema(hostname, "DOMAIN")))
-const path = Config.NonEmptyString("WORKER_FILE")
 const credential = Schema.fromJsonString(Schema.Struct({
   server: Schema.String,
   token: Schema.RedactedFromValue(Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)), {
@@ -21,9 +19,8 @@ const credential = Schema.fromJsonString(Schema.Struct({
 }))
 /** @internal */
 export const hosts = Effect.gen(function*() {
-  const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
-  const home = yield* Config.Literals(["", "home"], "OS_HOME_SUBDOMAIN").pipe(Config.withDefault(""))
-  const suffix = (yield* domain) + (port === 443 ? "" : ":" + port)
+  const { domain, port, home } = yield* WorkerConfig
+  const suffix = domain + (port === 443 ? "" : ":" + port)
   return {
     auth: "https://" + (home ? home + "." : "") + suffix + "/identity/",
     server: "https://api." + suffix + "/worker/"
@@ -40,7 +37,7 @@ export const hosts = Effect.gen(function*() {
  */
 export const pair = Effect.fnUntraced(function*(app: string, label: string) {
   const fs = yield* FileSystem.FileSystem
-  const file = yield* path
+  const { file } = yield* WorkerConfig
   if (yield* fs.exists(file)) return yield* new WorkerError({ reason: "FileExists" })
 
   const { auth, server } = yield* hosts
@@ -94,7 +91,7 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
  */
 export const credentials = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  const file = yield* path
+  const { file } = yield* WorkerConfig
   const { server } = yield* hosts
   const content = yield* fs.readFileString(file)
   const settings = yield* Schema.decodeUnknownEffect(credential)(content).pipe(

@@ -5,10 +5,11 @@
  * @since 0.0.1
  */
 import { Ack, Assignment, leaseMs, Status } from "@envoyos/api/Machines"
-import { Clock, Config, Effect, Schema, Semaphore, Stream } from "effect"
+import { Clock, Effect, Semaphore, Stream } from "effect"
 import { HttpClient } from "effect/http"
 import { createHash } from "node:crypto"
 
+import { WorkerConfig } from "./config/WorkerConfig.ts"
 import type { Send } from "./Pairing.ts"
 import { WorkerError } from "./Transport.ts"
 
@@ -67,11 +68,6 @@ const checksum = Effect.fnUntraced(function*(work: Work, send: Send, claimed: nu
   return yield* send("complete", { ...lease, sha256: result.success }, Ack)
 })
 
-const capacity = Config.schema(
-  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
-  "WORKER_CAPACITY"
-).pipe(Config.withDefault(1))
-
 /**
  * Advertises local capacity and runs at most `WORKER_CAPACITY` attempts at once. Stops active work if the control
  * connection fails.
@@ -81,7 +77,7 @@ const capacity = Config.schema(
  * @since 0.0.1
  */
 export const start = Effect.fnUntraced(function*(send: Send) {
-  const slots = yield* capacity
+  const slots = (yield* WorkerConfig).capacity
   const heartbeat = send("heartbeat", { capacity: slots }, Status)
   const worker = yield* heartbeat
   yield* Effect.logInfo("worker connected").pipe(Effect.annotateLogs({ machine: worker.id, capacity: worker.capacity }))

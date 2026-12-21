@@ -4,11 +4,15 @@ import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { WorkerConfig } from "../src/config/WorkerConfig.ts"
 import { start } from "../src/Execution.ts"
 import type { Send } from "../src/Pairing.ts"
 import { pair } from "../src/Pairing.ts"
 
-const settings = (values: Record<string, string>) => ConfigProvider.layer(ConfigProvider.fromUnknown(values))
+const settings = (values: Record<string, string>) =>
+  WorkerConfig.layer.pipe(
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_DOMAIN: "example.org", ...values })))
+  )
 
 it.effect("runs at most WORKER_CAPACITY attempts when the server hands out more", () =>
   Effect.gen(function*() {
@@ -52,7 +56,7 @@ it.effect("runs at most WORKER_CAPACITY attempts when the server hands out more"
     const worker = yield* start(send).pipe(
       Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.Fetch, download),
-      Effect.provide(settings({ WORKER_CAPACITY: "2" })),
+      Effect.provide(settings({ WORKER_CAPACITY: "2", WORKER_FILE: "/worker.json" })),
       Effect.forkChild
     )
     yield* Deferred.await(full)
@@ -94,7 +98,7 @@ it.effect("pairs after a poll fails once in transport", () =>
     const pairing = yield* pair("photos", "studio").pipe(
       Effect.provide(Layer.mergeAll(FetchHttpClient.layer, files)),
       Effect.provideService(FetchHttpClient.Fetch, identity),
-      Effect.provide(settings({ OS_DOMAIN: "example.org", WORKER_FILE: "/worker.json" })),
+      Effect.provide(settings({ WORKER_FILE: "/worker.json" })),
       Effect.forkChild
     )
     while (pairing.pollUnsafe() === undefined) {

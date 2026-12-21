@@ -8,6 +8,7 @@ import { Status } from "@envoyos/api/Machines"
 import { Console, Effect, Schedule } from "effect"
 import { Command, Flag } from "effect/cli"
 
+import { WorkerConfig } from "./config/WorkerConfig.ts"
 import { start } from "./Execution.ts"
 import { credentials, pair } from "./Pairing.ts"
 
@@ -32,5 +33,6 @@ export const worker = Command.make("worker").pipe(
       yield* Console.log(JSON.stringify(yield* send("status", {}, Status)))
     })),
     Command.make("start", {}, () => run)
-  ])
+  ]),
+  Command.provide(WorkerConfig.layer)
 )

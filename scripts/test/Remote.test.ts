@@ -2,11 +2,12 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, it, vi } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"
 import { documentFor } from "@envoyos/protocol/Metadata"
-import { ConfigProvider, Effect, Result, Sink, Stream } from "effect"
+import { ConfigProvider, Effect, Layer, Result, Sink, Stream } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 
 import { apiOrigin, resolveOrigin } from "../../apps/cli/src/Contexts.ts"
 import { remote } from "../../apps/cli/src/Remote.ts"
+import { WorkerConfig } from "../../apps/worker/src/config/WorkerConfig.ts"
 import { hosts } from "../../apps/worker/src/Pairing.ts"
 
 it.effect("checks the sibling API for a Home subdomain and preserves installations rooted at home", () =>
@@ -18,7 +19,14 @@ it.effect("checks the sibling API for a Home subdomain and preserves installatio
       const installation = Result.getOrThrow(resolveBranding(settings, ":8443"))
       const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({ ...settings, HTTPS_PORT: "8443" }))
       const configured = yield* resolveOrigin("", "").pipe(Effect.provide(environment))
-      assert.deepStrictEqual(yield* hosts.pipe(Effect.provide(environment)), {
+      const worker = WorkerConfig.layer.pipe(
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({ ...settings, HTTPS_PORT: "8443", WORKER_FILE: "/worker.json" })
+          )
+        )
+      )
+      assert.deepStrictEqual(yield* hosts.pipe(Effect.provide(worker)), {
         auth: configured + "/identity/",
         server: installation.origins.api + "/worker/"
       })

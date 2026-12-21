@@ -4,6 +4,7 @@ import { HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { WorkerConfig } from "../../apps/worker/src/config/WorkerConfig.ts"
 import { start } from "../../apps/worker/src/Execution.ts"
 import type { Send } from "../../apps/worker/src/Pairing.ts"
 import { WorkerError } from "../../apps/worker/src/Transport.ts"
@@ -41,7 +42,17 @@ it.effect("keeps a machine attempt through one missed progress update while the 
     const client = HttpClient.make((request) =>
       Effect.sleep("40 seconds").pipe(Effect.as(HttpClientResponse.fromWeb(request, new Response(image))))
     )
-    const worker = yield* start(send).pipe(Effect.provideService(HttpClient.HttpClient, client), Effect.forkChild)
+    const worker = yield* start(send).pipe(
+      Effect.provideService(HttpClient.HttpClient, client),
+      Effect.provideService(WorkerConfig, {
+        domain: "example.org",
+        port: 443,
+        home: "",
+        file: "/worker.json",
+        capacity: 1
+      }),
+      Effect.forkChild
+    )
 
     while (!(yield* Deferred.isDone(completed)) && !actions.includes("fail")) {
       yield* TestClock.adjust("1 second")

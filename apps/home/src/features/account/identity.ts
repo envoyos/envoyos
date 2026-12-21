@@ -1,17 +1,26 @@
 /**
- * Calls the identity endpoints on the Home origin through the typed contract.
+ * Calls the identity endpoints on the Home origin through the typed contract, without the typed client: the sign-in
+ * page loads no other API code.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import { identityAccount, identityCeremony, identityOwner } from "@envoyos/api/Identity"
+import * as Endpoint from "@envoyos/client/Endpoint"
 import { Effect } from "effect"
 import { FetchHttpClient, type HttpClient } from "effect/http"
-import { HttpApi, HttpApiClient } from "effect/http-api"
 
-const api = HttpApi.make("home").add(identityCeremony, identityAccount, identityOwner)
+const client = () => {
+  const options = { baseUrl: location.origin }
 
-type Client = HttpApiClient.ForApi<typeof api>
+  return {
+    identityCeremony: Endpoint.group(identityCeremony, options),
+    identityAccount: Endpoint.group(identityAccount, options),
+    identityOwner: Endpoint.group(identityOwner, options)
+  }
+}
+
+type Client = ReturnType<typeof client>
 
 /**
  * Runs `call` with a client for this origin. Same-origin fetches send the Home cookie, and a redirect fails.
@@ -19,8 +28,7 @@ type Client = HttpApiClient.ForApi<typeof api>
  * @internal
  */
 export const identity = <A, E>(call: (client: Client) => Effect.Effect<A, E, HttpClient.HttpClient>) =>
-  HttpApiClient.make(api, { baseUrl: location.origin }).pipe(
-    Effect.flatMap(call),
+  Effect.suspend(() => call(client())).pipe(
     Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
     Effect.provide(FetchHttpClient.layer)
   )

@@ -13,11 +13,11 @@ import { Forbidden, QuotaExceeded, RateLimited, Unauthorized, UploadRejected } f
 import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
-import { HttpApiClient } from "effect/http-api"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 
+import * as Endpoint from "./Endpoint.ts"
 import { digest } from "./UploadDigest.ts"
 
 /**
@@ -144,21 +144,20 @@ const storageClient = (options: UploadOptions) => {
   )
 
   // Both groups declare the same endpoints. The base URL already names the application or the share host.
-  return HttpApiClient.fromGroup("csrf" in auth ? storageGroup("application") : shareStorage, {
+  return Endpoint.group("csrf" in auth ? storageGroup("application") : shareStorage, {
     baseUrl: options.base,
     transformClient
   })
 }
 
-type StorageClient = Effect.Success<ReturnType<typeof storageClient>>
+type StorageClient = ReturnType<typeof storageClient>
 
 const command = <A, E>(
   options: UploadOptions,
   call: (client: StorageClient) => Effect.Effect<A, E, HttpClient.HttpClient>,
   timeout: "2 minutes" | "1 hour" = "2 minutes"
 ) =>
-  storageClient(options).pipe(
-    Effect.flatMap(call),
+  call(storageClient(options)).pipe(
     (effect) => fetchOptions(effect, "include"),
     Effect.catch(rejected),
     Effect.timeout(timeout),

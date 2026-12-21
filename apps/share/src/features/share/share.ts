@@ -7,12 +7,12 @@
  * @since 0.0.1
  */
 import { identityShare } from "@envoyos/api/IdentityShare"
+import * as Endpoint from "@envoyos/client/Endpoint"
 import { DocumentView, type ShareAccess, SharedFile, type ShareRedeem } from "@envoyos/protocol/Sharing"
 import { identity } from "@envoyos/react-host/IdentityMark"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
-import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -94,12 +94,11 @@ const main = Effect.gen(function*() {
   }
 
   // The share session travels in `x-share`, never in a body that a log could keep.
-  const shareApi = (session?: string) =>
-    HttpApiClient.fromGroup(identityShare, {
-      baseUrl: location.origin,
-      transformClient: (client) =>
-        session ? HttpClient.mapRequest(client, HttpClientRequest.setHeader("x-share", session)) : client
-    })
+  const withSession = (session?: string) => ({
+    baseUrl: location.origin,
+    transformClient: (client: HttpClient.HttpClient) =>
+      session ? HttpClient.mapRequest(client, HttpClientRequest.setHeader("x-share", session)) : client
+  })
 
   const exchange = <A, E extends { readonly _tag: string }>(
     request: Effect.Effect<A, E, HttpClient.HttpClient>,
@@ -117,10 +116,10 @@ const main = Effect.gen(function*() {
     )
 
   const access = (session: string, payload: typeof ShareAccess.Type, endOnRefusal = true) =>
-    exchange(Effect.flatMap(shareApi(session), (api) => api["share-access"]({ payload })), endOnRefusal)
+    exchange(Endpoint.make(identityShare.endpoints["share-access"], withSession(session))({ payload }), endOnRefusal)
 
   const redeemShare = (payload: typeof ShareRedeem.Type) =>
-    exchange(Effect.flatMap(shareApi(), (api) => api["share-redeem"]({ payload })), false)
+    exchange(Endpoint.make(identityShare.endpoints["share-redeem"], withSession())({ payload }), false)
 
   const submit = (
     pending: string,

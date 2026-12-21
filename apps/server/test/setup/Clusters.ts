@@ -70,37 +70,32 @@ const start = Effect.fnUntraced(function*(project: string) {
   }
   const cluster = { project, env }
 
-  yield* Effect.addFinalizer(() => compose(cluster, "down", ["down", "-v"]).pipe(Effect.orDie))
+  // A test cluster holds nothing worth a graceful shutdown.
+  yield* Effect.addFinalizer(() => compose(cluster, "down", ["down", "-v", "-t", "0"]).pipe(Effect.orDie))
   yield* compose(cluster, "up", ["up", "-d", "--wait", "postgres"])
 
-  const database = Effect.gen(function*() {
-    yield* compose(cluster, "provision", ["run", "--rm", "-T", "--no-deps", "provision"])
-    const address = yield* loopback(cluster, "postgres", "5432")
-    const container = yield* compose(cluster, "ps", ["ps", "-q", "postgres"])
+  // The object store takes seconds to become healthy. It starts once per cluster and comes up during the
+  // migrations; the first storage test waits for it, and each storage test empties its bucket.
+  yield* compose(cluster, "storage up", ["up", "-d", "seaweedfs"])
+  yield* compose(cluster, "provision", ["run", "--rm", "-T", "--no-deps", "provision"])
+  const address = yield* loopback(cluster, "postgres", "5432")
+  const container = yield* compose(cluster, "ps", ["ps", "-q", "postgres"])
 
-    // Two concurrent runners keep the check that migrations serialize on the advisory lock.
-    const migrate = runMigrations("migrate", true)
-    const reports = yield* Effect.all([migrate, migrate], { concurrency: 2 }).pipe(
-      Effect.provide(PgClient.layer({
-        url: Redacted.make("postgresql://migrator:" + env.MIGRATOR_PASSWORD + "@" + address + "/workspace"),
-        maxConnections: 2
-      }))
-    )
+  // Two concurrent runners keep the check that migrations serialize on the advisory lock.
+  const migrate = runMigrations("migrate", true)
+  const reports = yield* Effect.all([migrate, migrate], { concurrency: 2 }).pipe(
+    Effect.provide(PgClient.layer({
+      url: Redacted.make("postgresql://migrator:" + env.MIGRATOR_PASSWORD + "@" + address + "/workspace"),
+      maxConnections: 2
+    }))
+  )
 
-    yield* superuser(
-      cluster,
-      "template",
-      `CREATE DATABASE workspace_template TEMPLATE workspace;
+  yield* superuser(
+    cluster,
+    "template",
+    `CREATE DATABASE workspace_template TEMPLATE workspace;
 ALTER DATABASE workspace_template ALLOW_CONNECTIONS false;`
-    )
-
-    return { address, container, reports }
-  })
-
-  // The object store takes seconds to start, so it starts once per cluster, beside the migrations. Storage tests
-  // empty its bucket instead of recreating it.
-  const storage = compose(cluster, "storage up", ["up", "-d", "--wait", "seaweedfs"])
-  const [{ address, container, reports }] = yield* Effect.all([database, storage], { concurrency: 2 })
+  )
 
   return { project, address, container, env, reports } satisfies Cluster
 })

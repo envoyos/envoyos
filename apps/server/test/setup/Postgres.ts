@@ -60,6 +60,7 @@ ${provision}`
 // Empty the object store's bucket so no file sees another file's objects. Recreating the bucket fails while any
 // object is left, so its confirmation proves the store is empty.
 const resetStorage = Effect.fnUntraced(function*(cluster: Parameters<typeof compose>[0]) {
+  yield* compose(cluster, "storage wait", ["up", "-d", "--wait", "seaweedfs"])
   const output = yield* compose(
     cluster,
     "storage reset",

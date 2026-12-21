@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
+
+import { RouteFailure } from "../../../components/RouteFailure.tsx"
+import { traceAtom } from "../../../features/observability/atoms/traces.ts"
+import { ObservabilitySkeleton } from "../../../features/observability/components/ObservabilitySkeleton.tsx"
 import { TracesScreen } from "../../../features/observability/screens/TracesScreen.tsx"
-import { preloadView } from "../../../lib/routeView.ts"
+import { preload } from "../../../lib/preload.ts"
+import { parseRoute } from "../../../lib/routeView.ts"
 
 /**
  * @stability unstable
@@ -8,7 +13,11 @@ import { preloadView } from "../../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/traces/$traceId")({
-  staticData: { page: "traces" },
-  loader: preloadView("traces"),
+  staticData: { page: "traces", ownsData: true },
+  loaderDeps: ({ search }) => ({ search }),
+  loader: ({ context, location, params }) =>
+    preload(context.registry, traceAtom(params.traceId)(parseRoute(location.href, "traces").view.since)),
+  pendingComponent: ObservabilitySkeleton,
+  errorComponent: RouteFailure,
   component: TracesScreen
 })

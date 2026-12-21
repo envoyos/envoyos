@@ -18,7 +18,7 @@ export function PageActions({ collapsed, search, refresh, update }: {
   return (
     <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 text-xs">
       {!id && ["traces", "logs", "metrics", "errors"].includes(page) && (
-        <TraceFilters view={view} operator={operator} update={update} />
+        <TraceFilters view={view} operator={operator} traces={page === "traces"} update={update} />
       )}
       {["overview", "metrics", "logs", "errors", "database", "traces", "infrastructure"].includes(page) && (
         <ViewMenu

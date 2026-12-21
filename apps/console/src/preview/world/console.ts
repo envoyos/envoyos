@@ -645,7 +645,11 @@ export function createWorld(scenario: string) {
       app: run.app,
       at: run.updated,
       outcome: run.status === "failed" ? "error" : i % 6 === 0 ? "warning" : "info",
-      trace: i % 2 ? trace : trace.slice(0, -3) + "000"
+      trace: i % 2 ? trace : trace.slice(0, -3) + "000",
+      span: null,
+      parent: null,
+      durationMs: null,
+      database: null
     })),
     traces: traceSpans(trace, now - 180000),
     metrics: samples,
@@ -663,7 +667,11 @@ export function createWorld(scenario: string) {
         reason: "Authorization expired",
         outcome: "error",
         at: now - 2 * minute,
-        trace
+        trace,
+        span: null,
+        parent: null,
+        durationMs: null,
+        database: null
       }
     ],
     guests: [{
@@ -903,7 +911,10 @@ export function createWorld(scenario: string) {
         operation: jobs[index % 8],
         outcome: index % 7 === 0 ? "failed" : "completed",
         durationMs: index === 0 ? 1260 : 30 + (index * 833) % 3200,
-        at: now - Math.floor((index + 1) * period / (scenario === "large" ? 101 : 41))
+        at: now - Math.floor((index + 1) * period / (scenario === "large" ? 101 : 41)),
+        span: "root-" + index,
+        parent: null,
+        database: null
       }))
       if (id) {
         const root = roots.find((row) => row.trace === id)

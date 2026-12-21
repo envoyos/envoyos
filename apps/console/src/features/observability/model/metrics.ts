@@ -3,26 +3,28 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Entry } from "../../../lib/records.ts"
+import type { Signal, Signals } from "./signal.ts"
 
 /**
- * Each timestamp starts a bucket. A missing latency is distinct from zero milliseconds.
+ * Each timestamp starts a bucket. A missing latency is distinct from zero milliseconds. `truncated` marks a chart
+ * drawn from a capped read, so `count` is the newest samples rather than a total.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export type MetricChart = {
-  name: string
-  unit: "ms" | "traces" | "logs"
-  source: string
-  count: number
-  times: Array<number>
-  series: Array<{ name: string; values: Array<number | null> }>
+export interface MetricChart {
+  readonly name: string
+  readonly unit: "ms" | "traces" | "logs"
+  readonly count: number
+  readonly truncated: boolean
+  readonly times: ReadonlyArray<number>
+  readonly series: ReadonlyArray<{ readonly name: string; readonly values: ReadonlyArray<number | null> }>
 }
 
-function counts(buckets: ReadonlyArray<ReadonlyArray<Entry>>, field: "outcome" | "app" | "operation") {
-  const label = (row: Entry) => String(row[field] ?? "Unknown")
+function counts(buckets: ReadonlyArray<ReadonlyArray<Signal>>, field: "outcome" | "app" | "operation") {
+  const label = (row: Signal) => row[field] ?? "Unknown"
   const totals = new Map<string, number>()
+
   for (const row of buckets.flat()) totals.set(label(row), (totals.get(label(row)) ?? 0) + 1)
 
   const names = [...totals.keys()].sort((a, b) => totals.get(b)! - totals.get(a)!)
@@ -31,40 +33,45 @@ function counts(buckets: ReadonlyArray<ReadonlyArray<Entry>>, field: "outcome" |
     name,
     values: buckets.map((items) => items.length ? items.filter((row) => label(row) === name).length : null)
   }))
+
   if (visible.length < names.length) {
     series.push({
       name: "Other",
       values: buckets.map((items) => items.length ? items.filter((row) => !visible.includes(label(row))).length : null)
     })
   }
+
   return series
 }
 
-/** @internal */
-export function intervals(records: ReadonlyArray<Entry>) {
-  const samples = records.filter((row) => typeof row.at === "number" && row.at > 0)
+/**
+ * Split records into at most 24 buckets over their observed range.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function intervals(records: ReadonlyArray<Signal>) {
+  const samples = records.filter((row) => row.at > 0)
   if (!samples.length) return undefined
 
-  const times = samples.map((row) => Number(row.at))
+  const times = samples.map((row) => row.at)
   const first = Math.min(...times)
   const span = Math.max(...times) - first + 1
   const width = Math.ceil(span / Math.min(24, Math.ceil(samples.length / 3)))
-  const buckets = Array.from({ length: Math.ceil(span / width) }, (): Array<Entry> => [])
-  for (const row of samples) buckets[Math.floor((Number(row.at) - first) / width)]!.push(row)
+  const buckets = Array.from({ length: Math.ceil(span / width) }, (): Array<Signal> => [])
+
+  for (const row of samples) buckets[Math.floor((row.at - first) / width)]!.push(row)
 
   return { buckets, samples, times: buckets.map((_, index) => first + index * width) }
 }
 
-function charts(records: ReadonlyArray<Entry>, unit: "traces" | "logs"): Array<MetricChart> {
-  const range = intervals(records)
+function charts({ rows, truncated }: Signals, unit: "traces" | "logs"): Array<MetricChart> {
+  const range = intervals(rows)
   if (!range) return []
+
   const { samples, buckets, times } = range
-  const base = {
-    source: String(samples[0]!.source ?? "preview"),
-    times,
-    count: samples.length,
-    unit
-  }
+  const base = { times, count: samples.length, truncated, unit }
+
   if (unit === "logs") {
     return [
       { ...base, name: "Logs by severity", series: counts(buckets, "outcome") },
@@ -78,9 +85,10 @@ function charts(records: ReadonlyArray<Entry>, unit: "traces" | "logs"): Array<M
     { ...base, name: "Traces by operation", series: counts(buckets, "operation") }
   ]
   const durations = buckets.map((items) =>
-    items.flatMap((row) => typeof row.durationMs === "number" ? [row.durationMs] : []).sort((a, b) => a - b)
+    items.flatMap((row) => row.durationMs === null ? [] : [row.durationMs]).sort((a, b) => a - b)
   )
   const count = durations.reduce((total, values) => total + values.length, 0)
+
   if (count) {
     result.unshift({
       ...base,
@@ -93,6 +101,7 @@ function charts(records: ReadonlyArray<Entry>, unit: "traces" | "logs"): Array<M
       }))
     })
   }
+
   return result
 }
 
@@ -102,6 +111,6 @@ function charts(records: ReadonlyArray<Entry>, unit: "traces" | "logs"): Array<M
  * @category presentation
  * @since 0.0.1
  */
-export function metricCharts(traces: ReadonlyArray<Entry>, logs: ReadonlyArray<Entry>) {
+export function metricCharts(traces: Signals, logs: Signals) {
   return [...charts(traces, "traces"), ...charts(logs, "logs")]
 }

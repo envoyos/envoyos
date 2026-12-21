@@ -8,12 +8,16 @@ import { useState } from "react"
 
 import { moveSpan, useSpanSelection } from "../hooks/useSpanSelection.ts"
 
-import { display, type Entry, state, title } from "../../../lib/records.ts"
+import { display, title } from "../../../lib/records.ts"
+import { outcome } from "../model/outcome.ts"
+import type { Signal, Signals } from "../model/signal.ts"
 import { SpanInspector } from "./SpanInspector.tsx"
 
-function elapsed(row: Entry) {
-  return typeof row.durationMs === "number" ? Math.max(0, row.durationMs) : 0
+function elapsed(row: Signal) {
+  return row.durationMs === null ? 0 : Math.max(0, row.durationMs)
 }
+
+const failed = (row: Signal) => outcome(row.outcome) === "failed"
 
 /**
  * Keep the scale independent of search and show missing timings as unknown.
@@ -21,7 +25,10 @@ function elapsed(row: Entry) {
  * @category components
  * @since 0.0.1
  */
-export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visible: ReadonlyArray<Entry> }) {
+export function Waterfall({ trace: { rows, truncated }, visible }: {
+  trace: Signals
+  visible: ReadonlyArray<Signal>
+}) {
   const { selected, select } = useSpanSelection()
   const [sortValue, setSort] = usePreference("traces.sort", "off")
   const sort = sortValue === "on"
@@ -35,7 +42,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
   const [expanded, setExpanded] = useState(true)
   const [wide, setWide] = useState(false)
   const [folds, setFolds] = useState<ReadonlySet<unknown>>(new Set())
-  const children = new Map<unknown, Array<Entry>>()
+  const children = new Map<unknown, Array<Signal>>()
   const ordered = subset.toSorted((a, b) => Number(a.at) - Number(b.at))
   const ids = new Set(ordered.map((row) => row.span).filter(Boolean))
   for (const row of ordered) {
@@ -44,10 +51,10 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
     group.push(row)
     children.set(row.parent, group)
   }
-  const spans: Array<Entry> = []
-  const visited = new Set<Entry>()
-  const branches = new Map<Entry, ReadonlyArray<boolean>>()
-  function visit(row: Entry, path: ReadonlyArray<boolean> = [], hidden = false) {
+  const spans: Array<Signal> = []
+  const visited = new Set<Signal>()
+  const branches = new Map<Signal, ReadonlyArray<boolean>>()
+  function visit(row: Signal, path: ReadonlyArray<boolean> = [], hidden = false) {
     if (visited.has(row)) return
     visited.add(row)
     if (!hidden) {
@@ -67,7 +74,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
   }
   if (!spans.length) return <p className="p-4 text-fg-muted">No matching spans</p>
   const current = spans.find((row) => String(row.span ?? row.id) === selected) ??
-    spans.find((row) => /error|fail|^2$/i.test(state(row))) ?? spans[0]!
+    spans.find(failed) ?? spans[0]!
   const parents = new Map(rows.filter((row) => row.span).map((row) => [row.span, row]))
   const missing = rows.filter((row) => row.parent && !parents.has(row.parent)).length
   const skew = rows.some((row) => row.parent && Number(parents.get(row.parent)?.at) > Number(row.at))
@@ -98,9 +105,9 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
         {skew && (
           <span className="text-warning-fg">A child span starts before its parent. Check the server clocks.</span>
         )}
-        {rows.length >= 500 && <span className="text-warning-fg">Span limit reached</span>}
+        {truncated && <span className="text-warning-fg">Showing the first {rows.length} spans</span>}
         {!!missing && <span className="text-warning-fg">{missing} without a recorded parent</span>}
-        <span>{rows.filter((row) => /error|fail|^2$/i.test(state(row))).length} failed</span>
+        <span>{rows.filter(failed).length} failed</span>
         {!sort && children.size > 0 && (
           <button
             className="ml-auto min-w-24 rounded-md px-2 py-1 hover:bg-hover"
@@ -190,7 +197,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
             </div>
             {spans.map((row, index) => {
               const branch = branches.get(row)?.slice(-6) ?? []
-              const failed = /error|fail|^2$/i.test(state(row))
+              const error = failed(row)
 
               const count = children.get(row.span)?.length ?? 0
               return (
@@ -250,7 +257,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                     >
                       <span
                         className={"inline-block size-2 mr-2 rounded-[1px] " +
-                          (failed ? "bg-danger" : row.database ? "bg-teal-500" : "bg-sky-500")}
+                          (error ? "bg-danger" : row.database ? "bg-teal-500" : "bg-sky-500")}
                       />
                       {title(row)}{" "}
                       <span className="text-[11px] text-fg-muted">
@@ -275,7 +282,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                           " and lasts " +
                           display("durationMs", row.durationMs)}
                         className={"absolute top-1/2 h-2.5 min-w-px -translate-y-1/2 rounded-[1px] " +
-                          (failed
+                          (error
                             ? "bg-danger"
                             : row === request
                             ? "bg-sky-500"

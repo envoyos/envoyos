@@ -8,7 +8,9 @@ import { ArrowUpRightIcon } from "@envoyos/ui/icons"
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, type Entry, humanize, keyedRows, keyOf, title } from "../../../lib/records.ts"
+import { display, humanize } from "../../../lib/records.ts"
+import { outcome } from "../model/outcome.ts"
+import type { Signal } from "../model/signal.ts"
 
 const clock = new Intl.DateTimeFormat(undefined, {
   hourCycle: "h23",
@@ -30,11 +32,11 @@ function operationName(route: string) {
  * @category components
  * @since 0.0.1
  */
-export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
+export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: "traces" | "logs" | "reports" }) {
   const { view, href } = useScreen()
-  const traces = view.page === "traces" || view.page === "errors"
-  const reports = rows[0]?.section === "Reported"
-  const peak = Math.max(1, ...rows.map((row) => Number(row.durationMs ?? 0)))
+  const traces = kind !== "logs"
+  const reports = kind === "reports"
+  const peak = Math.max(1, ...rows.map((row) => row.durationMs ?? 0))
 
   return (
     <div className="mx-3 @min-[720px]:mx-[22px] overflow-auto rounded-xl border border-hairline">
@@ -52,17 +54,16 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
           </tr>
         </thead>
         <tbody>
-          {keyedRows(rows).map(({ row, key }) => {
-            const span = !traces && typeof row.span === "string" ? "&span=" + encodeURIComponent(row.span) : ""
-            const trace = typeof row.trace === "string" ? href("traces", row.trace) + span : undefined
-            const at = Number(row.at)
-            const operation = title(row)
+          {rows.map((row) => {
+            const span = !traces && row.span ? "&span=" + encodeURIComponent(row.span) : ""
+            const trace = row.trace ? href("traces", row.trace) + span : undefined
+            const { at, operation } = row
             const label = operationName(operation)
 
             return (
               <tr
-                key={key}
-                aria-selected={!traces && keyOf(row) === view.id}
+                key={row.id}
+                aria-selected={!traces && row.id === view.id}
                 className="relative border-t border-hairline hover:bg-hover motion-safe:transition-colors focus-within:bg-selected aria-selected:bg-selected"
               >
                 <td>
@@ -71,7 +72,7 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
                       data-record
                       className="block max-w-96 truncate text-[13px] font-medium after:absolute after:inset-0"
                       title={operation}
-                      href={traces ? trace : href("logs", keyOf(row))}
+                      href={traces ? trace : href("logs", row.id)}
                     >
                       {label}
                     </a>
@@ -88,11 +89,11 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
                   )}
                 </td>
                 <td>
-                  <Status row={{ status: row.outcome ?? row.severity ?? "Unknown" }} />
+                  <Status row={{ status: row.outcome || "Unknown" }} />
                 </td>
                 <td>
                   <span className="relative flex items-center gap-2 truncate text-fg-muted w-fit max-w-full">
-                    {row.app ? <AppLink app={String(row.app)} /> : display("app", row.app)}
+                    {row.app ? <AppLink app={row.app} /> : display("app", row.app)}
                   </span>
                 </td>
                 <td>
@@ -103,15 +104,15 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
                 {!reports && (
                   <td className={traces ? "w-44" : "w-32"}>
                     {traces
-                      ? typeof row.durationMs === "number" ?
+                      ? row.durationMs !== null ?
                         (
                           <span className="flex items-center gap-2">
                             <span className="h-1.5 flex-1 rounded bg-field">
                               <span
-                                className={row.outcome === "failed"
+                                className={outcome(row.outcome) === "failed"
                                   ? "block h-full rounded bg-danger"
                                   : "block h-full rounded bg-accent-solid"}
-                                style={{ width: Number(row.durationMs) / peak * 100 + "%" }}
+                                style={{ width: row.durationMs / peak * 100 + "%" }}
                               />
                             </span>
                             {display("durationMs", row.durationMs)}
@@ -122,7 +123,7 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
                       ? (
                         <a
                           href={trace}
-                          title={String(row.trace)}
+                          title={row.trace ?? undefined}
                           className="relative inline-flex items-center gap-1 text-fg-muted hover:text-fg hover:underline"
                         >
                           Open trace <ArrowUpRightIcon size={13} />

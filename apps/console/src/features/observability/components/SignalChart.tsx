@@ -5,11 +5,20 @@
  */
 import { useState } from "react"
 
-import { display, type Entry } from "../../../lib/records.ts"
-
+import { display } from "../../../lib/records.ts"
 import { distribution } from "../model/distribution.ts"
+import type { Signals } from "../model/signal.ts"
 
 type Range = readonly [number, number]
+
+const timeFormat = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23"
+})
+
+const clock = (time: number) => timeFormat.format(time)
 
 /**
  * Keep the chart scale fixed while inspecting a time bucket.
@@ -17,8 +26,8 @@ type Range = readonly [number, number]
  * @category components
  * @since 0.0.1
  */
-export function SignalChart({ rows, traces, range, select }: {
-  rows: ReadonlyArray<Entry>
+export function SignalChart({ signals: { rows, truncated }, traces, range, select }: {
+  signals: Signals
   traces: boolean
   range: Range | undefined
   select: (range: Range | undefined) => void
@@ -28,10 +37,12 @@ export function SignalChart({ rows, traces, range, select }: {
   if (!summary) return null
 
   const { warnings, samples, first, last, width, buckets, durations, peak, errors } = summary
-  const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hourCycle: "h23" })
   const active = hover === undefined ? buckets.find((bucket) => bucket.start === range?.[0]) : buckets[hover]
   const stats = [
-    [traces ? "Traces" : "Log entries", samples.length],
+    [
+      truncated ? (traces ? "Newest traces" : "Newest log entries") : traces ? "Traces" : "Log entries",
+      samples.length
+    ],
     [traces ? "Failed" : "Errors", errors],
     ...traces
       ? []

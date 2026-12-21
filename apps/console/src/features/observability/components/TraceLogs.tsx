@@ -1,17 +1,36 @@
-import { useQuery } from "@envoyos/react/Requests"
+/**
+ * The logs of the selected span.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
+
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, type Entry, title } from "../../../lib/records.ts"
+import { display } from "../../../lib/records.ts"
+import { logsAtom } from "../atoms/logs.ts"
+import type { Signal } from "../model/signal.ts"
 
-/** @stability unstable */
-export function TraceLogs({ current }: { current: Entry }) {
-  const { operator, view, href } = useScreen()
-  const { result, refresh } = useQuery(
-    operator.list({ ...view, page: "logs", id: "", before: "", trace: String(current.trace ?? view.id) })
-  )
-  if (result._tag === "Failure") {
+/**
+ * Read the trace's logs across every app, because one trace can cross apps. The links drop the app filter for the
+ * same reason.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function TraceLogs({ current }: { current: Signal }) {
+  const { view, href } = useScreen()
+  const trace = current.trace ?? view.id
+  const atom = logsAtom({ since: view.since, trace })
+  const result = useAtomValue(atom)
+  const refresh = useAtomRefresh(atom)
+  const loaded = Option.getOrUndefined(AsyncResult.value(result))
+
+  if (!loaded && AsyncResult.isFailure(result)) {
     return (
       <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-fg-muted">
         Couldn’t load logs.
@@ -19,37 +38,53 @@ export function TraceLogs({ current }: { current: Entry }) {
       </div>
     )
   }
-  const entries = result._tag === "Success" ?
-    result.value.filter((row) =>
-      current.trace && row.trace === current.trace && (!row.span || row.span === current.span)
-    ) :
-    undefined
+
+  const link = (record = "") => {
+    const url = new URL(href("logs", record), location.origin)
+
+    url.searchParams.delete("app")
+    url.searchParams.set("trace", trace)
+
+    return url.pathname + url.search
+  }
+  const entries = loaded?.rows.filter((row) => row.trace === trace && (!row.span || row.span === current.span))
+
   return (
-    <Skeleton<ReadonlyArray<Entry>>
+    <Skeleton<ReadonlyArray<Signal>>
       label="Loading logs"
       data={entries}
-      sample={[{ id: "log", status: "Info", at: Date.now(), title: "Trace operation" }]}
+      sample={[{
+        id: "log",
+        source: "local",
+        at: Date.now(),
+        app: null,
+        operation: "Trace operation",
+        outcome: "info",
+        trace: null,
+        span: null,
+        parent: null,
+        durationMs: null,
+        database: null
+      }]}
     >
       {(logs) => (
         <div className="grid gap-2 text-xs">
-          <a
-            className="font-medium text-accent hover:underline"
-            href={href("logs") + "&trace=" + encodeURIComponent(String(current.trace ?? view.id))}
-          >
-            All logs in trace ({result._tag === "Success" ? result.value.length : logs.length}) →
+          <a className="font-medium text-accent hover:underline" href={link()}>
+            All logs in trace ({loaded?.truncated ? "newest " : ""}
+            {loaded?.rows.length ?? logs.length}) →
           </a>
           {logs.length
             ? logs.map((row) => (
               <a
-                key={String(row.id)}
-                href={href("logs", String(row.id)) + "&trace=" + encodeURIComponent(String(current.trace ?? view.id))}
+                key={row.id}
+                href={link(row.id)}
                 className="rounded-md p-2 wrap-anywhere hover:bg-hover motion-safe:transition-colors"
               >
                 <span className="mb-1 flex flex-wrap items-center justify-between gap-2 text-fg-muted">
-                  <Status row={row} />
+                  <Status row={{ status: row.outcome }} />
                   <span className="tabular-nums">{display("at", row.at)}</span>
                 </span>
-                {title(row)}
+                {row.operation}
               </a>
             ))
             : <span className="text-fg-muted">No logs for this span in the selected time range.</span>}

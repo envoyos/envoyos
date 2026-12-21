@@ -1,12 +1,14 @@
-import { renderFilterValue } from "../../../components/ViewMenu.tsx"
 /**
- * Trace filters use the registered applications even when the current window is empty.
+ * Trace filters use the installed applications even when the current window is empty.
+ * @stability unstable
  * @since 0.0.1
  */
-import { useQuery } from "@envoyos/react/Requests"
 import { FilterMenu } from "@envoyos/ui/filter-menu"
+
+import { renderFilterValue } from "../../../components/ViewMenu.tsx"
+import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
-import { keyOf, type View } from "../../../lib/records.ts"
+import type { View } from "../../../lib/records.ts"
 
 const modes = { slow: "Slow", failures: "Failed" }
 const allApps = "All applications"
@@ -17,15 +19,14 @@ const allApps = "All applications"
  * @category components
  * @since 0.0.1
  */
-export function TraceFilters({ operator, view, update }: {
+export function TraceFilters({ operator, view, traces, update }: {
   operator: ReturnType<typeof bind>
   view: View
+  traces: boolean
   update: (key: string, value: string) => void
 }) {
-  const { result } = useQuery(
-    operator.list({ page: "applications", since: view.since, before: "", id: "", mode: "all" })
-  )
-  const apps = new Set(["system", ...(result._tag === "Success" ? result.value.map(keyOf) : [])])
+  const { identities } = useInstalledApps(operator)
+  const apps = new Set(["system", ...[...identities.values()].map(({ slug }) => slug)])
   const selected = view.app?.split(",") ?? []
   for (const app of selected) apps.add(app)
 
@@ -39,7 +40,7 @@ export function TraceFilters({ operator, view, update }: {
         options={[...apps].sort()}
         change={(values) => update("app", values.join(","))}
       />
-      {view.page === "traces" && (
+      {traces && (
         <FilterMenu
           renderValue={renderFilterValue}
           label="Trace type"

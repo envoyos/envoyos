@@ -142,7 +142,7 @@ function GenericPageSkeleton() {
 
 /** @internal */
 export function PageSkeleton({ detail }: { detail: boolean }) {
-  const { view } = useScreen()
+  const { view, name } = useScreen()
   const { page } = view
   if (detail && page !== "traces") return <InspectorSkeleton fullPage />
   const Layout = pages[page]
@@ -154,7 +154,7 @@ export function PageSkeleton({ detail }: { detail: boolean }) {
     )
   }
 
-  if (page === "metrics" || page === "errors") return <MetricCards />
+  if (page === "metrics" || page === "errors") return <MetricCards metrics={page === "metrics"} name={name} />
   if (page === "infrastructure") return <ResourceCards />
 
   return (

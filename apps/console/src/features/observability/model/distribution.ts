@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type Entry, state } from "../../../lib/records.ts"
+import { outcome } from "./outcome.ts"
+import type { Signal } from "./signal.ts"
 
 /**
  * Use inclusive millisecond bounds so the latest record stays in the last bucket.
@@ -11,11 +12,10 @@ import { type Entry, state } from "../../../lib/records.ts"
  * @category models
  * @since 0.0.1
  */
-export function distribution(rows: ReadonlyArray<Entry>) {
-  const samples = rows.filter((row) => typeof row.at === "number")
+export function distribution(samples: ReadonlyArray<Signal>) {
   if (!samples.length) return null
 
-  const times = samples.map((row) => Number(row.at))
+  const times = samples.map((row) => row.at)
   const first = Math.min(...times)
   const last = Math.max(...times)
   const width = Math.max(1, Math.ceil((last - first + 1) / 36))
@@ -29,13 +29,14 @@ export function distribution(rows: ReadonlyArray<Entry>) {
   const durations: Array<number> = []
 
   for (const row of samples) {
-    const bucket = buckets[Math.floor((Number(row.at) - first) / width)]!
+    const bucket = buckets[Math.floor((row.at - first) / width)]!
+    const result = outcome(row.outcome)
 
     bucket.count++
-    if (/error|fail|fatal|^2$/i.test(state(row))) bucket.errors++
-    else if (/^warn(ing)?$/i.test(state(row))) bucket.warnings++
+    if (result === "failed") bucket.errors++
+    else if (result === "warning") bucket.warnings++
 
-    if (typeof row.durationMs === "number") {
+    if (row.durationMs !== null) {
       durations.push(row.durationMs)
       bucket.slowest = Math.max(bucket.slowest, row.durationMs)
     }

@@ -1,6 +1,5 @@
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
 
 /** @internal */
 export function SignalCharts() {
@@ -14,9 +13,7 @@ export function SignalCharts() {
 }
 
 /** @internal */
-export function MetricCards() {
-  const { view, name } = useScreen()
-  const metrics = view.page === "metrics"
+export function MetricCards({ metrics, name }: { metrics: boolean; name: string }) {
   return (
     <div role="status">
       <span className="sr-only">Loading {name}</span>

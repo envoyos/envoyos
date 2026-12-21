@@ -21,7 +21,7 @@ import { useEffect } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
-import { deliveryStatusAtom } from "../../observability/atoms/telemetry.ts"
+import { deliveryStatusAtom } from "../../observability/atoms/delivery.ts"
 import { ServiceLimitsForm } from "../model/hostSettingsForm.ts"
 import { StaleDraft } from "./StaleDraft.tsx"
 

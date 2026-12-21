@@ -7,8 +7,6 @@ import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import { toolPreview } from "./world/toolPreview.ts"
 
-import { appMetrics } from "../features/observability/model/dashboard.ts"
-import { metricCharts } from "../features/observability/model/metrics.ts"
 import { bind } from "../lib/atomRegistry.ts"
 import { pageSizes } from "../lib/records.ts"
 import { previewActions, previewHostSettings } from "./actions.ts"
@@ -72,17 +70,45 @@ export function preview(scenario: string) {
           }
           const items = [...records(view)]
           if (view.page === "accounts") return items.map((item) => ({ ...item, environment: "production" }))
+          const minutes = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[view.since]
+          const window = { from: now - minutes * minute, to: now }
+          const signals = (rows: ReadonlyArray<object>) => ({ source: "local", ...window, truncated: false, rows })
+          const sample = (panel: string, values: Record<string, number>, freshness = "current") => ({
+            panel,
+            scope: "axiom",
+            ...window,
+            freshness: scenario === "stale" ? "stale" : freshness,
+            collectedAt: now,
+            values
+          })
+          const delivery = {
+            provider: "axiom",
+            errors: "internal",
+            since: now - 1380 * minute,
+            counts: {
+              redacted_messages: 12,
+              traces_exported: 8214,
+              logs_exported: 41206,
+              metrics_exported: 7210,
+              errors_reported: 3,
+              logs_dropped: scenario === "partial" ? 18 : 0
+            },
+            faults: fixtures.errors.filter((row) => "section" in row)
+          }
           if (view.page === "errors") {
-            return [
-              ...(view.app ? [] : items),
-              ...records({ ...view, page: "traces", mode: "failures" }).map((row) => ({ ...row, section: "Failures" }))
-            ]
+            const failures = signals(records({ ...view, page: "traces", mode: "failures" }))
+            if (view.app) return [{ failures }]
+
+            const values = Object.fromEntries(
+              fixtures.errors.flatMap((row) => "name" in row ? [[row.name, row.value]] : [])
+            )
+
+            return [{ summary: sample("errors", values), delivery, failures }]
           }
           if (view.page !== "metrics") return items
 
-          const traces = records({ ...view, page: "traces", mode: "all" })
-          const logs = records({ ...view, page: "logs" })
-          const minutes = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[view.since]
+          const traces = signals(records({ ...view, page: "traces", mode: "all" }))
+          const logs = signals(records({ ...view, page: "logs" }))
           const requests = Math.round(18324 * minutes / 60)
           const errors = Math.ceil(3 * minutes / 60)
           if (view.app) {
@@ -98,48 +124,31 @@ export function preview(scenario: string) {
               values[app + ".requests"] = Math.round(requests * share)
               values[app + ".errors"] = Math.round(errors * failed / 3)
             }
-            return appMetrics(view.app, traces, scenario === "partial" ? undefined : logs, {
-              scope: "axiom",
-              freshness: scenario === "stale" ? "stale" : "current",
-              values
-            }, Object.hasOwn(dashboards, view.app) ? dashboards[view.app] : undefined)
+            return [{
+              traces,
+              ...scenario === "partial" ? {} : { logs },
+              totals: sample("applications", values),
+              ...Object.hasOwn(dashboards, view.app) ? { dashboard: dashboards[view.app] } : {}
+            }]
           }
-          const metrics = Object.entries({
-            requests,
-            server_errors: errors,
-            p95_seconds: 0.084,
-            Throughput: requests / (minutes * 60),
-            "Error ratio": errors * 100 / requests,
-            workflows_queued: 1,
-            workflows_oldest_seconds: 12,
-            machines_stale: 0,
-            installed_jobs_running: 2,
-            installed_jobs_capacity: 6,
-            machines_slots: 8,
-            machines_utilization_percent: 62.5
-          }).map(([name, value], i) => ({
-            name,
-            value,
-            scope: "axiom",
-            freshness: scenario === "stale" ? "stale" : scenario === "partial" && i % 2 ? "unavailable" : "current"
-          }))
-          return [...metrics, {
-            name: "Delivery",
-            delivery: {
-              provider: "axiom",
-              errors: "internal",
-              since: now - 1380 * minute,
-              counts: {
-                redacted_messages: 12,
-                traces_exported: 8214,
-                logs_exported: 41206,
-                metrics_exported: 7210,
-                errors_reported: 3,
-                logs_dropped: scenario === "partial" ? 18 : 0
-              },
-              faults: []
-            }
-          }, ...metricCharts(traces, logs)]
+
+          return [{
+            overview: sample("overview", { requests, server_errors: errors, p95_seconds: 0.084 }),
+            ...scenario === "partial" ? {} : {
+              workflows: sample("workflows", {
+                workflows_queued: 1,
+                workflows_oldest_seconds: 12,
+                machines_stale: 0,
+                installed_jobs_running: 2,
+                installed_jobs_capacity: 6,
+                machines_slots: 8,
+                machines_utilization_percent: 62.5
+              })
+            },
+            traces,
+            logs,
+            delivery
+          }]
         })).pipe(delay, failRefresh("list", view))
     },
     detail: (view) => {

@@ -1,6 +1,6 @@
 import { useRouter, useRouterState } from "@tanstack/react-router"
 import type { KeyboardEvent } from "react"
-import type { Entry } from "../../../lib/records.ts"
+import type { Signal } from "../model/signal.ts"
 
 /**
  * Replace the span in the URL without adding every selection to browser history.
@@ -14,7 +14,7 @@ export function useSpanSelection() {
   const url = new URL(location, window.location.origin)
   const selected = url.searchParams.get("span")
 
-  function select(row: Entry) {
+  function select(row: Signal) {
     url.searchParams.set("span", String(row.span ?? row.id))
     router.history.replace(url.pathname + "?" + url.searchParams)
   }
@@ -29,7 +29,7 @@ export function useSpanSelection() {
  * @since 0.0.1
  */
 export function moveSpan(event: KeyboardEvent<HTMLButtonElement>, { spans, index, sort, count, folds, setFolds }: {
-  spans: ReadonlyArray<Entry>
+  spans: ReadonlyArray<Signal>
   index: number
   sort: boolean
   count: number

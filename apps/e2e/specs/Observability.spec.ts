@@ -78,3 +78,19 @@ test("a keyboard-selected log interval opens its trace on a narrow screen", asyn
   await results.getByRole("link", { name: "Open trace" }).first().click()
   await expect(page.getByRole("complementary", { name: "Span inspector" })).toBeVisible()
 })
+
+test("a trace's logs include other apps and the trace renders after reload", async ({ page, baseURL }) => {
+  await page.goto((baseURL ?? consoleOrigin) + "/traces?preview=workspace&app=tide")
+  await page.locator("[data-record]").first().click()
+
+  const waterfall = page.getByRole("region", { name: "Trace waterfall" })
+  const inspector = waterfall.getByRole("complementary", { name: "Span inspector" })
+
+  await inspector.getByRole("button", { name: "Logs", exact: true }).click()
+  await expect(inspector.getByRole("link", { name: /Generate thumbnails/ })).toBeVisible()
+  await expect(inspector.getByRole("link", { name: /All logs in trace/ })).not.toHaveAttribute("href", /app=/)
+
+  await page.reload()
+  await expect(waterfall).toBeVisible()
+  await expect(waterfall.getByRole("button", { name: /^Sync account/ }).first()).toBeVisible()
+})

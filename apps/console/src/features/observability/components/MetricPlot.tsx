@@ -7,11 +7,17 @@ import { useState } from "react"
 
 import { humanize } from "../../../lib/records.ts"
 import type { MetricChart } from "../model/metrics.ts"
+import { outcome } from "../model/outcome.ts"
 
 const palette = ["#419af5", "#22bd94", "#ef9650", "#ad85ed", "#ec6888", "#46baca"]
 
-const color = (label: string, index: number) =>
-  /error|fail|fatal/i.test(label) ? "#f56661" : /warn/i.test(label) ? "#eda343" : palette[index % palette.length]
+const colors = { failed: "#f56661", warning: "#eda343" }
+
+const color = (label: string, index: number) => {
+  const result = outcome(label)
+
+  return result === "ok" ? palette[index % palette.length] : colors[result]
+}
 
 const clock = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
@@ -41,7 +47,14 @@ export function MetricGrid({ charts }: { charts: ReadonlyArray<MetricChart> }) {
             key={chart.name}
             chart={chart}
             aligned={cursor?.signal === signal ? cursor.index : undefined}
-            inspect={(index) => setCursor(index === undefined ? undefined : { signal, index })}
+            inspect={(index) =>
+              setCursor((current) =>
+                index === undefined
+                  ? undefined
+                  : current?.signal === signal && current.index === index
+                  ? current
+                  : { signal, index }
+              )}
           />
         )
       })}
@@ -87,7 +100,10 @@ export function MetricPlot({ chart, aligned, inspect }: {
     <article className="@container min-w-0 rounded-xl border border-hairline bg-panel/40 px-4 py-3 text-xs tabular-nums">
       <header className="flex flex-wrap justify-between items-center gap-2">
         <h3 className="min-w-0 wrap-anywhere text-[13px] font-medium">{chart.name}</h3>
-        <span className="text-fg-muted">{chart.count} {chart.count === 1 ? "sample" : "samples"}</span>
+        <span className="text-fg-muted">
+          {chart.truncated ? "Newest " : ""}
+          {chart.count} {chart.count === 1 ? "sample" : "samples"}
+        </span>
       </header>
       <div
         className="relative mt-6 mb-8 ml-14 mr-2 h-36 outline-offset-4 cursor-crosshair"

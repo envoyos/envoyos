@@ -9,7 +9,8 @@ import { SearchField } from "@envoyos/ui/input"
 import { useState } from "react"
 
 import { Status } from "../../../components/Status.tsx"
-import { display, type Entry, fields, humanize, title } from "../../../lib/records.ts"
+import { display, fields, humanize, title } from "../../../lib/records.ts"
+import type { Signal } from "../model/signal.ts"
 import { spanTiming } from "../model/spanTiming.ts"
 import { TraceLogs } from "./TraceLogs.tsx"
 
@@ -27,12 +28,12 @@ const databaseLabels: Record<string, string> = {
  * @since 0.0.1
  */
 export function SpanInspector({ current, rows, visible, start, afterResponse, navigate }: {
-  current: Entry
-  rows: ReadonlyArray<Entry>
-  visible: ReadonlyArray<Entry>
+  current: Signal
+  rows: ReadonlyArray<Signal>
+  visible: ReadonlyArray<Signal>
   start: number
   afterResponse: boolean
-  navigate: (span: Entry) => void
+  navigate: (span: Signal) => void
 }) {
   const [panel, setPanel] = useState("Fields")
   const [query, setQuery] = useState("")

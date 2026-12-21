@@ -9,17 +9,32 @@ import { useRouter, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
 
 import { Collection } from "../../../components/Collection.tsx"
+import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { logsAtom } from "../atoms/logs.ts"
+import { ObservabilitySkeleton } from "../components/ObservabilitySkeleton.tsx"
 import { SignalChart } from "../components/SignalChart.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
+import { type Signals, visibleRows } from "../model/signal.ts"
 
 /**
- * Keep the selected histogram range scoped to this log stream.
+ * The logs of the window, filtered by app, level and trace from the URL.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function LogsScreen() {
+  const { view } = useScreen()
+
+  return (
+    <QueryState atom={logsAtom(view)} name="logs" pending={<ObservabilitySkeleton />}>
+      {(logs) => <LogList key={[view.since, view.app, view.level, view.trace].join("|")} logs={logs} />}
+    </QueryState>
+  )
+}
+
+// Keyed by the filter, so a selected histogram range never outlives the stream it was chosen from.
+function LogList({ logs }: { logs: Signals }) {
   const screen = useScreen()
   const [range, setRange] = useState<readonly [number, number]>()
   const router = useRouter()
@@ -39,9 +54,10 @@ export function LogsScreen() {
 
   return (
     <>
-      {!!screen.rows.length && <SignalChart rows={screen.rows} traces={false} range={range} select={setRange} />}
+      {!!logs.rows.length && <SignalChart signals={logs} traces={false} range={range} select={setRange} />}
       <Collection
         {...screen}
+        rows={logs.rows}
         range={range}
         clearRange={() => setRange(undefined)}
         search={{ value: url.searchParams.get("q") ?? "", change: (term) => update("q", term) }}
@@ -61,7 +77,7 @@ export function LogsScreen() {
           </>
         }
       >
-        {(rows) => <SignalRows rows={rows} />}
+        {(rows) => <SignalRows kind="logs" rows={visibleRows(logs.rows, rows)} />}
       </Collection>
     </>
   )

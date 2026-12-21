@@ -4,10 +4,11 @@
  * @since 0.0.1
  */
 import { NodeServices } from "@effect/platform-node"
-import { Effect, FileSystem, Path, Schema } from "effect"
+import { Effect, FileSystem, Path, Schema, type Types } from "effect"
 import { createHash } from "node:crypto"
 
 import { recovery as recoveryProgram } from "./inline/Recovery.ts"
+import { type BuildAsset, type BuildChunk, type LandingGraph, landingGraph } from "./Landing.ts"
 
 const types: Record<string, string> = {
   html: "text/html; charset=utf-8",
@@ -90,33 +91,75 @@ const deliver = Effect.fnUntraced(function*(root: string, bundle: object) {
 
   const emitted = new Set([...Object.keys(bundle), guard])
   const release = digest(JSON.stringify(yield* inventory(root, emitted))).slice(0, 24)
-  const html = path.join(root, "index.html")
-  const source = yield* fs.readFileString(html)
-  if (!source.includes("<head>")) return yield* new AssetError({ reason: "Malformed" })
+  const documents = new Set(["index.html", ...[...emitted].filter((file) => /^[\w-]+\.html$/.test(file))])
 
-  yield* fs.writeFileString(
-    html,
-    source.replace(
-      "<head>",
-      "<head><meta name=\"asset-release\" content=\"" + release + "\"><script defer src=\"/" + guard +
-        "\"></script>"
+  for (const document of documents) {
+    const html = path.join(root, document)
+    const source = yield* fs.readFileString(html)
+    if (!source.includes("<head>")) return yield* new AssetError({ reason: "Malformed" })
+
+    yield* fs.writeFileString(
+      html,
+      source.replace(
+        "<head>",
+        "<head><meta name=\"asset-release\" content=\"" + release + "\"><script defer src=\"/" + guard +
+          "\"></script>"
+      )
     )
-  )
+  }
 
   const files = yield* inventory(root, emitted)
   yield* fs.writeFileString(path.join(root, "asset-manifest.json"), JSON.stringify({ release, files }))
 })
 
+// Vite links the entry's static imports itself. Everything else a landing needs would start only after the entry runs.
+const preloadLinks = (graph: LandingGraph) =>
+  graph.preload.map((file) =>
+    file.endsWith(".css")
+      ? "<link rel=\"preload\" as=\"style\" crossorigin href=\"/" + file + "\">"
+      : "<link rel=\"modulepreload\" crossorigin href=\"/" + file + "\">"
+  ).join("")
+
 /**
- * Include this plugin in the application's Vite configuration when serving it through web().
+ * Include this plugin in the application's Vite configuration when serving it through web(). `landings` maps each HTML
+ * document to the source modules, relative to the Vite root, that its route needs at once. The plugin links every
+ * chunk of that landing outside the entry's static closure with `modulepreload`, so the route loads in one request
+ * wave. A document other than `index.html` is written as a copy of `index.html` with its own links.
  * @category building
  * @stability unstable
  * @since 0.0.1
  */
-export function assetDelivery() {
+export function assetDelivery(options?: { readonly landings?: Readonly<Record<string, ReadonlyArray<string>>> }) {
+  let base = ""
+
   return {
     name: "envoyos-assets",
     apply: "build" as const,
+    configResolved(config: { readonly root: string }) {
+      base = config.root
+    },
+    generateBundle: {
+      order: "post" as const,
+      handler(
+        this: { emitFile(file: { type: "asset"; fileName: string; source: string }): string },
+        _options: unknown,
+        bundle: Record<string, BuildChunk | Types.Mutable<BuildAsset>>
+      ) {
+        if (!options?.landings) return
+
+        const index = bundle["index.html"]
+        if (index?.type !== "asset") throw new Error("Expected index.html in the Vite bundle.")
+
+        const template = String(index.source)
+        for (const [document, modules] of Object.entries(options.landings)) {
+          const graph = landingGraph(Object.values(bundle), modules.map((module) => base + "/" + module))
+          const source = template.replace("</head>", () => preloadLinks(graph) + "</head>")
+
+          if (document === "index.html") index.source = source
+          else this.emitFile({ type: "asset", fileName: document, source })
+        }
+      }
+    },
     writeBundle(options: { readonly dir?: string | undefined }, bundle: object) {
       const root = options.dir
       if (!root) throw new Error("Expected a Vite output directory.")

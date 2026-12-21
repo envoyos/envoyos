@@ -107,7 +107,7 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
     header Cache-Control "no-store"
     header Referrer-Policy no-referrer
     header Content-Security-Policy "{$CSP_AUTH}"
-    rewrite * /index.html
+    rewrite * /auth.html
     file_server
   }
   handle /frames/* {

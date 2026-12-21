@@ -71,12 +71,16 @@ Effect.gen(function*() {
     const immutable = [...files.values()].filter((file) => file.immutable).map((file) => "/" + file.path)
     const site = "import site " + dir
     routes[0] = routes[0]!.replace(site, [site, release, ...immutable].join(" "))
-    const html = yield* fs.readFileString(root + "/index.html")
     const manifest = yield* fs.readFileString(root + manifestPath)
     yield* fs.makeDirectory("/tmp/" + dir + "/assets", { recursive: true })
-    const document = documentFor(html, config, id)
-    rendered.push({ id, html: document })
-    yield* fs.writeFileString("/tmp/" + dir + "/index.html", document)
+    // Every top-level document is one landing of the app, such as Home's `auth.html`. Frames stay as built.
+    for (const { path } of files.values()) {
+      if (!/^[\w-]+\.html$/.test(path)) continue
+
+      const document = documentFor(yield* fs.readFileString(root + "/" + path), config, id)
+      if (path === "index.html") rendered.push({ id, html: document })
+      yield* fs.writeFileString("/tmp/" + dir + "/" + path, document)
+    }
     yield* fs.writeFileString("/tmp/" + dir + manifestPath, manifestFor(manifest, app))
     if (id === "home") {
       const auth = "/assets/auth.webmanifest"

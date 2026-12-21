@@ -19,23 +19,21 @@ export const buildKit = Effect.tryPromise(() => build({
 // The landing routes of each app, the single source for the budget and for the documents `assetDelivery` writes. A
 // landing's chunks and their static imports count, because the browser needs them before the route renders. TanStack
 // splits route files into `?tsr-split` modules, which count as their file. Limits are compressed bytes of the document,
-// JavaScript and CSS. `late` allows a second wave until the document preloads the landing's chunks. Raise a limit only
-// with a measured reason. Phase 11 sets every row once from the merged build.
-const landings: Record<string, ReadonlyArray<Landing & { readonly late?: true }>> = {
+// JavaScript and CSS. A landing chunk the document does not preload fails the build. Raise a limit only with a measured
+// reason. Phase 11 sets every row once from the merged build.
+const landings: Record<string, ReadonlyArray<Landing>> = {
   home: [
     {
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/index.tsx"],
-      bytes: 560606,
-      late: true
+      bytes: 560606
     },
     {
       route: "/auth",
-      document: "index.html",
+      document: "auth.html",
       modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
-      bytes: 560606,
-      late: true
+      bytes: 560606
     }
   ],
   console: [
@@ -44,12 +42,19 @@ const landings: Record<string, ReadonlyArray<Landing & { readonly late?: true }>
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx", "src/lib/atomRegistry.ts"],
-      bytes: 764864,
-      late: true
+      bytes: 764864
     }
   ],
-  share: [{ route: "/", document: "index.html", modules: ["src/features/share/share.ts"], bytes: 208611, late: true }],
+  share: [{ route: "/", document: "index.html", modules: ["src/features/share/share.ts"], bytes: 208611 }],
   uikit: [{ route: "/", document: "index.html", modules: [], bytes: 314489 }]
+}
+
+// Each document preloads the union of its landings' modules. Console's signed-out visitor fetches the signed-in shell it
+// needs right after sign-in.
+const documents = (rows: ReadonlyArray<Landing>) => {
+  const modules: Record<string, Array<string>> = {}
+  for (const row of rows) modules[row.document] = [...new Set([...modules[row.document] ?? [], ...row.modules])]
+  return modules
 }
 
 /**
@@ -66,7 +71,7 @@ export const buildSystem = Effect.gen(function*() {
   for (const name of Object.keys(landings)) {
     const result = yield* Effect.tryPromise(() => build({
       define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(releaseKey) } : {},
-      plugins: name === "uikit" ? [] : [assetDelivery()],
+      plugins: name === "uikit" ? [] : [assetDelivery({ landings: documents(landings[name]) })],
       root: "apps/" + name,
       configFile: "apps/" + name + "/vite.config.ts"
     }))
@@ -87,7 +92,7 @@ export const buildSystem = Effect.gen(function*() {
       if (landing.files && cost.files.length > landing.files) {
         failures.push(label + " loads " + cost.files.length + " files, limit " + landing.files)
       }
-      if (cost.late.length && !landing.late) {
+      if (cost.late.length) {
         failures.push(label + " loads chunks in a second wave: " + cost.late.join(", "))
       }
     }

@@ -135,7 +135,8 @@ http://api.{$DOMAIN}:8080 {
 			root /tmp/{args[0]}
 		}
 	}
-	handle /index.html {
+	@documents path_regexp ^/[^/]+[.]html$
+	handle @documents {
 		header Cache-Control "no-cache"
 		file_server {
 			root /tmp/{args[0]}
@@ -156,7 +157,7 @@ http://{$HOME_HOST}:8080 {
 		header Cache-Control "no-store"
 		header Referrer-Policy no-referrer
 		header Content-Security-Policy "{$CSP_AUTH}"
-		rewrite * /index.html
+		rewrite * /auth.html
 		file_server {
 			root /tmp/sites/home
 		}

@@ -63,7 +63,8 @@ export const transportHeader = (domain: string) =>
 
 /**
  * Placeholder values for one edge start. Hashes come from the exact HTML this edge will serve, so a change to the
- * rendered document cannot drift from its header. `/auth` serves the Home document under the auth policy.
+ * rendered document cannot drift from its header. `/auth` serves Home's `auth.html` under the auth policy. It differs
+ * from `index.html` only in its preload links, so it carries the same inline scripts.
  *
  * @stability unstable
  * @category policies

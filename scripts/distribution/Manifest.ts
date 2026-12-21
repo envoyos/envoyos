@@ -37,7 +37,6 @@ const manifest = Schema.Struct({
   images: Schema.Struct({
     server: image,
     web: image,
-    recovery: image,
     maintenance: image,
     agent: image,
     collector: image

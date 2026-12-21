@@ -1,4 +1,0 @@
-https://repository {
-  tls /run/secrets/drill_ca /run/secrets/drill_key
-  reverse_proxy storage:8333
-}

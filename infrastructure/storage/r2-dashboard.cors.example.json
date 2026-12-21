@@ -1,9 +1,0 @@
-[
-  {
-    "AllowedOrigins": ["https://drive.example.com", "https://share.example.com"],
-    "AllowedMethods": ["GET", "HEAD", "PUT"],
-    "AllowedHeaders": ["Content-Type", "Range"],
-    "ExposeHeaders": ["ETag", "Content-Range", "Content-Length", "Content-Disposition"],
-    "MaxAgeSeconds": 300
-  }
-]

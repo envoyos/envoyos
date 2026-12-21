@@ -106,7 +106,6 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const up = (...services: Array<string>) => compose("up", "-d", "--wait", "--wait-timeout", "120", ...services)
   const prepare = Effect.gen(function*() {
     yield* compose("config", "--quiet")
-    yield* run("docker", ["pull", release.images.recovery])
     yield* compose(
       "pull",
       "agent",

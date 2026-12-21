@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Console, Effect, Schedule, Stream } from "effect"
+import { Console, Effect, FileSystem, Schedule, Stream } from "effect"
 import { Command } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
@@ -21,8 +21,19 @@ const docker = Effect.fnUntraced(function*(args: ReadonlyArray<string>) {
   return output.trim()
 }, Effect.scoped)
 
+// The portable file requires release images and volumes, so `docker compose config` cannot resolve it here.
+const postgresImage = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const compose = yield* fs.readFileString("infrastructure/portable/compose.yaml")
+  const image = /^ {2}postgres:\n {4}image: (?:&\S+ )?(\S+)$/m.exec(compose)?.[1]
+
+  if (!image) return yield* Effect.fail("infrastructure/portable/compose.yaml names no postgres image")
+
+  return image
+})
+
 const run = Effect.fn("Database.rehearseUpgrade")(function*() {
-  const image = yield* docker(["compose", "-f", "infrastructure/compose.yaml", "config", "--images", "postgres"])
+  const image = yield* postgresImage
   const id = yield* Effect.acquireRelease(
     docker(["run", "--detach", "--network", "none", "--env", "POSTGRES_HOST_AUTH_METHOD=trust", image]),
     (id) => docker(["rm", "--force", "--volumes", id]).pipe(Effect.orDie)

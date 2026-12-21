@@ -40,8 +40,7 @@ Effect.gen(function*() {
       web: yield* Config.NonEmptyString("WEB_IMAGE"),
       maintenance: yield* Config.NonEmptyString("MAINTENANCE_IMAGE"),
       agent: yield* Config.NonEmptyString("AGENT_IMAGE"),
-      collector: yield* Config.NonEmptyString("COLLECTOR_IMAGE"),
-      recovery: yield* Config.NonEmptyString("RECOVERY_IMAGE")
+      collector: yield* Config.NonEmptyString("COLLECTOR_IMAGE")
     },
     installer: {
       url: "https://github.com/" + repository + "/releases/download/" + tag + "/envoyos.tar.gz",

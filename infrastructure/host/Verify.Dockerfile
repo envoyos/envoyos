@@ -1,7 +1,0 @@
-FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
-WORKDIR /workspace
-COPY . .
-RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
-RUN pnpm check && pnpm build
-ENTRYPOINT ["node", "scripts/dist/bin.js", "--version"]

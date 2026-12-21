@@ -98,8 +98,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
         web: "ghcr.io/example/os/web@sha256:" + digest,
         maintenance: "ghcr.io/example/os/maintenance@sha256:" + digest,
         agent: "ghcr.io/example/os/agent@sha256:" + digest,
-        collector: "ghcr.io/example/os/collector@sha256:" + digest,
-        recovery: "ghcr.io/example/os/recovery@sha256:" + digest
+        collector: "ghcr.io/example/os/collector@sha256:" + digest
       },
       installer: { url: "https://example.org/os.tar.gz", sha256: digest },
       migrations: ["20261213161830_baseline:" + digest]

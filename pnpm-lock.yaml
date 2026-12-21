@@ -833,9 +833,6 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
-      '@envoyos/crypto':
-        specifier: workspace:*
-        version: link:../crypto
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

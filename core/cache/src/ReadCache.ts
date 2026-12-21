@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Cache, Clock, Context, Effect, Layer, Metric, Option, Schema, Semaphore } from "effect"
+import { createHash } from "node:crypto"
 
 import { cacheConfig, connectValkey } from "./CacheConfig.ts"
 
@@ -92,8 +92,9 @@ const make = Effect.gen(function*() {
   const read = Effect.fnUntraced(
     function*<A, I, E, R>(input: ReadKey, schema: Schema.Codec<A, I>, load: Effect.Effect<A, E, R>) {
       const { operation, app, audience, revision, args } = input
+      // A leaf package hashes with node:crypto directly instead of importing @envoyos/crypto.
       const key = prefix(operation, app) +
-        sha256Hex(JSON.stringify([audience, revision, args]))
+        createHash("sha256").update(JSON.stringify([audience, revision, args])).digest("hex")
       const cache = caches[operation]
       const policy = policies[operation]
 

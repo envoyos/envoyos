@@ -8,11 +8,7 @@
     "**/node_modules",
     "**/research"
   ],
-  "references": [
-    {
-      "path": "../../core/crypto"
-    }
-  ],
+  "references": [],
   "compilerOptions": {
     "types": [
       "node"

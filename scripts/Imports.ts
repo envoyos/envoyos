@@ -11,12 +11,19 @@ import { posix } from "node:path"
 import { parseSync } from "oxc-parser"
 
 const browser = /^(fixtures\/apps|apps\/(home|console|uikit|share)|packages\/(?!runtime\/)[^/]+)\//
+// Every domain may import these, so they import no other core package and never form a cycle.
+const leaf = /^core\/(crypto|database|limits|cache|telemetry)\//
 const server =
   /^(core\/|apps\/(cli|host|server|worker)\/|packages\/runtime\/|scripts\/|@envoyos\/|@effect\/(platform-node|sql-pg))/
 
 function checkBoundary(file: string, target: string) {
   if (file.startsWith("core/") && /^(apps|fixtures\/apps)\//.test(target)) {
     return "core cannot import an application"
+  }
+  const owner = leaf.exec(file)?.[1]
+  const imported = /^core\/([^/]+)\//.exec(target)?.[1]
+  if (owner && imported && imported !== owner) {
+    return "core/" + owner + " is a leaf and cannot import another core package"
   }
   if (/^packages\/(sdk|runtime|testing|react|ui)\/src\//.test(file)) {
     const source = file.split("/")[1]

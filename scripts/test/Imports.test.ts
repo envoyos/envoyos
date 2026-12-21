@@ -16,6 +16,8 @@ it("rejects forbidden imports through re-exports, relative paths and deferred im
       ["packages/telemetry-browser/src/Trace.ts", "import '@envoyos/worker/Task'"],
       ["apps/home/src/Shell.ts", "import '@envoyos/cli/Main'"],
       ["core/a/src/A.ts", "export * from \"../../../apps/home/src/App.ts\""],
+      ["core/cache/src/Read.ts", "import \"@envoyos/crypto/Digest\"; import \"./Key.ts\""],
+      ["core/search/src/Index.ts", "import \"@envoyos/crypto/Digest\""],
       ["apps/console/src/App.ts", "import(\"@envoyos/database\")"],
       ["fixtures/apps/alpha/main.ts", "import \"@envoyos/client/Client\"; import \"@envoyos/database\""],
       ["fixtures/apps/Request.ts", "import \"../../apps/server/src/main.ts\""],
@@ -25,6 +27,7 @@ it("rejects forbidden imports through re-exports, relative paths and deferred im
     ]),
     new Map([
       ["@envoyos/database", "core/database"],
+      ["@envoyos/crypto", "core/crypto"],
       ["@envoyos/client", "packages/client"],
       ["@envoyos/cli", "apps/cli"],
       ["@envoyos/worker", "apps/worker"]
@@ -40,6 +43,7 @@ it("rejects forbidden imports through re-exports, relative paths and deferred im
     "packages/telemetry-browser/src/Trace.ts imports @envoyos/worker/Task",
     "apps/home/src/Shell.ts imports @envoyos/cli/Main",
     "core/a/src/A.ts imports ../../../apps/home/src/App.ts",
+    "core/cache/src/Read.ts imports @envoyos/crypto/Digest",
     "apps/console/src/App.ts imports @envoyos/database",
     "fixtures/apps/alpha/main.ts imports @envoyos/database",
     "fixtures/apps/Request.ts imports ../../apps/server/src/main.ts",

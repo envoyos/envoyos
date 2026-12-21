@@ -6,13 +6,10 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { and, eq, sql } from "drizzle-orm"
-import { Clock, Config, Effect } from "effect"
+import { Clock, Effect } from "effect"
 
-import * as Repository from "../archive/Repository.ts"
-import { migration } from "../Backup.ts"
-import * as Inventory from "../objects/Inventory.ts"
 import { RecoveryError } from "../RecoveryPoint.ts"
-import { isolation, points } from "../Schema.ts"
+import { isolation } from "../Schema.ts"
 import * as Quarantine from "./Quarantine.ts"
 
 const status = Effect.gen(function*() {
@@ -41,74 +38,6 @@ export const admit = Effect.fnUntraced(function*(enrollment: boolean) {
   } else if (isolated || boundary || (entry && entry.phase !== "released")) {
     return yield* new RecoveryError({ reason: "Isolation" })
   }
-})
-
-/**
- * Check the physical cluster's pre-target marker and the exact release before revoking credentials.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const prepare = Effect.fn("Recovery.prepare")(function*(id: string) {
-  const { isolated, entry, boundary } = yield* status
-
-  if (!isolated) return yield* new RecoveryError({ reason: "Isolation" })
-
-  const db = yield* Database
-  const point = yield* Repository.read(id)
-  const { backupId, timeline, targetTime } = point.database
-
-  if (boundary !== [backupId, timeline, targetTime].join("/")) return yield* new RecoveryError({ reason: "Conflict" })
-
-  const revision = yield* Config.String("REVISION")
-  const image = yield* Config.String("IMAGE")
-  const environment = yield* Config.String("ENVIRONMENT")
-
-  if (
-    point.environment !== environment || point.revision !== revision || point.image !== image ||
-    point.migration !== (yield* migration)
-  ) return yield* new RecoveryError({ reason: "Release" })
-
-  const [original] = yield* db.select().from(points).where(eq(points.id, id))
-
-  if (original?.state !== "Pending" || original.started !== point.started) {
-    return yield* new RecoveryError({ reason: "Conflict" })
-  }
-
-  if (!entry || (entry.point !== id && entry.phase === "released")) {
-    const changed = yield* Clock.currentTimeMillis
-    const sealed = { point: id, phase: "sealed", changed } as const
-
-    yield* db.insert(isolation).values({ id: "installation", ...sealed }).onConflictDoUpdate({
-      target: isolation.id,
-      set: sealed,
-      setWhere: eq(isolation.phase, "released")
-    })
-  } else if (entry.point !== id) return yield* new RecoveryError({ reason: "Conflict" })
-
-  const current = (yield* status).entry
-
-  if (current?.point !== id || current.phase === "released") return yield* new RecoveryError({ reason: "Conflict" })
-  if (current.phase === "restored") return current
-
-  yield* Quarantine.quarantine()
-
-  const restored = yield* Inventory.restore(point.objects.digest)
-
-  if (
-    restored.targetTime !== point.database.targetTime || restored.count !== point.objects.count ||
-    restored.bytes !== point.objects.bytes
-  ) return yield* new RecoveryError({ reason: "Incomplete" })
-
-  const [updated] = yield* db.update(isolation).set({
-    phase: "restored",
-    changed: yield* Clock.currentTimeMillis
-  }).where(and(eq(isolation.point, id), eq(isolation.phase, "quarantined"))).returning()
-
-  if (!updated) return yield* new RecoveryError({ reason: "Conflict" })
-
-  return updated
 })
 
 /**

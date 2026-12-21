@@ -95,14 +95,9 @@ const cases: ReadonlyArray<readonly [unknown, string | undefined]> = [
   [new WebhookError({ reason: "Invalid" }), "Invalid"],
   [new WebhookError({ reason: "Missing" }), "Missing"],
   [new WebhookError({ reason: "Conflict" }), "Conflict"],
-  [new RecoveryError({ reason: "Invalid" }), "Invalid"],
   [new RecoveryError({ reason: "Conflict" }), "Conflict"],
-  [new RecoveryError({ reason: "Incomplete" }), "Conflict"],
   [new RecoveryError({ reason: "Isolation" }), "Conflict"],
-  [new RecoveryError({ reason: "Release" }), "Conflict"],
-  [new RecoveryError({ reason: "Review" }), "Conflict"],
-  [new RecoveryError({ reason: "Signature" }), undefined],
-  [new RecoveryError({ reason: "Archive" }), undefined]
+  [new RecoveryError({ reason: "Review" }), "Conflict"]
 ]
 
 it.each(cases)("maps %o to %s", (error, tag) => {

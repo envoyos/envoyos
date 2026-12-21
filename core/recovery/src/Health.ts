@@ -1,82 +1,15 @@
 /**
- * Sanitized backup evidence for owner queries, alerting and offline verification jobs.
+ * Sanitized backup evidence for owner queries and alerting.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
 import { Missing } from "@envoyos/sdk/Errors"
-import { desc, eq, lt } from "drizzle-orm"
-import { Clock, Effect, Metric, Schema } from "effect"
+import { desc, eq } from "drizzle-orm"
+import { Clock, Effect, Metric } from "effect"
 
 import { checks, points } from "./Schema.ts"
-
-const optionalDate = Schema.NullOr(
-  Schema.String.check(Schema.makeFilter((value) => Number.isFinite(Date.parse(value))))
-)
-
-/**
- * A failed probe remains distinct from a fresh, successful archive.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const archive = Schema.Struct({
-  healthy: Schema.Boolean,
-  archivedAt: optionalDate,
-  oldestTime: optionalDate,
-  pending: Schema.Int,
-  freeBytes: Schema.Int,
-  failedCount: Schema.Int
-})
-
-/**
- * Persist only bounded status fields, never credentials, paths or database errors.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const observe = Effect.fnUntraced(function*(input: typeof checks.$inferInsert) {
-  const db = yield* Database
-
-  const records = input.healthy && input.kind === "drill"
-    ? [input, { ...input, kind: "last-success" as const }]
-    : [input]
-
-  yield* db.transaction(Effect.fnUntraced(function*(tx) {
-    for (const row of records) {
-      yield* tx.insert(checks).values(row).onConflictDoUpdate({
-        target: checks.kind,
-        set: row,
-        setWhere: lt(checks.at, row.at)
-      })
-    }
-  }))
-
-  return input
-})
-
-/**
- * Keep archival lag separate from the last complete object checkpoint.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const record = Effect.fnUntraced(function*(input: typeof archive.Type) {
-  return yield* observe({
-    kind: "archive",
-    at: yield* Clock.currentTimeMillis,
-    healthy: input.healthy,
-    archived: input.archivedAt ? Date.parse(input.archivedAt) : null,
-    oldest: input.oldestTime ? Date.parse(input.oldestTime) : null,
-    pending: input.pending,
-    failures: input.failedCount,
-    free: input.freeBytes
-  })
-})
 
 /**
  * List the latest attempts including interruptions and failed transfers.

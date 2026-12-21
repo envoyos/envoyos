@@ -16,9 +16,6 @@
       "path": "../../core/database"
     },
     {
-      "path": "../../packages/protocol"
-    },
-    {
       "path": "../../core/identity"
     },
     {

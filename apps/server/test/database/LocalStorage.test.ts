@@ -2,7 +2,6 @@ import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { catalogue } from "@envoyos/recovery/objects/Checkpoint"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { download } from "@envoyos/storage/Downloads"
 import { moveBatch, placementStatus, releaseStorage, requestPlacement } from "@envoyos/storage/maintenance/Placement"
@@ -255,8 +254,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File reclaim", (it) => {
       yield* Effect.gen(function*() {
         const db = yield* Database
         const { object } = yield* deletedFile
-        const listed = db.transaction(catalogue).pipe(
-          Effect.map((files) => files.some((file) => file.id === object.id))
+        const listed = db.select({ id: objects.id }).from(objects).where(eq(objects.id, object.id)).pipe(
+          Effect.map((rows) => rows.length > 0)
         )
 
         yield* retentionAfter(8)

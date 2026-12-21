@@ -141,7 +141,6 @@
     "apps/home/src/preview/home.ts": 1,
     "apps/home/src/router.tsx": 1,
     "apps/server/src/Operator.ts": 1,
-    "apps/server/src/RecoveryOperator.ts": 1,
     "apps/server/src/Storage.ts": 1,
     "apps/server/src/modules/events/Dispatch.ts": 1,
     "apps/server/src/modules/storage/Installed.ts": 1,

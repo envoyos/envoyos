@@ -446,8 +446,7 @@ export const webhook = (error: unknown) => {
 }
 
 /**
- * Maps recovery failures. A state that no longer allows the step answers `Conflict`. A bad signature or an unusable
- * archive dies, so the owner sees it in the error report.
+ * Maps recovery failures. Every reason is a state that no longer allows the step, so each answers `Conflict`.
  *
  * @stability unstable
  * @category mappers
@@ -457,17 +456,10 @@ export const recovery = (error: unknown) => {
   if (!(error instanceof RecoveryError)) return undefined
 
   switch (error.reason) {
-    case "Invalid":
-      return new Invalid()
     case "Conflict":
-    case "Incomplete":
     case "Isolation":
-    case "Release":
     case "Review":
       return new Conflict()
-    case "Signature":
-    case "Archive":
-      return undefined
     default:
       return absurd<never>(error.reason)
   }

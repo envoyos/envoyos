@@ -11,7 +11,6 @@
     }
   },
   "dependencies": {
-    "@effect/platform-node": "catalog:",
     "@envoyos/agents": "workspace:*",
     "@envoyos/ai": "workspace:*",
     "@envoyos/applications": "workspace:*",
@@ -22,7 +21,6 @@
     "@envoyos/integrations": "workspace:*",
     "@envoyos/mcp": "workspace:*",
     "@envoyos/notifications": "workspace:*",
-    "@envoyos/protocol": "workspace:*",
     "@envoyos/sdk": "workspace:*",
     "@envoyos/sharing": "workspace:*",
     "@envoyos/storage": "workspace:*",

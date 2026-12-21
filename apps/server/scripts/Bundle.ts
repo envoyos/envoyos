@@ -15,7 +15,6 @@ const entries = [
   "Operator",
   "Migrate",
   "Healthcheck",
-  "RecoveryOperator",
   "ProviderProbe",
   "Bootstrap",
   "RecoverOwner",

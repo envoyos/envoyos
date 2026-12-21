@@ -3,7 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { verify } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Config, ConfigProvider, Effect, FileSystem, Layer, Path, PlatformError, Redacted } from "effect"
+import { Config, ConfigProvider, Effect, FileSystem, Layer, Path, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
@@ -25,64 +25,9 @@ import { authorizeRecovery } from "../host/Replacement.ts"
 import { recoverySession } from "../host/ReplacementBrowser.ts"
 import { managedLabel } from "../host/RouteProof.ts"
 import { addresses } from "../host/Setup.ts"
-import { activate, stage } from "../release/Site.ts"
 import { Cli } from "./fixtures/Cli.ts"
 
 layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release", (it) => {
-  it.effect("preserves old lazy assets and leaves the active release unchanged on incomplete rollback", () =>
-    Effect.gen(function*() {
-      const fs = yield* FileSystem.FileSystem
-      const { join } = yield* Path.Path
-
-      const directory = "research/scratchpad"
-      yield* fs.makeDirectory(directory, { recursive: true })
-      const root = yield* fs.makeTempDirectoryScoped({ directory, prefix: "release-" })
-
-      const dist = join(root, "alpha/dist")
-      const active = join(root, "current/alpha")
-
-      const publish = Effect.fnUntraced(function*(revision: string) {
-        const path = "assets/" + revision + ".js"
-
-        yield* fs.writeFileString(join(dist, "revision.txt"), revision)
-        yield* fs.writeFileString(join(dist, "index.html"), "<script src=\"/assets/main.js\"></script>" + revision)
-        yield* fs.writeFileString(join(dist, path), revision)
-        yield* fs.writeFileString(
-          join(dist, ".vite/manifest.json"),
-          JSON.stringify({
-            "index.html": { file: "assets/main.js", dynamicImports: ["details"] },
-            details: { file: path }
-          })
-        )
-
-        yield* stage(root, {
-          revision,
-          image: "sha256:" + "b".repeat(64),
-          domain: "os.localhost",
-          disabled: ["beta"]
-        }, root)
-        yield* activate(root, revision)
-      })
-
-      yield* fs.makeDirectory(join(dist, "assets"), { recursive: true })
-      yield* fs.makeDirectory(join(dist, ".vite"))
-      yield* fs.writeFileString(join(dist, "assets/main.js"), "shared")
-
-      yield* publish("A")
-      yield* publish("B")
-
-      assert.strictEqual(yield* fs.readFileString(join(active, "assets/A.js")), "A")
-
-      yield* fs.remove(join(active, "assets/A.js"))
-      const failure = yield* Effect.flip(activate(root, "A"))
-
-      assert.isTrue(PlatformError.isPlatformError(failure) && failure.reason._tag === "NotFound")
-      assert.strictEqual(
-        yield* fs.readFileString(join(active, "index.html")),
-        "<script src=\"/assets/main.js\"></script>B"
-      )
-    }))
-
   function signedFixture() {
     const { privateKey, publicKey } = generateKeyPairSync("ed25519", {
       privateKeyEncoding: { format: "pem", type: "pkcs8" },

@@ -13,8 +13,8 @@ import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { failureTag } from "../../../lib/accessFailure.ts"
 import { bytes } from "../../../lib/collection.ts"
+import { failureTag } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/records.ts"
 import { moveFiles, placement } from "../atoms/placement.ts"
 

@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { ChevronRightIcon, WalletIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
@@ -20,16 +21,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/se
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Switch } from "@envoyos/ui/switch"
 import { useForm } from "@tanstack/react-form"
-import { Schema } from "effect"
-import { useState } from "react"
+import { Predicate, Schema } from "effect"
+import { useMemo, useState } from "react"
+import { budgetForm, type BudgetFormValues } from "../model/budgetForm.ts"
 import { providerName } from "../model/providerName.ts"
 import { roleTitle } from "../model/roles.ts"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { type Entry, keyOf } from "../../../lib/records.ts"
 import { serviceApp } from "../../platform/model/serviceApp.ts"
-import { dimensions, microdollars, money, samePolicy } from "../model/spend.ts"
+import { samePolicy } from "../model/spend.ts"
 
 function scopeValue(name: string, value: string, labels: Map<string, string>) {
   return (
@@ -57,9 +61,6 @@ function amount(value: unknown) {
   return typeof value === "number" ? String(value / 1_000_000) : ""
 }
 
-const optionalMoney = Schema.Union([Schema.Literal(""), money])
-const role = Schema.Struct({ role: Schema.String })
-
 /**
  * Editing keeps the server's scope key fixed. Creating a duplicate would replace the existing budget.
  * @stability unstable
@@ -85,48 +86,43 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
   if (agents._tag === "Success") { for (const item of agents.value) labels.set(keyOf(item), String(item.name)) }
   const profiles = models._tag === "Success" ? models.value : []
   const roles = profiles.flatMap((row) =>
-    Array.isArray(row.roles) ? row.roles.filter(Schema.is(role)).map((item) => item.role) : []
+    Array.isArray(row.roles)
+      ? row.roles.flatMap((item) =>
+        Predicate.hasProperty(item, "role") && typeof item.role === "string" ? [item.role] : []
+      )
+      : []
   )
   const { result, submit } = useMutation(operator.command("budget"))
   const [started, setStarted] = useState(false)
-  const [error, setError] = useState("")
+  // Editing keeps the scope, so only a new budget can collide with an existing one.
+  const schema = useMemo(
+    () => budgetForm(initial ? undefined : (row) => rows.some((item) => samePolicy(item, row))),
+    [initial, rows]
+  )
+  const defaultValues: typeof BudgetFormValues.Encoded = {
+    app: String(initial?.app ?? (initial ? "" : view.app ?? "")),
+    agent: String(initial?.agent ?? ""),
+    provider: String(initial?.provider ?? ""),
+    role: String(initial?.role ?? ""),
+    model: String(initial?.model ?? ""),
+    period: String(initial?.period ?? "month"),
+    limit: amount(initial?.limit),
+    notifyOnly: initial?.notifyOnly === true,
+    paused: initial?.paused === true,
+    requests: String(initial?.requests ?? ""),
+    tokens: String(initial?.tokens ?? ""),
+    notifyAt: String(initial?.notifyAt ?? (initial ? "" : "80")),
+    perRequest: amount(initial?.perRequest)
+  }
   const form = useForm({
-    defaultValues: {
-      app: String(initial?.app ?? (initial ? "" : view.app ?? "")),
-      agent: String(initial?.agent ?? ""),
-      provider: String(initial?.provider ?? ""),
-      role: String(initial?.role ?? ""),
-      model: String(initial?.model ?? ""),
-      period: String(initial?.period ?? "month"),
-      limit: amount(initial?.limit),
-      notifyOnly: initial?.notifyOnly === true,
-      paused: initial?.paused === true,
-      requests: String(initial?.requests ?? ""),
-      tokens: String(initial?.tokens ?? ""),
-      notifyAt: String(initial?.notifyAt ?? (initial ? "" : "80")),
-      perRequest: amount(initial?.perRequest)
-    },
+    defaultValues,
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
     onSubmit: ({ value }) => {
-      const row = {
-        ...Object.fromEntries(dimensions.filter((key) => value[key]).map((key) => [key, value[key]])),
-        period: value.period,
-        limit: microdollars(value.limit),
-        notifyOnly: value.notifyOnly,
-        paused: value.paused,
-        ...(value.requests && { requests: Number(value.requests) }),
-        ...(value.tokens && { tokens: Number(value.tokens) }),
-        ...(value.notifyAt && { notifyAt: Number(value.notifyAt) }),
-        ...(value.perRequest && { perRequest: microdollars(value.perRequest) })
-      }
-      if (!Schema.is(budget)(row)) return setError("Check your limits and scope.")
-      if (!initial && rows.some((item) => samePolicy(item, row))) {
-        return setError("A budget already exists for this scope and period. Edit it from the table.")
-      }
-      setError("")
       setStarted(true)
-      submit({ row, key: crypto.randomUUID(), value: "" })
+      submit({ row: Schema.decodeSync(schema)(value), key: crypto.randomUUID(), value: "" })
     }
   })
+  const failed = started && !result.waiting && result._tag === "Failure"
 
   useSavedChange(started && !result.waiting && result._tag === "Success", "Budget saved", close)
 
@@ -175,8 +171,8 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
               ] as const).map(([name, label, options]) => (
                 <form.Field key={name} name={name}>
                   {(field) => (
-                    <div className="grid min-w-0 gap-1.5">
-                      {label}
+                    <Field className="min-w-0" invalid={!!fieldError(field.state.meta)}>
+                      <FieldLabel>{label}</FieldLabel>
                       <Select<string>
                         disabled={!!initial || pending[name]}
                         value={field.state.value}
@@ -200,44 +196,39 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                           ))}
                         </SelectContent>
                       </Select>
-                    </div>
+                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    </Field>
                   )}
                 </form.Field>
               ))}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <form.Field name="limit" validators={{ onChange: Schema.toStandardSchemaV1(money) }}>
+              <form.Field name="limit">
                 {(field) => (
-                  <label className="grid gap-1.5">
-                    Limit (USD)
+                  <Field invalid={!!fieldError(field.state.meta)}>
+                    <FieldLabel>Limit (USD)</FieldLabel>
                     <Input
-                      aria-label="Limit (USD)"
-                      required
                       inputMode="decimal"
                       placeholder="10.00"
                       value={field.state.value}
-                      aria-invalid={!field.state.meta.isValid}
                       onChange={(event) => field.handleChange(event.currentTarget.value)}
                     />
-                    {!field.state.meta.isValid && (
-                      <span className="text-xs text-danger">Enter $0 to $1,000,000 with up to six decimals.</span>
-                    )}
-                  </label>
+                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  </Field>
                 )}
               </form.Field>
               <form.Field name="notifyAt">
                 {(field) => (
-                  <label className="grid content-start gap-1.5">
-                    Inbox alert (%)
+                  <Field invalid={!!fieldError(field.state.meta)}>
+                    <FieldLabel>Inbox alert (%)</FieldLabel>
                     <Input
-                      type="number"
-                      min="1"
-                      max="100"
+                      inputMode="numeric"
                       placeholder="Off"
                       value={field.state.value}
                       onChange={(event) => field.handleChange(event.currentTarget.value)}
                     />
-                  </label>
+                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  </Field>
                 )}
               </form.Field>
             </div>
@@ -253,35 +244,36 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                 {(["requests", "tokens"] as const).map((name) => (
                   <form.Field key={name} name={name}>
                     {(field) => (
-                      <label className="grid min-w-0 gap-1.5">
-                        <span className="text-xs">{name === "requests" ? "Requests" : "Tokens"} per period</span>
+                      <Field className="min-w-0" invalid={!!fieldError(field.state.meta)}>
+                        <FieldLabel className="text-xs">
+                          {name === "requests" ? "Requests" : "Tokens"} per period
+                        </FieldLabel>
                         <Input
-                          type="number"
-                          min="0"
-                          max="1000000000000"
+                          inputMode="numeric"
                           placeholder="Unlimited"
                           value={field.state.value}
                           onChange={(event) => field.handleChange(event.currentTarget.value)}
                         />
-                      </label>
+                        {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      </Field>
                     )}
                   </form.Field>
                 ))}
-                <form.Field name="perRequest" validators={{ onChange: Schema.toStandardSchemaV1(optionalMoney) }}>
+                <form.Field name="perRequest">
                   {(field) => (
-                    <label className="col-span-full grid min-w-0 gap-1.5 sm:col-span-1">
-                      <span className="text-xs">Per request (USD)</span>
+                    <Field
+                      className="col-span-full min-w-0 sm:col-span-1"
+                      invalid={!!fieldError(field.state.meta)}
+                    >
+                      <FieldLabel className="text-xs">Per request (USD)</FieldLabel>
                       <Input
                         inputMode="decimal"
                         placeholder="Unlimited"
-                        aria-invalid={!field.state.meta.isValid}
                         value={field.state.value}
                         onChange={(event) => field.handleChange(event.currentTarget.value)}
                       />
-                      {!field.state.meta.isValid && (
-                        <span className="text-xs text-danger">Enter a valid dollar amount.</span>
-                      )}
-                    </label>
+                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    </Field>
                   )}
                 </form.Field>
               </div>
@@ -299,9 +291,21 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                 )}
               </form.Field>
             ))}
-            {error && <p role="alert" className="text-danger">{error}</p>}
-            {started && result._tag === "Failure" && (
-              <p role="alert" className="text-danger">Couldn’t save the budget. Check your access and try again.</p>
+            {failed && (
+              <p role="alert" className="text-danger">
+                {failureMessage(result) ?? "Couldn’t save the budget. Check your connection and try again."}
+                {failureTag(result) === "Conflict" && (
+                  <Button
+                    type="button"
+                    className="ml-2"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => operator.list(view).invalidate()}
+                  >
+                    Reload budgets
+                  </Button>
+                )}
+              </p>
             )}
           </DialogBody>
           <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4 max-sm:[&_button]:h-9">

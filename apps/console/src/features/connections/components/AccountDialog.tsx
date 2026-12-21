@@ -27,7 +27,7 @@ import { useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { accessFailure } from "../../../lib/accessFailure.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
 import type { Entry } from "../../../lib/records.ts"
 
 import { useAtomValue } from "@envoyos/react/Runtime"
@@ -246,7 +246,7 @@ function ProviderDialog(
             {error && <p role="alert" className="text-danger">{error}</p>}
             {result._tag === "Failure" && (
               <p role="alert" className="text-danger">
-                {accessFailure(result) ?? "Couldn’t connect this account. Check your credentials and try again."}
+                {failureMessage(result) ?? "Couldn’t connect this account. Check your credentials and try again."}
               </p>
             )}
           </DialogBody>

@@ -32,7 +32,7 @@ import { useState } from "react"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { failureTag } from "../../../lib/accessFailure.ts"
+import { failureTag } from "../../../lib/failureMessage.ts"
 import { display } from "../../../lib/records.ts"
 import { ApplicationHost } from "../../platform/components/ApplicationHost.tsx"
 import { InstalledReleases } from "../components/InstalledReleases.tsx"

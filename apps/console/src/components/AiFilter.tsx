@@ -17,8 +17,8 @@ import { Skeleton } from "@envoyos/ui/skeleton"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
 import { useScreen } from "../hooks/useScreen.ts"
-import { failureTag } from "../lib/accessFailure.ts"
 import { type Column, type Conditions, periods } from "../lib/collection.ts"
+import { failureTag } from "../lib/failureMessage.ts"
 
 const endpoint = EnvoyosApiClient.mutation("intelligence", "filters").pipe(Atom.setIdleTTL(0))
 const suggest = Atom.fn<{ payload: typeof filterRequest.Type }>()((input, get) => get.setResult(endpoint, input)).pipe(

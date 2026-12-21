@@ -28,7 +28,7 @@ import { useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { accessFailure } from "../../../lib/accessFailure.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
 import { type Entry, humanize } from "../../../lib/records.ts"
 import { serviceApp } from "../../platform/model/serviceApp.ts"
 import { AccountMark } from "./AccountMark.tsx"
@@ -103,7 +103,7 @@ function Target(
       </div>
       {started && result._tag === "Failure" && (
         <p role="alert" className="text-danger">
-          {accessFailure(result) ?? "Could not discover targets. Check account access."}
+          {failureMessage(result) ?? "Could not discover targets. Check account access."}
         </p>
       )}
       {cursor === null && !options.length && <p className="text-fg-muted">No accessible targets found.</p>}
@@ -381,7 +381,7 @@ export function BindingDialog(
             {error && <p role="alert" className="text-danger">{error}</p>}
             {result._tag === "Failure" && (
               <p role="alert" className="text-danger">
-                {accessFailure(result) ??
+                {failureMessage(result) ??
                   "Check the selected account and target. Refresh if this grant changed."}
               </p>
             )}

@@ -11,7 +11,7 @@ import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { accessFailure } from "../../../lib/accessFailure.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
 import { type Entry, humanize } from "../../../lib/records.ts"
 import { ToolFields } from "./ToolFields.tsx"
 
@@ -164,7 +164,7 @@ export function OperationPreview({ binding }: { binding: Entry }) {
         )}
         {started && result._tag === "Failure" && (
           <p role="alert" className="text-danger">
-            {accessFailure(result) ?? "Check app permissions, the destination and the required fields."}
+            {failureMessage(result) ?? "Check app permissions, the destination and the required fields."}
           </p>
         )}
       </div>

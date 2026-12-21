@@ -17,8 +17,8 @@ import { useEffect, useState } from "react"
 import { GuestActions } from "../features/access/components/GuestActions.tsx"
 import { shareTerms } from "../features/access/model/shares.ts"
 import { useScreen } from "../hooks/useScreen.ts"
-import { accessFailure, failureTag } from "../lib/accessFailure.ts"
 import type { bind } from "../lib/atomRegistry.ts"
+import { failureMessage, failureTag } from "../lib/failureMessage.ts"
 import { type Change, labels } from "../lib/recordActions.ts"
 import { display, humanize, recordName, title } from "../lib/records.ts"
 
@@ -274,7 +274,7 @@ export function Confirm(
                 ? "This record changed. Refresh before trying again."
                 : reason === "Unauthorized"
                 ? "Sign in again to confirm access."
-                : accessFailure(result) ?? "Couldn’t complete this action. Check the current state before retrying."}
+                : failureMessage(result) ?? "Couldn’t complete this action. Check the current state before retrying."}
             </p>
           )}
           <footer>

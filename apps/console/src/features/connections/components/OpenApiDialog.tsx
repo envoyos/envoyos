@@ -29,7 +29,7 @@ import { parse } from "yaml"
 import { Choice } from "../../../components/Choice.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { accessFailure } from "../../../lib/accessFailure.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
 import { oauthExample, sample } from "../model/apiExamples.ts"
 import { ApiSignIn } from "./ApiSignIn.tsx"
 import { BindingDialog } from "./BindingDialog.tsx"
@@ -351,7 +351,7 @@ export function OpenApiDialog(
                 {error && <p role="alert" className="text-danger">{error}</p>}
                 {result._tag === "Failure" && (
                   <p role="alert" className="text-danger">
-                    {accessFailure(result) ??
+                    {failureMessage(result) ??
                       "Import failed. Check for a duplicate operation or account and try again."}
                   </p>
                 )}

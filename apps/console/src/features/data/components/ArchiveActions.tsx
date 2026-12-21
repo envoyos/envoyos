@@ -14,7 +14,7 @@ import { AsyncResult, Atom } from "effect/reactivity"
 import { useEffect, useRef, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { failureTag } from "../../../lib/accessFailure.ts"
+import { failureTag } from "../../../lib/failureMessage.ts"
 import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 

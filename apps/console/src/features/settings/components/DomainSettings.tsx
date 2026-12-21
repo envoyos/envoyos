@@ -11,7 +11,7 @@ import { GlobeIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { failureTag } from "../../../lib/accessFailure.ts"
+import { failureTag } from "../../../lib/failureMessage.ts"
 import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { domainLink, move } from "../atoms/configuration.ts"

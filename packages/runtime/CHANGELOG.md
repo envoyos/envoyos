@@ -1,5 +1,13 @@
 # @envoyos/runtime
 
+## Unreleased: sync paging and receipts
+
+- Reset required: `sync_receipts` gains `outcome text NOT NULL CHECK (outcome IN ('accepted','conflict'))` in the `migration` string. There is no upgrade step. Under the beta reset policy, reset the app database so the edited migration runs again.
+- `pull` returns at most 500 documents in revision order and sets `next` on a full page. Send the same cursor with `page: { generation, after: next }` for the next page, and store the last page's `cursor`. `pull` now takes `{ window, limit }` as its fourth argument.
+- A conflicting `push` writes a receipt. Replaying it returns `Conflict` again, and reusing its operation ID with another payload fails with `ReusedOperation`.
+- A cache load that races an invalidation returns its value without storing it, instead of failing with `AccessDenied`.
+- A malformed worker claim reply backs off and claims again instead of ending `run`.
+
 ## 0.1.0-beta.2
 
 ### Patch Changes

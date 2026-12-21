@@ -18,12 +18,17 @@ const offset = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 export const Cursor = Schema.Struct({ generation: uuid, offset })
 
 /**
- * The client sends its last durably applied cursor. Null requests a full replacement.
+ * The client sends its last durably applied cursor. Null requests a full replacement. To read the next page of a
+ * response whose `next` was set, repeat the same cursor with `page` set to that response's generation and `next`.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const Pull = Schema.Struct({ device: uuid, cursor: Schema.NullOr(Cursor) })
+export const Pull = Schema.Struct({
+  device: uuid,
+  cursor: Schema.NullOr(Cursor),
+  page: Schema.optionalKey(Schema.Struct({ generation: uuid, after: offset }))
+})
 
 /**
  * Each edit has a unique operation ID. Retry the original payload unchanged after a lost reply.
@@ -48,7 +53,9 @@ export const Mutation = Schema.Struct({
 export const Document = Schema.Struct({ id: uuid, revision: offset, value: Schema.Json })
 
 /**
- * Replace the local snapshot on reset. Keep edits queued separately until acknowledged.
+ * One page of changes in revision order. `reset` marks the first page of a full replacement. `next` is the last
+ * revision of a full page, and null on the last page. Apply every page, then store the last page's `cursor`. A reset
+ * that arrives while paging starts the replacement again. Keep edits queued separately until acknowledged.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -56,11 +63,13 @@ export const Document = Schema.Struct({ id: uuid, revision: offset, value: Schem
 export const Changes = Schema.Struct({
   cursor: Cursor,
   reset: Schema.Boolean,
-  documents: Schema.Array(Document)
+  documents: Schema.Array(Document),
+  next: Schema.NullOr(offset)
 })
 
 /**
- * Conflicts retain the attempted write and the remote head for explicit resolution.
+ * Conflicts retain the attempted write and the remote head for explicit resolution. Every outcome is receipted:
+ * replaying an operation returns its outcome again, and reusing its ID with another payload fails.
  * @stability unstable
  * @category schemas
  * @since 0.0.1

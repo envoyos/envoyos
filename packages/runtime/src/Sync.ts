@@ -41,6 +41,7 @@ CREATE TABLE sync_heads (
 );
 CREATE TABLE sync_receipts (
   stream text, device uuid, operation uuid, digest bytea NOT NULL, revision bigint NOT NULL,
+  outcome text NOT NULL CHECK (outcome IN ('accepted','conflict')),
   PRIMARY KEY (stream,device,operation),
   FOREIGN KEY (stream,device) REFERENCES sync_devices
 );
@@ -84,25 +85,42 @@ export const enroll = Effect.fn("Sync.enroll")(function*(stream: string, princip
 
 /**
  * Enroll or resume an authenticated device. A checkpoint acknowledges the previous pull only.
- * Older cursors receive a complete replacement with the latest revision of each record.
+ * Older cursors receive a complete replacement with the latest revision of each record. Each response holds at most
+ * `limit` documents in revision order. A full page sets `next`, and a request with `page` continues after it while the
+ * stream keeps its generation. A changed generation restarts the replacement.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const pull = Effect.fn("Sync.pull")(
-  function*(stream: string, principal: string, request: typeof Pull.Type, window = 10_000) {
+  function*(
+    stream: string,
+    principal: string,
+    request: typeof Pull.Type,
+    options?: { readonly window?: number | undefined; readonly limit?: number | undefined }
+  ) {
     const sql = yield* SqlClient.SqlClient
-    const { device, cursor: previous } = request
+    const window = options?.window ?? 10_000
+    const limit = options?.limit ?? 500
+    const { device, cursor: previous, page } = request
+
     return yield* sql.withTransaction(Effect.gen(function*() {
       const cursor = yield* register(stream, principal, device)
-      const reset = !previous || previous.generation !== cursor.generation || previous.offset > cursor.offset ||
-        cursor.offset - previous.offset > window
-      const start = reset ? 0 : previous.offset
-      yield* sql`UPDATE sync_devices SET checkpoint=${start} WHERE stream=${stream} AND device=${device}`
+
+      const continues = page !== undefined && page.generation === cursor.generation
+      const reset = !continues && (!previous || previous.generation !== cursor.generation ||
+        previous.offset > cursor.offset || cursor.offset - previous.offset > window)
+      const start = continues ? page.after : reset || !previous ? 0 : previous.offset
+      if (!continues) {
+        yield* sql`UPDATE sync_devices SET checkpoint=${start} WHERE stream=${stream} AND device=${device}`
+      }
+
       const documents = yield* sql<typeof Document.Type>`
       SELECT id, revision::float8 AS revision, value FROM sync_heads
-      WHERE stream=${stream} AND revision>${start} ORDER BY revision`
-      return { cursor, reset, documents } satisfies typeof Changes.Type
+      WHERE stream=${stream} AND revision>${start} ORDER BY revision LIMIT ${limit}`
+      const next = documents.length === limit ? documents.at(-1)?.revision ?? null : null
+
+      return { cursor, reset, documents, next } satisfies typeof Changes.Type
     }))
   }
 )
@@ -121,17 +139,27 @@ export const push = Effect.fn("Sync.push")(
     return yield* sql.withTransaction(Effect.gen(function*() {
       const cursor = yield* lock(stream)
       yield* verify(stream, principal, device)
-      const [receipt] = yield* sql<{ matches: boolean; revision: number }>`
-      SELECT digest=sha256(convert_to(${payload}::jsonb::text,'UTF8')) AS matches, revision::float8 AS revision
+      const [receipt] = yield* sql<{ matches: boolean; revision: number; outcome: "accepted" | "conflict" }>`
+      SELECT digest=sha256(convert_to(${payload}::jsonb::text,'UTF8')) AS matches, revision::float8 AS revision,
+        outcome
       FROM sync_receipts WHERE stream=${stream} AND device=${device} AND operation=${operation}`
-      if (receipt) {
-        if (!receipt.matches) return yield* new SyncRejected({ reason: "ReusedOperation" })
+      if (receipt && !receipt.matches) return yield* new SyncRejected({ reason: "ReusedOperation" })
+      if (receipt?.outcome === "accepted") {
         return { _tag: "Accepted", operation, revision: receipt.revision } satisfies typeof Outcome.Type
       }
 
       const [current] = yield* sql<typeof Document.Type>`
       SELECT id,revision::float8 AS revision,value FROM sync_heads WHERE stream=${stream} AND id=${id}`
-      if ((current?.revision ?? 0) !== base) {
+      // A conflict stays a conflict on replay, against the latest head, so the operation ID can never be accepted
+      // later with another base.
+      if (receipt || (current?.revision ?? 0) !== base) {
+        if (!receipt) {
+          yield* sql`
+          INSERT INTO sync_receipts(stream,device,operation,digest,revision,outcome)
+          VALUES(${stream},${device},${operation},sha256(convert_to(${payload}::jsonb::text,'UTF8')),${
+            current?.revision ?? 0
+          },'conflict')`
+        }
         return { _tag: "Conflict", attempted: mutation, current: current ?? null } satisfies typeof Outcome.Type
       }
       if (!current && value === null) return yield* new SyncRejected({ reason: "InvalidDocument" })
@@ -144,8 +172,8 @@ export const push = Effect.fn("Sync.push")(
       }::jsonb)
       ON CONFLICT(stream,id) DO UPDATE SET revision=excluded.revision,value=excluded.value,updated_at=now(),projected=null`
       yield* sql`
-      INSERT INTO sync_receipts(stream,device,operation,digest,revision)
-      VALUES(${stream},${device},${operation},sha256(convert_to(${payload}::jsonb::text,'UTF8')),${revision})`
+      INSERT INTO sync_receipts(stream,device,operation,digest,revision,outcome)
+      VALUES(${stream},${device},${operation},sha256(convert_to(${payload}::jsonb::text,'UTF8')),${revision},'accepted')`
       return { _tag: "Accepted", operation, revision } satisfies typeof Outcome.Type
     }))
   }

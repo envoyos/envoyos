@@ -88,7 +88,8 @@ const settled = (answer: Verification): Effect.Effect<Verification, EffectDrizzl
  * transaction and run the effect it returns after that transaction commits.
  *
  * A code request claims the 60-second resend slot and stores the new code in the transaction. The returned effect
- * mails the code and records the provider's answer. When the provider refuses it or no provider is configured,
+ * decrypts the address in a second short transaction, mails the code with no transaction open and records the
+ * provider's answer. When the provider refuses it or no provider is configured,
  * nothing reached the guest, so the effect releases the slot and the guest can ask again at once.
  *
  * @stability unstable
@@ -124,13 +125,6 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
     const proof = code()
     const digest = sha256Base64Url(input.link + proof)
     const recipient = { kind: "owner", id: grant.owner, fresh: false } as const
-    const address = yield* credentials.use(
-      { ...call, actor: recipient },
-      destination,
-      "notifications",
-      "invite",
-      Effect.succeed
-    )
 
     yield* call.tx.update(challenges).set({
       code: digest,
@@ -141,6 +135,15 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
     }).where(match)
 
     return Effect.gen(function*() {
+      const db = yield* Database
+      const pending = and(match, eq(challenges.delivery, "pending"), eq(challenges.code, digest))
+
+      // The address opens in its own transaction once the challenge commits, so the challenge and invitation locks
+      // never wait on the vault read and its audit row. Nothing was sent if it fails, so the resend slot is released.
+      const address = yield* db.transaction((tx) =>
+        credentials.use({ ...call, tx, actor: recipient }, destination, "notifications", "invite", Effect.succeed)
+      ).pipe(Effect.tapError(() => db.update(challenges).set({ sent: null }).where(pending)))
+
       const delivery = yield* deliver(
         { kind: "email", address: Redacted.value(address) },
         { text: "Your EnvoyOS invitation code is " + proof + ". It expires in 10 minutes. Do not share this code." },
@@ -148,9 +151,8 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
       )
       const undelivered = delivery.outcome === "rejected" || delivery.outcome === "failed"
 
-      const db = yield* Database
       yield* db.update(challenges).set({ delivery: delivery.outcome, ...(undelivered && { sent: null }) })
-        .where(and(match, eq(challenges.delivery, "pending"), eq(challenges.code, digest)))
+        .where(pending)
 
       return { delivery: delivery.outcome }
     }).pipe(Effect.map((answer): Verification => answer))

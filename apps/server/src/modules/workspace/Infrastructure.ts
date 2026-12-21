@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { NodeServices } from "@effect/platform-node"
-import { connect } from "@envoyos/cache/Valkey"
+import { connectValkey } from "@envoyos/cache/CacheConfig"
 import { externalReports } from "@envoyos/recovery/External"
 import { summary } from "@envoyos/recovery/Health"
 import { externalStatus } from "@envoyos/search/External"
@@ -101,7 +101,7 @@ const configured = Effect.fnUntraced(function*(key: string) {
   return Option.isSome(value) && Redacted.value(value.value).length > 0
 })
 
-const ping = Effect.scoped(Effect.flatMap(connect, (client) => Effect.andThen(client.ready, client.send("PING"))))
+const ping = Effect.scoped(Effect.flatMap(connectValkey, (client) => Effect.andThen(client.ready, client.send("PING"))))
 
 /** @internal */
 export const infrastructure = Effect.gen(function*() {

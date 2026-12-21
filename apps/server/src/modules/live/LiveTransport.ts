@@ -5,57 +5,10 @@
  * @since 0.0.1
  */
 import { LiveHint } from "@envoyos/api/Live"
-import { cacheConfig, connect } from "@envoyos/cache/Valkey"
+import { cacheConfig, connectValkey } from "@envoyos/cache/CacheConfig"
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { connect as openNats } from "@nats-io/transport-node"
-import {
-  type Cause,
-  Config,
-  Effect,
-  Fiber,
-  Metric,
-  Option,
-  Queue,
-  Redacted,
-  Schedule,
-  Schema,
-  type Scope,
-  Stream
-} from "effect"
+import { Config, Effect, Metric, Option, Queue, Schedule, Schema, type Scope } from "effect"
 import { randomUUID } from "node:crypto"
-
-const nats = Effect.gen(function*() {
-  const url = yield* Config.Redacted("NATS_URL")
-  // Keep the retry delay interruptible when the broker is down during shutdown.
-  const fiber = yield* Effect.forkScoped(
-    Effect.acquireRelease(
-      Effect.tryPromise(() => openNats({ servers: Redacted.value(url), maxReconnectAttempts: -1, timeout: 1500 })),
-      (client) => Effect.promise(() => client.close())
-    ).pipe(Effect.retry(Schedule.spaced("1 second")))
-  )
-  const connection = Fiber.join(fiber)
-  return {
-    publish: (channel: string, message: string) =>
-      connection.pipe(
-        Effect.flatMap((client) => Effect.try(() => client.publish(channel, message))),
-        Effect.timeout("150 millis")
-      ),
-    subscribe: Effect.fnUntraced(function*(channel: string) {
-      const client = yield* connection
-      const subscription = yield* Effect.acquireRelease(
-        Effect.try(() => client.subscribe(channel)),
-        (sub) => Effect.sync(() => sub.unsubscribe())
-      )
-      const messages = yield* Queue.bounded<{ message: string }, Cause.Done>(256)
-      yield* Stream.fromAsyncIterable(subscription, (e) => e).pipe(
-        Stream.runForEach((msg) => Queue.offer(messages, { message: msg.string() })),
-        Effect.ensuring(Queue.end(messages)),
-        Effect.forkScoped
-      )
-      return messages
-    })
-  }
-})
 
 const packet = Schema.fromJsonString(
   Schema.Struct({ source: Uuid, hint: Schema.optionalKey(LiveHint) })
@@ -86,7 +39,9 @@ export const transport = Effect.fnUntraced(
       subscribe: (
         channel: string
       ) => Effect.Effect<Queue.Dequeue<{ readonly message: string }, unknown>, unknown, Scope.Scope>
-    } = mode === "nats" ? yield* nats : yield* connect
+    } = mode === "nats"
+      ? yield* Effect.flatMap(Effect.promise(() => import("./NatsTransport.ts")), (module) => module.nats)
+      : yield* connectValkey
     let interrupted = false
 
     const unavailable = Effect.gen(function*() {

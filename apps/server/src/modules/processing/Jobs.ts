@@ -18,8 +18,9 @@ import { processingJobs } from "@envoyos/storage/uploads/Schema"
 import { complete } from "@envoyos/storage/uploads/Uploads"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Config, Effect, Option, Semaphore } from "effect"
-import sharp from "sharp"
+
 import { preview, recognize, scan, scanProvider } from "./Files.ts"
+import * as Images from "./Images.ts"
 import { collect, ProcessingError } from "./Transport.ts"
 
 type Input = NonNullable<Effect.Success<ReturnType<typeof lookup>>>
@@ -68,6 +69,7 @@ const perform = Effect.fnUntraced(
       return yield* new ProcessingError({ reason: "Unavailable" })
     }
     if (kind === "metadata") {
+      const sharp = yield* Images.sharp
       const { format, width, height, pages } = yield* Effect.tryPromise({
         try: () => sharp(bytes, { limitInputPixels: 40000000 }).metadata(),
         catch: () => new ProcessingError({ reason: "InvalidInput" })

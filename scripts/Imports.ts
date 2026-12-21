@@ -36,6 +36,44 @@ function checkBoundary(file: string, target: string) {
   if (/(^|\/)research\//.test(target)) return "research is local to the checkout"
 }
 
+type Reference = { readonly spec: string; readonly typeOnly: boolean; readonly deferred: boolean }
+
+function resolve(file: string, spec: string, packages: ReadonlyMap<string, string>) {
+  const [scope, name, ...parts] = spec.split("/")
+  const root = packages.get(scope + "/" + name)
+  return spec.startsWith(".")
+    ? posix.join(posix.dirname(file), spec)
+    : root
+    ? posix.join(root, "src", parts.join("/") || "index")
+    : spec
+}
+
+function locate(sources: ReadonlyMap<string, string>, target: string) {
+  const base = target.replace(/\.jsx?$/, "")
+  return [target, base + ".ts", base + ".tsx", base + "/index.ts"].find((candidate) => sources.has(candidate))
+}
+
+function references(text: string, module: ReturnType<typeof parseSync>["module"]) {
+  const found: Array<Reference> = []
+  for (const item of module.staticImports) {
+    found.push({
+      spec: item.moduleRequest.value,
+      typeOnly: item.entries.length > 0 && item.entries.every((x) => x.isType),
+      deferred: false
+    })
+  }
+  for (const item of module.staticExports) {
+    for (const entry of item.entries) {
+      if (entry.moduleRequest) found.push({ spec: entry.moduleRequest.value, typeOnly: entry.isType, deferred: false })
+    }
+  }
+  for (const { moduleRequest } of module.dynamicImports) {
+    const literal = text.slice(moduleRequest.start, moduleRequest.end)
+    if (/^(['"]).*\1$/.test(literal)) found.push({ spec: literal.slice(1, -1), typeOnly: false, deferred: true })
+  }
+  return found
+}
+
 /**
  * Returns parse errors, boundary violations and runtime cycles for a map of workspace-relative source paths.
  *
@@ -51,23 +89,6 @@ export function inspectImports(sources: ReadonlyMap<string, string>, packages: R
     for (const error of result.errors) problems.push(file + ": " + error.message)
     const edges: Array<string> = []
     graph.set(file, edges)
-    function link(spec: string, typeOnly: boolean) {
-      const [scope, name, ...parts] = spec.split("/")
-      const root = packages.get(scope + "/" + name)
-      const target = spec.startsWith(".")
-        ? posix.join(posix.dirname(file), spec)
-        : root
-        ? posix.join(root, "src", parts.join("/") || "index")
-        : spec
-      const reason = checkBoundary(file, target)
-      if (reason) problems.push(file + " imports " + spec + ": " + reason)
-      if (typeOnly) return
-      const base = target.replace(/\.jsx?$/, "")
-      const found = [target, base + ".ts", base + ".tsx", base + "/index.ts"].find((candidate) =>
-        sources.has(candidate)
-      )
-      if (found) edges.push(found)
-    }
     for (const item of result.module.staticImports) {
       const source = item.moduleRequest.value
       if (source === "effect" || source.startsWith("effect/") || source.startsWith("@effect/")) {
@@ -78,14 +99,14 @@ export function inspectImports(sources: ReadonlyMap<string, string>, packages: R
           }
         }
       }
-      link(item.moduleRequest.value, item.entries.length > 0 && item.entries.every((x) => x.isType))
     }
-    for (const item of result.module.staticExports) {
-      for (const entry of item.entries) if (entry.moduleRequest) link(entry.moduleRequest.value, entry.isType)
-    }
-    for (const { moduleRequest } of result.module.dynamicImports) {
-      const literal = text.slice(moduleRequest.start, moduleRequest.end)
-      if (/^(['"]).*\1$/.test(literal)) link(literal.slice(1, -1), false)
+    for (const { spec, typeOnly } of references(text, result.module)) {
+      const target = resolve(file, spec, packages)
+      const reason = checkBoundary(file, target)
+      if (reason) problems.push(file + " imports " + spec + ": " + reason)
+      if (typeOnly) continue
+      const found = locate(sources, target)
+      if (found) edges.push(found)
     }
   }
   const done = new Set<string>()
@@ -106,11 +127,52 @@ export function inspectImports(sources: ReadonlyMap<string, string>, packages: R
   return problems
 }
 
+/**
+ * Returns the external modules an entry point loads before it runs: every specifier outside `sources` reached through
+ * static runtime imports and re-exports. Type-only references and dynamic imports are not followed.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
+export function staticExternals(
+  sources: ReadonlyMap<string, string>,
+  packages: ReadonlyMap<string, string>,
+  entry: string
+) {
+  const externals = new Set<string>()
+  const seen = new Set<string>()
+  const pending = [entry]
+  while (pending.length > 0) {
+    const file = pending.pop()!
+    if (seen.has(file)) continue
+    seen.add(file)
+
+    const text = sources.get(file) ?? ""
+    for (const { spec, typeOnly, deferred } of references(text, parseSync(file, text).module)) {
+      if (typeOnly || deferred) continue
+      const target = resolve(file, spec, packages)
+      const found = locate(sources, target)
+      if (found) pending.push(found)
+      else externals.add(spec)
+    }
+  }
+  return Array.from(externals).sort()
+}
+
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
   name: Schema.optional(Schema.String)
 })))
 
-const scan = Effect.gen(function*() {
+/**
+ * Reads every workspace source file and maps each package name to its directory, the inputs of `inspectImports` and
+ * `staticExternals`. Paths are relative to the working directory, which must be the repository root.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
+export const readWorkspace = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const packages = new Map<string, string>()
@@ -133,7 +195,7 @@ const scan = Effect.gen(function*() {
     (file) => fs.readFileString(file).pipe(Effect.map((text) => [file, text] as const)),
     { concurrency: 16 }
   )
-  return inspectImports(new Map(sources), packages)
+  return { sources: new Map(sources), packages }
 })
 
 /**
@@ -144,7 +206,8 @@ const scan = Effect.gen(function*() {
  * @since 0.0.1
  */
 export const circular = Command.make("circular", {}, () => Effect.gen(function*() {
-  const problems = yield* scan
+  const { sources, packages } = yield* readWorkspace
+  const problems = inspectImports(sources, packages)
   if (problems.length > 0) return yield* Effect.fail(problems.join("\n"))
   yield* Console.log("Workspace import checks passed")
 }))

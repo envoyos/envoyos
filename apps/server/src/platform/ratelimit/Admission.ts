@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { cacheConfig, connect } from "@envoyos/cache/Valkey"
+import { cacheConfig, connectValkey } from "@envoyos/cache/CacheConfig"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { capacity } from "@envoyos/limits/Policy"
 import { Config, Effect, Option, Schema } from "effect"
@@ -126,7 +126,7 @@ export const admissionLayer = Effect.fnUntraced(function*(localDevelopment: bool
   const mode = yield* Config.Literals(["memory", "valkey", "postgres"], "RATE_LIMIT_PROVIDER").pipe(
     Config.withDefault("memory")
   )
-  const remote = mode === "valkey" ? yield* connect : undefined
+  const remote = mode === "valkey" ? yield* connectValkey : undefined
   const { environment } = yield* cacheConfig
   // A full reload in dev reopens the live stream and refreshes every mounted query.
   const limits = { ...defaults, read: localDevelopment ? 1800 : defaults.read }

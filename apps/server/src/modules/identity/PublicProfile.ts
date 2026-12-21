@@ -13,10 +13,10 @@ import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { eq, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import sharp from "sharp"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { publicAsset } from "../processing/Delivery.ts"
+import * as Images from "../processing/Images.ts"
 import { publicPng } from "./BrandAssets.ts"
 
 const portrait = Schema.String.check(Schema.isMaxLength(48000), Schema.isPattern(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/))
@@ -33,6 +33,7 @@ export const decodePortrait = Effect.fnUntraced(function*(image: unknown) {
     Effect.mapError(() => new Invalid({ field: "avatar" }))
   )
 
+  const sharp = yield* Images.sharp
   const png = yield* Effect.tryPromise(() =>
     sharp(Buffer.from(encoded, "base64"), { limitInputPixels: 256 * 256, failOn: "warning" })
       .resize(256, 256).png().toBuffer()

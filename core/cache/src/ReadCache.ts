@@ -7,7 +7,7 @@
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Cache, Clock, Context, Effect, Layer, Metric, Option, Schema, Semaphore } from "effect"
 
-import { cacheConfig, connect } from "./Valkey.ts"
+import { cacheConfig, connectValkey } from "./CacheConfig.ts"
 
 const policies = {
   settings: { capacity: 512, ttl: 60000 },
@@ -48,7 +48,7 @@ const local = (policy: typeof policies[Operation]) => Cache.make({
 
 const make = Effect.gen(function*() {
   const { profile, environment } = yield* cacheConfig
-  const remote = profile !== "local" ? yield* connect : undefined
+  const remote = profile !== "local" ? yield* connectValkey : undefined
   const caches = {
     settings: yield* local(policies.settings),
     search: yield* local(policies.search),

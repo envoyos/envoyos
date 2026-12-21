@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { connect } from "@envoyos/cache/Valkey"
+import { connectValkey } from "@envoyos/cache/CacheConfig"
 import { ConfigurationRequest } from "@envoyos/protocol/HostProviders"
 import { Console, Effect, Redacted, Schema, Stdio, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -15,7 +15,7 @@ import { providerConfig, readOverlay } from "./config/ProviderOverlay.ts"
 Effect.gen(function*() {
   if (process.argv[2] === "cache") {
     const pong = yield* Effect.scoped(
-      Effect.flatMap(connect, (client) => Effect.andThen(client.ready, client.send("PING")))
+      Effect.flatMap(connectValkey, (client) => Effect.andThen(client.ready, client.send("PING")))
     ).pipe(
       Effect.provide(providerConfig),
       Effect.retry({ times: 3 }),

@@ -10,7 +10,6 @@ import type { destination } from "@envoyos/protocol/Notifications"
 import { sendMessage } from "@envoyos/telegram/Delivery"
 import { type Cause, Config, Effect, Redacted } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
-import { createTransport } from "nodemailer"
 import { generateRequestDetails } from "web-push"
 
 import type { transportOutcomes } from "./Schema.ts"
@@ -45,18 +44,24 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
         const port = yield* Config.Port("SMTP_PORT").pipe(Config.withDefault(587))
         const user = yield* Config.NonEmptyString("SMTP_USER")
         const pass = yield* Config.Redacted("SMTP_PASSWORD")
-        return Effect.tryPromise(() =>
-          createTransport({
-            host,
-            port,
-            secure: port === 465,
-            requireTLS: true,
-            connectionTimeout: 4000,
-            greetingTimeout: 4000,
-            socketTimeout: 5000,
-            auth: { user, pass: Redacted.value(pass) }
-          }).sendMail({ from, to: target.address, subject: "EnvoyOS", text })
-        ).pipe(Effect.asVoid)
+        // Only SMTP and SES use nodemailer, so other installs never load it.
+        return Effect.promise(() => import("nodemailer")).pipe(
+          Effect.flatMap(({ createTransport }) =>
+            Effect.tryPromise(() =>
+              createTransport({
+                host,
+                port,
+                secure: port === 465,
+                requireTLS: true,
+                connectionTimeout: 4000,
+                greetingTimeout: 4000,
+                socketTimeout: 5000,
+                auth: { user, pass: Redacted.value(pass) }
+              }).sendMail({ from, to: target.address, subject: "EnvoyOS", text })
+            )
+          ),
+          Effect.asVoid
+        )
       }
       if (provider === "postmark") {
         const token = yield* Config.Redacted("POSTMARK_TOKEN")

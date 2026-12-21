@@ -6,9 +6,9 @@
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Effect, FileSystem, Layer } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import sharp from "sharp"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+import * as Images from "../processing/Images.ts"
 
 /** @internal */
 export function brandAssets({ branding }: ServerConfig) {
@@ -28,6 +28,7 @@ export function brandAssets({ branding }: ServerConfig) {
       return undefined
     }
     const source = yield* fs.readFile(file)
+    const sharp = yield* Images.sharp
     const png = yield* Effect.tryPromise(() =>
       sharp(source, { limitInputPixels: 16777216 }).resize(
         size

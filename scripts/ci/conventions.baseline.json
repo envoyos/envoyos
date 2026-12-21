@@ -144,7 +144,6 @@
     "apps/server/src/RecoveryOperator.ts": 1,
     "apps/server/src/Storage.ts": 1,
     "apps/server/src/modules/events/Dispatch.ts": 1,
-    "apps/server/src/modules/processing/Jobs.ts": 1,
     "apps/server/src/modules/storage/Installed.ts": 1,
     "apps/server/src/modules/workflows/Installed.ts": 1,
     "apps/server/src/modules/workspace/InstalledSearch.ts": 1,

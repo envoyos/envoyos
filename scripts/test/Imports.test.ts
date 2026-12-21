@@ -1,5 +1,8 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
-import { inspectImports } from "../Imports.ts"
+import { Effect } from "effect"
+
+import { inspectImports, readWorkspace, staticExternals } from "../Imports.ts"
 
 it("rejects forbidden imports through re-exports, relative paths and deferred imports", () => {
   const problems = inspectImports(
@@ -57,3 +60,17 @@ it("reports runtime cycles but accepts type-only references", () => {
   )
   assert.deepStrictEqual(problems, ["Import cycle: a.ts -> b.ts -> a.ts"])
 })
+
+it.effect("keeps optional providers out of the server's static import graph", () =>
+  Effect.gen(function*() {
+    const { sources, packages } = yield* readWorkspace
+    const externals = staticExternals(sources, packages, "apps/server/src/main.ts")
+
+    assert.isTrue(externals.includes("effect"))
+    assert.deepStrictEqual(
+      externals.filter((spec) =>
+        /^(@redis\/|redis$|@effect\/platform-node\/NodeRedis$|@nats-io\/|nodemailer$|sharp$)/.test(spec)
+      ),
+      []
+    )
+  }).pipe(Effect.provide(NodeServices.layer)))

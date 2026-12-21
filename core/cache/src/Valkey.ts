@@ -42,25 +42,6 @@ export class EmptyPassword extends Schema.TaggedError<EmptyPassword>()("EmptyVal
  */
 export class CacheUnavailable extends Schema.TaggedError<CacheUnavailable>()("CacheUnavailable", {}) {}
 
-/**
- * Namespace shared by cached reads and live invalidations.
- *
- * @stability unstable
- * @category configuration
- * @since 0.0.1
- */
-export const cacheConfig = Effect.gen(function*() {
-  const provider = yield* Config.Literals(["memory", "valkey", "redis"], "CACHE_PROVIDER").pipe(
-    Config.withDefault("memory")
-  )
-  const profile = provider === "memory" ? "local" as const : provider
-  const environment = yield* Config.schema(
-    Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,64}$/)),
-    "CACHE_ENV"
-  ).pipe(Config.withDefault("development"))
-  return { profile, environment }
-})
-
 const password = Effect.gen(function*() {
   const path = yield* Config.option(Config.String("VALKEY_PASSWORD_FILE"))
   if (Option.isNone(path)) return yield* Config.Redacted("VALKEY_PASSWORD")

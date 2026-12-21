@@ -10,8 +10,8 @@ import type { Principal } from "@envoyos/integrations/Authority"
 import { processingLimit } from "@envoyos/storage/Contract"
 import { Config, Effect, Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
-import sharp from "sharp"
 
+import * as Images from "./Images.ts"
 import { local, ProcessingError, request, worker } from "./Transport.ts"
 
 const unavailable = (error: unknown) =>
@@ -119,6 +119,7 @@ export const preview = Effect.fn("Processing.preview")(
 
     const rendered = yield* render(operation, bytes)
     const size = operation === "pdf" ? 1600 : 512
+    const sharp = yield* Images.sharp
 
     return yield* Effect.tryPromise({
       try: () =>
@@ -158,6 +159,7 @@ export const recognize = Effect.fn("Processing.recognize")(
 
     if (provider === "tesseract") return (yield* local("tesseract", ["stdin", "stdout"], bytes)).toString("utf8")
 
+    const sharp = yield* Images.sharp
     const image = yield* Effect.tryPromise({
       try: () => sharp(bytes, { limitInputPixels: 40000000 }).rotate().png().toBuffer(),
       catch: () => new ProcessingError({ reason: "InvalidInput" })

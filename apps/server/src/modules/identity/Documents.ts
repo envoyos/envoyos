@@ -20,7 +20,8 @@ import { Array, Clock, Effect, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
 import type { SqlError } from "effect/sql/SqlError"
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
-import sharp from "sharp"
+
+import * as Images from "../processing/Images.ts"
 
 const id = DocumentDescriptor.fields.id
 const operation = Schema.decodeUnknownEffect(
@@ -96,6 +97,7 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
       if (jpeg.at(-2) !== 0xff || jpeg.at(-1) !== 0xd9) return undefined
 
       // `Effect.timeout` below only stops waiting: Node cannot cancel a running decode. Sharp's own timeout stops it.
+      const sharp = yield* Images.sharp
       const image = sharp(jpeg, { limitInputPixels: 16_000_000 }).timeout({ seconds: 2 })
       const meta = yield* Effect.tryPromise(() => image.metadata())
       if (meta.format !== "jpeg" || meta.exif || meta.iptc || meta.xmp || meta.comments?.length) return undefined

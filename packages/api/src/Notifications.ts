@@ -16,7 +16,7 @@ import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { operationErrors as error, uuid } from "./Contract.ts"
+import { cursorPage, operationErrors as error, uuid } from "./Contract.ts"
 import { FreshSignIn, OwnerSession, Surface } from "./Security.ts"
 
 const params = { id: uuid }
@@ -89,8 +89,8 @@ export const notifications = HttpApiGroup.make("notifications").add(
       unread: Schema.optionalKey(Schema.Literals(["true", "false"]))
     },
     error,
-    success: Schema.Array(item)
-  }).annotate(OpenApi.Summary, "List the owner's notifications"),
+    success: cursorPage(item)
+  }).annotate(OpenApi.Summary, "List the owner's notifications, 50 per page, newest first"),
   HttpApiEndpoint.get("unread", "/system/notifications/unread", { error, success: total }).annotate(
     OpenApi.Summary,
     "Count unread notifications"

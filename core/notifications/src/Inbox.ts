@@ -195,14 +195,48 @@ export const test = Effect.fn("Notifications.test")(function*(owner: OwnerId) {
 })
 
 /**
- * Filters by source and category. Pass the last ID as the next cursor.
+ * The filters an inbox read accepts. `before` is a notification ID from an earlier page.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface InboxQuery {
+  readonly app?: string
+  readonly category?: string
+  readonly before?: string
+  readonly unread?: string
+}
+
+const pageSize = 50
+
+/**
+ * Filters by source and category and returns the newest 50. Pass the last ID as `before` to read the next ones.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Notifications.list")(
-  function*(owner: OwnerId, query: { app?: string; category?: string; before?: string; unread?: string } = {}) {
+export const list = Effect.fn("Notifications.list")(function*(owner: OwnerId, query: InboxQuery = {}) {
+  return yield* read(owner, query, pageSize)
+})
+
+/**
+ * Filters like `list`. `next` is the cursor for the following page, or `null` on the last page.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const page = Effect.fn("Notifications.page")(function*(owner: OwnerId, query: InboxQuery = {}) {
+  const rows = yield* read(owner, query, pageSize + 1)
+  const items = rows.slice(0, pageSize)
+
+  return { items, next: rows.length > pageSize ? items[items.length - 1]!.id : null }
+})
+
+const read = Effect.fnUntraced(
+  function*(owner: OwnerId, query: InboxQuery, limit: number) {
     const db = yield* Database
     const scope = eq(inbox.owner, owner)
 
@@ -226,7 +260,7 @@ export const list = Effect.fn("Notifications.list")(
           ? or(lt(inbox.updated, cursor.updated), and(eq(inbox.updated, cursor.updated), lt(inbox.id, cursor.id)))
           : undefined
       )
-    ).orderBy(desc(inbox.updated), desc(inbox.id)).limit(50)
+    ).orderBy(desc(inbox.updated), desc(inbox.id)).limit(limit)
   }
 )
 

@@ -60,6 +60,31 @@ const call = (tx: Transaction) => ({ tx, actor, apps: ["alpha"], origin, now, tr
 const proof = (message: string) => message.match(/\b[0-9]{8}\b/)?.[0] ?? "missing"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) => {
+  it.effect("pages 60 inbox items as 50 and 10 by cursor", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const message = { app: "alpha", category: "paging", summary: "Paged", urgency: "normal" } as const
+
+        yield* db.insert(owner).values({ id: telegramOwner }).onConflictDoNothing()
+        for (let index = 0; index < 60; index++) {
+          yield* db.transaction((tx) =>
+            Inbox.send(tx, telegramOwner, { ...message, title: "Item " + index, dedupe: "paging-" + index })
+          )
+        }
+
+        const first = yield* Inbox.page(telegramOwner, { category: "paging" })
+        const second = yield* Inbox.page(telegramOwner, { category: "paging", before: first.next! })
+
+        assert.lengthOf(first.items, 50)
+        assert.isNotNull(first.next)
+        assert.lengthOf(second.items, 10)
+        assert.isNull(second.next)
+        assert.strictEqual(new Set([...first.items, ...second.items].map((item) => item.id)).size, 60)
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("routes email and verified phone destinations through separate transports", () =>
     Effect.gen(function*() {
       const { forward, token, calls, mail } = yield* receiver

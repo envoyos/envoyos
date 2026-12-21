@@ -42,7 +42,7 @@ export const notifications = (apps: ReadonlyArray<string>) => {
     HttpApi.make("workspace").add(group),
     "notifications",
     (handlers) => handlers.handleAll({
-      list: ({ query }) => owner((id) => Inbox.list(id, query)),
+      list: ({ query }) => owner((id) => Inbox.page(id, query)),
       unread: () => owner((id) => Inbox.unread(id)),
       inspect: ({ params }) => owner((id) => Inbox.inspect(id, params.id)),
       read: ({ params }) => write((id) => Effect.gen(function*() {

@@ -1,6 +1,6 @@
 # API server
 
-The server hosts the platform API and authorizes installed application calls. [main.ts](src/main.ts) loads the deployment configuration. [Runtime.ts](src/Runtime.ts) assembles services for the selected role.
+The server hosts the platform API and authorizes installed application calls. [main.ts](src/main.ts) loads the deployment configuration. [Runtime.ts](src/Runtime.ts) assembles services for the selected role and imports only that role's modules: [Platform.ts](src/Platform.ts) for the API, [roles/Worker.ts](src/roles/Worker.ts) for execution, [roles/Scheduler.ts](src/roles/Scheduler.ts) for scheduled tasks and [roles/Recovery.ts](src/roles/Recovery.ts) for a restore.
 
 | Change                        | Start here                                                                                                                        |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |

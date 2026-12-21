@@ -4,81 +4,82 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { agents } from "@envoyos/agents/Runner"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { Wakeups } from "@envoyos/database/Wakeups"
 import { initializeSetup } from "@envoyos/identity/passkeys/Setup"
 import { platformBot, platformWebhook } from "@envoyos/notifications/Bot"
 import { admit } from "@envoyos/recovery/restore/Isolation"
-import { engine, type Execute } from "@envoyos/workflows/Engine"
+import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Effect, Layer, Queue } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 import { executionSettings } from "./config/ExecutionSettings.ts"
 import type { ServerConfig } from "./config/ServerConfig.ts"
 import { workerDispatch } from "./modules/workflows/Availability.ts"
-import { idleTimeout, platform } from "./Platform.ts"
 import { poolMetrics } from "./platform/PoolMetrics.ts"
-import { scheduler } from "./roles/Scheduler.ts"
 
 /**
- * Starts the configured API and execution roles after schema verification.
+ * Starts the configured API and execution roles after schema verification. Each role's modules load only when that
+ * role runs, so a worker never loads the HTTP API and an API process never loads the workflow engine.
  *
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
-export const runtime = <ExecuteError>(config: ServerConfig, execute: Execute<ExecuteError>) =>
+export const runtime = (config: ServerConfig, storage: StorageProvider["Service"]) =>
   Layer.unwrap(Effect.gen(function*() {
     yield* checkSchema(config.fixtures)
 
     yield* admit(config.role === "recovery")
 
-    if (config.role === "recovery") return Layer.merge(platform(config), poolMetrics)
+    if (config.role === "recovery") {
+      const { recovery } = yield* Effect.promise(() => import("./roles/Recovery.ts"))
+      return recovery(config)
+    }
     if (config.role === "api" || config.role === "all") yield* initializeSetup
-
-    const apps = config.apps.map((app) => app.id)
-    const webhook = platformWebhook("https://api." + config.domain + config.suffix).pipe(
-      Layer.provide(FetchHttpClient.layer)
-    )
 
     const settings = yield* executionSettings
     const wakeups = settings.schedulerNotifications ? Wakeups.layer : Wakeups.disabled
 
-    // A parked claim pulses well inside the socket idle timeout, so neither the server nor a proxy closes it.
-    const workers = workerDispatch({
-      hold: settings.workerClaimHoldMs,
-      keepalive: Math.min(20000, Math.floor((yield* idleTimeout) / 2))
+    const serving = Effect.gen(function*() {
+      const { idleTimeout, platform } = yield* Effect.promise(() => import("./Platform.ts"))
+      const webhook = platformWebhook("https://api." + config.domain + config.suffix).pipe(
+        Layer.provide(FetchHttpClient.layer)
+      )
+
+      // A parked claim pulses well inside the socket idle timeout, so neither the server nor a proxy closes it.
+      const workers = workerDispatch({
+        hold: settings.workerClaimHoldMs,
+        keepalive: Math.min(20000, Math.floor((yield* idleTimeout) / 2))
+      })
+
+      // Parked worker claims wake on `worker:<app>`. The database stays the source of truth for every claim.
+      const claims = Layer.effectDiscard(Effect.gen(function*() {
+        const payloads = yield* (yield* Wakeups).subscribe("worker")
+
+        yield* Queue.take(payloads).pipe(
+          Effect.flatMap((payload) => workers.wake(payload.slice("worker:".length))),
+          Effect.forever,
+          Effect.forkScoped
+        )
+      }))
+
+      return Layer.merge(platform(config, webhook, workers), claims)
     })
 
-    // Parked worker claims wake on `worker:<app>`. The database stays the source of truth for every claim.
-    const claims = Layer.effectDiscard(Effect.gen(function*() {
-      const payloads = yield* (yield* Wakeups).subscribe("worker")
+    if (config.role === "api") return Layer.mergeAll(yield* serving, poolMetrics).pipe(Layer.provide(wakeups))
 
-      yield* Queue.take(payloads).pipe(
-        Effect.flatMap((payload) => workers.wake(payload.slice("worker:".length))),
-        Effect.forever,
-        Effect.forkScoped
-      )
-    }))
-
-    const api = Layer.merge(platform(config, webhook, workers), claims)
-
-    if (config.role === "api") return Layer.mergeAll(api, poolMetrics).pipe(Layer.provide(wakeups))
-
-    const execution = engine(
-      config.role,
-      execute,
-      Layer.merge(agents(config.role, apps), config.role === "worker" ? Layer.empty : scheduler(config, settings)),
-      settings.workerPollMs
-    )
+    const { execution } = yield* Effect.promise(() => import("./roles/Worker.ts"))
+    const tasks = config.role === "worker"
+      ? Layer.empty
+      : (yield* Effect.promise(() => import("./roles/Scheduler.ts"))).scheduler(config, settings)
 
     const bot = config.role === "worker"
       ? Layer.empty
       : platformBot.pipe(Layer.provide(FetchHttpClient.layer))
 
-    return Layer.mergeAll(bot, config.role === "all" ? api : Layer.empty, poolMetrics).pipe(
-      Layer.provide(execution),
+    return Layer.mergeAll(bot, config.role === "all" ? yield* serving : Layer.empty, poolMetrics).pipe(
+      Layer.provide(execution(config, config.role, storage, tasks, settings.workerPollMs)),
       Layer.provide(wakeups)
     )
   }))

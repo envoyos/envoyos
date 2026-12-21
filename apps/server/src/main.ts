@@ -19,7 +19,6 @@ import { searchEmbedder } from "./modules/ai/SearchEmbedder.ts"
 import { fixtureSources } from "./modules/fixtures/Sources.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { applicationStorage } from "./modules/processing/Uploads.ts"
-import { execute } from "./modules/workflows/Dispatcher.ts"
 import { runtime } from "./Runtime.ts"
 
 serverConfig.pipe(
@@ -27,7 +26,7 @@ serverConfig.pipe(
     Effect.map(
       StorageProvider,
       (storage) =>
-        runtime(config, execute(config, storage)).pipe(
+        runtime(config, storage).pipe(
           Layer.provide(ErrorReporter.layer(config.revision)),
           Layer.provide(telemetry(config)),
           Layer.provide(config.fixtures ? fixtureSources : Layer.empty)

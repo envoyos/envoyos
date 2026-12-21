@@ -95,6 +95,7 @@ const post = Effect.fnUntraced(
           "https://api.github.com/applications/" + encodeURIComponent(fields.client_id) + "/token"
         )
           .pipe(
+            HttpClientRequest.setHeader("user-agent", "EnvoyOS"),
             HttpClientRequest.basicAuth(fields.client_id, fields.client_secret),
             HttpClientRequest.bodyJsonUnsafe({ access_token: fields.token })
           ) :

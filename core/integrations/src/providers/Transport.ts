@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { outside } from "@envoyos/database/Isolation"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Config, type Duration, Effect, Option, Redacted, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
@@ -100,6 +101,7 @@ export const send = Effect.fn("Provider.send")(function*(
         "anthropic-version": "2023-06-01"
       })
       : HttpClientRequest.bearerToken(credential.token),
+    HttpClientRequest.setHeader("user-agent", "EnvoyOS/" + platformVersion),
     HttpClientRequest.setHeader("accept", "application/json")
   )
   const outgoing = request.body === undefined

@@ -4,21 +4,22 @@
  * @since 0.0.1
  */
 import { useQuery } from "@envoyos/react/Requests"
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { ArrowUpRight } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { StatusMark } from "@envoyos/ui/status"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { backupReports } from "../../data/model/backupReports.ts"
-import { serviceApp } from "../../platform/model/serviceApp.ts"
+import { applicationsAtom } from "../../platform/atoms/applications.ts"
 import { providerNeedsAttention } from "../../settings/model/providerStatus.ts"
 import { FirstRun } from "./FirstRun.tsx"
 
 /** @internal */
 export function SetupChecklist() {
   const { operator, view, href } = useScreen()
-  const { result: apps } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
-  const installed = apps._tag === "Success" ? apps.value.flatMap((row) => serviceApp(row).installation ?? []) : []
+  const apps = useAtomValue(applicationsAtom)
+  const installed = apps._tag === "Success" ? apps.value.flatMap((row) => row.installation ?? []) : []
   const ready = installed.filter((app) => app.status === "active" && app.healthy)
   const { result: services } = useQuery(operator.list({ ...view, page: "services", id: "", before: "" }))
   const { result: backups } = useQuery(operator.list({ ...view, page: "backups", id: "", before: "" }))

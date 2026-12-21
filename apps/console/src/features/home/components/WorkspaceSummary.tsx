@@ -4,13 +4,16 @@
  * @since 0.0.1
  */
 import { useQuery } from "@envoyos/react/Requests"
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
+import type { AsyncResult } from "effect/reactivity"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { elapsedSeconds } from "../../../lib/elapsed.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { backupReports } from "../../data/model/backupReports.ts"
 import { thirtyDayUsage } from "../../intelligence/model/spend.ts"
+import { applicationsAtom } from "../../platform/atoms/applications.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
 
 function backup(rows: ReadonlyArray<Entry>) {
@@ -27,15 +30,15 @@ function backup(rows: ReadonlyArray<Entry>) {
   return elapsedSeconds(age).replace(/ 0[mhs]$/, "") + " ago"
 }
 
-const readings = [
-  ["applications", "Registered apps", (rows: ReadonlyArray<Entry>) => rows.length.toLocaleString()],
-  ["usage", "AI spend (30 days)", (rows: ReadonlyArray<Entry>) => thirtyDayUsage(rows).spend],
-  ["backups", "Last backup", backup]
-] as const
+type Page = "applications" | "usage" | "backups"
 
-function Summary({ reading: [page, label, describe] }: { reading: typeof readings[number] }) {
-  const { operator, href } = useScreen()
-  const { result } = useQuery(operator.list({ page, since: "1h", id: "", before: "", mode: "all" }))
+function Summary<A>({ page, label, result, describe }: {
+  page: Page
+  label: string
+  result: AsyncResult.AsyncResult<A, unknown>
+  describe: (value: A) => string
+}) {
+  const { href } = useScreen()
   const [, , Icon] = pageInfo(page)
 
   return (
@@ -63,11 +66,25 @@ function Summary({ reading: [page, label, describe] }: { reading: typeof reading
   )
 }
 
+const list = { since: "1h", id: "", before: "", mode: "all" } as const
+
 /** @internal */
 export function WorkspaceSummary() {
+  const { operator } = useScreen()
+  const apps = useAtomValue(applicationsAtom)
+  const usage = useQuery(operator.list({ ...list, page: "usage" })).result
+  const backups = useQuery(operator.list({ ...list, page: "backups" })).result
+
   return (
     <div className="grid grid-cols-2 gap-3 px-3 pb-4 @min-[720px]:px-[22px] @min-[920px]:grid-cols-3">
-      {readings.map((reading) => <Summary key={reading[0]} reading={reading} />)}
+      <Summary
+        page="applications"
+        label="Registered apps"
+        result={apps}
+        describe={(rows) => rows.length.toLocaleString()}
+      />
+      <Summary page="usage" label="AI spend (30 days)" result={usage} describe={(rows) => thirtyDayUsage(rows).spend} />
+      <Summary page="backups" label="Last backup" result={backups} describe={backup} />
     </div>
   )
 }

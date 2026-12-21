@@ -7,7 +7,7 @@ import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Sparkline } from "@envoyos/ui/sparkline"
 import { useState } from "react"
 
-import { measurementName, measurementValue } from "../lib/measurements.ts"
+import { measurementName, measurementValue } from "../features/observability/model/measurements.ts"
 import type { Entry } from "../lib/records.ts"
 
 /** @stability unstable */

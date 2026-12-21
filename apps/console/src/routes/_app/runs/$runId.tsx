@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RunScreen } from "../../../features/execution/screens/RunScreen.tsx"
-import { preloadView } from "../../../lib/view.ts"
+import { preloadView } from "../../../lib/routeView.ts"
 
 /**
  * @stability unstable

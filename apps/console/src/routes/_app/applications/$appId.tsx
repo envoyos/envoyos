@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { ApplicationsScreen } from "../../../features/platform/screens/ApplicationsScreen.tsx"
 import { linksFor } from "../../../features/shell/model/links.ts"
-import { parseRoute, preloadView } from "../../../lib/view.ts"
+import { parseRoute, preloadView } from "../../../lib/routeView.ts"
 
 /**
  * @stability unstable

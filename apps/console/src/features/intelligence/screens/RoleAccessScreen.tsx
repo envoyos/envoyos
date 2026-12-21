@@ -8,7 +8,7 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
-import { serviceApp } from "../../../lib/serviceApp.ts"
+import { serviceApp } from "../../platform/model/serviceApp.ts"
 import { Assignment } from "../components/Assignment.tsx"
 import { AssignmentSkeleton, RoleAccessSkeleton } from "../components/RoleAccessSkeleton.tsx"
 import { Choice, RoleSetup } from "../components/RoleSetup.tsx"

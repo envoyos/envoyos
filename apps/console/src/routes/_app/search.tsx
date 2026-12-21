@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { SearchScreen } from "../../features/data/screens/SearchScreen.tsx"
-import { preloadView } from "../../lib/view.ts"
+import { preloadView } from "../../lib/routeView.ts"
 
 /**
  * @stability unstable

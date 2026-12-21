@@ -12,9 +12,9 @@ import { Schema } from "effect"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { measurementScope } from "../../../lib/measurements.ts"
 import { display, type Entry, humanize, keyOf, title } from "../../../lib/records.ts"
 import { MetricGrid } from "../components/MetricPlot.tsx"
+import { measurementScope } from "../model/measurements.ts"
 import type { MetricChart } from "../model/metrics.ts"
 
 /** @stability unstable */

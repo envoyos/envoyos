@@ -16,7 +16,7 @@ import { useEffect, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/records.ts"
-import { listView } from "../../../lib/view.ts"
+import { listView } from "../../../lib/routeView.ts"
 import {
   categoryNames,
   changeOf,

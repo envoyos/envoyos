@@ -30,7 +30,7 @@ import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
 import { display, type Entry, humanize, title } from "../../../lib/records.ts"
-import { serviceApp } from "../../../lib/serviceApp.ts"
+import { serviceApp } from "../model/serviceApp.ts"
 
 import { WorkloadHistory } from "./WorkloadHistory.tsx"
 

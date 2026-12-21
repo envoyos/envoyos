@@ -5,8 +5,8 @@
  */
 import { createContext } from "react"
 import type { Page } from "../features/shell/model/pages.ts"
-import type { Change } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
+import type { Change } from "../lib/recordActions.ts"
 import type { Entry, View } from "../lib/records.ts"
 
 /**

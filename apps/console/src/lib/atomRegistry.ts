@@ -24,9 +24,9 @@ import type {
 } from "../features/connections/atoms/connections.ts"
 import type { SearchModelSource } from "../features/data/atoms/searchModels.ts"
 import type { DomainPreview } from "../features/settings/model/domain.ts"
-import type { Change } from "./actions.ts"
+import type { Change } from "./recordActions.ts"
 import type { Entry, View } from "./records.ts"
-import { listView, unreadView } from "./view.ts"
+import { listView, unreadView } from "./routeView.ts"
 
 class RouteKey extends Data.Class<View> {}
 

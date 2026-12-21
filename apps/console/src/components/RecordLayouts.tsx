@@ -12,7 +12,7 @@ import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx
 import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
 import { type Entry, humanize, keyedRows, keyOf, recordName, state, title } from "../lib/records.ts"
-import { collectionOnly } from "../lib/view.ts"
+import { collectionOnly } from "../lib/routeView.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import type { Settings } from "./DisplayOptions.tsx"
 import { AppLink, RecordId } from "./RecordLinks.tsx"

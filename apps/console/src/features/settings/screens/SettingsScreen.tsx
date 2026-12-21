@@ -14,7 +14,7 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, humanize } from "../../../lib/records.ts"
-import { serviceApp } from "../../../lib/serviceApp.ts"
+import { serviceApp } from "../../platform/model/serviceApp.ts"
 import { DeliveryRule, time } from "../components/DeliveryRule.tsx"
 import { HostSettings } from "../components/HostSettings.tsx"
 

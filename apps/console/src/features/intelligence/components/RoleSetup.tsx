@@ -4,7 +4,7 @@ import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import type { serviceApp } from "../../../lib/serviceApp.ts"
+import type { serviceApp } from "../../platform/model/serviceApp.ts"
 
 /** @internal */
 export function Choice(

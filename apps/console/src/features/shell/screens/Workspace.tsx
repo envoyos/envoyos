@@ -21,8 +21,8 @@ import { useMachineRows } from "../../platform/components/MachineIdentity.tsx"
 
 import { RefreshFailed } from "../../../components/RefreshFailed.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
-import { type Change, receipts } from "../../../lib/actions.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
+import { type Change, receipts } from "../../../lib/recordActions.ts"
 import { type Entry, keyOf, recordName, title } from "../../../lib/records.ts"
 import { ScreenContext } from "../../../providers/ScreenContext.tsx"
 import { Navigation } from "../components/Navigation.tsx"
@@ -38,7 +38,7 @@ import { linksFor } from "../model/links.ts"
 import { pages } from "../model/pages.ts"
 import { parentOf, sectionOf, settingsPages, workspaceArea, workspaceLinks } from "../model/sidebar.ts"
 
-import { collectionOnly, listView, parseRoute, unreadView } from "../../../lib/view.ts"
+import { collectionOnly, listView, parseRoute, unreadView } from "../../../lib/routeView.ts"
 
 const Inspector = lazy(() =>
   import("../../../components/Inspector.tsx").then(({ Inspector }) => ({ default: Inspector }))

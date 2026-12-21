@@ -20,7 +20,7 @@ import {
 import { setCapability, setQuota, setSchedule } from "../features/platform/atoms/workloads.ts"
 import { installationChange } from "../features/settings/atoms/installation.ts"
 import { notificationsCommands } from "../features/settings/atoms/notificationsActions.ts"
-import type { Change } from "../lib/actions.ts"
+import type { Change } from "../lib/recordActions.ts"
 import type { Operation } from "./operation.ts"
 
 /**

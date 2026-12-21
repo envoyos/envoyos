@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { AccountScreen } from "../../../features/connections/screens/AccountScreen.tsx"
-import { preloadView } from "../../../lib/view.ts"
+import { preloadView } from "../../../lib/routeView.ts"
 
 /**
  * @stability unstable

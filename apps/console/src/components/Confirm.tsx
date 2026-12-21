@@ -18,8 +18,8 @@ import { GuestActions } from "../features/access/components/GuestActions.tsx"
 import { shareTerms } from "../features/access/model/shares.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { accessFailure, failureTag } from "../lib/accessFailure.ts"
-import { type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
+import { type Change, labels } from "../lib/recordActions.ts"
 import { display, humanize, recordName, title } from "../lib/records.ts"
 
 const operations = Schema.String.check(

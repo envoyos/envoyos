@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { RoleAccessScreen } from "../../features/intelligence/screens/RoleAccessScreen.tsx"
-import { preloadView } from "../../lib/view.ts"
+import { preloadView } from "../../lib/routeView.ts"
 
 /**
  * @stability unstable

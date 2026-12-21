@@ -2,8 +2,8 @@ import { Illustration } from "@envoyos/ui/illustration"
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
 import { SampleStatus } from "../../../components/RecordLinks.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { measurementName, measurementScope, measurementValue } from "../../../lib/measurements.ts"
 import { keyOf, title } from "../../../lib/records.ts"
+import { measurementName, measurementScope, measurementValue } from "../../observability/model/measurements.ts"
 
 const metricLabels = new Map([
   ["database_size_bytes", "PostgreSQL size"],

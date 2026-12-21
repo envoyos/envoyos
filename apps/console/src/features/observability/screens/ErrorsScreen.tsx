@@ -3,9 +3,9 @@ import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { measurementName, measurementScope } from "../../../lib/measurements.ts"
 import { display, keyOf, title } from "../../../lib/records.ts"
 import { SignalRows } from "../components/SignalRows.tsx"
+import { measurementName, measurementScope } from "../model/measurements.ts"
 
 /** @stability unstable */
 export function ErrorsScreen() {

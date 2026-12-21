@@ -11,7 +11,7 @@ import { Schema } from "effect"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { labels } from "../../../lib/actions.ts"
+import { labels } from "../../../lib/recordActions.ts"
 import { display, type Entry, humanize } from "../../../lib/records.ts"
 
 /** @internal */

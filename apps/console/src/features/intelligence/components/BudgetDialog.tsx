@@ -27,7 +27,7 @@ import { roleTitle } from "../model/roles.ts"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, keyOf } from "../../../lib/records.ts"
-import { serviceApp } from "../../../lib/serviceApp.ts"
+import { serviceApp } from "../../platform/model/serviceApp.ts"
 import { dimensions, microdollars, money, samePolicy } from "../model/spend.ts"
 
 function scopeValue(name: string, value: string, labels: Map<string, string>) {

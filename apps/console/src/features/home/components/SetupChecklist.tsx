@@ -9,8 +9,8 @@ import { Skeleton } from "@envoyos/ui/skeleton"
 import { StatusMark } from "@envoyos/ui/status"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { serviceApp } from "../../../lib/serviceApp.ts"
 import { backupReports } from "../../data/model/backupReports.ts"
+import { serviceApp } from "../../platform/model/serviceApp.ts"
 import { providerNeedsAttention } from "../../settings/model/providerStatus.ts"
 import { FirstRun } from "./FirstRun.tsx"
 

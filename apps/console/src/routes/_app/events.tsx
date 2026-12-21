@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { EventsScreen } from "../../features/execution/screens/EventsScreen.tsx"
-import { preloadView } from "../../lib/view.ts"
+import { preloadView } from "../../lib/routeView.ts"
 
 /**
  * @stability unstable

@@ -12,7 +12,7 @@ import { Conflict, Invalid } from "@envoyos/sdk/Errors"
 import { Effect, Option, Schema } from "effect"
 
 import { samePolicy } from "../features/intelligence/model/spend.ts"
-import type { Change } from "../lib/actions.ts"
+import type { Change } from "../lib/recordActions.ts"
 import type { Entry } from "../lib/records.ts"
 import { rehearse } from "./world/automations.ts"
 import type { createWorld } from "./world/console.ts"

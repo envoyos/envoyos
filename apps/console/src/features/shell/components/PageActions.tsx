@@ -6,7 +6,7 @@ import { RefreshCwIcon, Search } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { windows } from "../../../lib/view.ts"
+import { windows } from "../../../lib/routeView.ts"
 import { TraceFilters } from "../../observability/components/TraceFilters.tsx"
 
 function Watch({ origin, refresh }: { origin: string; refresh: () => void }) {

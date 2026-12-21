@@ -1,5 +1,5 @@
-import { bytes } from "./collection.ts"
-import { display, type Entry } from "./records.ts"
+import { bytes } from "../../../lib/collection.ts"
+import { display, type Entry } from "../../../lib/records.ts"
 
 const names: Record<string, string> = {
   database_size_bytes: "Database size",

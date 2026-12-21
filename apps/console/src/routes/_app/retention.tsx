@@ -6,7 +6,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RetentionScreen } from "../../features/data/screens/RetentionScreen.tsx"
-import { preloadView } from "../../lib/view.ts"
+import { preloadView } from "../../lib/routeView.ts"
 
 /**
  * Preload the retention status, then render the retention form.

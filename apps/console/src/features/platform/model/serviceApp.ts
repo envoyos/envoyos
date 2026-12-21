@@ -7,7 +7,7 @@ import { Installed } from "@envoyos/api/Installations"
 import { appName } from "@envoyos/react-host/AppLabel"
 import { Schema } from "effect"
 
-import { type Entry, keyOf } from "./records.ts"
+import { type Entry, keyOf } from "../../../lib/records.ts"
 
 /** @internal */
 export function serviceApp(row: Entry) {

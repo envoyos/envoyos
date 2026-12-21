@@ -6,7 +6,7 @@ import { Predicate } from "effect"
 import { use } from "react"
 import { useScreen } from "../hooks/useScreen.ts"
 import { display, type Entry, keyOf } from "../lib/records.ts"
-import { collectionOnly } from "../lib/view.ts"
+import { collectionOnly } from "../lib/routeView.ts"
 import { destinations } from "./RecordProperties.tsx"
 import { Status } from "./Status.tsx"
 

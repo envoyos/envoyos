@@ -6,7 +6,7 @@
 import type { Effect } from "effect"
 import type { Atom } from "effect/reactivity"
 
-import type { Change } from "../lib/actions.ts"
+import type { Change } from "../lib/recordActions.ts"
 
 /**
  * Select the operation before submitting the form so pending states stay independent.

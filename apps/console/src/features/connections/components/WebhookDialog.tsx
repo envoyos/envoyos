@@ -25,7 +25,7 @@ import { Choice } from "../../../components/Choice.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
-import { serviceApp } from "../../../lib/serviceApp.ts"
+import { serviceApp } from "../../platform/model/serviceApp.ts"
 
 /** @internal */
 export function WebhookDialog({ current, close }: { current?: Entry; close: () => void }) {

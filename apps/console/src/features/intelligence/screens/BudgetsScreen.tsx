@@ -6,7 +6,7 @@ import { useState } from "react"
 
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { serviceApp } from "../../../lib/serviceApp.ts"
+import { serviceApp } from "../../platform/model/serviceApp.ts"
 import { BudgetCardsSkeleton } from "../components/BudgetCardsSkeleton.tsx"
 import { BudgetDialog } from "../components/BudgetDialog.tsx"
 import { RowActions } from "../components/RowActions.tsx"

@@ -24,6 +24,7 @@ export const Account = Schema.Struct({
 })
 
 /**
+ * The decoded type of `Account`.
  * @stability unstable
  * @category models
  * @since 0.0.1

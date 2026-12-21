@@ -29,6 +29,7 @@ export const Binding = Schema.Struct({
 })
 
 /**
+ * The decoded type of `Binding`.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -51,6 +52,7 @@ export const TargetPage = Schema.Struct({
 })
 
 /**
+ * The decoded type of `TargetPage`.
  * @stability unstable
  * @category models
  * @since 0.0.1

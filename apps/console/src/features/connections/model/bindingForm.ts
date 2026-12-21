@@ -67,6 +67,7 @@ export const BindingFormValues = Schema.Struct({
 })
 
 /**
+ * The decoded type of `BindingFormValues`.
  * @stability unstable
  * @category models
  * @since 0.0.1

@@ -43,6 +43,7 @@ export const FlowFormValues = Schema.Struct({
 })
 
 /**
+ * The decoded type of `FlowFormValues`.
  * @stability unstable
  * @category models
  * @since 0.0.1

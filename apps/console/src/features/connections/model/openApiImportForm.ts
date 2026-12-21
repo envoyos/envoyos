@@ -19,6 +19,7 @@ export const OpenApiImportValues = Schema.Struct({
 })
 
 /**
+ * The decoded type of `OpenApiImportValues`.
  * @stability unstable
  * @category models
  * @since 0.0.1

@@ -31,6 +31,7 @@ export const AccountFormValues = Schema.Struct({
 })
 
 /**
+ * The decoded type of `AccountFormValues`.
  * @stability unstable
  * @category models
  * @since 0.0.1

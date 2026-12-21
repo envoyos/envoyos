@@ -26,6 +26,7 @@ export const Webhook = Schema.Struct({
 })
 
 /**
+ * The decoded type of `Webhook`.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -46,6 +47,7 @@ export const Delivery = Schema.Struct({
 })
 
 /**
+ * The decoded type of `Delivery`.
  * @stability unstable
  * @category models
  * @since 0.0.1

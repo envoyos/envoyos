@@ -22,6 +22,7 @@ export const ToolOperation = Schema.Struct({
 })
 
 /**
+ * The decoded type of `ToolOperation`.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -48,6 +49,7 @@ export const Execution = Schema.Struct({
 })
 
 /**
+ * The decoded type of `Execution`.
  * @stability unstable
  * @category models
  * @since 0.0.1

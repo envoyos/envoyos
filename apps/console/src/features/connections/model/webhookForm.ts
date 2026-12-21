@@ -34,6 +34,7 @@ export const WebhookFormValues = Schema.Struct({
 })
 
 /**
+ * The decoded type of `WebhookFormValues`.
  * @stability unstable
  * @category models
  * @since 0.0.1

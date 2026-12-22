@@ -2788,3 +2788,144 @@ REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECU
 --> statement-breakpoint
 -- Retention deletes knowledge configurations beyond the two newest of each index.
 GRANT DELETE ON knowledge.indexes TO runtime;
+--> statement-breakpoint
+ALTER TABLE "mcp"."refresh_tokens" ADD COLUMN "replay" text;--> statement-breakpoint
+ALTER TABLE "mcp"."refresh_tokens" ADD COLUMN "replay_expires" bigint;
+--> statement-breakpoint
+CREATE INDEX "object_page" ON "storage"."objects" ("collection_id","created_at" DESC NULLS LAST,"id") WHERE "deleted_at" is null;
+--> statement-breakpoint
+ALTER TABLE "core"."devices" ADD COLUMN "installation" uuid;--> statement-breakpoint
+ALTER TABLE "core"."devices" ADD COLUMN "scopes" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+CREATE INDEX "devices_installation" ON "core"."devices" ("installation");--> statement-breakpoint
+ALTER TABLE "core"."devices" DROP CONSTRAINT "devices_kind", ADD CONSTRAINT "devices_kind" CHECK ("kind" IN ('terminal', 'device', 'service', 'agent', 'worker', 'app'));--> statement-breakpoint
+-- Hand-written: @envoyos/identity cannot import `installations`, as for `workspace_grants`. Purging an installation
+-- deletes its paired devices.
+ALTER TABLE "core"."devices" ADD CONSTRAINT "devices_installation_installations_id_fkey" FOREIGN KEY ("installation") REFERENCES "core"."installations"("id") ON DELETE CASCADE;--> statement-breakpoint
+-- Hand-written: tell the installation's watch when one of its devices' tokens stops working, through revocation,
+-- rotation or account recovery. The payload is 'device:<installation>:<device>' on the existing envoyos_work channel.
+CREATE FUNCTION core.notify_device_revoked() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM pg_notify('envoyos_work', 'device:' || OLD.installation::text || ':' || OLD.id::text);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER notify_device_revoked AFTER UPDATE OF token_digest, revoked ON core.devices
+FOR EACH ROW WHEN (
+  OLD.installation IS NOT NULL AND OLD.token_digest IS NOT NULL AND
+  (NEW.token_digest IS DISTINCT FROM OLD.token_digest OR (NEW.revoked AND NOT OLD.revoked))
+) EXECUTE FUNCTION core.notify_device_revoked();
+--> statement-breakpoint
+CREATE TABLE "search"."links" (
+	"app" text,
+	"kind" text,
+	"id" text,
+	"relation" text,
+	"target_app" text,
+	"target_kind" text,
+	"target_id" text,
+	"owner" text,
+	CONSTRAINT "links_pkey" PRIMARY KEY("app","kind","id","relation","target_app","target_kind","target_id","owner")
+);
+--> statement-breakpoint
+CREATE INDEX "links_target" ON "search"."links" ("target_app","target_kind","target_id","owner");--> statement-breakpoint
+ALTER TABLE "search"."links" ADD CONSTRAINT "links_app_kind_id_documents_app_kind_id_fkey" FOREIGN KEY ("app","kind","id") REFERENCES "search"."documents"("app","kind","id") ON DELETE CASCADE;--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE ON search.links TO runtime;
+--> statement-breakpoint
+CREATE TABLE "core"."app_links" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"caller" uuid NOT NULL,
+	"provider" text NOT NULL,
+	"publisher" text,
+	"kind" text NOT NULL,
+	"name" text NOT NULL,
+	"version" integer NOT NULL,
+	"contract" text,
+	"mode" text DEFAULT 'allow' NOT NULL,
+	"state" text NOT NULL,
+	"revision" integer DEFAULT 1 NOT NULL,
+	"granted_at" bigint,
+	"revoked_at" bigint,
+	CONSTRAINT "app_links_use" UNIQUE("caller","provider","kind","name","version"),
+	CONSTRAINT "app_links_kind" CHECK ("kind" IN ('operation', 'events', 'search', 'references')),
+	CONSTRAINT "app_links_mode" CHECK ("mode" IN ('allow', 'ask')),
+	CONSTRAINT "app_links_state" CHECK ("state" IN ('pending', 'granted', 'revoked'))
+);
+--> statement-breakpoint
+ALTER TABLE "core"."installation_operations" ADD COLUMN "links" jsonb DEFAULT '[]' NOT NULL;--> statement-breakpoint
+ALTER TABLE "core"."installation_operations" ADD COLUMN "confirmations" jsonb DEFAULT '[]' NOT NULL;--> statement-breakpoint
+CREATE INDEX "app_links_granted" ON "core"."app_links" ("provider","kind","name","version") WHERE "state" = 'granted';--> statement-breakpoint
+ALTER TABLE "core"."app_links" ADD CONSTRAINT "app_links_caller_installations_id_fkey" FOREIGN KEY ("caller") REFERENCES "core"."installations"("id") ON DELETE CASCADE;--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.app_links TO runtime;
+--> statement-breakpoint
+ALTER TABLE "core"."blocked_capabilities" DROP CONSTRAINT "blocked_capabilities_capability", ADD CONSTRAINT "blocked_capabilities_capability" CHECK ("capability" IN ('storage', 'mcp', 'search', 'apps'));
+--> statement-breakpoint
+CREATE TABLE "storage"."handoffs" (
+	"digest" text PRIMARY KEY,
+	"app" text NOT NULL,
+	"owner" uuid NOT NULL,
+	"object_id" uuid NOT NULL,
+	"recipient" text NOT NULL,
+	"created_at" bigint NOT NULL,
+	"expires_at" bigint NOT NULL,
+	"used_at" bigint
+);
+--> statement-breakpoint
+CREATE INDEX "handoff_expiry" ON "storage"."handoffs" ("expires_at");--> statement-breakpoint
+CREATE INDEX "handoff_object" ON "storage"."handoffs" ("object_id");--> statement-breakpoint
+ALTER TABLE "storage"."handoffs" ADD CONSTRAINT "handoffs_object_id_objects_id_fkey" FOREIGN KEY ("object_id") REFERENCES "storage"."objects"("id") ON DELETE CASCADE;--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON storage.handoffs TO runtime;
+--> statement-breakpoint
+ALTER TABLE "events"."publications" ADD COLUMN "owner" uuid NOT NULL;--> statement-breakpoint
+ALTER TABLE "core"."app_links" DROP CONSTRAINT "app_links_mode", ADD CONSTRAINT "app_links_mode" CHECK ("mode" IN ('allow', 'ask', 'paused'));
+--> statement-breakpoint
+INSERT INTO events.subscribers (id,capacity,retries) VALUES ('apps',8,10);
+--> statement-breakpoint
+ALTER TABLE "agents"."runs" ADD COLUMN "call" uuid;--> statement-breakpoint
+CREATE INDEX "agent_runs_call" ON "agents"."runs" ("call");--> statement-breakpoint
+ALTER TABLE "agents"."runs" ADD CONSTRAINT "runs_call_runs_id_fkey" FOREIGN KEY ("call") REFERENCES "workflows"."runs"("id") ON DELETE SET NULL;--> statement-breakpoint
+-- An agent run waiting for the owner to approve a provided-operation call becomes claimable when that run leaves
+-- waiting_approval, so the decision wakes the agent scheduler as an integration approval does.
+CREATE FUNCTION agents.call_decided() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM old_rows JOIN new_rows ON new_rows.id = old_rows.id
+    JOIN agents.runs waiting ON waiting.call = new_rows.id
+    WHERE old_rows.status = 'waiting_approval' AND new_rows.status <> 'waiting_approval'
+  ) THEN
+    PERFORM pg_notify('envoyos_work', 'agents');
+  END IF;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_agents AFTER UPDATE ON workflows.runs
+REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION agents.call_decided();
+--> statement-breakpoint
+CREATE TABLE "core"."intents" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"source" uuid NOT NULL,
+	"owner" uuid NOT NULL,
+	"action" text NOT NULL,
+	"subject" jsonb NOT NULL,
+	"state" text DEFAULT 'open' NOT NULL,
+	"handler" uuid,
+	"handler_id" text,
+	"run" uuid,
+	"created_at" bigint NOT NULL,
+	"expires_at" bigint NOT NULL,
+	CONSTRAINT "intent_action" CHECK ("action" IN ('open', 'edit', 'share', 'capture')),
+	CONSTRAINT "intent_state" CHECK ("state" IN ('open', 'dispatched'))
+);
+--> statement-breakpoint
+ALTER TABLE "storage"."handoffs" ADD COLUMN "intent" uuid;--> statement-breakpoint
+CREATE INDEX "intent_expiry" ON "core"."intents" ("expires_at");--> statement-breakpoint
+CREATE INDEX "intent_source" ON "core"."intents" ("source");--> statement-breakpoint
+CREATE INDEX "intent_handler" ON "core"."intents" ("handler");--> statement-breakpoint
+ALTER TABLE "core"."intents" ADD CONSTRAINT "intents_source_installations_id_fkey" FOREIGN KEY ("source") REFERENCES "core"."installations"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "core"."intents" ADD CONSTRAINT "intents_handler_installations_id_fkey" FOREIGN KEY ("handler") REFERENCES "core"."installations"("id") ON DELETE SET NULL;--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.intents TO runtime;
+--> statement-breakpoint
+ALTER TABLE "core"."intents" ALTER COLUMN "source" DROP NOT NULL;

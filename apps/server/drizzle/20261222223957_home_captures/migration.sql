@@ -1,1 +1,0 @@
-ALTER TABLE "core"."intents" ALTER COLUMN "source" DROP NOT NULL;

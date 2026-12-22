@@ -23,6 +23,7 @@ export function homeRuntime(session?: SystemBootstrap) {
   })
   if (session) {
     runtime.registry.set(apiConnectionAtom, {
+      _tag: "Live",
       origin: origins("home").api,
       csrf: session.csrf,
       observe: Requests.observe(Requests.page)

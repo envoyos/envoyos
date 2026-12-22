@@ -25,7 +25,7 @@ const transfer = (request: HttpClientRequest.HttpClientRequest) =>
 const wallpaperCloudAtom = Atom.make((get) => {
   const connection = get(apiConnectionAtom)
 
-  if (!connection?.csrf) return undefined
+  if (connection?._tag !== "Live" || !connection.csrf) return undefined
 
   const url = connection.origin + "/system/wallpapers"
   const headers = { "x-csrf": connection.csrf }

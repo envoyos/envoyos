@@ -64,7 +64,7 @@ it.effect("a sidebar change preserves a concurrent appearance update after a rev
     }))
     const { values } = yield* preferenceRequest(
       "console",
-      { origin: "https://api.example.org", csrf: "proof" },
+      { _tag: "Live", origin: "https://api.example.org", csrf: "proof" },
       { "sidebar.pins": ["runs"] },
       { revision: 0, values: { theme: "light" } }
     ).pipe(
@@ -116,7 +116,11 @@ it.effect("writes Home settings with a system session and reads the desktop back
     }))
     const desktop = { "home.v2.layout": { dock: ["console"], cells: { console: 4 } }, "home.widgets.order": ["clock"] }
     const home = (patch?: typeof desktop) =>
-      preferenceRequest("home", { origin: "https://api.example.org", csrf: patch ? "proof-1" : "proof-2" }, patch).pipe(
+      preferenceRequest("home", {
+        _tag: "Live",
+        origin: "https://api.example.org",
+        csrf: patch ? "proof-1" : "proof-2"
+      }, patch).pipe(
         Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.Fetch, (url, init) => server(new Request(url, init)))
       )
@@ -128,7 +132,7 @@ it.effect("Home retains a desktop on 502 but cannot restore it after a revoked s
   Effect.gen(function*() {
     let status = 200
     const desktop = { "home.background": "Orbital Dawn" }
-    const read = preferenceRequest("home", { origin: "https://api.example.org", csrf: "proof" }).pipe(
+    const read = preferenceRequest("home", { _tag: "Live", origin: "https://api.example.org", csrf: "proof" }).pipe(
       Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.Fetch, async () => {
         if (status === 502) return new Response("Bad gateway", { status })

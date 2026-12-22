@@ -57,7 +57,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
   const { registry } = runtime
 
   if (source.connection) {
-    registry.set(apiConnectionAtom, { ...source.connection, onUnauthorized: runtime.revoke })
+    registry.set(apiConnectionAtom, { _tag: "Live", ...source.connection, onUnauthorized: runtime.revoke })
   } else {
     registry.set(previewSourceAtom, source)
   }

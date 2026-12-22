@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { useAtom } from "@effect/atom-react"
-import { apiConnectionAtom } from "@envoyos/client/Atoms"
+import { apiConnectionAtom, connectionOrigin } from "@envoyos/client/Atoms"
 import { workspaceClient } from "@envoyos/client/Client"
 import { installation } from "@envoyos/react/Branding"
 import { PreferenceContext as Context, usePreference } from "@envoyos/react/Preferences"
@@ -12,6 +12,7 @@ import { httpRuntime } from "@envoyos/react/Runtime"
 import { Conflict, Unavailable } from "@envoyos/sdk/Errors"
 import { Button } from "@envoyos/ui/button"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
+import { FetchHttpClient } from "effect/http"
 import type { Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react"
 import { useSessionStorage } from "usehooks-ts"
@@ -28,12 +29,26 @@ const documentSchema = Schema.Struct({
 
 /**
  * Re-read and reapply just the changed keys when another device wins a revision. Fails with `Unavailable` before
- * the API connection carries a session proof. Requires an `HttpClient`.
+ * a live connection carries a session proof. A preview connection sends through its own fetch. Requires an
+ * `HttpClient`.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const preferenceRequest = Effect.fnUntraced(
+export const preferenceRequest = (
+  surface: "home" | "console",
+  connection: Atom.Type<typeof apiConnectionAtom>,
+  patch?: Values,
+  initial?: Display
+) => {
+  const request = exchange(surface, connection, patch, initial)
+
+  return connection?._tag === "Preview"
+    ? Effect.provideService(request, FetchHttpClient.Fetch, connection.fetch)
+    : request
+}
+
+const exchange = Effect.fnUntraced(
   function*(
     surface: "home" | "console",
     connection: Atom.Type<typeof apiConnectionAtom>,
@@ -41,9 +56,10 @@ export const preferenceRequest = Effect.fnUntraced(
     initial?: Display
   ) {
     const params = { key: "ui." + surface }
-    if (!connection?.csrf) return yield* new Unavailable()
-    const base = connection.origin + "/system"
-    const client = yield* workspaceClient(base, connection.csrf)
+    if (!connection || connection._tag === "Live" && !connection.csrf) return yield* new Unavailable()
+
+    const base = connectionOrigin(connection) + "/system"
+    const client = yield* workspaceClient(base, connection._tag === "Live" ? connection.csrf : undefined)
     const read = Effect.gen(function*() {
       const record = yield* client.read({ params })
       const current = yield* Schema.decodeUnknownEffect(documentSchema)(record.value)

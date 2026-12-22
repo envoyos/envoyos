@@ -31,7 +31,7 @@ const reads = (path: string) => requests.filter((request) => request === "GET " 
 it.effect("marking one message read refetches that message and the inbox, not another message", () =>
   Effect.gen(function*() {
     const registry = AtomRegistry.make()
-    registry.set(apiConnectionAtom, { origin: "https://api.example.test" })
+    registry.set(apiConnectionAtom, { _tag: "Live", origin: "https://api.example.test" })
     const watched: ReadonlyArray<Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>> = [
       inboxAtom("all", ""),
       deliveryHistoryAtom(n1),

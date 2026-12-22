@@ -49,7 +49,7 @@ const reads = (path: string) => requests.filter((request) => request === "GET " 
 it.effect("saving a budget refetches the budgets, not the agents", () =>
   Effect.gen(function*() {
     const registry = AtomRegistry.make()
-    registry.set(apiConnectionAtom, { origin: "https://api.example.test" })
+    registry.set(apiConnectionAtom, { _tag: "Live", origin: "https://api.example.test" })
     const watched: ReadonlyArray<Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>> = [budgetsAtom, agentsAtom]
     for (const atom of watched) registry.mount(atom)
     for (const atom of watched) yield* AtomRegistry.getResult(registry, atom)

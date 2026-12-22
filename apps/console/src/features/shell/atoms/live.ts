@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { apiConnectionAtom, EnvoyosApiClient } from "@envoyos/client/Atoms"
-import { subscribe, type Subscription } from "@envoyos/react/Live"
+import { apiConnectionAtom, connectionOrigin, EnvoyosApiClient } from "@envoyos/client/Atoms"
+import { liveSourceAtom, type Subscription } from "@envoyos/react/Live"
 import { Effect, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { Atom, Reactivity } from "effect/reactivity"
@@ -30,7 +30,8 @@ export const liveStatusAtom = Atom.make<LiveStatus>("connecting")
 /**
  * Mount once per signed-in shell, keyed by the operator's principal. Each hint invalidates only the keys
  * `liveKeys` maps it to; a refresh after a reconnect or gap invalidates every resource. A revoked stream ends the session the same
- * way a 401 does, through `apiConnectionAtom`'s `onUnauthorized`. Preview never mounts it.
+ * way a 401 does, through `apiConnectionAtom`'s `onUnauthorized`. The stream comes from `liveSourceAtom`, which a
+ * preview replaces with its simulated stream.
  *
  * ```tsx
  * import { useAtomMount } from "@envoyos/react/Runtime"
@@ -53,8 +54,8 @@ export const liveAtom = Atom.family((principal: string) =>
     // The server sends a refresh once the stream registers. The page's first reads started moments earlier, so
     // invalidating then would fetch every one of them twice. Later refreshes follow a reconnect or a gap and do count.
     let registered = false
-    return subscribe({
-      baseUrl: connection.origin + "/system",
+    return get(liveSourceAtom).subscribe({
+      baseUrl: connectionOrigin(connection) + "/system",
       app: "system",
       principal,
       onStatus: (status) => get.set(liveStatusAtom, status)

@@ -6,7 +6,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useAtomMount } from "@effect/atom-react"
+import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import { session } from "@envoyos/sdk/Client"
 import { LiveMessage } from "@envoyos/sdk/Live"
 import * as Effect from "effect/Effect"
@@ -174,6 +174,30 @@ export const subscribe = ({ app, baseUrl, id, onStatus, principal, resource }: S
   }), { bufferSize: capacity, strategy: "sliding" })
 
 /**
+ * Where live messages come from. Production uses `subscribe`; a preview sets its simulated stream on its registry, so
+ * the code that consumes the stream is the same in both modes.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface LiveSource {
+  readonly subscribe: (
+    subscription: Subscription
+  ) => Stream.Stream<typeof LiveMessage.Type, never, HttpClient.HttpClient>
+}
+
+/**
+ * The registry's live source. Read it where a stream starts, for example
+ * `get(liveSourceAtom).subscribe({ baseUrl, app })` inside an atom.
+ *
+ * @stability unstable
+ * @category atoms
+ * @since 0.0.1
+ */
+export const liveSourceAtom = Atom.make<LiveSource>({ subscribe }).pipe(Atom.keepAlive)
+
+/**
  * Return the connection status and subscribe inside the router boundary. A revoked stream clears the grant. If a
  * reconnect closes without a final event, confirm access through the session endpoint.
  * Network failure alone must not discard drafts.
@@ -200,9 +224,10 @@ export function useLive(
   const principal = grant?.principal ?? options.principal
   const baseUrl = String(options.baseUrl)
 
+  const source = useAtomValue(liveSourceAtom)
   const watch = useMemo(() =>
     httpRuntime.atom(
-      subscribe({
+      source.subscribe({
         app,
         baseUrl,
         ...(principal ? { principal } : {}),
@@ -215,7 +240,7 @@ export function useLive(
           notify(event)
         }))
       )
-    ).pipe(Atom.setIdleTTL(0)), [app, baseUrl, principal, resource, id, grant, notify, status])
+    ).pipe(Atom.setIdleTTL(0)), [source, app, baseUrl, principal, resource, id, grant, notify, status])
 
   useAtomMount(watch)
 

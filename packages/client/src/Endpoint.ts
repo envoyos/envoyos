@@ -1,15 +1,18 @@
 /**
  * Call single JSON endpoints from their contract without `HttpApiClient`. The typed client also loads streaming,
- * multipart and server-sent event support, which a first screen that sends a few JSON requests never uses.
+ * multipart and server-sent event support, which a first screen that sends a few JSON requests never uses. Callers
+ * need an `HttpClient`: `FetchHttpClient.layer` live, or `layerFetch` with a preview's in-page `fetch`.
  * @stability unstable
  * @since 0.0.1
  */
 import * as Effect from "effect/Effect"
 import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
@@ -171,3 +174,24 @@ export const group = <const Group extends { readonly endpoints: Readonly<Record<
     ? Caller<Group["endpoints"][Name]>
     : never
 } => Record.map(group.endpoints, (endpoint) => make(endpoint, options)) as never
+
+/**
+ * An `HttpClient` that sends through `fetch` instead of `globalThis.fetch`. A preview passes the fetch it serves its
+ * API from, so the same callers run against it without touching the network. Each request pins `fetch`, so a `Fetch`
+ * provided around the caller cannot send it elsewhere.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const layerFetch = (fetch: typeof globalThis.fetch): Layer.Layer<HttpClient.HttpClient> =>
+  Layer.effect(
+    HttpClient.HttpClient,
+    Effect.map(
+      HttpClient.HttpClient,
+      (client) =>
+        HttpClient.transformResponse(
+          client,
+          (response) => Effect.provideService(response, FetchHttpClient.Fetch, fetch)
+        )
+    )
+  ).pipe(Layer.provide(FetchHttpClient.layer))

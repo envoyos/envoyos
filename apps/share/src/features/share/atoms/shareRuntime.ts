@@ -5,9 +5,20 @@
  * @since 0.0.1
  */
 import { identity } from "@envoyos/react-host/IdentityMark"
-import { Effect } from "effect"
+import { Effect, type Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom } from "effect/reactivity"
+
+/**
+ * The HTTP client share requests go through. Live it is `fetch`. A preview sets `Endpoint.layerFetch` with its
+ * in-page fetch on its own registry, so a preview never reaches the API.
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export const shareTransportAtom = Atom.make<Layer.Layer<HttpClient.HttpClient>>(FetchHttpClient.layer).pipe(
+  Atom.keepAlive
+)
 
 /**
  * The runtime every share atom runs in.
@@ -15,7 +26,7 @@ import { Atom } from "effect/reactivity"
  * @category services
  * @since 0.0.1
  */
-export const shareRuntime = Atom.runtime(FetchHttpClient.layer)
+export const shareRuntime = Atom.runtime((get) => get(shareTransportAtom))
 
 /**
  * Where share endpoints are sent. The share session travels in `x-share`, never in a body that a log could keep.

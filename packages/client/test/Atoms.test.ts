@@ -4,7 +4,7 @@ import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { Atom, AtomRegistry } from "effect/reactivity"
 
-import { apiConnectionAtom, EnvoyosApiClient } from "../src/Atoms.ts"
+import { apiConnectionAtom, EnvoyosApiClient, previewOrigin } from "../src/Atoms.ts"
 
 // The atom runtime builds its own client, so a global layer is the only way to answer its requests.
 let answer = { status: 200, body: {} as unknown }
@@ -15,7 +15,7 @@ Atom.runtime.addGlobalLayer(
 
 const readHost = (onUnauthorized: () => void) => {
   const registry = AtomRegistry.make()
-  registry.set(apiConnectionAtom, { origin: "https://api.example.test", csrf: "x", onUnauthorized })
+  registry.set(apiConnectionAtom, { _tag: "Live", origin: "https://api.example.test", csrf: "x", onUnauthorized })
 
   return AtomRegistry.getResult(registry, EnvoyosApiClient.query("installations", "agent", {}))
 }
@@ -38,4 +38,25 @@ it.effect("keeps the session when the API answers 403", () =>
     yield* Effect.exit(readHost(() => signedOut++))
 
     assert.strictEqual(signedOut, 0)
+  }))
+
+it.effect("sends a preview connection's requests through its own fetch", () =>
+  Effect.gen(function*() {
+    const urls: Array<string> = []
+    answer = { status: 500, body: {} }
+    const registry = AtomRegistry.make()
+    registry.set(apiConnectionAtom, {
+      _tag: "Preview",
+      fetch: (input) => {
+        urls.push(String(input instanceof Request ? input.url : input))
+
+        return Promise.resolve(Response.json({ _tag: "Unauthorized" }, { status: 401 }))
+      }
+    })
+
+    yield* AtomRegistry.getResult(registry, EnvoyosApiClient.query("installations", "agent", {})).pipe(
+      expectFailure({ _tag: "Unauthorized" })
+    )
+
+    assert.deepStrictEqual(urls.map((url) => new URL(url).origin), [previewOrigin])
   }))

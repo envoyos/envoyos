@@ -511,10 +511,10 @@ test("the Console overview reads each source once", async () => {
   // Every card and summary has settled once no skeleton is left.
   await expect(page.getByText(/^Loading /)).toHaveCount(0)
 
-  // The shell and the overview read eight sources in one parallel wave. A path read twice means a duplicate atom or an
-  // invalidation on load, such as the live stream's registration refresh.
+  // Three reads: the bootstrap, which answers the shell's reads, the readings and the workspace summary. A path read
+  // twice means a duplicate atom or an invalidation on load, such as the live stream's registration refresh.
   expect(reads.filter((path, index) => reads.indexOf(path) !== index), reads.join(", ")).toEqual([])
-  expect(reads.length, reads.join(", ")).toBeLessThanOrEqual(8)
+  expect(reads.length, reads.join(", ")).toBeLessThanOrEqual(3)
   await page.close()
 })
 

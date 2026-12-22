@@ -33,7 +33,12 @@ import {
  */
 export const notifications = pgSchema("notifications")
 
-/** @internal */
+/**
+ * The owner's link to one private Telegram chat. At most one per owner and one per chat.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const telegramLinks = notifications.table("telegram_links", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
@@ -44,7 +49,12 @@ export const telegramLinks = notifications.table("telegram_links", {
   linkedAt: epochMillis("linked_at").notNull()
 })
 
-/** @internal */
+/**
+ * The owner's pending link code, stored as a hash with its expiry.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const telegramCodes = notifications.table("telegram_codes", {
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().primaryKey().$type<OwnerId>(),

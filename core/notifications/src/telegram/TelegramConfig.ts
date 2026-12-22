@@ -1,9 +1,9 @@
-import * as Config from "effect/Config"
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
-import type * as Redacted from "effect/Redacted"
+/**
+ * Telegram bot settings read from the environment.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Config, Context, Effect, Layer, Option, type Redacted } from "effect"
 
 /**
  * The Telegram bot's settings, read once when the layer builds:

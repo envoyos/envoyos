@@ -15,7 +15,13 @@ const file = Schema.Struct({
   file_size: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5_000_000 })))
 })
 
-/** @internal */
+/**
+ * Downloads a photo by its Telegram file ID as base64, up to 5 MB and within ten seconds. Every failure, including a
+ * missing bot token, is `PhotoUnavailable`.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const readPhoto = Effect.fnUntraced(
   function*(id: string) {
     const { token } = yield* TelegramConfig
@@ -30,6 +36,7 @@ export const readPhoto = Effect.fnUntraced(
     if (!body.length || (info.file_size !== undefined && body.length !== info.file_size)) {
       return yield* new TelegramError({ reason: "PhotoUnavailable" })
     }
+
     return body.toString("base64")
   },
   Effect.timeout("10 seconds"),

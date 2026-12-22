@@ -1,3 +1,8 @@
+/**
+ * The platform Telegram bot: workspace linking, overview commands and replies to notifications.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
@@ -12,21 +17,42 @@ import type { TelegramConfig } from "./telegram/TelegramConfig.ts"
 import { commands, replyToken, route } from "./TelegramCommands.ts"
 import * as Links from "./TelegramLinks.ts"
 
-/** @internal */
+/**
+ * Reply to a chat that is not linked to a workspace owner.
+ * @internal
+ */
 export const NOT_LINKED = "Connect Telegram in Console under Notifications, then open the link in this private chat."
-/** @internal */
+/**
+ * Reply to a link code that expired or was already used.
+ * @internal
+ */
 export const CODE_REFUSED = "This link expired or was already used. Get a new link from workspace."
-/** @internal */
+/**
+ * Reply to a link attempt from a group or channel.
+ * @internal
+ */
 export const PRIVATE_ONLY = "Connect workspace in a private chat."
-/** @internal */
+/**
+ * Reply after a chat is linked.
+ * @internal
+ */
 export const LINKED = "Connected to workspace. Send /home for your overview or /help for commands."
-/** @internal */
+/**
+ * Reply after a chat is unlinked.
+ * @internal
+ */
 export const UNLINKED = "Disconnected from workspace."
-/** @internal */
+/**
+ * The command list the bot sends for `/help` and an empty `/start`.
+ * @internal
+ */
 export const HELP =
   "**workspace**\n\n/home Unread and approval counts\n/inbox Latest unread notifications\n/approvals Unread approval alerts\n/apps Available apps\n/settings Preferences\n/unlink Disconnect Telegram"
 
-/** @internal */
+/**
+ * The platform bot's commands and its respond button.
+ * @internal
+ */
 export const systemCommands = ChatInteraction.group(
   ChatInteraction.button("respond", { label: "Respond", value: Schema.String }),
   ChatInteraction.command("start", { description: "Connect workspace" }),
@@ -50,7 +76,12 @@ const answered = <E, R>(reply: Effect.Effect<ReturnType<typeof respond>, E, R>) 
     Effect.catch(() => Effect.succeed(respond(UNAVAILABLE)))
   )
 
-/** @internal */
+/**
+ * The `/home` text: the owner's unread notification and approval counts.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const overview = Effect.fn("Telegram.overview")(function*(owner: OwnerId) {
   const unread = yield* Inbox.unread(owner)
   const approvals = yield* Inbox.unread(owner, "approval")
@@ -63,7 +94,12 @@ export const overview = Effect.fn("Telegram.overview")(function*(owner: OwnerId)
   ].join("\n\n")
 })
 
-/** @internal */
+/**
+ * The `/inbox` or `/approvals` text: up to five unread items, each with the app slug and a title stripped to plain characters.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const digest = Effect.fn("Telegram.digest")(function*(owner: OwnerId, approvals = false) {
   const db = yield* Database
   const rows = yield* Inbox.list(owner, { unread: "true", ...(approvals ? { category: "approval" } : {}) })
@@ -81,6 +117,7 @@ export const digest = Effect.fn("Telegram.digest")(function*(owner: OwnerId, app
   const items = shown.map(({ content }) =>
     "- " + ((slugs.get(content.app) ?? content.app) + " / " + content.title).replace(/[^\p{L}\p{N} ,:!?/.-]/gu, " ")
   )
+
   return ["**" + title + "**", items.length ? items.join("\n") : "You're all caught up."].join("\n\n")
 })
 
@@ -88,6 +125,7 @@ const systemHandlers = Effect.gen(function*() {
   const chat = yield* Chat.Chat
   const db = yield* Database
   const verification = yield* Effect.context<TelegramConfig | HttpClient.HttpClient>()
+
   const linked = <E>(
     event: ChatInteraction.CommandInvoked,
     work: (owner: OwnerId) => Effect.Effect<string, E, Database>
@@ -95,6 +133,7 @@ const systemHandlers = Effect.gen(function*() {
     answered(Effect.gen(function*() {
       const link = yield* Links.sender(event.thread.id)
       if (!link || link.telegramUserId !== event.userId) return respond(NOT_LINKED)
+
       return respond(yield* work(link.owner))
     })).pipe(Effect.provideService(Database, db))
 
@@ -130,17 +169,21 @@ const systemHandlers = Effect.gen(function*() {
         const code = event.text.trim()
         if (!code) return yield* linked(event, () => Effect.succeed(HELP))
         if (!/^[a-zA-Z0-9_-]{24}$/.test(code)) return respond(CODE_REFUSED)
+
         const target = { chatId: event.thread.id, telegramUserId: event.userId }
         if (target.chatId.split("/")[0] !== target.telegramUserId) return respond(PRIVATE_ONLY)
+
         // A callback can move during the fifteen minutes an invitation remains valid.
         if ((yield* Links.check(target).pipe(Effect.provide(verification))) !== "ready") {
           return respond("Could not verify this chat. Check Telegram in Console and try again.")
         }
+
         const name = yield* chat.getUser(event.thread.platform, event.userId, { in: event.thread }).pipe(
           Effect.map((user) => user.name ?? null),
           Effect.orElseSucceed(() => null)
         )
         const result = yield* Links.redeem(code, { ...target, name }).pipe(Effect.provideService(Database, db))
+
         return respond(result === "linked" ? LINKED : CODE_REFUSED)
       })),
     home: (event) => linked(event, overview),
@@ -165,11 +208,13 @@ const systemHandlers = Effect.gen(function*() {
 })
 
 const standalone = systemCommands.toLayer(systemHandlers).pipe(Layer.provideMerge(ChatInteraction.layer()))
+
 const messages = ChatHandler.layer(Effect.fnUntraced(function*(event) {
   if (event._tag !== "MessageCreated" || event.message.author.isBot || event.kind !== "direct") return
 
   const chat = yield* Chat.Chat
   const token = event.message.replyTo?.isSelf ? replyToken(event.raw) : undefined
+
   const result = yield* route({
     chat: event.thread.id,
     user: event.message.author.id,
@@ -197,12 +242,22 @@ const messages = ChatHandler.layer(Effect.fnUntraced(function*(event) {
     .pipe(Effect.catch(() => Effect.logWarning("Telegram reply failed")))
 }))
 
-/** @internal */
+/**
+ * The platform bot over long polling, with its command handlers and direct-message replies.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const platformBot = telegramPolling(systemCommands).pipe(
   Layer.provide([standalone, messages]),
   Layer.provide(TelegramChatLive)
 )
 
-/** @internal */
+/**
+ * The platform bot over a webhook at `origin`, with its command handlers and direct-message replies.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const platformWebhook = (origin: string) =>
   telegramWebhook(systemCommands, origin).pipe(Layer.provide([standalone, messages]), Layer.provide(TelegramChatLive))

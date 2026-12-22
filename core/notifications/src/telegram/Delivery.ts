@@ -1,10 +1,19 @@
+/**
+ * Telegram Bot API requests for outgoing notification messages.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Effect, Redacted } from "effect"
 import { HttpClientRequest } from "effect/http"
 
 import { TelegramConfig } from "./TelegramConfig.ts"
 import { TelegramError } from "./TelegramError.ts"
 
-/** @internal */
+/**
+ * Builds a Bot API `sendMessage` request with link previews off and one inline button per reply token. Fails with
+ * `InvalidToken` when the bot token is missing or malformed. The caller sends it.
+ * @internal
+ */
 export const sendMessage = Effect.fnUntraced(
   function*(chat: string, text: string, buttons?: ReadonlyArray<{ label: string; token: string }>) {
     const { token } = yield* TelegramConfig

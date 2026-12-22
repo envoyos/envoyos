@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import * as Schema from "effect/Schema"
+import { Schema } from "effect"
 
 /**
  * A Telegram request could not run or returned nothing usable. `InvalidToken` means `TELEGRAM_BOT_TOKEN` is not a bot

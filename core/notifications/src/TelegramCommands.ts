@@ -14,7 +14,12 @@ import { Clock, Effect, Schema } from "effect"
 import { channels, interactions, telegramLinks, updates } from "./Schema.ts"
 import { activeChannel } from "./TelegramLinks.ts"
 
-/** @internal */
+/**
+ * The owner's Telegram link with an active channel, locked `FOR SHARE`, or `null`.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
 export const linkStatus = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId) {
   const [current] = yield* tx.select({ link: telegramLinks.id, linkedAt: telegramLinks.linkedAt })
     .from(telegramLinks).innerJoin(channels, yield* activeChannel).where(eq(telegramLinks.owner, owner)).for("share")
@@ -28,7 +33,11 @@ const active = and(
   isNotNull(installations.credential)
 )
 
-/** @internal */
+/**
+ * The `/app` commands of active, healthy apps that have a credential and both the `telegram.commands` and
+ * `jobs.run` grants, ordered by slug.
+ * @internal
+ */
 export const commands = Effect.gen(function*() {
   const db = yield* Database
   const rows = yield* db.select().from(installations).where(active).orderBy(installations.slug)
@@ -73,7 +82,10 @@ export function interactionHash(token: string) {
   return sha256Base64Url(secret) + (choice === undefined ? "" : "." + choice)
 }
 
-/** @internal */
+/**
+ * The reply token of the single respond button on the message a reply quotes, if any.
+ * @internal
+ */
 export function replyToken(raw: Schema.Json) {
   if (!Schema.is(keyboard)(raw)) return
 

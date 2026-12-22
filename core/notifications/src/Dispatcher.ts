@@ -341,5 +341,8 @@ export const dispatch = Effect.fn("Notifications.tick")(function*(concurrency: n
   return Scheduler.idleUntil(queued.due, links.expires)
 })
 
-/** @internal */
+/**
+ * `dispatch` with four concurrent sends, for tests that drive one pass.
+ * @internal
+ */
 export const tick = dispatch(4)

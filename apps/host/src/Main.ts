@@ -31,6 +31,7 @@ import { runtime } from "./Runtime.ts"
 import { keepTicking } from "./Ticks.ts"
 import { listVolumes, pruneVolumes } from "./Volumes.ts"
 
+export { signRelease } from "./AppRelease.ts"
 export { staticFiles } from "./StaticBundle.ts"
 
 /**

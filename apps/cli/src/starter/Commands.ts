@@ -6,12 +6,13 @@
 import { applicationCommands, staticFiles } from "@envoyos/host/Main"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Manifest } from "@envoyos/sdk/Manifest"
-import { Console, Effect, FileSystem, Path, Schema } from "effect"
+import { Config, Console, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect"
 import { Command, Flag, Prompt } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { CliPrecondition, CliUsage } from "../Failure.ts"
 import { project } from "./Project.ts"
+import { ImageRegistry, publish, ReleaseFeed } from "./Release.ts"
 
 /**
  * Generates a new application directory from the starter, prompting for the name and interface when interactive.
@@ -190,7 +191,33 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
 
   yield* fs.writeFileString("dist/manifest.json", JSON.stringify(manifest) + "\n")
   files.push("dist/manifest.json")
-  yield* Console.log(JSON.stringify({ dryRun: release, manifest, files }, null, 2))
+
+  return { manifest, files }
+})
+
+const report = (dryRun: boolean) => ({ manifest, files }: Effect.Success<ReturnType<typeof build>>) =>
+  Console.log(JSON.stringify({ dryRun, manifest, files }, null, 2))
+
+// A key file suits a workstation. CI passes the key through the ENVOYOS_RELEASE_KEY secret instead, so it never
+// touches the runner's disk.
+const releaseKey = Effect.fnUntraced(function*(file: Option.Option<string>) {
+  if (Option.isSome(file)) {
+    const fs = yield* FileSystem.FileSystem
+
+    return yield* fs.readFileString(file.value).pipe(
+      Effect.map(Redacted.make),
+      Effect.mapError(() => new CliUsage({ message: "Cannot read the publisher key file " + file.value + "." }))
+    )
+  }
+
+  const configured = yield* Config.option(Config.Redacted("ENVOYOS_RELEASE_KEY")).pipe(
+    Effect.mapError(() => new CliUsage({ message: "ENVOYOS_RELEASE_KEY is malformed." }))
+  )
+  if (Option.isNone(configured)) {
+    return yield* new CliUsage({ message: "Supply the publisher key with --key or ENVOYOS_RELEASE_KEY." })
+  }
+
+  return configured.value
 })
 
 /**
@@ -201,20 +228,73 @@ export const author = Command.make("app").pipe(
   Command.withDescription("Build or verify an independent application in the current directory."),
   Command.withSubcommands([
     ...applicationCommands,
-    Command.make("build", {}, () => build(false)).pipe(Command.withDescription("Compile and validate app outputs.")),
+    Command.make("build", {}, () => build(false).pipe(Effect.flatMap(report(false)))).pipe(
+      Command.withDescription("Compile and validate app outputs.")
+    ),
     Command.make(
       "release",
-      { dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)) },
-      ({ dryRun }) =>
-        Effect.gen(function*() {
-          if (!dryRun) {
-            return yield* new CliUsage({ message: "Only app release --dry-run is available. Nothing was published." })
-          }
+      {
+        dryRun: Flag.Boolean("dry-run").pipe(
+          Flag.withDefault(false),
+          Flag.withDescription("Check the release inputs without pushing or publishing.")
+        ),
+        image: Flag.String("image").pipe(
+          Flag.withDefault(""),
+          Flag.withDescription("Image repository without a tag, such as ghcr.io/owner/app.")
+        ),
+        repository: Flag.String("repository").pipe(
+          Flag.withDefault(""),
+          Flag.withDescription("GitHub repository owner/name that hosts read updates from.")
+        ),
+        key: Flag.String("key").pipe(
+          Flag.optional,
+          Flag.withDescription("Publisher key file from envoyos app keygen. Defaults to ENVOYOS_RELEASE_KEY.")
+        ),
+        minimum: Flag.Int("minimum").pipe(
+          Flag.withDefault(1),
+          Flag.withDescription("Oldest database schema version this release runs on.")
+        ),
+        maximum: Flag.Int("maximum").pipe(
+          Flag.withDefault(1),
+          Flag.withDescription("Newest database schema version this release runs on.")
+        ),
+        platform: Flag.String("platform").pipe(
+          Flag.withDefault(""),
+          Flag.withDescription("Oldest EnvoyOS version this release supports.")
+        ),
+        through: Flag.String("through").pipe(
+          Flag.withDefault(""),
+          Flag.withDescription("Newest EnvoyOS version this release supports.")
+        ),
+        notes: Flag.String("notes").pipe(
+          Flag.withDefault(""),
+          Flag.withDescription("Release notes shown to the owner before an update.")
+        ),
+        imagePlatform: Flag.String("image-platform").pipe(
+          Flag.withDefault("linux/amd64"),
+          Flag.withDescription("Docker platform of the host, such as linux/arm64.")
+        )
+      },
+      Effect.fnUntraced(function*({ dryRun, key, ...options }) {
+        if (dryRun) return yield* build(true).pipe(Effect.flatMap(report(true)))
 
-          return yield* build(true)
-        })
+        if (!options.image || !options.repository) {
+          return yield* new CliUsage({
+            message: "Supply --image, such as ghcr.io/owner/app, and --repository owner/name."
+          })
+        }
+
+        const pem = yield* releaseKey(key)
+        const { manifest } = yield* build(true)
+
+        yield* publish(manifest, { ...options, key: pem, directory: "dist" }).pipe(
+          Effect.provide([ImageRegistry.layer, ReleaseFeed.layer])
+        )
+      })
     ).pipe(
-      Command.withDescription("Check release inputs with --dry-run. This never publishes.")
+      Command.withDescription(
+        "Push the image, pin its digest, sign the release and publish it to GitHub. --dry-run only checks inputs."
+      )
     )
   ])
 )

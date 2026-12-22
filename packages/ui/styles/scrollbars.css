@@ -1,7 +1,8 @@
 /*
  * Every native scroller looks like `ScrollArea`: a 4px rounded thumb in a 10px gutter (3px inset),
  * `ink` at 22% (36% hovered, 45% dragged) on no track, shown while the pointer is over the scroller
- * or focus is inside it. `ink` flips in dark, so one set of rules serves both themes.
+ * or focus is inside it. Touch screens have no hover, so there the thumb stays at 40% of that
+ * strength while it rests. `ink` flips in dark, so one set of rules serves both themes.
  *
  * Chrome and Safari draw from `::-webkit-scrollbar`, which allows the inset and radius; Chrome ignores
  * those rules on any element that sets `scrollbar-width` or `scrollbar-color`, so the standard
@@ -31,6 +32,12 @@
     background-color: transparent;
   }
 
+  @media (pointer: coarse) {
+    :not(html)::-webkit-scrollbar-thumb {
+      background-color: color-mix(in oklab, var(--color-ink) 9%, transparent);
+    }
+  }
+
   :not(html):hover::-webkit-scrollbar-thumb,
   :not(html):focus-within::-webkit-scrollbar-thumb {
     background-color: color-mix(in oklab, var(--color-ink) 22%, transparent);
@@ -48,6 +55,12 @@
     :not(html) {
       scrollbar-width: thin;
       scrollbar-color: transparent transparent;
+    }
+
+    @media (pointer: coarse) {
+      :not(html) {
+        scrollbar-color: color-mix(in oklab, var(--color-ink) 9%, transparent) transparent;
+      }
     }
 
     :not(html):hover,

@@ -161,7 +161,6 @@
     "apps/console/src/components/RecordLinks.tsx": 2,
     "apps/console/src/components/RecordProperties.tsx": 1,
     "apps/console/src/components/StatGrid.tsx": 1,
-    "apps/console/src/components/Status.tsx": 1,
     "apps/console/src/components/ViewMenu.tsx": 1,
     "apps/console/src/features/execution/components/WorkerPoliciesSkeleton.tsx": 1,
     "apps/console/src/features/observability/model/measurements.ts": 2,

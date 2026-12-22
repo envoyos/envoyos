@@ -37,7 +37,10 @@ export function AgentsScreen() {
             status: paused || agent.paused ? "Paused" : "Active",
             version: agent.revision,
             ...(agent.definition &&
-              { modelRole: humanize(agent.definition.profile), perRun: format.money(agent.definition.maxCost, { exact: true }) })
+              {
+                modelRole: humanize(agent.definition.profile),
+                perRun: format.money(agent.definition.maxCost, { exact: true })
+              })
           }))
           const byId = new Map(agents.map((agent) => [String(agent.id), agent]))
 

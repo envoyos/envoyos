@@ -30,6 +30,7 @@ describe("IconButton", () => {
     await userEvent.keyboard("{Tab}")
     assert.strictEqual(document.activeElement, button)
     assert.strictEqual(getComputedStyle(button).outlineStyle, "solid")
+    assert.strictEqual(getComputedStyle(button).outlineWidth, "2px")
   })
 
   it("taps a haptic on press, like every button", async () => {

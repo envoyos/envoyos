@@ -1,11 +1,20 @@
+/**
+ * Suggest collection filters for a Console request with AI.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { reject } from "@envoyos/ai/Errors"
 import { generate } from "@envoyos/ai/Gateway"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { type filterRequest, filterResult } from "@envoyos/protocol/Filters"
 import { Effect, Schema } from "effect"
 
-/** Interpret one request as data. Never execute generated SQL, expressions or actions.
+/**
+ * Translate a plain-language request into collection filters through the `console-filter` profile. The answer is
+ * read as data only: generated SQL, expressions or actions are never executed.
  * @stability unstable
+ * @category operations
+ * @since 0.0.1
  */
 export const suggestFilters = Effect.fn("Console.suggestFilters")(
   function*(actor: Principal, input: typeof filterRequest.Type) {

@@ -42,7 +42,10 @@ const transfer = Effect.gen(function*() {
   )
 ))
 
-/** @internal */
+/**
+ * The routes that serve signed downloads and uploads for the private disk provider.
+ * @internal
+ */
 export const localTransfers = Layer.mergeAll(
   HttpRouter.add("GET", "/public/files", transfer),
   HttpRouter.add("PUT", "/public/files", transfer)

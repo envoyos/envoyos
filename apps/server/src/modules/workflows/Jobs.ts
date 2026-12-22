@@ -17,7 +17,10 @@ const action = Schema.Union([
   Schema.TaggedStruct("Cancel", {})
 ])
 
-/** @internal */
+/**
+ * Submits, inspects or cancels an installed app's job, or runs a timer operation, in the given transaction.
+ * @internal
+ */
 export const jobsIn = Effect.fn("Installed.jobs")(
   function*(tx: Transaction, app: string, owner: string, resource: string, payload: Schema.Json) {
     const command = yield* Schema.decodeUnknownEffect(action, { onExcessProperty: "error" })(payload)
@@ -45,7 +48,10 @@ export const jobsIn = Effect.fn("Installed.jobs")(
   }))
 )
 
-/** @internal */
+/**
+ * Runs an installed app's job command in its own transaction.
+ * @internal
+ */
 export const jobs = Effect.fnUntraced(function*(app: string, owner: string, resource: string, payload: Schema.Json) {
   return yield* (yield* Database).transaction((tx) => jobsIn(tx, app, owner, resource, payload))
 })

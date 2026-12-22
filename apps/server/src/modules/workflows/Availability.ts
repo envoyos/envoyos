@@ -3,7 +3,7 @@
  * wake, its earliest due time or the end of the hold, and checks the database again after a wake or a due time.
  * Notifications only shorten a wait.
  * @stability unstable
- * @since 0.1.0
+ * @since 0.0.1
  */
 import type { Availability, Lease } from "@envoyos/sdk/Jobs"
 import { Clock, Deferred, Effect, Fiber, Metric, Option, Semaphore, Stream } from "effect"

@@ -29,7 +29,10 @@ const requireApp = Effect.fnUntraced(function*(app: string) {
   return yield* (apps.includes(app) ? Effect.void : Effect.asVoid(active(app)))
 })
 
-/** @internal */
+/**
+ * The owner's overview of app schedules, recent runs, capability blocks and upload limits.
+ * @internal
+ */
 export const workloads = Effect.fnUntraced(function*() {
   const request = yield* RequestContext
 
@@ -87,7 +90,10 @@ export const workloads = Effect.fnUntraced(function*() {
     }))
 })
 
-/** @internal */
+/**
+ * Changes an app's upload quota after a fresh owner sign-in, if the quota still has the previous value.
+ * @internal
+ */
 export const changeQuota = Effect.fnUntraced(function*(
   { app, limit, previous }: { app: string; limit: number; previous: number }
 ) {
@@ -135,7 +141,10 @@ export const changeSchedule = Effect.fnUntraced(function*(
   return { app, id, revision: changed.revision, paused: changed.paused }
 })
 
-/** @internal */
+/**
+ * Blocks or unblocks a capability of an app after a fresh owner sign-in.
+ * @internal
+ */
 export const changeCapability = Effect.fnUntraced(function*(
   input: typeof blockedCapabilities.$inferSelect & { blocked: boolean }
 ) {

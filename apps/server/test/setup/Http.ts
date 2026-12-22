@@ -1,3 +1,6 @@
+/**
+ * Builds the server's HTTP app with test services and settings.
+ */
 import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
@@ -18,7 +21,6 @@ import { LiveUpdates } from "../../src/modules/live/LiveUpdates.ts"
 import { InstalledWindows } from "../../src/modules/telemetry/Installed.ts"
 import { ProviderSuccesses } from "../../src/modules/workspace/Infrastructure.ts"
 import { routes } from "../../src/Platform.ts"
-
 import { domain } from "../fixtures/Applications.ts"
 import { configs } from "../fixtures/ServerServices.ts"
 

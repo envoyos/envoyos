@@ -1,3 +1,6 @@
+/**
+ * Tests that owner routes and relayed webhooks are refused before their handlers run.
+ */
 import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { FreshSignIn, OwnerSession, SessionActor, SignedRelay } from "@envoyos/api/Security"

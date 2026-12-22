@@ -1,3 +1,6 @@
+/**
+ * Tests branding artwork rasterization and its missing-file and failure responses.
+ */
 import { assert, it } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"
 import { ByteSize, Cause, Effect, FileSystem, Layer, Logger, PlatformError, Result } from "effect"

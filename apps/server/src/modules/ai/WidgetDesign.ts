@@ -9,7 +9,10 @@ import type { Principal } from "@envoyos/integrations/Authority"
 import { type designRequest, designResult, parts } from "@envoyos/protocol/WidgetDesign"
 import { Effect, Schema } from "effect"
 
-/** @internal */
+/**
+ * Generates an editable Home widget draft from the owner's request.
+ * @internal
+ */
 export const designWidget = Effect.fn("Home.designWidget")(
   function*(actor: Principal, input: typeof designRequest.Type) {
     const response = yield* generate(

@@ -29,7 +29,10 @@ const requireFresh = Effect.gen(function*() {
   if (!(yield* SessionActor).fresh) return yield* new FreshSignInRequired()
 })
 
-/** @internal */
+/**
+ * The installation administration routes and their handlers.
+ * @internal
+ */
 export const installationRoutes = (apps: ReadonlyArray<string>) => ({
   group,
   layer: HttpApiBuilder.group(HttpApi.make("workspace").add(group), "installations", (handlers) => handlers.handleAll({

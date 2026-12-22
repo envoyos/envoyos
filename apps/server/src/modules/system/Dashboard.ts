@@ -39,7 +39,10 @@ import { widgetResult } from "./Widgets.ts"
 
 const failure = Failure.declare((error) => SystemFailure.registry(error) ?? WorkflowsFailure.job(error))
 
-/** @internal */
+/**
+ * The active web apps shown on Home, with their desktop settings.
+ * @internal
+ */
 export const homeApps = Effect.fnUntraced(function*() {
   const rows = yield* listActive()
 

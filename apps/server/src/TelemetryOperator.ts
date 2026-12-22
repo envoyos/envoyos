@@ -46,7 +46,10 @@ interface Cursor {
   readonly seen: ReadonlyMap<string, number>
 }
 
-/** @internal */
+/**
+ * Turns one page of log rows into new output lines, skipping rows the previous cursor printed, and reports a gap.
+ * @internal
+ */
 export function logPage(rows: typeof Telemetry.records.Type["rows"], previous: Cursor = { at: -1, seen: new Map() }) {
   const lines: Array<string> = []
   const at = Math.max(previous.at, ...rows.map((row) => row.at))

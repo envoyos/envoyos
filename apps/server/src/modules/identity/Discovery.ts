@@ -86,7 +86,10 @@ const connection = Effect.fnUntraced(function*(app: string, owner: OwnerId, reso
   return refused
 })
 
-/** @internal */
+/**
+ * Whether an installed app can use an operation now, as a presentation hint. Execution authorizes again.
+ * @internal
+ */
 export const availability = Effect.fn("Installed.discovery")(function*(
   client: Installation,
   operation: string,

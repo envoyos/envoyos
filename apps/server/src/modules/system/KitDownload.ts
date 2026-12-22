@@ -12,7 +12,10 @@ import { HttpServerResponse } from "effect/http"
 import { HostDirectories } from "../../config/HostDirectories.ts"
 import { freshOwner, readAgent } from "./Agent.ts"
 
-/** @internal */
+/**
+ * Serves a completed recovery kit to its fresh owner once, within the download window.
+ * @internal
+ */
 export const downloadKit = Effect.fnUntraced(function*(id: string) {
   const actor = yield* freshOwner()
 

@@ -1,3 +1,6 @@
+/**
+ * Tests protocol version negotiation for installed app exchanges.
+ */
 import { assert, it } from "@effect/vitest"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Exchange } from "@envoyos/sdk/Installation"

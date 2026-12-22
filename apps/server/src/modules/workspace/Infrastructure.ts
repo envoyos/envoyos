@@ -48,7 +48,10 @@ const installed = Effect.fnUntraced(function*(directories: ReadonlyArray<string>
 
 const ping = Effect.scoped(Effect.flatMap(connectValkey, (client) => Effect.andThen(client.ready, client.send("PING"))))
 
-/** @internal */
+/**
+ * The owner's view of the selected providers, their checks and service usage.
+ * @internal
+ */
 export const infrastructure = Effect.gen(function*() {
   const settings = yield* InfrastructureSettings
   const { uploads } = yield* ProcessingSettings

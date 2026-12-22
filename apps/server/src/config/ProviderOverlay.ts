@@ -12,7 +12,10 @@ import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Redacted, Sc
 import { Buffer } from "node:buffer"
 import { createHmac } from "node:crypto"
 
-/** @internal */
+/**
+ * The environment keys each provider owns, by provider.
+ * @internal
+ */
 export const keys = {
   r2: [
     "STORAGE_PROVIDER",
@@ -52,7 +55,10 @@ export class ProviderOverlayError extends Schema.TaggedError<ProviderOverlayErro
 
 const values = Schema.Record(Schema.String, Schema.String)
 
-/** @internal */
+/**
+ * The decrypted provider overlay: provider status, overriding fields, and the file bucket and origin.
+ * @internal
+ */
 export const snapshot = Schema.Struct({
   status: HostProviders,
   fields: values,
@@ -87,7 +93,10 @@ const vault = Effect.gen(function*() {
   return yield* Schema.decodeUnknownEffect(ring)(yield* fs.readFileString(file))
 })
 
-/** @internal */
+/**
+ * The provider status used before the host writes an overlay, read from the environment.
+ * @internal
+ */
 export const defaults = Effect.gen(function*() {
   const configured = (name: string) =>
     Config.Redacted(name).pipe(
@@ -165,10 +174,16 @@ const readOverlayAt = Effect.fnUntraced(function*(directory: Option.Option<strin
   // File, decoder and vault failures can quote sealed values, so every one reports only that the overlay is sealed.
   Effect.mapError(effect, () => new ProviderOverlayError({ reason: "Sealed" })))
 
-/** @internal */
+/**
+ * Reads and decrypts the provider overlay, or the environment defaults when the host has none.
+ * @internal
+ */
 export const readOverlay = Effect.flatMap(providerDirectory, readOverlayAt)
 
-/** @internal */
+/**
+ * Seals the next overlay revision with the vault's current key and builds the provider file the host stores.
+ * @internal
+ */
 export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Type) {
   const ring = yield* vault
   if (!Object.hasOwn(ring.keys, ring.current)) return yield* new ProviderOverlayError({ reason: "MissingKey" })
@@ -213,7 +228,10 @@ export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Ty
   }
 })
 
-/** @internal */
+/**
+ * A config provider that layers the decrypted overlay and the active domain over the environment.
+ * @internal
+ */
 export const providerConfig = ConfigProvider.layer(Effect.gen(function*() {
   const directory = yield* providerDirectory
   const { fields, status } = Redacted.value(yield* readOverlayAt(directory))

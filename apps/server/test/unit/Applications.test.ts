@@ -1,3 +1,6 @@
+/**
+ * Tests application config validation, public brand images and request body admission.
+ */
 import { assert, it } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"
 import { releaseAction } from "@envoyos/protocol/Installation"
@@ -13,7 +16,6 @@ import { HttpServerRequest } from "effect/http"
 import { applications } from "../../src/config/Applications.ts"
 import { publicPng } from "../../src/modules/identity/BrandAssets.ts"
 import { bodyAdmission } from "../../src/platform/http/Body.ts"
-
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
 
 const rejectedKey = (values: Record<string, string>) => {

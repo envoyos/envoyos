@@ -2,7 +2,7 @@
  * Startup limits for the scheduler and worker polling, and which optional scheduler tasks run.
  *
  * @stability unstable
- * @since 0.1.0
+ * @since 0.0.1
  */
 import { corePoolLimit } from "@envoyos/database/DatabaseConfig"
 import { Config, Schema } from "effect"
@@ -12,7 +12,10 @@ const bounded = (name: string, minimum: number, maximum: number, fallback: numbe
 
 const present = (name: string) => Config.String(name).pipe(Config.withDefault(""), Config.map(Boolean))
 
-/** @internal */
+/**
+ * Scheduler and worker polling limits, and the optional scheduler tasks, read at startup.
+ * @internal
+ */
 export const executionSettings = Config.all({
   poolMax: corePoolLimit,
   schedulerIdleMaxMs: bounded("SCHEDULER_IDLE_MAX_MS", 5000, 3600000, 300000),
@@ -44,5 +47,8 @@ export const executionSettings = Config.all({
   }
 }))
 
-/** @internal */
+/**
+ * The decoded execution settings.
+ * @internal
+ */
 export type ExecutionSettings = Config.Success<typeof executionSettings>

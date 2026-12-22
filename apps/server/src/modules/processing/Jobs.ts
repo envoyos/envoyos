@@ -113,7 +113,10 @@ const perform = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Runs one processing job on an uploaded object through the configured adapter.
+ * @internal
+ */
 export const runJob = Effect.fn("Processing.run")(
   function*(access: Access, input: Input, request: Request) {
     const { traceId } = yield* RequestContext

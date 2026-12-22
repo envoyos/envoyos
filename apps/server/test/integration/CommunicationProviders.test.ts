@@ -1,3 +1,6 @@
+/**
+ * Tests the email and model provider bindings against a local stub server.
+ */
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"

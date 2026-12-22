@@ -1,3 +1,6 @@
+/**
+ * Tests that download filenames stay inside safe ASCII and UTF-8 header values.
+ */
 import { assert, it } from "@effect/vitest"
 import { contentDisposition } from "@envoyos/storage/ContentDisposition"
 

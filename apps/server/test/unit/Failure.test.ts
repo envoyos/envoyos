@@ -1,3 +1,6 @@
+/**
+ * Tests the mapping from domain errors to HTTP failures and the defect fallback.
+ */
 import { assert, it } from "@effect/vitest"
 import { AIError } from "@envoyos/ai/Errors"
 import { InstallationConflict, QuotaConflict } from "@envoyos/applications/Conflicts"

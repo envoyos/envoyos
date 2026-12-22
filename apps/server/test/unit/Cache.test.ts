@@ -1,3 +1,6 @@
+/**
+ * Tests the read cache's coalescing, revision and expiry rules and the Valkey reconnect.
+ */
 import { assert, it } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { connectWith } from "@envoyos/cache/Valkey"

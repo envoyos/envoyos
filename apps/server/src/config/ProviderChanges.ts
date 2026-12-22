@@ -161,7 +161,10 @@ const prepareProvider = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Applies a reviewed provider, services, runtime or rollback edit and seals the next overlay revision.
+ * @internal
+ */
 export const changeProvider = Effect.fnUntraced(function*(request: typeof ConfigurationRequest.Type) {
   const { previous, ...current } = Redacted.value(yield* readOverlay)
   const { edit, operation } = request

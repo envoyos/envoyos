@@ -269,7 +269,10 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
 
 const refusals = [Unauthorized, Forbidden, FreshSignInRequired, Missing, Conflict] as const
 
-/** @internal */
+/**
+ * Claims up to four automation steps and advances each one, recording failures on their executions.
+ * @internal
+ */
 export const tick = Effect.gen(function*() {
   const now = yield* Clock.currentTimeMillis
   const db = yield* Database

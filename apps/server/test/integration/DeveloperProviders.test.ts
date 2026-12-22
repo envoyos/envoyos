@@ -1,3 +1,6 @@
+/**
+ * Tests the GitHub, Cloudflare and Vercel provider adapters against a local stub server.
+ */
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"

@@ -1,3 +1,6 @@
+/**
+ * Tests the sealed provider overlay, provider changes and the Axiom probe.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { secretHex } from "@envoyos/crypto/Random"

@@ -33,7 +33,10 @@ const input = Schema.Struct({
   password: Schema.NonEmptyString
 })
 
-/** @internal */
+/**
+ * Replaces the owner login, only in an isolated cluster restored from the named snapshot.
+ * @internal
+ */
 export const replaceOwner = Effect.fnUntraced(function*(request: Redacted.Redacted<unknown>) {
   const { snapshot, username, password } = yield* Schema.decodeUnknownEffect(input)(Redacted.value(request))
   const db = yield* Database

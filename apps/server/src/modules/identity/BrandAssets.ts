@@ -12,7 +12,10 @@ import * as Images from "../processing/Images.ts"
 
 const sizes = ["", "32", "180", "192", "512"]
 
-/** @internal */
+/**
+ * Serves the configured branding artwork, rasterized to PNG at the allowed sizes, and the public installation branding.
+ * @internal
+ */
 export const brandAssets = ({ branding }: Pick<ServerConfig, "branding">) =>
   Layer.unwrap(Effect.gen(function*() {
     const paths = new Map<string, string | null>()
@@ -82,7 +85,10 @@ export const brandAssets = ({ branding }: Pick<ServerConfig, "branding">) =>
     )
   }))
 
-/** @internal */
+/**
+ * Returns a cacheable PNG response, or 304 when the request's `If-None-Match` matches the image's ETag.
+ * @internal
+ */
 export function publicPng(
   image: { png: Uint8Array; etag: string },
   condition: string | undefined,

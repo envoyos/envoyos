@@ -1,3 +1,6 @@
+/**
+ * Starts and prunes the PostgreSQL clusters that the database test workers share.
+ */
 import { NodeServices } from "@effect/platform-node"
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { developmentPassword } from "@envoyos/crypto/Random"

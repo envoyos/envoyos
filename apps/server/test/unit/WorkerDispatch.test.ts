@@ -1,3 +1,6 @@
+/**
+ * Tests how worker claims are held, woken, rechecked and drained.
+ */
 import { assert, it } from "@effect/vitest"
 import type { Lease } from "@envoyos/sdk/Jobs"
 import { Clock, Deferred, Effect, Fiber, Stream } from "effect"

@@ -1,3 +1,6 @@
+/**
+ * Tests trace and log reads, local telemetry retention and the OTLP export budgets.
+ */
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { attemptSpan, submissionTrace } from "@envoyos/database/TraceContext"

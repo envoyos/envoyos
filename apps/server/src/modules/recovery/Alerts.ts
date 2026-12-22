@@ -12,7 +12,10 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
-/** @internal */
+/**
+ * Sends the owner one inbox alert when the recovery checks change between failing and passing.
+ * @internal
+ */
 export const recordRecovery = Effect.fnUntraced(function*(values: Record<string, number>) {
   const reports = Object.entries(values).filter(([key]) => key.endsWith("_status"))
   if (!reports.length) return
@@ -45,5 +48,8 @@ export const recordRecovery = Effect.fnUntraced(function*(values: Record<string,
   }))
 })
 
-/** @internal */
+/**
+ * Reads the external recovery reports and records their alert.
+ * @internal
+ */
 export const alertRecovery = externalReports.pipe(Effect.flatMap(recordRecovery))

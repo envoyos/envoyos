@@ -1,3 +1,6 @@
+/**
+ * Tests the ingress: origin prefixes, public installation data, Google callbacks and Home access.
+ */
 import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
@@ -10,7 +13,6 @@ import { createServer } from "node:http"
 import { serverConfig } from "../../src/config/ServerConfig.ts"
 import { localTransfers } from "../../src/modules/storage/LocalTransfers.ts"
 import { ingress } from "../../src/platform/http/Ingress.ts"
-
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
 import { serverServices } from "../fixtures/ServerServices.ts"
 import { http } from "../setup/Http.ts"

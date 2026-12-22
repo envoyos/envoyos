@@ -1,3 +1,6 @@
+/**
+ * Tests the port an OpenAPI provider destination connects to.
+ */
 import { assert, it } from "@effect/vitest"
 import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { destination } from "@envoyos/integrations/providers/OpenApi"

@@ -1,3 +1,6 @@
+/**
+ * Tests that event registration keeps versions distinct and rejects ambiguous routes.
+ */
 import { assert, it } from "@effect/vitest"
 import { register } from "@envoyos/events/Events"
 

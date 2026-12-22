@@ -15,7 +15,10 @@ import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
-/** @internal */
+/**
+ * Publishes an event an installed app declared in its manifest, once per reference.
+ * @internal
+ */
 export const publishInstalled = Effect.fn("Installed.publish")(
   function*(
     principal: Principal,

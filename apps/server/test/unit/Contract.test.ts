@@ -1,3 +1,6 @@
+/**
+ * Tests that every API endpoint is typed, authenticated, documented and declares SDK errors.
+ */
 import { assert, it } from "@effect/vitest"
 import * as Security from "@envoyos/api/Security"
 import * as Errors from "@envoyos/sdk/Errors"

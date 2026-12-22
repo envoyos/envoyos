@@ -1,3 +1,6 @@
+/**
+ * Provides a migrated PostgreSQL database on the worker's test cluster.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { inject } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"

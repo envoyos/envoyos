@@ -1,3 +1,6 @@
+/**
+ * Tests the provider operation catalog, approvals and the calendar, workbook and paging adapters.
+ */
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { describe, search } from "@envoyos/integrations/Catalogue"

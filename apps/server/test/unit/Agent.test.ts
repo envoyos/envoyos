@@ -1,3 +1,6 @@
+/**
+ * Tests the host agent request queue, host liveness and the one-time recovery kit download.
+ */
 import { NodeServices } from "@effect/platform-node"
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform"
 import { assert, it } from "@effect/vitest"

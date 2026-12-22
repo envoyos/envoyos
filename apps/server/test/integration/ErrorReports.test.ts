@@ -1,3 +1,6 @@
+/**
+ * Tests the error reports sent to the configured collectors and their sanitized fields.
+ */
 import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { deliveryHealth } from "@envoyos/operations/Health"

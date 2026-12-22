@@ -1,3 +1,6 @@
+/**
+ * Tests the live update stream's coalescing, overflow and idle checks.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { Unauthorized } from "@envoyos/sdk/Errors"

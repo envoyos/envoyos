@@ -21,7 +21,10 @@ const enabled = and(
   isNotNull(installations.credential)
 )
 
-/** @internal */
+/**
+ * The enabled installations with the events, actions and connection operations automation rules can use.
+ * @internal
+ */
 export const catalogue = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId) {
   const rows = yield* tx.select().from(installations).where(enabled)
 
@@ -75,7 +78,10 @@ const validateMapping = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Checks a rule against the current catalogue and returns the installation revisions it pins.
+ * @internal
+ */
 export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId, rule: typeof Rule.Type) {
   const apps = yield* catalogue(tx, owner)
   const source = apps.find((a) => a.id === rule.source)
@@ -135,7 +141,10 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerI
   return pins
 })
 
-/** @internal */
+/**
+ * The owner's automation catalogue, rules and recent executions.
+ * @internal
+ */
 export const overview = Effect.fn("Automation.overview")(function*(owner: OwnerId) {
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
@@ -162,7 +171,10 @@ export const overview = Effect.fn("Automation.overview")(function*(owner: OwnerI
   }))
 })
 
-/** @internal */
+/**
+ * Saves, previews, pauses, starts or decides an owner's automation rule.
+ * @internal
+ */
 export const change = Effect.fn("Automation.change")(function*(owner: OwnerId, command: typeof Change.Type) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis

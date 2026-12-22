@@ -22,7 +22,10 @@ const dependencies: Record<string, ReadonlyArray<string>> = {
   "Telegram": ["notifications.", "telegram."]
 }
 
-/** @internal */
+/**
+ * Counts the active apps, unread inbox items, Telegram delivery state and vault keys for the owner's service view.
+ * @internal
+ */
 export const serviceUsage = Effect.fnUntraced(function*(bot: boolean) {
   const db = yield* Database
   const environment = yield* deployment

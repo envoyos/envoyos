@@ -1,3 +1,8 @@
+/**
+ * Price AI profiles from the public models.dev catalog, converted once to microdollars per token.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { AIError } from "@envoyos/ai/Errors"
 import { catalogEntry, catalogModel } from "@envoyos/protocol/ai/Catalog"
 import type { profile } from "@envoyos/protocol/ai/Profiles"

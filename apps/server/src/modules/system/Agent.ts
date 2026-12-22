@@ -22,7 +22,10 @@ const directory = HostDirectories.useSync(({ agent }) => agent)
 // The host rewrites its state every two seconds. Silence for this long means it stopped.
 const hostSilence = 90000
 
-/** @internal */
+/**
+ * Reads the host agent's last state, or `null` when this server has no host agent or no state yet.
+ * @internal
+ */
 export const readAgent = Effect.gen(function*() {
   const root = yield* directory
   if (Option.isNone(root)) return null
@@ -68,7 +71,10 @@ export const wakeInstallation = Effect.fnUntraced(function*(installation: string
   )
 })
 
-/** @internal */
+/**
+ * Plans a provider configuration edit against the providers the live host reported.
+ * @internal
+ */
 export const reviewConfiguration = Effect.fnUntraced(function*(edit: typeof ConfigurationEdit.Type) {
   const state = yield* readAgent
   if (!state?.providers || (yield* Clock.currentTimeMillis) - state.at > hostSilence) return yield* new Conflict()
@@ -79,7 +85,10 @@ export const reviewConfiguration = Effect.fnUntraced(function*(edit: typeof Conf
   return plan
 })
 
-/** @internal */
+/**
+ * Returns the current owner, failing unless the owner signed in recently.
+ * @internal
+ */
 export const freshOwner = Effect.fnUntraced(function*() {
   const actor = yield* CurrentActor
 
@@ -89,7 +98,10 @@ export const freshOwner = Effect.fnUntraced(function*() {
   return actor
 })
 
-/** @internal */
+/**
+ * Seals a request for the live host agent and links it into the agent's inbox. Fails if a request is already pending.
+ * @internal
+ */
 export const queue = Effect.fnUntraced(function*(request: typeof Request.Type) {
   const actor = yield* CurrentActor
 
@@ -119,7 +131,10 @@ export const queue = Effect.fnUntraced(function*(request: typeof Request.Type) {
   return { id }
 }, Effect.scoped)
 
-/** @internal */
+/**
+ * Serves an application database export the host prepared, while it is still available.
+ * @internal
+ */
 export const download = Effect.fnUntraced(function*(id: string) {
   yield* freshOwner()
 

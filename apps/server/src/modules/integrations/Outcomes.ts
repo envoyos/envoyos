@@ -7,24 +7,24 @@
 import { IntegrationError } from "@envoyos/integrations/Authority"
 
 /**
- * Result codes the Google callback appends to the Console accounts page. The set is fixed, so provider error text
+ * Result codes an OAuth callback appends to the Console accounts page. The set is fixed, so provider error text
  * never reaches the browser.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export type GoogleOutcome = "connected" | "cancelled" | "expired" | "incomplete" | "mismatch" | "failed"
+export type CallbackOutcome = "connected" | "cancelled" | "expired" | "incomplete" | "mismatch" | "failed"
 
 /**
- * Classifies a failed Google callback. `cancelled` takes precedence because Google reports a declined consent screen
+ * Classifies a failed OAuth callback. `cancelled` takes precedence because providers report a declined consent screen
  * through the `error` query parameter.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const googleOutcome = (error: unknown, declined: boolean): GoogleOutcome => {
+export const callbackOutcome = (error: unknown, declined: boolean): CallbackOutcome => {
   if (declined) return "cancelled"
   if (!(error instanceof IntegrationError)) return "failed"
 

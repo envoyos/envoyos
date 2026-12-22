@@ -1,9 +1,12 @@
+/**
+ * Tests model price parsing, charging at context tiers and profiles during a catalog outage.
+ */
 import { assert, it } from "@effect/vitest"
+import { charge } from "@envoyos/ai/budgets/Price"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect } from "effect"
 import { FetchHttpClient } from "effect/http"
 
-import { charge } from "@envoyos/ai/budgets/Price"
-import { expectFailure } from "@envoyos/testing/Failures"
 import { catalogPrices, pricedProfile, pricesFrom, resolveProfile } from "../../src/modules/ai/Catalog.ts"
 
 it.effect("keeps provider-specific microdollar rates and skips incomplete model entries", () => Effect.gen(function*() {

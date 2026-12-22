@@ -1,3 +1,6 @@
+/**
+ * Tests how external recovery reports tell an uploaded snapshot, matching checks and an isolated restore apart.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { externalReports } from "@envoyos/recovery/External"

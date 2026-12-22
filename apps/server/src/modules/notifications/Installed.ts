@@ -12,7 +12,10 @@ import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
-/** @internal */
+/**
+ * Sends an installed app's alert to the owner's inbox in a category the app declared.
+ * @internal
+ */
 export const notify = Effect.fn("Installed.notify")(function*(
   owner: OwnerId,
   client: Installation,

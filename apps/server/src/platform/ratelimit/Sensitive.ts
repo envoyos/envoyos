@@ -11,7 +11,10 @@ import { Context, Effect } from "effect"
 
 import { limits } from "./Schema.ts"
 
-/** @internal */
+/**
+ * The hashed client key of the current request, for per-client attempt limits.
+ * @internal
+ */
 export const RateClient = Context.Reference<string>("RateClient", { defaultValue: () => "unknown" })
 
 const buckets: ReadonlyMap<string, string> = new Map([

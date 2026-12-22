@@ -1,3 +1,6 @@
+/**
+ * Tests the request budgets that admission assigns to OAuth, MCP, write and browser report routes.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { admission } from "../../src/platform/ratelimit/Admission.ts"

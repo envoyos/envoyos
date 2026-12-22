@@ -53,7 +53,10 @@ function bucket(method: string, path: string) {
     : "read"
 }
 
-/** @internal */
+/**
+ * Returns a hash of the client address, read from the configured proxy header or the peer address.
+ * @internal
+ */
 export const clientKey = RateLimitSettings.useSync(
   ({ client: source }) => (request: HttpServerRequest.HttpServerRequest) => {
     const peer = Option.getOrElse(request.peerAddress, () => "unknown")

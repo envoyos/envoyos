@@ -1,3 +1,6 @@
+/**
+ * Tests truncated log reads and the browser request histogram.
+ */
 import { assert, it } from "@effect/vitest"
 import * as Diagnostics from "@envoyos/operations/Diagnostics"
 import { createHistory, LocalHistory } from "@envoyos/telemetry/Local"

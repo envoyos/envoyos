@@ -19,7 +19,10 @@ import { Effect, Schema } from "effect"
 
 import { providers } from "./Providers.ts"
 
-/** @internal */
+/**
+ * Writes the owner's search projection for a declared resource of an installed app. `false` when search is blocked.
+ * @internal
+ */
 export const project = Effect.fn("Installed.project")(
   function*(row: Installation, kind: string, payload: Schema.Json) {
     const actor = yield* CurrentActor
@@ -48,7 +51,10 @@ const allowed = and(
   sql`${installations.grants} @> '["search.index"]'::jsonb and not exists (select 1 from ${blockedCapabilities} where ${blockedCapabilities.app}=${installations.id}::text and ${blockedCapabilities.capability}='search')`
 )
 
-/** @internal */
+/**
+ * The active, healthy installations allowed to index search, with their revisions.
+ * @internal
+ */
 export const searchGrants = Effect.fnUntraced(function*() {
   const tx = yield* CurrentTransaction
   return yield* tx.select({ id: installations.id, revision: installations.revision }).from(installations).where(
@@ -58,7 +64,10 @@ export const searchGrants = Effect.fnUntraced(function*() {
   )
 })
 
-/** @internal */
+/**
+ * Search providers for the resources that indexable installed apps declare.
+ * @internal
+ */
 export const installedProviders = Effect.gen(function*() {
   const db = yield* Database
   const rows = yield* db.select({
@@ -115,6 +124,9 @@ export const installedProviders = Effect.gen(function*() {
   }))
 })
 
-/** @internal */
+/**
+ * The registered and installed search providers, for a full index rebuild.
+ * @internal
+ */
 export const rebuildSources = (apps: ReadonlyArray<string>) =>
   Effect.zipWith(providers(apps), installedProviders, (registered, installed) => [...registered, ...installed])

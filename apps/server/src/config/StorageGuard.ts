@@ -7,7 +7,10 @@ import { Database } from "@envoyos/database/Database"
 import { releaseStorage } from "@envoyos/storage/maintenance/Placement"
 import { Clock, Effect } from "effect"
 
-/** @internal */
+/**
+ * Releases pending storage moves in one transaction so the host can safely detach or replace a bucket.
+ * @internal
+ */
 export const canDetachStorage = Effect.gen(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis

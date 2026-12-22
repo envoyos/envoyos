@@ -1,3 +1,6 @@
+/**
+ * Tests which webhook signing secrets are accepted.
+ */
 import { assert, it } from "@effect/vitest"
 import { signingSecret } from "@envoyos/integrations/webhooks/Signature"
 import { expectFailure } from "@envoyos/testing/Failures"

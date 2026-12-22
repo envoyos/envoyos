@@ -16,7 +16,6 @@ import * as Uploads from "@envoyos/storage/uploads/Uploads"
 import { Clock, Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
-
 import { IncomingMessage } from "node:http"
 
 import * as Failure from "../../platform/http/Failure.ts"

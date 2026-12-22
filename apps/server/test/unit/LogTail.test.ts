@@ -1,3 +1,6 @@
+/**
+ * Tests log paging for the telemetry tail: each entry prints once and a possible gap is reported.
+ */
 import { assert, it } from "@effect/vitest"
 import { record } from "@envoyos/telemetry/Records"
 

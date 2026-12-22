@@ -11,6 +11,7 @@ import { write } from "@envoyos/search/Indexing"
 import { documents } from "@envoyos/search/Schema"
 import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
+
 import type { LiveUpdates } from "../live/LiveUpdates.ts"
 import { providers } from "../workspace/Providers.ts"
 

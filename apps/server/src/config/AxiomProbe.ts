@@ -23,7 +23,10 @@ const result = Schema.Struct({
 
 const rejected = Effect.mapError(() => new ProviderCheckError({ reason: "Rejected" }))
 
-/** @internal */
+/**
+ * Sends one probe log, span and metric to Axiom, then queries the log and trace datasets until the probe trace appears.
+ * @internal
+ */
 export const probeAxiom = Effect.fnUntraced(function*<R>(
   check: (request: HttpClientRequest.HttpClientRequest) => Effect.Effect<unknown, ProviderCheckError, R>,
   endpoint: string,

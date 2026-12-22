@@ -27,7 +27,10 @@ const destination = Schema.Union([
 const value = (key: string) => Config.String(key).pipe(Config.withDefault(""))
 const redacted = (key: string) => Config.Redacted(key).pipe(Config.withDefault(Redacted.make("")))
 
-/** @internal */
+/**
+ * Writes, verifies and removes a random probe object in the bucket, then checks that it is gone.
+ * @internal
+ */
 export const checkObject = Effect.fnUntraced(function*(id: "primary" | "recovery", installation: string) {
   const store = yield* StorageProvider
   const path = "envoyos-probe/" + sha256Hex(installation).slice(0, 24) + "/"
@@ -52,7 +55,10 @@ export const checkObject = Effect.fnUntraced(function*(id: "primary" | "recovery
   }
 })
 
-/** @internal */
+/**
+ * Validates a requested bucket destination and rejects one that collides with another configured bucket.
+ * @internal
+ */
 export const checkDestination = Effect.fnUntraced(function*(
   request: typeof ProviderRequest.Type,
   current: typeof snapshot.Type

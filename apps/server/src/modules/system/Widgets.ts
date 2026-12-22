@@ -21,7 +21,10 @@ interface Request {
   input: typeof WidgetInput.Type
 }
 
-/** @internal */
+/**
+ * Runs or reads the declared job behind a live Home widget of the current installation.
+ * @internal
+ */
 export const widgetResult = Effect.fn("Home.widget")(
   function*({ installation, revision, key, input }: Request) {
     const tx = yield* CurrentTransaction

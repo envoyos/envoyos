@@ -1,3 +1,6 @@
+/**
+ * Docker Compose commands and the cluster shape that the database test setup uses.
+ */
 import { Effect, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 

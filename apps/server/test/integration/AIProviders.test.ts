@@ -1,3 +1,6 @@
+/**
+ * Tests the model provider adapters against a local stub server.
+ */
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { AIConfig } from "@envoyos/ai/AIConfig"

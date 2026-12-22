@@ -1,3 +1,6 @@
+/**
+ * Tests execution settings and the scheduler's wall-time, catch-up, wake and back-off rules.
+ */
 import { assert, it } from "@effect/vitest"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { Wakeups } from "@envoyos/database/Wakeups"

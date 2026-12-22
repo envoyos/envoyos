@@ -1,3 +1,6 @@
+/**
+ * Tests file scanning, previews, geocoding and public asset delivery.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { ConfigProvider, Effect, Layer } from "effect"

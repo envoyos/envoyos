@@ -35,7 +35,10 @@ import { connections } from "../integrations/Installed.ts"
 import { notify } from "../notifications/Installed.ts"
 import { jobs } from "../workflows/Jobs.ts"
 
-/** @internal */
+/**
+ * Whether an installed app may use intelligence for a role now: denied, disabled, unassigned, exhausted or available.
+ * @internal
+ */
 export const aiAvailability = Effect.fnUntraced(
   function*(client: Installation, resource: string | undefined) {
     const { now } = yield* RequestContext
@@ -157,7 +160,10 @@ const agents = Effect.fnUntraced(function*(principal: Principal, app: string, re
   }
 })
 
-/** @internal */
+/**
+ * Runs an authorized installed-app service operation and wraps its value in a data reply.
+ * @internal
+ */
 export const serve = Effect.fn("Installed.service")(function*(
   principal: Principal,
   client: Installation,

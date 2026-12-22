@@ -1,3 +1,6 @@
+/**
+ * Tests storage provider signing, configuration checks, publication and local transfer grants.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { filesystemArchive } from "@envoyos/storage/provider/FilesystemArchive"

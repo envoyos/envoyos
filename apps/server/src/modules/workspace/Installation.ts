@@ -28,10 +28,16 @@ const current = Effect.gen(function*() {
   return { directory, keyFile, request, status: { ...status, pending } }
 })
 
-/** @internal */
+/**
+ * The host's release status, or `null` when this server has no host control directory.
+ * @internal
+ */
 export const installationStatus = current.pipe(Effect.map((control) => control?.status ?? null))
 
-/** @internal */
+/**
+ * Writes a signed release request for the host after checking it against the current status.
+ * @internal
+ */
 export const requestInstallationChange = Effect.fnUntraced(function*(payload: typeof releaseAction.Type) {
   const control = yield* current
   if (!control || control.status.pending) return yield* new InstallationConflict()

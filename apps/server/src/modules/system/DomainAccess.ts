@@ -37,7 +37,10 @@ const issue = Effect.fnUntraced(function*(change: DomainStatus, host: string) {
   return { host, proof }
 })
 
-/** @internal */
+/**
+ * Issues a sign-in link on the new domain for a ready domain move the fresh owner reviewed.
+ * @internal
+ */
 export const domainLink = Effect.fnUntraced(function*(operation: string) {
   const actor = yield* CurrentActor
   const { now } = yield* RequestContext
@@ -55,7 +58,10 @@ export const domainLink = Effect.fnUntraced(function*(operation: string) {
   return yield* issue(change, host.value)
 })
 
-/** @internal */
+/**
+ * Checks that the fresh owner may run a step of a domain move, and audits it.
+ * @internal
+ */
 export const authorizeDomain = Effect.fnUntraced(function*(input: DomainRequest) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
@@ -95,7 +101,10 @@ export const authorizeDomain = Effect.fnUntraced(function*(input: DomainRequest)
   yield* audit("domain." + input.step, input.operation)
 })
 
-/** @internal */
+/**
+ * Consumes the single-use proof of a ready domain move for this owner and origin.
+ * @internal
+ */
 export const consumeDomainProof = Effect.fnUntraced(function*(change: DomainStatus, proof: string) {
   const tx = yield* CurrentTransaction
   const { now, origin } = yield* RequestContext
@@ -114,7 +123,10 @@ export const consumeDomainProof = Effect.fnUntraced(function*(change: DomainStat
   if (!used) return yield* new Unauthorized()
 })
 
-/** @internal */
+/**
+ * Signs the owner in on the new domain with a move proof and, on the console host, queues the activation step.
+ * @internal
+ */
 export const domainAccess = Effect.fnUntraced(function*(payload: Record<string, unknown>) {
   const request = yield* HttpServerRequest.HttpServerRequest
   const host = request.headers.host

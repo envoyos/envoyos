@@ -22,7 +22,10 @@ const isUuid = Schema.is(uuid)
 const isRunId = Schema.is(RunId)
 const isObjectId = Schema.is(ObjectId)
 
-/** @internal */
+/**
+ * Maps an owner note row to a search record.
+ * @internal
+ */
 export const note = (row: { id: string; message: string; owner: string; revision: number | null }): RecordInput => ({
   id: row.id,
   owner: row.owner,
@@ -31,14 +34,20 @@ export const note = (row: { id: string; message: string; owner: string; revision
   revision: row.revision ?? 1
 })
 
-/** @internal */
+/**
+ * Matches the revision row of one app resource.
+ * @internal
+ */
 export const revisionFor = (
   app: string,
   kind: "item" | "demo" | "file",
   id: SQLWrapper
 ) => and(eq(revisions.app, app), eq(revisions.resource, kind), eq(revisions.resourceId, sql`${id}::text`))
 
-/** @internal */
+/**
+ * Builds the enumerate, load and resolve functions of a provider whose records belong to the owner.
+ * @internal
+ */
 export function ownerRecords(
   rows: (after: string | undefined, limit: number, ids?: ReadonlyArray<string>) => ReturnType<Provider["enumerate"]>
 ): Pick<Provider, "enumerate" | "load" | "resolveMany"> {

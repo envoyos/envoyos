@@ -176,6 +176,24 @@ export const group = <const Group extends { readonly endpoints: Readonly<Record<
 } => Record.map(group.endpoints, (endpoint) => make(endpoint, options)) as never
 
 /**
+ * Keep a caller's declared errors as failures and turn transport and decode errors into defects, as the typed
+ * client's atoms do. A screen then handles only the errors the endpoint declares.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const declared = <A, E, R>(
+  effect: Effect.Effect<A, E | HttpClientError.HttpClientError | Schema.SchemaError, R>
+): Effect.Effect<A, Exclude<E, HttpClientError.HttpClientError | Schema.SchemaError>, R> =>
+  effect.pipe(
+    Effect.catchIf(
+      (error): error is HttpClientError.HttpClientError | Schema.SchemaError =>
+        HttpClientError.isHttpClientError(error) || Schema.isSchemaError(error),
+      Effect.die
+    )
+  ) as Effect.Effect<A, Exclude<E, HttpClientError.HttpClientError | Schema.SchemaError>, R>
+
+/**
  * An `HttpClient` that sends through `fetch` instead of `globalThis.fetch`. A preview passes the fetch it serves its
  * API from, so the same callers run against it without touching the network. Each request pins `fetch`, so a `Fetch`
  * provided around the caller cannot send it elsewhere.

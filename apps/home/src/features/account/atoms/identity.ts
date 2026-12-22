@@ -10,8 +10,8 @@
 import { identityAccount, identityCeremony, identityOwner } from "@envoyos/api/Identity"
 import * as Endpoint from "@envoyos/client/Endpoint"
 import type { PasswordRequest } from "@envoyos/protocol/Identity"
-import { Effect, Layer, Schema } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
+import { Effect, Layer } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom } from "effect/reactivity"
 
 import { WrongCode } from "../model/accountErrors.ts"
@@ -56,15 +56,6 @@ const ceremony = Endpoint.group(identityCeremony, { baseUrl: "" })
 const account = Endpoint.group(identityAccount, { baseUrl: "" })
 const owner = Endpoint.group(identityOwner, { baseUrl: "" })
 
-const declared = <A, E, R>(effect: Effect.Effect<A, E | HttpClientError.HttpClientError | Schema.SchemaError, R>) =>
-  effect.pipe(
-    Effect.catchIf(
-      (error): error is HttpClientError.HttpClientError | Schema.SchemaError =>
-        HttpClientError.isHttpClientError(error) || Schema.isSchemaError(error),
-      Effect.die
-    )
-  )
-
 /**
  * Which ceremony a passkey runs. `secret` is the invitation for `guest` and the recovery code for `recover`. With
  * `expect`, the server refuses a passkey of the other account kind before it signs anyone in.
@@ -98,7 +89,7 @@ const passkeyCeremony = Effect.fnUntraced(function*(credentials: Credentials, in
  * @since 0.0.1
  */
 export const passwordAtom = identityRuntime.fn<typeof PasswordRequest.Type>()((payload) =>
-  ceremony.password({ payload }).pipe(declared)
+  ceremony.password({ payload }).pipe(Endpoint.declared)
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -110,7 +101,7 @@ export const passwordAtom = identityRuntime.fn<typeof PasswordRequest.Type>()((p
  * @since 0.0.1
  */
 export const passkeyAtom = identityRuntime.fn<PasskeyInput>()((input, get) =>
-  passkeyCeremony(get(credentialsAtom), input).pipe(declared)
+  passkeyCeremony(get(credentialsAtom), input).pipe(Endpoint.declared)
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -123,7 +114,9 @@ export const passkeyAtom = identityRuntime.fn<PasskeyInput>()((input, get) =>
  */
 export const verifyInviteAtom = identityRuntime.fn<{ readonly link: string; readonly code?: string | undefined }>()(
   Effect.fnUntraced(function*({ link, code }) {
-    const result = yield* ceremony["verify-invite"]({ payload: { link, ...(code ? { code } : {}) } }).pipe(declared)
+    const result = yield* ceremony["verify-invite"]({ payload: { link, ...(code ? { code } : {}) } }).pipe(
+      Endpoint.declared
+    )
     if ("verified" in result && !result.verified) return yield* new WrongCode()
 
     return result
@@ -140,8 +133,10 @@ export const verifyInviteAtom = identityRuntime.fn<{ readonly link: string; read
  */
 export const claimAtom = identityRuntime.fn<{ readonly invitation: string }>()(
   Effect.fnUntraced(function*({ invitation }, get) {
-    const guest = yield* passkeyCeremony(get(credentialsAtom), { mode: "login", expect: "guest" }).pipe(declared)
-    yield* account.claim({ payload: { invitation } }).pipe(declared)
+    const guest = yield* passkeyCeremony(get(credentialsAtom), { mode: "login", expect: "guest" }).pipe(
+      Endpoint.declared
+    )
+    yield* account.claim({ payload: { invitation } }).pipe(Endpoint.declared)
 
     return guest
   })
@@ -154,9 +149,10 @@ export const claimAtom = identityRuntime.fn<{ readonly invitation: string }>()(
  * @category writes
  * @since 0.0.1
  */
-export const logoutAtom = identityRuntime.fn<void>()(() => account.logout({ payload: {} }).pipe(declared)).pipe(
-  Atom.setIdleTTL(0)
-)
+export const logoutAtom = identityRuntime.fn<void>()(() => account.logout({ payload: {} }).pipe(Endpoint.declared))
+  .pipe(
+    Atom.setIdleTTL(0)
+  )
 
 /**
  * Replace the owner's recovery codes (`POST /identity/codes`). Needs a recent verification.
@@ -165,7 +161,7 @@ export const logoutAtom = identityRuntime.fn<void>()(() => account.logout({ payl
  * @category writes
  * @since 0.0.1
  */
-export const codesAtom = identityRuntime.fn<void>()(() => owner.codes({ payload: {} }).pipe(declared)).pipe(
+export const codesAtom = identityRuntime.fn<void>()(() => owner.codes({ payload: {} }).pipe(Endpoint.declared)).pipe(
   Atom.setIdleTTL(0)
 )
 
@@ -176,7 +172,9 @@ export const codesAtom = identityRuntime.fn<void>()(() => owner.codes({ payload:
  * @category writes
  * @since 0.0.1
  */
-export const inspectAtom = identityRuntime.fn<string>()((code) => owner.inspect({ payload: { code } }).pipe(declared))
+export const inspectAtom = identityRuntime.fn<string>()((code) =>
+  owner.inspect({ payload: { code } }).pipe(Endpoint.declared)
+)
   .pipe(Atom.setIdleTTL(0))
 
 /**
@@ -186,5 +184,7 @@ export const inspectAtom = identityRuntime.fn<string>()((code) => owner.inspect(
  * @category writes
  * @since 0.0.1
  */
-export const approveAtom = identityRuntime.fn<string>()((code) => owner.approve({ payload: { code } }).pipe(declared))
+export const approveAtom = identityRuntime.fn<string>()((code) =>
+  owner.approve({ payload: { code } }).pipe(Endpoint.declared)
+)
   .pipe(Atom.setIdleTTL(0))

@@ -169,6 +169,26 @@ it.effect("separates trusted visitors and keeps webhook traffic out of sign-in a
     assert.notStrictEqual((yield* login("192.0.2.2")).status, 429)
   }))
 
+it.effect("keys sign-in budgets on the client two trusted proxies forwarded, whatever the client claims", () =>
+  Effect.gen(function*() {
+    const client = yield* http("", undefined, "all", {
+      RATE_LIMIT_CLIENT: "forwarded",
+      RATE_LIMIT_TRUSTED_HOPS: "2",
+      RATE_LIMIT_SECURITY_RPM: "1"
+    })
+    // The front proxy appends the client, then the edge appends the front proxy.
+    const login = (forwarded: string) =>
+      client.post("/identity/begin", {
+        headers: { host: domain, origin: "https://" + domain, "x-forwarded-for": forwarded },
+        body: HttpBody.text("{}", "application/json")
+      })
+
+    assert.notStrictEqual((yield* login("198.51.100.1, 172.18.0.2")).status, 429)
+    assert.notStrictEqual((yield* login("198.51.100.2, 172.18.0.2")).status, 429)
+    assert.strictEqual((yield* login("198.51.100.2, 198.51.100.1, 172.18.0.2")).status, 429)
+    assert.strictEqual((yield* login("203.0.113.9, 198.51.100.1, 172.18.0.2")).status, 429)
+  }))
+
 it.effect("refuses a large anonymous worker body before reading it", () =>
   Effect.gen(function*() {
     const client = yield* http()

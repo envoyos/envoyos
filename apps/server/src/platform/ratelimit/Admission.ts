@@ -53,17 +53,24 @@ function bucket(method: string, path: string) {
     : "read"
 }
 
+// Each trusted proxy appends its peer, so the entry the outermost one wrote sits `hops` from the end. Entries further
+// left are whatever the client sent, so a forged prefix never moves the chosen entry.
+const forwardedClient = (header: string | undefined, hops: number) => {
+  const entries = header?.split(",") ?? []
+  return entries.at(Math.max(0, entries.length - hops))?.trim()
+}
+
 /**
  * Returns a hash of the client address, read from the configured proxy header or the peer address.
  * @internal
  */
 export const clientKey = RateLimitSettings.useSync(
-  ({ client: source }) => (request: HttpServerRequest.HttpServerRequest) => {
+  ({ client: source, trustedHops }) => (request: HttpServerRequest.HttpServerRequest) => {
     const peer = Option.getOrElse(request.peerAddress, () => "unknown")
     const value = source === "cloudflare" ?
       request.headers["cf-connecting-ip"]
       : source === "forwarded" ?
-      request.headers["x-forwarded-for"]?.split(",").at(-1)?.trim()
+      forwardedClient(request.headers["x-forwarded-for"], trustedHops)
       : peer
     const address = value && isIP(value) ? value : peer
     const normalized = isIP(address) === 6

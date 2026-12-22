@@ -18,6 +18,7 @@ import { recordWorkerContact } from "./Readiness.ts"
 import * as RuntimeConfig from "./RuntimeConfig.ts"
 import { journal, StepFailure, Suspended } from "./Workflow.ts"
 
+import { type CallOptions, client } from "./Apps.ts"
 import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
 import { type IssuerFailure, readFailure, readStream, readValue } from "./ServiceResponse.ts"
 
@@ -84,6 +85,40 @@ export const service = Effect.fn("Worker.service")(
     return result
   }
 )
+
+const unavailable = (error: WorkerError) =>
+  error.reason === "Denied" || error.reason === "LeaseLost" ? new AccessDenied() : new IssuerUnavailable()
+
+/**
+ * Call another app's provided operation under the run's lease and its owner, as `Apps.call` does on the installed
+ * session. The job must declare `apps.call`. Reuse `key` across attempts so a retried run joins its earlier call.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const call = Effect.fn("Worker.call")(function*<A = Schema.JsonObject>(
+  assignment: typeof Assignment.Type,
+  provider: string,
+  name: string,
+  version: number,
+  input: Schema.JsonObject,
+  options: CallOptions<A>
+) {
+  const send = yield* transport
+  if (!send) return yield* new WorkerError({ reason: "Configuration" })
+
+  const apps = client(Effect.fnUntraced(function*(resource, payload) {
+    const { id, generation } = assignment
+    const result = yield* send({ _tag: "Service", id, generation, capability: "apps.call", resource, payload }).pipe(
+      Effect.mapError(unavailable)
+    )
+    if (!Schema.is(Schema.Struct({ value: Schema.Json }))(result)) return yield* new IssuerUnavailable()
+
+    return result.value
+  }))
+
+  return yield* apps.call(provider, name, version, input, options)
+})
 
 /**
  * Return a JSON result for a signed job name. Access denials end the run. Other failures allow bounded retries.
@@ -227,6 +262,16 @@ export const run = Effect.fn("Worker.run")(function*<E, R>(
         Effect.catchTag("TimeoutError", () => Effect.fail(new WorkerError({ reason: "LeaseLost" })))
       )
     }).pipe(Effect.forever)
+
+    // Core refuses an undeclared capability too. Refusing here keeps a job that never declared `apps.call` from asking.
+    const declaration = manifest.jobs?.find((item) => item.name === job && item.version === assignment.version)
+    const calls = !!declaration?.capabilities?.includes("apps.call") ||
+      !!declaration?.optionalCapabilities?.includes("apps.call")
+    const leased = (operation: Operation) =>
+      operation._tag === "Service" && operation.capability === "apps.call" && !calls
+        ? Effect.fail(new WorkerError({ reason: "Denied" }))
+        : send(operation)
+
     const settle = (operation: Operation) =>
       send(operation).pipe(
         Effect.catchIf(
@@ -238,8 +283,6 @@ export const run = Effect.fn("Worker.run")(function*<E, R>(
           () => Effect.logError("Worker output does not match the job output schema")
         )
       )
-    const unavailable = (error: WorkerError) =>
-      error.reason === "Denied" || error.reason === "LeaseLost" ? new AccessDenied() : new IssuerUnavailable()
 
     const session = InstalledSession.of({
       installation,
@@ -254,7 +297,7 @@ export const run = Effect.fn("Worker.run")(function*<E, R>(
           return yield* new AccessDenied()
         }
 
-        const response = yield* send(command).pipe(Effect.mapError(unavailable))
+        const response = yield* leased(command).pipe(Effect.mapError(unavailable))
         if (capability === "intelligence.use") return yield* readValue(response, binding)
         if (typeof response === "string") return response
         if (!Schema.is(Schema.Struct({ value: Schema.Json }))(response)) return yield* new IssuerUnavailable()
@@ -281,7 +324,7 @@ export const run = Effect.fn("Worker.run")(function*<E, R>(
 
     const perform = Effect.suspend(() => handlers[job](assignment)).pipe(
       Effect.provideService(InstalledSession, session),
-      Effect.provideService(transport, send),
+      Effect.provideService(transport, leased),
       Effect.provideService(journal, (action) => send({ _tag: "Journal", id, generation, action })),
       Effect.withSpan("Worker." + job, {
         kind: "consumer",

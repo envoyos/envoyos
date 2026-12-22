@@ -23,6 +23,48 @@ declare const WorkerError_base: Schema.Class<WorkerError, Schema.TaggedStruct<"W
 }>, Cause.YieldableError>;
 ```
 
+## const call (unstable)
+
+```ts
+export declare const call: <A = Schema.JsonObject>(assignment: {
+    readonly owner: string & import("effect/Brand").Brand<"PrincipalId">;
+    readonly installation: string & import("effect/Brand").Brand<"InstallationId">;
+    readonly schedule?: {
+        readonly id: string;
+        readonly revision: number;
+        readonly scheduledAt: number | null;
+    };
+    readonly tool?: {
+        readonly client: string;
+        readonly tool: string;
+        readonly write: boolean;
+    };
+    readonly telegram?: {
+        readonly link: string;
+        readonly photo?: true;
+    };
+    readonly caller?: {
+        readonly installation: string & import("effect/Brand").Brand<"InstallationId">;
+        readonly app: string;
+        readonly operation: string;
+        readonly version: number;
+    };
+    readonly intent?: {
+        readonly id: string;
+        readonly source: string;
+        readonly action: "capture" | "share";
+    };
+    readonly id: string & import("effect/Brand").Brand<"RunId">;
+    readonly generation: number;
+    readonly job: string;
+    readonly version: number;
+    readonly input: Schema.Json;
+    readonly deadline: number;
+    readonly traceId: string | null;
+    readonly parentSpanId: string | null;
+}, provider: string, name: string, version: number, input: Schema.JsonObject, options: CallOptions<A>) => Effect.Effect<import("./Apps.ts").Call<A>, import("./Apps.ts").CallError | WorkerError, never>;
+```
+
 ## export dispatchOutbox (unstable)
 
 ```ts

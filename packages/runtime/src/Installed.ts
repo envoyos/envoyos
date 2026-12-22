@@ -139,6 +139,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
         Effect.timeout(
           input._tag === "Data" &&
             [
+              "apps.call",
               "storage.objects.publish",
               "storage.processing.run",
               "intelligence.use",

@@ -21,6 +21,12 @@
       "types": "./dist/Access.d.ts",
       "default": "./dist/Access.js"
     },
+    "./Apps": {
+      "browser": null,
+      "workspace-source": "./src/Apps.ts",
+      "types": "./dist/Apps.d.ts",
+      "default": "./dist/Apps.js"
+    },
     "./Database": {
       "browser": null,
       "workspace-source": "./src/Database.ts",

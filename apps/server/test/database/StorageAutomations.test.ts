@@ -24,11 +24,11 @@ import { tick } from "../../src/modules/events/Automations.ts"
 import { change, overview } from "../../src/modules/events/Rules.ts"
 import { storageOperation } from "../../src/modules/storage/Installed.ts"
 import { context } from "../../src/platform/http/Request.ts"
+import { installedContext } from "../fixtures/Installation.ts"
 import { freshOwner } from "../fixtures/Owner.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
-import { installedContext } from "./InstalledStorage.ts"
 
 const processors = Effect.gen(function*() {
   const calls: Array<string> = []

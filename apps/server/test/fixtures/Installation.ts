@@ -1,0 +1,109 @@
+/**
+ * Seeds one installed app per test case, so a failure in one case never hides another.
+ */
+import type { Installation } from "@envoyos/applications/Registry"
+import { installations } from "@envoyos/applications/Schema"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { Database } from "@envoyos/database/Database"
+import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { Clock, Effect, type Schema } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { storageOperation } from "../../src/modules/storage/Installed.ts"
+import { freshOwner } from "./Owner.ts"
+import { asRequest } from "./Request.ts"
+
+type Release = Installation["release"]
+
+/** What a case changes about the default storage app. Every field left out keeps the default. */
+export interface Seed {
+  /** The slug prefix. The fixture appends part of the ID, since slugs and origins are unique. */
+  readonly slug?: string
+  readonly name?: string
+  readonly grants?: ReadonlyArray<string>
+  readonly features?: Release["features"]
+  readonly manifest?: Partial<Release["manifest"]>
+  /** An owner an earlier seed in the same case made. A seed without one makes a fresh owner. */
+  readonly owner?: Effect.Success<typeof freshOwner>
+}
+
+const storageGrants = [
+  "storage.objects.share",
+  "storage.objects.read",
+  "storage.objects.reserve",
+  "storage.objects.write",
+  "storage.objects.publish",
+  "storage.processing.run"
+]
+
+/**
+ * Inserts an active installation for the workspace owner and returns its row, the owner, the app's bearer token and
+ * a request context at the test clock's time. `prepare` and `invoke` call installed storage as that app.
+ */
+export const seedInstallation = Effect.fnUntraced(function*(seed: Seed = {}) {
+  const db = yield* Database
+
+  // Owner-scoped rows from earlier cases, such as connections and models, never match a fresh owner.
+  const owner = seed.owner ?? (yield* freshOwner)
+  const { actor } = owner
+
+  const id = InstallationId.make(randomUUID())
+  const slug = (seed.slug ?? "storage-fixture") + "-" + id.slice(0, 8)
+  const token = randomUUID()
+  const name = seed.name ?? "Receipts"
+  const installation: Installation = {
+    id,
+    slug,
+    name: null,
+    lockedName: null,
+    publisher: "test",
+    credential: sha256Base64Url(token),
+    digest: "test",
+    revision: 1,
+    restoring: null,
+    restoreReceipt: null,
+    restoreGeneration: 1,
+    healthy: true,
+    lastUsed: null,
+    status: "active",
+    origin: "https://" + slug + ".os.localhost",
+    grants: [...(seed.grants ?? storageGrants)],
+    release: {
+      manifest: {
+        format: 1,
+        id: seed.slug ?? "storage-fixture",
+        name,
+        version: "1.0.0",
+        description: "Test",
+        resources: [{ name: "entry", label: "Entry" }, { name: "draft", label: "Draft" }],
+        capabilities: { required: ["storage.objects.share"], optional: [] },
+        ...seed.manifest
+      },
+      manifestDigest: "test",
+      image: "test",
+      apiMajor: 1,
+      schema: { min: 1, max: 1 },
+      features: seed.features ?? ["http"],
+      version: "1.0.0"
+    }
+  }
+  yield* db.insert(installations).values(installation)
+
+  const now = yield* Clock.currentTimeMillis
+  const request = { actor, now, apps: [], origin: "local", traceId: randomUUID() }
+  const prepare = (operation: string, payload: Schema.Json, resource = "entry", app = installation) =>
+    db.transaction((tx) =>
+      storageOperation(app, "storage." + operation, resource, payload).pipe(asRequest({ ...request, tx }))
+    )
+  const invoke = Effect.fnUntraced(
+    function*(operation: string, payload: Schema.Json, resource = "entry", app = installation) {
+      const value = yield* prepare(operation, payload, resource, app)
+      return Effect.isEffect(value) ? yield* value : value
+    }
+  )
+
+  return { db, owner, actor, installation, token, now, request, prepare, invoke }
+})
+
+/** The default storage app: every storage grant and an `entry` and a `draft` resource. */
+export const installedContext = seedInstallation()

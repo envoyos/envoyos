@@ -5,10 +5,9 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
-import { owner } from "@envoyos/identity/passkeys/Schema"
 import { InstalledSession } from "@envoyos/runtime/Installed"
 import * as Storage from "@envoyos/runtime/Storage"
-import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { revisions } from "@envoyos/settings/Schema"
 import { accessShare } from "@envoyos/sharing/shares/Access"
 import { redeemShare } from "@envoyos/sharing/shares/Redeem"
@@ -20,7 +19,7 @@ import { uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Clock, Deferred, Effect, Exit, Fiber, Ref, Schema, Stream } from "effect"
+import { Deferred, Effect, Exit, Fiber, Ref, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import type { ChildProcessSpawner } from "effect/process"
 import type { SqlError } from "effect/sql/SqlError"
@@ -36,6 +35,7 @@ import {
   storageOperation
 } from "../../src/modules/storage/Installed.ts"
 import { storagePage, uploadsPage } from "../../src/modules/storage/Inventory.ts"
+import { installedContext } from "../fixtures/Installation.ts"
 import { outsideTransaction } from "../fixtures/Isolation.ts"
 import { asRequest, type RequestValues } from "../fixtures/Request.ts"
 import { type Configs, configured } from "../fixtures/ServerServices.ts"
@@ -55,73 +55,6 @@ export const allAllocations = Effect.fnUntraced(function*(request: Omit<RequestV
   } while (before !== undefined)
 
   return items
-})
-
-/** @internal */
-export const installedContext = Effect.gen(function*() {
-  const db = yield* Database
-  // The owner row is a singleton, so a second context in the same database reuses it.
-  yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()) }).onConflictDoNothing()
-  const [account] = yield* db.select({ id: owner.id }).from(owner)
-  const actor = { kind: "owner", id: account.id, fresh: true } as const
-  const id = InstallationId.make(randomUUID())
-  const slug = "storage-fixture-" + id.slice(0, 8)
-  const installation: Installation = {
-    id,
-    slug,
-    name: null,
-    lockedName: null,
-    publisher: "test",
-    credential: randomUUID(),
-    digest: "test",
-    revision: 1,
-    restoring: null,
-    restoreReceipt: null,
-    restoreGeneration: 1,
-    healthy: true,
-    lastUsed: null,
-    status: "active",
-    origin: "https://" + slug + ".os.localhost",
-    grants: [
-      "storage.objects.share",
-      "storage.objects.read",
-      "storage.objects.reserve",
-      "storage.objects.write",
-      "storage.objects.publish",
-      "storage.processing.run"
-    ],
-    release: {
-      manifest: {
-        format: 1,
-        id: "storage-fixture",
-        name: "Receipts",
-        version: "1.0.0",
-        description: "Test",
-        resources: [{ name: "entry", label: "Entry" }, { name: "draft", label: "Draft" }],
-        capabilities: { required: ["storage.objects.share"], optional: [] }
-      },
-      manifestDigest: "test",
-      image: "test",
-      apiMajor: 1,
-      schema: { min: 1, max: 1 },
-      features: ["http"],
-      version: "1.0.0"
-    }
-  }
-  yield* db.insert(installations).values(installation)
-  const now = yield* Clock.currentTimeMillis
-  const request = { actor, now, apps: [], origin: "local", traceId: randomUUID() }
-  const prepare = (operation: string, payload: Schema.Json, resource = "entry", app = installation) =>
-    db.transaction((tx) =>
-      storageOperation(app, "storage." + operation, resource, payload).pipe(asRequest({ ...request, tx }))
-    )
-  const invoke = Effect.fnUntraced(
-    function*(operation: string, payload: Schema.Json, resource = "entry", app = installation) {
-      const value = yield* prepare(operation, payload, resource, app)
-      return Effect.isEffect(value) ? yield* value : value
-    }
-  )
-  return { db, actor, installation, now, request, prepare, invoke }
 })
 
 export const installedStorage = Effect.gen(function*() {

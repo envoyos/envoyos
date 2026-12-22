@@ -13,9 +13,9 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import sharp from "sharp"
 
+import { installedContext } from "../fixtures/Installation.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
-import { installedContext } from "./InstalledStorage.ts"
 
 const worker = { PROCESSING_URL: "https://worker.example", PROCESSING_TOKEN: randomUUID() }
 const receipt = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))

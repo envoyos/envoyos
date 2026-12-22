@@ -27,10 +27,10 @@ import { documentResolver } from "../../../../packages/runtime/src/Sharing.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { documentOperation, resolveDocument } from "../../src/modules/identity/Documents.ts"
 import { domain } from "../fixtures/Applications.ts"
+import { installedContext } from "../fixtures/Installation.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { identityEndpoints } from "./IdentityEndpoints.ts"
-import { installedContext } from "./InstalledStorage.ts"
 
 const owner: Actor = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true }
 const created = Schema.decodeUnknownEffect(Schema.Struct({ id: ShareId, fragment: Schema.String }))

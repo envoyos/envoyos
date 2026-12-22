@@ -5,9 +5,9 @@ import { eq } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { availability } from "../../src/modules/identity/Discovery.ts"
+import { installedContext } from "../fixtures/Installation.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
-import { installedContext } from "./InstalledStorage.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Capability discovery", (it) => {
   it.effect("reports an unknown platform capability as denied even when the owner granted it", () =>

@@ -63,7 +63,7 @@ export const checkPlatform = Effect.fnUntraced(function*(version: string, freeze
   }
   if (freeze) {
     yield* writeText(hold, String((yield* Clock.currentTimeMillis) + 180000))
-    for (let i = 0; i < 60 && (yield* present(busy)); i++) yield* Effect.sleep("1 second")
+    for (let second = 0; second < 60 && (yield* present(busy)); second++) yield* Effect.sleep("1 second")
   }
   const root = "state/applications/" + project
   yield* Effect.gen(function*() {

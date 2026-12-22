@@ -138,15 +138,18 @@ const finish = Effect.fnUntraced(function*(host: OperatorHost, entry: Journal) {
   let message = commit
     ? "New address confirmed. Save a new recovery kit and update external callbacks."
     : "Original addresses restored."
+
   if (!commit && status.switched) {
     yield* discardTrial(host, status.switched, entry.keys)
     yield* switchRoutes(host, status, entry.apps, true)
     // A later retry of DNS cleanup must leave sessions on the restored Home alone.
     yield* save(entry, { switched: 0 })
   }
+
   yield* renderRoutes(host)
   yield* certificates(host, labels, kept)
   if (removed.transport === "tunnel" && removed.target !== kept.target) yield* stopConnector(host, removed)
+
   if (commit) {
     yield* retire(host, status, entry.keys)
   } else if (entry.credentials && status.approved) {
@@ -161,6 +164,7 @@ const finish = Effect.fnUntraced(function*(host: OperatorHost, entry: Journal) {
     }
   }
   if (!commit && !entry.credentials) message += " Remove any new manual DNS and proxy routes."
+
   yield* write(latest, {
     ...status,
     stage: commit ? "confirmed" : "rolledBack",

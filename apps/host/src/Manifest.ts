@@ -85,7 +85,7 @@ const manifest = Schema.Struct({
   ),
   Schema.makeFilter(({ migrations }) =>
     migrations.length > 0 &&
-    migrations.every((entry, i) => i === 0 || migrations[i - 1].split("_")[0] < entry.split("_")[0])
+    migrations.every((entry, index) => index === 0 || migrations[index - 1].split("_")[0] < entry.split("_")[0])
   )
 )
 

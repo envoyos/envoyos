@@ -114,6 +114,7 @@ export const initialize = Effect.fnUntraced(
         message: "Supply a hostname for --domain, an HTTPS URL for --feed and a port from 1024 to 65535."
       })
     ))
+
     const publicKey = yield* Effect.try({
       try: () => createPublicKey(pem),
       catch: () => new HostUsage({ message: "The publisher key is not a valid public key PEM." })
@@ -127,6 +128,7 @@ export const initialize = Effect.fnUntraced(
     if (httpsApps && !/^[a-z0-9,-]+$/.test(httpsApps)) {
       return yield* new HostUsage({ message: "List lowercase app labels separated by commas, for example tide,notes." })
     }
+
     const environment = initialEnvironment(config, name) + (homeSubdomain ? "OS_HOME_SUBDOMAIN=home\n" : "") +
       (https ? "OS_HTTPS=managed\n" : "") +
       // The private installer address has no stable relying party, so passkeys stay off there.
@@ -150,6 +152,7 @@ export const initialize = Effect.fnUntraced(
       yield* fs.chmod(at("control"), 0o1733)
       yield* fs.makeDirectory(at("releases"))
       yield* fs.makeDirectory(at("backups"), { mode: 0o700 })
+
       for (const name of ["postgres", "runtime", "engine", "migrator", "valkey", "backup"]) {
         const file = at("secrets/" + name + "_password")
         yield* fs.writeFileString(file, secretHex(), { flag: "wx" })
@@ -159,6 +162,7 @@ export const initialize = Effect.fnUntraced(
       yield* writeText(at("secrets/control_key"), secretHex(), 0o444)
       yield* write(at("secrets/vault"), { current: "v1", keys: { v1: secretHex() } })
       yield* fs.chmod(at("secrets/vault"), 0o444)
+
       yield* fs.makeDirectory(at("env"), { mode: 0o700 })
       yield* fs.makeDirectory(at("state"), { mode: 0o700 })
       yield* fs.makeDirectory(at("state/managed/evidence"), { recursive: true, mode: 0o755 })
@@ -166,6 +170,7 @@ export const initialize = Effect.fnUntraced(
       const vault = sha256Hex(yield* fs.readFile(at("secrets/vault")))
       yield* writeText(at("state/managed/evidence/vault"), vault, 0o644)
       yield* writeText(at("state/managed/evidence/generation"), randomUUID(), 0o644)
+
       yield* fs.makeDirectory(at("branding"), { mode: 0o755 })
       yield* fs.chmod(at("branding"), 0o755)
       yield* fs.writeFileString(at("publisher.pem"), pem, { flag: "wx" })
@@ -177,6 +182,7 @@ export const initialize = Effect.fnUntraced(
         moved.push(entry)
       }
       yield* fs.remove(staging)
+      // The marker goes last, so a directory that has it holds a complete installation.
       yield* write(path.join(root, "state/installation.json"), { project: config.project, values: {} })
     }).pipe(
       Effect.onError(() =>
@@ -217,6 +223,7 @@ export const installationIn = Effect.fnUntraced(function*(directory: string) {
       next: "Run the command inside the installation directory, or create one with envoyos install."
     })
   }
+
   const { project, values } = yield* decode(installationState, "state/installation.json")
   const key = yield* readText("publisher.pem")
   const verify = (raw: string) =>
@@ -226,6 +233,7 @@ export const installationIn = Effect.fnUntraced(function*(directory: string) {
         new ReleaseRejected({ message: "The release signature or manifest is invalid.", reason: "Signature" })
     })
   const read = (file: string) => decode(journal, file)
+
   const state = (yield* present("state.json")) ? yield* read("state.json") : null
   const deployment = yield* resolveEnvironment(project, state ? Redacted.make(values) : yield* readEnvironment(root))
   const validate = Effect.fnUntraced(function*(target: Slot) {
@@ -238,10 +246,12 @@ export const installationIn = Effect.fnUntraced(function*(directory: string) {
     }
     return release
   })
+
   const active = state ? yield* validate(state.current) : null
   const address = state && (yield* present(domainRecord.host))
     ? yield* decode(Address, domainRecord.host)
     : undefined
+
   return { ...deployment, root, verify, read, state, validate, active, ...(address ? { address } : {}) }
 })
 
@@ -276,7 +286,7 @@ export function upgradeProblem(active: Release, next: Release) {
   if (active.version === next.version && JSON.stringify(active) !== JSON.stringify(next)) {
     return "A published version changed."
   }
-  if (active.migrations.some((m, i) => m !== next.migrations[i])) {
+  if (active.migrations.some((migration, index) => migration !== next.migrations[index])) {
     return "Migration history diverges from the installed release."
   }
 }

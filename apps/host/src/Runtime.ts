@@ -37,28 +37,30 @@ const unpack = Effect.fnUntraced(function*(archive: string, directory: string) {
 export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { config } = host
+  const { config, root } = host
   const release = yield* host.validate(target)
   const { installer } = release
-  const { root } = host
   const directory = path.join(root, "releases", installer.sha256)
   const unwritable = new HostStateInvalid({
     message: "Cannot store the installation archive in releases.",
     file: "releases"
   })
+
   if (!(yield* fs.exists(directory).pipe(Effect.mapError(() => unwritable)))) {
     const bytes = yield* download(installer.url, 64 * 1024 * 1024)
     if (sha256Hex(bytes) !== installer.sha256) {
       return yield* new ReleaseRejected({ message: "Invalid installation archive digest.", reason: "Digest" })
     }
-    const temp = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, "releases") }).pipe(
+
+    const staging = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, "releases") }).pipe(
       Effect.mapError(() => unwritable)
     )
-    const archive = path.join(temp, "installer.tgz")
+    const archive = path.join(staging, "installer.tgz")
     yield* fs.writeFile(archive, bytes).pipe(Effect.mapError(() => unwritable))
-    yield* unpack(archive, temp)
-    yield* fs.remove(archive).pipe(Effect.andThen(fs.rename(temp, directory)), Effect.mapError(() => unwritable))
+    yield* unpack(archive, staging)
+    yield* fs.remove(archive).pipe(Effect.andThen(fs.rename(staging, directory)), Effect.mapError(() => unwritable))
   }
+
   const infra = path.join(directory, "infrastructure")
   const recipe = path.join(infra, "portable")
   const files = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, "state") }).pipe(

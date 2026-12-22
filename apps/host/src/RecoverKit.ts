@@ -159,6 +159,7 @@ export const stageKit = Effect.fnUntraced(function*(
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = path.resolve(".")
+
   const entries = yield* fs.readDirectory(root).pipe(Effect.mapError(() => unwritable(root)))
   if (entries.some((name) => name !== ".operation")) {
     return yield* new RecoveryRefused({ message: "Run recover in a new empty directory.", reason: "Occupied" })
@@ -166,6 +167,7 @@ export const stageKit = Effect.fnUntraced(function*(
   if (/[,:\n\r"]/.test(root)) {
     return yield* new HostUsage({ message: "Use a recovery directory path without commas, colons or quotes." })
   }
+
   const work = yield* fs.chmod(root, 0o700).pipe(
     Effect.andThen(fs.makeTempDirectoryScoped({ directory: path.join(root, ".operation") })),
     Effect.mapError(() => unwritable(root))
@@ -215,6 +217,7 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
   if (!/^[0-9a-f]{64}$/.test(input.snapshot)) {
     return yield* new HostUsage({ message: "Supply a full snapshot ID from archive list." })
   }
+
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = path.resolve(".")
@@ -225,6 +228,7 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
       message: "Use simple recovery paths without punctuation such as commas or colons."
     })
   }
+
   const isFile = (file: string, usage: HostUsage) =>
     fs.stat(file).pipe(
       Effect.mapError(() => usage),
@@ -237,8 +241,10 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
       new HostUsage({ message: "Supply the archive directory containing repository/config." })
     )
   }
+
   const signed = yield* recoveryRelease(input.manifest, input.key)
   const { work, host } = yield* stageKit(kit, signed)
+
   yield* Effect.scoped(Effect.gen(function*() {
     if (typeof kit === "string" && !!Redacted.value(host.source).BACKUP_BUCKET === !!archive) {
       return yield* new HostUsage({
@@ -255,15 +261,18 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
       yield* fs.makeDirectory(at("control"))
       yield* fs.chmod(at("control"), 0o1733)
     }).pipe(Effect.mapError(() => unwritable(work)))
+
     // A new key only invalidates a request that was in flight on the lost host.
     const keyed = yield* fs.exists(at("secrets/control_key")).pipe(
       Effect.mapError(() => unwritable("secrets/control_key"))
     )
     if (!keyed) yield* writeText(at("secrets/control_key"), secretHex(), 0o444)
+
     const current = { ...host.state.current, volume: freshVolume(host) }
     const stack = yield* runtime(host, current)
     yield* stack.compose(["config", "--quiet"])
     yield* Console.log("Restoring " + host.config.project + " into " + current.volume + ". Leave the old host offline.")
+
     yield* Effect.gen(function*() {
       if (archive) {
         yield* stack.compose([
@@ -289,6 +298,7 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
       stack.compose(["down", ...exit._tag === "Failure" ? ["--volumes"] : []]).pipe(Effect.orDie)
     ))
   }))
+
   const restored = yield* fs.readDirectory(work).pipe(Effect.mapError(() => unwritable(work)))
   for (const name of restored.filter((name) => name !== "state.json").concat("state.json")) {
     const target = path.join(root, name)

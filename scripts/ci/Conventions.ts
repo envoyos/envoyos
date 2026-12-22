@@ -9,6 +9,14 @@ import { Console, Effect, FileSystem, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 import { parseSync } from "oxc-parser"
 
+class ConventionsFailed extends Schema.TaggedError<ConventionsFailed>("@envoyos/scripts/ci/ConventionsFailed")(
+  "ConventionsFailed",
+  {
+    message: Schema.String,
+    problems: Schema.Array(Schema.String)
+  }
+) {}
+
 /**
  * One convention break at a line of a workspace-relative file.
  * @stability unstable
@@ -301,7 +309,10 @@ export const conventions = Command.make("conventions", {
     const violations = yield* scan
 
     if (init) {
-      if (yield* fs.exists(baselineFile)) return yield* Effect.fail(baselineFile + " exists. Use --update.")
+      if (yield* fs.exists(baselineFile)) {
+        return yield* new ConventionsFailed({ message: baselineFile + " exists. Use --update.", problems: [] })
+      }
+
       yield* write(counts(violations))
       return yield* Console.log("Wrote " + violations.length + " violations to " + baselineFile)
     }
@@ -318,7 +329,9 @@ export const conventions = Command.make("conventions", {
         ". Baseline is stale. Run pnpm conventions --update."
       )
     ]
-    if (problems.length > 0) return yield* Effect.fail(problems.join("\n"))
+    if (problems.length > 0) {
+      return yield* new ConventionsFailed({ message: "Convention checks failed:\n" + problems.join("\n"), problems })
+    }
 
     yield* Console.log("Convention checks passed")
   }))

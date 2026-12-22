@@ -5,8 +5,20 @@
  * @since 0.0.1
  */
 import { browserRevision } from "@envoyos/protocol/BrowserTelemetry"
-import { Config, Effect, FileSystem, Path } from "effect"
+import { Config, Effect, FileSystem, Path, Schema } from "effect"
 import { build } from "vite"
+
+/**
+ * Vite returned something other than one build for a fixture app.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class FixtureBuildFailed
+  extends Schema.TaggedError<FixtureBuildFailed>("@envoyos/scripts/fixtures/FixtureBuildFailed")("FixtureBuildFailed", {
+    message: Schema.String
+  })
+{}
 
 /**
  * Builds each fixture with Vite and writes the revision that release staging checks.
@@ -67,5 +79,11 @@ const compile = (root: string, revision: string) =>
       rolldownOptions: { output: { sourcemapExcludeSources: true } }
     }
   })).pipe(
-    Effect.flatMap((result) => "output" in result ? Effect.succeed(result) : Effect.fail("Expected one fixture build"))
+    Effect.flatMap((result) =>
+      "output" in result
+        ? Effect.succeed(result)
+        : Effect.fail(
+          new FixtureBuildFailed({ message: "The " + root + " build must produce one output. Check its options." })
+        )
+    )
   )

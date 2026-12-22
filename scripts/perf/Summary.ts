@@ -65,11 +65,23 @@ const groupBy = <A>(rows: ReadonlyArray<A>, key: (row: A) => string) => {
   return groups
 }
 
-const reset = "Missing samples or counter reset"
+/**
+ * A sample window has a container with fewer than two samples, or a cumulative counter that decreased.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class SampleWindowInvalid
+  extends Schema.TaggedError<SampleWindowInvalid>("@envoyos/scripts/perf/SampleWindowInvalid")("SampleWindowInvalid", {
+    message: Schema.String
+  })
+{}
+
+const reset = "Missing samples or counter reset. Take the sample again without restarting the stack."
 
 /**
- * Summarizes one sample window. Fails with "Missing samples or counter reset" when a container has fewer than two
- * samples or any cumulative counter decreases.
+ * Summarizes one sample window. Fails with `SampleWindowInvalid` when a container has fewer than two samples or any
+ * cumulative counter decreases.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -91,7 +103,9 @@ export const summarize = Effect.fnUntraced(function*(files: SampleFiles) {
     const end = rows[rows.length - 1]
     const seconds = end[0] - start[0]
     const delta = (i: 2 | 6 | 7) => end[i] - start[i]
-    if (seconds <= 0 || delta(2) < 0 || delta(6) < 0 || delta(7) < 0) return yield* Effect.fail(reset)
+    if (seconds <= 0 || delta(2) < 0 || delta(6) < 0 || delta(7) < 0) {
+      return yield* new SampleWindowInvalid({ message: reset })
+    }
 
     const count = probes.get(name) ?? 0
     const core = name.endsWith("-server-1")
@@ -123,7 +137,7 @@ export const summarize = Effect.fnUntraced(function*(files: SampleFiles) {
     const end = rows[rows.length - 1]
     const calls = end[4] - (start?.[4] ?? 0)
     const execMs = end[5] - (start?.[5] ?? 0)
-    if (calls < 0 || execMs < 0) return yield* Effect.fail(reset)
+    if (calls < 0 || execMs < 0) return yield* new SampleWindowInvalid({ message: reset })
 
     roles.push({ database: end[2], role: end[3], calls, execMs: round(execMs) })
   }

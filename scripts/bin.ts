@@ -10,8 +10,8 @@ import { database } from "@envoyos/database/migrations/Command"
 import * as OutboundHttp from "@envoyos/integrations/OutboundHttp"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { storage } from "@envoyos/storage/maintenance/Command"
-import { ConfigProvider, Effect } from "effect"
-import { Command } from "effect/cli"
+import { Cause, ConfigProvider, Console, Effect, Option, Predicate } from "effect"
+import { CliError, Command } from "effect/cli"
 
 import { check } from "./ci/Check.ts"
 import { conventions } from "./ci/Conventions.ts"
@@ -25,6 +25,22 @@ import { topology } from "./topology/Command.ts"
 import { kitSources } from "./web/KitSources.ts"
 
 const fixtures = Command.make("build-fixtures", {}, () => buildFixtures)
+
+// A tagged failure carries a sentence written for the person at the terminal, so print only that. effect/cli has
+// already reported its own parse errors. Defects and untagged failures keep the full cause.
+const report = (cause: Cause.Cause<unknown>) => {
+  if (Cause.hasInterruptsOnly(cause)) return Effect.void
+
+  const error = Cause.findErrorOption(cause)
+  if (Option.isNone(error)) return Console.error(Cause.pretty(cause))
+  if (CliError.isCliError(error.value)) return Effect.void
+
+  const failure = error.value
+  const tagged = Predicate.hasProperty(failure, "_tag") && Predicate.isString(failure._tag) &&
+    Predicate.hasProperty(failure, "message") && Predicate.isString(failure.message)
+
+  return Console.error(tagged ? failure.message : Cause.pretty(cause))
+}
 
 Command.make("workspace").pipe(
   Command.withDescription("EnvoyOS workspace commands"),
@@ -44,5 +60,6 @@ Command.make("workspace").pipe(
   ]),
   Command.run({ version: platformVersion }),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv()), OutboundHttp.layer]),
-  NodeRuntime.runMain
+  Effect.tapCause(report),
+  NodeRuntime.runMain({ disableErrorReporting: true })
 )

@@ -6,7 +6,12 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { browserRevision } from "@envoyos/protocol/BrowserTelemetry"
-import { Config, Console, Effect, FileSystem, Path } from "effect"
+import { Config, Console, Effect, FileSystem, Path, Schema } from "effect"
+
+class MapStoreInvalid extends Schema.TaggedError<MapStoreInvalid>("@envoyos/scripts/fixtures/MapStoreInvalid")(
+  "MapStoreInvalid",
+  { message: Schema.String }
+) {}
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -18,7 +23,9 @@ Effect.gen(function*() {
   const destination = yield* Config.NonEmptyString("ERROR_MAPS")
   const root = join("dist", "telemetry-maps", revision)
 
-  if (resolve(destination, revision) === resolve(root)) return yield* Effect.fail("Choose a separate private store")
+  if (resolve(destination, revision) === resolve(root)) {
+    return yield* new MapStoreInvalid({ message: "ERROR_MAPS must name a private store outside dist/telemetry-maps." })
+  }
 
   for (const app of yield* fs.readDirectory(root)) {
     const source = join(root, app)

@@ -10,6 +10,22 @@ import { isBuiltin } from "node:module"
 import { posix } from "node:path"
 import { parseSync } from "oxc-parser"
 
+/**
+ * A workspace package manifest is unreadable, or source files break the import rules. `problems` lists each one.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class ImportCheckFailed
+  extends Schema.TaggedError<ImportCheckFailed>("@envoyos/scripts/Imports/ImportCheckFailed")(
+    "ImportCheckFailed",
+    {
+      message: Schema.String,
+      problems: Schema.Array(Schema.String)
+    }
+  )
+{}
+
 const browser = /^(fixtures\/apps|apps\/(home|console|uikit|share)|packages\/(?!runtime\/)[^/]+)\//
 // Every domain may import these, so they import no other core package and never form a cycle.
 const leaf = /^core\/(crypto|database|limits|cache|telemetry)\//
@@ -222,7 +238,9 @@ export const readWorkspace = Effect.gen(function*() {
   ])
   for (const file of manifests) {
     const manifest = yield* decodeManifest(yield* fs.readFileString(file)).pipe(
-      Effect.mapError((error) => file + ": " + error.message)
+      Effect.mapError((error) =>
+        new ImportCheckFailed({ message: "Fix " + file + ": " + error.message, problems: [file] })
+      )
     )
     if (manifest.name) packages.set(manifest.name, path.dirname(file))
   }
@@ -248,6 +266,12 @@ export const readWorkspace = Effect.gen(function*() {
 export const circular = Command.make("circular", {}, () => Effect.gen(function*() {
   const { sources, packages } = yield* readWorkspace
   const problems = inspectImports(sources, packages)
-  if (problems.length > 0) return yield* Effect.fail(problems.join("\n"))
+  if (problems.length > 0) {
+    return yield* new ImportCheckFailed({
+      message: "Workspace imports break the rules:\n" + problems.join("\n"),
+      problems
+    })
+  }
+
   yield* Console.log("Workspace import checks passed")
 }))

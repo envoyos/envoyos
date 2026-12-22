@@ -14,7 +14,7 @@ it.effect("refuses a window whose CPU counter went backwards", () =>
   Effect.gen(function*() {
     const cgroups = "100 eosperf1-server-1 5000 10 20 5 0 0\n105 eosperf1-server-1 4000 10 20 5 0 0\n"
 
-    yield* summarize({ ...quiet, cgroups }).pipe(expectFailure("Missing samples or counter reset"))
+    yield* summarize({ ...quiet, cgroups }).pipe(expectFailure({ _tag: "SampleWindowInvalid" }))
   }))
 
 it.effect("reports connections as nearest-rank spread and statements as deltas per role", () =>

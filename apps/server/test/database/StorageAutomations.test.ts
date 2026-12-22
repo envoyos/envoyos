@@ -2,7 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
-import { outbox } from "@envoyos/events/Schema"
+import { outbox, rules } from "@envoyos/events/Schema"
 import { RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
@@ -24,6 +24,7 @@ import { tick } from "../../src/modules/events/Automations.ts"
 import { change, overview } from "../../src/modules/events/Rules.ts"
 import { storageOperation } from "../../src/modules/storage/Installed.ts"
 import { context } from "../../src/platform/http/Request.ts"
+import { freshOwner } from "../fixtures/Owner.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -72,201 +73,298 @@ const processors = Effect.gen(function*() {
   }
 })
 
-layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) => {
-  it.effect(
-    "checks approval before OCR and Journal dispatch, then notifies only after completion",
-    () =>
-      Effect.gen(function*() {
-        const { runtime } = yield* Postgres
-        const { calls, traces, step } = yield* processors
-        // Event times come from the database's clock, so the test clock starts at the live clock.
-        yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
-        yield* Effect.gen(function*() {
-          const { db, actor, installation, invoke } = yield* installedContext
-          const journal = InstallationId.make(randomUUID())
-          const worker = randomUUID()
-          const token = randomUUID()
-          const grants = ["jobs.run", "events.receive"]
-          const job = make({
-            name: "receipt.record",
-            version: 1,
-            timeout: 300000,
-            attempts: 2,
-            concurrency: 1,
-            capabilities: ["events.receive"],
-            input: Schema.Struct({ text: Schema.String, name: Schema.String }),
-            output: Schema.Struct({ id: Schema.String })
-          })
-          yield* db.insert(installations).values({
-            ...installation,
-            id: journal,
-            slug: "journal",
-            origin: "https://journal.os.localhost",
-            grants,
-            digest: randomUUID(),
-            credential: sha256Base64Url(token),
-            release: {
-              ...installation.release,
-              manifest: {
-                format: 1,
-                id: "journal",
-                name: "Journal",
-                description: "Journal",
-                version: "1.0.0",
-                capabilities: { required: grants, optional: [] },
-                jobs: [job]
-              }
-            }
-          })
-          const poll = Effect.fnUntraced(function*(wire: typeof Command.Encoded["operation"]) {
-            const operation = yield* Schema.decodeUnknownEffect(Command.fields.operation)(wire).pipe(Effect.orDie)
-            const now = yield* Clock.currentTimeMillis
-            return yield* db.transaction((tx) =>
-              exchange(token, {
-                protocol: 1,
-                installation: journal,
-                application: "journal",
-                release: "1.0.0",
-                worker,
-                operation
-              }, allowedTool).pipe(
-                asRequest({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] })
-              )
-            )
-          })
-          const definition = {
-            name: "Transcribe receipts",
-            source: installation.id,
-            topic: "storage.object.created",
-            version: 1,
-            daily: 10,
-            maxCost: 0,
-            filter: { field: "event.mediaType", equals: "image/jpeg" },
-            steps: [
-              { _tag: "scan", collection: "entry", consent: true },
-              { _tag: "approval", minutes: 1 },
-              { _tag: "ocr", collection: "entry", consent: true },
-              { _tag: "job", app: journal, job: job.name, version: 1, mapping: { text: "2.text", name: "event.name" } },
-              { _tag: "notify", title: "Receipt recorded" }
-            ]
-          } as const
-          yield* change(actor.id, {
-            _tag: "preview",
-            definition: {
-              ...definition,
-              steps: [definition.steps[0], { ...definition.steps[2], collection: "draft" }]
-            }
-          }).pipe(expectFailure({ _tag: "EventError", reason: "Invalid" }))
-          const scope = eq(installations.id, installation.id)
-          yield* db.update(installations).set({
-            grants: installation.grants.filter((grant) => grant !== "storage.objects.write")
-          }).where(scope)
-          yield* change(actor.id, { _tag: "preview", definition }).pipe(expectFailure({ _tag: "Forbidden" }))
-          yield* db.update(installations).set({ grants: installation.grants }).where(scope)
-          yield* change(actor.id, { _tag: "save", definition, revision: 0 })
-          const image = yield* Effect.promise(() =>
-            sharp({ create: { width: 80, height: 50, channels: 3, background: "red" } }).jpeg().toBuffer()
-          )
-          const id = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
-          const published = Schema.decodeUnknownEffect(Schema.Struct({ id: ObjectId }))
-          const prepare = Effect.gen(function*() {
-            const upload = yield* id(
-              yield* invoke("objects.reserve", {
-                key: randomUUID(),
-                bytes: image.length,
-                sha256: sha256Hex(image),
-                name: "receipt.jpg",
-                mediaType: "image/jpeg"
-              })
-            )
-            yield* invoke("objects.write", { id: upload.id, body: image.toString("base64") })
-            const request = HttpServerRequest.fromWeb(
-              new Request("https://api.os.localhost/installed", { method: "POST" })
-            )
-            const { file, trace } = yield* Effect.gen(function*() {
-              const { value, trace } = yield* db.transaction((tx) => Effect.gen(function*() {
-                const inRequest = yield* context(tx, request, [])
-                return yield* inRequest(
-                  Effect.gen(function*() {
-                    const value = yield* storageOperation(installation, "storage.objects.publish", "entry", {
-                      id: upload.id,
-                      consent: false
-                    })
-                    return { value, trace: (yield* RequestContext).traceId }
-                  }),
-                  actor
-                )
-              }))
-              return { file: yield* published(Effect.isEffect(value) ? yield* value : value), trace }
-            }).pipe(Effect.withSpan("Browser.publish"))
-            const [event] = yield* db.select({ id: outbox.id }).from(outbox).where(eq(outbox.resourceId, file.id))
-            const state = overview(actor.id).pipe(
-              Effect.map(({ recent }) => recent.find((run) => run.event === event.id)!)
-            )
-            const jobs = db.select().from(processingJobs).where(eq(processingJobs.objectId, file.id))
-            // The outbox trigger uses PostgreSQL time while the worker uses TestClock.
-            yield* TestClock.setTime(Math.max(yield* Clock.currentTimeMillis, (yield* state).due))
-            yield* step
-            assert.containsSubset(yield* jobs, [{ kind: "scan", state: "completed" }])
-            yield* step
-            const run = yield* state
-            assert.equal(run.state, "approval")
-            yield* change(actor.id, { _tag: "decide", id: run.id, approve: true, step: 1 })
-            return { jobs, state, trace }
-          })
-          const expired = yield* prepare
-          yield* TestClock.adjust("61 seconds")
-          yield* step
-          assert.equal((yield* expired.state).state, "expired")
-          assert.lengthOf(yield* expired.jobs, 1)
-          assert.deepEqual(calls, ["/scan"])
-          const approved = yield* prepare
-          yield* step
-          assert.equal((yield* approved.state).step, 3)
-          const ocr = (yield* approved.jobs).find((job) => job.kind === "ocr")
-          assert.equal(ocr?.state, "completed")
-          assert.containsSubset(yield* invoke("objects.read", { id: ocr!.output! }), {
-            body: Buffer.from("receipt").toString("base64")
-          })
-          yield* step
-          assert.equal((yield* approved.state).state, "waiting")
-          const claim = yield* poll({ _tag: "Claim" })
-          if (!claim || claim === true) return assert.fail("Expected a Journal assignment")
-          assert.equal(claim.traceId, approved.trace)
-          assert.deepEqual(traces, [expired.trace, approved.trace, approved.trace])
-          assert.deepEqual(claim.input, { text: "receipt", name: "receipt.jpg" })
-          const complete = {
-            _tag: "Complete",
-            id: claim.id,
-            generation: claim.generation,
-            output: { id: randomUUID() }
-          } as const
-          yield* poll({ ...complete, generation: claim.generation + 1 }).pipe(
-            expectFailure({ _tag: "JobError", reason: "Conflict" })
-          )
-          assert.strictEqual(yield* poll(complete), true)
-          yield* TestClock.adjust("4 seconds")
-          yield* step
-          yield* step
-          assert.equal((yield* approved.state).state, "completed")
-          assert.deepEqual((yield* Inbox.list(actor.id, {})).map((item) => item.content.title), ["Receipt recorded"])
-          assert.deepEqual(calls, ["/scan", "/scan", "/v1/images:annotate"])
+// Seeds a fresh owner, a storage source and a Journal installation with one job, and saves no rule yet. `save` stores
+// a rule that scans and OCRs JPEG uploads, waits one minute for approval, records the text in Journal and notifies.
+const receipts = Effect.gen(function*() {
+  yield* freshOwner
+  const { calls, traces, step } = yield* processors
+  const { db, actor, installation, invoke } = yield* installedContext
 
-          // The worker must check the approval independently if dispatch stalls after submission.
-          const delayed = yield* prepare
-          yield* step
-          yield* step
-          assert.equal((yield* delayed.state).state, "waiting")
-          yield* TestClock.adjust("61 seconds")
-          assert.isNull(yield* poll({ _tag: "Claim" }))
-          yield* step
-          assert.equal((yield* delayed.state).state, "expired")
-          assert.lengthOf(yield* Inbox.list(actor.id, {}), 1)
-        }).pipe(
-          Effect.provide([runtime, Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer))]),
-          Effect.provide(NodeServices.layer)
-        )
-      }),
-    30000
+  // Each step runs the due executions of every owner, and a processing step calls the receiver this case counts.
+  yield* db.update(rules).set({ paused: true })
+
+  const journal = InstallationId.make(randomUUID())
+  const slug = "journal-" + journal.slice(0, 8)
+  const worker = randomUUID()
+  const token = randomUUID()
+  const grants = ["jobs.run", "events.receive"]
+  const job = make({
+    name: "receipt.record",
+    version: 1,
+    timeout: 300000,
+    attempts: 2,
+    concurrency: 1,
+    capabilities: ["events.receive"],
+    input: Schema.Struct({ text: Schema.String, name: Schema.String }),
+    output: Schema.Struct({ id: Schema.String })
+  })
+
+  yield* db.insert(installations).values({
+    ...installation,
+    id: journal,
+    slug,
+    origin: "https://" + slug + ".os.localhost",
+    grants,
+    digest: randomUUID(),
+    credential: sha256Base64Url(token),
+    release: {
+      ...installation.release,
+      manifest: {
+        format: 1,
+        id: "journal",
+        name: "Journal",
+        description: "Journal",
+        version: "1.0.0",
+        capabilities: { required: grants, optional: [] },
+        jobs: [job]
+      }
+    }
+  })
+
+  const poll = Effect.fnUntraced(function*(wire: typeof Command.Encoded["operation"]) {
+    const operation = yield* Schema.decodeUnknownEffect(Command.fields.operation)(wire).pipe(Effect.orDie)
+    const now = yield* Clock.currentTimeMillis
+
+    return yield* db.transaction((tx) =>
+      exchange(token, {
+        protocol: 1,
+        installation: journal,
+        application: slug,
+        release: "1.0.0",
+        worker,
+        operation
+      }, allowedTool).pipe(
+        asRequest({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] })
+      )
+    )
+  })
+
+  const definition = {
+    name: "Transcribe receipts",
+    source: installation.id,
+    topic: "storage.object.created",
+    version: 1,
+    daily: 10,
+    maxCost: 0,
+    filter: { field: "event.mediaType", equals: "image/jpeg" },
+    steps: [
+      { _tag: "scan", collection: "entry", consent: true },
+      { _tag: "approval", minutes: 1 },
+      { _tag: "ocr", collection: "entry", consent: true },
+      { _tag: "job", app: journal, job: job.name, version: 1, mapping: { text: "2.text", name: "event.name" } },
+      { _tag: "notify", title: "Receipt recorded" }
+    ]
+  } as const
+
+  const save = change(actor.id, { _tag: "save", definition, revision: 0 })
+
+  return { db, actor, installation, invoke, calls, traces, step, poll, definition, save }
+})
+
+const image = Effect.promise(() =>
+  sharp({ create: { width: 80, height: 50, channels: 3, background: "red" } }).jpeg().toBuffer()
+)
+
+const uploaded = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
+
+const published = Schema.decodeUnknownEffect(Schema.Struct({ id: ObjectId }))
+
+// Saves the rule, publishes a receipt as the owner in the browser, scans it and approves the held execution. Returns
+// the execution state, the processing jobs of the receipt and the trace of the publish request.
+const approved = Effect.gen(function*() {
+  const scenario = yield* receipts
+  const { db, actor, installation, invoke, step, save } = scenario
+  const receipt = yield* image
+
+  yield* save
+
+  const upload = yield* uploaded(
+    yield* invoke("objects.reserve", {
+      key: randomUUID(),
+      bytes: receipt.length,
+      sha256: sha256Hex(receipt),
+      name: "receipt.jpg",
+      mediaType: "image/jpeg"
+    })
   )
+  yield* invoke("objects.write", { id: upload.id, body: receipt.toString("base64") })
+
+  const request = HttpServerRequest.fromWeb(new Request("https://api.os.localhost/installed", { method: "POST" }))
+  const { file, trace } = yield* Effect.gen(function*() {
+    const { value, trace } = yield* db.transaction((tx) =>
+      Effect.gen(function*() {
+        const inRequest = yield* context(tx, request, [])
+
+        return yield* inRequest(
+          Effect.gen(function*() {
+            const value = yield* storageOperation(installation, "storage.objects.publish", "entry", {
+              id: upload.id,
+              consent: false
+            })
+
+            return { value, trace: (yield* RequestContext).traceId }
+          }),
+          actor
+        )
+      })
+    )
+
+    return { file: yield* published(Effect.isEffect(value) ? yield* value : value), trace }
+  }).pipe(Effect.withSpan("Browser.publish"))
+
+  const [event] = yield* db.select({ id: outbox.id }).from(outbox).where(eq(outbox.resourceId, file.id))
+  const state = overview(actor.id).pipe(
+    Effect.map(({ recent }) => recent.find((run) => run.event === event.id)!)
+  )
+  const jobs = db.select().from(processingJobs).where(eq(processingJobs.objectId, file.id))
+
+  // The outbox trigger uses PostgreSQL time while the worker uses TestClock.
+  yield* TestClock.setTime(Math.max(yield* Clock.currentTimeMillis, (yield* state).due))
+  yield* step
+  const scanned = yield* jobs
+  yield* step
+  const held = yield* state
+  yield* change(actor.id, { _tag: "decide", id: held.id, approve: true, step: 1 })
+
+  return { ...scenario, jobs, state, trace, scanned, held }
+})
+
+// Runs OCR on the approved receipt and dispatches the Journal job.
+const dispatched = Effect.gen(function*() {
+  const scenario = yield* approved
+
+  yield* scenario.step
+  yield* scenario.step
+
+  return scenario
+})
+
+const inWorkspace = Effect.fnUntraced(function*<A, E, R>(test: Effect.Effect<A, E, R>) {
+  const { runtime } = yield* Postgres
+
+  // Event times come from the database's clock, so the test clock starts at the live clock. Set it before the pool
+  // starts: moving it later would fire the pool's own timers.
+  yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
+
+  return yield* test.pipe(
+    Effect.provide([runtime, Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer))]),
+    Effect.provide(NodeServices.layer)
+  )
+})
+
+layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) => {
+  it.effect("rejects OCR of a collection the rule did not scan", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { actor, definition } = yield* receipts
+
+      yield* change(actor.id, {
+        _tag: "preview",
+        definition: {
+          ...definition,
+          steps: [definition.steps[0], { ...definition.steps[2], collection: "draft" }]
+        }
+      }).pipe(expectFailure({ _tag: "EventError", reason: "Invalid" }))
+    })))
+
+  it.effect("forbids a processing rule whose source cannot write objects", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { db, actor, installation, definition } = yield* receipts
+
+      yield* db.update(installations).set({
+        grants: installation.grants.filter((grant) => grant !== "storage.objects.write")
+      }).where(eq(installations.id, installation.id))
+
+      yield* change(actor.id, { _tag: "preview", definition }).pipe(expectFailure({ _tag: "Forbidden" }))
+    })))
+
+  it.effect("scans a published receipt before holding it for approval", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { scanned, held, calls } = yield* approved
+
+      assert.containsSubset(scanned, [{ kind: "scan", state: "completed" }])
+      assert.equal(held.state, "approval")
+      assert.deepEqual(calls, ["/scan"])
+    })))
+
+  it.effect("expires an approval the dispatcher reaches after its window without running OCR", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { state, jobs, calls, step } = yield* approved
+
+      yield* TestClock.adjust("61 seconds")
+      yield* step
+
+      assert.equal((yield* state).state, "expired")
+      assert.lengthOf(yield* jobs, 1)
+      assert.deepEqual(calls, ["/scan"])
+    })))
+
+  it.effect("runs OCR after approval and stores the text as an object", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { state, jobs, step, invoke } = yield* approved
+
+      yield* step
+
+      assert.equal((yield* state).step, 3)
+      const ocr = (yield* jobs).find((job) => job.kind === "ocr")
+      assert.equal(ocr?.state, "completed")
+      assert.containsSubset(yield* invoke("objects.read", { id: ocr!.output! }), {
+        body: Buffer.from("receipt").toString("base64")
+      })
+    })))
+
+  it.effect("hands Journal the mapped OCR text under the publish request's trace", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { state, trace, traces, calls, poll } = yield* dispatched
+
+      assert.equal((yield* state).state, "waiting")
+      const claim = yield* poll({ _tag: "Claim" })
+      if (!claim || claim === true) return assert.fail("Expected a Journal assignment")
+
+      assert.equal(claim.traceId, trace)
+      assert.deepEqual(claim.input, { text: "receipt", name: "receipt.jpg" })
+      assert.deepEqual(traces, [trace, trace])
+      assert.deepEqual(calls, ["/scan", "/v1/images:annotate"])
+    })))
+
+  it.effect("refuses a Journal completion for another generation", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { poll } = yield* dispatched
+      const claim = yield* poll({ _tag: "Claim" })
+      if (!claim || claim === true) return assert.fail("Expected a Journal assignment")
+
+      yield* poll({ _tag: "Complete", id: claim.id, generation: claim.generation + 1, output: { id: randomUUID() } })
+        .pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
+    })))
+
+  it.effect("notifies only after the Journal job completes", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { actor, state, step, poll } = yield* dispatched
+      const claim = yield* poll({ _tag: "Claim" })
+      if (!claim || claim === true) return assert.fail("Expected a Journal assignment")
+      assert.isEmpty(yield* Inbox.list(actor.id, {}))
+
+      assert.strictEqual(
+        yield* poll({ _tag: "Complete", id: claim.id, generation: claim.generation, output: { id: randomUUID() } }),
+        true
+      )
+      yield* TestClock.adjust("4 seconds")
+      yield* step
+      yield* step
+
+      assert.equal((yield* state).state, "completed")
+      assert.deepEqual((yield* Inbox.list(actor.id, {})).map((item) => item.content.title), ["Receipt recorded"])
+    })))
+
+  // The worker must check the approval independently if dispatch stalls after submission.
+  it.effect("withholds a dispatched Journal job once its approval window passes", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { actor, state, step, poll } = yield* dispatched
+
+      yield* TestClock.adjust("61 seconds")
+      assert.isNull(yield* poll({ _tag: "Claim" }))
+
+      yield* step
+      assert.equal((yield* state).state, "expired")
+      assert.isEmpty(yield* Inbox.list(actor.id, {}))
+    })))
 })

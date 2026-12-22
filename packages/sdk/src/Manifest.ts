@@ -15,6 +15,7 @@ import { applicationId, displayName, modelName } from "./Identifiers.ts"
 import { Declarations } from "./Jobs.ts"
 import { Mcp } from "./Mcp.ts"
 import { Categories } from "./Notifications.ts"
+import { resourceName } from "./Resource.ts"
 import { Commands } from "./Telegram.ts"
 import { Tools } from "./Tools.ts"
 
@@ -85,6 +86,8 @@ export const DatabaseProfile = Schema.Struct({
  */
 export const Profile = Schema.Literals(["static", "data", "background"])
 
+const icon = Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/))
+
 /**
  * The application version is independent of the manifest wire version.
  * @stability unstable
@@ -109,15 +112,19 @@ export const Manifest = Schema.Struct({
   version: Schema.String.check(
     Schema.isPattern(/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}(?:-[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?$/)
   ),
-  icon: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/))),
+  icon: Schema.optionalKey(icon),
   surfaces: Schema.optionalKey(Schema.Array(Schema.Literals(["web", "worker", "api"]))),
   desktop: Schema.optionalKey(Desktop),
   dashboard: Schema.optionalKey(Dashboard),
   settings: Schema.optionalKey(Schema.Array(Setting).check(Schema.isMaxLength(32))),
+  // `resolve` opts a kind into reference resolution through `/envoyos/resolve`. `icon` is a path like the app icon.
   resources: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({ name: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)), label: displayName })
-    )
+    Schema.Array(Schema.Struct({
+      name: resourceName,
+      label: displayName,
+      resolve: Schema.optionalKey(Schema.Literal(true)),
+      icon: Schema.optionalKey(icon)
+    }))
   ),
   connections: Schema.optionalKey(Schema.Array(Requirement).check(Schema.isMinLength(1), Schema.isMaxLength(32))),
   jobs: Schema.optionalKey(Declarations),

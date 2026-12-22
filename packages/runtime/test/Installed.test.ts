@@ -196,9 +196,9 @@ const journal = Effect.gen(function*() {
       assert.strictEqual(interrupted.reason, "Interrupted")
       assert.strictEqual(interrupted.charge, "unresolved")
 
-      const cache = make<string>(1, 1000)
+      const cache = make<string>(app, 1, 1000)
       const key = {
-        resource: { installation, kind: "entry", id: "1", revision: 1, sensitivity: "private" as const },
+        resource: { app: app.id, kind: "entry", id: "1", revision: 1 },
         operation: "ai.generate",
         variant: "summary"
       }

@@ -6,16 +6,15 @@
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { LiveMessage } from "@envoyos/sdk/Live"
 import type { Manifest } from "@envoyos/sdk/Manifest"
-import type { Reference } from "@envoyos/sdk/Resource"
+import type { Pin, Reference } from "@envoyos/sdk/Resource"
 import { Effect, Option, PubSub, Queue, Stream } from "effect"
 
 import { InstalledSession } from "./Installed.ts"
 
-type Resource = Pick<Reference, "installation" | "kind" | "id">
 type Signal = { name: string; revision: number }
 type Message = typeof LiveMessage.Type
 
-const identity = (resource: Resource) => JSON.stringify([resource.installation, resource.kind, resource.id])
+const identity = (resource: Reference) => JSON.stringify([resource.app, resource.kind, resource.id])
 
 /**
  * Allocate once per app. Publish after commit using a declared event name. Subscribe inside an
@@ -32,8 +31,10 @@ export function make<const App extends Pick<Manifest, "id" | "events">>(app: App
   type Name = NonNullable<App["events"]>[number]["name"]
   const readers = new Map<string, Set<Queue.Queue<Signal>>>()
 
-  const publish = Effect.fnUntraced(function*(resource: Resource & Pick<Reference, "revision">, name: Name) {
-    if (!app.events?.some((topic) => topic.name === name && topic.resource === resource.kind)) {
+  const publish = Effect.fnUntraced(function*(resource: Pin, name: Name) {
+    if (
+      resource.app !== app.id || !app.events?.some((topic) => topic.name === name && topic.resource === resource.kind)
+    ) {
       return yield* new AccessDenied()
     }
 
@@ -43,13 +44,14 @@ export function make<const App extends Pick<Manifest, "id" | "events">>(app: App
   })
 
   const subscribe = <E, R>(
-    resource: Resource,
+    resource: Reference,
     operation: string,
     current: Effect.Effect<number | null, E, R>,
     after?: number
   ) => Stream.unwrap(Effect.gen(function*() {
+    if (resource.app !== app.id) return Stream.succeed<Message>({ revoked: true })
+
     const session = yield* InstalledSession
-    if (session.installation !== resource.installation) return Stream.succeed<Message>({ revoked: true })
 
     const key = identity(resource)
     const inbox = yield* Queue.sliding<Signal>(1)

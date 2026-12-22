@@ -12,16 +12,15 @@ import * as Live from "../src/Live.ts"
 it.effect("isolates matching IDs, recovers a missing cursor and closes on revocation", () =>
   Effect.gen(function*() {
     const installation = InstallationId.make(randomUUID())
-    const other = InstallationId.make(randomUUID())
     const operation = "notes.read"
     const topic = "note.updated"
     const live = Live.make({ id: "notes", events: [{ name: topic, resource: "note", version: 1, fields: [] }] })
-    const resource = { installation, id: "same", kind: "note", revision: 1, sensitivity: "private" as const }
-    const cache = Cache.make<string>()
+    const resource = { app: "notes", id: "same", kind: "note", revision: 1 }
+    const cache = Cache.make<string>({ id: "notes" })
     let revoked = false
     let checks = 0
-    const session = (id: string, app: InstallationId): typeof InstalledSession.Service => ({
-      installation: app,
+    const session = (id: string): typeof InstalledSession.Service => ({
+      installation,
       name: "Notes",
       actor: { id, kind: "guest", fresh: false },
       revision: 1,
@@ -32,36 +31,37 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
         return { decision: revoked && id === "a" ? "deny" as const : "allow" as const, reason: "test", source: "test" }
       })
     })
-    const read = (actor: string, app: InstallationId, value: string) =>
+    const read = (actor: string, kind: string, value: string, app = "notes") =>
       cache.read(
-        { resource: { ...resource, installation: app }, operation, variant: "title" },
+        { resource: { ...resource, app, kind }, operation, variant: "title" },
         Effect.void,
         Effect.succeed(value)
-      ).pipe(
-        Effect.provideService(InstalledSession, session(actor, app))
       )
+        .pipe(Effect.provideService(InstalledSession, session(actor)))
 
-    assert.equal(yield* read("a", installation, "A"), "A")
-    assert.equal(yield* read("b", installation, "B"), "B")
-    assert.equal(yield* read("a", other, "C"), "C")
+    assert.equal(yield* read("a", "note", "A"), "A")
+    assert.equal(yield* read("b", "note", "B"), "B")
+    assert.equal(yield* read("a", "folder", "C"), "C")
+    assert.instanceOf(yield* Effect.flip(read("a", "note", "foreign", "tasks")), AccessDenied)
     yield* cache.invalidate(resource)
     assert.equal((yield* cache.stats).size, 1)
-    assert.equal(yield* read("a", other, "unrelated"), "C")
-    assert.equal(yield* read("a", installation, "Updated"), "Updated")
+    assert.equal(yield* read("a", "folder", "unrelated"), "C")
+    assert.equal(yield* read("a", "note", "Updated"), "Updated")
 
     // A load that races an invalidation returns its value, and the next read loads again.
     const summary = (load: Effect.Effect<string>) =>
       cache.read({ resource, operation, variant: "summary" }, Effect.void, load).pipe(
-        Effect.provideService(InstalledSession, session("b", installation))
+        Effect.provideService(InstalledSession, session("b"))
       )
     assert.equal(yield* summary(cache.invalidate(resource).pipe(Effect.as("withdrawn"))), "withdrawn")
     assert.equal(yield* summary(Effect.succeed("reloaded")), "reloaded")
 
-    const foreign = yield* live.subscribe(resource, operation, Effect.die("foreign read")).pipe(
+    const foreign = yield* live.subscribe({ ...resource, app: "tasks" }, operation, Effect.die("foreign read")).pipe(
       Stream.runCollect,
-      Effect.provideService(InstalledSession, session("a", other))
+      Effect.provideService(InstalledSession, session("a"))
     )
     assert.deepStrictEqual(foreign, [{ revoked: true }])
+    assert.instanceOf(yield* Effect.flip(live.publish({ ...resource, app: "tasks" }, topic)), AccessDenied)
 
     // An idle subscription with no wake-up checks access and reads the revision once on open, then once a minute.
     let allowed = true
@@ -77,7 +77,7 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
       1
     ).pipe(
       Stream.runCollect,
-      Effect.provideService(InstalledSession, session("b", installation)),
+      Effect.provideService(InstalledSession, session("b")),
       Effect.forkChild
     )
     yield* TestClock.adjust("59 seconds")
@@ -97,7 +97,7 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
         revision++
         yield* live.publish({ ...resource, revision }, topic)
       })),
-      Effect.provideService(InstalledSession, session("a", installation))
+      Effect.provideService(InstalledSession, session("a"))
     )
 
     assert.deepStrictEqual(received, [
@@ -105,6 +105,6 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
       { app: "notes", resource: "note", id: "same", revision: 4, name: topic },
       { revoked: true }
     ])
-    assert.instanceOf(yield* Effect.flip(read("a", installation, "forbidden")), AccessDenied)
-    assert.equal(yield* read("b", installation, "B2"), "B2")
+    assert.instanceOf(yield* Effect.flip(read("a", "note", "forbidden")), AccessDenied)
+    assert.equal(yield* read("b", "note", "B2"), "B2")
   }))

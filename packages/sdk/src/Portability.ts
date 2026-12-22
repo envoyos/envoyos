@@ -6,7 +6,7 @@
 import { Schema } from "effect"
 
 import { applicationId } from "./Identifiers.ts"
-import { Reference } from "./Resource.ts"
+import { localId, Pin, resourceName } from "./Resource.ts"
 
 const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
 
@@ -17,7 +17,7 @@ const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
  * @since 0.0.1
  */
 export const ObjectFile = Schema.Struct({
-  id: Reference.fields.id,
+  id: localId,
   name: Schema.NonEmptyString.check(Schema.isMaxLength(255)),
   mediaType: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
   sha256: digest,
@@ -25,7 +25,7 @@ export const ObjectFile = Schema.Struct({
 })
 
 /**
- * Each content record owns attachment references and named outbound links.
+ * Each content record owns attachment references and named outbound links. Every origin belongs to `application`.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -33,12 +33,11 @@ export const ObjectFile = Schema.Struct({
 export const Manifest = Schema.Struct({
   format: Schema.Literal(1),
   application: applicationId,
-  installation: Reference.fields.installation,
   records: Schema.Array(Schema.Struct({
-    origin: Reference,
+    origin: Pin,
     content: Schema.Json,
-    attachments: Schema.Array(Reference.fields.id),
-    links: Schema.Array(Schema.Struct({ relation: Reference.fields.kind, target: Reference }))
+    attachments: Schema.Array(localId),
+    links: Schema.Array(Schema.Struct({ relation: resourceName, target: Pin }))
   })),
   objects: Schema.Array(ObjectFile)
 })
@@ -58,13 +57,13 @@ export const Archive = Schema.Struct({ manifest: Manifest, sha256: digest })
  * @since 0.0.1
  */
 export const Report = Schema.Struct({
-  destination: Reference.fields.installation,
+  destination: applicationId,
   bytesRequired: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   review: digest,
   records: Schema.Array(Schema.Struct({
-    origin: Reference,
-    id: Reference.fields.id,
-    links: Schema.Array(Schema.Struct({ relation: Reference.fields.kind, target: Reference }))
+    origin: Pin,
+    id: localId,
+    links: Schema.Array(Schema.Struct({ relation: resourceName, target: Pin }))
   })),
   conflicts: Schema.Array(Schema.String)
 })

@@ -5,7 +5,7 @@
  */
 import { Schema } from "effect"
 
-import { Reference } from "./Resource.ts"
+import { Pin } from "./Resource.ts"
 
 /**
  * Local routes cannot redirect to another origin. Deletions retain only a revision marker.
@@ -14,9 +14,9 @@ import { Reference } from "./Resource.ts"
  * @since 0.0.1
  */
 export const Projection = Schema.Struct({
-  kind: Reference.fields.kind,
+  kind: Pin.fields.kind,
   id: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,255}$/)),
-  revision: Reference.fields.revision,
+  revision: Pin.fields.revision,
   title: Schema.String.check(Schema.isMaxLength(1024)),
   text: Schema.String.check(Schema.isMaxLength(65536)),
   path: Schema.String.check(

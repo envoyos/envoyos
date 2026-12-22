@@ -5,21 +5,22 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Key } from "@envoyos/sdk/Cache"
+import type { Manifest } from "@envoyos/sdk/Manifest"
 import type { Reference } from "@envoyos/sdk/Resource"
 import { Clock, Effect } from "effect"
 
 import { InstalledSession } from "./Installed.ts"
 
 /**
- * Allocate once per representation. Recheck access even on a hit. The loader must enforce local ACLs.
+ * Allocate once per representation. Only the app's own resources are cached. Recheck access even on a hit. The loader
+ * must enforce local ACLs.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
-export function make<A>(capacity = 128, ttlMs = 15000) {
+export function make<A>(app: Pick<Manifest, "id">, capacity = 128, ttlMs = 15000) {
   const entries = new Map<string, { expires: number; value: A; resource: string }>()
-  const identity = ({ installation, kind, id }: Pick<Reference, "installation" | "kind" | "id">) =>
-    JSON.stringify([installation, kind, id])
+  const identity = (resource: Reference) => JSON.stringify([resource.app, resource.kind, resource.id])
   const loading = new Set<{ id: string; resource: string }>()
 
   // Do not let an in-flight load refill a withdrawn entry. The load still returns its value to its caller.
@@ -32,13 +33,13 @@ export function make<A>(capacity = 128, ttlMs = 15000) {
   const counts = { hits: 0, misses: 0, evictions: 0, bypasses: 0 }
   const identify = Effect.fnUntraced(function*(key: typeof Key.Type) {
     const session = yield* InstalledSession
-    const { installation, kind, id, revision, sensitivity } = key.resource
-    if (session.installation !== installation) return yield* new AccessDenied()
+    const { kind, id, revision } = key.resource
+    if (key.resource.app !== app.id) return yield* new AccessDenied()
     const result = yield* session.check(key.operation, kind + "/" + id)
     if (result.decision !== "allow") return yield* new AccessDenied()
 
     return JSON.stringify([
-      installation,
+      session.installation,
       session.actor.kind,
       session.actor.id,
       session.revision,
@@ -48,7 +49,6 @@ export function make<A>(capacity = 128, ttlMs = 15000) {
       kind,
       id,
       revision,
-      sensitivity,
       key.operation,
       key.variant
     ])

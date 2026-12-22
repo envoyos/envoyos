@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Archive, ImportRejected, type Manifest, Report } from "@envoyos/sdk/Portability"
-import { Reference } from "@envoyos/sdk/Resource"
+import type { Pin } from "@envoyos/sdk/Resource"
 import { Effect, Schema } from "effect"
 import { createHash } from "node:crypto"
 
@@ -50,31 +50,27 @@ export const pack = Effect.fn("Portability.pack")(function*(manifest: typeof Man
   return archive
 })
 
-const key = (ref: Reference) => JSON.stringify([ref.installation, ref.kind, ref.id])
+const key = (pin: Pin) => JSON.stringify([pin.app, pin.kind, pin.id])
 
 /**
- * Map records before resolving links so cycles are supported. Never copy a foreign grant or silently
- * bind an unresolved external ID. Supply only separately authorized foreign replacements.
+ * Map records before resolving links so cycles are supported. Records are matched by manifest id, so an archive from
+ * one installation imports into any later installation of the same application. Never copy a foreign grant or
+ * silently bind an unresolved external ID. Supply only separately authorized foreign replacements.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Archive.Type, target: {
   application: string
-  installation: string
   occupied: ReadonlySet<string>
   availableBytes: number
   allowImport: boolean
   accepts: (kind: string, content: Schema.Json) => boolean
-  replacements?: ReadonlyArray<{ from: Reference; to: Reference }>
+  replacements?: ReadonlyArray<{ from: Pin; to: Pin }>
 }) {
   const bytesRequired = yield* validate(archive)
   const { manifest } = archive
   const conflicts: Array<string> = []
-
-  if (!Schema.is(Reference.fields.installation)(target.installation)) {
-    return yield* new ImportRejected({ reason: "InvalidContent" })
-  }
 
   if (target.allowImport !== true) conflicts.push("Import denied")
   if (!Number.isSafeInteger(target.availableBytes) || target.availableBytes < bytesRequired) {
@@ -85,21 +81,21 @@ export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Arch
   const objects = new Set(manifest.objects.map((file) => file.id))
   if (objects.size !== manifest.objects.length) conflicts.push("Duplicate attachment IDs")
 
-  const mapped = new Map<string, Reference>()
+  const mapped = new Map<string, Pin>()
   const revisions = new Map<string, number>()
   const referenced = new Set<string>()
   for (const { origin, content, attachments } of manifest.records) {
     if (!target.accepts(origin.kind, content)) conflicts.push("Unsupported record " + origin.id)
-    if (origin.installation !== manifest.installation || mapped.has(key(origin))) {
+    if (origin.app !== manifest.application || mapped.has(key(origin))) {
       conflicts.push("Invalid or duplicate origin " + origin.id)
     }
-    const hex = hash([target.installation, manifest.application, key(origin)])
+    const hex = hash([target.application, key(origin)])
     const id = [hex.slice(0, 8), hex.slice(8, 12), "8" + hex.slice(13, 16), "8" + hex.slice(17, 20), hex.slice(20, 32)]
       .join("-")
 
     if (target.occupied.has(id)) conflicts.push("Already present " + origin.id)
     revisions.set(key(origin), origin.revision)
-    mapped.set(key(origin), { ...origin, installation: target.installation, id, revision: 1 })
+    mapped.set(key(origin), { ...origin, id, revision: 1 })
     for (const attachment of attachments) {
       referenced.add(attachment)
       if (!objects.has(attachment)) conflicts.push("Missing attachment " + attachment)
@@ -127,10 +123,10 @@ export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Arch
     })
   }))
 
-  const review = hash([archive.sha256, target.installation, records, conflicts])
+  const review = hash([archive.sha256, target.application, records, conflicts])
 
   return yield* Schema.decodeUnknownEffect(Report, { onExcessProperty: "error" })({
-    destination: target.installation,
+    destination: target.application,
     review,
     records,
     conflicts,

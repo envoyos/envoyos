@@ -5,13 +5,13 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { Wakeups } from "@envoyos/database/Wakeups"
 import { Conflict } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { current } from "@envoyos/sdk/Operations"
+import * as Await from "@envoyos/workflows/Await"
 import * as Jobs from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm"
-import { Clock, Effect, Option, Queue, Schema } from "effect"
+import { Clock, Effect, Schema } from "effect"
 import { McpSchema } from "effect/ai"
 import { randomUUID } from "node:crypto"
 
@@ -179,10 +179,8 @@ export const discover = Effect.gen(function*() {
 })
 
 /**
- * Submits the tool's job and waits for its outcome. The caller rechecks the client first. The wait wakes on the
- * app's `worker:<app>` NOTIFY, which a run sends when it ends, and inspects the run again after a backoff from
- * 300 ms: up to 30 seconds while LISTEN is connected, and 5 seconds while it is down. The client is rechecked every
- * 30 seconds and once more before the output is released.
+ * Submits the tool's job and waits for its outcome with `Await.settled`. The caller rechecks the client first. The
+ * client is rechecked every 30 seconds while the run is going and once more before the output is released.
  *
  * @internal
  */
@@ -193,12 +191,9 @@ export const invoke = Effect.fn("Mcp.installed")(
     settle: (state: string) => void
   ) {
     const client = yield* Current
-    const wakeups = yield* Effect.serviceOption(Wakeups)
     const input = yield* Schema.decodeUnknownEffect(Schema.JsonObject)(payload)
     const owner = client.principal.owner
-
-    // Subscribe before the run exists, so an outcome that lands between an inspection and the wait still wakes it.
-    const woken = Option.isSome(wakeups) ? yield* wakeups.value.subscribe("worker:" + entry.app) : undefined
+    const listener = yield* Await.listen(entry.app)
 
     const run = yield* Jobs.submit(
       entry.app,
@@ -208,43 +203,19 @@ export const invoke = Effect.fn("Mcp.installed")(
     )
 
     return yield* Effect.gen(function*() {
-      let delay = 300
-      let checked = yield* Clock.currentTimeMillis
+      const row = yield* Await.settled(listener, owner, run.id, recheck(client))
 
-      while (true) {
-        const row = yield* Jobs.inspect(entry.app, owner, run.id)
+      if (row.status !== "completed") {
+        settle(row.status === "cancelling" ? "cancelled" : row.status)
 
-        if (row.status === "completed") {
-          settle("returned")
-          yield* Jobs.validatePayload(entry.job.output, row.output)
-          yield* recheck(client)
-
-          return yield* Schema.decodeUnknownEffect(Schema.JsonObject)(row.output)
-        }
-        if (["timed_out", "failed", "cancelled", "cancelling"].includes(row.status)) {
-          settle(row.status === "cancelling" ? "cancelled" : row.status)
-
-          return yield* new Conflict()
-        }
-
-        const now = yield* Clock.currentTimeMillis
-
-        if (now - checked >= 30000) {
-          yield* recheck(client)
-          checked = now
-        }
-
-        const listening = Option.isSome(wakeups) && (yield* wakeups.value.listening)
-        const wait = Math.min(delay, listening ? 30000 : 5000)
-
-        if (woken && listening) {
-          yield* Effect.timeoutOption(Queue.takeAll(woken), wait)
-        } else {
-          yield* Effect.sleep(wait)
-        }
-
-        delay = Math.min(delay * 2, 30000)
+        return yield* new Conflict()
       }
+
+      settle("returned")
+      yield* Jobs.validatePayload(entry.job.output, row.output)
+      yield* recheck(client)
+
+      return yield* Schema.decodeUnknownEffect(Schema.JsonObject)(row.output)
     }).pipe(
       Effect.timeout(entry.job.timeout),
       Effect.onExit((exit) =>

@@ -8,7 +8,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { RunId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 
 import type { Cast, CastApp } from "../cast.ts"
 import { previewId } from "../ids.ts"
@@ -199,6 +199,7 @@ export const makeRun = (options: {
   readonly failure?: string | undefined
   readonly parent?: string | null | undefined
   readonly journaled?: boolean | undefined
+  readonly caller?: CastApp | undefined
 }): Run => {
   const { status, created, now } = options
   const done = finished(status)
@@ -225,7 +226,14 @@ export const makeRun = (options: {
       ? "The run passed its deadline."
       : null,
     output: status === "completed" ? { ok: true } : null,
-    parent: options.parent ? RunId.make(options.parent) : null
+    parent: options.parent ? RunId.make(options.parent) : null,
+    ...(options.caller && {
+      caller: {
+        installation: InstallationId.make(options.caller.id),
+        app: options.caller.slug,
+        name: options.caller.name
+      }
+    })
   }
 }
 
@@ -245,7 +253,9 @@ const runsOf = (cast: Cast, now: number): ReadonlyArray<Run> => {
       created: now - (index * 4 + 2) * minute,
       now,
       failure: failures[index % failures.length],
-      journaled: index % 5 === 4
+      journaled: index % 5 === 4,
+      // Every sixth run was called by the next app, as a provided operation would be.
+      ...(index % 6 === 1 && apps.length > 1 && { caller: apps[(index + 1) % apps.length] })
     })
   })
 }

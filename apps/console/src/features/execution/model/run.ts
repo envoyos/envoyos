@@ -10,7 +10,8 @@ import { Schema } from "effect"
 const otherFields = [Schema.Record(Schema.String, Schema.Unknown)] as const
 
 /**
- * One run. The named fields are the ones the screens read.
+ * One run. The named fields are the ones the screens read. `caller` names the app that called the run's operation, and
+ * its slug and name are null once that app is removed.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -28,7 +29,12 @@ export const Run = Schema.StructWithRest(
     updated: Schema.Number,
     due: Schema.optional(Schema.Number),
     failure: Schema.optional(Schema.NullOr(Schema.String)),
-    parent: Schema.optional(Schema.NullOr(Schema.String))
+    parent: Schema.optional(Schema.NullOr(Schema.String)),
+    caller: Schema.optional(Schema.Struct({
+      installation: Schema.String,
+      app: Schema.NullOr(Schema.String),
+      name: Schema.NullOr(Schema.String)
+    }))
   }),
   otherFields
 )

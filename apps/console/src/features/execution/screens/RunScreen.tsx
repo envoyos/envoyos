@@ -18,7 +18,8 @@ import { RunJournal } from "../components/RunJournal.tsx"
 import { runRecord } from "../model/listings.ts"
 
 /**
- * The run's status, actions, related links, activity and, for a journaled run, its saved steps.
+ * The run's status, the app that called it, actions, related links, activity and, for a journaled run, its saved
+ * steps.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -42,6 +43,20 @@ export function RunScreen() {
         >
           {(trace) => (
             <>
+              {run.caller && (
+                <p className="mb-3 text-sm text-fg-muted">
+                  Called by {run.caller.app
+                    ? (
+                      <a
+                        className="focus-ring text-fg hover:underline"
+                        href={screen.href("applications", run.caller.app)}
+                      >
+                        {run.caller.name ?? run.caller.app}
+                      </a>
+                    )
+                    : "an app that was removed"}
+                </p>
+              )}
               <nav aria-label="Related records" className="flex flex-wrap items-center gap-2">
                 <a className={link} href={screen.href("workflows", run.job)}>
                   <Workflow size={14} />View workflow

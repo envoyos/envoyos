@@ -4,7 +4,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 import { Digest } from "effect/crypto"
-import { createHash } from "node:crypto"
 
 import { Application } from "../src/Application.ts"
 import { contractDigest, current, make } from "../src/Operations.ts"
@@ -175,10 +174,11 @@ describe("contractDigest", () => {
       const input = { type: "object", properties: { b: { type: "string" }, a: { type: "number" } } }
       const reordered = { properties: { a: { type: "number" }, b: { type: "string" } }, type: "object" }
       const output = { type: "object" }
-      const expected = createHash("sha256").update(
-        "[{\"properties\":{\"a\":{\"type\":\"number\"},\"b\":{\"type\":\"string\"}},\"type\":\"object\"},"
-          + "{\"type\":\"object\"},\"write\"]"
-      ).digest("hex")
+      const canonical = "[{\"properties\":{\"a\":{\"type\":\"number\"},\"b\":{\"type\":\"string\"}},"
+        + "\"type\":\"object\"},{\"type\":\"object\"},\"write\"]"
+      // Web Crypto keeps this browser-safe test independent of the Digest service under test.
+      const bytes = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical)))
+      const expected = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("")
 
       assert.strictEqual(yield* contractDigest({ input, output }, "write"), expected)
       assert.strictEqual(yield* contractDigest({ input: reordered, output }, "write"), expected)

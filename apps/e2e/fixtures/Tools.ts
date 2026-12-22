@@ -9,40 +9,37 @@ import { randomUUID } from "node:crypto"
 /** @internal */
 export async function toolsJourney(page: Page, origin: string, preview: boolean) {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(origin + (preview ? "/integrations?preview" : "/integrations"))
+  await page.goto(origin + (preview ? "/integrations?preview=household" : "/integrations"))
   await page.getByRole("button", { name: "Import OpenAPI" }).click()
   const dialog = page.getByRole("dialog")
-  if (preview) await dialog.getByRole("button", { name: "Use example" }).click()
-  else {
-    await dialog.getByLabel("JSON or YAML").fill(JSON.stringify({
-      openapi: "3.1.0",
-      info: { title: "Library", version: "1" },
-      servers: [{ url: "https://library.example.com/v1" }],
-      components: { securitySchemes: { library: { type: "apiKey", in: "header", name: "X-Library-Key" } } },
-      security: [{ library: [] }],
-      paths: {
-        "/books": {
-          get: {
-            operationId: "searchBooks",
-            summary: "Search books",
-            parameters: [{ in: "query", name: "query", required: true, schema: { type: "string" } }]
-          },
-          post: {
-            operationId: "addBook",
-            summary: "Add a book",
-            requestBody: {
-              required: true,
-              content: {
-                "application/json": {
-                  schema: { type: "object", required: ["title"], properties: { title: { type: "string" } } }
-                }
+  await dialog.getByLabel("JSON or YAML").fill(JSON.stringify({
+    openapi: "3.1.0",
+    info: { title: "Library", version: "1" },
+    servers: [{ url: "https://library.example.com/v1" }],
+    components: { securitySchemes: { library: { type: "apiKey", in: "header", name: "X-Library-Key" } } },
+    security: [{ library: [] }],
+    paths: {
+      "/books": {
+        get: {
+          operationId: "searchBooks",
+          summary: "Search books",
+          parameters: [{ in: "query", name: "query", required: true, schema: { type: "string" } }]
+        },
+        post: {
+          operationId: "addBook",
+          summary: "Add a book",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { type: "object", required: ["title"], properties: { title: { type: "string" } } }
               }
             }
           }
         }
       }
-    }))
-  }
+    }
+  }))
   await dialog.getByLabel("Server URL").fill("http://localhost")
   await dialog.getByRole("button", { name: "Review operations" }).click()
   await expect(dialog.getByRole("alert")).toContainText("public HTTPS")
@@ -51,7 +48,7 @@ export async function toolsJourney(page: Page, origin: string, preview: boolean)
   await dialog.getByRole("button", { name: "Reads only" }).click()
   await expect(dialog).toContainText("1 of 2 selected")
   await dialog.getByRole("button", { name: "Select all" }).click()
-  if (!preview) await dialog.getByLabel(/API key for X-Library-Key/).fill(randomUUID())
+  await dialog.getByLabel(/API key for X-Library-Key/).fill(randomUUID())
   await dialog.getByRole("button", { name: "Import tools" }).click()
   await dialog.getByRole("button", { name: "Grant app access" }).click()
   await dialog.getByRole("combobox", { name: "Application" }).click()
@@ -115,33 +112,30 @@ export async function apiOAuthJourney(page: Page, origin: string, preview: boole
     })
   }
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(origin + (preview ? "/integrations?preview" : "/integrations"))
+  await page.goto(origin + (preview ? "/integrations?preview=household" : "/integrations"))
   await page.getByRole("button", { name: "Import OpenAPI" }).click()
   const dialog = page.getByRole("dialog")
-  if (preview) await dialog.getByRole("button", { name: "Use OAuth example" }).click()
-  else {
-    await dialog.getByLabel("JSON or YAML").fill(JSON.stringify({
-      openapi: "3.1.0",
-      info: { title: "Reading", version: "1" },
-      servers: [{ url: host }],
-      components: {
-        securitySchemes: {
-          books: {
-            type: "oauth2",
-            flows: {
-              authorizationCode: {
-                authorizationUrl: host + "/authorize",
-                tokenUrl: host + "/token",
-                scopes: { "books.read": "Read books" }
-              }
+  await dialog.getByLabel("JSON or YAML").fill(JSON.stringify({
+    openapi: "3.1.0",
+    info: { title: "Reading", version: "1" },
+    servers: [{ url: host }],
+    components: {
+      securitySchemes: {
+        books: {
+          type: "oauth2",
+          flows: {
+            authorizationCode: {
+              authorizationUrl: host + "/authorize",
+              tokenUrl: host + "/token",
+              scopes: { "books.read": "Read books" }
             }
           }
         }
-      },
-      security: [{ books: ["books.read"] }],
-      paths: { "/books": { get: { operationId: "listBooks" } } }
-    }))
-  }
+      }
+    },
+    security: [{ books: ["books.read"] }],
+    paths: { "/books": { get: { operationId: "listBooks" } } }
+  }))
   await dialog.getByRole("button", { name: "Review operations" }).click()
   await dialog.getByRole("button", { name: "Reads only" }).click()
   await dialog.getByRole("button", { name: "Set up OAuth" }).click()
@@ -152,8 +146,8 @@ export async function apiOAuthJourney(page: Page, origin: string, preview: boole
   await dialog.getByRole("button", { name: "Continue to sign in" }).click()
   await expect(page.getByRole("button", { name: "Grant app access" })).toBeVisible()
   if (preview) {
-    await dialog.getByRole("button", { name: "Grant app access" }).click()
-    await expect(dialog.getByRole("combobox", { name: "Account", exact: true })).toContainText("Library")
+    await page.getByRole("button", { name: "Grant app access" }).click()
+    await expect(dialog.getByRole("combobox", { name: "Account", exact: true })).toContainText("Reading")
     return
   }
   await page.getByRole("link", { name: "Reading", exact: true }).click()

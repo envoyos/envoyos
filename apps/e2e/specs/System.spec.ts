@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test"
 import { generateKeyPairSync, sign } from "node:crypto"
 
+import { openPanel, previewAct } from "../fixtures/ConsolePreview.ts"
 import { openOnLoad } from "../fixtures/HomePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
@@ -533,19 +534,22 @@ previewTest(
   "Console preview retries a failed run locally and keeps the mobile inspector within the viewport",
   async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
+    await page.goto(origins.api.replace("api.", "console.") + "/runs?preview=household")
     const chart = page.getByRole("region", { name: "Runs by status" })
     await chart.getByRole("button", { name: /failed/i }).click()
-    await expect(page.locator("main tbody tr")).toHaveCount(1)
+    // The household has two failed runs; Drive thumbnails is the newest.
+    await expect(page.locator("main tbody tr")).toHaveCount(2)
     await page.locator("main tbody tr [data-record]").first().click()
     const properties = page.getByLabel("Properties", { exact: true })
     await expect(properties.getByRole("link", { name: "View logs" })).toHaveAttribute(
       "href",
-      /\/logs\?.*trace=dc41d3b842e26f7f36bb4c63a5770d16/
+      /\/logs\?.*trace=00000004000040008000000000000001/
     )
     await properties.getByRole("button", { name: "Retry run" }).click()
     await page.getByRole("dialog").getByRole("button", { name: "Retry run" }).click()
-    await expect(properties).toContainText(/completed/i)
+    // A retry queues a new run that links the failed one.
+    await expect(properties).toContainText(/queued/i)
+    await expect(properties.getByRole("link", { name: "Parent run" })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
     await properties.getByRole("button", { name: "Back" }).click()
     await page.getByRole("button", { name: "Open navigation" }).click()
@@ -575,7 +579,9 @@ previewTest("Console shows a focus ring on its icon buttons", async ({ page }) =
 })
 
 previewTest("Console shows a reconciling run as waiting for the owner", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/runs/run-8235?preview=household")
+  await page.goto(
+    origins.api.replace("api.", "console.") + "/runs/00000004-0000-4000-8000-000000000004?preview=household"
+  )
 
   const main = page.getByRole("main")
 
@@ -585,9 +591,9 @@ previewTest("Console shows a reconciling run as waiting for the owner", async ({
 
 previewTest("a queue row's cancel changes that run alone, and a run opens directly after reload", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
-  await page.goto(consoleOrigin + "/queues?preview")
-  const running = page.getByRole("button", { name: "Cancel run Index documents" })
-  const queued = page.getByRole("button", { name: "Cancel run Generate thumbnails" })
+  await page.goto(consoleOrigin + "/queues?preview=household")
+  const running = page.getByRole("button", { name: "Cancel run Tide mail sync" })
+  const queued = page.getByRole("button", { name: "Cancel run Tide people stats" })
   await running.click()
   await page.getByRole("dialog").getByRole("button", { name: "Cancel run", exact: true }).click()
   await expect(page.getByText("Cancellation requested")).toBeVisible()
@@ -595,16 +601,16 @@ previewTest("a queue row's cancel changes that run alone, and a run opens direct
   await expect(queued).toBeEnabled()
   await expect(queued).not.toHaveAttribute("data-loading")
 
-  await page.goto(consoleOrigin + "/runs/run-8239?preview")
+  await page.goto(consoleOrigin + "/runs/00000004-0000-4000-8000-000000000005?preview=household")
   await page.reload()
   const properties = page.getByLabel("Properties", { exact: true })
-  await expect(properties.getByRole("heading", { name: "Generate thumbnails" })).toBeVisible()
+  await expect(properties.getByRole("heading", { name: "Tide people stats" })).toBeVisible()
   await expect(properties.getByRole("button", { name: "Cancel run" })).toBeVisible()
 })
 
-previewTest("run cards let you copy an ID and follow a trace independently", async ({ page }) => {
+previewTest("run cards let you copy an ID and open the run independently", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
-  await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
+  await page.goto(origins.api.replace("api.", "console.") + "/runs?preview=household")
   const rail = page.getByRole("navigation", { name: "Console", exact: true })
   await expect(rail.getByRole("link", { name: "Automations", exact: true })).toHaveAttribute("aria-current", "page")
   const tabs = page.getByRole("navigation", { name: "Automations pages" })
@@ -619,16 +625,17 @@ previewTest("run cards let you copy an ID and follow a trace independently", asy
   await page.getByRole("button", { name: "Reset to default" }).click()
   await expect(page.locator("main table")).toBeVisible()
   await layouts.getByRole("button", { name: "Board" }).click()
-  const properties = page.getByRole("group", { name: "Display properties" })
-  for (const name of ["ID", "Trace"]) {
-    await properties.getByRole("button", { name, exact: true }).click()
-  }
+  await page.getByRole("group", { name: "Display properties" }).getByRole("button", { name: "ID", exact: true }).click()
   await page.keyboard.press("Escape")
-  const id = page.locator("main a[title=\"run-8241\"]")
+  // A run lists no trace of its own, so the card's ID link opens the run and the run links its trace.
+  const run = "00000004-0000-4000-8000-000000000000"
+  const id = page.locator(`main a[title="${run}"]`)
   await id.locator("..").getByRole("button", { name: "Copy ID" }).click()
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("run-8241")
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(run)
   await expect(page).toHaveURL(/\/runs\?/)
-  await page.locator("main a[href^=\"/traces/\"]").first().click()
+  await id.click()
+  await expect(page).toHaveURL(new RegExp("/runs/" + run))
+  await page.getByLabel("Properties", { exact: true }).getByRole("link", { name: "View trace" }).click()
   await expect(page).toHaveURL(/\/traces\//)
 })
 
@@ -636,38 +643,48 @@ previewTest("Console reaches older audit records and events after local expansio
   const consoleOrigin = origins.api.replace("api.", "console.")
   const next = page.getByRole("link", { name: "Next page" })
 
+  // Heavy holds 1,000 audit records in pages of 50 and 2,000 events in pages of 100, newest first.
   await page.goto(consoleOrigin + "/audit?preview=heavy")
   await next.click()
-  await expect(page).toHaveURL(/before=00000000-0000-4000-8000-000000000049/)
+  await expect(page).toHaveURL(/before=00000027-0000-4000-8000-000000000031/)
   await next.click()
-  await expect(page).toHaveURL(/before=00000000-0000-4000-8000-000000000099/)
-  await expect(page.locator("[data-record]")).toHaveCount(20)
+  await expect(page).toHaveURL(/before=00000027-0000-4000-8000-000000000063/)
+  await page.goto(consoleOrigin + "/audit?preview=heavy&before=00000027-0000-4000-8000-000000000383")
+  await next.click()
+  await expect(page).toHaveURL(/before=00000027-0000-4000-8000-0000000003b5/)
+  await expect(page.locator("[data-record]")).toHaveCount(50)
   await expect(next).toBeHidden()
 
+  const timeline = page.getByRole("region", { name: "Timeline" })
+  const events = timeline.getByRole("button", { name: / \d+,/, expanded: false })
   await page.goto(consoleOrigin + "/activity?preview=heavy")
   await page.getByRole("button", { name: "Show more" }).click()
   await next.click()
-  await expect(page).toHaveURL(/before=events-99/)
-  const timeline = page.getByRole("region", { name: "Timeline" })
-  await expect(timeline.getByRole("button", { name: / \d+,/, expanded: false })).toHaveCount(20)
+  await expect(page).toHaveURL(/before=00000020-0000-4000-8000-000000000063/)
+  await expect(events).toHaveCount(50)
+  await page.goto(consoleOrigin + "/activity?preview=heavy&before=00000020-0000-4000-8000-00000000076b")
+  await page.getByRole("button", { name: "Show more" }).click()
+  await expect(events).toHaveCount(100)
   await expect(next).toBeHidden()
 })
 
 previewTest("reviewing event deliveries does not replay the event until confirmed", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/activity?preview&before=event-previous")
+  // An older page of the household's activity, after its tenth event.
+  const before = "00000020-0000-4000-8000-000000000009"
+  await page.goto(origins.api.replace("api.", "console.") + "/activity?preview=household&before=" + before)
   await page.getByRole("button", { name: "Display options" }).click()
   await page.getByRole("button", { name: "ID", exact: true }).click()
   await page.keyboard.press("Escape")
-  await page.getByRole("button", { name: /^Account expired,/, expanded: false }).click()
-  await page.getByRole("link", { name: "event-0", exact: true }).click()
-  await expect(page).toHaveURL(/before=event-previous/)
+  await page.getByRole("button", { name: /^Storage upload completed,/, expanded: false }).first().click()
+  await page.getByRole("link", { name: "00000020-0000-4000-8000-00000000000b", exact: true }).click()
+  await expect(page).toHaveURL(new RegExp("before=" + before))
   await page.getByRole("button", { name: "Replay event" }).click()
 
   const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("Reason for retry").fill("Review failed sync")
+  await dialog.getByLabel("Reason for retry").fill("Review the upload's deliveries")
   await dialog.getByRole("button", { name: "Review deliveries" }).click()
 
-  await expect(dialog.getByText("Retry deliveries for Search index")).toBeVisible()
+  await expect(dialog.getByText("Retry deliveries for search, webhooks")).toBeVisible()
   await expect(page.getByText("Replay requested")).toHaveCount(0)
 
   await dialog.getByRole("button", { name: "Replay event" }).click()
@@ -682,7 +699,7 @@ previewTest("Console keeps empty artwork bounded and filters inbox messages in p
   await expect(illustration).toBeVisible()
   expect((await illustration.boundingBox())!.width).toBeLessThanOrEqual(100)
 
-  await page.goto(consoleOrigin + "/inbox?preview")
+  await page.goto(consoleOrigin + "/inbox?preview=household")
   await page.getByRole("button", { name: "Display options" }).click()
   await expect(page.getByRole("button", { name: "Table", exact: true })).toHaveAttribute("aria-pressed", "true")
   await page.keyboard.press("Escape")
@@ -710,31 +727,35 @@ previewTest("Console keeps empty artwork bounded and filters inbox messages in p
   await page.getByRole("menuitemcheckbox", { name: "Unread", exact: true }).click()
   await page.keyboard.press("Escape")
   await page.keyboard.press("Escape")
-  await expect(page.locator("[data-record]").filter({ hasText: "Account sync failed" })).toBeHidden()
+  // The newest message is unread: Drive's failed thumbnails run.
+  const row = page.getByRole("row").filter({ hasText: "A run failed" }).filter({
+    has: page.getByRole("link", { name: "Drive", exact: true })
+  })
+  const notice = row.locator("[data-record]")
+  const run = /runs\/00000004-0000-4000-8000-000000000001/
+  await expect(row).toBeHidden()
   await page.getByRole("button", { name: "Remove Status filter" }).click()
-  const notice = page.locator("[data-record]").filter({ hasText: "Account sync failed" })
   await notice.click()
-  const message = page.getByRole("dialog", { name: "Account sync failed" })
-  await expect(message.getByRole("link", { name: "View run" })).toHaveAttribute("href", /runs\/run-8241/)
+  const message = page.getByRole("dialog", { name: "A run failed" })
+  await expect(message.getByRole("link", { name: "View run" })).toHaveAttribute("href", run)
   await page.keyboard.press("Escape")
-  const row = page.getByRole("row").filter({ has: notice })
   await expect(row.getByText("Read", { exact: true })).toBeVisible()
-  await expect(row.getByRole("link", { name: "Tide" })).toHaveAttribute("href", /applications\/tide/)
+  await expect(row.getByRole("link", { name: "Drive" })).toHaveAttribute("href", /applications\/drive/)
   await page.getByRole("button", { name: "Display options" }).click()
   await page.getByRole("button", { name: "ID", exact: true }).click()
   await page.keyboard.press("Escape")
-  await expect(row.getByRole("link", { name: "notice-0" })).toHaveAttribute("href", /runs\/run-8241/)
+  await expect(row.getByRole("link", { name: "00000005-0000-4000-8000-000000000000" })).toHaveAttribute("href", run)
   await expect(row.getByRole("button", { name: "Copy ID" })).toBeVisible()
-  await expect(page).not.toHaveURL(/id=notice/)
+  await expect(page).not.toHaveURL(/id=00000005/)
 
-  await page.goto(consoleOrigin + "/inbox?preview&id=notice-1")
+  await page.goto(consoleOrigin + "/inbox?preview=household&id=00000005-0000-4000-8000-000000000004")
   const review = page.getByRole("dialog", { name: "Review Drive access" })
   const history = review.getByRole("button", { name: "Delivery history" })
   await expect(history).toHaveAttribute("aria-expanded", "false")
   await history.click()
   await expect(review.getByRole("list", { name: "Delivery history" })).toBeVisible()
 
-  await page.goto(consoleOrigin + "/inbox?preview&id=missing")
+  await page.goto(consoleOrigin + "/inbox?preview=household&id=missing")
   await expect(page.getByText("This message is outside the current page.", { exact: false })).toBeVisible()
   await page.getByRole("link", { name: "Clear selection" }).click()
   await expect(page).not.toHaveURL(/id=missing/)
@@ -742,26 +763,28 @@ previewTest("Console keeps empty artwork bounded and filters inbox messages in p
 
 previewTest("Console manages agents and MCP sessions from their rows", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/agents?preview")
+  await page.goto(origin + "/agents?preview=household")
   await page.getByRole("button", { name: "Actions for Research assistant" }).click()
   await page.getByRole("menuitem", { name: "Recent runs" }).click()
-  await expect(page.getByRole("dialog").locator("a[href*=\"agent-runs/6f1d2a4e-8c3b-4f7a-9e21-5b0c7d9a1301\"]"))
+  await expect(page.getByRole("dialog").locator("a[href*=\"agent-runs/00000007-0000-4000-8000-000000000001\"]"))
     .toBeVisible()
   await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "New agent" }).click()
   await page.getByRole("button", { name: /Summarize unread mail/ }).click()
   const editor = page.getByRole("dialog")
-  await expect(editor.getByRole("checkbox")).not.toBeChecked()
+  // The template suggests one Gmail operation; granting it stays the owner's choice.
+  const tool = editor.getByRole("checkbox", { name: /^List Gmail messages/ })
+  await expect(tool).not.toBeChecked()
   await editor.getByRole("combobox", { name: "Model role" }).click()
   await page.getByRole("option", { name: /Drafting/ }).click()
-  await editor.getByRole("checkbox").click()
+  await tool.click()
   await editor.getByLabel("Spend (USD)").fill("0.012345")
   await editor.getByRole("button", { name: "Create agent" }).click()
 
   const actions = page.getByRole("button", { name: /Actions for inbox-digest/i })
   await actions.click()
   await page.getByRole("menuitem", { name: "Edit agent" }).click()
-  await expect(editor.getByRole("checkbox")).toBeChecked()
+  await expect(tool).toBeChecked()
   await expect(editor.getByLabel("Spend (USD)")).toHaveValue("0.012345")
   await editor.getByLabel("Agent name").fill("mail-summary")
   await editor.getByRole("button", { name: "Save changes" }).click()
@@ -771,7 +794,7 @@ previewTest("Console manages agents and MCP sessions from their rows", async ({ 
   await editor.getByRole("button", { name: "Revoke agent" }).click()
   await expect(updated).toHaveCount(0)
 
-  await page.goto(origin + "/mcp?preview")
+  await page.goto(origin + "/mcp?preview=household")
   await page.getByRole("button", { name: "Actions for Local editor session" }).click()
   await page.getByRole("menuitem", { name: "Close session" }).click()
   await page.getByRole("button", { name: "Close session", exact: true }).click()
@@ -779,11 +802,12 @@ previewTest("Console manages agents and MCP sessions from their rows", async ({ 
 })
 
 previewTest("Console accepts decimal USD budgets and preserves precision", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/budgets?preview")
-  await expect(page.getByRole("table")).toContainText("$25.00")
+  await page.goto(origins.api.replace("api.", "console.") + "/budgets?preview=household")
+  // The household caps all applications at $250 a month; Drive has no budget of its own yet.
+  await expect(page.getByRole("table")).toContainText("$250.00")
   await page.getByRole("button", { name: "New budget" }).click()
   await page.getByRole("combobox", { name: "Application" }).click()
-  await page.getByRole("option", { name: "Tide" }).click()
+  await page.getByRole("option", { name: "Drive" }).click()
   await page.getByRole("combobox", { name: "Period" }).click()
   await page.getByRole("option", { name: "day" }).click()
   await page.getByRole("combobox", { name: "Role" }).click()
@@ -796,7 +820,7 @@ previewTest("Console accepts decimal USD budgets and preserves precision", async
   await input.fill("12.340001")
   await page.getByRole("button", { name: "Save budget" }).click()
   await expect(page.getByRole("table")).toContainText("$12.340001")
-  const menu = page.getByRole("button", { name: "Actions for Tide" })
+  const menu = page.getByRole("button", { name: "Actions for Drive" })
   await menu.click()
   await page.getByRole("menuitem", { name: "Edit budget" }).click()
   await expect(input).toHaveValue("12.340001")
@@ -810,13 +834,13 @@ previewTest("Console accepts decimal USD budgets and preserves precision", async
   await page.getByRole("menuitem", { name: "Remove budget" }).click()
   await page.getByRole("button", { name: "Remove budget", exact: true }).click()
   await expect(menu).toHaveCount(0)
-  await expect(page.getByRole("table")).toContainText("$25.00")
+  await expect(page.getByRole("table")).toContainText("$250.00")
 })
 
 previewTest("Console keeps the key rotation form readable in a narrow provider table", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 })
   await page.goto(origins.api.replace("api.", "console.") + "/providers?preview=household")
-  await page.getByRole("button", { name: "Actions for Production" }).click()
+  await page.getByRole("button", { name: "Actions for Anthropic" }).click()
   await page.getByRole("menuitem", { name: "Rotate key" }).click()
   const dialog = page.getByRole("dialog")
   const field = dialog.getByLabel("New API key")
@@ -830,6 +854,8 @@ previewTest("Console keeps the key rotation form readable in a narrow provider t
 
 previewTest("Console limits Google grants to the selected file's permissions", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/bindings?preview=household")
+  // The household's Google account starts out needing consent again, so it offers no grants until reauthorized.
+  await previewAct(page, "Connections", "Reauthorize")
   await page.getByRole("button", { name: "Grant access" }).click()
   const dialog = page.getByRole("dialog")
   const select = async (label: string, name: string) => {
@@ -839,17 +865,17 @@ previewTest("Console limits Google grants to the selected file's permissions", a
 
   await select("Application", "Tide")
   await dialog.getByLabel("Slot", { exact: true }).fill("test-files")
-  await select("Account", "Google")
+  await select("Account", "Personal")
   await select("Target type", "file")
   await dialog.getByRole("button", { name: "Discover" }).click()
-  await select("Target", "Notes")
+  await select("Target", "Personal notes")
   await dialog.getByText("Rename the selected file").click()
   const edit = dialog.getByRole("checkbox", { name: /Rename the selected file/ })
   await expect(edit).toBeChecked()
-  await select("Target", "Report")
+  await select("Target", "Personal site")
   await expect(edit).toHaveCount(0)
   await expect(dialog.getByText("Read metadata for the bound file")).toBeVisible()
-  await select("Target", "Notes")
+  await select("Target", "Personal notes")
   await expect(edit).not.toBeChecked()
 
   await dialog.getByText("Read metadata for the bound file").click()
@@ -886,7 +912,7 @@ previewTest(
     const dialog = page.getByRole("dialog")
     await dialog.getByLabel("Profile name").fill("writer")
     await dialog.getByRole("combobox", { name: "Provider connection" }).click()
-    await page.getByRole("option", { name: /Production/ }).click()
+    await page.getByRole("option", { name: /^Anthropic/ }).click()
     const model = dialog.getByRole("combobox", { name: "Model ID" })
     await expect(model).toContainText("claude-sonnet")
     await model.click()
@@ -918,13 +944,17 @@ previewTest("Console reassigns and revokes an application role independently", a
   await page.getByRole("button", { name: "Revoke", exact: true }).click()
   await expect(drafting).toContainText("Unassigned")
   await expect(page.getByLabel("classification profile")).toContainText("tide-small")
+
+  // An installed app declares its roles in its manifest. The owner adds roles only to a registered app.
+  await expect(page.getByRole("button", { name: "Add a role" })).toHaveCount(0)
+  await page.goto(origins.api.replace("api.", "console.") + "/ai-access?preview=household&app=analytics")
   await page.getByRole("button", { name: "Add a role" }).click()
-  await page.getByLabel("Add a role").fill("drafting")
+  await page.getByLabel("Add a role").fill("reports")
   await expect(page.getByRole("alert")).toContainText("already assigned")
   await page.getByLabel("Add a role").fill("summarize")
   await page.getByLabel("New role profile").click()
   await page.getByRole("option", { name: "tide-small" }).click()
-  await expect(page.getByText("$25.00/month", { exact: true })).toBeVisible()
+  await expect(page.getByText("$250.00/month", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "Save", exact: true }).first()).toBeDisabled()
   await page.getByRole("checkbox", { name: /Allow external processing/ }).check()
   await page.getByRole("button", { name: "Save", exact: true }).click()
@@ -952,9 +982,11 @@ previewTest("Console builds the assigned search model and switches to it", async
   await page.getByRole("button", { name: "Use the assigned model" }).click()
   await expect(semantic).toContainText("Building")
 
+  // The panel stands in for the background embedder, 500 documents a batch.
+  for (let batch = 0; batch < 3; batch++) await previewAct(page, "Data", "Embed the next documents")
   const change = page.getByRole("button", { name: "Switch to new model" })
-  await expect(change).toBeVisible({ timeout: 15000 })
-  await expect(page.getByText("1,495 of 1,496 documents embedded").first()).toBeVisible()
+  await expect(change).toBeVisible()
+  await expect(page.getByText("1,499 of 1,500 documents embedded").first()).toBeVisible()
   await expect(page.getByText("drive/file/scan-0042.pdf")).toBeVisible()
   await expect(page.getByText("The document has no text to embed.")).toBeVisible()
   await change.click()
@@ -964,9 +996,13 @@ previewTest("Console builds the assigned search model and switches to it", async
 })
 
 previewTest("Console scopes the usage breakdown to the selected application", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/applications/tide?preview")
+  await page.goto(origins.api.replace("api.", "console.") + "/applications/tide?preview=household")
   await page.getByRole("article").getByRole("link", { name: "Intelligence", exact: true }).click()
-  await expect(page.getByRole("link", { name: "Manage access" })).toHaveAttribute("href", /ai-access.*app=tide/)
+  await expect(page.getByRole("link", { name: "Manage access" })).toHaveAttribute(
+    "href",
+    // Model access names an installed app by its installation id.
+    /ai-access.*app=c1a7e0b2-3d4f-4a5b-8c6d-7e8f9a0b1c2d/
+  )
   await page.getByRole("link", { name: "View usage breakdown" }).click()
   await expect(page.getByRole("region", { name: "Daily usage" })).toBeVisible()
   await expect(page.getByRole("table")).toContainText("Tide")
@@ -997,7 +1033,8 @@ previewTest("Uploads filters transfers and processing jobs and opens a retry", a
   const file = activity.getByRole("link", { name: /Archive.zip/ })
   await expect(file).toContainText("412 MB")
   await activity.getByRole("button", { name: /Transfers/ }).click()
-  await expect(activity.getByRole("link")).toHaveCount(1)
+  // The household has two pending transfers: Drive's archive and Library's upload.
+  await expect(activity.getByRole("link")).toHaveCount(2)
   await expect(file).toContainText("Expires")
   await activity.getByRole("button", { name: /Processing/ }).click()
   await expect(file).toHaveCount(0)
@@ -1011,14 +1048,14 @@ previewTest("Uploads filters transfers and processing jobs and opens a retry", a
   const retry = activity.getByRole("link", { name: /OCR/ })
   await expect(retry).toContainText("2 attempts")
   await retry.press("Enter")
-  await expect(page).toHaveURL(/uploads\?.*id=process-2/)
+  await expect(page).toHaveURL(/uploads\?.*id=00000028-0000-4000-8000-000000000002/)
   await expect(page.getByText("tesseract", { exact: true })).toBeVisible()
 })
 
 previewTest("Console isolates incomplete provider checks and opens failed traces", async ({ page }) => {
   const origin = origins.api.replace("api.", "console.")
 
-  await page.goto(origin + "/services?preview")
+  await page.goto(origin + "/services?preview=household")
   const search = page.getByPlaceholder("Search services")
 
   await search.fill("Cloudflare")
@@ -1035,7 +1072,7 @@ previewTest("Console isolates incomplete provider checks and opens failed traces
   await expect(page.getByText("Bucket reachable")).toBeHidden()
   await expect(page.getByText("Add a Sentry DSN to send error reports.")).toBeVisible()
 
-  await page.goto(origin + "/errors?preview")
+  await page.goto(origin + "/errors?preview=household")
   await page.locator("[data-record]").first().click()
   await page.getByRole("button", { name: "Logs", exact: true }).click()
   await page.getByRole("link", { name: /All logs in trace/ }).click()
@@ -1044,7 +1081,7 @@ previewTest("Console isolates incomplete provider checks and opens failed traces
 })
 
 previewTest("a trace keeps span details available when zoomed", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/traces?preview")
+  await page.goto(origins.api.replace("api.", "console.") + "/traces?preview=household")
   const chart = page.getByRole("region", { name: "Signal distribution" })
   await expect(page.locator("[data-record]").first()).toBeVisible()
   const count = await page.locator("[data-record]").count()
@@ -1063,30 +1100,37 @@ previewTest("a trace keeps span details available when zoomed", async ({ page })
   await waterfall.getByRole("button", { name: /^Read account/ }).click()
   await expect(waterfall.getByText("19 ms", { exact: true })).toBeVisible()
   await waterfall.getByRole("button", { name: "Fit width" }).click()
-  await expect(page).toHaveURL(/traces\/[a-f0-9]+\?.*span=span-2/)
+  await expect(page).toHaveURL(/traces\/[a-f0-9]+\?.*span=000000000000000002/)
   await page.reload()
   await expect(waterfall.getByRole("button", { name: /^Read account/ })).toHaveAttribute("aria-pressed", "true")
 })
 
 previewTest("application links survive reload and command search keeps its height", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
-  await page.goto(consoleOrigin + "/applications?preview")
+  await page.goto(consoleOrigin + "/applications?preview=household")
   await page.locator("[data-record]").filter({ hasText: "Tide" }).click()
   await expect(page).toHaveURL(/applications\/tide\?/)
   await page.reload()
   const app = page.getByRole("article")
-  await expect(app.getByText("Account expired")).toBeVisible()
-  await expect(app.getByText("Index documents")).toHaveCount(0)
+  // Tide's own events and runs, and none of Drive's.
+  const event = app.getByRole("link", { name: "Tide person updated" }).first()
+  await expect(event).toBeVisible()
+  await expect(app.getByText("Drive thumbnails")).toHaveCount(0)
   await app.getByRole("link", { name: "Resources", exact: true }).click()
   await expect(app.getByText("Tide tags nightly").first()).toBeVisible()
   await app.getByRole("button", { name: "Pause Tide people stats" }).click()
   await app.getByRole("button", { name: "Resume Tide people stats" }).click()
   await app.getByRole("link", { name: "Settings", exact: true }).click()
+  await expect(app.getByRole("heading", { name: "Permissions" })).toBeVisible()
+  // An installed app's access follows its permissions; a registered app's settings switch its access directly.
+  await page.goto(consoleOrigin + "/applications/analytics/settings?preview=household")
   const writes = app.getByRole("switch", { name: "Storage writes" })
   await writes.click()
   await expect(writes).not.toBeChecked()
   await writes.click()
   await expect(writes).toBeChecked()
+  await page.goBack()
+  await expect(page).toHaveURL(/applications\/tide\/settings\?/)
   await app.getByRole("link", { name: "Resources", exact: true }).click()
   await app.getByRole("button", { name: "Edit limit" }).click()
   const quota = page.getByRole("dialog", { name: "Edit storage limit" })
@@ -1107,12 +1151,12 @@ previewTest("application links survive reload and command search keeps its heigh
   expect(await dialog.boundingBox()).toEqual(size)
   await page.keyboard.press("Escape")
   await app.getByRole("link", { name: "Overview", exact: true }).click()
-  await app.getByText("Account expired").click()
-  await expect(page).toHaveURL(/events\?.*id=event-0/)
+  await event.click()
+  await expect(page).toHaveURL(/events\?.*id=00000020-0000-4000-8000-000000000005/)
 })
 
 previewTest("sidebar preferences survive reload and workflow details preserve the grid", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/workflows?preview")
+  await page.goto(origins.api.replace("api.", "console.") + "/workflows?preview=household")
   await page.getByRole("button", { name: "Customize sidebar" }).click()
   const customize = page.getByRole("dialog")
   await customize.getByRole("button", { name: /^Tools/ }).click()
@@ -1143,31 +1187,34 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
   await expect(cards.last()).toBeVisible()
   const position = await cards.last().boundingBox()
   await cards.first().click()
-  await expect(page).toHaveURL(/workflows\/Sync%20account\?/)
+  await expect(page).toHaveURL(/workflows\/tide\.mail\.sync\?/)
   await expect(page.getByRole("heading", { name: "Recent runs" })).toBeVisible()
-  await expect(page.locator("main [inert] a[href^=\"/applications/\"]").first()).toHaveCSS("visibility", "hidden")
+  await expect(page.locator("main [inert] a[href^=\"/workflows/\"]").first()).toHaveCSS("visibility", "hidden")
   await page.keyboard.press("Escape")
   await expect(cards.first()).toBeFocused()
   expect(await cards.last().boundingBox()).toEqual(position)
 })
 
 previewTest("a webhook's write result stays with that webhook", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/webhooks?preview")
-  await page.getByRole("link", { name: /Repository events/ }).click()
-  await expect(page).toHaveURL(/webhooks\/hook-1\?/)
+  await page.goto(origins.api.replace("api.", "console.") + "/webhooks?preview=household")
+  // Release events has a failed delivery; Repository events delivered all three of its own.
+  await page.getByRole("link", { name: /Release events/ }).click()
+  await expect(page).toHaveURL(/webhooks\/0000000a-0000-4000-8000-000000000002\?/)
   await page.getByRole("button", { name: "Retry delivery" }).click()
   await expect(page.getByRole("status").filter({ hasText: "Delivery retry requested" })).toBeVisible()
 
-  await page.goto(origins.api.replace("api.", "console.") + "/webhooks/hook-2?preview")
-  await expect(page.getByText("No deliveries")).toBeVisible()
+  await page.goto(
+    origins.api.replace("api.", "console.") + "/webhooks/0000000a-0000-4000-8000-000000000001?preview=household"
+  )
+  await expect(page.getByText("0 failed out of 3")).toBeVisible()
   await expect(page.getByRole("button", { name: "Retry delivery" })).toHaveCount(0)
   await expect(page.locator("main [role=alert]")).toHaveCount(0)
 })
 
 previewTest("machine attempts link to the run and preserve preview on reload", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/machines?preview")
+  await page.goto(origins.api.replace("api.", "console.") + "/machines?preview=household")
   await page.getByRole("link", { name: /vps-primary/ }).click()
-  await expect(page).toHaveURL(/machines\/6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e6f7\?/)
+  await expect(page).toHaveURL(/machines\/00000010-0000-4000-8000-000000000000\?/)
   await page.getByRole("button", { name: "Edit machine name and icon" }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Display name").fill("Build worker")
@@ -1178,9 +1225,10 @@ previewTest("machine attempts link to the run and preserve preview on reload", a
 
   const properties = page.getByLabel("Properties", { exact: true })
   await expect(properties.getByRole("heading", { name: "Build worker" })).toBeVisible()
-  await expect(properties.getByText("Available", { exact: true }).locator("..")).toContainText("3")
-  await properties.getByRole("link", { name: /Verify checksums/ }).first().click()
-  await expect(page).toHaveURL(/runs\/run-8236\?.*preview/)
+  await expect(properties.getByText("Available", { exact: true }).locator("..")).toContainText("1 of 2")
+  // The machine works for Drive; its newest attempt is Drive's failed thumbnails run.
+  await properties.getByRole("link", { name: /Drive thumbnails/ }).first().click()
+  await expect(page).toHaveURL(/runs\/00000004-0000-4000-8000-000000000001\?.*preview/)
   await expect(properties.getByRole("link", { name: "View workflow" })).toBeVisible()
 
   await page.goBack()
@@ -1189,28 +1237,30 @@ previewTest("machine attempts link to the run and preserve preview on reload", a
 
 previewTest("MCP preview requires explicit consent and allows revocation", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/mcp?preview")
+  await page.goto(origin + "/mcp?preview=household")
   await expect(page.getByRole("button", { name: "Copy server URL" })).toBeVisible()
   await page.getByRole("button", { name: "App catalog" }).click()
   await expect(page.getByText("Tide memory list", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Connections", exact: true }).click()
 
-  await page.getByRole("button", { name: "Preview consent" }).click()
+  // The household's desktop client is waiting for consent; the panel opens its request.
+  const panel = await openPanel(page, "Go to")
+  await panel.getByRole("button", { name: /^MCP consent for EnvoyOS Desktop/ }).click()
   const setup = page.getByRole("form", { name: "Review MCP access" })
-  await expect(page).toHaveURL(/authorize=preview/)
+  await expect(page).toHaveURL(/authorize=/)
   await expect(page.getByRole("navigation")).toHaveCount(0)
   const allow = setup.getByRole("button", { name: "Allow access" })
   await expect(allow).toBeDisabled()
   const tide = setup.getByRole("region", { name: "Tide", exact: true })
   const client = setup.getByRole("region", { name: "Client", exact: true })
-  await expect(client.getByRole("heading", { name: "Weekly review" })).toBeVisible()
+  await expect(client.getByRole("heading", { name: "EnvoyOS Desktop" })).toBeVisible()
   await expect(client).toContainText("envoyos-desktop")
-  await expect(client).toContainText("http://127.0.0.1:8123/callback")
+  await expect(client).toContainText("http://127.0.0.1:33418/callback")
   await expect(setup.getByRole("checkbox")).toHaveCount(0)
   const reports = setup.getByText(/Includes reports and a summary prompt/)
   await expect(tide.getByRole("checkbox")).toHaveCount(0)
   await setup.getByRole("button", { name: "Select all", exact: true }).click()
-  await expect(setup.getByText("39 selected", { exact: true })).toBeVisible()
+  await expect(setup.getByText("40 selected", { exact: true })).toBeVisible()
   await expect(setup.locator("header").getByText("14 write tools")).toBeVisible()
   await expect(reports).toBeVisible()
   await setup.getByRole("button", { name: "Clear all" }).click()
@@ -1257,10 +1307,10 @@ previewTest("MCP preview requires explicit consent and allows revocation", async
   await allow.click()
   await expect(setup).toHaveCount(0)
   await expect(page.getByLabel("Bearer token")).toHaveCount(0)
-  await page.getByRole("button", { name: "Actions for Weekly review" }).click()
+  await page.getByRole("button", { name: "Actions for EnvoyOS Desktop" }).click()
   await page.getByRole("menuitem", { name: "Revoke client" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Revoke client" }).click()
-  await expect(page.getByRole("button", { name: "Actions for Weekly review" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Actions for EnvoyOS Desktop" })).toHaveCount(0)
 })
 
 previewTest("Console applies reviewed permissions immediately and respects operator locks", async ({ page }) => {
@@ -1337,7 +1387,7 @@ previewTest("Console reviews guest access, checks the recipient and reduces an a
   await expect(dialog).toContainText("notes.write")
   await expect(dialog).toContainText("until revoked")
   await dialog.getByRole("button", { name: "Create invitation" }).click()
-  await expect(dialog.getByLabel("Invitation link")).toHaveValue("preview-only")
+  await expect(dialog.getByLabel("Invitation link")).toHaveValue(/\/auth#claim=/)
 
   await page.goto(consoleOrigin + "/guests?preview=household")
   await page.getByRole("button", { name: "Actions for Demo reviewer" }).click()
@@ -1346,11 +1396,12 @@ previewTest("Console reviews guest access, checks the recipient and reduces an a
   const verification = dialog.getByLabel("Last six characters")
   await verification.fill("123456")
   await expect(approve).toBeDisabled()
-  await verification.fill("06e604")
+  // The demo guest's id ends in 0003e8.
+  await verification.fill("0003e8")
   await approve.click()
   await expect(dialog).toHaveCount(0)
 
-  const editor = page.getByRole("button", { name: "Actions for Family editor" })
+  const editor = page.getByRole("button", { name: "Actions for Sam Rivera" })
   await editor.click()
   await page.getByRole("menuitem", { name: "Reduce permissions" }).click()
   const apply = dialog.getByRole("button", { name: "Reduce permissions" })
@@ -1665,16 +1716,17 @@ previewTest(
     const dialog = page.getByRole("dialog")
     await expect(dialog).toContainText("No restart needed")
     await dialog.getByRole("button", { name: "Apply changes" }).click()
-    await expect(page.getByText("Preview revision 1")).toBeVisible()
+    // The household host starts at revision 2.
+    await expect(page.getByText("Applied revision 3")).toBeVisible()
     const mcp = page.getByRole("spinbutton", { name: /MCP requests/ })
     await mcp.fill("240")
     await page.getByRole("button", { name: "Review changes" }).click()
     await expect(dialog).toContainText("The server will restart")
     await dialog.getByRole("button", { name: "Approve restart and apply" }).press("Enter")
     await page.getByText("Revision history", { exact: true }).click()
-    await page.getByRole("button", { name: "Restore revision 1" }).click()
+    await page.getByRole("button", { name: "Restore revision 3" }).click()
     await dialog.getByRole("button", { name: "Approve restart and apply" }).click()
-    await expect(page.getByText("Preview revision 3")).toBeVisible()
+    await expect(page.getByText("Applied revision 5")).toBeVisible()
     await expect(mcp).toHaveValue("120")
     await expect(refresh).toHaveValue("75")
 
@@ -1689,15 +1741,18 @@ previewTest(
     await page.getByRole("button", { name: "Start verification" }).click()
     await page.getByRole("button", { name: "Check again" }).click()
     await page.getByRole("button", { name: "Check again" }).click()
-    await page.getByRole("button", { name: "Open new Home" }).click()
+    // The new Home lives on another origin, so the panel stands in for the owner's visit there.
+    await expect(page.getByRole("button", { name: "Open new Home" })).toBeVisible()
+    await previewAct(page, "Platform", "Switch")
     await page.getByRole("button", { name: "Confirm new address" }).click()
 
     await expect(page.getByRole("button", { name: "Copy console.house.example.org" })).toBeVisible()
     expect(new URL(page.url()).origin).toBe(origin)
 
-    await page.goto(origin + "/settings?preview=partial&area=domains")
+    // A fresh install has no host setup, so Console lists the addresses it serves without offering a move.
+    await page.goto(origin + "/settings?preview=fresh&area=domains")
 
-    await expect(page.getByRole("button", { name: "Copy console.example.com" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Copy " + new URL(origin).hostname })).toBeVisible()
     await expect(page.getByRole("button", { name: "Change domain" })).toHaveCount(0)
   }
 )
@@ -1706,7 +1761,9 @@ previewTest(
   "Console saves reviewed tool calls and pauses a workflow without live requests",
   async ({ page, baseURL }) => {
     const origin = baseURL ?? origins.api.replace("api.", "console.")
-    await page.goto(origin + "/executions?preview")
+    await page.goto(origin + "/executions?preview=household")
+    // The household's Google account waits for consent, and a workflow step through it would fail until it is given.
+    await previewAct(page, "Connections", "Reauthorize")
     await page.getByRole("button", { name: "New workflow" }).click()
     const dialog = page.getByRole("dialog", { name: "Save workflow" })
     await dialog.getByLabel("Workflow name").fill("Inbox review")
@@ -1724,7 +1781,7 @@ previewTest(
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole("button", { name: "Pause", exact: true }).click()
     await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible()
-    await page.goto(origin + "/integrations?preview")
+    await page.goto(origin + "/integrations?preview=household")
     await page.getByText("Tool releases", { exact: false }).first().click()
     const field = page.getByLabel("Signed release (JSON)")
     const host = "https://api.github.com"
@@ -1764,13 +1821,15 @@ previewTest("Console reviews a signed account request against a saved account", 
   await page.addInitScript(() => {
     sessionStorage.setItem(
       "envoyos.setup.provider",
-      Date.now() + 900000 + " /applications/journal#setup=cbd25218-28e0-496d-9ba2-f532a8afc123"
+      Date.now() + 900000 + " /applications/journal#setup=00000101-0000-4000-8000-000000000001"
     )
   })
-  await page.goto(origin + "/accounts?preview&oauth=connected")
+  await page.goto(origin + "/accounts?preview=household&oauth=connected")
+  // The household's only Google account waits for consent; the owner just signed in to it again.
+  await previewAct(page, "Connections", "Reauthorize")
   await page.getByRole("link", { name: "Continue setup" }).click()
 
-  await expect(page).toHaveURL(/#setup=cbd25218-28e0-496d-9ba2-f532a8afc123$/)
+  await expect(page).toHaveURL(/#setup=00000101-0000-4000-8000-000000000001$/)
   await page.getByRole("button", { name: "Review request" }).click()
   const dialog = page.getByRole("dialog", { name: "Grant app access" })
   await dialog.getByRole("combobox", { name: "Account", exact: true }).click()
@@ -1786,7 +1845,7 @@ previewTest("Console reviews a signed account request against a saved account", 
 
 previewTest("Console clears a denied setup request from the address", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/applications/journal?preview#setup=cbd25218-28e0-496d-9ba2-f532a8afc123")
+  await page.goto(origin + "/applications/journal?preview=household#setup=00000101-0000-4000-8000-000000000001")
   await page.getByRole("button", { name: "Deny request" }).click()
 
   await expect(page).not.toHaveURL(/#setup=/)

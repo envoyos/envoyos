@@ -58,7 +58,7 @@ const polls = [
  * Scheduler task names. They name each task's span and its `<name> failed` log, which may leave the server.
  * @stability unstable
  * @category models
- * @since 0.1.0
+ * @since 0.0.1
  */
 export type PollOperation = typeof polls[number]
 

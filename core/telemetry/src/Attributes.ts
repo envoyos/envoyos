@@ -74,7 +74,14 @@ export const failureCode = (cause: Cause.Cause<unknown>) => {
   return "Failed"
 }
 
-/** @internal */
+/**
+ * Attribute keys that carry a record ID. They are kept only as UUIDs, link traces and logs to records and never become
+ * metric labels.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const references = [
   "requestId",
   "operationId",

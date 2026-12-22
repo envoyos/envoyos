@@ -24,8 +24,16 @@ import { start } from "./AppStartup.ts"
 import { active, recover, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
 import { capacityCheck, type Usage } from "./DiagnosticsHost.ts"
-import { docker, psql } from "./Docker.ts"
+import { docker, psql, redact } from "./Docker.ts"
 import { extendCertificates } from "./DomainProxy.ts"
+import {
+  DockerFailed,
+  HostPrecondition,
+  HostStateInvalid,
+  HostUsage,
+  ReleaseRejected,
+  ReviewChanged
+} from "./HostError.ts"
 import { write, writeText } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
 
@@ -34,10 +42,12 @@ const dump = Effect.fnUntraced(function*(host: OperatorHost, id: string) {
   const fs = yield* FileSystem.FileSystem
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const file = "/exchange/out/" + id + ".dump"
+  const command = "exec pg_dump"
+  const postgres = yield* host.postgres
   const child = yield* spawner.spawn(
     ChildProcess.make("docker", [
       "exec",
-      yield* host.postgres,
+      postgres,
       "pg_dump",
       "-U",
       "postgres",
@@ -46,12 +56,38 @@ const dump = Effect.fnUntraced(function*(host: OperatorHost, id: string) {
       "--no-acl",
       "-d",
       databaseName(id)
-    ], { stderr: "ignore" })
+    ], { stdout: "pipe", stderr: "pipe", forceKillAfter: "5 seconds" })
+  ).pipe(Effect.mapError(() => new DockerFailed({ message: "Docker is not available.", command, reason: "Spawn" })))
+
+  // Stream the dump to disk while draining stderr, so neither pipe can block pg_dump.
+  const [, diagnostic, exitCode] = yield* Effect.all([
+    Stream.run(child.stdout, fs.sink(file + ".tmp")).pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "Cannot write the database export.", file }))
+    ),
+    child.stderr.pipe(Stream.decodeText(), Stream.mkString, Effect.orElseSucceed(() => "")),
+    child.exitCode.pipe(
+      Effect.mapError(() =>
+        new DockerFailed({ message: "Docker " + command + " stopped unexpectedly.", command, reason: "Spawn" })
+      )
+    )
+  ], { concurrency: 3 }).pipe(
+    Effect.timeoutOrElse({
+      duration: "30 minutes",
+      orElse: () =>
+        Effect.fail(new DockerFailed({ message: "The database export timed out.", command, reason: "Timeout" }))
+    })
   )
-  yield* Stream.run(child.stdout, fs.sink(file + ".tmp"))
-  if ((yield* child.exitCode) !== 0) return yield* Effect.fail("The database export failed.")
-  yield* fs.chmod(file + ".tmp", 0o644)
-  yield* fs.rename(file + ".tmp", file)
+
+  if (exitCode !== 0) {
+    yield* Effect.logDebug("Docker failed", { command, exitCode, stderr: redact(diagnostic.slice(0, 4096)) })
+
+    return yield* new DockerFailed({ message: "The database export failed.", command, reason: "Exit", exitCode })
+  }
+
+  yield* fs.chmod(file + ".tmp", 0o644).pipe(
+    Effect.andThen(fs.rename(file + ".tmp", file)),
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot publish the database export.", file }))
+  )
 }, Effect.scoped)
 
 const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<Command, { slug: string }>) {
@@ -62,12 +98,12 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   if (
     !current?.app.managed || current.app.project !== host.project || current.app.slug !== slug || current.app.id !== id
   ) {
-    return yield* Effect.fail("This application is not managed here.")
+    return yield* new HostUsage({ message: "This application is not managed here." })
   }
   const { app, dir } = current
   const row = yield* Schema.decodeUnknownEffect(summary)(yield* host.request({ action: "doctor", slug }))
   if (row.id !== id || row.revision !== revision || row.pending) {
-    return yield* Effect.fail("Application changed. Refresh and try again.")
+    return yield* new ReviewChanged({ message: "Application changed. Refresh and try again." })
   }
   if (row.status === "active") {
     const signed = yield* readSigned(dir + "/release.json")
@@ -75,28 +111,37 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
       Boolean(app.static) !== (signed.release.manifest.profile === "static") || row.digest !== signed.digest ||
       row.image !== signed.release.image || app.image !== row.image ||
       app.origin !== row.origin
-    ) return yield* Effect.fail("Restore the matching kit.")
+    ) {
+      return yield* new ReleaseRejected({
+        message: "The installed release does not match this host. Restore the matching kit.",
+        reason: "Mismatch"
+      })
+    }
   }
   const stopped = path + "/stopped"
   if (action === "purge") {
     if (request.confirm !== slug || row.status !== "removed" || row.cleanupPending) {
-      return yield* Effect.fail("Remove the app, wait for search cleanup and type the exact name.")
+      return yield* new HostUsage({ message: "Remove the app, wait for search cleanup and type the exact name." })
     }
     yield* fs.remove("/exchange/out/" + id + ".dump", { force: true })
     return yield* manageApplication(host, "purge", slug, null, id, revision)
   }
   if (app.static && (action === "export" || action === "configure")) {
-    return yield* Effect.fail("Static tools have no server data or settings.")
+    return yield* new HostUsage({ message: "Static tools have no server data or settings." })
   }
   if (action === "export") return yield* dump(host, id)
   if (action === "remove" || action === "disable" || action === "enable") {
     const expected = action === "disable" ? "active" : "disabled"
-    if (row.status !== expected) return yield* Effect.fail("Refresh the app and check its current state.")
+    if (row.status !== expected) {
+      return yield* new ReviewChanged({ message: "Refresh the app and check its current state." })
+    }
     yield* manageApplication(host, action, slug, null, "", revision)
     yield* fs.remove(stopped, { force: true })
     return
   }
-  if (row.status !== "active") return yield* Effect.fail("Enable this application first.")
+  if (row.status !== "active") {
+    return yield* new HostPrecondition({ message: "Enable this application first.", next: "Enable the application." })
+  }
   if (action === "stop") {
     yield* writeText(stopped, "stopped")
     yield* route(host, app, false)
@@ -105,7 +150,10 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
     return
   }
   if (action !== "start" && (yield* fs.exists(stopped))) {
-    return yield* Effect.fail("Start the paused application first.")
+    return yield* new HostPrecondition({
+      message: "Start the paused application first.",
+      next: "Start the application."
+    })
   }
   if (action === "configure") {
     const { release } = yield* readSigned(dir + "/release.json")
@@ -143,7 +191,7 @@ export const perform = Effect.fn("Agent.perform")(
   function*(host: OperatorHost, request: Command, state: typeof Agent.Type, resume: boolean) {
     if (request.action === "decline") {
       if (state.review?.approval !== request.approval) {
-        return yield* Effect.fail("This review has changed. Refresh first.")
+        return yield* new ReviewChanged({ message: "This review has changed. Refresh first." })
       }
       return null
     }
@@ -156,19 +204,24 @@ export const perform = Effect.fn("Agent.perform")(
     if (
       !plan || plan.approval !== request.approval || plan.publisher !== request.publisher ||
       (!resume && plan.expires < (yield* Clock.currentTimeMillis))
-    ) return yield* Effect.fail("Approval expired or changed. Review again.")
+    ) return yield* new ReviewChanged({ message: "Approval expired or changed. Review again." })
     const fs = yield* FileSystem.FileSystem
     const file = plan.approval + ".json"
     const signed = yield* readSigned(file)
     if (signed.digest !== plan.digest || signed.publisher !== plan.publisher || signed.release.image !== plan.image) {
-      return yield* Effect.fail("The reviewed release changed. Review again.")
+      return yield* new ReviewChanged({ message: "The reviewed release changed. Review again." })
     }
     const path = directory(host, plan.id)
     // A retry may own the last slots already. Recheck the live role before pulling the image.
     if (plan.connections) yield* updateConnections(yield* host.postgres, plan.id, plan.connections, true)
 
     const current = yield* active(path)
-    if (yield* fs.exists(path + "/stopped")) return yield* Effect.fail("Start the paused application first.")
+    if (yield* fs.exists(path + "/stopped")) {
+      return yield* new HostPrecondition({
+        message: "Start the paused application first.",
+        next: "Start the application."
+      })
+    }
     const values = yield* environment(
       signed.release.manifest.settings ?? [],
       yield* saved(current?.dir),
@@ -230,7 +283,10 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, us
           row.image !== release.image || app.image !== release.image ||
           app.origin !== row.origin)
       ) {
-        return yield* Effect.fail("Release mismatch. Restore the matching kit.")
+        return yield* new ReleaseRejected({
+          message: "Release mismatch. Restore the matching kit.",
+          reason: "Mismatch"
+        })
       }
       const file = "/exchange/out/" + row.id + ".dump"
       let exportUntil = 0

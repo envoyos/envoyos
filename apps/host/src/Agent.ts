@@ -32,6 +32,7 @@ import { expireKit, runKit } from "./BrowserKit.ts"
 import { containerUsage, diagnostics, setResources } from "./DiagnosticsHost.ts"
 import { docker } from "./Docker.ts"
 import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
+import { HostStateInvalid } from "./HostError.ts"
 import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
 import { writeText } from "./Installation.ts"
 import { invalidateKit, kitStatus } from "./Kit.ts"
@@ -221,7 +222,7 @@ const initial = Effect.gen(function*() {
                 : body.step === 2
                 ? "Checking the public address"
                 : "Activating the app"
-            ).pipe(Effect.mapError(() => "Cannot record the request progress."))
+            ).pipe(Effect.mapError(() => new HostStateInvalid({ message: "Cannot record the request progress." })))
           }
           return yield* host.request(body)
         })

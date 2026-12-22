@@ -7,6 +7,7 @@ import { Effect, Schema } from "effect"
 
 import { composeService, docker } from "./Docker.ts"
 import { settings } from "./Environment.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage } from "./HostError.ts"
 import { installation } from "./Installation.ts"
 
 /** @internal */
@@ -14,16 +15,26 @@ export const operatorHost = Effect.fn("Applications.operatorHost")(
   function*(project: string, domain: string, managed = false) {
     if (!project && !domain) {
       const host = yield* installation
-      if (!host.state) return yield* Effect.fail("Deploy the host before installing applications.")
+      if (!host.state) {
+        return yield* new HostPrecondition({
+          message: "Deploy the host before installing applications.",
+          next: "Run envoyos deploy."
+        })
+      }
       project = host.config.project
       domain = host.address?.domain ?? host.config.domain
     }
     if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(project) || !Schema.is(settings.fields.domain)(domain)) {
-      return yield* Effect.fail("Supply both --project and --domain for an external Compose deployment.")
+      return yield* new HostUsage({ message: "Supply both --project and --domain for an external Compose deployment." })
     }
     const service = Effect.fnUntraced(function*(name: string) {
       const id = yield* composeService(project, name)
-      if (!/^[a-f0-9]{64}$/.test(id)) return yield* Effect.fail("Expected one running " + name + " in " + project + ".")
+      if (!/^[a-f0-9]{64}$/.test(id)) {
+        return yield* new HostPrecondition({
+          message: "Expected one running " + name + " in " + project + ".",
+          next: "Run envoyos start."
+        })
+      }
       return id
     })
     const server = yield* service("server")
@@ -33,7 +44,7 @@ export const operatorHost = Effect.fn("Applications.operatorHost")(
         { input: JSON.stringify(body) + "\n", timeout: "2 minutes" }
       )
       return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(output.split("\n").at(-1)).pipe(
-        Effect.mapError(() => "Unexpected application operator response.")
+        Effect.mapError(() => new HostStateInvalid({ message: "Unexpected application operator response." }))
       )
     })
     return {

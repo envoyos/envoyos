@@ -9,25 +9,42 @@ import { toolRelease } from "@envoyos/protocol/Integrations"
 import { Console, Effect, FileSystem, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto"
+
+import { CapacityExceeded, HostPrecondition, HostStateInvalid, HostUsage, ReleaseRejected } from "./HostError.ts"
 import { staticFiles } from "./StaticBundle.ts"
 
 const fileLimit = 150000
 
+const rejection = {
+  Invalid: "The application release is malformed or too large. Sign it again.",
+  Signature: "The application release signature does not verify. Check the publisher and the file.",
+  Incompatible: "The application release targets an unsupported API or schema. Use a release built for this platform."
+} as const
+
 /** @internal */
 export const readSigned = Effect.fn("Applications.readSigned")(function*(path: string) {
   const fs = yield* FileSystem.FileSystem
-  const stat = yield* fs.stat(path)
+  const stat = yield* fs.stat(path).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the signed release file.", file: path }))
+  )
   if (stat.type !== "File" || stat.size > BigInt(fileLimit)) {
-    return yield* Effect.fail("Provide a signed release file under 150 kB.")
+    return yield* new HostStateInvalid({ message: "Provide a signed release file under 150 kB.", file: path })
   }
   const signed = yield* fs.readFileString(path).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(SignedRelease), { onExcessProperty: "error" })),
-    Effect.mapError(() => "Invalid application release file.")
+    Effect.mapError(() => new HostStateInvalid({ message: "Invalid application release file.", file: path }))
   )
 
   return {
     signed,
-    ...yield* verify(signed).pipe(Effect.mapError((error) => "Application release rejected: " + error.reason))
+    ...yield* verify(signed).pipe(
+      Effect.mapError((error) =>
+        new ReleaseRejected({
+          message: rejection[error.reason],
+          reason: error.reason === "Incompatible" ? "Version" : "Signature"
+        })
+      )
+    )
   }
 })
 
@@ -41,7 +58,7 @@ const signDescriptor = (descriptor: string, pem: string) => Effect.try({
       signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
     }
   },
-  catch: () => "Provide an Ed25519 private signing key."
+  catch: () => new HostUsage({ message: "Provide an Ed25519 private signing key." })
 })
 
 /** @internal */
@@ -57,7 +74,7 @@ export const signRelease = Effect.fn("Applications.sign")(
     const canonical = yield* Schema.decodeUnknownEffect(Release.fields.manifest)(manifest, {
       onExcessProperty: "error"
     }).pipe(
-      Effect.mapError(() => "Invalid application manifest.")
+      Effect.mapError(() => new HostUsage({ message: "Invalid application manifest." }))
     )
     const descriptor = JSON.stringify({
       manifest: canonical,
@@ -71,12 +88,21 @@ export const signRelease = Effect.fn("Applications.sign")(
     })
     // Signing only accepts supported manifest fields. The issuer derives /auth/callback from the approved origin.
     yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Release), { onExcessProperty: "error" })(descriptor)
-      .pipe(Effect.mapError(() => "Invalid application manifest, image digest or schema range."))
+      .pipe(
+        Effect.mapError(() => new HostUsage({ message: "Invalid application manifest, image digest or schema range." }))
+      )
 
     const signed = yield* signDescriptor(descriptor, pem)
     return {
       signed,
-      ...yield* verify(signed).pipe(Effect.mapError((error) => "Application release rejected: " + error.reason))
+      ...yield* verify(signed).pipe(
+        Effect.mapError((error) =>
+          new ReleaseRejected({
+            message: rejection[error.reason],
+            reason: error.reason === "Incompatible" ? "Version" : "Signature"
+          })
+        )
+      )
     }
   }
 )
@@ -90,9 +116,18 @@ export const authorCommands = [
       const fs = yield* FileSystem.FileSystem
       const release = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(toolRelease), {
         onExcessProperty: "error"
-      })(yield* fs.readFileString(file)).pipe(Effect.mapError(() => "Invalid tool descriptor."))
+      })(yield* fs.readFileString(file)).pipe(
+        Effect.mapError(() => new HostStateInvalid({ message: "Invalid tool descriptor.", file }))
+      )
       const descriptor = JSON.stringify(release)
-      if (Buffer.byteLength(descriptor) > 65536) return yield* Effect.fail("Reduce the source snapshot to 64 KiB.")
+      const bytes = Buffer.byteLength(descriptor)
+      if (bytes > 65536) {
+        return yield* new CapacityExceeded({
+          message: "Reduce the source snapshot to 64 KiB.",
+          required: bytes,
+          available: 65536
+        })
+      }
       const signed = yield* signDescriptor(descriptor, yield* fs.readFileString(key))
       yield* fs.writeFileString(output, JSON.stringify(signed), { flag: "wx" })
       yield* Console.log("Signed " + release.id + " v" + release.version)
@@ -129,19 +164,32 @@ export const authorCommands = [
         Effect.flatMap(
           Schema.decodeUnknownEffect(Schema.fromJsonString(Release.fields.manifest), { onExcessProperty: "error" })
         ),
-        Effect.mapError(() => "Run envoyos app build in the author checkout first.")
+        Effect.mapError(() =>
+          new HostPrecondition({
+            message: "Run envoyos app build in the author checkout first.",
+            next: "Run envoyos app build."
+          })
+        )
       )
-      if (!manifest.profile) return yield* Effect.fail("Declare the application profile before signing.")
+      if (!manifest.profile) {
+        return yield* new HostPrecondition({
+          message: "Declare the application profile before signing.",
+          next: "Set profile in the application manifest."
+        })
+      }
       if (manifest.profile === "static") yield* staticFiles("dist/web")
       const files = manifest.profile === "static" ? [] : ["dist/server/Main.js", "dist/server/Migrate.js"]
       if (manifest.surfaces?.includes("web")) files.push("dist/web/index.html")
       for (const file of files) {
         const entry = yield* fs.stat(file).pipe(Effect.option)
         if (entry._tag === "None" || entry.value.type !== "File" || !entry.value.size) {
-          return yield* Effect.fail("Missing or empty " + file + ". Run envoyos app build before signing.")
+          return yield* new HostPrecondition({
+            message: "Missing or empty " + file + ". Run envoyos app build before signing.",
+            next: "Run envoyos app build."
+          })
         }
       }
-      if (through && !platform) return yield* Effect.fail("Supply --platform with --through.")
+      if (through && !platform) return yield* new HostUsage({ message: "Supply --platform with --through." })
       const { signed, publisher, digest } = yield* signRelease(
         manifest,
         image,
@@ -154,7 +202,14 @@ export const authorCommands = [
         }
       )
       const source = JSON.stringify(signed) + "\n"
-      if (Buffer.byteLength(source) > fileLimit) return yield* Effect.fail("Reduce the signed release to 150 kB.")
+      const bytes = Buffer.byteLength(source)
+      if (bytes > fileLimit) {
+        return yield* new CapacityExceeded({
+          message: "Reduce the signed release to 150 kB.",
+          required: bytes,
+          available: fileLimit
+        })
+      }
       yield* fs.writeFileString(output, source, { flag: "wx" })
       yield* Console.log(JSON.stringify({ output, publisher, digest }, null, 2))
     })

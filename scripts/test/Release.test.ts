@@ -709,7 +709,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       const image = "ghcr.io/author/journal@sha256:" + "f".repeat(64)
       const { profile: _profile, ...missing } = manifest
       yield* signRelease({ ...missing, surfaces: ["web"] }, image, 1, 2, key).pipe(
-        expectFailure("Invalid application manifest, image digest or schema range.")
+        expectFailure({ _tag: "HostUsage", message: "Invalid application manifest, image digest or schema range." })
       )
 
       const { signed, publisher } = yield* signRelease(manifest, image, 1, 2, key)
@@ -725,7 +725,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       const guided = yield* signRelease(withGuides("a".repeat(24000)), image, 1, 2, key)
       assert.strictEqual((yield* verify(guided.signed)).publisher, publisher)
       yield* signRelease(withGuides("é".repeat(24000)), image, 1, 2, key).pipe(
-        expectFailure("Application release rejected: Invalid")
+        expectFailure({ _tag: "ReleaseRejected", reason: "Signature" })
       )
 
       const withJob = (name: string) => ({
@@ -738,7 +738,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
 
       yield* signRelease(withJob("journal.export"), image, 1, 2, key)
       yield* signRelease(withJob("report.generate"), image, 1, 2, key).pipe(
-        expectFailure("Invalid application manifest, image digest or schema range.")
+        expectFailure({ _tag: "HostUsage", message: "Invalid application manifest, image digest or schema range." })
       )
 
       const origin = "https://media.example.org"
@@ -748,7 +748,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
         const outbound of [[origin, origin], ["http://example.org"], [origin + "/path"], ["https://user@example.org"]]
       ) {
         yield* signRelease({ ...manifest, outbound }, image, 1, 2, key).pipe(
-          expectFailure("Invalid application manifest.")
+          expectFailure({ _tag: "HostUsage", message: "Invalid application manifest." })
         )
       }
 
@@ -760,7 +760,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       }
       for (const invalid of ["ghcr.io/author/journal:latest", image.replace("ghcr.io", "127.0.0.1")]) {
         yield* signRelease(manifest, invalid, 1, 2, key).pipe(
-          expectFailure("Invalid application manifest, image digest or schema range.")
+          expectFailure({ _tag: "HostUsage", message: "Invalid application manifest, image digest or schema range." })
         )
       }
     }))
@@ -830,7 +830,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       const { extensionId: _id, ...unbound } = settings[0]
 
       yield* signRelease({ ...manifest, settings: [unbound] }, image, 1, 1, key).pipe(
-        expectFailure("Invalid application manifest.")
+        expectFailure({ _tag: "HostUsage", message: "Invalid application manifest." })
       )
 
       const fs = yield* FileSystem.FileSystem

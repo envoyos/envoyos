@@ -5,6 +5,7 @@
  */
 import type { DeploymentRequest, Review } from "@envoyos/protocol/Agent"
 import { Clock, Effect, FileSystem, Schema } from "effect"
+
 import { deployApplication } from "./AppLifecycle.ts"
 import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
@@ -13,6 +14,7 @@ import { active } from "./AppState.ts"
 import { capacityCheck } from "./DiagnosticsHost.ts"
 import { checkDns } from "./DomainDns.ts"
 import { latest } from "./Feed.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage, ReleaseRejected } from "./HostError.ts"
 import { writeText } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
 import { proveApp } from "./RouteProof.ts"
@@ -36,7 +38,12 @@ export const defaults = {
 export const catalog = Effect.gen(function*() {
   const { release, publisher } = yield* readSigned("/opt/tide.json")
   const { id: slug, name, description, version } = release.manifest
-  if (slug !== "tide" || publisher !== tidePublisher) return yield* Effect.fail("Untrusted catalog.")
+  if (slug !== "tide" || publisher !== tidePublisher) {
+    return yield* new ReleaseRejected({
+      message: "The bundled Tide catalog is not signed by the Tide publisher.",
+      reason: "Catalog"
+    })
+  }
   return [{ slug, name, description, version, publisher, refresh: !release.manifest.database }]
 })
 
@@ -51,13 +58,17 @@ export const review = Effect.fnUntraced(
       else {
         const next = yield* latest("envoyos/tide", "tide", tidePublisher, item.version, "manual").pipe(
           Effect.mapError(() =>
-            "Could not verify a newer Tide release. Import a signed release.json with a database profile."
+            new ReleaseRejected({
+              message: "Could not verify a newer Tide release. Import a signed release.json with a database profile.",
+              reason: "Catalog"
+            })
           )
         )
         if (!next?.release.manifest.database) {
-          return yield* Effect.fail(
-            "The bundled Tide version lacks database requirements. Import a newer signed release.json."
-          )
+          return yield* new ReleaseRejected({
+            message: "The bundled Tide version lacks database requirements. Import a newer signed release.json.",
+            reason: "Catalog"
+          })
         }
         yield* writeText(file, next.source)
       }
@@ -70,7 +81,7 @@ export const review = Effect.fnUntraced(
     const { id: slug, name, version, description, capabilities } = release.manifest
     const fields = release.manifest.settings ?? []
     if (request.grants.some((grant) => !capabilities.optional.includes(grant))) {
-      return yield* Effect.fail("Choose declared optional grants only.")
+      return yield* new HostUsage({ message: "Choose declared optional grants only." })
     }
     const origin = "https://" + (request.label || slug) + "." + host.domain
     const expires = (yield* Clock.currentTimeMillis) + 600000
@@ -113,7 +124,7 @@ export const review = Effect.fnUntraced(
         }
       }
     })
-    if (!result) return yield* Effect.fail("Could not prepare the deployment.")
+    if (!result) return yield* new HostStateInvalid({ message: "Could not prepare the deployment." })
     const previous = yield* active(directory(host, result.id))
     const row = result.revision > 0
       ? yield* Schema.decodeUnknownEffect(
@@ -123,16 +134,22 @@ export const review = Effect.fnUntraced(
       )
       : undefined
     if (previous && previous.app.origin !== origin) {
-      return yield* Effect.fail("Keep the existing origin during an update.")
+      return yield* new HostUsage({ message: "Keep the existing origin during an update." })
     }
     if (yield* fs.exists(directory(host, result.id) + "/stopped")) {
-      return yield* Effect.fail("Start the paused application before reviewing an update.")
+      return yield* new HostPrecondition({
+        message: "Start the paused application before reviewing an update.",
+        next: "Start the application."
+      })
     }
     const space = yield* capacityCheck(host, result.id, result.connections === 0)
     const previousSchema = previous ? (yield* readSigned(previous.dir + "/release.json")).release.schema : undefined
     const address = yield* currentAddress
     if (address.domain !== host.domain || host.domain === "workspace.localhost") {
-      return yield* Effect.fail("Connect your workspace domain in Console before installing applications.")
+      return yield* new HostPrecondition({
+        message: "Connect your workspace domain in Console before installing applications.",
+        next: "Connect a workspace domain in Console."
+      })
     }
     const managed = !previous && address.transport === "managed"
     if (managed) {

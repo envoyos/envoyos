@@ -7,6 +7,7 @@ import { fingerprint } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken, secretHex } from "@envoyos/crypto/Random"
 import { Console, Effect, FileSystem, Schema } from "effect"
+
 import {
   admitPool,
   attach,
@@ -27,6 +28,7 @@ import { route } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"
 import { active, plan, recover, root, summary } from "./AppState.ts"
 import { compatible } from "./Feed.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage, ReleaseRejected, ReviewChanged } from "./HostError.ts"
 import { write, writeText } from "./Installation.ts"
 import { managedLabel, proveApp } from "./RouteProof.ts"
 import { removeStatic } from "./StaticApp.ts"
@@ -52,50 +54,69 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   const fs = yield* FileSystem.FileSystem
   const { release, signed, publisher, digest } = yield* readSigned(input.file)
   if (!compatible(release)) {
-    return yield* Effect.fail("Incompatible EnvoyOS version. Check the app platform requirements.")
+    return yield* new ReleaseRejected({
+      message: "Incompatible EnvoyOS version. Check the app platform requirements.",
+      reason: "Version"
+    })
   }
   const slug = release.manifest.id
   const webOnly = release.manifest.profile === "static"
   if (webOnly && (!host.managed || input.manual || input.port !== undefined)) {
-    return yield* Effect.fail("Install static tools through the managed edge without a port or manual server.")
+    return yield* new HostUsage({
+      message: "Install static tools through the managed edge without a port or manual server."
+    })
   }
   const plans = root(host) + "/plans"
   if (input.plan) {
-    if (input.apply || input.finish || input.abort) return yield* Effect.fail("Review a plan before applying it.")
+    if (input.apply || input.finish || input.abort) {
+      return yield* new HostUsage({ message: "Review a plan before applying it." })
+    }
     const origin = input.origin || "https://" + slug + "." + host.domain
-    if (host.managed && !managedLabel(host.domain, origin)) return yield* Effect.fail("Choose an unused app subdomain.")
+    if (host.managed && !managedLabel(host.domain, origin)) {
+      return yield* new HostUsage({ message: "Choose an unused app subdomain." })
+    }
     if (host.managed) {
       const installed = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(
         yield* host.request({ action: "list" })
       )
       const other = installed.find((row) => row.origin === origin && row.slug !== slug)
-      if (other) return yield* Effect.fail(origin + " belongs to " + other.slug + ". Choose another hostname.")
+      if (other) {
+        return yield* new HostUsage({ message: origin + " belongs to " + other.slug + ". Choose another hostname." })
+      }
     }
     const grants = [...release.manifest.capabilities.required, ...input.grant.split(",").filter(Boolean)]
     const result = yield* host.request({ action: "plan", signed, origin, grants }).pipe(
-      Effect.mapError(() => "Cannot reserve " + origin + ". Check duplicate hosts, publisher, schema and app status.")
+      Effect.mapError(() =>
+        new ReleaseRejected({
+          message: "Cannot reserve " + origin + ". Check duplicate hosts, publisher, schema and app status.",
+          reason: "Mismatch"
+        })
+      )
     )
     const { hash, id, revision } = yield* Schema.decodeUnknownEffect(
       Schema.Struct({ hash: fingerprint, id: Deployment.fields.id, revision: Schema.Int })
     )(result)
     const previous = yield* active(root(host) + "/" + id)
     if (revision > 0 && !previous && !(yield* fs.exists(root(host) + "/" + id + "/postgres"))) {
-      return yield* Effect.fail("This app belongs to another deployment manager.")
+      return yield* new HostStateInvalid({ message: "This app belongs to another deployment manager." })
     }
     if (!input.onPlan && Boolean(previous) !== input.update) {
-      return yield* Effect.fail(
-        "Use update for an existing deployment, install for a new one. Check your operator directory."
-      )
+      return yield* new HostUsage({
+        message: "Use update for an existing deployment, install for a new one. Check your operator directory."
+      })
     }
     if (previous && (previous.app.id !== id || previous.app.project !== host.project || previous.app.slug !== slug)) {
-      return yield* Effect.fail("The recorded deployment belongs to another application.")
+      return yield* new HostStateInvalid({ message: "The recorded deployment belongs to another application." })
     }
     if (previous && (previous.app.manual !== input.manual || Boolean(previous.app.managed) !== host.managed)) {
-      return yield* Effect.fail("Keep the current database and deployment mode on update.")
+      return yield* new HostUsage({ message: "Keep the current database and deployment mode on update." })
     }
 
     if (previous && Boolean(previous.app.static) !== webOnly) {
-      return yield* Effect.fail("Remove the existing app before switching between static and server profiles.")
+      return yield* new HostPrecondition({
+        message: "Remove the existing app before switching between static and server profiles.",
+        next: "Remove the existing application."
+      })
     }
     const limits = webOnly
       ? { connections: 0, cpu: 0, memoryMiB: 0 }
@@ -161,7 +182,9 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     )
   }
   if (!Schema.is(fingerprint)(input.apply) || publisher !== input.publisher || (input.finish && input.abort)) {
-    return yield* Effect.fail("Use --plan first, then --apply <approval> --publisher <verified fingerprint>.")
+    return yield* new HostUsage({
+      message: "Use --plan first, then --apply <approval> --publisher <verified fingerprint>."
+    })
   }
   const approved = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(plan))(
     yield* fs.readFileString(plans + "/" + input.apply)
@@ -174,7 +197,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     Boolean(app.static) !== webOnly || Boolean(app.managed) !== host.managed || slug !== app.slug ||
     app.image !== release.image
   ) {
-    return yield* Effect.fail("Release or target changed. Review a new plan.")
+    return yield* new ReviewChanged({ message: "Release or target changed. Review a new plan." })
   }
   const { id, origin } = app
   const path = root(host) + "/" + id
@@ -184,7 +207,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       limits.connections !== approved.connections || limits.cpu !== approved.cpu ||
       limits.memoryMiB !== approved.memoryMiB
     ) {
-      return yield* Effect.fail("Resource limits changed. Review a new plan.")
+      return yield* new ReviewChanged({ message: "Resource limits changed. Review a new plan." })
     }
   }
   const dir = path + "/" + input.apply
@@ -196,13 +219,13 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   const previous = yield* active(path)
   if (host.managed && previous?.dir === dir) return
   if (input.update !== Boolean(previous)) {
-    return yield* Effect.fail("The installation state changed. Review a new plan.")
+    return yield* new ReviewChanged({ message: "The installation state changed. Review a new plan." })
   }
   if (host.managed && !input.abort) yield* proveApp(host, origin)
   yield* fs.makeDirectory(dir, { recursive: true, mode: 0o700 })
   const enrolled = yield* fs.exists(dir + (webOnly ? "/token" : "/credential"))
   if ((input.finish || input.abort) && !(yield* fs.exists(dir + "/token"))) {
-    return yield* Effect.fail("Apply this plan first.")
+    return yield* new HostPrecondition({ message: "Apply this plan first.", next: "Run the plan with --apply." })
   }
   // A crash between redemption and durable storage needs a new one-use token.
   const token = enrolled ? yield* fs.readFileString(dir + "/token") : opaqueToken()
@@ -266,7 +289,9 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   })
   if (input.abort || (yield* fs.exists(aborting))) {
     yield* rollback
-    if (!input.abort) return yield* Effect.fail("The interrupted deployment was rolled back.")
+    if (!input.abort) {
+      return yield* new ReviewChanged({ message: "The interrupted deployment was rolled back. Review a new plan." })
+    }
     return yield* Console.log("Deployment canceled. Existing data retained.")
   }
   yield* Effect.gen(function*() {

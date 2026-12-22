@@ -20,6 +20,7 @@ import { readSigned, signRelease } from "../src/AppRelease.ts"
 import { environment } from "../src/AppSettings.ts"
 import { recover } from "../src/AppState.ts"
 import { docker, psql } from "../src/Docker.ts"
+import { HostPrecondition, HostStateInvalid, RecoveryRefused } from "../src/HostError.ts"
 import { write, writeText } from "../src/Installation.ts"
 import { replace, storedPoints } from "../src/PointDatabase.ts"
 import { readRestore } from "../src/RestoreState.ts"
@@ -158,7 +159,7 @@ Effect.gen(function*() {
     server,
     backup: Effect.die("Unexpected backup request"),
     https: Effect.die("Unexpected local HTTPS request"),
-    edge: Effect.fail("No edge in this rehearsal"),
+    edge: Effect.fail(new HostPrecondition({ message: "No edge in this rehearsal.", next: "Start the edge." })),
     postgres: Effect.succeed(pg),
     request: Effect.fnUntraced(function*(body: object) {
       const output = yield* docker(
@@ -167,10 +168,10 @@ Effect.gen(function*() {
       )
       if ("action" in body && body.action === "activateRestore" && loseActivation) {
         loseActivation = false
-        return yield* Effect.fail("Simulated lost activation response.")
+        return yield* new HostStateInvalid({ message: "Simulated lost activation response." })
       }
       return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(output.split("\n").at(-1)).pipe(
-        Effect.mapError(() => "Invalid operator response.")
+        Effect.mapError(() => new HostStateInvalid({ message: "Invalid operator response." }))
       )
     })
   }
@@ -305,7 +306,9 @@ Effect.gen(function*() {
     assert.equal(interrupted._tag, "Failure")
     assert.equal((yield* readRestore(root))?.receipt.stage, stage)
   }
-  assert.match(String(yield* Effect.flip(runPoint(host, restore, ticket))), /Restore blocked/)
+  const blocked = yield* Effect.flip(runPoint(host, restore, ticket))
+  assert.ok(blocked instanceof RecoveryRefused)
+  assert.equal(blocked.reason, "InProgress")
   assert.equal((yield* readRestore(root))?.receipt.stage, "blocked")
   yield* runPoint(host, { ...restore, action: "repairRestore", ticket }, randomUUID())
   yield* runPoint(host, restore, ticket)
@@ -330,10 +333,9 @@ Effect.gen(function*() {
   yield* query(db, "UPDATE app_migrations SET digest = 'invalid'; INSERT INTO rehearsal VALUES (3);", db + "_m")
   yield* runPoint(host, { action: "snapshot", slug, id, revision: 1 }, divergent)
   yield* runPoint(host, restore, randomUUID())
-  assert.match(
-    String(yield* Effect.flip(runPoint(host, { ...restore, point: divergent }, randomUUID()))),
-    /safety copy is active/
-  )
+  const recovered = yield* Effect.flip(runPoint(host, { ...restore, point: divergent }, randomUUID()))
+  assert.ok(recovered instanceof HostStateInvalid)
+  assert.equal(recovered.file, root + "/restore.json")
   assert.equal(yield* query(db, "SELECT * FROM rehearsal;", db), "1")
   assert.equal(yield* fs.readFileString(dir + "/settings.env"), settings)
   assert.equal((yield* readRestore(root))?.receipt.stage, "recovered")

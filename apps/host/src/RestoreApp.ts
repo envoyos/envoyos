@@ -15,6 +15,7 @@ import { readSigned } from "./AppRelease.ts"
 import { environment } from "./AppSettings.ts"
 import { activate, verifyPool } from "./AppStartup.ts"
 import type { summary } from "./AppState.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 import { write, writeText } from "./Installation.ts"
 import { previewSpace, replace } from "./PointDatabase.ts"
 import { capture, directory, load } from "./PointRecords.ts"
@@ -25,7 +26,7 @@ type Receipt = typeof RestoreReceipt.Type
 type Request = Exclude<typeof PointRequest.Type, { action: "snapshot" }>
 
 /** @internal */
-export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
+export const restoreApp = Effect.fn("Agent.restoreApp")(function*<E>(
   host: OperatorHost,
   app: Deployment,
   dir: string,
@@ -33,7 +34,7 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
   request: Request,
   operation: string,
   stopped: boolean,
-  progress: (receipt: Receipt) => Effect.Effect<void, unknown>
+  progress: (receipt: Receipt) => Effect.Effect<void, E>
 ) {
   const fs = yield* FileSystem.FileSystem
   const { id, slug, revision } = request
@@ -43,17 +44,21 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
   const ticket = request.action === "repairRestore" ? request.ticket : operation
   const resume = prior?.receipt.ticket === ticket ? prior : undefined
   if (prior && !resume && restoreActive(prior.receipt.stage)) {
-    return yield* Effect.fail("Finish the existing restore first.")
+    return yield* new RecoveryRefused({ message: "Finish the existing restore first.", reason: "InProgress" })
   }
-  if (request.action === "repairRestore" && !resume) return yield* Effect.fail("No matching interrupted restore.")
+  if (request.action === "repairRestore" && !resume) {
+    return yield* new RecoveryRefused({ message: "No matching interrupted restore.", reason: "Missing" })
+  }
   if (
     resume && (resume.receipt.id !== id || resume.receipt.revision !== revision ||
       resume.digest !== row.digest || resume.stopped !== stopped ||
       request.action === "restore" && resume.receipt.point !== request.point)
-  ) return yield* Effect.fail("Restore identity changed.")
+  ) return yield* new ReviewChanged({ message: "Restore identity changed. Refresh recovery points and review again." })
   if (resume && !restoreActive(resume.receipt.stage)) {
     yield* progress(resume.receipt)
-    if (resume.receipt.stage === "recovered") return yield* Effect.fail("Restore failed. The safety copy is active.")
+    if (resume.receipt.stage === "recovered") {
+      return yield* new HostStateInvalid({ message: "Restore failed. The safety copy is active.", file })
+    }
     return
   }
 
@@ -65,10 +70,10 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
     if (
       entry.publisher !== publisher || entry.point.slug !== slug || entry.schema.max < release.schema.min ||
       entry.schema.min > release.schema.max
-    ) return yield* Effect.fail("Choose a point compatible with the current publisher and schema.")
+    ) return yield* new HostUsage({ message: "Choose a point compatible with the current publisher and schema." })
 
     if (Object.keys(entry.settings).some((key) => !fields.some((field) => field.key === key))) {
-      return yield* Effect.fail("Choose a point compatible with the current settings.")
+      return yield* new HostUsage({ message: "Choose a point compatible with the current settings." })
     }
 
     return yield* environment(fields, entry.settings, {})
@@ -77,7 +82,10 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
   yield* verifyPool(postgres, dir, app)
   const create = Effect.fnUntraced(function*() {
     if (request.action !== "restore" || request.point === ticket || !row.restoreGeneration || row.pending) {
-      return yield* Effect.fail("Refresh recovery points before restoring.")
+      return yield* new HostPrecondition({
+        message: "Refresh recovery points before restoring.",
+        next: "Refresh recovery points."
+      })
     }
     yield* migrationSlot(postgres)
     yield* settings(request.point)
@@ -107,7 +115,7 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
   })
   let state: typeof State.Type = resume ?? (yield* create())
   const token = state.token
-  if (!token) return yield* Effect.fail("Missing restore credential.")
+  if (!token) return yield* new RecoveryRefused({ message: "Missing restore credential.", reason: "Missing" })
   const save = Effect.fnUntraced(function*(stage: Receipt["stage"], changes: Partial<Receipt> = {}) {
     const receipt = { ...state.receipt, ...changes, stage, at: yield* Clock.currentTimeMillis }
     const next = { ...state, receipt }
@@ -121,7 +129,7 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
     if (
       receipt.ticket !== ticket || receipt.id !== id || receipt.point !== state.receipt.point ||
       restoreActive(receipt.stage)
-    ) return yield* Effect.fail("No final recovery receipt.")
+    ) return yield* new RecoveryRefused({ message: "No final recovery receipt.", reason: "Mismatch" })
     yield* releaseWork(postgres, id, state.review?.plan.pending ?? [])
     const final = { receipt, digest, stopped, token: null }
     yield* write(file, final)
@@ -157,7 +165,7 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
       yield* save("verifying", { suppressed: review.plan.acknowledged.length, quarantined: review.plan.quarantined })
     }
     const review = state.review
-    if (!review) return yield* Effect.fail("Missing reconciliation plan.")
+    if (!review) return yield* new HostStateInvalid({ message: "Missing reconciliation plan.", file })
     yield* settleWork(postgres, id, review)
     if (!stopped) {
       yield* activate(host, dir, app, 120)
@@ -203,7 +211,12 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
       state = { ...state, resume: state.receipt.stage }
       yield* save("blocked")
     }
-    return yield* Effect.fail("Restore blocked. Check the host and retry the recorded operation.")
+    return yield* new RecoveryRefused({
+      message: "Restore blocked. Check the host and retry the recorded operation.",
+      reason: "InProgress"
+    })
   })))
-  if (state.receipt.stage === "recovered") return yield* Effect.fail("Restore failed. The safety copy is active.")
+  if (state.receipt.stage === "recovered") {
+    return yield* new HostStateInvalid({ message: "Restore failed. The safety copy is active.", file })
+  }
 })

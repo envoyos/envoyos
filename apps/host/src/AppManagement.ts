@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Console, Effect, FileSystem, Schema } from "effect"
+
 import { checkOrigin, detach, runCompose } from "./AppCompose.ts"
 import { dropDatabase } from "./AppDatabase.ts"
 import { forgetVersion } from "./AppImages.ts"
@@ -12,6 +13,7 @@ import { purgePoints } from "./AppPoints.ts"
 import { route } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"
 import { active, recover, root, summary } from "./AppState.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 
 /** @internal */
 export const manageApplication = Effect.fn("Applications.manage")(
@@ -28,9 +30,11 @@ export const manageApplication = Effect.fn("Applications.manage")(
     const row = yield* Schema.decodeUnknownEffect(summary)(result)
     const { id, status } = row
     if (expected !== undefined && row.revision !== expected) {
-      return yield* Effect.fail("The installation changed. Refresh and review again.")
+      return yield* new ReviewChanged({ message: "The installation changed. Refresh and review again." })
     }
-    if (row.restoring && action !== "doctor") return yield* Effect.fail("Finish recovery first.")
+    if (row.restoring && action !== "doctor") {
+      return yield* new RecoveryRefused({ message: "Finish recovery first.", reason: "InProgress" })
+    }
     let revision = row.revision
     yield* recover(host, row)
     const path = root(host) + "/" + id
@@ -43,22 +47,31 @@ export const manageApplication = Effect.fn("Applications.manage")(
     if (
       current && (current.app.id !== id || current.app.slug !== slug || current.app.project !== host.project ||
         !!current.app.managed !== host.managed)
-    ) return yield* Effect.fail("Wrong deployment for this installation.")
-    if (!current && action !== "lock") return yield* Effect.fail("Use the manager that installed this app.")
+    ) return yield* new HostStateInvalid({ message: "Wrong deployment for this installation." })
+    if (!current && action !== "lock") {
+      return yield* new HostUsage({ message: "Use the manager that installed this app." })
+    }
     if (action === "remove" && status !== "disabled" && status !== "removed") {
-      return yield* Effect.fail("Disable the application before removing it.")
+      return yield* new HostPrecondition({
+        message: "Disable the application before removing it.",
+        next: "Disable the application."
+      })
     }
     if (current?.app.managed && (action === "remove" || action === "disable")) {
       yield* route(host, current.app, false)
     }
     if (action === "purge") {
       if (!id || id !== confirm || status !== "removed" || !(yield* fs.exists(path))) {
-        return yield* Effect.fail(
-          "Remove the installation first and pass --confirm <installation UUID> from its operator directory."
-        )
+        return yield* new HostPrecondition({
+          message: "Remove the installation first and pass --confirm <installation UUID> from its operator directory.",
+          next: "Remove the installation."
+        })
       }
       if (row.cleanupPending) {
-        return yield* Effect.fail("Search deletions are still pending. Check the external index and retry purge.")
+        return yield* new HostPrecondition({
+          message: "Search deletions are still pending. Check the external index and retry purge.",
+          next: "Wait for search cleanup, then retry purge."
+        })
       }
       if (current?.app.managed) {
         yield* route(host, current.app, false)
@@ -74,7 +87,9 @@ export const manageApplication = Effect.fn("Applications.manage")(
         yield* Console.log("Delete the external database and application in your own hosting environment.")
       }
     }
-    if (action === "enable" && status !== "disabled") return yield* Effect.fail("Enable a disabled app only.")
+    if (action === "enable" && status !== "disabled") {
+      return yield* new HostUsage({ message: "Enable a disabled app only." })
+    }
     if (action === "enable" && current) {
       if (!current.app.manual) yield* start(host, current.dir, current.app)
       yield* checkOrigin(current.app).pipe(

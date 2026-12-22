@@ -1,4 +1,4 @@
-import { type ComponentProps, createContext, type ReactNode, use, useCallback, useMemo, useState } from "react"
+import { type ComponentProps, type ReactNode, useCallback } from "react"
 
 import {
   Autocomplete as AutocompleteRoot,
@@ -17,6 +17,7 @@ import { SearchIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
+import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
   fieldFocusWithin,
@@ -28,23 +29,12 @@ import {
   listPopup
 } from "./lib/select-styles.ts"
 
-interface FieldAnchor {
-  readonly field: HTMLDivElement | null
-  readonly setField: (element: HTMLDivElement | null) => void
-}
-
-const FieldAnchorContext = createContext<FieldAnchor | null>(null)
-
 /** The suggestions anchor to the whole field shell, not the inner input, so they match its width. */
-export const Autocomplete = ((props: ComponentProps<typeof AutocompleteRoot>) => {
-  const [field, setField] = useState<HTMLDivElement | null>(null)
-  const anchor = useMemo(() => ({ field, setField }), [field])
-  return (
-    <FieldAnchorContext value={anchor}>
-      <AutocompleteRoot {...props} />
-    </FieldAnchorContext>
-  )
-}) as typeof AutocompleteRoot
+export const Autocomplete = ((props: ComponentProps<typeof AutocompleteRoot>) => (
+  <FieldAnchorProvider>
+    <AutocompleteRoot {...props} />
+  </FieldAnchorProvider>
+)) as typeof AutocompleteRoot
 export const AutocompleteList = AutocompleteListPrimitive
 
 export function AutocompleteLabel({
@@ -75,7 +65,7 @@ export function AutocompleteInput({
   clearable = true,
   ...props
 }: AutocompleteInputProps) {
-  const anchor = use(FieldAnchorContext)
+  const anchor = useFieldAnchor()
   return (
     <div
       ref={anchor?.setField}
@@ -116,7 +106,7 @@ export function AutocompleteContent({
 }: ClassNameProp<Omit<ComponentProps<typeof AutocompleteContentPrimitive>, "children">> & {
   readonly children?: ReactNode
 }) {
-  const anchor = use(FieldAnchorContext)
+  const anchor = useFieldAnchor()
   return (
     <AutocompleteContentPrimitive
       {...(anchor?.field ? { anchor: anchor.field } : {})}

@@ -1,4 +1,4 @@
-import { type ComponentProps, createContext, type ReactNode, use, useCallback, useState } from "react"
+import { type ComponentProps, createContext, type ReactNode, use, useCallback } from "react"
 
 import {
   CalendarDay,
@@ -21,24 +21,30 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "./icons.
 import { calendarGridClass, dayClass, navButton, weekdayClass } from "./calendar.tsx"
 import { useHaptics } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
+import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"
 import { floatingSurface, POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import { fieldFocusWithin, fieldHover } from "./lib/select-styles.ts"
 
 type RootProps = ComponentProps<typeof DatePickerRoot>
-/** The calendar anchors to the whole field shell rather than the focused input. */
-const FieldContext = createContext<{ readonly field: HTMLDivElement | null; readonly range: boolean }>({
-  field: null,
-  range: false
-})
+// Whether the picker selects a range, for the calendar grid's range styling.
+const RangeContext = createContext(false)
 
 export type DatePickerProps = ClassNameProp<Omit<RootProps, "children">> & {
   readonly children?: ReactNode
 }
 
-/** The field shell: inputs, then the clear and calendar buttons. */
-export function DatePicker({ className, onValueChange, children, ...props }: DatePickerProps) {
+/** The field shell: inputs, then the clear and calendar buttons. The calendar anchors to the whole shell. */
+export function DatePicker(props: DatePickerProps) {
+  return (
+    <FieldAnchorProvider>
+      <DatePickerField {...props} />
+    </FieldAnchorProvider>
+  )
+}
+
+function DatePickerField({ className, onValueChange, children, ...props }: DatePickerProps) {
   const haptic = useHaptics()
-  const [field, setField] = useState<HTMLDivElement | null>(null)
+  const anchor = useFieldAnchor()
   const change = useCallback<NonNullable<RootProps["onValueChange"]>>(
     (value, details) => {
       haptic("selection")
@@ -49,7 +55,7 @@ export function DatePicker({ className, onValueChange, children, ...props }: Dat
   return (
     <DatePickerRoot
       {...props}
-      ref={setField}
+      ref={anchor?.setField}
       onValueChange={change}
       className={cn(
         "group/picker flex h-8 pointer-coarse:h-11 w-full max-w-80 min-w-0 items-center gap-1 rounded-md bg-panel shadow-hairline ps-2.5 pe-1 text-fg transition-[background-color,box-shadow] duration-150",
@@ -61,7 +67,7 @@ export function DatePicker({ className, onValueChange, children, ...props }: Dat
         className
       )}
     >
-      <FieldContext value={{ field, range: props.mode === "range" }}>{children}</FieldContext>
+      <RangeContext value={props.mode === "range"}>{children}</RangeContext>
     </DatePickerRoot>
   )
 }
@@ -159,7 +165,8 @@ export function DatePickerContent({
   align = "start",
   ...props
 }: DatePickerContentProps) {
-  const { field, range } = use(FieldContext)
+  const field = useFieldAnchor()?.field
+  const range = use(RangeContext)
   return (
     <DatePickerContentPrimitive
       {...(field ? { anchor: field } : {})}

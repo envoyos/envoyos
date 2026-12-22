@@ -1,4 +1,4 @@
-import { type ComponentProps, createContext, type ReactNode, use, useCallback, useMemo, useState } from "react"
+import { type ComponentProps, type ReactNode, useCallback } from "react"
 
 import {
   Combobox as ComboboxRoot,
@@ -23,6 +23,7 @@ import { CheckIcon, ChevronDownIcon, XIcon } from "./icons.tsx"
 import { useHaptics } from "./haptics.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
+import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
   fieldFocusWithin,
@@ -35,23 +36,12 @@ import {
   listPopup
 } from "./lib/select-styles.ts"
 
-interface FieldAnchor {
-  readonly field: HTMLDivElement | null
-  readonly setField: (element: HTMLDivElement | null) => void
-}
-
-const FieldAnchorContext = createContext<FieldAnchor | null>(null)
-
 /** The popup anchors to the whole field, not the inner input, so it matches the field's width. */
-export const Combobox = ((props: ComponentProps<typeof ComboboxRoot>) => {
-  const [field, setField] = useState<HTMLDivElement | null>(null)
-  const anchor = useMemo(() => ({ field, setField }), [field])
-  return (
-    <FieldAnchorContext value={anchor}>
-      <ComboboxRoot {...props} />
-    </FieldAnchorContext>
-  )
-}) as typeof ComboboxRoot
+export const Combobox = ((props: ComponentProps<typeof ComboboxRoot>) => (
+  <FieldAnchorProvider>
+    <ComboboxRoot {...props} />
+  </FieldAnchorProvider>
+)) as typeof ComboboxRoot
 export { ComboboxValue }
 
 export function ComboboxLabel({
@@ -74,7 +64,7 @@ export function ComboboxField({
   readonly className?: string
   readonly children: ReactNode
 }) {
-  const anchor = use(FieldAnchorContext)
+  const anchor = useFieldAnchor()
   return (
     <div
       ref={anchor?.setField}
@@ -221,7 +211,7 @@ export function ComboboxContent({
 }: ClassNameProp<Omit<ComponentProps<typeof ComboboxContentPrimitive>, "children">> & {
   readonly children?: ReactNode
 }) {
-  const anchor = use(FieldAnchorContext)
+  const anchor = useFieldAnchor()
   return (
     <ComboboxContentPrimitive
       {...(anchor?.field ? { anchor: anchor.field } : {})}

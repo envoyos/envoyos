@@ -15,7 +15,15 @@ import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 import { Clock, Context, Effect, Metric, Schema } from "effect"
 
 import { dispatchOrder } from "./DispatchPolicy.ts"
-import { AutomationProof, ScheduleProof, submitIn, TelegramProof, ToolProof, validatePayload } from "./Installed.ts"
+import {
+  AppCallProof,
+  AutomationProof,
+  ScheduleProof,
+  submitIn,
+  TelegramProof,
+  ToolProof,
+  validatePayload
+} from "./Installed.ts"
 import { conflict, JobError } from "./Jobs.ts"
 import { permitted } from "./leases/Proofs.ts"
 import { finish } from "./leases/Settlement.ts"
@@ -207,6 +215,13 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       })
       yield* transition(tx, row, worker, "claimed", { status: "running" })
 
+      const caller = Schema.is(AppCallProof)(row.checkpoint) ? row.checkpoint : undefined
+      // `permitted` just found the caller active, so its row is there.
+      const [calling] = caller
+        ? yield* tx.select({ slug: installations.slug }).from(installations).where(
+          eq(installations.id, caller.caller)
+        )
+        : []
       const [traceId, parentSpanId] = row.originatingSpan?.split(":") ?? []
       assignments.push({
         id: row.id,
@@ -223,7 +238,15 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
             }
           }),
         ...(Schema.is(ToolProof)(row.checkpoint) && { tool: row.checkpoint }),
-        ...(Schema.is(TelegramProof)(row.checkpoint) &&
+        ...(caller && calling && {
+          caller: {
+            installation: caller.caller,
+            app: calling.slug,
+            operation: caller.operation.slice(0, caller.operation.lastIndexOf("@")),
+            version: Number(caller.operation.slice(caller.operation.lastIndexOf("@") + 1))
+          }
+        }),
+        ...(!caller && Schema.is(TelegramProof)(row.checkpoint) &&
           { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
         job: row.job,
         version: row.version,

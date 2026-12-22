@@ -30,6 +30,7 @@ import { Effect, Schema, Stream } from "effect"
 import { type HttpClient, HttpServerResponse } from "effect/http"
 
 import { IntelligenceSettings } from "../../config/IntelligenceSettings.ts"
+import { call } from "../applications/Calls.ts"
 import { publishInstalled } from "../events/Publish.ts"
 import { connections } from "../integrations/Installed.ts"
 import { notify, preferencesOf } from "../notifications/Installed.ts"
@@ -206,6 +207,7 @@ export const serve = Effect.fn("Installed.service")(function*(
       return json(yield* preferencesOf(principal.owner, client, resource, payload))
     }
     if (operation === "jobs.run") return json(yield* jobs(app, principal.owner, resource, payload))
+    if (operation === "apps.call") return json(yield* call(client, principal.owner, resource, payload))
     if (operation === "agents.run") return json(yield* agents(principal, app, resource, payload))
     if (operation !== "intelligence.use") return json(yield* connections(principal, app, operation, resource, payload))
 

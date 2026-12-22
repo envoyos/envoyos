@@ -166,6 +166,7 @@ const authorize = Effect.fnUntraced(
           !client.grants.includes("services.background") ||
           !(request.operation === "services.background" && request.resource === "revision" &&
             request.payload === null) && ![
+            "apps.call",
             "storage.objects.reserve",
             "storage.objects.write",
             "storage.objects.publish",
@@ -249,6 +250,7 @@ const authorize = Effect.fnUntraced(
     }
     if (
       [
+        "apps.call",
         "events.publish",
         "jobs.run",
         "notifications.send",

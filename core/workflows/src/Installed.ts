@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installations } from "@envoyos/applications/Schema"
+import { appLinks, installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
@@ -11,6 +11,7 @@ import { submissionTrace } from "@envoyos/database/TraceContext"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
+import type { Provided } from "@envoyos/sdk/Operations"
 import { and, count, eq } from "drizzle-orm"
 import { Clock, Context, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 import { isDeepStrictEqual } from "node:util"
@@ -155,7 +156,33 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
     return yield* new JobError({ reason: "Denied" })
   }
 
-  return { definition, revision: installation.revision, restoreGeneration: installation.restoreGeneration }
+  return {
+    definition,
+    provides: installation.release.manifest.provides,
+    revision: installation.revision,
+    restoreGeneration: installation.restoreGeneration
+  }
+})
+
+/**
+ * Whether a run submitted under `proof` waits for the owner's approval. An MCP tool asks for every write. Another
+ * app's call asks only when the owner set its link to `ask` or the provider marks the operation `approval: "always"`,
+ * since the owner already granted it in review. A link that is gone asks.
+ * @internal
+ */
+export const asksOwner = Effect.fnUntraced(function*(
+  tx: Transaction,
+  provides: ReadonlyArray<Provided> | undefined,
+  proof: object | null | undefined
+) {
+  if (Schema.is(AppCallProof)(proof)) {
+    const [link] = yield* tx.select({ mode: appLinks.mode }).from(appLinks).where(eq(appLinks.id, proof.link))
+    const operation = provides?.find((item) => item.name + "@" + item.version === proof.operation)
+
+    return link?.mode !== "allow" || operation?.approval === "always"
+  }
+
+  return !!proof && "write" in proof && proof.write === true
 })
 
 /**
@@ -184,14 +211,15 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     | typeof ToolProof.Type
     | typeof AutomationProof.Type
     | typeof TelegramProof.Type
-    | typeof HomeProof.Type,
+    | typeof HomeProof.Type
+    | typeof AppCallProof.Type,
   source?: "interval",
   expiresAt?: number
 ) {
   if (!Schema.is(Submission)(request)) return yield* invalid
 
   const { job, version, input } = request
-  const { definition, revision, restoreGeneration } = yield* workload(tx, app, job)
+  const { definition, provides, revision, restoreGeneration } = yield* workload(tx, app, job)
   if ((source === "interval") !== (definition.intervalMinutes !== undefined)) {
     return yield* new JobError({ reason: "Denied" })
   }
@@ -230,6 +258,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     .where(and(eq(runs.app, app), inLiterals(runs.status, nonTerminal)))
   if (pending.total >= limits.capacity) return yield* new JobError({ reason: "Busy" })
 
+  const asks = yield* asksOwner(tx, provides, proof)
   const now = yield* Clock.currentTimeMillis
   const [row] = yield* tx.insert(runs).values({
     app,
@@ -243,7 +272,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     installationRevision: revision,
     restoreGeneration,
     checkpoint: proof ?? null,
-    status: proof && "write" in proof && proof.write ? "waiting_approval" : "waiting_capacity",
+    status: asks ? "waiting_approval" : "waiting_capacity",
     originatingSpan: yield* submissionTrace,
     created: now,
     updated: now,
@@ -261,7 +290,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     progress: 0
   })
 
-  if (proof && "write" in proof && proof.write) yield* approval(tx, row)
+  if (asks) yield* approval(tx, row)
 
   return row
 })

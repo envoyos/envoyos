@@ -3,8 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installations } from "@envoyos/applications/Schema"
-import type { Transaction } from "@envoyos/database/Database"
+import * as Links from "@envoyos/applications/Links"
+import { appLinks, installations } from "@envoyos/applications/Schema"
+import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
 import { executions, rules } from "@envoyos/events/Schema"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
@@ -12,7 +13,15 @@ import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import { released } from "../Approvals.ts"
-import { AutomationProof, HomeProof, ScheduleProof, TelegramProof, ToolProof } from "../Installed.ts"
+import {
+  AppCallProof,
+  asksOwner,
+  AutomationProof,
+  HomeProof,
+  ScheduleProof,
+  TelegramProof,
+  ToolProof
+} from "../Installed.ts"
 import { schedules } from "../scheduling/Schema.ts"
 import type { Run } from "../Schema.ts"
 
@@ -39,9 +48,41 @@ export interface Handoff<E> {
 }
 
 /**
+ * Whether another app's call still stands for the provider run `row`: the caller is active, healthy and holds
+ * `apps.call`, its link is granted at exactly the proof's revision, the provider is the running installation of that
+ * link's publisher and still provides the operation to apps with the pinned contract through the run's job, and the
+ * `apps` kill switch blocks neither app. A revocation or mode change bumps the revision, so it fails this check.
+ * @internal
+ */
+export const appCallStands = Effect.fnUntraced(function*(
+  tx: Transaction,
+  row: Pick<Run, "app" | "job">,
+  proof: typeof AppCallProof.Type
+) {
+  const [caller] = yield* tx.select().from(installations).where(eq(installations.id, proof.caller)).for("share")
+  if (
+    !caller?.credential || caller.restoring || caller.status !== "active" || !caller.healthy ||
+    !caller.grants.includes("apps.call")
+  ) return false
+
+  const [link] = yield* tx.select().from(appLinks).where(and(
+    eq(appLinks.id, proof.link),
+    eq(appLinks.caller, proof.caller),
+    eq(appLinks.kind, "operation")
+  ))
+  if (!link || link.name + "@" + link.version !== proof.operation) return false
+
+  const found = yield* Links.current(proof.caller, link).pipe(Effect.provideService(CurrentTransaction, tx))
+
+  return found?.link.revision === proof.linkRevision && found.provider.id === row.app &&
+    found.operation?.job === row.job
+})
+
+/**
  * Whether the run's owner, installation generation and checkpoint proof still permit the handoff. A schedule,
  * Telegram link, automation step or tool grant that changed since submission refuses it, and so does a Home run whose
- * operation the current release no longer provides to Home. Tagged proofs are tested before the untagged ones, since
+ * operation the current release no longer provides to Home, and another app's call whose grant no longer stands or
+ * that waits for an approval of this exact input. Tagged proofs are tested before the untagged ones, since
  * `TelegramProof` matches any checkpoint with a UUID `link`.
  * @internal
  */
@@ -61,6 +102,13 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
     return installation.release.manifest.provides?.some((item) =>
       item.name === operation && item.version === version && item.job === row.job && item.audiences.includes("home")
     ) ?? false
+  }
+
+  if (Schema.is(AppCallProof)(row.checkpoint)) {
+    if (!(yield* appCallStands(tx, row, row.checkpoint))) return false
+
+    return !(yield* asksOwner(tx, installation.release.manifest.provides, row.checkpoint)) ||
+      (yield* released(tx, row))
   }
 
   if (Schema.is(ScheduleProof)(row.checkpoint)) {

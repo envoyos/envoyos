@@ -15,7 +15,7 @@ import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sd
 import { Unsupported } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
-import { submitIn, TelegramProof } from "@envoyos/workflows/Installed"
+import { AppCallProof, submitIn, TelegramProof } from "@envoyos/workflows/Installed"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { advance } from "@envoyos/workflows/Journal"
 import { dispatch, exchange, workerCredential } from "@envoyos/workflows/Leases"
@@ -26,6 +26,7 @@ import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse 
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { context } from "../../platform/http/Request.ts"
+import { call } from "../applications/Calls.ts"
 import { publishInstalled } from "../events/Publish.ts"
 import { readVersioned } from "../identity/Installed.ts"
 import { serve } from "../identity/Services.ts"
@@ -176,6 +177,17 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         if (op.capability === "jobs.run") {
           return { value: yield* jobsIn(tx, installation.id, owner, op.resource, op.payload) }
         }
+        if (op.capability === "apps.call") {
+          // The provider run is submitted and awaited after this lease check commits, then the lease is checked again.
+          const origin = { run: op.id, checkpoint }
+          return Effect.gen(function*() {
+            const value = yield* call(installation, owner, op.resource, op.payload, origin).pipe(
+              Effect.catchTag("ServiceError", (error) => Effect.succeed({ failure: error.reason }))
+            )
+            yield* leased
+            return HttpServerResponse.jsonUnsafe({ value }, { headers })
+          })
+        }
         if (op.capability === "telegram.commands") {
           if (op.payload !== null) return yield* new Invalid()
           if (op.resource === "link") return { value: yield* linkStatus(tx, owner) }
@@ -219,7 +231,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
               op.resource,
               op.payload,
               tx,
-              Schema.is(TelegramProof)(checkpoint) ? checkpoint.link : undefined
+              Schema.is(TelegramProof)(checkpoint) && !Schema.is(AppCallProof)(checkpoint) ? checkpoint.link : undefined
             )
           }
         }

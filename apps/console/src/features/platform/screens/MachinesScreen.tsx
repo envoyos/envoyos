@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { IllustrationServers } from "@envoyos/ui/illustrations/infrastructure"
 import { useParams } from "@tanstack/react-router"
 
 import { Breakdown } from "../../../components/Breakdown.tsx"
+import { NotFound } from "../../../components/NotFound.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -39,14 +39,11 @@ function Machines({ machines }: { machines: ReadonlyArray<Machine> }) {
 
   if (machineId !== undefined && !selected) {
     return (
-      <section className="grid min-h-[min(45dvh,24rem)] content-center justify-items-center gap-3 p-5 text-center text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
-        <IllustrationServers />
-        <h2>Machine not found</h2>
-        <p className="max-w-sm text-xs leading-relaxed">
-          It may have been revoked, or the link is incomplete. Check the list of paired machines.
-        </p>
-        <a href={href("machines")} className="text-xs text-accent hover:underline">Back to machines</a>
-      </section>
+      <NotFound
+        title="We couldn’t find this machine"
+        description="It may have been revoked, or the link is incomplete."
+        back={{ href: href("machines"), label: "Back to machines" }}
+      />
     )
   }
 

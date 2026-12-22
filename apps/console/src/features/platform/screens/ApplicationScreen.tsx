@@ -4,10 +4,10 @@
  * @since 0.0.1
  */
 import { buttonVariants } from "@envoyos/ui/button"
-import { IllustrationProjects } from "@envoyos/ui/illustrations/workspace"
 import { Outlet, useLocation, useParams } from "@tanstack/react-router"
 import { useLayoutEffect, useRef } from "react"
 
+import { NotFound } from "../../../components/NotFound.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -59,14 +59,11 @@ function Missing() {
   const { href } = useScreen()
 
   return (
-    <section className="grid min-h-[min(45dvh,24rem)] content-center justify-items-center gap-3 p-5 text-center text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
-      <IllustrationProjects />
-      <h2>App not found</h2>
-      <p className="max-w-sm text-xs leading-relaxed">
-        It may have been uninstalled, or the link is incomplete. Check the list of apps.
-      </p>
-      <a href={href("applications")} className="text-xs text-accent hover:underline">Back to applications</a>
-    </section>
+    <NotFound
+      title="We couldn’t find this app"
+      description="It may have been uninstalled, or the link is incomplete."
+      back={{ href: href("applications"), label: "Back to applications" }}
+    />
   )
 }
 

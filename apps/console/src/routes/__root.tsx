@@ -22,7 +22,8 @@ export interface ConsoleContext {
 }
 
 /**
- * Common parent for overview and resource pages.
+ * Common parent for overview and resource pages. Unknown paths inside the shell match `/_app/$`; this fallback only
+ * answers outside it.
  * @stability unstable
  * @category navigation
  * @since 0.0.1
@@ -30,8 +31,8 @@ export interface ConsoleContext {
 export const Route = createRootRouteWithContext<ConsoleContext>()({
   notFoundComponent: () => (
     <main className="grid min-h-dvh place-content-center gap-3 text-sm">
-      <h1>Page not found</h1>
-      <Link className="text-accent hover:underline" to="/" search>Back to overview</Link>
+      <h1>This page doesn’t exist.</h1>
+      <Link className="text-accent hover:underline" to="/" search>Go to the overview</Link>
     </main>
   )
 })

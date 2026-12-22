@@ -27,7 +27,7 @@ export function RouteFailure({ reset }: ErrorComponentProps) {
 
   return (
     <LoadFailure
-      name="this page"
+      subject="this page"
       offline={!navigator.onLine}
       retry={() => {
         reset()

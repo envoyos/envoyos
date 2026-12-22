@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root"
 import { Route as AppRouteImport } from "./routes/_app"
 import { Route as AppIndexRouteImport } from "./routes/_app/index"
+import { Route as AppSplatRouteImport } from "./routes/_app/$"
 import { Route as AppAccountsRouteImport } from "./routes/_app/accounts"
 import { Route as AppActivityRouteImport } from "./routes/_app/activity"
 import { Route as AppAgentRunsRouteImport } from "./routes/_app/agent-runs"
@@ -85,6 +86,11 @@ const AppRoute = AppRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: "/",
   path: "/",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSplatRoute = AppSplatRouteImport.update({
+  id: "/$",
+  path: "/$",
   getParentRoute: () => AppRoute,
 } as any)
 const AppAccountsRoute = AppAccountsRouteImport.update({
@@ -427,6 +433,7 @@ const AppApplicationsAppIdSettingsRoute =
 
 export interface FileRoutesByFullPath {
   "/": typeof AppIndexRoute
+  "/$": typeof AppSplatRoute
   "/accounts": typeof AppAccountsRouteWithChildren
   "/activity": typeof AppActivityRoute
   "/agent-runs": typeof AppAgentRunsRouteWithChildren
@@ -495,6 +502,7 @@ export interface FileRoutesByFullPath {
   "/applications/$appId/": typeof AppApplicationsAppIdIndexRoute
 }
 export interface FileRoutesByTo {
+  "/$": typeof AppSplatRoute
   "/accounts": typeof AppAccountsRouteWithChildren
   "/activity": typeof AppActivityRoute
   "/agent-runs": typeof AppAgentRunsRouteWithChildren
@@ -565,6 +573,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/_app": typeof AppRouteWithChildren
+  "/_app/$": typeof AppSplatRoute
   "/_app/accounts": typeof AppAccountsRouteWithChildren
   "/_app/activity": typeof AppActivityRoute
   "/_app/agent-runs": typeof AppAgentRunsRouteWithChildren
@@ -637,6 +646,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | "/"
+    | "/$"
     | "/accounts"
     | "/activity"
     | "/agent-runs"
@@ -705,6 +715,7 @@ export interface FileRouteTypes {
     | "/applications/$appId/"
   fileRoutesByTo: FileRoutesByTo
   to:
+    | "/$"
     | "/accounts"
     | "/activity"
     | "/agent-runs"
@@ -774,6 +785,7 @@ export interface FileRouteTypes {
   id:
     | "__root__"
     | "/_app"
+    | "/_app/$"
     | "/_app/accounts"
     | "/_app/activity"
     | "/_app/agent-runs"
@@ -861,6 +873,13 @@ declare module "@tanstack/react-router" {
       path: "/"
       fullPath: "/"
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/$": {
+      id: "/_app/$"
+      path: "/$"
+      fullPath: "/$"
+      preLoaderRoute: typeof AppSplatRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/accounts": {
@@ -1472,6 +1491,7 @@ const AppApplicationsAppIdRouteRouteWithChildren =
   )
 
 interface AppRouteChildren {
+  AppSplatRoute: typeof AppSplatRoute
   AppAccountsRoute: typeof AppAccountsRouteWithChildren
   AppActivityRoute: typeof AppActivityRoute
   AppAgentRunsRoute: typeof AppAgentRunsRouteWithChildren
@@ -1527,6 +1547,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppSplatRoute: AppSplatRoute,
   AppAccountsRoute: AppAccountsRouteWithChildren,
   AppActivityRoute: AppActivityRoute,
   AppAgentRunsRoute: AppAgentRunsRouteWithChildren,

@@ -230,8 +230,11 @@ function Editor({ children, surface, theme, launch }: Props & {
   )
 }
 
-/** Mount once inside the authenticated app registry. Previews never contact the API.
+/**
+ * Mount once inside the authenticated app registry. Previews never contact the API.
  * @stability unstable
+ * @category components
+ * @since 0.0.1
  */
 export function Preferences(props: Props) {
   const launch = useLaunch()

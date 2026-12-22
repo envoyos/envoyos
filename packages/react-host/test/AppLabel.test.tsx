@@ -1,3 +1,6 @@
+/**
+ * Which mark an application label renders.
+ */
 import { assert, it } from "@effect/vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 

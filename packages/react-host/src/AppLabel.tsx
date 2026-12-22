@@ -6,6 +6,7 @@
 import { brandImageAt } from "@envoyos/react/Branding"
 import { LayoutGridIcon } from "@envoyos/ui/icons"
 import { createContext, use, useState } from "react"
+
 import { identity } from "./IdentityMark.tsx"
 
 /**
@@ -18,7 +19,12 @@ export const AppIdentities = createContext<
   ReadonlyMap<string, { slug?: string; name: string; origin?: string | undefined; icon?: string | undefined }>
 >(new Map())
 
-/** Display a slug as words without changing its routing key. */
+/**
+ * Display a slug as words without changing its routing key.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export function appName(app: string) {
   if (/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(app)) return "App " + app.slice(0, 8)
   return identity?.apps[app]?.name ?? app.replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
@@ -65,6 +71,12 @@ export function AppMark({ app, large = false }: { app: string; large?: boolean }
   )
 }
 
+/**
+ * An application's mark beside its display name.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function AppLabel({ app }: { app: string }) {
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle">

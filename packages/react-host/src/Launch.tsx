@@ -14,6 +14,7 @@ import { Cause, Clock, Data, Effect, Option, Predicate } from "effect"
 import { HttpClient, HttpClientError } from "effect/http"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useState } from "react"
+
 import { IdentityMark } from "./IdentityMark.tsx"
 
 type Surface = "home" | "console"

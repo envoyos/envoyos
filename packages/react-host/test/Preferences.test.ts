@@ -1,9 +1,13 @@
+/**
+ * How host preferences refresh, merge conflicts and survive outages.
+ */
 import { assert, it } from "@effect/vitest"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, Option } from "effect"
 import { FetchHttpClient, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { AsyncResult, Atom, AtomRegistry, Reactivity } from "effect/reactivity"
+
 import { homeChanges } from "../src/HomeChanges.ts"
 import { preferenceRequest, retainOnOutage } from "../src/Preferences.tsx"
 

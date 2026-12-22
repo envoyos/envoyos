@@ -7,6 +7,7 @@
 import type { ReactNode } from "react"
 
 import { ThemeSwitch } from "@envoyos/ui/theme"
+
 import { identity, IdentityMark } from "./IdentityMark.tsx"
 
 /**

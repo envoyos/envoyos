@@ -26,12 +26,32 @@ const transfer = Effect.gen(function*() {
     return HttpServerResponse.empty({ status: 200 })
   }
   const { size } = yield* local.head(grant.key)
-  return HttpServerResponse.stream(local.read(grant.key), {
+  const headers = {
+    "accept-ranges": "bytes",
+    "content-disposition": contentDisposition("attachment", grant.name),
+    "content-type": "application/octet-stream",
+    "x-content-type-options": "nosniff"
+  }
+
+  // One `bytes=start-end` or `bytes=start-` range. Any other form is ignored and the whole file is sent, as RFC 9110
+  // allows.
+  const range = /^bytes=(\d{1,16})-(\d{0,16})$/.exec(request.headers.range ?? "")
+  if (!range) {
+    return HttpServerResponse.stream(local.read(grant.key), { headers: { ...headers, "content-length": String(size) } })
+  }
+
+  const start = Number(range[1])
+  const end = Math.min(range[2] ? Number(range[2]) : size - 1, size - 1)
+  if (start > end) {
+    return HttpServerResponse.empty({ status: 416, headers: { ...headers, "content-range": "bytes */" + size } })
+  }
+
+  return HttpServerResponse.stream(local.read(grant.key, { start, end }), {
+    status: 206,
     headers: {
-      "content-disposition": contentDisposition("attachment", grant.name),
-      "content-type": "application/octet-stream",
-      "x-content-type-options": "nosniff",
-      "content-length": String(size)
+      ...headers,
+      "content-length": String(end - start + 1),
+      "content-range": "bytes " + start + "-" + end + "/" + size
     }
   })
 }).pipe(Effect.catch((error) =>

@@ -78,6 +78,12 @@ layer(Postgres.storage, { timeout: "90 seconds" })("File placement", (it) => {
         const url = yield* provider.signRead("local", row.key, "download.bin")
         const response = yield* Effect.promise(() => api.handler(new Request(url), context))
         assert.strictEqual(sha256Hex(new Uint8Array(yield* Effect.promise(() => response.arrayBuffer()))), row.sha256)
+        const ranged = yield* Effect.promise(() =>
+          api.handler(new Request(url, { headers: { range: "bytes=1-2" } }), context)
+        )
+        assert.strictEqual(ranged.status, 206)
+        assert.strictEqual(ranged.headers.get("content-range"), "bytes 1-2/" + body.length)
+        assert.deepStrictEqual(Buffer.from(yield* Effect.promise(() => ranged.arrayBuffer())), body.subarray(1, 3))
         const native = provider.product("notes")
         yield* native.put("entries/one.txt", Buffer.from("one"), "text/plain")
         assert.deepStrictEqual(yield* native.head("entries/one.txt"), { bytes: 3, contentType: "text/plain" })

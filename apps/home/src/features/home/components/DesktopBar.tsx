@@ -142,9 +142,9 @@ export function DesktopBar(
         <Popover open={calendar} onOpenChange={setCalendar} presentation="popover" modal={false}>
           <PopoverTrigger
             bare
-            aria-label="Calendar"
             className="h-8 cursor-pointer rounded-md px-2 hover:bg-hover aria-expanded:bg-pressed active:bg-pressed"
           >
+            <span className="sr-only">Calendar,</span>
             <Clock />
           </PopoverTrigger>
           <PopoverContent

@@ -139,7 +139,7 @@ export function Shortcuts(
         <ContextMenuTrigger
           tabIndex={-1}
           className="absolute inset-0 outline-none focus-visible:focus-ring"
-          aria-label="Desktop options"
+          data-desktop-background
           onClick={() => select([])}
         />
         <ContextMenuContent className="pointer-events-auto">
@@ -180,7 +180,6 @@ export function Shortcuts(
                   className={(Math.floor(index / 16) !== current ? "max-md:hidden " : "") +
                     "pointer-events-auto mx-auto grid w-full max-w-[92px] justify-items-center gap-1 rounded-xl px-1 py-1.5 text-white hover:bg-white/10 data-open:bg-white/20 aria-selected:bg-white/25 max-md:col-auto! max-md:row-auto!"}
                   role="option"
-                  aria-label={app.name}
                   aria-selected={selected}
                   tabIndex={app.id === roving ? 0 : -1}
                   onFocus={() => focus(app.id)}
@@ -262,6 +261,7 @@ export function Shortcuts(
                   }}
                 >
                   <span
+                    aria-hidden="true"
                     className="pointer-events-none block max-w-full drop-shadow-md"
                     style={{ width: size, height: size }}
                   >

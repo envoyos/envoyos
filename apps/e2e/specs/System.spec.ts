@@ -202,7 +202,7 @@ previewTest("Home skips the desktop background when tabbing", async ({ page }) =
 
   for (let step = 0; step < 30; step++) {
     await page.keyboard.press("Tab")
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).not.toBe("Desktop options")
+    expect(await page.evaluate(() => document.activeElement?.hasAttribute("data-desktop-background"))).toBe(false)
   }
 })
 
@@ -470,7 +470,7 @@ previewTest("screen previews are linkable and cannot submit live operations", as
   await panel.getByRole("button", { name: "Network", exact: true }).click()
   await panel.getByRole("combobox", { name: "Dashboard" }).selectOption("offline")
   await page.reload()
-  await expect(widgets.getByRole("button", { name: "Open Calendar" })).toBeVisible()
+  await expect(widgets.getByRole("button", { name: /^Open Calendar,/ })).toBeVisible()
   await expect(widgets.getByText("Unread")).toHaveCount(0)
 
   await page.keyboard.press("Control+.")

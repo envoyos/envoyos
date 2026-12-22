@@ -159,8 +159,8 @@ export function ClassicCard(
       size="custom"
       className={card + (small ? "" : " h-full")}
       onClick={() => show(item.id)}
-      aria-label={"Open " + item.name}
     >
+      <span className="sr-only">{"Open " + item.name + ","}</span>
       <DateCard small={small} />
     </Button>
   )

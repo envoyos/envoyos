@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { docker } from "@envoyos/host/Docker"
-import { Config, Console, Effect, Redacted, Schedule, Schema, Stream } from "effect"
+import { Config, Console, Duration, Effect, Redacted, Schedule, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createServer, isIPv4 } from "node:net"
 import { networkInterfaces } from "node:os"
@@ -187,5 +187,6 @@ export const startServer = Effect.fn("Dev.startServer")(function*(
       ),
       Effect.raceFirst(stopped)
     )
-  return Effect.raceFirst(stopped, docker(["wait", edge]).pipe(Effect.asVoid))
+  // `docker wait` blocks until the edge exits, which is the whole session.
+  return Effect.raceFirst(stopped, docker(["wait", edge], { timeout: Duration.infinity }).pipe(Effect.asVoid))
 })

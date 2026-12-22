@@ -115,6 +115,7 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
 
   return (
     <form
+      noValidate
       className="grid gap-3 border-t border-hairline pt-4 text-sm"
       onSubmit={(event) => {
         event.preventDefault()
@@ -162,16 +163,12 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
         <ExportStatus />
       </div>
       {stale && <StaleDraft revision={status.revision} compare={compare} />}
-      <form.Subscribe selector={(state) => state.canSubmit}>
-        {(valid) => (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" variant="secondary" disabled={disabled || stale || !valid}>
-              Review service settings
-            </Button>
-            {draft !== undefined && <Button type="button" variant="ghost" onClick={discard}>Discard draft</Button>}
-          </div>
-        )}
-      </form.Subscribe>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" variant="secondary" disabled={disabled || stale}>
+          Review service settings
+        </Button>
+        {draft !== undefined && <Button type="button" variant="ghost" onClick={discard}>Discard draft</Button>}
+      </div>
     </form>
   )
 }

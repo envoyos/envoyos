@@ -188,6 +188,7 @@ export function HostControls({ status, services, checks, host, offline, refresh,
         <>
           {!services && (
             <form
+              noValidate
               className="grid gap-3"
               onSubmit={(event) => {
                 event.preventDefault()
@@ -229,6 +230,9 @@ export function HostControls({ status, services, checks, host, offline, refresh,
                 )}
               />
               {stale && <StaleDraft revision={revision} compare={() => setDrafts({ ...drafts, runtime: revision })} />}
+              <runtime.Subscribe selector={(state) => state.submissionAttempts > 0 && !state.isValid}>
+                {(rejected) => rejected && <p role="alert" className="text-danger">Check the highlighted fields.</p>}
+              </runtime.Subscribe>
               <runtime.Subscribe selector={(state) => state.values}>
                 {(values) => (
                   <div className="flex flex-wrap items-center justify-end gap-2">

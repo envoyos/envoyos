@@ -17,7 +17,7 @@ const number = (message: string) =>
  */
 export const ConnectionLimitsValues = Schema.Struct({
   cpu: number("Enter 0.25 to 32 CPU cores in steps of 0.25."),
-  memoryMiB: number("Enter 128 to 65,536 MiB."),
+  memoryMiB: number("Enter 128 to 65,536 MB."),
   connections: number("Enter 1 to 64 connections.")
 })
 
@@ -34,7 +34,7 @@ export function connectionLimitsValues(limits: typeof ResourceLimits.Type): type
 /**
  * Decode the form to the limits the host applies. `minimum` is the fewest connections this app version needs.
  * `allowance` is how many connections the app may hold without taking capacity from another app, so a raise beyond
- * it fails on `connections` with the shortfall.
+ * it fails on `connections` and names the highest limit the server can give.
  *
  * ```ts
  * import { Schema } from "effect"
@@ -59,13 +59,9 @@ export const connectionLimitsForm = ({ minimum, allowance, current }: {
       return { path: ["connections"], issue: "This version requires at least " + minimum + " connections." }
     }
 
-    const shortfall = connections - allowance
-
-    return connections <= current.connections || shortfall <= 0 || {
+    return connections <= current.connections || connections <= allowance || {
       path: ["connections"],
-      issue: "This limit exceeds the available capacity by " + shortfall +
-        (shortfall === 1 ? " connection" : " connections") +
-        ". Lower another app’s limit or request fewer connections."
+      issue: "This limit is more than the server can give. Lower it to " + allowance + " or free capacity first."
     }
   })).pipe(
     Schema.decodeTo(ResourceLimits, {

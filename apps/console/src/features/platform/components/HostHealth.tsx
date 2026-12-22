@@ -67,6 +67,7 @@ function Resources(
         </span>
       </summary>
       <form
+        noValidate
         className="mt-3 grid gap-3"
         onSubmit={(event) => {
           event.preventDefault()
@@ -115,13 +116,10 @@ function Resources(
           Changing limits restarts a running app and can interrupt requests. A stopped app stays stopped. Lowering the
           connection limit affects new connections.
         </p>
-        <form.Subscribe
-          selector={(state) =>
-            [state.canSubmit, fields.some(({ key }) => Number(state.values[key]) !== expected[key])] as const}
-        >
-          {([canSubmit, changed]) => (
+        <form.Subscribe selector={(state) => fields.some(({ key }) => Number(state.values[key]) !== expected[key])}>
+          {(changed) => (
             <div>
-              <Button type="submit" disabled={!canSubmit || !changed || disabled}>
+              <Button type="submit" disabled={!changed || disabled}>
                 {app.running ? "Apply and restart" : "Apply limits"}
               </Button>
             </div>

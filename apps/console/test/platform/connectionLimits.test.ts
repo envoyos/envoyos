@@ -14,10 +14,7 @@ const issues = (input: { cpu: string; memoryMiB: string; connections: string }) 
 
 it("fails on connections when a raise exceeds the available capacity", () => {
   assert.deepStrictEqual(issues({ cpu: "1", memoryMiB: "512", connections: "6" }), [
-    [
-      "connections",
-      "This limit exceeds the available capacity by 2 connections. Lower another app’s limit or request fewer connections."
-    ]
+    ["connections", "This limit is more than the server can give. Lower it to 4 or free capacity first."]
   ])
 })
 

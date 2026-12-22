@@ -12,8 +12,10 @@ import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 
 const HOLD_MS = 1500
+
 /** How long "Done" shows before the dialog closes. */
 const CLOSE_MS = 350
+
 /** A dialog still open this long after a confirm wants the button back, not a frozen "Done". */
 const RESET_MS = 1000
 

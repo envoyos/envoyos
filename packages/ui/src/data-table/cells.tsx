@@ -81,6 +81,7 @@ export function BodyCell({
  */
 export const ROW =
   "@max-[640px]/grid:relative @max-[640px]/grid:flex @max-[640px]/grid:flex-col @max-[640px]/grid:gap-0.5 @max-[640px]/grid:px-4 @max-[640px]/grid:py-3 @max-[640px]/grid:[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]"
+
 /**
  * Room on the left of a phone card for the pinned checkbox.
  * @internal

@@ -99,6 +99,7 @@ interface SliceInput {
 
 /** Corner radius of every slice and gauge end: rounded enough to look finished, flat enough to read as a ring. */
 const CORNER = 3
+
 /**
  * Slices are padded rather than given a pie `gapAngle`, so the gap between two slices has parallel
  * edges and stays GAP_PX wide from the inner to the outer edge, at any ring size.

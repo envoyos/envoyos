@@ -9,6 +9,7 @@ import { useVirtualizer } from "@tanstack/react-virtual"
 import { type RefObject, useCallback, useEffect, useState } from "react"
 
 const ROW_HEIGHT = 44
+
 /** A phone card's first guess before it is measured: title plus four label lines. */
 const CARD_HEIGHT = 168
 const CARD_BREAKPOINT = 640

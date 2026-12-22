@@ -62,6 +62,7 @@ export const viewIcons = Object.keys(symbols) as ReadonlyArray<keyof typeof symb
  */
 export function ViewIcon({ name, size = 16 }: { readonly name: keyof typeof symbols; readonly size?: number }) {
   const [viewBox, path] = symbols[name]
+
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox={viewBox} fill="currentColor">
       <path fillRule="evenodd" d={path} />

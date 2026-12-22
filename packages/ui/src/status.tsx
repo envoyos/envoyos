@@ -134,7 +134,9 @@ export function StatusMark({ kind }: { readonly kind: StatusKind }) {
   }
 
   const [, , , color, path] = states[kind]
+
   if (kind === "running") return <Spinner size={14} className={color} />
+
   if (!path) {
     return (
       <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" className={color}>
@@ -169,6 +171,7 @@ export function Status(
 ) {
   const [tone] = states[kind]
   const mark = <StatusMark kind={kind} />
+
   if (pill) {
     return <Badge tone={toneOf(kind)} data-status={kind} className="gap-1.5 ps-1 pe-2 text-xs">{mark}{children}</Badge>
   }

@@ -72,6 +72,7 @@ export const dataTableFeatures = tableFeatures({
  * @since 0.0.1
  */
 export type DataTableFeatures = typeof dataTableFeatures
+
 /**
  * A row of a DataTable, as `bulkActions` and cells receive it.
  * @stability unstable
@@ -79,6 +80,7 @@ export type DataTableFeatures = typeof dataTableFeatures
  * @since 0.0.1
  */
 export type DataTableRow<TData extends RowData> = Row<DataTableFeatures, TData>
+
 /**
  * What a column's `cell` renderer receives.
  * @stability unstable
@@ -92,6 +94,7 @@ export type DataTableCellContext<TData extends RowData, TValue = unknown> = Cell
 >
 // oxlint-disable-next-line typescript/no-explicit-any -- mirrors ColumnHelper.columns, which mixes value types.
 type AnyColumn<T extends RowData> = ColumnDef<DataTableFeatures, T, any>
+
 /**
  * The columns a DataTable takes, as built with `dataTableColumns`.
  * @stability unstable

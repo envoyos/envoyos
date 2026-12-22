@@ -27,7 +27,9 @@ export function StatusDistribution({ label, items, selected, toggle, level = 3 }
   const [highlight, setHighlight] = useState("")
   const total = items.reduce((sum, item) => sum + item.count, 0)
   const Heading = `h${level}` as const
+
   if (!total) return null
+
   return (
     <section aria-label={label} className="rounded-xl border border-hairline bg-panel/40 px-4 pt-3 pb-2">
       <div className="flex items-baseline gap-2">

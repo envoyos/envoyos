@@ -36,14 +36,15 @@ export function Sparkline({ values, color, label, className }: SparklineProps) {
   const labels = useUiLabels()
   const surface = cn("h-10 w-full text-accent", className)
   const style = color ? { color: `var(--color-${color})` } : undefined
+
   if (values.length < 2 || !values.every(Number.isFinite)) {
     return <svg aria-hidden="true" className={surface} viewBox="0 0 240 40" />
   }
 
   const min = Math.min(...values)
   const range = Math.max(...values) - min
-  const path = values.map((value, i) =>
-    (i ? "L" : "M") + i * 240 / (values.length - 1) + " " + (range ? 36 - 32 * (value - min) / range : 20)
+  const path = values.map((value, index) =>
+    (index ? "L" : "M") + index * 240 / (values.length - 1) + " " + (range ? 36 - 32 * (value - min) / range : 20)
   ).join(" ")
 
   return (

@@ -45,6 +45,7 @@ export const Autocomplete = ((props: ComponentProps<typeof AutocompleteRoot>) =>
     <AutocompleteRoot {...props} />
   </FieldAnchorProvider>
 )) as typeof AutocompleteRoot
+
 /**
  * Scrollable list that holds the items. Re-exported from the UI SDK without extra styling.
  * @stability unstable

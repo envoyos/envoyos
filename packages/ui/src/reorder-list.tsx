@@ -26,6 +26,7 @@ function Row({ value, label, hint, move, children }: {
   const controls = useDragControls()
   const reduced = useReducedMotion()
   const labels = useUiLabels()
+
   const handle = (
     <button
       type="button"
@@ -35,6 +36,7 @@ function Row({ value, label, hint, move, children }: {
       onPointerDown={(event) => controls.start(event)}
       onKeyDown={(event) => {
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+
         event.preventDefault()
         event.stopPropagation()
         move(event.key === "ArrowUp" ? -1 : 1)
@@ -50,6 +52,7 @@ function Row({ value, label, hint, move, children }: {
       </svg>
     </button>
   )
+
   return (
     <Reorder.Item
       value={value}
@@ -74,6 +77,7 @@ export function ReorderList({ label, values, change, name, children }: ListProps
   const labels = useUiLabels()
   const [announcement, announce] = useState("")
   const hint = useId()
+
   return (
     <>
       {/* Motion reads the order and never writes to it. */}
@@ -87,10 +91,12 @@ export function ReorderList({ label, values, change, name, children }: ListProps
             move={(delta) => {
               const target = index + delta
               if (target < 0 || target >= values.length) return
+
               const next = values.slice()
               next.splice(index, 1)
               next.splice(target, 0, value)
               change(next)
+
               const moved = name(value)
               const position = target + 1
               announce(

@@ -98,6 +98,7 @@ export function SheetHeader({ className, ...props }: ComponentProps<"div">) {
  * @since 0.0.1
  */
 export const SheetTitle = DrawerTitle
+
 /**
  * Accessible description of the sheet. Same as `DrawerDescription`.
  * @stability unstable
@@ -105,6 +106,7 @@ export const SheetTitle = DrawerTitle
  * @since 0.0.1
  */
 export const SheetDescription = DrawerDescription
+
 /**
  * Scrollable main region of a sheet. Same as `DrawerBody`.
  * @stability unstable

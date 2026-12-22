@@ -324,6 +324,7 @@ export function FilterChip(
     </div>
   )
 }
+
 /**
  * The class of a round collection toolbar button, such as the filter and display triggers.
  * @stability unstable

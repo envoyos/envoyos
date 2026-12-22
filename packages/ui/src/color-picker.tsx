@@ -79,6 +79,7 @@ export function ColorPicker(
 ) {
   const fill = useMemo(() => ({ backgroundColor: value }), [value])
   const labels = useUiLabels()
+
   return (
     <Popover>
       <PopoverTrigger

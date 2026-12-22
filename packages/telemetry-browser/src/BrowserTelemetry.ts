@@ -9,15 +9,16 @@ import { Effect, FiberSet, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { observeErrors } from "./Errors.ts"
+import { aggregate } from "./Histogram.ts"
 import { observePerformance } from "./Performance.ts"
-import type { Histograms } from "./Requests.ts"
+import type { Samples } from "./Requests.ts"
 
 const valid = Schema.is(observation)
 
 /**
  * Install once per app scope. Request durations come from `requests`, which the app's API client records into with
- * `Requests.observe`; every 5 seconds the open histograms become one `requests` observation per route and status
- * class. Pass the error callback to React.
+ * `Requests.observe`; every 5 seconds the samples become one `requests` histogram per route and status class. Pass
+ * the error callback to React.
  *
  * @stability unstable
  * @category operations
@@ -27,7 +28,7 @@ export const install = Effect.fnUntraced(function*<E>(
   base: URL,
   revision: string,
   session: Effect.Effect<{ readonly csrf: string }, E>,
-  requests: Histograms
+  requests: Samples
 ) {
   const transport = HttpClient.withScope(yield* HttpClient.HttpClient)
   const run = yield* FiberSet.makeRuntime<never, void, never>()
@@ -94,7 +95,7 @@ export const install = Effect.fnUntraced(function*<E>(
   }
 
   function tick() {
-    for (const event of requests.drain()) emit(event)
+    for (const event of aggregate(requests.take())) emit(event)
 
     flush()
   }

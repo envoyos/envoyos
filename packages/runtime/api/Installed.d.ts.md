@@ -134,7 +134,7 @@ export declare const installed: (manifest: {
             readonly actions?: readonly {
                 readonly id: string;
                 readonly label: string;
-                readonly job: string;
+                readonly operation: string;
             }[];
             readonly refreshSeconds?: number;
         } | {
@@ -232,12 +232,62 @@ export declare const installed: (manifest: {
         readonly resource: string;
         readonly fields: readonly string[];
     }[];
-    readonly tools?: readonly {
+    readonly provides?: readonly {
         readonly name: string;
+        readonly version: number;
         readonly job: string;
+        readonly title: string;
         readonly description: string;
         readonly risk: "read" | "write";
+        readonly approval?: "always";
+        readonly audiences: readonly ("agents" | "apps" | "automations" | "home" | "mcp")[];
+        readonly resource?: string;
+        readonly deprecated?: {
+            readonly message: string;
+            readonly replacement?: {
+                readonly name: string;
+                readonly version: number;
+            };
+        };
     }[];
+    readonly uses?: readonly {
+        readonly app: string;
+        readonly purpose: string;
+        readonly required: boolean;
+        readonly operations?: readonly {
+            readonly name: string;
+            readonly version: number;
+        }[];
+        readonly events?: readonly {
+            readonly topic: string;
+            readonly version: number;
+            readonly job: string;
+        }[];
+        readonly search?: readonly string[];
+        readonly references?: true;
+    }[];
+    readonly handles?: readonly {
+        readonly id: string;
+        readonly action: "capture" | "edit" | "open" | "share";
+        readonly title: string;
+        readonly accepts: {
+            readonly kinds?: readonly `${string}/${string}`[];
+            readonly mediaTypes?: readonly string[];
+            readonly text?: true;
+        };
+        readonly path?: string;
+        readonly operation?: {
+            readonly name: string;
+            readonly version: number;
+        };
+    }[];
+    readonly devices?: {
+        readonly scopes: readonly {
+            readonly name: string;
+            readonly label: string;
+            readonly risk: "read" | "write";
+        }[];
+    };
     readonly agents?: readonly {
         readonly name: string;
         readonly description: string;

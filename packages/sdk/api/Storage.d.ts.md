@@ -23,6 +23,54 @@ export declare const Collection: Schema.Struct<{
 }>;
 ```
 
+## const FilePage (unstable)
+
+```ts
+export declare const FilePage: Schema.Struct<{
+    readonly items: Schema.$Array<Schema.Struct<{
+        readonly name: Schema.NonEmptyString;
+        readonly mediaType: Schema.String;
+        readonly bytes: Schema.Int;
+        readonly sha256: Schema.String;
+        readonly id: Schema.brand<Schema.String, "ObjectId">;
+        readonly version: Schema.Int;
+        readonly rootId: Schema.brand<Schema.String, "ObjectId">;
+        readonly createdAt: Schema.Int;
+        readonly sourceId: Schema.optionalKey<Schema.brand<Schema.String, "ObjectId">>;
+        readonly variant: Schema.optionalKey<Schema.String>;
+    }>>;
+    readonly next: Schema.NullOr<Schema.String>;
+}>;
+```
+
+## const FileQuery (unstable)
+
+```ts
+export declare const FileQuery: Schema.Struct<{
+    readonly cursor: Schema.optionalKey<Schema.String>;
+    readonly limit: Schema.Int;
+    readonly root: Schema.optionalKey<Schema.brand<Schema.String, "ObjectId">>;
+    readonly source: Schema.optionalKey<Schema.brand<Schema.String, "ObjectId">>;
+}>;
+```
+
+## const ListedFile (unstable)
+
+```ts
+export declare const ListedFile: Schema.Struct<{
+    readonly name: Schema.NonEmptyString;
+    readonly mediaType: Schema.String;
+    readonly bytes: Schema.Int;
+    readonly sha256: Schema.String;
+    readonly id: Schema.brand<Schema.String, "ObjectId">;
+    readonly version: Schema.Int;
+    readonly rootId: Schema.brand<Schema.String, "ObjectId">;
+    readonly createdAt: Schema.Int;
+    readonly sourceId: Schema.optionalKey<Schema.brand<Schema.String, "ObjectId">>;
+    readonly variant: Schema.optionalKey<Schema.String>;
+}>;
+```
+
 ## const Reservation (unstable)
 
 ```ts
@@ -104,4 +152,10 @@ export declare const Upload: Schema.Struct<{
     readonly collectionId: Schema.optionalKey<Schema.String>;
     readonly temporary: Schema.optionalKey<Schema.Boolean>;
 }>;
+```
+
+## const capabilityOf (unstable)
+
+```ts
+export declare const capabilityOf: (operation: string) => string;
 ```

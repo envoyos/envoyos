@@ -22,6 +22,17 @@ export declare const Assignment: Schema.Struct<{
         readonly link: Schema.String;
         readonly photo: Schema.optionalKey<Schema.Literal<true>>;
     }>>;
+    readonly caller: Schema.optionalKey<Schema.Struct<{
+        readonly installation: Schema.brand<Schema.String, "InstallationId">;
+        readonly app: Schema.String;
+        readonly operation: Schema.String;
+        readonly version: Schema.Int;
+    }>>;
+    readonly intent: Schema.optionalKey<Schema.Struct<{
+        readonly id: Schema.String;
+        readonly source: Schema.String;
+        readonly action: Schema.Literals<readonly ["share", "capture"]>;
+    }>>;
     readonly id: Schema.brand<Schema.String, "RunId">;
     readonly generation: Schema.Int;
     readonly job: Schema.String;
@@ -63,6 +74,17 @@ export declare const Batch: Schema.Struct<{
         readonly telegram: Schema.optionalKey<Schema.Struct<{
             readonly link: Schema.String;
             readonly photo: Schema.optionalKey<Schema.Literal<true>>;
+        }>>;
+        readonly caller: Schema.optionalKey<Schema.Struct<{
+            readonly installation: Schema.brand<Schema.String, "InstallationId">;
+            readonly app: Schema.String;
+            readonly operation: Schema.String;
+            readonly version: Schema.Int;
+        }>>;
+        readonly intent: Schema.optionalKey<Schema.Struct<{
+            readonly id: Schema.String;
+            readonly source: Schema.String;
+            readonly action: Schema.Literals<readonly ["share", "capture"]>;
         }>>;
         readonly id: Schema.brand<Schema.String, "RunId">;
         readonly generation: Schema.Int;
@@ -124,7 +146,7 @@ export declare const Command: Schema.Struct<{
     }>, Schema.TaggedStruct<"Service", {
         readonly id: Schema.brand<Schema.String, "RunId">;
         readonly generation: Schema.Int;
-        readonly capability: Schema.Literals<readonly ["jobs.run", "notifications.send", "events.publish", "telegram.commands", "intelligence.use", "storage.objects.read", "storage.objects.write", "storage.objects.reserve", "storage.objects.publish", "storage.objects.delete"]>;
+        readonly capability: Schema.Literals<readonly ["jobs.run", "apps.call", "notifications.send", "events.publish", "telegram.commands", "intelligence.use", "storage.objects.read", "storage.objects.list", "storage.objects.write", "storage.objects.reserve", "storage.objects.publish", "storage.objects.delete"]>;
         readonly resource: Schema.String;
         readonly payload: Schema.Codec<Schema.Json, Schema.Json, never, never>;
     }>, Schema.TaggedStruct<"Complete", {
@@ -269,6 +291,17 @@ export declare const Lease: Schema.Struct<{
     readonly telegram: Schema.optionalKey<Schema.Struct<{
         readonly link: Schema.String;
         readonly photo: Schema.optionalKey<Schema.Literal<true>>;
+    }>>;
+    readonly caller: Schema.optionalKey<Schema.Struct<{
+        readonly installation: Schema.brand<Schema.String, "InstallationId">;
+        readonly app: Schema.String;
+        readonly operation: Schema.String;
+        readonly version: Schema.Int;
+    }>>;
+    readonly intent: Schema.optionalKey<Schema.Struct<{
+        readonly id: Schema.String;
+        readonly source: Schema.String;
+        readonly action: Schema.Literals<readonly ["share", "capture"]>;
     }>>;
     readonly id: Schema.brand<Schema.String, "RunId">;
     readonly generation: Schema.Int;

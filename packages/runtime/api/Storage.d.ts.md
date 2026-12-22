@@ -65,6 +65,41 @@ export declare const download: (resource: string, id: string) => Effect.Effect<{
 }, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
 ```
 
+## const list (unstable)
+
+```ts
+export declare const list: (resource: string, query?: Partial<{
+    readonly cursor?: string;
+    readonly limit: number;
+    readonly root?: string & import("effect/Brand").Brand<"ObjectId">;
+    readonly source?: string & import("effect/Brand").Brand<"ObjectId">;
+}> | undefined) => Effect.Effect<{
+    readonly items: readonly {
+        readonly name: string;
+        readonly mediaType: string;
+        readonly bytes: number;
+        readonly sha256: string;
+        readonly id: string & import("effect/Brand").Brand<"ObjectId">;
+        readonly version: number;
+        readonly rootId: string & import("effect/Brand").Brand<"ObjectId">;
+        readonly createdAt: number;
+        readonly sourceId?: string & import("effect/Brand").Brand<"ObjectId">;
+        readonly variant?: string;
+    }[];
+    readonly next: string | null;
+}, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
+```
+
+## const preview (unstable)
+
+```ts
+export declare const preview: (resource: string, id: string) => Effect.Effect<import("effect/Option").Option<{
+    readonly url: string;
+    readonly bytes: number;
+    readonly sha256: string;
+}>, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
+```
+
 ## const publish (unstable)
 
 ```ts
@@ -92,6 +127,15 @@ export declare const readPart: (resource: string, id: string, offset: number) =>
     sha256: string;
     bytes: number;
 }, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
+```
+
+## const readStream (unstable)
+
+```ts
+export declare const readStream: (resource: string, id: string, range?: {
+    readonly start: number;
+    readonly end?: number | undefined;
+}) => Stream.Stream<Uint8Array<ArrayBufferLike>, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, HttpClient.HttpClient | InstalledSession>;
 ```
 
 ## const remove (unstable)

@@ -182,6 +182,12 @@ export declare const displayName: Schema.NonEmptyString;
 export declare const modelName: Schema.String;
 ```
 
+## const operationName (unstable)
+
+```ts
+export declare const operationName: Schema.String;
+```
+
 ## const reserved (unstable)
 
 ```ts

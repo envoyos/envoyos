@@ -78,7 +78,7 @@ export declare const Manifest: Schema.Struct<{
             readonly actions: Schema.optionalKey<Schema.$Array<Schema.Struct<{
                 readonly id: Schema.String;
                 readonly label: Schema.NonEmptyString;
-                readonly job: Schema.String;
+                readonly operation: Schema.String;
             }>>>;
             readonly refreshSeconds: Schema.optionalKey<Schema.Int>;
         }>, Schema.Struct<{
@@ -191,12 +191,62 @@ export declare const Manifest: Schema.Struct<{
         readonly resource: Schema.String;
         readonly fields: Schema.$Array<Schema.String>;
     }>>>;
-    readonly tools: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    readonly provides: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly name: Schema.String;
-        readonly job: Schema.NonEmptyString;
+        readonly version: Schema.Int;
+        readonly job: Schema.String;
+        readonly title: Schema.NonEmptyString;
         readonly description: Schema.NonEmptyString;
         readonly risk: Schema.Literals<readonly ["read", "write"]>;
+        readonly approval: Schema.optionalKey<Schema.Literal<"always">>;
+        readonly audiences: Schema.$Array<Schema.Literals<readonly ["apps", "mcp", "agents", "automations", "home"]>>;
+        readonly resource: Schema.optionalKey<Schema.String>;
+        readonly deprecated: Schema.optionalKey<Schema.Struct<{
+            readonly message: Schema.NonEmptyString;
+            readonly replacement: Schema.optionalKey<Schema.Struct<{
+                readonly name: Schema.String;
+                readonly version: Schema.Int;
+            }>>;
+        }>>;
     }>>>;
+    readonly uses: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+        readonly app: Schema.String;
+        readonly purpose: Schema.NonEmptyString;
+        readonly required: Schema.Boolean;
+        readonly operations: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+            readonly name: Schema.String;
+            readonly version: Schema.Int;
+        }>>>;
+        readonly events: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+            readonly topic: Schema.String;
+            readonly version: Schema.Int;
+            readonly job: Schema.String;
+        }>>>;
+        readonly search: Schema.optionalKey<Schema.$Array<Schema.String>>;
+        readonly references: Schema.optionalKey<Schema.Literal<true>>;
+    }>>>;
+    readonly handles: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+        readonly id: Schema.String;
+        readonly action: Schema.Literals<readonly ["open", "edit", "share", "capture"]>;
+        readonly title: Schema.NonEmptyString;
+        readonly accepts: Schema.Struct<{
+            readonly kinds: Schema.optionalKey<Schema.$Array<Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>>>;
+            readonly mediaTypes: Schema.optionalKey<Schema.$Array<Schema.String>>;
+            readonly text: Schema.optionalKey<Schema.Literal<true>>;
+        }>;
+        readonly path: Schema.optionalKey<Schema.String>;
+        readonly operation: Schema.optionalKey<Schema.Struct<{
+            readonly name: Schema.String;
+            readonly version: Schema.Int;
+        }>>;
+    }>>>;
+    readonly devices: Schema.optionalKey<Schema.Struct<{
+        readonly scopes: Schema.$Array<Schema.Struct<{
+            readonly name: Schema.String;
+            readonly label: Schema.NonEmptyString;
+            readonly risk: Schema.Literals<readonly ["read", "write"]>;
+        }>>;
+    }>>;
     readonly agents: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly name: Schema.String;
         readonly description: Schema.NonEmptyString;

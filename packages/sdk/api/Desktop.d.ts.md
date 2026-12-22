@@ -45,7 +45,7 @@ export declare const Desktop: Schema.Struct<{
         readonly actions: Schema.optionalKey<Schema.$Array<Schema.Struct<{
             readonly id: Schema.String;
             readonly label: Schema.NonEmptyString;
-            readonly job: Schema.String;
+            readonly operation: Schema.String;
         }>>>;
         readonly refreshSeconds: Schema.optionalKey<Schema.Int>;
     }>, Schema.Struct<{
@@ -124,7 +124,7 @@ export declare const DesktopWidget: Schema.Union<readonly [Schema.Struct<{
     readonly actions: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
         readonly label: Schema.NonEmptyString;
-        readonly job: Schema.String;
+        readonly operation: Schema.String;
     }>>>;
     readonly refreshSeconds: Schema.optionalKey<Schema.Int>;
 }>, Schema.Struct<{

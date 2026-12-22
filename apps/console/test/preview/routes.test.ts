@@ -11,7 +11,7 @@ import { act, createElement } from "react"
 import { createRoot } from "react-dom/client"
 
 import { Console } from "../../src/App.tsx"
-import { groups, type Page } from "../../src/features/shell/model/pages.ts"
+import { groups } from "../../src/features/shell/model/pages.ts"
 import { bind } from "../../src/lib/atomRegistry.ts"
 import { scenarioIds } from "../../src/preview/cast.ts"
 import { serverLayer } from "../../src/preview/install.ts"
@@ -20,29 +20,6 @@ import type { World } from "../../src/preview/world/World.ts"
 
 // Pages whose reads a domain has not simulated yet, by the page key their path starts with. Each domain removes its
 // own entries as it simulates them, and the route test then opens those pages too.
-const pendingA: ReadonlyArray<Page> = [
-  // Domain A: platform, settings and overview. Each waits on another domain's reads.
-  // /applications/tide reads execution.runs, events.list and schedules.list (B) and intelligence.profiles (C).
-  "applications",
-  // telemetry.infrastructure (C).
-  "infrastructure",
-  // integrations.registrations and telemetry.delivery (C).
-  "services"
-]
-
-const pendingB: ReadonlyArray<Page> = [
-  // Domain B: execution, activity, access and data
-  "backups",
-  "database"
-]
-
-const pendingC: ReadonlyArray<Page> = [
-  // Domain C: observability, intelligence and connections
-]
-
-const pending = new Set<string>([...pendingA, ...pendingB, ...pendingC])
-
-const keyOf = (path: string) => path.split("?")[0]!.split("/")[1] || "overview"
 
 const now = Date.UTC(2026, 11, 22, 9)
 const quiet = 30
@@ -100,11 +77,7 @@ for (const scenario of scenarioIds) {
         Testing.checkRoutes({
           scenarios: [scenario],
           layer: (current) => serverLayer(current, now),
-          pages: (world: World) =>
-            pages(world).filter((group) => group.title === section).map((group) => ({
-              ...group,
-              pages: group.pages.filter((page) => !pending.has(keyOf(page.path)))
-            })),
+          pages: (world: World) => pages(world).filter((group) => group.title === section),
           visit
         })
     )

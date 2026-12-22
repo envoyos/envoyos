@@ -24,7 +24,7 @@ type Panel = typeof Telemetry.panel.Type
  * @category queries
  * @since 0.0.1
  */
-export const read = Effect.fn("Telemetry.summary")(function*(
+export const read = Effect.fn("Summaries.read")(function*(
   apps: ReadonlyArray<string>,
   panel: Panel,
   period: typeof Telemetry.window.Type = "15m"

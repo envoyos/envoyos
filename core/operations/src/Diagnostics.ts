@@ -22,7 +22,7 @@ import { interval } from "./Query.ts"
  * @category queries
  * @since 0.0.1
  */
-export const read = Effect.fn("Telemetry.diagnostics")(function*(
+export const read = Effect.fn("Diagnostics.read")(function*(
   selection: Selection,
   period: typeof Telemetry.window.Type = "15m"
 ) {

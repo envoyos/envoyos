@@ -124,7 +124,7 @@ test("a range slider names its thumbs Start and End by default", async ({ page }
 test("bulk actions receive only the selected rows the search shows", async ({ page }) => {
   await page.goto(kit + "/controls.html")
   const bulk = page.getByRole("region", { name: "Bulk" })
-  const rows = bulk.getByRole("checkbox", { name: "Select row" })
+  const rows = bulk.getByRole("checkbox", { name: /^Select INV-/ })
 
   await rows.nth(0).click()
   await rows.nth(1).click()
@@ -148,7 +148,7 @@ test("select all on a paginated table selects only the rows on its page", async 
 test("Escape in a field outside a hovered table keeps its selection", async ({ page }) => {
   await page.goto(kit + "/controls.html")
   const bulk = page.getByRole("region", { name: "Bulk" })
-  const rows = bulk.getByRole("checkbox", { name: "Select row" })
+  const rows = bulk.getByRole("checkbox", { name: /^Select INV-/ })
 
   await rows.nth(0).click()
   await rows.nth(1).click()
@@ -163,7 +163,7 @@ test("Escape in a field outside a hovered table keeps its selection", async ({ p
 test("Escape closes the Columns menu and keeps the selection", async ({ page }) => {
   await page.goto(kit + "/controls.html")
   const bulk = page.getByRole("region", { name: "Bulk" })
-  const rows = bulk.getByRole("checkbox", { name: "Select row" })
+  const rows = bulk.getByRole("checkbox", { name: /^Select INV-/ })
 
   await rows.nth(0).click()
   await rows.nth(1).click()
@@ -181,7 +181,7 @@ test("Escape in the table clears the search first, then the selection", async ({
   await page.goto(kit + "/controls.html")
   const bulk = page.getByRole("region", { name: "Bulk" })
   const search = bulk.getByRole("searchbox")
-  const row = bulk.getByRole("checkbox", { name: "Select row" }).first()
+  const row = bulk.getByRole("checkbox", { name: /^Select INV-/ }).first()
 
   await row.click()
   await search.fill("INV")

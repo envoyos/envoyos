@@ -16,7 +16,7 @@ import { TimePicker } from "@envoyos/ui/time-picker"
 import { useState } from "react"
 import { createRoot } from "react-dom/client"
 
-import { COLUMNS, getRowId, INVOICES } from "../docs/invoices-table.tsx"
+import { COLUMNS, getRowId, INVOICES, rowLabel } from "../docs/invoices-table.tsx"
 
 function Controls() {
   const [submits, setSubmits] = useState(0)
@@ -97,6 +97,7 @@ function Controls() {
         getRowId={getRowId}
         pageSize={2}
         selectable
+        rowLabel={rowLabel}
         bulkActions={(rows) => <output aria-label="Bulk rows">{rows.map((row) => row.id).join(",")}</output>}
       />
     </main>

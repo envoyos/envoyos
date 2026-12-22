@@ -137,14 +137,17 @@ function SelectAll<TData extends RowData>({
   )
 }
 
-function SelectRow<TData extends RowData>({ row }: CellContext<DataTableFeatures, TData, unknown>) {
+function SelectRow<TData extends RowData>({
+  row,
+  label
+}: CellContext<DataTableFeatures, TData, unknown> & { readonly label: string }) {
   const toggle = useCallback(
     (checked: boolean | "indeterminate") => row.toggleSelected(checked === true),
     [row]
   )
   return (
     <Checkbox
-      aria-label="Select row"
+      aria-label={`Select ${label}`}
       checked={row.getIsSelected()}
       onCheckedChange={toggle}
       disabled={!row.getCanSelect()}
@@ -152,11 +155,12 @@ function SelectRow<TData extends RowData>({ row }: CellContext<DataTableFeatures
   )
 }
 
-function selectionColumn<TData extends RowData>() {
+// Each checkbox is named after its row, so a screen reader hears "Select Alpha", not N times "Select row".
+function selectionColumn<TData extends RowData>(rowLabel: (row: TData) => string) {
   return dataTableColumns<TData>().display({
     id: "select",
     header: SelectAll,
-    cell: SelectRow,
+    cell: (context) => <SelectRow {...context} label={rowLabel(context.row.original)} />,
     enableSorting: false,
     enableHiding: false,
     enableGlobalFilter: false
@@ -236,7 +240,7 @@ function BodyCell({
   readonly children: ReactNode
 }) {
   return (
-    <td data-label={label} className={className}>
+    <td role="cell" data-label={label} className={className}>
       {children}
     </td>
   )
@@ -276,8 +280,6 @@ export type DataTableProps<TData extends RowData> = {
   readonly searchPlaceholder?: string
   /** `false` drops the search and the row count, for a short table that reads at a glance. */
   readonly searchable?: boolean
-  /** Adds a checkbox column and the bulk-action bar. */
-  readonly selectable?: boolean
   /** Renders in the floating bar while rows are selected. Receives only the selected rows the search shows. */
   readonly bulkActions?: (rows: ReadonlyArray<DataTableRow<TData>>) => ReactNode
   /** Virtualize every row in a scroller this tall instead of paginating. */
@@ -294,7 +296,16 @@ export type DataTableProps<TData extends RowData> = {
   readonly initialHidden?: ReadonlyArray<string>
   readonly toolbar?: ReactNode
   readonly className?: string
-}
+} & DataTableSelection<TData>
+
+/** Selection adds a checkbox column and the bulk-action bar. Each checkbox is named "Select <rowLabel>". */
+export type DataTableSelection<TData extends RowData> =
+  | { readonly selectable?: false; readonly rowLabel?: (row: TData) => string }
+  | {
+    readonly selectable: true
+    /** The row's name for its checkbox, like the invoice number or the person's name. Pass a stable function. */
+    readonly rowLabel: (row: TData) => string
+  }
 
 /**
  * Sorting, debounced search, column visibility, selection, pagination or virtual scroll. Keys work while
@@ -309,6 +320,7 @@ export function DataTable<TData extends RowData>({
   searchPlaceholder = "Search",
   searchable = true,
   selectable = false,
+  rowLabel,
   bulkActions,
   virtualHeight,
   pageSize = 8,
@@ -323,6 +335,7 @@ export function DataTable<TData extends RowData>({
   const root = useRef<HTMLElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState("")
   const [debounced, debouncer] = useDebouncedValue(query, { wait: 180 }, (state) => ({
     isPending: state.isPending
@@ -348,8 +361,8 @@ export function DataTable<TData extends RowData>({
   const [edges, setEdges] = useState({ start: false, end: false })
 
   const allColumns = useMemo(
-    () => (selectable ? [selectionColumn<TData>(), ...columns] : columns),
-    [columns, selectable]
+    () => (selectable && rowLabel ? [selectionColumn(rowLabel), ...columns] : columns),
+    [columns, rowLabel, selectable]
   )
   const rows = useMemo(() => [...data], [data])
   const virtual = virtualHeight !== undefined
@@ -370,6 +383,7 @@ export function DataTable<TData extends RowData>({
     state,
     onSortingChange: (next) => {
       setPage((current) => ({ ...current, pageIndex: 0 }))
+      setFocused(-1)
       if (preferences) preferences.sort(typeof next === "function" ? next(sorting) : next)
       else setSorting(next)
     },
@@ -380,7 +394,10 @@ export function DataTable<TData extends RowData>({
         preferences.hide(Object.keys(visibility).filter((id) => visibility[id] === false))
       } :
       setColumnVisibility,
-    onPaginationChange: setPage,
+    onPaginationChange: (next) => {
+      setPage(next)
+      setFocused(-1)
+    },
     // New data, such as a refetch after a mutation, keeps the page. A new search or sort starts over.
     autoResetPageIndex: false,
     globalFilterFn: "includesString",
@@ -439,15 +456,26 @@ export function DataTable<TData extends RowData>({
   )
 
   const move = useCallback(
-    (step: number) => {
-      setFocused((current) => {
-        const next = Math.min(Math.max(current + step, 0), visibleRows.length - 1)
-        reveal(next)
-        return next
-      })
-    },
-    [reveal, visibleRows.length]
+    (step: number) => setFocused((current) => Math.min(Math.max(current + step, 0), visibleRows.length - 1)),
+    [visibleRows.length]
   )
+
+  // J and K move DOM focus, so a screen reader follows the row. Only a new index moves it: a re-render
+  // while the owner tabs through the row's own controls must not pull focus back to the row.
+  const shown = useRef(-1)
+  useEffect(() => {
+    if (focused === shown.current) return
+
+    shown.current = focused
+    if (focused < 0) return
+
+    reveal(focused)
+    const focus = () =>
+      scroller.current?.querySelector<HTMLElement>(`[data-row-index="${focused}"]`)?.focus({ preventScroll: true })
+    // A virtual row renders only once the scroll has brought it in.
+    if (virtual) requestAnimationFrame(focus)
+    else focus()
+  }, [focused, reveal, virtual])
 
   // A focused table owns shortcuts even when the pointer moves over another table.
   useHotkey("/", () => search.current?.focus(), { enabled: active && searchable, conflictBehavior: "allow" })
@@ -492,6 +520,13 @@ export function DataTable<TData extends RowData>({
     setPage((current) => ({ ...current, pageIndex: 0 }))
   }, [])
   const clearSelection = useCallback(() => table.resetRowSelection(), [table])
+  // The bar unmounts once nothing is selected; keep keyboard focus in the table instead of dropping it on the page.
+  const selectedCount = selected.length
+  useEffect(() => {
+    if (selectedCount === 0 && bar.current?.contains(document.activeElement)) {
+      root.current?.focus()
+    }
+  }, [selectedCount])
   const onPageChange = useCallback((next: number) => table.setPageIndex(next - 1), [table])
   const onColumnToggle = useCallback(
     (checked: boolean, details: { readonly value: string }) =>
@@ -568,8 +603,9 @@ export function DataTable<TData extends RowData>({
         <section
           aria-label={label}
           ref={root}
+          tabIndex={-1}
           data-shortcut-table=""
-          className={cn("@container/grid relative flex min-w-0 w-full flex-col gap-3", className)}
+          className={cn("@container/grid relative flex min-w-0 w-full flex-col gap-3 outline-none", className)}
         >
           {!searchable && toolbar === undefined && hideable.length === 0 ?
             null :
@@ -640,12 +676,20 @@ export function DataTable<TData extends RowData>({
                 selectable && selected.length > 0 && "pb-16"
               )}
             >
-              {/* Phones stack each row into a card: the same table, laid out as blocks. */}
-              <table className="w-full border-separate border-spacing-0 text-left text-[13px] @max-[640px]/grid:block @min-[640px]/grid:min-w-[640px]">
-                <thead className="sticky top-0 z-10 @max-[640px]/grid:block @max-[640px]/grid:bg-bg-2/90 @max-[640px]/grid:shadow-[inset_0_-1px_0_var(--color-border)] @max-[640px]/grid:backdrop-blur-md">
+              {/* Phones stack each row into a card: the same table, laid out as blocks. A display other than the
+                  table ones strips the implicit roles, so every part names its role. */}
+              <table
+                role="table"
+                className="w-full border-separate border-spacing-0 text-left text-[13px] @max-[640px]/grid:block @min-[640px]/grid:min-w-[640px]"
+              >
+                <thead
+                  role="rowgroup"
+                  className="sticky top-0 z-10 @max-[640px]/grid:block @max-[640px]/grid:bg-bg-2/90 @max-[640px]/grid:shadow-[inset_0_-1px_0_var(--color-border)] @max-[640px]/grid:backdrop-blur-md"
+                >
                   {table.getHeaderGroups().map((group) => (
                     <tr
                       key={group.id}
+                      role="row"
                       className="@max-[640px]/grid:flex @max-[640px]/grid:h-11 @max-[640px]/grid:items-center @max-[640px]/grid:gap-x-3 @max-[640px]/grid:overflow-x-auto @max-[640px]/grid:px-4 @max-[640px]/grid:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)] @max-[640px]/grid:[scrollbar-width:none]"
                     >
                       {group.headers.map((header) => {
@@ -653,6 +697,7 @@ export function DataTable<TData extends RowData>({
                         return (
                           <th
                             key={header.id}
+                            role="columnheader"
                             scope="col"
                             aria-sort={sorted === "asc"
                               ? "ascending"
@@ -681,16 +726,17 @@ export function DataTable<TData extends RowData>({
                     </tr>
                   ))}
                 </thead>
-                <tbody className="@max-[640px]/grid:block">
+                <tbody role="rowgroup" className="@max-[640px]/grid:block">
                   {loading ?
                     (
                       SKELETON_WIDTHS.map((width, index) => (
-                        <tr key={width + String(index)} className={cn(ROW, selectable && SELECTABLE_ROW)}>
+                        <tr key={width + String(index)} role="row" className={cn(ROW, selectable && SELECTABLE_ROW)}>
                           {table.getVisibleLeafColumns().map((column) => {
                             const role = cellRole(column.id, titleId)
                             return (
                               <td
                                 key={column.id}
+                                role="cell"
                                 data-label={role === "field" ? columnLabel(column) : undefined}
                                 className={cn(
                                   CELL,
@@ -714,15 +760,17 @@ export function DataTable<TData extends RowData>({
                         {rendered.map(({ row, index }) => (
                           <tr
                             key={row.id}
+                            role="row"
                             ref={virtual ? virtualizer.measureElement : undefined}
                             data-index={index}
                             data-row-index={index}
                             data-selected={row.getIsSelected() || undefined}
                             data-focused={index === focused || undefined}
+                            tabIndex={index === focused ? 0 : -1}
                             className={cn(
                               ROW,
                               selectable && SELECTABLE_ROW,
-                              "group/row transition-colors duration-100 hover:bg-hover data-focused:bg-hover data-selected:bg-accent-50 data-selected:hover:bg-accent-100/70"
+                              "group/row outline-none transition-colors duration-100 hover:bg-hover data-focused:bg-hover data-selected:bg-accent-50 data-selected:hover:bg-accent-100/70"
                             )}
                           >
                             {row.getVisibleCells().map((cell, cellIndex) => {
@@ -765,6 +813,7 @@ export function DataTable<TData extends RowData>({
                 (
                   <motion.div
                     key="bulk"
+                    ref={bar}
                     {...BAR}
                     className="absolute inset-x-0 bottom-4 z-20 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-1 rounded-full bg-overlay p-1.5 pl-4 text-white shadow-menu"
                   >

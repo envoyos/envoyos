@@ -93,6 +93,11 @@ const PROPS = [
     description: "Checkbox column and the floating bulk bar."
   },
   {
+    name: "rowLabel",
+    type: "(row: TData) => string",
+    description: "Required with selectable. Names each row's checkbox, like \"Select INV-1042\"."
+  },
+  {
     name: "bulkActions",
     type: "(rows) => ReactNode",
     description: "Buttons in the bulk bar; use DataTableAction."
@@ -141,7 +146,7 @@ const columns = helper.columns([
 ]);
 
 <DataTable data={invoices} columns={columns} getRowId={(row) => row.id} label="Invoices"
-  selectable bulkActions={(rows) => <DataTableAction onClick={markPaid}>Mark paid</DataTableAction>}
+  selectable rowLabel={(row) => row.id} bulkActions={(rows) => <DataTableAction onClick={markPaid}>Mark paid</DataTableAction>}
   toolbar={<FilterMenu label="Status" all="All statuses" options={statuses} value={selected} change={setSelected} />} />`}
         >
           <InvoicesTable initial={INVOICES} label="Invoices" searchPlaceholder="Search invoices and customers" />
@@ -155,7 +160,7 @@ const columns = helper.columns([
         <Preview
           height="xl"
           className="block p-4 sm:p-6"
-          code={`<DataTable data={rows} columns={columns} getRowId={getRowId} virtualHeight={480} label="All invoices" selectable />`}
+          code={`<DataTable data={rows} columns={columns} getRowId={getRowId} virtualHeight={480} label="All invoices" selectable rowLabel={(row) => row.id} />`}
         >
           <InvoicesTable
             initial={MANY}

@@ -134,6 +134,9 @@ export const COLUMNS: DataTableColumns<InvoiceRow> = invoiceColumns
 
 export const getRowId = (row: InvoiceRow) => row.id
 
+/** Names each row's checkbox after its invoice number. */
+export const rowLabel = (row: InvoiceRow) => row.id
+
 const INITIAL_SORT = [{ id: "issued", desc: true }] as const
 
 const VIEW_ICON = <EyeIcon aria-hidden="true" />
@@ -330,6 +333,7 @@ export function InvoicesTable({
         label={label}
         searchPlaceholder={searchPlaceholder}
         selectable
+        rowLabel={rowLabel}
         bulkActions={bulkActions}
         initialSorting={INITIAL_SORT}
         pageSize={6}

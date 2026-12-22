@@ -17,16 +17,19 @@ import { deliveryLease, documents } from "./Schema.ts"
 import { SearchConfig } from "./SearchConfig.ts"
 
 const failure = () => new SearchError({ reason: "Incomplete" })
+
 const settings = Effect.gen(function*() {
   const external = (yield* SearchConfig).external
   if (!external) return
+
   const { provider, url: base, key, index } = external
   if (!/^[\w-]+$/.test(index) || URL.parse(base)?.origin !== base) return yield* failure()
-  const meili = provider === "meilisearch"
-  const url = base + (meili ? "/indexes/" : "/collections/") + index
+
+  const meilisearch = provider === "meilisearch"
+  const url = base + (meilisearch ? "/indexes/" : "/collections/") + index
   const execute = (request: HttpClientRequest.HttpClientRequest) =>
     request.pipe(
-      meili
+      meilisearch
         ? HttpClientRequest.bearerToken(key)
         : HttpClientRequest.setHeader("X-TYPESENSE-API-KEY", Redacted.value(key)),
       HttpClient.execute,
@@ -35,7 +38,8 @@ const settings = Effect.gen(function*() {
       Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
       outside("search.request")
     )
-  return { base, meili, url, execute }
+
+  return { base, meilisearch, url, execute }
 })
 
 const hit = Schema.Struct({ record: RecordInput.fields.id, revision: Schema.Int, digest: Schema.String })
@@ -48,16 +52,18 @@ const hit = Schema.Struct({ record: RecordInput.fields.id, revision: Schema.Int,
  * @since 0.0.1
  */
 export const externalCandidates = Effect.fnUntraced(
-  function*(source: Provider, viewer: Viewer, q: string, limit: number) {
+  function*(source: Provider, viewer: Viewer, query: string, limit: number) {
     if (source.localOnly) return
+
     const backend = yield* settings
     if (!backend) return
-    const { meili, url, execute } = backend
+
+    const { meilisearch, url, execute } = backend
     const scope = digest([viewer.owner, source.app, source.kind])
-    const request = meili
+    const request = meilisearch
       ? HttpClientRequest.post(url + "/search").pipe(
         HttpClientRequest.bodyJsonUnsafe({
-          q,
+          q: query,
           limit,
           filter: "scope = " + scope,
           attributesToRetrieve: ["record", "revision", "digest"]
@@ -65,21 +71,23 @@ export const externalCandidates = Effect.fnUntraced(
       )
       : HttpClientRequest.get(url + "/documents/search").pipe(
         HttpClientRequest.setUrlParams({
-          q,
+          q: query,
           query_by: "title,body",
           filter_by: "scope:=" + scope,
           per_page: String(Math.min(limit, 250)),
           include_fields: "record,revision,digest"
         })
       )
+
     const response = yield* execute(request)
-    const rows = meili
+    const rows = meilisearch
       ? (yield* HttpClientResponse.schemaBodyJson(Schema.Struct({ hits: Schema.Array(hit) }))(response)).hits
       : (yield* HttpClientResponse.schemaBodyJson(
         Schema.Struct({ hits: Schema.Array(Schema.Struct({ document: hit })) })
       )(
         response
       )).hits.map((x) => x.document)
+
     return rows.map(({ record, revision, digest }, i) => ({ id: record, revision, digest, rank: 1 - i / rows.length }))
   },
   Effect.timeout("3 seconds"),
@@ -97,7 +105,14 @@ const undelivered = (target: string) =>
     and(eq(documents.localPath, "withdrawn"), sql`${documents.deliveredTo} is distinct from ${withdrawnTarget(target)}`)
   )
 
-/** @internal */
+/**
+ * Whether a record of `app`, or its withdrawal, has not reached the external index yet. Always `false` without an
+ * external index.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const pendingRemoval = Effect.fnUntraced(function*(tx: Transaction, app: string) {
   const backend = yield* settings
   if (!backend) return false
@@ -138,7 +153,7 @@ const deliver = Effect.fnUntraced(
   function*(replay: boolean, batchSize: number) {
     const backend = yield* settings
     if (!backend) return yield* failure()
-    const { base, url, meili, execute } = backend
+    const { base, url, meilisearch, execute } = backend
     const db = yield* Database
     const target = digest([url])
     const holder = randomUUID()
@@ -209,13 +224,13 @@ const deliver = Effect.fnUntraced(
 
         yield* Effect.gen(function*() {
           if (batch.length) {
-            const request = meili
+            const request = meilisearch
               ? HttpClientRequest.post(url + "/documents?primaryKey=id").pipe(HttpClientRequest.bodyJsonUnsafe(batch))
               : HttpClientRequest.post(url + "/documents/import?action=upsert").pipe(
                 HttpClientRequest.bodyText(batch.map((item) => JSON.stringify(item)).join("\n"))
               )
             const response = yield* execute(request).pipe(Effect.timeout("15 seconds"))
-            if (meili) yield* settle(base, execute, response)
+            if (meilisearch) yield* settle(base, execute, response)
             else {
               const result = yield* response.text.pipe(Effect.timeout("5 seconds"))
               const lines = result.trim().split("\n")
@@ -230,13 +245,13 @@ const deliver = Effect.fnUntraced(
 
           if (removed.length) {
             // Typesense answers a filtered delete synchronously. Missing IDs are not an error for either backend.
-            const request = meili
+            const request = meilisearch
               ? HttpClientRequest.post(url + "/documents/delete-batch").pipe(HttpClientRequest.bodyJsonUnsafe(removed))
               : HttpClientRequest.delete(url + "/documents").pipe(
                 HttpClientRequest.setUrlParams({ filter_by: "id:[" + removed.join(",") + "]" })
               )
             const response = yield* execute(request).pipe(Effect.timeout("15 seconds"))
-            if (meili) yield* settle(base, execute, response)
+            if (meilisearch) yield* settle(base, execute, response)
             else yield* response.text.pipe(Effect.timeout("5 seconds"))
           }
         }).pipe(Effect.timeout("25 seconds"))
@@ -286,7 +301,13 @@ const deliver = Effect.fnUntraced(
   Effect.mapError(failure)
 )
 
-/** @internal */
+/**
+ * The delivery of the next batch of changed records to the external index, or `undefined` without one.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const pendingBatch = Effect.gen(function*() {
   const size = (yield* SearchConfig).batchSize
   if (!(yield* settings)) return
@@ -303,16 +324,24 @@ export const pendingBatch = Effect.gen(function*() {
  */
 export const syncExternal = () => SearchConfig.use(({ batchSize }) => deliver(true, batchSize))
 
-/** @internal */
+/**
+ * A one-line count of indexed documents, or of changes pending delivery when an external index is configured. It
+ * fails when the external index does not answer.
+ * @internal
+ */
 export const externalStatus = Effect.gen(function*() {
   const backend = yield* settings
   const db = yield* Database
   const [{ total }] = yield* db.select({ total: sql<number>`count(*)::int` }).from(documents).where(
     backend ? undelivered(digest([backend.url])) : eq(documents.deleted, false)
   )
+
   if (!backend) return total + " indexed documents"
-  const { meili, url, execute } = backend
-  const response = yield* execute(HttpClientRequest.get(url + (meili ? "/stats" : "")))
+
+  const { meilisearch, url, execute } = backend
+  const response = yield* execute(HttpClientRequest.get(url + (meilisearch ? "/stats" : "")))
+
   yield* response.text
+
   return total + " changes pending"
 })

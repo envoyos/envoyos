@@ -5,10 +5,10 @@ import { documentFor } from "@envoyos/protocol/Metadata"
 import { ConfigProvider, Effect, Layer, Result, Sink, Stream } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 
-import { apiOrigin, resolveOrigin } from "../../apps/cli/src/Contexts.ts"
-import { remote } from "../../apps/cli/src/Remote.ts"
-import { WorkerConfig } from "../../apps/worker/src/config/WorkerConfig.ts"
-import { hosts } from "../../apps/worker/src/Pairing.ts"
+import { WorkerConfig } from "../../../worker/src/config/WorkerConfig.ts"
+import { hosts } from "../../../worker/src/Pairing.ts"
+import { apiOrigin, resolveOrigin } from "../../src/Contexts.ts"
+import { remote } from "../../src/Remote.ts"
 
 it.effect("checks the sibling API for a Home subdomain and preserves installations rooted at home", () =>
   Effect.gen(function*() {
@@ -76,4 +76,26 @@ it.effect("logout removes the local credential when the server answers 401", () 
       note: "Removed the local credential. The server had already revoked it."
     })
     assert.strictEqual(calls.filter((call) => call === "delete-generic-password" || call === "clear").length, 1)
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("reads the keychain once per command and rejects an answer for another command", () =>
+  Effect.gen(function*() {
+    const calls: Array<string> = []
+    // oxlint-disable-next-line landmines/no-test-doubles -- Remote calls the global fetch, so the network is the only seam.
+    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ command: "whoami", data: {} })))
+
+    const api = yield* remote("", "https://example.test")
+    const failure = yield* Effect.gen(function*() {
+      yield* Effect.ignore(api.read("whoami"))
+      yield* Effect.ignore(api.read("whoami"))
+
+      // The answer belongs to another command, so it cannot stand in for the client list.
+      return yield* Effect.flip(api.read("clients"))
+    }).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, keychain(calls)),
+      Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))
+    )
+
+    assert.strictEqual(failure._tag, "CliUnavailable")
+    assert.strictEqual(calls.filter((call) => call === "find-generic-password" || call === "lookup").length, 1)
   }).pipe(Effect.provide(NodeServices.layer)))

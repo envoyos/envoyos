@@ -25,6 +25,9 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
   const auth = origin + "/auth"
   const credentials = credential(auth)
 
+  // One keychain lookup per command, even while logs --follow polls.
+  const secret = yield* Effect.cached(credentials.read)
+
   const client = (token?: Redacted.Redacted<string>) =>
     HttpApiClient.fromGroup(identityDevice, {
       baseUrl: origin,
@@ -75,7 +78,7 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
       api.pair({ payload: { app: "system", kind: "terminal", label: "EnvoyOS CLI", actions: ["inspect"] } })
     )
 
-    yield* Console.error("Open " + auth + " → Pair a device → " + challenge.code)
+    yield* Console.error("Open " + auth + ", choose Pair a device and enter " + challenge.code + ".")
 
     while (true) {
       yield* Effect.sleep("6 seconds")
@@ -111,8 +114,7 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
     command: Command,
     options: object = {}
   ) {
-    const secret = yield* credentials.read
-    const snapshot = yield* terminal({ command, options }, secret)
+    const snapshot = yield* terminal({ command, options }, yield* secret)
 
     if (snapshot.command !== command) {
       return yield* new CliUnavailable({ message: "The installation answered a different command.", url: auth })
@@ -125,9 +127,9 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
   // A 401 means the server already revoked the token, so the local copy is useless. Any other failure keeps it, so
   // the owner can retry the revoke.
   const logout = Effect.gen(function*() {
-    const secret = yield* credentials.read
+    const token = yield* secret
 
-    const revoked = yield* terminal({ command: "logout" }, secret).pipe(
+    const revoked = yield* terminal({ command: "logout" }, token).pipe(
       Effect.as(true),
       Effect.catchTag("CliDenied", () => Effect.succeed(false))
     )
@@ -140,25 +142,31 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
   })
 
   const doctor = Effect.gen(function*() {
-    const check = Effect.fnUntraced(function*(url: string) {
-      const result = yield* Effect.tryPromise(async (signal) => {
-        const response = await fetch(url, { signal, redirect: "error" })
-        return { status: response.status, ok: response.ok, body: await response.text() }
+    const client = yield* HttpClient.HttpClient
+
+    const check = (url: string) =>
+      Effect.gen(function*() {
+        const response = yield* client.get(url)
+        if (response.status < 200 || response.status > 299) {
+          return yield* new CliUnavailable({ message: url + " answered HTTP " + response.status + ".", url })
+        }
+
+        return yield* response.text
       }).pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
         Effect.timeout("5 seconds"),
-        Effect.mapError(() => new CliUnavailable({ message: "Cannot reach " + url + ".", url }))
+        Effect.catchTags({
+          HttpClientError: () => Effect.fail(new CliUnavailable({ message: "Cannot reach " + url + ".", url })),
+          TimeoutError: () => Effect.fail(new CliUnavailable({ message: "Cannot reach " + url + ".", url }))
+        })
       )
-      if (!result.ok) {
-        return yield* new CliUnavailable({ message: url + " answered HTTP " + result.status + ".", url })
-      }
-      return result.body
-    })
+
     const html = yield* check(auth)
     const api = apiOrigin(origin, html)
     yield* check(api + "/health/ready")
 
     return { host, ready: true }
-  })
+  }).pipe(Effect.provide(FetchHttpClient.layer))
 
   return { auth, login, read, logout, doctor }
 })

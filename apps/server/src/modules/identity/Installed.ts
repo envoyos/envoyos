@@ -4,15 +4,8 @@
  * @since 0.0.1
  */
 import { Exchange, Reply } from "@envoyos/api/Installed"
-import {
-  decide,
-  decideWith,
-  guestGrant,
-  record,
-  requireCredential,
-  touch,
-  visible
-} from "@envoyos/applications/Registry"
+import { decide, decideWith, guestGrant, touch } from "@envoyos/applications/Access"
+import { record, requireCredential, visible } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"

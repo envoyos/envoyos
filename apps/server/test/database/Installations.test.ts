@@ -1,6 +1,7 @@
 import { assert, layer } from "@effect/vitest"
+import { decide, guestGrant } from "@envoyos/applications/Access"
 import { execute } from "@envoyos/applications/Deployment"
-import { change, decide, guestGrant, inventory, listActive, requireCredential } from "@envoyos/applications/Registry"
+import { change, inventory, listActive, requireCredential } from "@envoyos/applications/Registry"
 import { signingBytes } from "@envoyos/applications/Release"
 import { history, installations } from "@envoyos/applications/Schema"
 import { sha256Hex } from "@envoyos/crypto/Digest"

@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { active, decide } from "@envoyos/applications/Registry"
+import { decide } from "@envoyos/applications/Access"
+import { active } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"

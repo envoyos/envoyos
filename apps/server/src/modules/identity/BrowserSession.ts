@@ -4,7 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { active, allowsLogin } from "@envoyos/applications/Registry"
+import { allowsLogin } from "@envoyos/applications/Access"
+import { active } from "@envoyos/applications/Registry"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"

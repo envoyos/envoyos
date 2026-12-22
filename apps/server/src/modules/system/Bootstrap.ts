@@ -5,7 +5,7 @@
  */
 import { SystemBootstrap } from "@envoyos/api/Bootstrap"
 import { SessionActor } from "@envoyos/api/Security"
-import { guestLauncher } from "@envoyos/applications/Registry"
+import { guestLauncher } from "@envoyos/applications/Access"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"

@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { decide, type Installation } from "@envoyos/applications/Registry"
+import { decide } from "@envoyos/applications/Access"
+import type { Installation } from "@envoyos/applications/Registry"
 import { blocked } from "@envoyos/database/Capabilities"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"

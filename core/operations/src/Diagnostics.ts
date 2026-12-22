@@ -30,9 +30,9 @@ export const read = Effect.fn("Diagnostics.read")(function*(
     return yield* reject("Invalid")
   }
 
-  if (selection.kind === "trace" && !Schema.is(Telemetry.traceId)(selection.id)) return yield* reject("Invalid")
+  if (selection.kind === "trace" && !Schema.is(Telemetry.TraceId)(selection.id)) return yield* reject("Invalid")
 
-  if (selection.kind === "logs" && selection.trace !== undefined && !Schema.is(Telemetry.traceId)(selection.trace)) {
+  if (selection.kind === "logs" && selection.trace !== undefined && !Schema.is(Telemetry.TraceId)(selection.trace)) {
     return yield* reject("Invalid")
   }
   const { from, to } = yield* interval(period)

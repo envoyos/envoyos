@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Level, TimeWindow, traceId } from "@envoyos/protocol/Telemetry"
+import { Level, TimeWindow, TraceId } from "@envoyos/protocol/Telemetry"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -23,7 +23,7 @@ export const LogFilter = Schema.Struct({
   since: TimeWindow,
   app: Schema.optionalKey(Schema.String),
   level: Schema.optionalKey(Level),
-  trace: Schema.optionalKey(traceId)
+  trace: Schema.optionalKey(TraceId)
 })
 
 // Family keys are strings, so equal filters share one atom.

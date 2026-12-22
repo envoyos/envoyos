@@ -3,8 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
+import { Result, Schema } from "effect"
 
 import { imagePath, PackageError } from "./Wallpaper.ts"
 

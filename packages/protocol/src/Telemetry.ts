@@ -9,7 +9,7 @@ import { Schema, SchemaGetter } from "effect"
 
 import { TraceId } from "./BrowserTelemetry.ts"
 
-export { TraceId as traceId }
+export { TraceId }
 
 const uuid = Uuid
 

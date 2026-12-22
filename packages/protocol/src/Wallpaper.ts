@@ -3,8 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
+import { Result, Schema } from "effect"
 
 const label = Schema.NonEmptyString.check(Schema.isMaxLength(96), Schema.isPattern(/\S/))
 const key = Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/))

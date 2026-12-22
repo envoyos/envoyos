@@ -147,7 +147,7 @@ export const telemetryCommands = (asOwner: Owner) => {
     Command.make(
       "inspect",
       {
-        id: Argument.String("trace").pipe(Argument.withSchema(Telemetry.traceId)),
+        id: Argument.String("trace").pipe(Argument.withSchema(Telemetry.TraceId)),
         tree: Flag.Boolean("tree").pipe(Flag.withDefault(false)),
         since: window.pipe(Flag.withDefault("24h" as const))
       },

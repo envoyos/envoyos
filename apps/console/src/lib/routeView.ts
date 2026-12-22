@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Application, traceId } from "@envoyos/protocol/Telemetry"
+import { Application, TraceId } from "@envoyos/protocol/Telemetry"
 import { installation } from "@envoyos/react/Branding"
 import { Option, Schema } from "effect"
 
@@ -79,7 +79,7 @@ export function parseRoute(current: string, page: Page) {
     page,
     id: definition.records === false ? "" : id,
     ...(reads("level") && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
-    ...(reads("trace") && Schema.is(traceId)(trace) ? { trace } : {}),
+    ...(reads("trace") && Schema.is(TraceId)(trace) ? { trace } : {}),
     before: params.get("before") ?? "",
     since,
     ...(definition.apps && (!single || apps.length === 1) && apps.length &&

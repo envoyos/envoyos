@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import * as Schema from "effect/Schema"
+import { Schema } from "effect"
 
 import { applicationId, modelName } from "./Identifiers.ts"
 

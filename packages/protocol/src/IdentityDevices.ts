@@ -165,7 +165,7 @@ export const TerminalOptions = Schema.Struct({
   since: Schema.optionalKey(Telemetry.TimeWindow),
   level: Schema.optionalKey(Telemetry.Level),
   mode: Schema.optionalKey(Telemetry.Search),
-  id: Schema.optionalKey(Telemetry.traceId),
+  id: Schema.optionalKey(Telemetry.TraceId),
   panel: Schema.optionalKey(Telemetry.Panel)
 })
 

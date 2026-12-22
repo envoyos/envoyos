@@ -60,7 +60,7 @@ export const telemetry = HttpApiGroup.make("telemetry").add(
       ...query,
       app: Schema.optionalKey(Telemetry.Application),
       level: Schema.optionalKey(Telemetry.Level),
-      trace: Schema.optionalKey(Telemetry.traceId)
+      trace: Schema.optionalKey(Telemetry.TraceId)
     },
     success: Telemetry.Records,
     error
@@ -71,7 +71,7 @@ export const telemetry = HttpApiGroup.make("telemetry").add(
     error
   }).annotate(OpenApi.Summary, "Search traces by app"),
   HttpApiEndpoint.get("trace", "/system/telemetry/traces/:id", {
-    params: { id: Telemetry.traceId },
+    params: { id: Telemetry.TraceId },
     query,
     success: Telemetry.Records,
     error
